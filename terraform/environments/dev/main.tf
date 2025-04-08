@@ -239,7 +239,7 @@ module "ec2_bastion" {
   name                    = var.name
   subnet_id               = module.vpc.subnet_ids_public[0]
   vpc_security_group_ids  = [module.security_groups.security_group_info["ec2_security_group"].id]
-  ami_id                  = "ami-071226ecf16aa7d96"
+  ami_id                  = "ami-0bade3941f267d2b8"  # use this ami for us-east-1 ami-071226ecf16aa7d96
   instance_type           = "t2.micro"
   volume_size             = 30
   route53_zone_name       = "onteammateai.com"

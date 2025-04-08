@@ -20,8 +20,8 @@ module "vpc" {
   vpc_cidr              = "172.16.0.0/16"
   private_subnets       = ["172.16.0.0/23", "172.16.2.0/23", "172.16.4.0/23"]
   public_subnets        = ["172.16.6.0/23", "172.16.8.0/23", "172.16.10.0/23"]
-  availability_zones    = ["us-east-1a", "us-east-1b", "us-east-1c"]
-  region                = "us-east-1"
+  availability_zones    = ["eu-central-1a", "eu-central-1b", "eu-central-1c"]
+  region                = "eu-central-1"
   environment           = "development"
   name                 = "project_name"
   nat_ha                = true

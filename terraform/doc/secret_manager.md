@@ -8,7 +8,7 @@ module "secret_manager" {
   source = "../../modules/secrets_manager"
 
   environment = "development"
-  region      = "us-east-1"
+  region      = "eu-central-1"
   name        = "project_name"
 
   recovery_window_in_days = 7

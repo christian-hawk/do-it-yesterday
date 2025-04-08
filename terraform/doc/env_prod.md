@@ -42,7 +42,7 @@ After the deployment is complete, you can access the provisioned resources in th
 - ECS tasks: aws ecs execute-command to enter container shell and execute commands inside container. Requirements: aws cli installed and AWS access keys exported.
 ```
 aws ecs execute-command  \
-    --region us-east-1 \
+    --region eu-central-1 \
     --cluster prod-trivantus-ecs-cluster \
     --task ef6260ed8aab49cf926667ab0c52c313 \
     --container backend \

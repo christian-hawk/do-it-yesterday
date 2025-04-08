@@ -24,7 +24,7 @@ module "rds" {
   db_username                     = "postgres"
   db_password                     = "password"
   parameter_group_name            = "default.postgres12"
-  environment                     = "us-east-1"
+  environment                     = "eu-central-1"
   name                            = "project_name"
   vpc_id                          = "vpc-1213123123"
   subnet_ids                      = ["subnet-11111", "subnet-22222"]

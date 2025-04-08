@@ -20,7 +20,7 @@ resource "aws_route53_record" "mail_from_mx" {
   name    = aws_ses_domain_mail_from.mail_from.mail_from_domain
   type    = "MX"
   ttl     = 300
-  records = ["10 feedback-smtp.us-east-1.amazonses.com"]
+  records = ["10 feedback-smtp.eu-central-1.amazonses.com"]
 }
 
 resource "aws_route53_record" "mail_from_spf" {

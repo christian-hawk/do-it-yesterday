@@ -7,7 +7,7 @@ This Terraform module allows you to create EC2 bastion host which can be accesse
 module "ec2_bastion" {
   source = "../../modules/ec2_bastion"
 
-  region                 = "us-east-1"
+  region                 = "eu-central-1"
   environment            = "development"
   name                   = "project_name"
   subnet_id              = ["subnet-11111"]

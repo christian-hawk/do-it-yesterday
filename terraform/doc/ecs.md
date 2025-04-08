@@ -23,7 +23,7 @@ module "ecs" {
   security_group_id       = ["sg-111222333"]
   vpc_id                  = "vpc-12345"
   environment             = var.environment
-  region                  = "us-east-1"
+  region                  = "eu-central-1"
   name                    = "project_name"
   route53_zone_name       = "example.com"
   route53_zone_id         = "111222333444"
