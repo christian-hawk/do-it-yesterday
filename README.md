@@ -25,7 +25,8 @@ Certain resources such as databases or internal APIs are private and require sec
 
 ### VPN Access
 
-VPN access is available for team members to reach internal services during development and testing.
+VPN access is available for team members to reach internal services during development and testing.    
+Check the VPN module documentation for more information on the setup steps. (Manual configuration required).
 
 ### SSH Tunnel via Bastion Host
 
