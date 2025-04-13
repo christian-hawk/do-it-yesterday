@@ -43,7 +43,7 @@ After the deployment is complete, you can access the provisioned resources in th
 ```
 aws ecs execute-command  \
     --region eu-central-1 \
-    --cluster dev-trivantus-ecs-cluster \
+    --cluster dev-qc-ecs-cluster \
     --task ef6260ed8aab49cf926667ab0c52c313 \
     --container backend \
     --command "/bin/bash" \

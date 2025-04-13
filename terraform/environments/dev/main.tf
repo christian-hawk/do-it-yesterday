@@ -259,7 +259,7 @@ module "ec2_bastion" {
 #   environment = var.environment
 #   name        = var.name
 #   buckets = {
-#     "trivantus-public" = {
+#     "qc-public" = {
 #       versioning = true
 #       public     = true
 #     },

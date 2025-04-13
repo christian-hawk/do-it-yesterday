@@ -43,7 +43,7 @@ After the deployment is complete, you can access the provisioned resources in th
 ```
 aws ecs execute-command  \
     --region eu-central-1 \
-    --cluster dev-trivantus-ecs-cluster \
+    --cluster dev-qc-ecs-cluster \
     --task ef6260ed8aab49cf926667ab0c52c313 \
     --container backend \
     --command "/bin/bash" \
@@ -80,7 +80,7 @@ Cross-account Route53 record creation is using different provider with assume-ro
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | 5.93.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | 5.94.1 |
 
 ## Modules
 
@@ -93,11 +93,10 @@ Cross-account Route53 record creation is using different provider with assume-ro
 | <a name="module_ecs"></a> [ecs](#module\_ecs) | ../../modules/ecs | n/a |
 | <a name="module_iam"></a> [iam](#module\_iam) | ../../modules/iam | n/a |
 | <a name="module_rds"></a> [rds](#module\_rds) | ../../modules/rds | n/a |
-| <a name="module_s3"></a> [s3](#module\_s3) | ../../modules/s3 | n/a |
 | <a name="module_secret_manager"></a> [secret\_manager](#module\_secret\_manager) | ../../modules/secrets_manager | n/a |
 | <a name="module_security_groups"></a> [security\_groups](#module\_security\_groups) | ../../modules/security_group | n/a |
-| <a name="module_ses"></a> [ses](#module\_ses) | ../../modules/ses | n/a |
 | <a name="module_vpc"></a> [vpc](#module\_vpc) | ../../modules/vpc | n/a |
+| <a name="module_vpn"></a> [vpn](#module\_vpn) | ../../modules/vpn | n/a |
 
 ## Resources
 
@@ -105,7 +104,6 @@ Cross-account Route53 record creation is using different provider with assume-ro
 |------|------|
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_secretsmanager_secret_version.secret_version](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/secretsmanager_secret_version) | data source |
-| [aws_secretsmanager_secret_version.smtp_creds_version](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/secretsmanager_secret_version) | data source |
 
 ## Inputs
 
@@ -113,6 +111,8 @@ Cross-account Route53 record creation is using different provider with assume-ro
 |------|-------------|------|---------|:--------:|
 | <a name="input_additional_tags"></a> [additional\_tags](#input\_additional\_tags) | Additional tags to apply to all resources | `map(string)` | `{}` | no |
 | <a name="input_availability_zones"></a> [availability\_zones](#input\_availability\_zones) | List of availability zones in the region | `list(string)` | n/a | yes |
+| <a name="input_aws_client_vpn_portal_saml_application_arn"></a> [aws\_client\_vpn\_portal\_saml\_application\_arn](#input\_aws\_client\_vpn\_portal\_saml\_application\_arn) | The ARN for the AWS client VPN Portal SAML Application in Identity Center | `string` | n/a | yes |
+| <a name="input_aws_client_vpn_saml_application_arn"></a> [aws\_client\_vpn\_saml\_application\_arn](#input\_aws\_client\_vpn\_saml\_application\_arn) | The ARN for the AWS client VPN SAML Application in Identity Center | `string` | n/a | yes |
 | <a name="input_environment"></a> [environment](#input\_environment) | Environment name | `string` | n/a | yes |
 | <a name="input_name"></a> [name](#input\_name) | Name of the project | `string` | n/a | yes |
 | <a name="input_nat_ha"></a> [nat\_ha](#input\_nat\_ha) | Enable high availability for NAT gateways | `bool` | `false` | no |
@@ -120,6 +120,7 @@ Cross-account Route53 record creation is using different provider with assume-ro
 | <a name="input_public_subnets"></a> [public\_subnets](#input\_public\_subnets) | List of public subnets | `list(string)` | n/a | yes |
 | <a name="input_region"></a> [region](#input\_region) | The AWS region | `string` | n/a | yes |
 | <a name="input_vpc_cidr"></a> [vpc\_cidr](#input\_vpc\_cidr) | CIDR VPC Block | `string` | n/a | yes |
+| <a name="input_vpn_clients_cidr_block"></a> [vpn\_clients\_cidr\_block](#input\_vpn\_clients\_cidr\_block) | The CIDR used for the VPN clients | `string` | n/a | yes |
 
 ## Outputs
 

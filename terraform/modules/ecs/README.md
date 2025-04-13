@@ -39,7 +39,7 @@ module "ecs" {
   init_containers = [
     {
       name    = "db_seeder"
-      image   = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/trivantus/backend:latest"
+      image   = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/backend:latest"
       command = ["bash", "scripts/prestart.sh"]
       cpu     = 512
       memory  = 1024
