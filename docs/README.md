@@ -1,10 +1,10 @@
-# Teammate AI - Quality & Compliance (Q&C) Documentation
+# Quality & Compliance (Q&C) Documentation
 
-This documentation provides a comprehensive overview of the Teammate AI Quality & Compliance (Q&C) platform, covering its architecture, technology stack, deployment strategy, security measures, and individual modules.
+This documentation provides a comprehensive overview of the AI Quality & Compliance (Q&C) platform, covering its architecture, technology stack, deployment strategy, security measures, and individual modules.
 
 **Target Audience:** Developers, DevOps engineers, and project stakeholders involved in the development and maintenance of the Q&C platform.
 
-**Project Goal:** To build an ISO/SOC2 compliant solution for the Teammate AI Q&C team to manage client interactions, documents, and compliance processes efficiently.
+**Project Goal:** To build an ISO/SOC2 compliant solution for the Q&C team to manage client interactions, documents, and compliance processes efficiently.
 
 ## Table of Contents
 
