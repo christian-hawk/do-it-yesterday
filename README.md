@@ -1,10 +1,25 @@
-# Quality and Compliance
+# Quality and Compliance (Q&C) Platform
 
-This repository contains the source code and infrastructure configuration for the **Quality and Compliance** platform, including:
+**Project Goal:** To build an ISO/SOC2 compliant solution for the Teammate AI Q&C team to manage client interactions, documents, and compliance processes efficiently.
+
+---
+
+## Repository Structure
+
+This repository contains the source code and infrastructure configuration for the platform:
 
 - `api/` – Backend service (Node.js / Python / etc.)
 - `frontend/` – Web application interface (React / Vue / etc.)
 - `terraform/` – Infrastructure-as-Code (Terraform) for deployment and networking
+- `docs/` – Detailed technical documentation (architecture, modules, deployment, etc.)
+
+---
+
+## Documentation
+
+Detailed technical documentation covering architecture, technology stack, deployment, security, and modules can be found here:
+
+➡️ **[Full Documentation](./docs/README.md)**
 
 ---
 
@@ -12,21 +27,21 @@ This repository contains the source code and infrastructure configuration for th
 
 The application is deployed to **Amazon ECS**, with separate services for the API and frontend. Infrastructure is provisioned using Terraform.
 
-- **API URL**: [https://dev-qc-api.onteammateai.com/](https://dev-qc-api.onteammateai.com/)
-- **Frontend URL**: [https://dev-qc-frontend.onteammateai.com/](https://dev-qc-frontend.onteammateai.com/)
+- **Development API URL**: [https://dev-qc-api.onteammateai.com/](https://dev-qc-api.onteammateai.com/)
+- **Development Frontend URL**: [https://dev-qc-frontend.onteammateai.com/](https://dev-qc-frontend.onteammateai.com/)
 
-> These are development environment URLs. Other environments may exist and follow similar structure.
+> URLs for other environments (Staging, Prod) may follow a similar structure.
 
 ---
 
 ## Accessing Internal Resources
 
-Certain resources such as databases or internal APIs are private and require secure access.
+Certain resources (e.g., databases in non-production environments) are private and require secure access.
 
 ### VPN Access
 
-VPN access is available for team members to reach internal services during development and testing.    
-Check the VPN module documentation for more information on the setup steps. (Manual configuration required).
+VPN access is available for team members to reach internal services during development and testing.
+See the [Deployment Documentation](./docs/deployment.md#vpn) and [Security Documentation](./docs/security.md) for more details. (Manual configuration might be required).
 
 ### SSH Tunnel via Bastion Host
 
@@ -34,10 +49,11 @@ As an alternative to VPN, you can tunnel through the bastion host using SSH.
 
 #### To add your SSH key:
 
-Update the `authorized_keys` list in the Terraform config:
+Update the `authorized_keys` list in the Terraform bastion module configuration.
 
 ```hcl
+# Example placeholder in terraform configuration
 authorized_keys = [
-  "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAA.......CELzix2ofUGqD injedm@gmail.com",
-  // add more developers' keys as needed
+  "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAA.......CELzix2ofUGqD user@example.com",
+  # add more developers' keys as needed
 ]
