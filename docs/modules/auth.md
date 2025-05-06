@@ -17,6 +17,7 @@ Provides secure access control to the platform with multi-factor authentication,
     * 5 failed attempts results in 30-minute lockout
     * Rate limiting (1 attempt per 5 seconds)
     * Requires re-authentication after 3 consecutive failures
+    * For detailed OTP security implementation, see [OTP Validation Security](./auth_otp_validation.md)
 
 ### MFA Authentication Flows
 

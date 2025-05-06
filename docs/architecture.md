@@ -15,14 +15,14 @@ The system is composed of several key services designed to work together to prov
 
 ```mermaid
 graph TD
-    A[Users (Q&C Team/Clients)] --> B(Frontend);
-    B --> C{Backend API};
-    C --> D[(Database)];
-    C --> E(AI Modules API);
-    F[External Mailboxes] --> G(Lambda - Email Sync);
-    G --> C;
-    G --> D;
-    E --> H(AI Processing);
+    A[Users Q&C Team/Clients] --> B[Frontend]
+    B --> C[Backend API]
+    C --> D[(Database)]
+    C --> E[AI Modules API]
+    F[External Mailboxes] --> G[Lambda - Email Sync]
+    G --> C
+    G --> D
+    E --> H[AI Processing]
 ```
 
 ## Key Interactions
