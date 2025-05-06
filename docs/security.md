@@ -26,22 +26,60 @@ This document outlines the security measures and compliance goals for the Q&C pl
 *   **User Management:**
     *   Invitation system for adding new users.
 
-## Audit Logs
+## Audit Trails
 
-*   Comprehensive audit logs must be maintained.
-*   Logs should include:
-    *   User actions (e.g., login attempts, resource creation/modification/deletion).
-    *   IP address associated with the action.
-    *   Approximate location derived from the IP address.
-    *   Timestamp of the action.
-*   Specific audit requirements mentioned for:
-    *   Authentication events.
-    *   Client module changes (logo, description, notes).
+*   Comprehensive audit trails must be maintained for ISO 27001 and SOC 2 compliance.
+*   **AWS CloudWatch Logs & CloudTrail Implementation:**
+    *   CloudWatch Logs for application and system logs
+    *   CloudTrail for AWS API activity auditing
+    *   Log retention configured for compliance requirements
+*   **Events to Log:**
+    *   **Authentication:** Login attempts (successful and failed), password changes, MFA setup/changes
+    *   **Authorization:** Permission changes, role assignments, access grants/revokes
+    *   **Data Access:** Viewing sensitive data, exports, downloads
+    *   **Data Modification:** All create, update, delete operations on key resources
+    *   **System Configuration:** Settings changes, integrations added/removed
+    *   **Administrative Actions:** User management, system-wide configuration
+*   **Log Data Requirements:**
+    *   User ID and username
+    *   Action performed (API endpoint, operation type)
+    *   Resource affected (ID, type)
+    *   IP address of the request
+    *   Timestamp (in UTC, ISO 8601 format)
+    *   User agent and device information
+    *   Session ID
+    *   Request status (success/failure)
+*   **Retention Configuration:**
+    *   CloudWatch Logs: 1 year retention for active logs
+    *   CloudWatch Logs Archive: 7 years for archived logs
+    *   CloudTrail: Immutable storage in dedicated S3 bucket
+*   **Monitoring and Analysis:**
+    *   CloudWatch Alarms for security events
+    *   CloudWatch Insights for log querying and analysis
+    *   Log aggregation across all services
+    *   Automated alerts for suspicious activities
+*   **Access Controls:**
+    *   IAM roles with least privilege principles
+    *   Log access limited to security personnel
+    *   Log access events themselves are logged
 
 ## Data Security
 
-*   *(Details on data encryption at rest and in transit TBD)*
-*   *(Details on data retention policies TBD)*
+*   **Encryption in Transit:**
+    *   TLS 1.2+ for all communications
+    *   Native AWS Load Balancer certificates
+    *   API Gateway with AWS managed certificates
+    *   VPN connections using strong encryption
+*   **Encryption at Rest:**
+    *   AWS RDS with encryption enabled (AES-256)
+    *   S3 with server-side encryption (SSE-S3 or SSE-KMS)
+    *   EBS volumes encrypted
+    *   Secrets stored in AWS Secrets Manager (encrypted)
+*   **Data Retention:**
+    *   Automated data lifecycle policies
+    *   Backups retained for 30 days
+    *   Database point-in-time recovery for 35 days
+    *   Email data retained according to client-specific policies
 
 ## Network Security
 
