@@ -2,6 +2,8 @@
 
 Manages pharmaceutical client information and relationships, serving as the foundation for organizing product data and compliance activities.
 
+**Navigation:** [← Module List](./NAVIGATION.md) | [Projects](./projects.md) | [Document Management](./document_management.md)
+
 ## Key Components
 
 * **Client Profile Management** 

@@ -2,6 +2,8 @@
 
 This document outlines the logical development sequence for the Quality and Compliance platform, organized by phases that respect module dependencies and business priorities.
 
+**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Modules Overview](./modules.md)
+
 ## Module Implementation Timeline - 5-Month Schedule
 
 ```

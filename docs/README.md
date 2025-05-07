@@ -42,10 +42,29 @@ Reference materials and workshop transcripts are available in:
 - [Internal Documentation](./internal_docs/) - Original source documents
 - [Extracted Text](./internal_docs_extracted/) - Text-extracted versions for searchability
 
-## Navigation
+## Documentation Navigation
 
-For easier navigation through the documentation:
-- [Documentation Navigation](./NAVIGATION.md) - Quick access to all documentation
-- [Module Navigation](./modules/NAVIGATION.md) - Quick access to all modules
+For easy access to all documentation in this repository:
+
+<table>
+  <tr>
+    <th>Documentation Type</th>
+    <th>Quick Access</th>
+  </tr>
+  <tr>
+    <td>Core Documentation</td>
+    <td><a href="./NAVIGATION.md">Documentation Navigator</a></td>
+  </tr>
+  <tr>
+    <td>Module Documentation</td>
+    <td><a href="./modules/NAVIGATION.md">Module Navigator</a></td>
+  </tr>
+  <tr>
+    <td>Interactive Experience</td>
+    <td><a href="./user_journey.md">User Journey Documentation</a></td>
+  </tr>
+</table>
+
+Use these navigation aids to quickly find the information you need.
 
 *(Note: This documentation is a work in progress and will be updated throughout the development lifecycle.)*

@@ -2,6 +2,8 @@
 
 Provides intelligent document analysis, data extraction, and automation capabilities to enhance the pharmaceutical product release process.
 
+**Navigation:** [← Module List](./NAVIGATION.md) | [Document Management](./document_management.md)
+
 ## Key Components
 
 * **Document AI Processing**

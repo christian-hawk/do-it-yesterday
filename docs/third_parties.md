@@ -2,6 +2,8 @@
 
 This document lists all third-party services integrated with the Q&C platform.
 
+**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Security](./security.md) | [Architecture](./architecture.md)
+
 ## Communications
 - **Email sending:** Loops.so
 - **2FA codes:** Vonage

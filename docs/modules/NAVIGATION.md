@@ -2,6 +2,8 @@
 
 ## [← Back to Main Documentation](../README.md)
 
+Use this navigation page to quickly find any module's documentation.
+
 ## Module Categories
 
 ### Core Modules
@@ -28,6 +30,11 @@
 
 ## Related Documentation
 
-- [Modules Overview](../modules.md)
-- [System Architecture](../architecture.md)
-- [User Journey](../user_journey.md)
+- [Modules Overview](../modules.md) - Summary of all modules
+- [System Architecture](../architecture.md) - System design and infrastructure
+- [User Journey](../user_journey.md) - End-to-end user workflows
+
+## Module Documentation Template
+
+For contributors creating new module documentation:
+- [Module Documentation Template](./template.md) - Standard format for module documentation

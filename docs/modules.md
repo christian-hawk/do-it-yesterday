@@ -2,6 +2,8 @@
 
 This document provides a concise overview of the core modules that make up the Q&C platform. Each module has its own detailed documentation available via the links provided.
 
+**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Architecture](./architecture.md) | [Module Directory](./modules/NAVIGATION.md)
+
 ## Core Modules
 
 | Module | Description | Key Features | Documentation |
