@@ -29,6 +29,35 @@ The platform is designed to meet SOC 2 compliance requirements, focusing on the 
 4. **Confidentiality**: Protection of confidential information
 5. **Privacy**: Collection, use, retention, and disposal of personal information
 
+## Key Rotation and Password Policies
+
+To maintain ISO 27001 and SOC 2 compliance, the following rotation and renewal policies are enforced:
+
+### Password Rotation
+- **User Passwords**: Must be changed every 90 days
+- **Failed attempts**: Account is locked after 5 consecutive failed login attempts
+- **Password History**: System prevents reuse of the last 10 passwords
+- **Temporary Passwords**: Must be changed upon first login
+- **Password Strength**: Enforced complexity requirements as defined in the [Auth module](./modules/auth.md)
+
+### Encryption Key Rotation
+- **API Keys**: Rotated every 90 days
+- **JWT Signing Keys**: Rotated every 180 days
+- **Database Encryption Keys**: Rotated annually
+- **TLS Certificates**: Renewed 30 days before expiration
+- **Encryption at Rest Keys**: Rotated annually (AWS KMS managed)
+
+### Secret Management
+- **AWS Secrets Manager**: Used for storing all application secrets
+- **Automatic Rotation**: Configured for database credentials (every 30 days)
+- **Access Logs**: All secret access is logged and monitored
+
+### Administrator Access
+- **Privileged Access**: Reviewed monthly
+- **Session Duration**: Administrator sessions limited to 4 hours
+- **Multi-Factor Authentication**: Required for all privileged account access
+- **Just-in-Time Access**: Implemented for critical infrastructure changes
+
 ## Compliance Module
 
 Our built-in Compliance Module provides:

@@ -301,8 +301,14 @@ Provides secure access control to the platform with multi-factor authentication,
 * **Password Policies**
   * Minimum 12 characters
   * Complexity requirements (1 uppercase, 1 digit, 1 special character)
-  * Password history and reuse prevention
+  * Password history and reuse prevention (last 10 passwords)
   * Secure password reset flows
+  * Password rotation every 90 days (ISO/SOC compliant)
+  * Account lockout after 5 consecutive failed attempts
+  * Temporary password expiration (must change on first login)
+  * Password change notification to registered email/devices
+  * Password strength meter during creation/change
+  * No password reuse within 12 months
 
 * **Security Audit Logging**
   * Authentication events (login attempts, failures)
@@ -701,15 +707,23 @@ Legend: ✓ = Permitted, – = Not Permitted
   * CORS configuration
 
 * **Credential Security**
-  * Secure credential storage (hashing, salting)
+  * Secure credential storage (hashing, salting with bcrypt or Argon2)
   * Encryption of sensitive data
   * Key rotation policies
+  * Password change enforcement system:
+    * Automated notifications 14 days before expiration
+    * Password change UI with strength validation
+    * Grace period of 3 days after expiration (with warnings)
+    * Enforced change on next login after grace period
+    * Emergency override capability for administrators
 
 * **Session Management**
-  * Session timeout controls
-  * Concurrent session limits
+  * Session timeout controls (15 minutes of inactivity for normal users)
+  * Administrator session limits (4 hours maximum)
+  * Concurrent session limits (3 per user)
   * Session invalidation on security events
-  * Remember-me functionality
+  * Remember-me functionality (optional, requires re-authentication after 7 days)
+  * Complete session termination on password change
 
 ## Integration Points
 
