@@ -4,43 +4,43 @@ Provides intelligent document analysis, data extraction, and automation capabili
 
 ## Key Components
 
-* **Document AI Processing** [REQ-F-032]
+* **Document AI Processing**
   * Automatic document ingestion and classification
   * Intelligent information identification
   * Database field population
   * Document type recognition
 
-* **Human-in-the-Loop Review** [REQ-F-033]
+* **Human-in-the-Loop Review**
   * Interactive verification UI
   * Confidence scoring for extracted data
   * User correction capabilities
   * Learning from corrections
 
-* **Intelligent Document Population** [REQ-F-034]
+* **Intelligent Document Population**
   * Type-based document requirements determination
   * Field identification for necessary documents
   * Automated field population
   * Template selection and application
 
-* **Packaging Inspection AI** [REQ-F-036]
+* **Packaging Inspection AI**
   * Vision AI for packaging analysis
   * Label information extraction
   * Compliance verification
   * Defect detection
 
-* **Document Cross-Verification** [REQ-F-038]
+* **Document Cross-Verification**
   * Comparison of related documents
   * Alignment validation
   * Discrepancy detection
   * Multi-document consistency checking
 
-* **Visual Evidence Attachment** [REQ-F-037]
+* **Visual Evidence Attachment**
   * Image capture and annotation
   * Highlight of extracted information areas
   * Visual validation evidence
   * Documentation for audit purposes
 
-* **Calculations and Analysis** [REQ-F-035/040]
+* **Calculations and Analysis**
   * Quantity calculations for testing
   * Expiry date validation
   * Conformity verification
@@ -48,19 +48,19 @@ Provides intelligent document analysis, data extraction, and automation capabili
 
 ## Technical Requirements
 
-* **Natural Language Processing** [REQ-T-023]
+* **Natural Language Processing**
   * Text extraction and classification
   * Entity recognition for pharmaceutical terms
   * Relationship extraction
   * Contextual understanding
 
-* **Computer Vision** [REQ-T-024]
+* **Computer Vision**
   * Image analysis capabilities
   * Label reading
   * Defect recognition
   * Visual comparison algorithms
 
-* **Machine Learning Model Management** [REQ-T-025]
+* **Machine Learning Model Management**
   * Model versioning
   * Training data management
   * Performance monitoring
