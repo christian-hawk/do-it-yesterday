@@ -2,6 +2,8 @@
 
 Provides secure access control to the platform with multi-factor authentication, role-based authorization, and comprehensive audit logging.
 
+**Navigation:** [← Module List](./NAVIGATION.md) | [Main Documentation](../README.md) | [Security Documentation](../security.md)
+
 ## Key Components
 
 * **Multi-factor Authentication (MFA)**
@@ -304,11 +306,15 @@ Provides secure access control to the platform with multi-factor authentication,
   * Password history and reuse prevention (last 10 passwords)
   * Secure password reset flows
   * Password rotation every 90 days (ISO/SOC compliant)
-  * Account lockout after 5 consecutive failed attempts
-  * Temporary password expiration (must change on first login)
+  * Account lockout after 5 consecutive failed login attempts
+  * Temporary passwords must be changed upon first login
   * Password change notification to registered email/devices
   * Password strength meter during creation/change
-  * No password reuse within 12 months
+  * No password reuse within 12 months 
+  * Password expiration warnings starting 14 days before deadline
+  * Grace period of 3 days after expiration (with warnings)
+  * Enforced password change on next login after grace period
+  * Emergency override capability for administrators
 
 * **Security Audit Logging**
   * Authentication events (login attempts, failures)

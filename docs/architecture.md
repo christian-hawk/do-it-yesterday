@@ -2,6 +2,8 @@
 
 This document outlines the high-level architecture of the Q&C platform.
 
+**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Technology Stack](./stack.md) | [Deployment](./deployment.md) | [Modules Overview](./modules.md)
+
 ## Overview
 
 The system is composed of several key services designed to work together to provide the required functionality for quality and compliance management.

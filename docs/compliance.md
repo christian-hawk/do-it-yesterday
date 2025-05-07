@@ -2,6 +2,8 @@
 
 This document outlines the compliance standards that the Q&C platform follows.
 
+**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Security Overview](./security.md) | [Compliance Module](./modules/compliance.md)
+
 ## ISO 27001
 
 The Q&C platform is designed to comply with ISO 27001, an international standard for information security management systems (ISMS). ISO 27001 certification demonstrates that our organization follows best practices for securing data and managing information security risks.
@@ -34,11 +36,7 @@ The platform is designed to meet SOC 2 compliance requirements, focusing on the 
 To maintain ISO 27001 and SOC 2 compliance, the following rotation and renewal policies are enforced:
 
 ### Password Rotation
-- **User Passwords**: Must be changed every 90 days
-- **Failed attempts**: Account is locked after 5 consecutive failed login attempts
-- **Password History**: System prevents reuse of the last 10 passwords
-- **Temporary Passwords**: Must be changed upon first login
-- **Password Strength**: Enforced complexity requirements as defined in the [Auth module](./modules/auth.md)
+- **Password Strength and Management**: Enforced according to detailed requirements in the [Auth module](./modules/auth.md)
 
 ### Encryption Key Rotation
 - **API Keys**: Rotated every 90 days

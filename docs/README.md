@@ -1,31 +1,32 @@
 # Quality & Compliance (Q&C) Documentation
 
-This documentation provides a comprehensive overview of the AI Quality & Compliance (Q&C) platform, covering its architecture, technology stack, deployment strategy, security measures, and individual modules.
+This repository contains technical documentation for the AI Quality & Compliance (Q&C) platform.
 
 **Target Audience:** Developers, DevOps engineers, and project stakeholders involved in the development and maintenance of the Q&C platform.
 
 **Project Goal:** To build an ISO/SOC2 compliant solution for the Q&C team to manage client interactions, documents, and compliance processes efficiently.
 
-## Table of Contents
+## Documentation Structure
 
-*   [Architecture](./architecture.md)
-*   [Technology Stack](./stack.md)
-*   [Deployment](./deployment.md)
-*   [Security](./security.md)
-*   Modules
-    *   [Authentication](./modules/auth.md)
-    *   [Notifications](./modules/notifications.md)
-    *   [Clients](./modules/clients.md)
-    *   [Email Sync](./modules/email_sync.md)
-    *   [Projects](./modules/projects.md)
-    *   [Reports](./modules/reports.md)
-    *   [Collaboration](./modules/collaboration.md)
-    *   [Compliance](./modules/compliance.md)
-    *   [ZenQMS Integration](./modules/zenqms.md)
+### Core Documentation
+- [Architecture](./architecture.md) - System design, components, and AWS infrastructure
+- [Technology Stack](./stack.md) - Languages, frameworks, and libraries used
+- [Deployment](./deployment.md) - Environment configuration and CI/CD processes
+- [Security & Compliance](./security.md) - Security controls and compliance implementation
+- [Third-Party Services](./third_parties.md) - External services and integrations
+- [Timeline](./timeline.md) - Project roadmap and milestones
+
+### System Modules
+- [Modules Overview](./modules.md) - Summary of all platform modules with links to individual module documentation
+
+The platform consists of 14 modules grouped into Core, Feature, Integration, and Support categories. See the [Modules Overview](./modules.md) for details on each module's functionality.
+
+### User Experience
+- [User Journey](./user_journey.md) - End-to-end user workflows
 
 ## Design Mockups
 
-Initial design mockups can be found in the `img` directory. Click on a preview to open the full image in a new tab.
+Design mockups can be found in the `img` directory:
 
 <table>
   <tr>
@@ -35,4 +36,16 @@ Initial design mockups can be found in the `img` directory. Click on a preview t
   </tr>
 </table>
 
-*(Note: This documentation is a work in progress.)* 
+## Internal Documentation
+
+Reference materials and workshop transcripts are available in:
+- [Internal Documentation](./internal_docs/) - Original source documents
+- [Extracted Text](./internal_docs_extracted/) - Text-extracted versions for searchability
+
+## Navigation
+
+For easier navigation through the documentation:
+- [Documentation Navigation](./NAVIGATION.md) - Quick access to all documentation
+- [Module Navigation](./modules/NAVIGATION.md) - Quick access to all modules
+
+*(Note: This documentation is a work in progress and will be updated throughout the development lifecycle.)*

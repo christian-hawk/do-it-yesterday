@@ -2,6 +2,8 @@
 
 This document outlines the end-to-end user journeys through the Q&C platform, describing how users interact with the system from initial triggers through to completion of key processes.
 
+**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Modules Overview](./modules.md) | [Architecture](./architecture.md)
+
 ## Core User Personas
 
 ### 1. Quality Control Officer (QCO)
