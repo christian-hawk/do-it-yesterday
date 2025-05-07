@@ -160,7 +160,7 @@ Provides intelligent document analysis, data extraction, and automation capabili
 
 ## Performance Requirements
 
-* Document processing completed within 30 seconds [REQ-NF-002]
+* Document processing completed within 30 seconds
 * Extraction accuracy ≥90% for standard documents
 * Database field mapping accuracy ≥98%
 * Support for concurrent processing of multiple documents

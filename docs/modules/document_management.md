@@ -4,13 +4,13 @@ Handles document storage, processing, version control, and workflow management f
 
 ## Key Components
 
-* **Document Storage and Organization** [REQ-F-006]
+* **Document Storage and Organization**
   * Centralized document repository
   * Folder structure for client/project organization
   * Metadata-based document organization
   * Link to database record relationships
 
-* **Document Type Management** [REQ-F-007]
+* **Document Type Management**
   * Support for various document types:
     * Warehouse receiving reports
     * Bills of lading
@@ -25,31 +25,31 @@ Handles document storage, processing, version control, and workflow management f
   * Document type recognition and classification
   * Type-specific metadata fields
 
-* **Form Auto-Population** [REQ-F-009]
+* **Form Auto-Population**
   * Template management
   * Database-driven form population
   * Dynamic field mapping
   * Form preview and editing
 
-* **Document Workflow Management** [REQ-F-010]
+* **Document Workflow Management**
   * Workflow state tracking
   * Automatic filing to client folders
   * Proper naming conventions enforcement
   * Process stage indicators
 
-* **Filename Standardization** [REQ-F-011]
+* **Filename Standardization**
   * Consistent naming patterns
   * Automatic renaming based on metadata
   * Inclusion of client, lot, PO identifiers
   * Configurable naming rules
 
-* **Version Control** [REQ-F-012/013]
+* **Version Control**
   * Document version tracking
   * Change history recording
   * Version comparison
   * Database field updates on version changes
 
-* **Document Format Conversion** [REQ-F-014]
+* **Document Format Conversion**
   * Word to PDF conversion
   * Format standardization
   * Document integrity preservation
@@ -58,19 +58,19 @@ Handles document storage, processing, version control, and workflow management f
 ## Technical Requirements
 
 * **Storage Integration**
-  * Network Attached Storage (NAS) integration [REQ-T-010]
+  * Network Attached Storage (NAS) integration
   * Cloud storage options
   * Secure storage access
   * Backup and recovery
 
 * **Document Processing**
-  * OCR capabilities [REQ-T-022]
+  * OCR capabilities
   * Text extraction
   * PDF generation and manipulation
   * Digital signature support
 
 * **Validation and Verification**
-  * Field validation against source documents [REQ-F-008]
+  * Field validation against source documents
   * Content integrity checks
   * Metadata verification
   * Automated quality control
