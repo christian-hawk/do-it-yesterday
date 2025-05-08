@@ -1,3 +1,5 @@
 ***internal_docs***
 **/.claude/settings.local.json
 ***wip***
+.DS_Store
+.idea
