@@ -128,16 +128,16 @@ For a detailed database model of the Client Information Record (CIR) system, see
 The data model includes:
 
 ```
-+----------------+       +------------------+       +-------------+
-| ClientRecords  |-------| Products         |-------| Sites       |
-+----------------+       +------------------+       +-------------+
-| RecordID (PK)  |       | ProductID (PK)   |       | SiteID (PK) |
-| DocumentNumber |       | ProductName      |       | SiteName    |
-| ClientName     |       | AlternateName    |       | Address     |
-| ClientAddress  |<---+  | MAH_OrganizationID|      | Country     |
-| AsOfDate       |    |  | ClientRecordID   |      | DEL         |
-| ...            |    |  | ...              |      | ...         |
-+----------------+    |  +------------------+      +-------------+
++----------------+       +-------------------+       +-------------+
+| ClientRecords  |-------| Products          |-------| Sites       |
++----------------+       +-------------------+       +-------------+
+| RecordID (PK)  |       | ProductID (PK)    |       | SiteID (PK) |
+| DocumentNumber |       | ProductName       |       | SiteName    |
+| ClientName     |       | AlternateName     |       | Address     |
+| ClientAddress  |<---+  | MAH_OrganizationID|       | Country     |
+| AsOfDate       |    |  | ClientRecordID    |       | DEL         |
+| ...            |    |  | ...               |       | ...         |
++----------------+    |  +-------------------+       +-------------+
 ```
 
 ### Key Database Components
