@@ -147,6 +147,7 @@ The system provides a framework for managing MFA policies:
      │                     │───────────────────────>│                         │
      │                     │                        │                         │
      │                     │  3. Require TOTP       │                         │
+     │                     │  verification          │                         │
      │                     │<───────────────────────│                         │
      │                     │                        │                         │
      │  4. Prompt for TOTP │                        │                         │
@@ -201,23 +202,24 @@ The system provides a framework for managing MFA policies:
      │                     │  & Request MFA         │                         │
      │                     │───────────────────────>│                         │
      │                     │                        │                         │
-     │                     │  3. Require SMS OTP    │                         │
-     │                     │<───────────────────────│                         │
-     │                     │                        │                         │
-     │  4. Prompt for OTP  │                        │                         │
-     │  (Wait for SMS)     │                        │                         │
-     │<────────────────────│                        │                         │
-     │                     │                        │                         │
-     │                     │                        │  5. Generate OTP &      │
+     │                     │                        │  3. Generate OTP &      │
      │                     │                        │  Call Vonage API        │
      │                     │                        │  with phone number      │
      │                     │                        │  and message            │
      │                     │                        │────────────────────────>│
      │                     │                        │                         │
-     │                     │                        │  6. Process SMS         │
+     │                     │                        │  4. Process SMS         │
      │                     │                        │  via global networks    │
      │                     │                        │  with delivery tracking │
      │                     │                        │<────────────────────────│
+     │                     │                        │                         │
+     │                     │  5. Require SMS OTP    │                         │
+     │                     │  verification          │                         │
+     │                     │<───────────────────────│                         │
+     │                     │                        │                         │
+     │  6. Prompt for OTP  │                        │                         │
+     │  (Wait for SMS)     │                        │                         │
+     │<────────────────────│                        │                         │
      │                     │                        │                         │
      │  7. Receive SMS     │                        │                         │
      │  with OTP Code      │                        │                         │
@@ -257,35 +259,38 @@ The system provides a framework for managing MFA policies:
      │                     │  & Request MFA         │                         │
      │                     │───────────────────────>│                         │
      │                     │                        │                         │
-     │                     │  3. Require Email OTP  │                         │
-     │                     │<───────────────────────│                         │
-     │                     │                        │                         │
-     │  4. Prompt for OTP  │                        │                         │
-     │  (Check Email)      │                        │                         │
-     │<────────────────────│                        │                         │
-     │                     │                        │                         │
-     │                     │                        │  5. Generate OTP        │
+     │                     │                        │  3. Generate OTP        │
      │                     │                        │  & Send Email           │
      │                     │                        │────────────────────────>│
      │                     │                        │                         │
+     │                     │                        │  4. Email               │
+     │                     │                        │  Processed              │
+     │                     │                        │<────────────────────────│
      │                     │                        │                         │
+     │                     │  5. Require Email OTP  │                         │
+     │                     │  verification          │                         │
+     │                     │<───────────────────────│                         │
      │                     │                        │                         │
-     │  6. Receive Email   │                        │                         │
+     │  6. Prompt for OTP  │                        │                         │
+     │  (Check Email)      │                        │                         │
+     │<────────────────────│                        │                         │
+     │                     │                        │                         │
+     │  7. Receive Email   │                        │                         │
      │  with OTP Code      │                        │                         │
      │<────────────────────────────────────────────────────────────────────── │
      │                     │                        │                         │
-     │  7. Enter OTP Code  │                        │                         │
+     │  8. Enter OTP Code  │                        │                         │
      │────────────────────>│                        │                         │
      │                     │                        │                         │
-     │                     │  8. Verify OTP Code    │                         │
+     │                     │  9. Verify OTP Code    │                         │
      │                     │───────────────────────>│                         │
      │                     │                        │                         │
-     │                     │  9. Authentication     │                         │
+     │                     │  10. Authentication    │                         │
      │                     │  Successful +          │                         │
      │                     │  JWT Token             │                         │
      │                     │<───────────────────────│                         │
      │                     │                        │                         │
-     │  10. Redirect to    │                        │                         │
+     │  11. Redirect to    │                        │                         │
      │  Dashboard          │                        │                         │
      │<────────────────────│                        │                         │
      │                     │                        │                         │
