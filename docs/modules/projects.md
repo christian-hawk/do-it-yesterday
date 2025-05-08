@@ -129,7 +129,6 @@ The Projects module manages pharmaceutical release projects that organize and tr
   * Progress indicators and metrics
   * Timeline visualization
   * Action item highlighting
-  * Risk indicators
 
 * **Project Creation Wizard**
   * Step-by-step creation process
@@ -161,7 +160,7 @@ The Projects module manages pharmaceutical release projects that organize and tr
 * **Automatic Initiation**
   * Email with attachment from Warehouse is analyzed by system
   * Project information extracted from Warehouse Receiving Report
-  * Quality Control Officer verifies extracted data and confirms initiation
+  * Quality Control Officer verifies extracted data and confirms initiation / fills in missing information
 
 * **Semi-Automatic Initiation**
   * Quality Control Officer uploads documents to system
@@ -175,7 +174,7 @@ The Projects module manages pharmaceutical release projects that organize and tr
 
 #### Initial Quality Check Documentation
 
-The initial receiving inspection consists of two main components, with all questions requiring Yes/No/NA responses and allowing comments:
+The initial documentation will create a record in the system consisting of two main components:
 
 ##### Shipment Inspection Details
 
@@ -214,45 +213,12 @@ The initial receiving inspection consists of two main components, with all quest
   * Deactivation Times
   * Temperature Excursion Assessment
 
-##### Documentation Requirements
-
-* Inspector Identification (name, signature)
-* Inspection Date and Time
-* Additional Comments/Observations
-* Photographic Evidence (when applicable)
-* Temperature Data Reports (when applicable)
-
-#### User Flow
-
-1. Warehouse staff completes initial inspection upon receipt:
-   * Inspects trailer/container condition
-   * Assesses product packaging and condition
-   * Documents temperature monitoring devices (if applicable)
-   * Completes standardized inspection form
-   * Takes photos of exceptions (if any)
-
-2. Inspection documentation is transmitted to Q&C system:
-   * Via email with attachments (automatic)
-   * Via direct upload (semi-automatic)
-   * Via manual data entry (manual)
-
-3. Quality Control Officer reviews documentation:
-   * Verifies completeness of all required fields
-   * Reviews any reported exceptions
-   * Assesses temperature data (if applicable)
-   * Determines if additional information is needed
-
-4. Project creation decision:
-   * If documentation complete: Create project and proceed
-   * If minor information missing: Request additional information
-   * If significant issues identified: Escalate for immediate review
-
-5. Project setup by QCO:
-   * Client association
-   * Product/lot information entry
-   * Team assignment
-   * Initial timeline establishment
-   * Document attachment/linking
+* **Supporting documentation**
+  * Inspector Identification (name)
+  * Inspection Date and Time
+  * Additional Comments/Observations
+  * Photographic Evidence (when applicable)
+  * Temperature Data Reports (when applicable)
 
 #### Status Indicators
 
@@ -274,43 +240,120 @@ The initial receiving inspection consists of two main components, with all quest
   * Special handling requirements identified
   * Investigation initiated (for critical issues)
 
-#### UX Requirements
+### 2. Sample Request Form Generation
 
-* **Project Initiation Interface**
-  * Tabbed interface for the three initiation methods
-  * Document upload area with drag-and-drop support
-  * Data extraction preview and validation
-  * Inspection form visualization
-  * Temperature data visualization (when applicable)
-  * Exception highlighting and categorization
-  * Client selection with search capabilities
-  * Team member assignment with availability indicators
-  * Timeline calculation based on client SLAs
-  * Required field validation
-  * Save as draft capability
-  
-* **Quality Check Dashboard**
-  * Visual indicator of documentation completeness
-  * Exception summary with severity indicators
-  * Temperature compliance status (when applicable)
-  * Image gallery for uploaded photos
-  * Document linking and cross-reference tools
-  * Approval workflow controls
-  * Communication tools for information requests
+**Stage Definition:**
+* The system determines sample requirements based on product type and client specifications
+* System references Master Product Database for product details and testing requirements
+* Sample Requirements Summary is used to determine standard quantities for each product type
+* Confirmatory Testing Schedule consulted for drug products
+* Sample Request Form (QR-036) generated with calculated quantities for:
+  * Testing Laboratory samples
+  * Quality Control inspection samples
+  * Retention samples
+  * Other samples (Health Canada, client requests, etc.)
+* Form review and approval by Quality Control Officer
+* Distribution to Warehouse with specific handling instructions
 
-### 2. Sample Request Form generation
+**Required Documents for the Workflow:**
+* Master Product Database (QR-019)
+* Sample Requirements Summary (QR-015)
+* Confirmatory Testing Schedule (QR-049) (if applicable)
+* Warehouse Receiving Report
+* Client Information Record
 
-* **Sample Request Form generation:**
-  * Based on Master Product Database & Sample Requirements Summary & Confirmatory Testing Schedule (if applicable - for drugs) the system creates Sample Request Form
-  * The QCO approves Sample Request Form:
-    * Client name
-    * Receiving number
-    * Date of warehouse receipt
-    * Product name and details
-    * Quantity needed for testing
-    * Quantity needed for Q&C inspection
-    * Quantity for retention
-  * The form is sent to the Warehouse via email with relevant parties CC'd
+**Process Flow:**
+1. Disposition Consultant (DC) accesses the Sample Management screen for assigned project
+2. System displays product information from Warehouse Receiving Report
+3. System retrieves testing requirements from Master Product Database
+4. DC reviews product specifications and requirements:
+   * Verifies product codes and lot numbers
+   * Confirms required testing based on product type
+   * Reviews client-specific testing requirements
+   * Checks for annual testing needs or special requests
+5. System calculates sample quantities needed based on:
+   * Standard testing requirements
+   * Client-specific requirements
+   * Retention policy requirements
+   * Any special requests
+6. DC reviews and adjusts calculated quantities if needed
+7. DC adds any special handling or shipping instructions
+8. DC submits completed form for QCO approval
+9. QCO reviews and approves the Sample Request Form
+10. System generates formal Sample Request Form (QR-036)
+11. System distributes the form to warehouse via email
+12. System updates project status and notifies relevant stakeholders
+
+**Technical Requirements:**
+* Integration with Master Product Database
+* Automated calculation of sample quantities
+* Digital signature capability for approvals (MK: Docusign? Through our app, or bi-directional from ZenQMS?)
+* Email distribution functionality with CC capabilities
+* Audit trail of form creation and approval
+* Version control for form revisions
+* Template-based generation with dynamic fields
+* Validation checks for required quantities
+* Auto-population of client and product details
+* Error detection for inconsistent or missing information
+* ZenQMS synchronization
+
+**Status Indicators:**
+* Sample requirements determined
+* Sample request form completed
+* QCO approval obtained
+* Form sent to warehouse
+* Sample collection confirmed
+
+#### Automatically generated document example
+```
++---------------------------------------------------------------+
+|                     QUALITY RECORD: QR-036-2                  |
+|                      Sample Request Form                      |
++------------------------+--------------------------------------+
+| MCP McCaughey          |                                      |
+| Consumer Products      |                                      |
++------------------------+--------------------------------------+
+
++---------------------------------------------------------------+
+| Receiving Report # PO # PSD18949-18056 (DRS) | Date Received: 14-APR-2025 |
++--------------------------------------------+------------------------+
+
++----------------+-------------------+------------------+----------+----------+----------+----------+
+|                |                   |                  | *QTY for | **QTY    | ***QTY   | ****QTY  |
+| Product Code   | Product Name      | Lot #            | Testing  | for Q&C  | for      | for Other|
+|                |                   |                  | (units)  | (units)  | Retains  | samples  |
+|                |                   |                  |          |          | (units)  | (units)  |
++----------------+-------------------+------------------+----------+----------+----------+----------+
+| DRS-90000138   | DS Freeze Away    | (L) 642291T872974| N/A      | 1 Unit   | N/A      | 2 Unit   |
+|                | 12 Treatments     |                  |          |          |          |          |
++----------------+-------------------+------------------+----------+----------+----------+----------+
+| DRS-90000138   | DS Freeze Away    | (L) 642291T873006| N/A      | 1 Unit   | N/A      | 2 Unit   |
+|                | 12 Treatments     |                  |          |          |          |          |
++----------------+-------------------+------------------+----------+----------+----------+----------+
+
++---------------------------------------------------------------+
+| Special Instructions (include shipping and handling details as applicable): |
++---------------------------------------------------------------+
+| * Quantity to be sent to Testing Laboratory                   |
++---------------------------------------------------------------+
+| ** Quantity to be sent to Quality Control Officer (Q&C)       |
++---------------------------------------------------------------+
+| Quality & Compliance Services Inc.                            |
+| 2000 Argentia Road, Plaza 2, Suite 220                        |
+| Mississauga, ON                                               |
+| L5N 1V8                                                       |
++---------------------------------------------------------------+
+| *** Quantity to be stored at the warehouse as retention sample|
++---------------------------------------------------------------+
+| ****Quantity requested as Other samples                       |
+| (specify if requested by Client, Health Canada etc.)          |
++---------------------------------------------------------------+
+
+| Prepared by:                  | Date:                          |
++-------------------------------+--------------------------------+
+|                               |                                |
++-------------------------------+--------------------------------+
+```
 
 ### 3. Warehouse Samples Processing
   * Warehouse pulls requested samples based on Sample Request Form (QR-036)
@@ -347,7 +390,7 @@ MK: Is there any approval process to that? Do we need to keep track of it?
 ### 5. Physical Inspection
 
 **Stage Definition:**
-* Creation of inspection record in ZenQMS by Packaging Inspection Consultant
+* Creation of inspection record in the application by Packaging Inspection Consultant
 * Execution of visual inspection for:
   * Defects (missing caps, labels, cracked packaging)
   * Primary container labeling (DIN/NPN/DIN-HM, lot number, expiry date)
@@ -359,38 +402,132 @@ MK: Is there any approval process to that? Do we need to keep track of it?
 * Flagging and escalation of issues if found
 * Sign-off on inspection checklist sections
 
-**Required Documents:**
+**Required Documents for the Workflow:**
 * Packaging Inspection Checklist (QR-014)
 
-**Status Indicators:**
-* Inspection record created
-* Inspection completed
-* Issues identified (if any)
-* Inspection approved
+**Process Flow:**
+1. Packaging Inspection Consultant (PIC) accesses the mobile inspection interface
+2. System presents structured inspection checklist based on product type
+3. For each section of the inspection:
+   * PIC selects the required angles
+   * PIC captures photos of relevant packaging components:
+     - Primary container (front and back)
+     - Secondary packaging (if applicable)
+     - Inserts and leaflets (if applicable)
+     - Lot number and expiry date markings
+     - Any defects or issues found
+   * System automatically tags photos with inspection point and timestamp
+4. System processes form photos using AI to extract:
+   * Inspection date and receiving information
+   * Product details and identifiers
+   * Lot numbers and expiry dates
+   * Inspection results and findings
+   * Inspector signature and timestamp
+5. System presents extracted data for PIC verification
+6. PIC confirms or corrects extracted data
+7. System integrates photo evidence and form data into inspection record
+8. QCO receives notification of completed inspection for review
+9. QCO reviews inspection data and photos before approval
 
-**User Flow:**
-1. Packaging Inspection Consultant receives notification of samples ready for inspection
-2. Consultant accesses Physical Inspection screen for the project
-3. System displays inspection requirements based on product type
-4. Consultant performs inspection and documents results in the system:
-   - Visual appearance assessment
-   - Primary and secondary container labeling verification
-   - DIN/NPN/lot number/expiry date confirmation
-   - Photographs of packaging components
-5. Consultant completes inspection checklist in system (linked to ZenQMS)
-6. If issues are found, consultant flags them and notifies the DC
-7. Consultant signs off on inspection results
+**Technical Requirements:**
+* Mobile-optimized photo capture interface
+* Form data extraction
+* Secure storage of inspection photos with proper categorization
+* Integration with inspection checklist data model
+* Image optimization for storage efficiency while maintaining clarity
+* Audit trail of original images and extracted data
+* Synchronization of approved results to ZenQMS
 
-**UX Requirements:**
-* **Physical Inspection Interface**
-  * Structured inspection checklist
-  * Mobile-friendly design for use during inspection
-  * Photo capture and upload capability
-  * Defect categorization tools
-  * Comparison with reference images
-  * Digital signature capability
-  * Issue flagging with severity classification
+#### Automatically generated document example
+The document is generated based on attached photographs and previous project documentation. 
 
+```
++---------------------------------------------------------------+
+|                  QUALITY RECORD: QR-014-4                     |
+|               Packaging Inspection Checklist                  |
++------------------------+--------------------------------------+
+|                    Section 1 - Receiving                      |
++------------------------+--------------------------------------+
+| Receiving Date:        |                                      |
++------------------------+--------------------------------------+
+| Brand, Product Name,   |                                      |
+| Strength/Size:         |                                      |
++------------------------+--------------------------------------+
+| Item # / Product Code: |                                      |
++------------------------+--------------------------------------+
+| Lot #:                 |                                      |
++------------------------+--------------------------------------+
+| Inside Lot # (if diff  |                                      |
+| from case):            |                                      |
++------------------------+--------------------------------------+
+| Quantity Received:     |                                      |
++------------------------+--------------------------------------+
+| Damages:               |                                      |
++------------------------+--------------------------------------+
+| Samples (incl Retains):|                                      |
++------------------------+--------------------------------------+
+| Quantity for           |                                      |
+| Disposition:           |                                      |
++------------------------+--------------------------------------+
+
++---------------------------------------------------------------+
+|                 Section 2 - Product Inspection                |
++---------------------------------------------------------------+
+| Product Visual Inspection Found to be Acceptable:             |
+| (i.e. no visible defects)        [ ] Yes      [ ] No          |
++---------------------------------------------------------------+
+
++----------------+---------------+---------------+-------------+-------------+
+| Component      | Primary       | Secondary     | On Insert   | On French   |
+|                | Container     | Container     |             | Insert      |
++----------------+---------------+---------------+-------------+-------------+
+| DIN/NPN # As   |               |               |             |             |
+| Shown:         |               |               |             |             |
++----------------+---------------+---------------+-------------+-------------+
+| Lot # As Shown:|               |               |             |             |
+|                |               |               |             |             |
++----------------+---------------+---------------+-------------+-------------+
+| Expiry Date As |               |               |             |             |
+| Shown:         |               |               |             |             |
++----------------+---------------+---------------+-------------+-------------+
+| Comments:      |               |               |             |             |
+|                |               |               |             |             |
++----------------+---------------+---------------+-------------+-------------+
+
+| Inspected by:             | Date:                             |
++---------------------------+-----------------------------------+
+
++---------------------------------------------------------------+
+|              Section 3 - Packaging Component Codes            |
++-------------------------------+-------------------------------+
+| Primary Front Label Code:     |                               |
++-------------------------------+-------------------------------+
+| Primary Back Label Code:      |                               |
++-------------------------------+-------------------------------+
+| Secondary Carton Code:        |                               |
++-------------------------------+-------------------------------+
+| Insert Code on Insert:        |                               |
++-------------------------------+-------------------------------+
+| Insert Code on French Insert: |                               |
++-------------------------------+-------------------------------+
+
+| Inspected by:                 | Date:                         |
++-------------------------------+-------------------------------+
+
++------------------------------------------------------------------------+
+|               Section 4 - QCO Packaging Component Approvals            |
++--------------------------------+--------+--------+--------+------------+
+| Approval Item                  | Yes    | No     | N/A    | Deviation #|
++--------------------------------+--------+--------+--------+------------+
+| Meets Packaging Inspection:    | [ ]    | [ ]    | [ ]    |            |
++--------------------------------+--------+--------+--------+------------+
+| Meets Unique Identifier        | [ ]    | [ ]    | [ ]    |            |
+| Certificate (as per QR-018):   |        |        |        |            |
++--------------------------------+--------+--------+--------+------------+
+
+| Approved by:                   | Date:                                 |
++--------------------------------+---------------------------------------+
+```
 
 ### 6. Document Collection and Verification
 
@@ -839,3 +976,27 @@ A client can have multiple projects, but each project belongs to exactly one cli
   * Out-of-specification flagging mechanism
   * Communication thread with Disposition Consultant
 
+
+#### UX Requirements
+
+* **Project Initiation Interface**
+  * Tabbed interface for the three initiation methods
+  * Document upload area with drag-and-drop support
+  * Data extraction preview and validation
+  * Inspection form visualization
+  * Temperature data visualization (when applicable)
+  * Exception highlighting and categorization
+  * Client selection with search capabilities
+  * Team member assignment with availability indicators
+  * Timeline calculation based on client SLAs
+  * Required field validation
+  * Save as draft capability
+  
+* **Quality Check Dashboard**
+  * Visual indicator of documentation completeness
+  * Exception summary with severity indicators
+  * Temperature compliance status (when applicable)
+  * Image gallery for uploaded photos
+  * Document linking and cross-reference tools
+  * Approval workflow controls
+  * Communication tools for information requests
