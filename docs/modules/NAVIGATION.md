@@ -8,6 +8,7 @@ Use this navigation page to quickly find any module's documentation.
 
 ### Core Modules
 - [Authentication](./auth.md)
+- [Permissions](./permissions.md)
 - [Clients](./clients.md)
 - [Projects](./projects.md)
 - [Document Management](./document_management.md)
