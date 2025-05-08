@@ -205,3 +205,212 @@ The system maintains specialized tables for each document type (SOPs, specificat
 | US-ZEN-009 | QA Specialist | Select SOPs from the ZenQMS catalog when creating client records | Ensure client configuration uses current approved procedures |
 | US-ZEN-010 | Quality Manager | Be notified when referenced SOPs are updated in ZenQMS | Assess impact of procedure changes on client operations |
 | US-ZEN-011 | System Administrator | Configure document type filters for synchronization | Control which document types are automatically synchronized |
+
+
+
+
+
+
+Default
+
+Links/Attachments
+ Show less
+ISSUE PI-1054: Packaging Inspection (L) LOT4L03AY
+81807C-4L03AY Updated.pdf
+81807C-PO72550-4L03AY-20250111 COA.pdf
+022425 - TRO31013 (e.l.f).pdf
+ISSUE DEV-298: Temperature excursion for 81807C and 57227C
+ISSUE DEV-299: Documents not approved prior to implementation
+ISSUE DEV-288: Temperature excursion during transportation
+
+QCI Customer
+DSV
+Receiving Date
+24-FEB-2025
+Receiving #
+TRO31013
+Brand, Product Name and Size
+Suntouchable! Invisible Sunscreen SPF 35 50 ml
+show more
+Product Item Code
+81807C
+DIN/NPN?
+DIN
+DIN/NPN #
+DIN 02540614
+Lot #
+(L) LOT4L03AY
+Fabricator
+Zhejiang AYAN Biotech Co., Ltd.,
+Warehouse
+DSV Solutions Inc.
+Direct Shipment
+No
+Product scope
+Non-MRA
+
+Fabricator’s/Manufacturer's C of A
+Yes
+Fabricator’s/Manufacturer's C of C
+N/A
+Fabricator’s/Manufacturer's C of M
+Yes
+HC Group 2 Lot Release Letter
+N/A
+HC Group 3 Lot Release Letter
+N/A
+HC Group 4 Faxback
+N/A
+Batch Certificate
+N/A
+Executed Batch Record
+N/A
+Previously Reviewed?
+Yes
+Reference # of previously reviewed
+DISP-2111
+
+Fabricator Deviation #
+NC-2025-022
+show less
+Fabricator Deviation Assessed and Approved?
+N/A
+If Fabricator Deviation Not Approved Provide Details
+Refer to CAPA-261
+show less
+Fabricator Rework #
+N/A
+Fabricator Rework Assessed and Approved?
+N/A
+If Fabricator Rework Not Approved Provide Details
+N/A
+show less
+Warehouse Receiving Report(s), Shipment Condition and Trailer Inspection Assessed and Approved
+Yes
+If Warehouse Receiving Report(s), Shipment Condition and Trailer Inspection are Not Acceptable Provide Details
+N/A
+show less
+Temperature Data Loggers Information Assessed and Approved?
+N/A
+If Temperature Data Loggers Not Approved Provide Details
+N/A
+show less
+
+Exempt from Identity and Confirmatory Testing?
+Yes
+Full testing
+N/A
+
+Full testing Available and Acceptable?
+N/A
+show less
+Annual Confirmatory
+N/A
+Annual Confirmatory Available and Acceptable
+N/A
+show less
+
+Identity Testing 
+N/A
+Identity Testing Available and Acceptable?
+N/A
+show less
+Unique Identifier (DIN) Available and Acceptable?
+N/A
+Packaging Inspection Available and Acceptable?
+Yes
+If Packaging Inspection not Available and Acceptable provide details
+N/A
+show less
+
+Date of Manufacture
+28-DEC-2024
+Shelf Life (months)
+24 months
+Calculated Expiry Date
+EXP 2026-12
+Expiry Date on Product
+EXP 2026-12
+
+Record Deviation(s) #
+DEV-288, DEV-298 and DEV-299
+Deviations Closed?
+Yes
+Testing Lab Deviation # (for OOS)
+N/A
+Testing Lab Deviation # (for OOS) Available and Acceptable?
+N/A
+show less
+Comments
+N/A
+show less
+Status
+Approved
+Quantity Dispositioned (specify units or cases)
+3996 units
+
+
+PACKAGE Inspection:
+QCI Customer
+DSV
+Receiving Date
+24-FEB-2025
+Receiving #
+TRO31013
+Brand, Product Name, Strength/Size
+Suntouchable! Invisible Sunscreen SPF 35 50 ml
+show more
+Product Item Code
+81807C
+Lot#
+(L) LOT4L03AY
+Inside Lot # (if different from case)
+N/A
+Quantity Received (specify units or cases)
+10009 Units
+Quantity Damaged (specify units or cases)
+0
+Quantity of Samples (including Retains) (specify units or cases)
+36 Units
+Quantity available for Disposition [Received – (Damages + Samples)] (specify units or cases)
+9973 Units
+
+Product Visual Inspection Found to be Acceptable?
+Yes
+If Product Visual Inspection is Found to be Unacceptable, describe the issue
+N/A
+show more
+
+Record Primary Container DIN / NPN # as shown
+DIN 02540614
+Record Primary Container Lot # as shown
+LOT4L03AY
+Record Primary Container Expiry Date as shown
+EXP 2026-12
+Record Secondary Container DIN / NPN # as shown
+DIN 02540614
+Record Secondary Container Lot # as shown
+LOT4L03AY
+Record Secondary Container Expiry Date as shown
+EXP 2026-12
+Record Insert DIN / NPN # as shown (if applicable)
+N/A
+Record French Insert DIN/NPN # as shown (if applicable)
+N/A
+Comments
+N/A
+show more
+
+Primary Front Label Code as shown on product
+81807 (Code is available on the tube top)
+Primary Back Label Code as shown on product (if applicable)
+N/A
+Secondary Carton Label Code as shown on product
+B81807C-4
+Insert Code as shown on insert
+N/A
+Insert Code as shown on French insert (if applicable)
+N/A
+
+Section 1 Date Completed
+06-MAR-2025

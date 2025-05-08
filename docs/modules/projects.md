@@ -156,18 +156,147 @@ The Projects module manages pharmaceutical release projects that organize and tr
 
 ### 1. Project Initiation
 
-* **Project Initiation trigger:**
-  * **Automatic**
-    * Email with attachment from the Warehouse is analysed and project information is extracted based on Warehouse Receiving Report, including but not limited to:
-      * Truck and trailer inspection details recorded
-      * Temperature data logger information captured (if applicable)
-      * Product details: (name, lot number, quantity received, temperature data logger number and temperature data report (if present) documented
-      * Damage assessment recorded (if applicable)
-    * Quality Control Officer verifies the data and initiates project
-  * **Semi Automatic**
-    * Quality Control Officer uploads the documents for the system to extract project information
-  * **Manual**
-    * Quality Control Officer manually enters the data
+#### Initiation Methods
+
+* **Automatic Initiation**
+  * Email with attachment from Warehouse is analyzed by system
+  * Project information extracted from Warehouse Receiving Report
+  * Quality Control Officer verifies extracted data and confirms initiation
+
+* **Semi-Automatic Initiation**
+  * Quality Control Officer uploads documents to system
+  * System extracts project information for verification
+  * QCO confirms data and initiates project
+
+* **Manual Initiation**
+  * Quality Control Officer manually enters all required information
+  * System validates entered data
+  * QCO confirms data and initiates project
+
+#### Initial Quality Check Documentation
+
+The initial receiving inspection consists of two main components, with all questions requiring Yes/No/NA responses and allowing comments:
+
+##### Shipment Inspection Details
+
+* **Receiving Information**
+  * Receiving Report Number
+  * Receipt Date and Time
+  * Carrier Name
+  * Purchase Order Reference
+  * Transit Duration
+  * Transportation Service Type (Non-controlled, Heated, Refrigerated, Ambient)
+
+* **Container/Trailer Assessment**
+  * Container/Trailer Number
+  * Seal Status and Number (if sealed)
+  * Structural Condition (walls, floor, ceiling)
+  * Odor Assessment
+  * Cleanliness and Pest Status
+  * Product Packaging Integrity (shrink wrap condition)
+  * Temperature Sensing (hot/cold/frozen to touch)
+  * Container Condition (damage, soiling, leakage)
+  * Temperature Monitoring Requirements
+  * Temperature Monitoring Usage and Settings
+
+##### Product Inspection Details
+
+* **Temperature-Sensitive Product Assessment**
+  * Appropriate Packaging Verification
+  * Cold Chain Verification (ice pack condition if applicable)
+  * Product Temperature Assessment
+  * Temperature Monitoring Devices/Indicators Usage
+
+* **Temperature Monitoring Details** (when applicable)
+  * Device/Indicator Type
+  * Quantity of Devices/Indicators
+  * Serial Numbers and Calibration Expiry Dates
+  * Deactivation Times
+  * Temperature Excursion Assessment
+
+##### Documentation Requirements
+
+* Inspector Identification (name, signature)
+* Inspection Date and Time
+* Additional Comments/Observations
+* Photographic Evidence (when applicable)
+* Temperature Data Reports (when applicable)
+
+#### User Flow
+
+1. Warehouse staff completes initial inspection upon receipt:
+   * Inspects trailer/container condition
+   * Assesses product packaging and condition
+   * Documents temperature monitoring devices (if applicable)
+   * Completes standardized inspection form
+   * Takes photos of exceptions (if any)
+
+2. Inspection documentation is transmitted to Q&C system:
+   * Via email with attachments (automatic)
+   * Via direct upload (semi-automatic)
+   * Via manual data entry (manual)
+
+3. Quality Control Officer reviews documentation:
+   * Verifies completeness of all required fields
+   * Reviews any reported exceptions
+   * Assesses temperature data (if applicable)
+   * Determines if additional information is needed
+
+4. Project creation decision:
+   * If documentation complete: Create project and proceed
+   * If minor information missing: Request additional information
+   * If significant issues identified: Escalate for immediate review
+
+5. Project setup by QCO:
+   * Client association
+   * Product/lot information entry
+   * Team assignment
+   * Initial timeline establishment
+   * Document attachment/linking
+
+#### Status Indicators
+
+* **Documentation Status**
+  * Documentation received
+  * Documentation verified
+  * Additional information requested (if applicable)
+  * Temperature verification complete (if applicable)
+
+* **Project Status**
+  * Project initiated
+  * Team assigned
+  * Timeline established
+  * Client notified (if applicable)
+
+* **Quality Exception Status** (if applicable)
+  * Exceptions documented
+  * Exception severity assessed
+  * Special handling requirements identified
+  * Investigation initiated (for critical issues)
+
+#### UX Requirements
+
+* **Project Initiation Interface**
+  * Tabbed interface for the three initiation methods
+  * Document upload area with drag-and-drop support
+  * Data extraction preview and validation
+  * Inspection form visualization
+  * Temperature data visualization (when applicable)
+  * Exception highlighting and categorization
+  * Client selection with search capabilities
+  * Team member assignment with availability indicators
+  * Timeline calculation based on client SLAs
+  * Required field validation
+  * Save as draft capability
+  
+* **Quality Check Dashboard**
+  * Visual indicator of documentation completeness
+  * Exception summary with severity indicators
+  * Temperature compliance status (when applicable)
+  * Image gallery for uploaded photos
+  * Document linking and cross-reference tools
+  * Approval workflow controls
+  * Communication tools for information requests
 
 ### 2. Sample Request Form generation
 
@@ -189,6 +318,8 @@ The Projects module manages pharmaceutical release projects that organize and tr
     * Samples for lab testing are sent to designated lab
     * Samples for physical inspection are sent to Q&C office
     * Retention samples are stored as required
+
+MK: Is there any approval process to that? Do we need to keep track of it?
 
 ### 4. Laboratory Testing
 
