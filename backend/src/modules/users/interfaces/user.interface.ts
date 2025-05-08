@@ -1,0 +1,22 @@
+import { UserRole, UserStatus } from '../enums';
+
+export interface User {
+    id: string;
+    email: string;
+    status: UserStatus;
+    role: UserRole;
+    password?: string;
+    hashedRefreshToken?: string | null;
+    passwordResetToken?: string | null;
+    verificationToken?: string | null;
+    createdAt?: Date;
+    updatedAt?: Date;
+}
+
+export type UserBasicInfo = Pick<User, 'id' | 'email' | 'role' | 'status'>;
+export type UserWithAuthFields = UserBasicInfo &
+    Pick<User, 'password'> & {
+        comparePassword(attempt: string): Promise<boolean>;
+    };
+export type UserWithRefreshTokenFields = UserBasicInfo & Pick<User, 'hashedRefreshToken'>;
+export type UserWithResetTokenFields = UserBasicInfo & Pick<User, 'passwordResetToken'>;
