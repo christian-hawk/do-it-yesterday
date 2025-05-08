@@ -494,14 +494,14 @@ The system includes the following predefined roles:
 
 ### Permission Structure
 
-Permissions follow a simplified permission model:
+Permissions follow the standard CRUD model:
 
 1. **Object-level Permissions**
-   - **M**anage: Full control over the object (includes all permissions below)
    - **C**reate: Ability to create new instances of an object type
    - **R**ead: Ability to view objects
    - **U**pdate: Ability to modify existing objects
    - **D**elete: Ability to remove objects
+   - **M**anage: Full control over the object (includes all CRUD permissions)
 
 2. **Client-based Permissions**
    - Users are assigned to specific clients
@@ -605,7 +605,7 @@ The system provides a dedicated interface for role management, allowing System A
 
 ### Access Level Framework
 
-The system implements a simplified access level framework that aligns with the CRUD+Manage permission model:
+The system implements a standard CRUD-based access level framework:
 
 1. **No Access**
    * Cannot view or interact with the entity
@@ -615,16 +615,31 @@ The system implements a simplified access level framework that aligns with the C
    * Limited to non-sensitive information
    * Read-only access to completed records
 
-3. **Create/Update**
-   * Can create new instances and/or modify existing ones
-   * Subject to standard workflows and approvals
-   * Limited to specific entity types or fields
+3. **Read + Create**
+   * Can read and create new instances
+   * Cannot modify or delete existing records
+   * Useful for submission-only roles
 
-4. **Manage**
-   * Full control over the entity
-   * All CRUD operations
+4. **Read + Update**
+   * Can read and modify existing instances
+   * Cannot create new records or delete existing ones
+   * Used for edit-only roles
+
+5. **Read + Create + Update**
+   * Can read, create, and modify
+   * Cannot delete records
+   * Common for standard users
+
+6. **Full CRUD**
+   * All Create, Read, Update, Delete operations
+   * Cannot configure settings or manage permissions
+   * Used for power users
+
+7. **Manage**
+   * Full CRUD operations
    * Configuration capabilities
-   * Can control permissions for the entity
+   * Can control entity settings and permissions
+   * Reserved for administrators
 
 ### Role Implementation Architecture
 
@@ -683,20 +698,20 @@ The following ASCII representation shows how permissions might be configured for
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
 │ System Admin      │     M     │     M     │     M     │     M     │     M     │       M       │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ QC Officer        │  C,R,U    │     M     │  C,R,U    │  C,R,U    │     R     │       R       │
+│ QC Officer        │  C,R,U,D  │     M     │  C,R,U,D  │  C,R,U,D  │     R     │       R       │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Disposition       │     R     │   R,U     │   R,U     │   R,U     │     R     │       -       │
+│ Disposition       │     R     │    R,U    │    R,U    │    R,U    │     R     │       -       │
 │ Consultant        │           │           │           │           │           │               │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Packaging         │     R     │   R,U     │  C,R,U    │     R     │     R     │       -       │
+│ Packaging         │     R     │    R,U    │  C,R,U    │     R     │     R     │       -       │
 │ Inspector         │           │           │           │           │           │               │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
 │ Auditor           │     R     │     R     │     R     │     R     │     R     │       R       │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Client Admin      │   R,U     │     R     │     R     │     R     │     -     │       -       │
+│ Client Admin      │    R,U    │     R     │     R     │     R     │     -     │       -       │
 └───────────────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────────┘
 
-Legend: M=Manage (Full Control), C=Create, R=Read, U=Update, D=Delete, - = No Access
+Legend: M=Manage (Full CRUD control), C=Create, R=Read, U=Update, D=Delete, - = No Access
 ```
 
 ### Example Access Level Configuration
@@ -710,18 +725,18 @@ This example shows how access levels might be configured for the Disposition Con
 │ Disposition Consultant       │  Project  │ Document │  Product   │  Client   │ Disposition       │
 │ Permissions                  │  Details  │ Content  │  Data      │  Info     │ Decision          │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Product Release Form         │    C/U    │    C/U   │    C/U     │     R     │         M         │
+│ Product Release Form         │   C,R,U   │   C,R,U  │   C,R,U    │     R     │         M         │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
 │ Client Records               │     R     │     R    │     R      │     R     │         R         │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Testing Results              │    C/U    │    C/U   │    C/U     │     R     │        C/U        │
+│ Testing Results              │   C,R,U   │   C,R,U  │   C,R,U    │     R     │      C,R,U,D      │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
 │ Warehouse Records            │     R     │     R    │     R      │     -     │         R         │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Compliance Documentation     │    C/U    │    C/U   │    C/U     │     R     │        C/U        │
+│ Compliance Documentation     │   C,R,U   │   C,R,U  │   C,R,U    │     R     │      C,R,U,D      │
 └──────────────────────────────┴───────────┴──────────┴────────────┴───────────┴───────────────────┘
 
-Legend: M = Manage (Full control), C/U = Create/Update, R = Read Only, - = No Access
+Legend: M = Manage (Full CRUD control), C = Create, R = Read, U = Update, D = Delete, - = No Access
 ```
 
 ### Example Client-Specific Role Configuration
@@ -736,9 +751,6 @@ This visualization shows how permissions can be applied within the context of sp
 │ Permission    ├───────────────┬─────────────────┬────────────────┬──────────────────┤
 │               │ PharmaCorp    │ MediSolutions   │ HealthLabs     │ BioTech          │
 ├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
-│ Manage        │      –        │        –        │       –        │        –         │
-│ Projects      │               │                 │                │                  │
-├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
 │ Create        │      ✓        │        ✓        │       ✓        │        ✓         │
 │ Projects      │               │                 │                │                  │
 ├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
@@ -750,6 +762,9 @@ This visualization shows how permissions can be applied within the context of sp
 ├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
 │ Delete        │      ✓        │        ✓        │       –        │        ✓         │
 │ Products      │               │                 │                │                  │
+├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
+│ Manage        │      –        │        –        │       –        │        –         │
+│ Templates     │               │                 │                │                  │
 └───────────────┴───────────────┴─────────────────┴────────────────┴──────────────────┘
 
 Legend: ✓ = Permitted, – = Not Permitted
