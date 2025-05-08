@@ -20,10 +20,12 @@ This document lists all third-party services integrated with the Q&C platform.
     - Pricing: Pay-per-use based on metrics and logs volume
     - Features: Infrastructure monitoring, log management, alarms
     - Compliance: Inherits AWS compliance certifications (SOC 2, ISO 27001)
-- **Error Tracking:**
+- **Error Tracking & Bug Monitoring:**
   - **Sentry**
     - Pricing: Free tier available, Team plan $26/user/month
-    - Features: Real-time error tracking, performance monitoring, release tracking
+    - Features: Real-time error tracking, performance monitoring, release tracking, crash reporting
+    - Benefits: Immediate notification of bugs in production, detailed context for debugging
+    - Integration: Front-end and back-end error capturing
     - Compliance: SOC 2 Type II, GDPR compliant
 - **Logging & Audit Trail:**
   - **AWS CloudWatch Logs**
@@ -62,4 +64,4 @@ All selected third-party services must meet the following compliance requirement
 - ISO 27001 certified
 - SOC 2 Type II compliant (preferred)
 
-*(This list will be updated as more integrations are added.)*
+*(This list will be updated as/if more integrations are added.)*

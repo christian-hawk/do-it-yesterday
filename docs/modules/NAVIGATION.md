@@ -32,7 +32,6 @@ Use this navigation page to quickly find any module's documentation.
 
 - [Modules Overview](../modules.md) - Summary of all modules
 - [System Architecture](../architecture.md) - System design and infrastructure
-- [User Journey](../user_journey.md) - End-to-end user workflows
 
 ## Module Documentation Template
 

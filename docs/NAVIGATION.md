@@ -16,9 +16,6 @@ This navigation page provides quick access to all documentation in the Q&C repos
 - [Authentication](./modules/auth.md) - Authentication and authorization 
 - [Document Management](./modules/document_management.md) - Document handling
 
-### User Experience
-- [User Journey](./user_journey.md) - End-to-end workflows
-
 ## All Documentation
 
 ### Core Documentation
@@ -54,6 +51,3 @@ This navigation page provides quick access to all documentation in the Q&C repos
 - [Notifications](./modules/notifications.md) - User alerts
 - [Collaboration](./modules/collaboration.md) - User interaction
 - [Database Management](./modules/database_management.md) - Data storage
-
-### User Experience
-- [User Journey](./user_journey.md) - End-to-end workflows

@@ -6,6 +6,12 @@ This repository contains technical documentation for the AI Quality & Compliance
 
 **Project Goal:** To build an ISO/SOC2 compliant solution for the Q&C team to manage client interactions, documents, and compliance processes efficiently.
 
+## Process Overview
+
+The following swimlane diagram illustrates the core processes of the Quality & Compliance platform:
+
+![Q&C Process Swimlane Diagram](./general/process/swimlane.png)
+
 ## Documentation Structure
 
 ### Core Documentation
@@ -21,9 +27,6 @@ This repository contains technical documentation for the AI Quality & Compliance
 
 The platform consists of 14 modules grouped into Core, Feature, Integration, and Support categories. See the [Modules Overview](./modules.md) for details on each module's functionality.
 
-### User Experience
-- [User Journey](./user_journey.md) - End-to-end user workflows
-
 ## Design Mockups
 
 Design mockups can be found in the `img` directory:
@@ -35,12 +38,6 @@ Design mockups can be found in the `img` directory:
     <td align="center">Projects Page<br><a href="./img/q-and-c-projects.png" target="_blank"><img src="./img/q-and-c-projects.png" width="200"></a></td>
   </tr>
 </table>
-
-## Internal Documentation
-
-Reference materials and workshop transcripts are available in:
-- [Internal Documentation](./internal_docs/) - Original source documents
-- [Extracted Text](./internal_docs_extracted/) - Text-extracted versions for searchability
 
 ## Documentation Navigation
 
@@ -58,10 +55,6 @@ For easy access to all documentation in this repository:
   <tr>
     <td>Module Documentation</td>
     <td><a href="./modules/NAVIGATION.md">Module Navigator</a></td>
-  </tr>
-  <tr>
-    <td>Interactive Experience</td>
-    <td><a href="./user_journey.md">User Journey Documentation</a></td>
   </tr>
 </table>
 

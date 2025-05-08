@@ -4,6 +4,8 @@ Manages pharmaceutical client information and relationships, serving as the foun
 
 **Navigation:** [← Module List](./NAVIGATION.md) | [Projects](./projects.md) | [Document Management](./document_management.md)
 
+**Data Models:** [Client Information Record](../data_models/clientinformationrecord.md)
+
 ## Key Components
 
 * **Client Profile Management** 
@@ -17,6 +19,10 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Reference data for client-specific procedures
   * Documentation requirements by client
   * Contact information database
+  * Integration with Master Product Database
+  * Connection to Sample Request Forms (QR-036-1)
+  * Connection to Sample Requirements Summary (QR-015-1)
+  * Connection to Confirmatory Testing Schedule (QR-049-1)
 
 * **Client-specific Settings and Procedures**
   * Custom workflows by client
@@ -43,6 +49,11 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Relational database structures
   * Entity relationships to projects and products
   * Data validation and integrity checks
+  * Relationships between quality documentation:
+    * [Sample Request Forms (QR-036-1)](../data_models/clientinformationrecord.md#quality-documentation-entity)
+    * [Sample Requirements Summary (QR-015-1)](../data_models/clientinformationrecord.md#quality-documentation-entity)
+    * [Confirmatory Testing Schedule (QR-049-1)](../data_models/clientinformationrecord.md#quality-documentation-entity)
+    * Master Product Database
 
 * **Version Control**
   * Versioning for client fields and settings
@@ -55,6 +66,11 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Integration with document management system
   * Automatic filing based on client identifiers
   * Metadata tagging
+  * Storage of quality documentation forms:
+    * Sample Request Forms (QR-036-1)
+    * Sample Requirements Summary (QR-015-1)
+    * Confirmatory Testing Schedule (QR-049-1)
+  * Unified data model with Master Product Database
 
 ## Integration Points
 
@@ -104,6 +120,45 @@ Manages pharmaceutical client information and relationships, serving as the foun
 * Data mapping from legacy systems
 * Validation processes for migrated data
 * Historical record preservation
+
+## Client Information Record Data Model
+
+For a detailed database model of the Client Information Record (CIR) system, see the [Client Information Record Data Model](../data_models/clientinformationrecord.md).
+
+The data model includes:
+
+```
++----------------+       +------------------+       +-------------+
+| ClientRecords  |-------| Products         |-------| Sites       |
++----------------+       +------------------+       +-------------+
+| RecordID (PK)  |       | ProductID (PK)   |       | SiteID (PK) |
+| DocumentNumber |       | ProductName      |       | SiteName    |
+| ClientName     |       | AlternateName    |       | Address     |
+| ClientAddress  |<---+  | MAH_OrganizationID|      | Country     |
+| AsOfDate       |    |  | ClientRecordID   |      | DEL         |
+| ...            |    |  | ...              |      | ...         |
++----------------+    |  +------------------+      +-------------+
+```
+
+### Key Database Components
+
+#### Core Tables
+- **ClientRecords**: Main client information (QR-043-5) - [Full Definition](../data_models/clientinformationrecord.md#1-clientrecords)
+- **Products**: All client products with identifiers - [Full Definition](../data_models/clientinformationrecord.md#2-products)
+- **Organizations**: Companies with various roles - [Full Definition](../data_models/clientinformationrecord.md#3-organizations)
+- **Sites**: Manufacturing, testing, and packaging locations - [Full Definition](../data_models/clientinformationrecord.md#4-sites)
+- **Contacts**: Personnel information across all entities - [Full Definition](../data_models/clientinformationrecord.md#5-contacts)
+
+#### Quality Documentation Tables
+- **Sample Request Forms** (QR-036-1): Links to Products
+- **Sample Requirements Summary** (QR-015-1): Links to Products and Testing requirements
+- **Confirmatory Testing Schedule** (QR-049-1): Links to Products and testing timelines
+
+#### Process Configuration Tables
+- **DispositionProcessConfig**: Settings for product assessment and release - [Full Definition](../data_models/clientinformationrecord.md#11-dispositionprocessconfig)
+- **WarehouseDetails**: Information for 3PL providers - [Full Definition](../data_models/clientinformationrecord.md#17-warehousedetails-for-3pl-like-lynden)
+- **ShippingProcessConfig**: Inbound/outbound shipping settings - [Full Definition](../data_models/clientinformationrecord.md#19-shippingprocessconfig-in-bound--out-bound-per-product-for-a-warehouse)
+- **TestingRequirements**: Lab testing specifications and requirements
 
 ## User Stories
 

@@ -21,6 +21,10 @@ Manages bidirectional integration with ZenQMS quality management system, enablin
   * Version control alignment
   * Document status synchronization
   * Intelligent routing of documentation
+  * Automated SOP reference catalog maintenance
+  * Real-time document availability status updates
+  * Configurable document type filters for synchronization
+  * Support for document metadata enrichment
 
 * **Release Decision Support**
   * Integration of ZenQMS approvals in release workflows
@@ -53,6 +57,10 @@ Manages bidirectional integration with ZenQMS quality management system, enablin
   * Conflict resolution mechanisms
   * Change detection
   * Prioritization of critical updates
+  * Document catalog auto-discovery and indexing
+  * Metadata extraction and standardization
+  * Incremental synchronization to minimize system load
+  * Support for scheduled and event-triggered synchronization
 
 * **Security Requirements**
   * Secure API credential storage
@@ -109,11 +117,14 @@ Manages bidirectional integration with ZenQMS quality management system, enablin
   5. Closure verification
 
 * **Document Exchange Process**
-  1. Document change detection
-  2. Evaluation of relevance for synchronization
-  3. Metadata preparation and transformation
-  4. Secure transmission to target system
-  5. Confirmation of successful integration
+  1. Document change detection through ZenQMS API polling
+  2. Evaluation of relevance for synchronization based on document type filters
+  3. Metadata extraction and transformation (including SOP numbers, revisions, etc.)
+  4. Secure transmission to target system with checksums for integrity verification
+  5. Confirmation of successful integration with version tracking
+  6. Update of document reference tables in database (SOPs, specifications, methods)
+  7. Notification to relevant stakeholders about document availability
+  8. Validation of document references in Client Information Record system
 
 * **System Reconciliation Process**
   1. Scheduled data consistency checks
@@ -156,6 +167,29 @@ Manages bidirectional integration with ZenQMS quality management system, enablin
 * Provide evidence of system validation for regulatory purposes
 * Ensure secure handling of sensitive quality management data
 
+## SOP and Document Synchronization
+
+### ZenQMS Document Integration
+The system maintains a complete catalog of documents from ZenQMS, with a particular focus on Standard Operating Procedures (SOPs) which are critical for Client Information Records. This integration enables:
+
+* **Real-time Document Catalog**: The system regularly polls the ZenQMS API to maintain an up-to-date catalog of all SOPs and other controlled documents.
+* **Automatic SOP Referencing**: When configuring Client Information Records, users can select SOPs directly from the synchronized ZenQMS catalog.
+* **Change Notifications**: When SOPs referenced in active Client Information Records are updated in ZenQMS, stakeholders are automatically notified.
+* **Version Control**: The system maintains version history of all synchronized documents, ensuring proper reference to specific document versions at the time of use.
+* **Document Status Tracking**: Document statuses (Draft, In Review, Active, Superseded) are synchronized to ensure only appropriate documents are referenced.
+
+### Synchronization Schedule
+* Core document catalog: Updated hourly to capture any new or modified documents
+* Document content synchronization: Configurable based on document type and criticality
+* Client-specific document references: Real-time synchronization when referenced in active workflows
+
+### Database Integration
+The system maintains specialized tables for each document type (SOPs, specifications, test methods, etc.) with the following information:
+* Document metadata (ID, number, title, version, status)
+* ZenQMS reference information (ZenQMS ID, URLs, etc.)
+* Last synchronization timestamp and status
+* Document relationship mapping to Client Information Records
+
 ## User Stories
 
 | **ID** | **As a** | **I want to** | **So that I can** |
@@ -168,3 +202,6 @@ Manages bidirectional integration with ZenQMS quality management system, enablin
 | US-ZEN-006 | Release Manager | Receive notifications about ZenQMS status changes | Take timely action on critical updates |
 | US-ZEN-007 | Document Controller | Synchronize document updates across both systems | Maintain document consistency |
 | US-ZEN-008 | IT Support | Monitor integration health metrics | Proactively address potential connectivity issues |
+| US-ZEN-009 | QA Specialist | Select SOPs from the ZenQMS catalog when creating client records | Ensure client configuration uses current approved procedures |
+| US-ZEN-010 | Quality Manager | Be notified when referenced SOPs are updated in ZenQMS | Assess impact of procedure changes on client operations |
+| US-ZEN-011 | System Administrator | Configure document type filters for synchronization | Control which document types are automatically synchronized |
