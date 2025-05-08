@@ -28,7 +28,7 @@ Provides secure access control to the platform with multi-factor authentication,
 | **MFA Method** | **Code Validity Period** | **Format** | **Delivery** |
 |----------------|--------------------------|------------|--------------|
 | TOTP (Time-based One-Time Password) | 30 seconds | 6-digit numeric | Authenticator app |
-| SMS OTP | 10 minutes | 6-digit numeric | SMS to registered phone |
+| SMS OTP | 10 minutes | 6-digit numeric | Vonage SMS API to registered phone |
 | Email OTP | 10 minutes | 8-character alphanumeric | Email to registered address |
 
 #### Failed Attempt Handling
@@ -78,6 +78,8 @@ The following reset options are available:
 2. **User-initiated SMS/Email Reset**
    * Secondary verification via alternate channel (Email or Text)
    * Time-limited reset tokens
+   * SMS verification via Vonage with delivery receipt confirmation
+   * Automatic retry capability for failed SMS deliveries
 
 3. **Administrator-initiated MFA Reset**
    * System Administrators can reset any user's MFA configuration
@@ -182,13 +184,13 @@ The system provides a framework for managing MFA policies:
      │                     │                        │                         │
 ```
 
-#### SMS OTP Flow
+#### SMS OTP Flow with Vonage Integration
 
 ```
 ┌──────────┐        ┌──────────────┐        ┌───────────────┐        ┌─────────────────┐
 │          │        │              │        │               │        │                 │
-│  User    │        │   Frontend   │        │   Auth API    │        │  SMS Gateway    │
-│          │        │              │        │               │        │                 │
+│  User    │        │   Frontend   │        │   Auth API    │        │  Vonage SMS     │
+│          │        │              │        │               │        │  Service        │
 └────┬─────┘        └──────┬───────┘        └───────┬───────┘        └────────┬────────┘
      │                     │                        │                         │
      │  1. Enter Email     │                        │                         │
@@ -206,28 +208,33 @@ The system provides a framework for managing MFA policies:
      │  (Wait for SMS)     │                        │                         │
      │<────────────────────│                        │                         │
      │                     │                        │                         │
-     │                     │                        │  5. Generate OTP        │
-     │                     │                        │  & Send to SMS Gateway  │
+     │                     │                        │  5. Generate OTP &      │
+     │                     │                        │  Call Vonage API        │
+     │                     │                        │  with phone number      │
+     │                     │                        │  and message            │
      │                     │                        │────────────────────────>│
      │                     │                        │                         │
+     │                     │                        │  6. Process SMS         │
+     │                     │                        │  via global networks    │
+     │                     │                        │  with delivery tracking │
+     │                     │                        │<────────────────────────│
      │                     │                        │                         │
-     │                     │                        │                         │
-     │  6. Receive SMS     │                        │                         │
+     │  7. Receive SMS     │                        │                         │
      │  with OTP Code      │                        │                         │
      │<───────────────────────────────────────────────────────────────────────│
      │                     │                        │                         │
-     │  7. Enter OTP Code  │                        │                         │
+     │  8. Enter OTP Code  │                        │                         │
      │────────────────────>│                        │                         │
      │                     │                        │                         │
-     │                     │  8. Verify OTP Code    │                         │
+     │                     │  9. Verify OTP Code    │                         │
      │                     │───────────────────────>│                         │
      │                     │                        │                         │
-     │                     │  9. Authentication     │                         │
+     │                     │  10. Authentication    │                         │
      │                     │  Successful +          │                         │
      │                     │  JWT Token             │                         │
      │                     │<───────────────────────│                         │
      │                     │                        │                         │
-     │  10. Redirect to    │                        │                         │
+     │  11. Redirect to    │                        │                         │
      │  Dashboard          │                        │                         │
      │<────────────────────│                        │                         │
      │                     │                        │                         │
