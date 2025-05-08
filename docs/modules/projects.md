@@ -159,17 +159,11 @@ The Projects module manages pharmaceutical release projects that organize and tr
 * Receipt of initial product information from warehouse or client
 * Creation of a new project record in the system
 * Assignment of a unique project identifier
-* Association with a specific client from the client database
-* Selection of appropriate project template based on product type
-* Initial quality assessment of receiving documentation
-* Verification of product and shipment details
-* Documentation of any exceptions or special handling requirements
 * Team assignment and timeline establishment
 * Project notification to relevant stakeholders
 
 **Required Documents:**
 * Warehouse Receiving Report
-* Client Information Record (CIR)
 * Temperature monitoring data (if applicable for temperature-sensitive products)
 * Carrier documentation
 * Purchase Order (PO) reference
@@ -177,7 +171,7 @@ The Projects module manages pharmaceutical release projects that organize and tr
 
 **Process Flow:**
 1. System receives warehouse receiving information through one of three methods:
-   * **Automatic Initiation:** Email with attachment from Warehouse is analyzed by system
+   * **Automatic Initiation:** Email with attachment(s) from Warehouse is analyzed by system
    * **Semi-Automatic Initiation:** Quality Control Officer (QCO) uploads documents to system
    * **Manual Initiation:** QCO manually enters all required information
 2. System extracts key information from documentation:
@@ -185,8 +179,9 @@ The Projects module manages pharmaceutical release projects that organize and tr
    * Product identification
    * Batch/lot information
    * Receiving date and reference numbers
+   * Condition of Shipment data
+   * Visual Inspection of Product Data
    * Temperature data (if applicable)
-   * Any reported exceptions
 3. QCO reviews extracted data for completeness and accuracy
 4. System validates product against Master Product Database
 5. QCO confirms or corrects extracted information
@@ -194,24 +189,21 @@ The Projects module manages pharmaceutical release projects that organize and tr
 7. System applies client-specific requirements from Client Information Record
 8. QCO documents any special conditions or handling requirements
 9. QCO assigns Disposition Consultant from available team members
-10. System calculates project timeline based on client Service Level Agreement
-11. QCO finalizes project setup and initiates workflow
-12. System generates notifications to assigned team members
-13. Project appears in Pending Release Dashboard with "Initiated" status
+10. QCO finalizes project setup and initiates workflow
+11. System generates notifications to assigned team members
+12. Project appears in Pending Release Dashboard with "Initiated" status
 
 **Technical Requirements:**
 * Email parsing functionality for receiving reports
-* Document scanning and data extraction capabilities
-* Integration with client and product databases
+* Document scanning and data extraction capabilities (AI)
+* Integration with client and document databases
 * Validation rules for required fields
-* Exception identification and flagging system
 * Digital signature capability for approvals
-* Automated timeline calculation based on configurable rules
-* Project template application
 * Notification system for stakeholders
 * Audit trail of project creation and modifications
 * Security controls for client-specific data
 * Document management and version control
+* Timeline establishment capabilities by QCO/Project Manager
 
 **Status Indicators:**
 * **Documentation Status**
@@ -224,26 +216,24 @@ The Projects module manages pharmaceutical release projects that organize and tr
   * Project initiated
   * Team assigned
   * Timeline established
-  * Client notified (if applicable)
 
 * **Quality Exception Status** (if applicable)
   * Exceptions documented
   * Exception severity assessed
   * Special handling requirements identified
-  * Investigation initiated (for critical issues)
 
 **UX Requirements:**
 * **Project Initiation Interface**
   * Tabbed interface for the three initiation methods
+  * Interface for email sync data
   * Document upload area with drag-and-drop support
   * Data extraction preview and validation
   * Inspection form visualization
   * Temperature data visualization (when applicable)
   * Exception highlighting and categorization
   * Client selection with search capabilities
-  * Team member assignment with availability indicators
-  * Timeline calculation based on client SLAs
-  * Required field validation
+  * Team member assignment
+  * Timeline setup
   * Save as draft capability
   
 * **Quality Check Dashboard**
@@ -251,7 +241,7 @@ The Projects module manages pharmaceutical release projects that organize and tr
   * Exception summary with severity indicators
   * Temperature compliance status (when applicable)
   * Image gallery for uploaded photos
-  * Document linking and cross-reference tools
+  * Document database
   * Approval workflow controls
   * Communication tools for information requests
 
@@ -770,9 +760,7 @@ The document is generated based on attached photographs and previous project doc
 
 **Stage Definition:**
 * Filing of all documentation in appropriate client folders
-* Capture of project metrics
-* Identification of process improvement opportunities
-* Completion of client communication
+* Capture of project metrics (Initiation Date, Time Open (Time in Each Stage), Closure Date)
 * Archiving of project
 
 **Status Indicators:**
