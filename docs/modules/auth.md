@@ -7,18 +7,19 @@ Provides secure access control to the platform with multi-factor authentication,
 ## Key Components
 
 * **Multi-factor Authentication (MFA)**
-  * Mandatory setup on first login
+  * Default requirement: Mandatory setup on first login
+  * Administrator override options:
+    * Reset MFA for the user
   * Support for multiple methods:
     * SMS
     * Authenticator App (TOTP)
     * Email Code
-  * MFA settings management
   * OTP security controls:
     * 30-second validity period for TOTP codes
     * 10-minute validity period for SMS/Email codes
     * 5 failed attempts results in 30-minute lockout
-    * Rate limiting (1 attempt per 5 seconds)
-    * Requires re-authentication after 3 consecutive failures
+  * MFA policy enforcement:
+    * Configurable MFA requirements and enforcement
 
 ### OTP Validation Security
 
@@ -37,23 +38,19 @@ The system implements progressive security measures for failed OTP validation at
 1. **First Failed Attempt**
    * Error message displayed
    * Remaining attempts counter shown (4 attempts left)
-   * No additional delay
 
 2. **Second Failed Attempt**
    * Error message displayed
    * Remaining attempts counter shown (3 attempts left)
-   * 5-second delay before next attempt
 
 3. **Third Failed Attempt**
    * Error message displayed
    * Remaining attempts counter shown (2 attempts left)
-   * 10-second delay before next attempt
    * Warning that further failures will require re-authentication
 
 4. **Fourth Failed Attempt**
    * Error message displayed
    * Remaining attempts counter shown (1 attempt left)
-   * 15-second delay before next attempt
    * Warning that next failure will result in temporary lockout
    * User must re-authenticate with password before continuing
 
@@ -62,16 +59,13 @@ The system implements progressive security measures for failed OTP validation at
    * 24-hour lockout period
    * Notification sent to registered email
    * System Administrator may override the lockout
-   * System Administrator is notified through email, notifications and Trails
+   * System Administrator is notified
 
 #### Rate Limiting
 
 To prevent brute force and automated attacks:
 
 * Maximum of 1 attempt per 5 seconds
-* IP-based rate limiting applies across all accounts
-* Suspicious activity patterns trigger additional security measures
-* Request throttling increases exponentially with repeated failures
 
 #### Reset Mechanisms
 
@@ -82,9 +76,8 @@ The following reset options are available:
    * Mandatory device enrollment of new authenticator app
 
 2. **User-initiated SMS/Email Reset**
-   * Secondary verification via alternate channel
+   * Secondary verification via alternate channel (Email or Text)
    * Time-limited reset tokens
-   * Identity confirmation questions
 
 3. **Administrator-initiated MFA Reset**
    * System Administrators can reset any user's MFA configuration
@@ -108,8 +101,29 @@ Security monitoring includes:
 * All OTP validation is performed server-side
 * Timing attack protections implemented
 * Rate limiting implemented
-* OTP codes are hashed in transit and storage
-* Separate monitoring dashboard for security operations
+* OTP codes are hashed in storage
+
+### MFA Policy Management
+
+The system provides a framework for managing MFA policies:
+
+### Policy Hierarchy
+
+**Organization-Level Policies**
+   * Global MFA requirements that apply to all users
+   * Default enforcement settings
+   * Permitted MFA methods
+   * System-wide grace period standards
+
+#### Enforcement Options
+
+* **Immediate Enforcement**
+  * MFA required before any system access is granted
+  * No grace period
+
+* **Grace Period Enforcement**
+  * Configurable grace period
+  * Automatic enforcement after grace period expires
 
 ### MFA Authentication Flows
 
@@ -395,7 +409,6 @@ Security monitoring includes:
   * Password history and reuse prevention (last 10 passwords)
   * Secure password reset flows
   * Password rotation every 90 days (ISO/SOC compliant)
-  * Account lockout after 5 consecutive failed login attempts
   * Temporary passwords must be changed upon first login
   * Password change notification to registered email
   * Password strength meter during creation/change
@@ -413,11 +426,28 @@ Security monitoring includes:
     * Reset action is logged in audit trails with administrator identity
     * Reset reason documentation is required and stored in the audit log
 
+* **Failed Login Attempt Handling**
+  * Account lockout after 5 failed attempts for 30 minutes
+  * Email notification to user and administrators on lockout
+  * CAPTCHA challenge after third attempt
+  * IP-based rate limiting for brute force prevention
+  * Generic error messages for security
+  * Administrator unlock capability with audit logging
+
 * **Security Audit Logging**
   * Authentication events (login attempts, failures)
   * Authorization events (permission changes)
   * Administrative actions
   * Session management events
+  * MFA enrollment, verification, and exemption events
+
+* **MFA Compliance Reporting**
+  * Real-time MFA adoption metrics
+  * Method distribution analytics
+  * Exemption tracking and monitoring
+  * Policy enforcement status
+  * Security posture assessment
+  * Regulatory compliance validation
 
 ## Role and Permission Management
 
@@ -449,18 +479,6 @@ The system includes the following predefined roles:
    - Documents packaging condition
    - Uploads and analyzes packaging images
    - Makes packaging compliance decisions
-
-5. **Warehouse Staff**
-   - Records product receipt
-   - Provides samples for testing
-   - Implements release decisions
-   - Updates product status
-
-6. **Laboratory Technician**
-   - Receives sample test requests
-   - Records test results
-   - Uploads laboratory documentation
-   - Manages sample tracking
 
 ### Permission Structure
 
@@ -523,6 +541,10 @@ The system provides a dedicated interface for user and authentication management
   * Manage account suspension and reinstatement
   * Emergency access provision for critical situations
 
+* **MFA Administration**
+  * Configure organization-wide MFA policy
+  * Define MFA grace periods for new users
+
 ### Role Definition Interface
 
 The system provides a dedicated interface for role management, allowing System Administrators to:
@@ -538,10 +560,8 @@ The system provides a dedicated interface for role management, allowing System A
     * Clients
     * Projects
     * Documents
-    * Products
-    * Users
-    * Reports
-    * Settings
+    * ...
+
   * Specialized permissions:
     * Release approval authority
     * Client creation rights
@@ -567,7 +587,6 @@ The system provides a dedicated interface for role management, allowing System A
   * User-to-role mapping interface
   * Bulk assignment capabilities
   * Role conflict detection
-  * Effective permissions visualization
 
 * **Client Association Manager**
   * User-to-client assignment
@@ -577,15 +596,6 @@ The system provides a dedicated interface for role management, allowing System A
 
 * **Permission Audit System**
   * Complete history of permission changes
-  * Change justification tracking
-  * Before/after permission state
-  * Audit report generation
-
-* **Segregation of Duties Controls**
-  * Role conflict prevention
-  * Regulatory compliance enforcement
-  * Four-eyes principle implementation
-  * Critical function isolation
 
 ### Access Level Framework
 
@@ -624,7 +634,7 @@ The system implements tiered access levels that can be assigned to each permissi
   * Version control for role changes
 
 * **Permission Enforcement**
-  * API gateway permission verification
+  * API permission verification
   * Frontend component visibility control
   * Database query filtering
   * Document access management
@@ -866,7 +876,6 @@ Legend: ✓ = Permitted, – = Not Permitted
 
 * **Audit Trails**
   * CloudWatch Logs integration
-  * CloudTrail for AWS resource access
   * User activity tracking
 
 ## Compliance Requirements
@@ -881,14 +890,21 @@ Legend: ✓ = Permitted, – = Not Permitted
 | As a... | I want to... | So that... | Acceptance Criteria |
 |---------|--------------|------------|---------------------|
 | New user | Register using an email invitation | I can securely create my account | • Secure registration link<br>• Password complexity verification<br>• MFA setup during onboarding<br>• Appropriate permissions assigned |
-| User | Set up multi-factor authentication | My account has an additional security layer | • Choice between SMS, app, or email<br>• Clear setup instructions<br>• Required before system access<br>• Verification of MFA functionality |
+| User | Set up multi-factor authentication | My account has an additional security layer | • Choice between SMS, app, email, or hardware key<br>• Clear setup instructions<br>• Required before system access<br>• Verification of MFA functionality |
 | System Administrator | Create and manage roles with granular permissions | User access can be precisely controlled | • Role creation interface<br>• Permission grouping by function<br>• Client-specific role assignment<br>• Permission inheritance rules |
 | User | Reset my forgotten password | I can regain account access securely | • Secure reset link via email<br>• MFA verification during reset<br>• New password meets requirements<br>• Previous sessions invalidated |
 | System Administrator | Reset a user's MFA configuration | I can help users who have lost access to their MFA method | • MFA reset interface<br>• Reset reason documentation<br>• User notification<br>• Audit trail recording<br>• Forced MFA setup on next login |
 | System Administrator | Reset a user's password | I can help users who have forgotten their passwords or are locked out | • Password reset interface<br>• Temporary password generation<br>• Reset reason documentation<br>• User notification<br>• Session invalidation<br>• Forced password change on next login |
+| System Administrator | Configure MFA policies for the organization | Security requirements can be tailored to different user types and roles | • Policy creation interface<br>• Role-based MFA requirements<br>• MFA method restrictions<br>• Grace period configuration<br>• Phased rollout planning |
+| System Administrator | Grant temporary MFA exemptions | I can accommodate special circumstances while maintaining security | • Exemption request workflow<br>• Time-limited exemptions<br>• Reason documentation<br>• Approval workflow<br>• Automatic expiration<br>• Audit trail logging |
+| System Administrator | Pre-configure MFA for new users | I can streamline the onboarding process for specific roles | • Batch MFA provisioning<br>• Role-based default methods<br>• Secure distribution of initial setup codes<br>• Verification tracking<br>• Compliance reporting |
+| Security Officer | Monitor MFA compliance across the organization | I can ensure security policies are being followed | • Compliance dashboard<br>• User MFA status reports<br>• Exemption tracking<br>• Method distribution metrics<br>• Failed attempt analytics<br>• Risk assessment tools |
 | System Administrator | Assign users to clients with appropriate roles | Client data is only accessible to authorized personnel | • User-to-client assignment<br>• Role selection within client context<br>• Batch user assignment<br>• Access validation testing |
 | Quality Control Officer | View security audit logs for my client users | I can monitor system security for my team | • Client-specific audit log access<br>• Filtering by event type<br>• Timestamp and user tracking<br>• Export capability |
 | User | Update my profile information | My account details stay current | • Editable user profile<br>• Critical field restrictions<br>• Change history tracking<br>• Immediate updates |
 | System Administrator | Create custom permission groups | Permissions can be tailored to specific business needs | • Custom permission builder<br>• Permission templates<br>• Role cloning functionality<br>• Permission conflict checking |
+| User with MFA exemption | Receive reminders about MFA enrollment deadline | I can plan my MFA setup before my exemption expires | • Scheduled reminder notifications<br>• Countdown indicators<br>• Self-service setup options<br>• Support contact information<br>• Simple setup instructions |
+| System Administrator | Unlock user accounts | I can help locked-out users | • Account unlock interface<br>• Reason documentation<br>• User notification<br>• Audit logging |
+| Security Officer | Monitor login attempts | I can identify potential security breaches | • Login attempt dashboard<br>• IP tracking<br>• Pattern detection<br>• Anomaly alerts |
 
 *(Refer to the main [Security](./../security.md) document for more context.)* 
