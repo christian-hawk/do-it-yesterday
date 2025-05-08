@@ -11,7 +11,7 @@ This document provides a concise overview of the core modules that make up the Q
 | **Authentication** | Secure access control system | • Multi-factor authentication<br>• Role-based access control<br>• Compliance with ISO/SOC standards | [Auth Module](./modules/auth.md) |
 | **Clients** | Client information management | • Client profiles<br>• CIR integration<br>• Client-specific settings | [Clients Module](./modules/clients.md) |
 | **Projects** | Project and task organization | • Mini-project management<br>• Task assignments<br>• Status tracking | [Projects Module](./modules/projects.md) |
-| **Document Management** | Document storage and processing | • Document organization<br>• Version control<br>• OCR capabilities | [Document Management Module](./modules/document_management.md) |
+| **Document & Data Management** | Document storage and data management | • Document organization<br>• Version control<br>• OCR capabilities<br>• Structured data storage<br>• Field validation | [Document & Data Management Module](./modules/document_management.md) |
 
 ## Feature Modules
 
@@ -36,7 +36,6 @@ This document provides a concise overview of the core modules that make up the Q
 |--------|-------------|--------------|---------------|
 | **Notifications** | User alerts and messaging | • Real-time notifications<br>• Email notifications<br>• Alert preferences | [Notifications Module](./modules/notifications.md) |
 | **Collaboration** | User interaction features | • Comments and discussions<br>• Task assignments<br>• @mention functionality | [Collaboration Module](./modules/collaboration.md) |
-| **Database Management** | Data storage and access | • Structured data storage<br>• Field validation<br>• Data migration tools | [Database Management Module](./modules/database_management.md) |
 
 ## System Architecture
 

@@ -20,9 +20,7 @@ This document outlines the logical development sequence for the Quality and Comp
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
 │ 5. Notifications              │    ███████████│               │               │               │         │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 6. Database Management        │       ████████│██████         │               │               │         │
-├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 7. Document Management        │               │███████████████│               │               │         │
+│ 6. Document & Data Management  │       ████████│███████████████│               │               │         │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
 │ 8. Email Sync                 │               │███████████████│               │               │         │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
@@ -93,19 +91,19 @@ This document outlines the logical development sequence for the Quality and Comp
               │
               ▼
        ┌─────────────┐
-       │ 6. Database │
-       │ Management  │
+       │ 6. Document │
+       │ & Data Mgmt │
        └──────┬──────┘
               │
-       ┌──────┴──────────────────────────────┐
-       │                                     │
-       ▼                                     ▼
-┌─────────────┐                       ┌─────────────┐
-│ 7. Document │                       │ 8. Email    │
-│ Management  │                       │ Sync        │
-└──────┬──────┘                       └──────┬──────┘
-       │                                     │
-       └──────────────┬─────────────────────┬┘
+              │
+              │
+              ▼
+       ┌─────────────┐
+       │ 8. Email    │
+       │ Sync        │
+       └──────┬──────┘
+              │
+              └──────────────┬─────────────────────┐
                       │                     │
                       ▼                     ▼
                ┌─────────────┐      ┌─────────────┐
@@ -163,15 +161,13 @@ This document outlines the logical development sequence for the Quality and Comp
    * User notification preferences
    * Alert priority management
 
-6. **Database Management Module**
+6. **Document & Data Management Module**
    * Core data structures and schema definitions
-   * PostgreSQL database implementation
-   * Data access services and migration framework
-
-7. **Document Management Module**
    * Document storage and organization system
-   * Version control implementation
+   * PostgreSQL database implementation
+   * Version control implementation 
    * Document classification and metadata management
+   * Data access services and migration framework
 
 8. **Email Sync Module**
    * Email inbox monitoring and processing
@@ -227,15 +223,17 @@ The implementation follows a user-centered, business-first approach that priorit
    * Define key business entities and their relationships
    * Implement core functionality using simplified data storage initially
 
-3. **Data Infrastructure** (Month 1-2)
-   * Implement Database Management after initial business module development
-   * Design schema based on business requirements gathered from first modules
-   * Migrate early business entities to formal database structures
-
-4. **Document & Communication Systems** (Month 2)
-   * Develop Document Management and Email Sync modules
+3. **Document & Data Infrastructure** (Month 1-2)
+   * Implement Document & Data Management module after initial business module development
+   * Design database schema based on business requirements gathered from first modules
    * Implement document storage, classification, and version control
+   * Migrate early business entities to formal database structures
    * Connect document system to core business entities
+
+4. **Communication Systems** (Month 2)
+   * Develop Email Sync module
+   * Implement email monitoring and processing
+   * Connect email system to document management
 
 5. **Integration & Collaboration** (Months 2-5)
    * Begin ZenQMS integration in month 2, continuing through month 4

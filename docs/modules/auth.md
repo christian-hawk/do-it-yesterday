@@ -19,7 +19,97 @@ Provides secure access control to the platform with multi-factor authentication,
     * 5 failed attempts results in 30-minute lockout
     * Rate limiting (1 attempt per 5 seconds)
     * Requires re-authentication after 3 consecutive failures
-    * For detailed OTP security implementation, see [OTP Validation Security](./auth_otp_validation.md)
+
+### OTP Validation Security
+
+#### OTP Validation Timeframes
+
+| **MFA Method** | **Code Validity Period** | **Format** | **Delivery** |
+|----------------|--------------------------|------------|--------------|
+| TOTP (Time-based One-Time Password) | 30 seconds | 6-digit numeric | Authenticator app |
+| SMS OTP | 10 minutes | 6-digit numeric | SMS to registered phone |
+| Email OTP | 10 minutes | 8-character alphanumeric | Email to registered address |
+
+#### Failed Attempt Handling
+
+The system implements progressive security measures for failed OTP validation attempts:
+
+1. **First Failed Attempt**
+   * Error message displayed
+   * Remaining attempts counter shown (4 attempts left)
+   * No additional delay
+
+2. **Second Failed Attempt**
+   * Error message displayed
+   * Remaining attempts counter shown (3 attempts left)
+   * 5-second delay before next attempt
+
+3. **Third Failed Attempt**
+   * Error message displayed
+   * Remaining attempts counter shown (2 attempts left)
+   * 10-second delay before next attempt
+   * Warning that further failures will require re-authentication
+
+4. **Fourth Failed Attempt**
+   * Error message displayed
+   * Remaining attempts counter shown (1 attempt left)
+   * 15-second delay before next attempt
+   * Warning that next failure will result in temporary lockout
+   * User must re-authenticate with password before continuing
+
+5. **Fifth Failed Attempt**
+   * Account temporarily locked for OTP validation
+   * 24-hour lockout period
+   * Notification sent to registered email
+   * System Administrator may override the lockout
+   * System Administrator is notified through email, notifications and Trails
+
+#### Rate Limiting
+
+To prevent brute force and automated attacks:
+
+* Maximum of 1 attempt per 5 seconds
+* IP-based rate limiting applies across all accounts
+* Suspicious activity patterns trigger additional security measures
+* Request throttling increases exponentially with repeated failures
+
+#### Reset Mechanisms
+
+The following reset options are available:
+
+1. **User-initiated TOTP Reset**
+   * Identity verification via alternate authentication method (eg. Text)
+   * Mandatory device enrollment of new authenticator app
+
+2. **User-initiated SMS/Email Reset**
+   * Secondary verification via alternate channel
+   * Time-limited reset tokens
+   * Identity confirmation questions
+
+3. **Administrator-initiated MFA Reset**
+   * System Administrators can reset any user's MFA configuration
+   * Reset immediately deactivates existing MFA methods
+   * User receives email notification of the reset
+   * MFA setup is mandatory on the user's next login
+   * All login attempts without MFA setup are redirected to the MFA enrollment flow
+   * Reset action is logged in audit trails with administrator identity
+   * Reset reason documentation is required and stored in the audit log
+
+#### Monitoring and Alerts
+
+Security monitoring includes:
+
+* Real-time tracking of failed OTP attempts
+* Administrative alerts for multiple lockouts
+* Audit logging of all validation activities
+
+#### Implementation Notes
+
+* All OTP validation is performed server-side
+* Timing attack protections implemented
+* Rate limiting implemented
+* OTP codes are hashed in transit and storage
+* Separate monitoring dashboard for security operations
 
 ### MFA Authentication Flows
 
@@ -252,15 +342,15 @@ Provides secure access control to the platform with multi-factor authentication,
      │<────────────────────│                           │                       │
      │                     │                           │                       │
      │                     │                           │  Send notification    │
-     │                     │                           │  to trusted devices   │
+     │                     │                           │  to trusted methods   │
      │                     │                           │─────────────────────->│
      │                     │                           │                       │
-     │ (On trusted device) │                           │                       │
-     │ Receive notification│                           │                       │
+     │ (On trusted method) │                           │                       │
+     │ Receive code        |                           │                       │
      │<────────────────────────────────────────────────────────────────────────│
      │                     │                           │                       │
      │ Approve new device  │                           │                       │
-     │ (from trusted dev)  │                           │                       │
+     │ (from trusted code) │                           │                       │
      │────────────────────────────────────────────────>│                       │
      │                     │                           │                       │
      │                     │                           │  Store device         │
@@ -286,7 +376,6 @@ Provides secure access control to the platform with multi-factor authentication,
   * Fine-grained permission model
   * Client/project-based access control
   * Permission inheritance
-  * Segregation of duties enforcement
 
 * **User Management**
   * User profile administration
@@ -308,13 +397,21 @@ Provides secure access control to the platform with multi-factor authentication,
   * Password rotation every 90 days (ISO/SOC compliant)
   * Account lockout after 5 consecutive failed login attempts
   * Temporary passwords must be changed upon first login
-  * Password change notification to registered email/devices
+  * Password change notification to registered email
   * Password strength meter during creation/change
-  * No password reuse within 12 months 
+  * No password reuse within 12 months
   * Password expiration warnings starting 14 days before deadline
-  * Grace period of 3 days after expiration (with warnings)
+  * Grace period of 3 days after expiration (with warnings / email notification)
   * Enforced password change on next login after grace period
-  * Emergency override capability for administrators
+  * Administrator password reset capabilities:
+    * System Administrators can reset any user's password
+    * Reset generates a secure temporary password
+    * Temporary password is valid for 24 hours
+    * Password reset notifications are sent to the user's registered email and any MFA devices
+    * User is required to create a new password on first login
+    * All sessions for the user are invalidated immediately upon reset
+    * Reset action is logged in audit trails with administrator identity
+    * Reset reason documentation is required and stored in the audit log
 
 * **Security Audit Logging**
   * Authentication events (login attempts, failures)
@@ -401,6 +498,30 @@ Permissions follow the CRUD model with additional operations:
 6. All permission changes are logged for audit purposes
 
 ## Role Configuration System
+
+### User and Authentication Management Interface
+
+The system provides a dedicated interface for user and authentication management, allowing System Administrators to:
+
+* **User Access Management**
+  * View all user accounts with status indicators
+  * Filter users by status, role, client, or last activity
+  * Perform bulk actions on selected users
+  * Generate user activity reports
+
+* **Authentication Reset Controls**
+  * MFA reset with reason documentation
+  * Password reset with temporary credential generation
+  * Account unlock after lockout
+  * Session termination across devices
+  * Login attempt history viewing
+
+* **User Status Management**
+  * Activate/deactivate user accounts
+  * Force password change for selected users
+  * View and manage account expiration
+  * Manage account suspension and reinstatement
+  * Emergency access provision for critical situations
 
 ### Role Definition Interface
 
@@ -559,10 +680,6 @@ The following ASCII representation shows how permissions might be configured for
 │ Packaging         │ R         │ R,U       │ C,R,U     │ R         │ R         │ -             │
 │ Inspector         │           │           │           │           │           │               │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Warehouse Staff   │ R         │ R         │ R,U       │ R,U       │ R         │ -             │
-├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Laboratory Tech   │ R         │ R         │ C,R,U     │ R         │ R         │ -             │
-├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
 │ Auditor           │ R         │ R         │ R         │ R         │ R         │ R             │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
 │ Client Admin      │ R,U       │ R         │ R         │ R         │ -         │ -             │
@@ -713,7 +830,7 @@ Legend: ✓ = Permitted, – = Not Permitted
   * CORS configuration
 
 * **Credential Security**
-  * Secure credential storage (hashing, salting with bcrypt or Argon2)
+  * Secure credential storage (hashing, salting with Argon2)
   * Encryption of sensitive data
   * Key rotation policies
   * Password change enforcement system:
@@ -726,7 +843,6 @@ Legend: ✓ = Permitted, – = Not Permitted
 * **Session Management**
   * Session timeout controls (15 minutes of inactivity for normal users)
   * Administrator session limits (4 hours maximum)
-  * Concurrent session limits (3 per user)
   * Session invalidation on security events
   * Remember-me functionality (optional, requires re-authentication after 7 days)
   * Complete session termination on password change
@@ -738,7 +854,7 @@ Legend: ✓ = Permitted, – = Not Permitted
   * MFA setup and verification
   * Password management screens
 
-* **API Gateway**
+* **API**
   * Request authentication
   * Permission verification
   * Token validation
@@ -762,15 +878,17 @@ Legend: ✓ = Permitted, – = Not Permitted
 
 ## User Stories
 
-| Priority | As a... | I want to... | So that... | Acceptance Criteria |
-|----------|---------|--------------|------------|---------------------|
-| High | New user | Register using an email invitation | I can securely create my account | • Secure registration link<br>• Password complexity verification<br>• MFA setup during onboarding<br>• Appropriate permissions assigned |
-| High | User | Set up multi-factor authentication | My account has an additional security layer | • Choice between SMS, app, or email<br>• Clear setup instructions<br>• Required before system access<br>• Verification of MFA functionality |
-| High | System Administrator | Create and manage roles with granular permissions | User access can be precisely controlled | • Role creation interface<br>• Permission grouping by function<br>• Client-specific role assignment<br>• Permission inheritance rules |
-| Medium | User | Reset my forgotten password | I can regain account access securely | • Secure reset link via email<br>• MFA verification during reset<br>• New password meets requirements<br>• Previous sessions invalidated |
-| Medium | System Administrator | Assign users to clients with appropriate roles | Client data is only accessible to authorized personnel | • User-to-client assignment<br>• Role selection within client context<br>• Batch user assignment<br>• Access validation testing |
-| Medium | Quality Control Officer | View security audit logs for my client users | I can monitor system security for my team | • Client-specific audit log access<br>• Filtering by event type<br>• Timestamp and user tracking<br>• Export capability |
-| Low | User | Update my profile information | My account details stay current | • Editable user profile<br>• Critical field restrictions<br>• Change history tracking<br>• Immediate updates |
-| Low | System Administrator | Create custom permission groups | Permissions can be tailored to specific business needs | • Custom permission builder<br>• Permission templates<br>• Role cloning functionality<br>• Permission conflict checking |
+| As a... | I want to... | So that... | Acceptance Criteria |
+|---------|--------------|------------|---------------------|
+| New user | Register using an email invitation | I can securely create my account | • Secure registration link<br>• Password complexity verification<br>• MFA setup during onboarding<br>• Appropriate permissions assigned |
+| User | Set up multi-factor authentication | My account has an additional security layer | • Choice between SMS, app, or email<br>• Clear setup instructions<br>• Required before system access<br>• Verification of MFA functionality |
+| System Administrator | Create and manage roles with granular permissions | User access can be precisely controlled | • Role creation interface<br>• Permission grouping by function<br>• Client-specific role assignment<br>• Permission inheritance rules |
+| User | Reset my forgotten password | I can regain account access securely | • Secure reset link via email<br>• MFA verification during reset<br>• New password meets requirements<br>• Previous sessions invalidated |
+| System Administrator | Reset a user's MFA configuration | I can help users who have lost access to their MFA method | • MFA reset interface<br>• Reset reason documentation<br>• User notification<br>• Audit trail recording<br>• Forced MFA setup on next login |
+| System Administrator | Reset a user's password | I can help users who have forgotten their passwords or are locked out | • Password reset interface<br>• Temporary password generation<br>• Reset reason documentation<br>• User notification<br>• Session invalidation<br>• Forced password change on next login |
+| System Administrator | Assign users to clients with appropriate roles | Client data is only accessible to authorized personnel | • User-to-client assignment<br>• Role selection within client context<br>• Batch user assignment<br>• Access validation testing |
+| Quality Control Officer | View security audit logs for my client users | I can monitor system security for my team | • Client-specific audit log access<br>• Filtering by event type<br>• Timestamp and user tracking<br>• Export capability |
+| User | Update my profile information | My account details stay current | • Editable user profile<br>• Critical field restrictions<br>• Change history tracking<br>• Immediate updates |
+| System Administrator | Create custom permission groups | Permissions can be tailored to specific business needs | • Custom permission builder<br>• Permission templates<br>• Role cloning functionality<br>• Permission conflict checking |
 
 *(Refer to the main [Security](./../security.md) document for more context.)* 

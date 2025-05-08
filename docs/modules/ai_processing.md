@@ -116,7 +116,7 @@ Provides intelligent document analysis, data extraction, and automation capabili
   * Version control integration
   * Metadata enrichment
 
-* **Database Management Module**
+* **Document & Data Management Module**
   * Extracted data storage
   * Confidence score recording
   * Training data extraction

@@ -26,7 +26,6 @@ Use this navigation page to quickly find any module's documentation.
 ### Support Modules
 - [Notifications](./notifications.md)
 - [Collaboration](./collaboration.md)
-- [Database Management](./database_management.md)
 
 ## Related Documentation
 

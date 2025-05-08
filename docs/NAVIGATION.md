@@ -50,4 +50,3 @@ This navigation page provides quick access to all documentation in the Q&C repos
 #### Support Modules
 - [Notifications](./modules/notifications.md) - User alerts
 - [Collaboration](./modules/collaboration.md) - User interaction
-- [Database Management](./modules/database_management.md) - Data storage
