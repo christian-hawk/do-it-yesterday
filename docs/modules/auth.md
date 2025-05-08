@@ -494,15 +494,14 @@ The system includes the following predefined roles:
 
 ### Permission Structure
 
-Permissions follow the CRUD model with additional operations:
+Permissions follow a simplified permission model:
 
 1. **Object-level Permissions**
+   - **M**anage: Full control over the object (includes all permissions below)
    - **C**reate: Ability to create new instances of an object type
    - **R**ead: Ability to view objects
    - **U**pdate: Ability to modify existing objects
    - **D**elete: Ability to remove objects
-   - **A**ssign: Ability to assign objects to users
-   - **Ap**prove: Ability to approve or authorize actions
 
 2. **Client-based Permissions**
    - Users are assigned to specific clients
@@ -512,11 +511,6 @@ Permissions follow the CRUD model with additional operations:
 3. **Project-based Permissions**
    - Task assignment within projects
    - Release process-specific permissions
-
-4. **Custom Permission Groups**
-   - System administrators can create custom roles
-   - Permission groupings mapped to business functions
-   - Special access rights for regulatory or audit purposes
 
 ### Permission Management Workflow
 
@@ -611,31 +605,26 @@ The system provides a dedicated interface for role management, allowing System A
 
 ### Access Level Framework
 
-The system implements tiered access levels that can be assigned to each permission:
+The system implements a simplified access level framework that aligns with the CRUD+Manage permission model:
 
 1. **No Access**
    * Cannot view or interact with the entity
 
-2. **View Only**
-   * Can view but not modify
+2. **Read Only**
+   * Can view but not modify the entity
    * Limited to non-sensitive information
    * Read-only access to completed records
 
-3. **Limited Modification**
-   * Can update specific fields
-   * Cannot create new instances
-   * Subject to approval workflows
+3. **Create/Update**
+   * Can create new instances and/or modify existing ones
+   * Subject to standard workflows and approvals
+   * Limited to specific entity types or fields
 
-4. **Full Modification**
-   * Create and update capabilities
-   * Limited deletion rights
-   * Standard approval workflows apply
-
-5. **Administrator**
-   * Full CRUD operations
-   * Approval authority
+4. **Manage**
+   * Full control over the entity
+   * All CRUD operations
    * Configuration capabilities
-   * Can grant permissions to others
+   * Can control permissions for the entity
 
 ### Role Implementation Architecture
 
@@ -692,22 +681,22 @@ The following ASCII representation shows how permissions might be configured for
 │                   ├───────────┬───────────┬───────────┬───────────┬───────────┬───────────────┤
 │      Roles        │  Clients  │  Projects │ Documents │ Products  │   Users   │ System Config │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ System Admin      │ C,R,U,D,A │ C,R,U,D,A │ C,R,U,D,A │ C,R,U,D,A │ C,R,U,D,A │ C,R,U,D,A     │
+│ System Admin      │     M     │     M     │     M     │     M     │     M     │       M       │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ QC Officer        │ C,R,U     │ C,R,U,D,A │ C,R,U,A   │ C,R,U     │ R,A       │ R             │
+│ QC Officer        │  C,R,U    │     M     │  C,R,U    │  C,R,U    │     R     │       R       │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Disposition       │ R         │ R,U       │ R,U,A     │ R,U       │ R         │ -             │
+│ Disposition       │     R     │   R,U     │   R,U     │   R,U     │     R     │       -       │
 │ Consultant        │           │           │           │           │           │               │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Packaging         │ R         │ R,U       │ C,R,U     │ R         │ R         │ -             │
+│ Packaging         │     R     │   R,U     │  C,R,U    │     R     │     R     │       -       │
 │ Inspector         │           │           │           │           │           │               │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Auditor           │ R         │ R         │ R         │ R         │ R         │ R             │
+│ Auditor           │     R     │     R     │     R     │     R     │     R     │       R       │
 ├───────────────────┼───────────┼───────────┼───────────┼───────────┼───────────┼───────────────┤
-│ Client Admin      │ R,U       │ R         │ R         │ R         │ -         │ -             │
+│ Client Admin      │   R,U     │     R     │     R     │     R     │     -     │       -       │
 └───────────────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────────┘
 
-Legend: C=Create, R=Read, U=Update, D=Delete, A=Assign, - = No Access
+Legend: M=Manage (Full Control), C=Create, R=Read, U=Update, D=Delete, - = No Access
 ```
 
 ### Example Access Level Configuration
@@ -721,18 +710,18 @@ This example shows how access levels might be configured for the Disposition Con
 │ Disposition Consultant       │  Project  │ Document │  Product   │  Client   │ Disposition       │
 │ Permissions                  │  Details  │ Content  │  Data      │  Info     │ Decision          │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Product Release Form         │    ★★★    │    ★★★   │    ★★★     │    ★★     │       ★★★★★       │
+│ Product Release Form         │    C/U    │    C/U   │    C/U     │     R     │         M         │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Client Records               │    ★★     │    ★★    │    ★★      │    ★★     │        ★★         │
+│ Client Records               │     R     │     R    │     R      │     R     │         R         │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Testing Results              │    ★★★    │    ★★★   │    ★★★     │    ★★     │       ★★★★        │
+│ Testing Results              │    C/U    │    C/U   │    C/U     │     R     │        C/U        │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Warehouse Records            │    ★★     │    ★★    │    ★★      │    ★      │        ★★         │
+│ Warehouse Records            │     R     │     R    │     R      │     -     │         R         │
 ├──────────────────────────────┼───────────┼──────────┼────────────┼───────────┼───────────────────┤
-│ Compliance Documentation     │    ★★★    │    ★★★   │    ★★★     │    ★★     │       ★★★★        │
+│ Compliance Documentation     │    C/U    │    C/U   │    C/U     │     R     │        C/U        │
 └──────────────────────────────┴───────────┴──────────┴────────────┴───────────┴───────────────────┘
 
-Legend: ★ = View Limited, ★★ = View All, ★★★ = Modify, ★★★★ = Approve, ★★★★★ = Full Control
+Legend: M = Manage (Full control), C/U = Create/Update, R = Read Only, - = No Access
 ```
 
 ### Example Client-Specific Role Configuration
@@ -747,23 +736,20 @@ This visualization shows how permissions can be applied within the context of sp
 │ Permission    ├───────────────┬─────────────────┬────────────────┬──────────────────┤
 │               │ PharmaCorp    │ MediSolutions   │ HealthLabs     │ BioTech          │
 ├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
+│ Manage        │      –        │        –        │       –        │        –         │
+│ Projects      │               │                 │                │                  │
+├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
 │ Create        │      ✓        │        ✓        │       ✓        │        ✓         │
 │ Projects      │               │                 │                │                  │
 ├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
-│ Modify        │      ✓        │        ✓        │       ✓        │        ✓         │
-│ Client Info   │               │                 │                │                  │
-├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
-│ View          │      ✓        │        ✓        │       ✓        │        ✓         │
+│ Read          │      ✓        │        ✓        │       ✓        │        ✓         │
 │ Documents     │               │                 │                │                  │
 ├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
-│ Approve       │      ✓        │        ✓        │       –        │        ✓         │
-│ Releases      │               │                 │                │                  │
+│ Update        │      ✓        │        ✓        │       ✓        │        ✓         │
+│ Client Info   │               │                 │                │                  │
 ├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
-│ Assign        │      ✓        │        ✓        │       ✓        │        ✓         │
-│ Staff         │               │                 │                │                  │
-├───────────────┼───────────────┼─────────────────┼────────────────┼──────────────────┤
-│ Generate      │      ✓        │        ✓        │       ✓        │        ✓         │
-│ Reports       │               │                 │                │                  │
+│ Delete        │      ✓        │        ✓        │       –        │        ✓         │
+│ Products      │               │                 │                │                  │
 └───────────────┴───────────────┴─────────────────┴────────────────┴──────────────────┘
 
 Legend: ✓ = Permitted, – = Not Permitted
