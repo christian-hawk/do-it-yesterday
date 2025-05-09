@@ -9,9 +9,9 @@ export function defineUserAbilities(user: UserBasicInfo, builder: AbilityBuilder
     const { can } = builder;
 
     if (user.role === UserRole.ADMIN) {
-        can(CaslAction.Manage, UserSubjects.UsersList);
-        can(CaslAction.Manage, UserSubjects.UserDetails);
+        can(CaslAction.Manage, UserSubjects.USERS_LIST);
+        can(CaslAction.Manage, UserSubjects.USER_DETAILS);
     } else {
-        //can(CaslAction.Read, UserSubjects.UserDetails, { id: user.id });
+        //can(CaslAction.Read, UserSubjects.USER_DETAILS, { id: user.id });
     }
 }

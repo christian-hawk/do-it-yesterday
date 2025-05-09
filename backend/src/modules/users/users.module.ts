@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { UsersService } from './users.service';
-import { UserEntity } from './entities/user.entity';
-import { UsersRepository } from './users.repository';
-import { UsersController } from './users.controller';
+import { UserService } from './services';
+import { UserEntity } from './entities';
+import { UserRepository } from './repositories';
+import { UsersController } from './controllers';
 import { defineUserAbilities } from './permissions/user.permissions';
 
 export const userRulesProvider = { provide: 'UserRules', useValue: defineUserAbilities };
@@ -11,7 +11,7 @@ export const userRulesProvider = { provide: 'UserRules', useValue: defineUserAbi
 @Module({
     imports: [TypeOrmModule.forFeature([UserEntity])],
     controllers: [UsersController],
-    providers: [UsersService, UsersRepository, userRulesProvider],
-    exports: [UsersService, userRulesProvider],
+    providers: [UserService, UserRepository, userRulesProvider],
+    exports: [UserService, userRulesProvider],
 })
 export class UsersModule {}

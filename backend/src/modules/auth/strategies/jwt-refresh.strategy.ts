@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { Strategy, ExtractJwt } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
-import { UsersService } from '@qc/modules/users';
+import { UserService } from '@qc/modules/users';
 import { JwtPayload } from '../interfaces';
 import * as bcrypt from 'bcrypt';
 
@@ -11,7 +11,7 @@ import * as bcrypt from 'bcrypt';
 export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
     constructor(
         private readonly configService: ConfigService,
-        private readonly usersService: UsersService,
+        private readonly usersService: UserService,
     ) {
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),

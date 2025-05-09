@@ -3,14 +3,14 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 import { GetCurrentUser, JwtAuthGuard, Public } from '@qc/modules/auth';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { plainToInstance } from 'class-transformer';
-import { RegisterRequestDto, ResendVerificationRequestDto, UserResponseDto, VerifyEmailRequestDto } from './dto';
-import { UserBasicInfo } from './interfaces';
-import { UsersService } from './users.service';
+import { RegisterRequestDto, ResendVerificationRequestDto, UserResponseDto, VerifyEmailRequestDto } from '../dto';
+import { UserBasicInfo } from '../interfaces';
+import { UserService } from '../services';
 
 @ApiTags('Users')
 @Controller('users')
 export class UsersController {
-    constructor(private readonly usersService: UsersService) {}
+    constructor(private readonly userService: UserService) {}
 
     @Public()
     @Post('register')
@@ -21,7 +21,7 @@ export class UsersController {
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 409, description: 'Conflict (email already exists).' })
     async register(@Body() { email, password }: RegisterRequestDto): Promise<UserResponseDto> {
-        return plainToInstance(UserResponseDto, await this.usersService.register({ email, password }), {
+        return plainToInstance(UserResponseDto, await this.userService.register({ email, password }), {
             excludeExtraneousValues: true,
         });
     }
@@ -34,7 +34,7 @@ export class UsersController {
     @ApiResponse({ status: 204, description: 'Account activated successfully.' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid or expired token).' })
     async verifyEmail(@Param('token') { token }: VerifyEmailRequestDto): Promise<void> {
-        await this.usersService.verify(token);
+        await this.userService.verify(token);
     }
 
     @Public()
@@ -44,7 +44,7 @@ export class UsersController {
     @ApiBody({ type: ResendVerificationRequestDto })
     @ApiResponse({ status: 204, description: 'If pending account exists, verification email sent.' })
     async resendVerification(@Body() { email }: ResendVerificationRequestDto): Promise<void> {
-        await this.usersService.resendVerification({ email });
+        await this.userService.resendVerification({ email });
     }
 
     @Get('me')
