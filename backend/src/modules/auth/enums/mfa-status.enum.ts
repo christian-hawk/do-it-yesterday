@@ -1,5 +1,5 @@
 export enum MfaStatus {
-    PENDING = 'pending',
-    ACTIVE = 'active',
-    LOCKED = 'locked',
+    PENDING = 'Pending',
+    ACTIVE = 'Active',
+    LOCKED = 'Locked',
 }

@@ -6,19 +6,21 @@ import {
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ChallengeDelivery, ChallengeReason, ChallengeType } from '@qc/modules/auth/enums';
 import { JWTService } from '@qc/modules/common';
 
 import { User, UserBasicInfo, UserRole, UserService, UserStatus } from '@qc/modules/users';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
 import {
+    AuthSessionTokenPayload,
     AuthTokens,
+    Challenge,
     JwtPayload,
     loginOutput,
     RefreshTokenPayload,
     RemindPasswordPayload,
     ResetPasswordPayload,
-    TemporaryAuthPayload,
 } from '../interfaces';
 import { DeviceService } from './device.service';
 import { MfaService } from './mfa.service';
@@ -75,36 +77,42 @@ export class AuthService {
             }
         }
 
-        const hasMfa = await this.mfaService.hasActiveMfaMethods(user.id);
+        const temporaryPayload: AuthSessionTokenPayload = {
+            sub: user.id,
+            mfa_required: false,
+            mfa_verified: false,
+            device_verified: true,
+        };
+        let sessionToken: string | null = null;
+        let challenge: Challenge | undefined;
+        let deviceInfo;
 
-        if (hasMfa) {
+        if (this.configService.get<boolean>('MFA_REQUIRED')) {
             const mfaMethods = await this.mfaService.getUserMfaMethods(user.id);
 
-            const temporaryPayload: TemporaryAuthPayload = {
-                sub: user.id,
-                email: user.email,
-                role: user.role,
-                requiresMfa: true,
-                availableMfaMethods: mfaMethods.map((method) => method.id),
-            };
+            if (mfaMethods.length === 1) {
+                await this.mfaService.generateAndSendOtp(mfaMethods[0].id);
+            }
 
-            const accessToken = await this.jwtService.signAsync(
+            temporaryPayload.mfa_required = true;
+
+            sessionToken = await this.jwtService.signAsync(
                 temporaryPayload,
-                this.configService.get<string>('MFA_VERIFICATION_EXPIRATION') || '5m',
+                this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
             );
 
-            return {
-                requiresMfa: true,
-                accessToken,
-                mfaMethods: mfaMethods.map(({ id, type, identifier }) => ({
-                    id,
-                    type,
-                    identifier,
-                })),
+            challenge = {
+                type: ChallengeType.MFA,
+                reason: ChallengeReason.REQUIRED,
+                delivery:
+                    mfaMethods.length > 1
+                        ? ChallengeDelivery.CHOOSE_METHOD
+                        : mfaMethods[0]
+                          ? this.mfaService.getChallengeType(mfaMethods[0].type)
+                          : null,
             };
         }
 
-        let deviceInfo;
         if (req) {
             const userAgent = req.headers['user-agent'] || 'Unknown';
             const ipAddress = req.ip || '0.0.0.0';
@@ -123,15 +131,26 @@ export class AuthService {
 
             if (requireDeviceVerification) {
                 console.log(`New device detected, verification token: ${deviceInfo.verificationToken}`);
+                temporaryPayload.device_verified = false;
+                sessionToken = await this.jwtService.signAsync(
+                    temporaryPayload,
+                    this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+                );
             }
         }
 
-        const tokens = await this.getTokens(user.id, user.email, user.role);
-        await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
-        return {
-            requiresMfa: false,
-            ...tokens,
-        };
+        if (sessionToken) {
+            return {
+                sessionToken,
+                challenge,
+            };
+        } else {
+            const tokens = await this.getTokens(user.id, user.email, user.role);
+            await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
+            return {
+                ...tokens,
+            };
+        }
     }
 
     /**
@@ -145,11 +164,11 @@ export class AuthService {
     ): Promise<AuthTokens> {
         try {
             // Verify the temporary token
-            const payload = (await this.jwtService.verifyAsync(temporaryToken)) as TemporaryAuthPayload;
+            //const payload = (await this.jwtService.verifyAsync(temporaryToken)) as TemporaryAuthPayload;
 
-            if (!payload.requiresMfa || !payload.availableMfaMethods?.includes(mfaMethodId)) {
-                throw new BadRequestException('Invalid MFA method or temporary token');
-            }
+            // if (!payload.requiresMfa || !payload.availableMfaMethods?.includes(mfaMethodId)) {
+            //     throw new BadRequestException('Invalid MFA method or temporary token');
+            // }
 
             // Verify the MFA code
             const verified = await this.mfaService.verifyMfaMethod({
@@ -178,9 +197,12 @@ export class AuthService {
             // }
 
             // Generate access and refresh tokens
-            const tokens = await this.getTokens(payload.sub, payload.email, payload.role);
-            await this.updateRefreshTokenHash(payload.sub, tokens.refreshToken);
-            return tokens;
+            // const tokens = await this.getTokens(payload.sub, payload.email, payload.role);
+            // await this.updateRefreshTokenHash(payload.sub, tokens.refreshToken);
+            return {
+                accessToken: '',
+                refreshToken: '',
+            };
         } catch (error) {
             if (error instanceof UnauthorizedException || error instanceof BadRequestException) {
                 throw error;

@@ -213,7 +213,7 @@ export class DeviceService {
             deviceName = this.parseUserAgent(userAgent || 'Unknown');
         }
 
-        const verificationToken = crypto.randomBytes(16).toString('hex');
+        const verificationToken = crypto.randomBytes(8).toString('hex');
         const fingerprintValue =
             deviceSignature.identifierType === 'fingerprint'
                 ? deviceSignature.value

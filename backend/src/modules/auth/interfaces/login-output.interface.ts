@@ -1,8 +1,8 @@
-import { MfaMethod } from './mfa.interface';
+import { Challenge } from '@qc/modules/auth/interfaces/challenge.interface';
 
 export interface loginOutput {
-    requiresMfa: boolean;
-    accessToken: string;
+    accessToken?: string;
+    sessionToken?: string;
     refreshToken?: string;
-    mfaMethods?: Pick<MfaMethod, 'id' | 'type' | 'identifier'>[];
+    challenge?: Challenge;
 }

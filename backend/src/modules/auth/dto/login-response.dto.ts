@@ -1,17 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { MfaMethod } from '../interfaces';
+import { Challenge } from '../interfaces';
 import { Expose } from 'class-transformer';
-import { IsNotEmpty, IsOptional } from 'class-validator';
+import { IsOptional } from 'class-validator';
 
 export class LoginResponseDto {
     @Expose()
-    @ApiProperty({ example: true, description: 'Is MFA required' })
-    @IsNotEmpty()
-    requiresMfa: boolean;
+    @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT Session Token' })
+    @IsOptional()
+    sessionToken: string;
 
     @Expose()
     @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT Access Token' })
-    @IsNotEmpty()
+    @IsOptional()
     accessToken: string;
 
     @Expose()
@@ -20,7 +20,7 @@ export class LoginResponseDto {
     refreshToken?: string;
 
     @Expose()
-    @ApiProperty({ example: [], description: 'Available MFA methods' })
+    @ApiProperty({ example: {}, description: 'Challenge details' })
     @IsOptional()
-    mfaMethods?: Pick<MfaMethod, 'id' | 'type' | 'identifier'>[];
+    challenge?: Challenge;
 }

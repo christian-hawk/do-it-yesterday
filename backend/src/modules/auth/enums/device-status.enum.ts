@@ -1,5 +1,5 @@
 export enum DeviceStatus {
-    PENDING = 'pending',
-    TRUSTED = 'trusted',
-    REJECTED = 'rejected',
+    PENDING = 'Pending',
+    TRUSTED = 'Trusted',
+    REJECTED = 'Rejected',
 }
