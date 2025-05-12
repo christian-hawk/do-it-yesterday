@@ -122,15 +122,15 @@ Handles the synchronization and processing of emails from designated mailboxes, 
 
 ## User Stories
 
-| **ID** | **As a** | **I want to** | **So that I can** | **Acceptance Criteria** |
-|--------|----------|---------------|-------------------|-------------------------|
-| US-EMAIL-001 | Admin | Configure mailbox connections | Enable processing of relevant emails | • Secure credential storage<br>• OAuth 2.0 integration<br>• Connection testing<br>• Multiple mailbox support |
-| US-EMAIL-002 | Admin | Define extraction patterns for warehouse reports | Automate project creation | • Visual pattern builder<br>• Field mapping interface<br>• Document type templates<br>• Testing with sample documents<br>• Accuracy metrics |
-| US-EMAIL-003 | Quality Control Officer | Be notified when draft projects are created from emails | Review and finalize project details | • Real-time notifications<br>• Complete extraction details<br>• Data verification interface<br>• One-click approval<br>• Edit capability for corrections |
-| US-EMAIL-004 | Lab Coordinator | Receive notifications of lab results | Track important test data | • Result receipt confirmation<br>• Automatic project association<br>• Result summary in notification<br>• Direct links to full results |
-| US-EMAIL-005 | Disposition Consultant | View email conversation history related to a project | Access all relevant communications | • Threaded conversation view<br>• Attachment preview<br>• Chronological ordering<br>• Search within project emails |
-| US-EMAIL-006 | System Administrator | Monitor email processing performance | Ensure system reliability | • Processing metrics dashboard<br>• Error rate tracking<br>• Volume statistics<br>• Performance trend analysis<br>• Alerting for processing issues |
-| US-EMAIL-007 | Quality Control Officer | Trigger specific actions via email commands | Manage processes remotely | • Predefined command syntax<br>• Action confirmation emails<br>• Security verification<br>• Command execution audit trail |
-| US-EMAIL-008 | Client | Email updated documents to Q&C | Update project documentation efficiently | • Automatic document classification<br>• Version tracking for updates<br>• Notification to project team<br>• Document verification workflow |
-| US-EMAIL-009 | Warehouse Staff | Email receiving reports with attachments | Initiate project creation automatically | • Automatic email processing<br>• Document data extraction<br>• Draft project creation<br>• QCO notification for verification |
-| US-EMAIL-010 | System | Process emails with secure attachments | Handle password-protected documents | • Password instruction detection<br>• Secure password storage<br>• Automated decryption<br>• Audit logging of access |
+| **As a** | **I want to** | **So that I can** | **Acceptance Criteria** |
+|----------|---------------|-------------------|-------------------------|
+| Admin | Configure mailbox connections | Enable processing of relevant emails | • Secure credential storage<br>• OAuth 2.0 integration<br>• Connection testing<br>• Multiple mailbox support |
+| Admin | Define extraction patterns for warehouse reports | Automate project creation | • Visual pattern builder<br>• Field mapping interface<br>• Document type templates<br>• Testing with sample documents<br>• Accuracy metrics |
+| Quality Control Officer | Be notified when draft projects are created from emails | Review and finalize project details | • Real-time notifications<br>• Complete extraction details<br>• Data verification interface<br>• One-click approval<br>• Edit capability for corrections |
+| Lab Coordinator | Receive notifications of lab results | Track important test data | • Result receipt confirmation<br>• Automatic project association<br>• Result summary in notification<br>• Direct links to full results |
+| Disposition Consultant | View email conversation history related to a project | Access all relevant communications | • Threaded conversation view<br>• Attachment preview<br>• Chronological ordering<br>• Search within project emails |
+| System Administrator | Monitor email processing performance | Ensure system reliability | • Processing metrics dashboard<br>• Error rate tracking<br>• Volume statistics<br>• Performance trend analysis<br>• Alerting for processing issues |
+| Quality Control Officer | Trigger specific actions via email commands | Manage processes remotely | • Predefined command syntax<br>• Action confirmation emails<br>• Security verification<br>• Command execution audit trail |
+| Client | Email updated documents to Q&C | Update project documentation efficiently | • Automatic document classification<br>• Version tracking for updates<br>• Notification to project team<br>• Document verification workflow |
+| Warehouse Staff | Email receiving reports with attachments | Initiate project creation automatically | • Automatic email processing<br>• Document data extraction<br>• Draft project creation<br>• QCO notification for verification |
+| System | Process emails with secure attachments | Handle password-protected documents | • Password instruction detection<br>• Secure password storage<br>• Automated decryption<br>• Audit logging of access |
