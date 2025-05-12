@@ -126,10 +126,11 @@ To maintain ISO 27001 and SOC 2 compliance, the following rotation and renewal p
 
 ## Integration Points
 
-* **ZenQMS Integration**
-  * Bidirectional sync of compliance documentation
-  * Disposition checklist integration
-  * Issue tracking synchronization
+//###TBD
+//* **ZenQMS Integration**
+//  * Bidirectional sync of compliance documentation
+//  * Disposition checklist integration
+//  * Issue tracking synchronization
 
 * **Document Management Module**
   * Document classification and organization

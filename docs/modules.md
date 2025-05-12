@@ -23,12 +23,6 @@ This document provides a concise overview of the core modules that make up the Q
 | **Email Sync** | Email processing and management | • Email monitoring<br>• Automated responses<br>• Attachment processing<br>• Email categorization | [Email Sync Module](./modules/email_sync.md) |
 | **Reports** | Data visualization and reporting | • Compliance reporting<br>• Status dashboards<br>• Exportable reports<br>• Custom report builder | [Reports Module](./modules/reports.md) |
 
-## Integration Modules
-
-| Module | Description | Key Features | Documentation |
-|--------|-------------|--------------|---------------|
-| **Laboratory Integration** | Lab test processing | • Sample management<br>• Test result processing<br>• Laboratory submissions | [Laboratory Integration Module](./modules/laboratory_integration.md) |
-
 ## Support Modules
 
 | Module | Description | Key Features | Documentation |
@@ -42,7 +36,7 @@ The Q&C platform uses a microservices architecture deployed on AWS infrastructur
 
 ## Module Interactions
 
-All modules interact through the API Gateway, which enforces authentication and routes requests appropriately. Key interactions include:
+All modules interact with each other through a secured interface, which enforces authentication and routes requests appropriately. Key interactions include:
 
 1. **Authentication** secures all modules with role-based access control
 2. **Document Management** provides centralized storage for all files

@@ -39,13 +39,7 @@ This navigation page provides quick access to all documentation in the Q&C repos
 #### Feature Modules
 - [AI Processing](./modules/ai_processor.md) - Document analysis
 - [Email Sync](./modules/email_sync.md) - Email processing
-- [Compliance](./modules/compliance.md) - Regulatory compliance
 - [Reports](./modules/reports.md) - Data visualization
-
-#### Integration Modules
-- [ZenQMS Integration](./modules/zenqms.md) - ZenQMS connectivity
-- [Laboratory Integration](./modules/laboratory_integration.md) - Lab results
-- [Warehouse Integration](./modules/warehouse_integration.md) - Warehouse ops
 
 #### Support Modules
 - [Notifications](./modules/notifications.md) - User alerts
