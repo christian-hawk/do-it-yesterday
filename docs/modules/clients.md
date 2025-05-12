@@ -89,11 +89,6 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Reference data for validation
   * Custom compliance templates
 
-* **ZenQMS Integration**
-  * Client data synchronization
-  * Cross-reference client IDs
-  * Client-specific configurations
-
 ## User Interface Requirements
 
 * **Client Dashboard**

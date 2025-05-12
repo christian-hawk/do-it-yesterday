@@ -37,20 +37,17 @@ The Projects module manages pharmaceutical release projects that organize and tr
 
 * **Pending Release Log**
   * Integration with pending release log
-  * Client-specific time thresholds
 
 * **Status Management**
   * Automated status updates
   * Milestone tracking
-  * Completion criteria validation
-  * Release decision documentation
 
 ## Technical Requirements
 
 * **Project Data Model**
   * Relational structure with client foreign key
   * Product and lot metadata
-  * Workflow state machine
+  * Workflow states
   * Assignment tracking
   * Timeline and milestone framework
 
@@ -64,12 +61,9 @@ The Projects module manages pharmaceutical release projects that organize and tr
   * Estimated and actual date tracking
   * Critical path identification
   * Dependency management
-  * SLA monitoring and alerts
 
 * **Assignment Engine**
   * Role-based assignment rules
-  * Load balancing capabilities
-  * Skill matching for specialized tasks
   * Escalation paths for missed deadlines
 
 ## Integration Points
@@ -92,35 +86,11 @@ The Projects module manages pharmaceutical release projects that organize and tr
   * Required document tracking
   * Version management
 
-* **Compliance Module**
-  * Compliance rule application
-  * Automated compliance checks
-  * Compliance status tracking
-  * Regulatory requirement management
-
-* **ZenQMS Integration Module**
-  * Disposition checklist mapping
-  * Status synchronization
-  * Document cross-referencing
-  * Issue linking and tracking
-
 * **Notifications Module**
   * Status change alerts
   * Task assignment notifications
   * Deadline reminders
   * Escalation communications
-
-* **Laboratory Integration Module**
-  * Test request management
-  * Sample tracking
-  * Results integration
-  * Testing status updates
-
-* **Warehouse Integration Module**
-  * Receiving report integration
-  * Sample request processing
-  * Release notification
-  * Acknowledgment tracking
 
 ## User Interface Requirements
 
@@ -170,7 +140,7 @@ The Projects module manages pharmaceutical release projects that organize and tr
 * Photographic evidence (when exceptions are identified)
 
 **Process Flow:**
-1. System receives warehouse receiving information through one of three methods:
+1. System receives Warehouse Receiving Information (WRI) through one of three methods:
    * **Automatic Initiation:** Email with attachment(s) from Warehouse is analyzed by system
    * **Semi-Automatic Initiation:** Quality Control Officer (QCO) uploads documents to system
    * **Manual Initiation:** QCO manually enters all required information
@@ -185,13 +155,12 @@ The Projects module manages pharmaceutical release projects that organize and tr
 3. QCO reviews extracted data for completeness and accuracy
 4. System validates product against Master Product Database
 5. QCO confirms or corrects extracted information
-6. QCO selects client from database (or system auto-selects based on product code)
-7. System applies client-specific requirements from Client Information Record
-8. QCO documents any special conditions or handling requirements
-9. QCO assigns Disposition Consultant from available team members
-10. QCO finalizes project setup and initiates workflow
-11. System generates notifications to assigned team members
-12. Project appears in Pending Release Dashboard with "Initiated" status
+6. QCO selects client from database (or system auto-selects the client)
+7. QCO documents any special conditions or handling requirements
+8. QCO assigns Disposition Consultant from available team members
+9.  QCO finalizes project setup and initiates workflow
+10. System generates notifications to assigned team members
+11. Project appears in Pending Release Dashboard with "Initiated" status
 
 **Technical Requirements:**
 * Email parsing functionality for receiving reports
@@ -299,7 +268,7 @@ The initial documentation will create a record in the system consisting of two m
 * The system determines sample requirements based on product type and client specifications
 * System references Master Product Database for product details and testing requirements
 * Sample Requirements Summary is used to determine standard quantities for each product type
-* Confirmatory Testing Schedule consulted for drug products
+* Confirmatory Testing Schedule consulted for relevant products
 * Sample Request Form (QR-036) generated with calculated quantities for:
   * Testing Laboratory samples
   * Quality Control inspection samples
@@ -309,9 +278,9 @@ The initial documentation will create a record in the system consisting of two m
 * Distribution to Warehouse with specific handling instructions
 
 **Required Documents for the Workflow:**
-* Master Product Database (QR-019)
-* Sample Requirements Summary (QR-015)
-* Confirmatory Testing Schedule (QR-049) (if applicable)
+* Master Product Database 
+* Sample Requirements Summary 
+* Confirmatory Testing Schedule (if applicable)
 * Warehouse Receiving Report
 * Client Information Record
 
@@ -333,14 +302,14 @@ The initial documentation will create a record in the system consisting of two m
 7. DC adds any special handling or shipping instructions
 8. DC submits completed form for QCO approval
 9. QCO reviews and approves the Sample Request Form
-10. System generates formal Sample Request Form (QR-036)
+10. System generates formal Sample Request Form
 11. System distributes the form to warehouse via email
 12. System updates project status and notifies relevant stakeholders
 
 **Technical Requirements:**
 * Integration with Master Product Database
 * Automated calculation of sample quantities
-* Digital signature capability for approvals (MK: Docusign? Through our app, or bi-directional from ZenQMS?)
+* Digital signature capability for approvals (DocuSign integration))
 * Email distribution functionality with CC capabilities
 * Audit trail of form creation and approval
 * Version control for form revisions
@@ -348,7 +317,6 @@ The initial documentation will create a record in the system consisting of two m
 * Validation checks for required quantities
 * Auto-population of client and product details
 * Error detection for inconsistent or missing information
-* ZenQMS synchronization
 
 **Status Indicators:**
 * Sample requirements determined
@@ -415,15 +383,14 @@ The initial documentation will create a record in the system consisting of two m
     * Samples for physical inspection are sent to Q&C office
     * Retention samples are stored as required
 
-MK: Is there any approval process to that? Do we need to keep track of it?
-
 ### 4. Laboratory Testing
 
 **Stage Definition:**
 * Testing requirements specified based on product type
 * Samples received by laboratory
 * Required tests conducted as specified
-* Out-of-specification results flagged and managed
+* AI-powered deviation detection for test results
+* Out-of-specification results automatically flagged and prioritized
 * Certificate of Analysis (COA) provided to Q&C
 * Test results verified against approved specifications
 
@@ -434,11 +401,63 @@ MK: Is there any approval process to that? Do we need to keep track of it?
 * Pesticides testing
 * Confirmatory testing
 
+**AI-Powered Deviation Analysis:**
+* Real-time analysis of test results against specifications
+* Automated identification of out-of-specification results
+* Automated notification to disposition manager and project manager
+* Documentation of deviation with linked evidence
+
+**Process Flow:**
+1. Laboratory performs required testing per specifications
+2. Test results uploaded to system (manually or via direct integration)
+3. AI system automatically processes test results:
+   * Extraction of key data points from test reports
+   * Comparison against approved specifications
+   * Identification of any deviations
+4. For identified deviations, system:
+   * Generates deviation report with supporting data
+   * Notifies disposition manager and project managers
+   * Creates task for deviation review and assessment
+   * Links to relevant regulatory guidelines and historical cases
+5. Disposition manager reviews AI-flagged deviations:
+   * Reviews AI analysis and categorization
+   * Confirms or adjusts severity assessment
+   * Documents additional observations
+   * Assigns follow-up actions as needed
+6. System tracks deviation through resolution process:
+   * Documentation of investigation steps
+   * Root cause determination
+   * Corrective and preventive actions
+   * Approval workflow for resolution
+
+**Technical Requirements:**
+* Natural language processing for analysis
+* Integration with regulatory and specification databases
+* Automated notification system 
+* Document generation for deviation reports
+* Knowledge base of historical deviations and resolutions
+
 **Status Indicators:**
 * Testing in progress
-* Out-of-specification results identified (if any)
-* Testing completed
-* COA received and verified
+* Results received
+* AI analysis complete
+* Deviations detected
+* Deviation review status
+* Documentation verified
+* Release decision impact assessment
+
+**UX Requirements:**
+* **Test Results Dashboard**
+  * Visual representation of test results with specification limits
+  * Highlighted out-of-specification values
+  * Deviation summary
+  * Interactive data exploration tool
+
+* **Deviation Management Interface**
+  * Prioritized deviation list
+  * AI analysis summary with supporting evidence
+  * Resolution documentation interface
+  * Approval workflow controls
 
 ### 5. Physical Inspection
 
@@ -489,7 +508,6 @@ MK: Is there any approval process to that? Do we need to keep track of it?
 * Integration with inspection checklist data model
 * Image optimization for storage efficiency while maintaining clarity
 * Audit trail of original images and extracted data
-* Synchronization of approved results to ZenQMS
 
 #### Automatically generated document example
 The document is generated based on attached photographs and previous project documentation. 
@@ -582,69 +600,11 @@ The document is generated based on attached photographs and previous project doc
 +--------------------------------+---------------------------------------+
 ```
 
-### 6. Document Collection and Verification
+
+### 6. Document Review
 
 **Stage Definition:**
-* Identification of required documents based on product type
-* Receipt and organization of documents in client folder
-* Verification of warehouse staff training in ZenQMS
-* Verification of temperature data logger information (if applicable)
-* Assessment of temperature excursions with supporting stability data
-
-**Required Documents:**
-* Certificate of Analysis (COA)
-* Certificate of Compliance (COC) or Certificate of Manufacture (COM)
-* Health Canada Group 2-4 certification (for biologics)
-* Temperature monitoring data (if applicable)
-* Finished Product Specification
-
-**Status Indicators:**
-* Required documents identified
-* Documents received and filed
-* Training verification completed
-* Temperature data verified (if applicable)
-
-**User Flow:**
-1. Disposition Consultant accesses the Document Review screen for the assigned project
-2. System displays checklist of required documents based on product type
-3. DC uploads or links received documents to appropriate categories:
-   - Certificate of Analysis (COA)
-   - Certificate of Compliance (COC) or Certificate of Manufacture (COM)
-   - Health Canada certification (if applicable)
-   - Temperature monitoring data (if applicable)
-4. System performs initial validation of documents (format, completeness)
-5. DC reviews each document against verification criteria
-6. For each document, DC completes verification checklist:
-   - Document authenticity and completeness
-   - Product and lot information accuracy
-   - Specification conformance
-   - Version control verification
-7. If discrepancies are found, DC initiates client communication workflow
-8. When all documents are verified, DC marks document review as complete
-9. System updates project status and notifies QCO of completed review
-
-**UX Requirements:**
-* **Document Review Dashboard**
-  * Required document checklist with status indicators
-  * Document category organization
-  * Upload/link mechanism for each document type
-  * Side-by-side view of documents and verification criteria
-  * Verification checklist for each document type
-  * Communication tools for client interaction
-  * Document history and version tracking
-
-* **Document Verification Interface**
-  * Split-screen view with document display and verification form
-  * Checklist completion with guided verification steps
-  * Context-specific verification criteria based on document type
-  * Comment and annotation capabilities
-  * Issue flagging mechanism with severity classification
-  * Resolution tracking for identified issues
-
-### 7. Document Review
-
-**Stage Definition:**
-* Review of Certificate of Analysis (COA):
+* Review of Certificate of Analysis (COA) and others:
   * Comparison against approved specifications
   * Verification of product details, lot number, and tester information
   * Confirmation of specification document version
@@ -679,7 +639,6 @@ The document is generated based on attached photographs and previous project doc
   * Documentation in disposition checklist
 
 * Q&C identified deviation management:
-  * Documentation in ZenQMS
   * Resolution and closure before disposition
 
 * Rework assessment (if applicable):
@@ -699,7 +658,7 @@ The document is generated based on attached photographs and previous project doc
 * Completion of all Disposition Checklist sections:
   * Document review status
   * Sample inspection results
-  * Testing results
+  * Lab Testing results
   * Deviation assessments
   * Temperature monitoring review
   * Warehouse receiving report acceptance
@@ -738,28 +697,10 @@ The document is generated based on attached photographs and previous project doc
   * Digital signature for final decision
   * Release/rejection action buttons with confirmation dialog
 
-### 10. Release
+### 10. Project Closure
 
 **Stage Definition:**
-* For approved products:
-  * Warehouse notified of product release approval
-  * Release documentation finalized
-  * Warehouse acknowledgment obtained and filed
-* For rejected products:
-  * Reasons for rejection documented
-  * Next steps determined (rework, return, destruction)
-  * Warehouse notified of rejection and requirements
-
-**Status Indicators:**
-* Warehouse notified
-* Acknowledgment received (for approvals)
-* Next steps communicated (for rejections)
-* Implementation verified
-
-### 11. Project Closure
-
-**Stage Definition:**
-* Filing of all documentation in appropriate client folders
+* Filing of all documentation in appropriate client folders internally (S3 Storage) and externally if applicable (Client NAS)
 * Capture of project metrics (Initiation Date, Time Open (Time in Each Stage), Closure Date)
 * Archiving of project
 
@@ -777,7 +718,7 @@ The document is generated based on attached photographs and previous project doc
 2. Disposition Consultant initiates review process
 3. Document-specific checklist completed
 4. Revision history and changes documented
-5. Critical changes (shelf life, formulation) trigger change control
+5. Changes trigger change control
 6. Master Product Database updated after approval
 
 ### Health Canada Group 2-4 Certification Process
@@ -801,19 +742,21 @@ The document is generated based on attached photographs and previous project doc
 
 ## User Stories
 
-| As a... | I want to... | So that... | Acceptance Criteria |
-|---------|--------------|------------|---------------------|
-| Quality Control Officer | Create new projects associated with specific clients | I can organize release activities | • Client selection from existing records<br>• Core project metadata capture<br>• Initial workflow stage setup<br>• Auto-application of client settings |
-| Quality Control Officer | Track the status of all active release projects | I can monitor overall workload and identify issues | • Dashboard with project status indicators<br>• Filtering by client, status, date<br>• Critical issues highlighting<br>• Timeline visualization |
-| Disposition Consultant | See all my assigned projects | I can manage my work efficiently | • Personalized project list<br>• Status indicators<br>• Due dates and priorities<br>• Quick access to project details |
-| Disposition Consultant | Access the Master Product Database and Sample Requirements Summary | I can determine appropriate sample requirements | • Integrated database access<br>• Filtering by product<br>• Clear display of requirements<br>• Version control indication |
-| Packaging Inspection Consultant | Create and complete packaging inspection records | I can document physical inspection results | • ZenQMS integration<br>• Structured inspection checklist<br>• Photo upload capability<br>• Digital signature for sign-off |
-| Quality Control Officer | Assign team members to project tasks | Work is distributed appropriately | • Role-based assignment interface<br>• Workload visibility<br>• Notification to assignees<br>• Assignment history tracking |
-| Quality Control Officer | Set project dependencies and timelines | Projects follow a logical sequence | • Visual timeline editor<br>• Dependency mapping<br>• Critical path highlights<br>• Automated date calculations |
-| Disposition Consultant | Update project status as tasks are completed | Project progress is accurately tracked | • Status update interface<br>• Required evidence for status changes<br>• Automated notifications<br>• Status change audit trail |
-| Disposition Consultant | Document and assess deviations | Compliance issues are properly addressed | • Deviation recording interface<br>• Impact assessment tools<br>• Resolution tracking<br>• Integration with disposition checklist |
-| Quality Control Officer | Generate project metrics reports | I can analyze performance trends | • Template-based reports<br>• Time-in-stage metrics<br>• Comparative analytics<br>• Export capabilities |
-| System Administrator | Configure project templates | Standard project types can be quickly initiated | • Template builder interface<br>• Stage configuration<br>• Document requirement settings<br>• Default assignment rules |
+| Priority | As a... | I want to... | So that... | Acceptance Criteria |
+|----------|---------|--------------|------------|---------------------|
+| High | Quality Control Officer | Create and set up new release projects | I can track all activities related to a product release | • Client selection<br>• Product and batch information capture<br>• Team assignment functionality<br>• Timeline establishment<br>• Initial status setting |
+| High | Quality Control Officer | Process warehouse receiving information | I can initiate the release process with accurate data | • Support for multiple initiation methods (email, manual, semi-automatic)<br>• AI data extraction from documentation<br>• Data validation against Master Product Database<br>• Client-specific requirements application |
+| High | Disposition Consultant | Access all project-related documentation | I can review all information needed for disposition | • Comprehensive document organization<br>• Document status tracking<br>• Quick access to core documents<br>• Version control for modified documents |
+| High | Disposition Consultant | Generate sample request forms | I can ensure appropriate samples are collected for testing | • Integration with Master Product Database<br>• Calculation of required sample quantities<br>• QCO approval workflow<br>• Distribution to warehouse |
+| High | Disposition Consultant | Receive AI-powered deviation alerts | I can quickly address quality issues in lab results | • Automated deviation detection<br>• Risk-based deviation categorization<br>• Real-time notifications<br>• Context-rich deviation reports<br>• Decision support recommendations |
+| Medium | Packaging Inspection Consultant | Document physical inspection results | I can provide evidence of product quality | • Mobile-optimized inspection interface<br>• Structured inspection checklist<br>• Photo capture with automatic tagging<br>• AI-assisted data extraction |
+| Medium | Disposition Consultant | Manage deviations and reworks | I can assess and document quality impacts | • Deviation documentation<br>• Quality impact assessment<br>• Acceptability determination<br>• Documentation in disposition checklist |
+| Medium | Quality Control Officer | View project dashboards and status | I can monitor all release activities | • Visual status overview<br>• Timeline visualization<br>• Action item highlighting<br>• Progress indicators and metrics |
+| Medium | Disposition Consultant | Track laboratory testing status | I can ensure all required tests are completed | • Test specification management<br>• Status tracking for each test<br>• Result documentation<br>• Out-of-specification management |
+| Medium | Disposition Consultant | Make and document disposition decisions | I can provide clear product release or rejection | • Comprehensive review interface<br>• Decision documentation<br>• Justification recording<br>• Release/rejection processing |
+| Low | System Administrator | Configure project workflows by client | Release processes match client-specific requirements | • Client-specific workflow configuration<br>• Process variation management<br>• Milestone customization<br>• Timeline adjustment tools |
+| Low | Quality Control Officer | Generate project metrics and reports | I can analyze performance and identify improvement areas | • Timeline metrics<br>• Bottleneck identification<br>• Client performance comparison<br>• Export and sharing options |
+| Low | Client | Receive notifications on project status | I can stay informed about my product releases | • Status change notifications<br>• Document request alerts<br>• Configurable notification preferences<br>• Secure external communication |
 
 ## Data Model Relationships
 
@@ -823,11 +766,13 @@ Client (1) ──────┐
                  ▼
             Project & Status Page (*)
                  │
-                 ├───────► Tasks (*)
+                 ├───────► Activity Logs (*)
+                 |
+                 ├───────► Overview (*)                 
                  │
                  ├───────► Documents (*)
                  │
-                 ├───────► Logs (*)
+                 ├───────► Tasks (*)
                  │
                  ├───────► Sample Requests (*)
                  │
@@ -852,202 +797,3 @@ A client can have multiple projects, but each project belongs to exactly one cli
 * Deviation management must follow established quality procedures
 * Physical inspection results must include photographic evidence
 * Release decisions must be traceable to supporting documentation
-
-## Accessibility and UX Requirements
-
-### Accessibility Requirements
-* Color schemes with sufficient contrast
-* Alternative text for all images and icons
-* Keyboard navigation support
-* Screen reader compatibility
-* Resizable text and responsive layouts
-* Error messages with clear instructions
-* Focus indicators for interactive elements
-
-### Responsiveness Requirements
-* Mobile-friendly interface for key functions
-* Adaptive layouts for different screen sizes
-* Touch-friendly controls for tablet use
-* Offline capability for critical functions
-* Optimized data loading for network variability
-* Synchronization management for mobile usage
-
-### Navigation and Workflow Requirements
-* Consistent navigation patterns across modules
-* Breadcrumb trails for complex workflows
-* Task-based navigation for common activities
-* Quick access to frequently used functions
-* Contextual help and guidance
-* Progress indicators for multi-step processes
-* Save draft capabilities for lengthy forms
-
-
-
-
-
-
-~~~ OTHER INFO
-**Status Indicators:**
-* New project created
-* Team assigned
-* Timeline established
-
-
-
-1. QCO receives notification of new warehouse receiving report
-2. QCO accesses the Project Creation screen
-3. QCO selects the client from dropdown menu
-4. System auto-populates known client settings from Client Information Record
-5. QCO enters project details:
-   - Product name and lot number
-   - Batch/shipment details
-   - Receiving report reference
-6. QCO assigns Disposition Consultant from available team members
-7. System calculates target timeline based on client SLA (24-hour default)
-8. QCO uploads or links Warehouse Receiving Report
-9. System creates project and sends notifications to assigned team members
-10. Project appears in Pending Release Dashboard with "Initiated" status
-
-**UX Requirements:**
-
-* **Project Creation Screen**
-  * Client selection with search and filter capabilities
-  * Auto-complete product information from Master Product Database
-  * Team member assignment with availability indicators
-  * Document upload area with drag-and-drop support
-  * Timeline visualization with target completion date
-  * Save as draft and Submit buttons
-
-* **Project Dashboard Tile**
-  * Visual status indicator (color-coded)
-  * Client and product identification
-  * Timeline progress bar with target indicator
-  * Current stage indicator
-  * Assignment information
-  * Quick-action buttons for common tasks
-
-### 2. Warehouse Receiving
-
-**Stage Definition:**
-* Warehouse Receiving Report processed
-* Truck and trailer inspection details recorded
-* Temperature data logger information captured (if applicable)
-* Product details (name, lot number, quantity) documented
-* Damage assessment recorded (if applicable)
-
-**Required Documents:**
-* Warehouse Receiving Report (with inspection details)
-* Temperature data logger information (if applicable)
-
-**Status Indicators:**
-* Receiving report processed
-* Temperature data verified (if applicable)
-* Product details recorded
-
-### 3. Sample Management Planning
-
-**Stage Definition:**
-* Disposition Consultant consults Master Product Database (MPD)
-* Consultant references Sample Requirements Summary (QR-015)
-* Confirmatory Testing Schedule checked (QR-049) for drug products
-* Annual testing requirements determined (if applicable)
-* Sample Request Form (QR-036) completed
-
-**Required Reference Materials:**
-* Master Product Database (QR-019)
-* Sample Requirements Summary (QR-015)
-* Confirmatory Testing Schedule (QR-049) if applicable
-
-**Status Indicators:**
-* Sample requirements determined
-* Sample request form completed
-* Testing requirements identified
-
-**User Flow:**
-
-1. Disposition Consultant accesses assigned project in "Warehouse Receiving" stage
-2. DC reviews project details and accesses Sample Management screen
-3. System provides access to Master Product Database and Sample Requirements Summary
-4. DC selects required tests based on product type and requirements
-5. DC completes Sample Request Form with required quantities for:
-   - Laboratory testing
-   - Physical inspection
-   - Retention samples
-6. DC submits form to warehouse via the system
-7. System updates project status to "Sample Management Planning" 
-8. Warehouse staff receives notification and updates system when samples are collected
-
-**UX Requirements:**
-
-* **Sample Management Screen**
-  * Integration with Master Product Database
-  * Sample Requirements Summary reference view
-  * Guided form completion for Sample Request Form
-  * Test selection interface with recommendations based on product type
-  * Quantity calculation helpers with minimum requirements
-  * Sample tracking status visualization
-
-### 4. Sample Collection and Distribution
-
-**Stage Definition:**
-* Sample Request Form sent to warehouse
-* Laboratory sample submission form completed (if required)
-* Warehouse pulls requested samples
-* Samples distributed to:
-  * Designated laboratory for testing
-  * Q&C office for physical inspection
-  * Retention storage as required
-* Sample distribution status tracked
-
-**Required Documents:**
-* Sample Request Form (QR-036)
-* Laboratory sample submission form (if applicable)
-
-**Status Indicators:**
-* Sample request submitted
-* Samples pulled by warehouse
-* Samples distributed to destinations
-* Laboratory receipt confirmation
-
-**User Flow:**
-1. System notifies laboratory of incoming samples with testing requirements
-2. Laboratory staff updates system when samples are received
-3. Laboratory conducts required tests and uploads Certificate of Analysis
-4. System notifies DC of completed tests and available results
-5. DC reviews test results against approved specifications
-6. DC approves test results or initiates deviation management workflow
-7. System updates project to next applicable stage
-
-**UX Requirements:**
-* **Laboratory Testing Interface**
-  * Test requirement display
-  * Sample receipt confirmation tool
-  * Status update mechanism for each required test
-  * Test results upload capability with validation
-  * Out-of-specification flagging mechanism
-  * Communication thread with Disposition Consultant
-
-
-#### UX Requirements
-
-* **Project Initiation Interface**
-  * Tabbed interface for the three initiation methods
-  * Document upload area with drag-and-drop support
-  * Data extraction preview and validation
-  * Inspection form visualization
-  * Temperature data visualization (when applicable)
-  * Exception highlighting and categorization
-  * Client selection with search capabilities
-  * Team member assignment with availability indicators
-  * Timeline calculation based on client SLAs
-  * Required field validation
-  * Save as draft capability
-  
-* **Quality Check Dashboard**
-  * Visual indicator of documentation completeness
-  * Exception summary with severity indicators
-  * Temperature compliance status (when applicable)
-  * Image gallery for uploaded photos
-  * Document linking and cross-reference tools
-  * Approval workflow controls
-  * Communication tools for information requests
