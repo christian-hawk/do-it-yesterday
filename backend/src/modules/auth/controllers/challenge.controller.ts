@@ -78,21 +78,21 @@ export class ChallengeController {
         );
     }
 
-    @Post('verify-mfa')
+    @Post('verify-otp')
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Verify MFA challenge' })
+    @ApiOperation({ summary: 'Verify OTP challenge' })
     @ApiBody({ type: ChallengeVerifyMFARequestDto })
     @ApiResourceResponse(ChallengeResponseDto, {
         description: 'Challenge successful response.',
     })
-    @ApiResponse({ status: 401, description: 'Unauthorized (invalid MFA code).' })
-    async verifyMFA(
+    @ApiResponse({ status: 401, description: 'Unauthorized (invalid OTP).' })
+    async verifyOTP(
         @AuthInfo('userId') userId: string,
         @AuthInfo('token') token: string,
         @Body() { code }: ChallengeVerifyMFARequestDto,
         @Req() req: Request,
     ): Promise<ChallengeResponseDto> {
-        return plainToInstance(ChallengeResponseDto, await this.mfaService.verifyMFA({ userId, token, code, req }), {
+        return plainToInstance(ChallengeResponseDto, await this.mfaService.verifyOTP({ userId, token, code, req }), {
             excludeExtraneousValues: true,
         });
     }

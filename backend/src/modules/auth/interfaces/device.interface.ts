@@ -39,8 +39,3 @@ export interface DeviceDetectionResult {
     isNewDevice: boolean;
     verificationCode?: string | null;
 }
-
-export interface DeviceCreationResult {
-    deviceId: string;
-    verificationCode: string;
-}

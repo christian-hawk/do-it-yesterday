@@ -38,7 +38,7 @@ export class MfaEntity {
     })
     type: MfaType;
 
-    @ApiProperty({ description: 'Secret key for TOTP, phone number for SMS, or email for Email OTP' })
+    @ApiProperty({ description: 'Secret key for TOTP or phone number for SMS' })
     @Column({ type: 'varchar', length: 255 })
     identifier: string;
 
@@ -71,6 +71,10 @@ export class MfaEntity {
     @ApiProperty({ description: 'Timestamp when the MFA method was locked due to failed attempts', nullable: true })
     @Column({ type: 'timestamp', nullable: true })
     lockedUntil: Date | null;
+
+    @ApiProperty({ description: 'Timestamp when a specific OTP was generated (for SMS)', nullable: true })
+    @Column({ type: 'timestamp', nullable: true })
+    otpGeneratedAt: Date | null;
 
     @ApiProperty({ description: 'Timestamp when the MFA method was created' })
     @CreateDateColumn({ type: 'timestamp' })

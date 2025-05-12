@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { HelpersService, JWTService } from '@qc/modules/common';
+import { DeviceEntity } from '@qc/modules/auth/entities';
+import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Request } from 'express';
@@ -10,7 +11,10 @@ import { DeviceStatus } from '../enums';
 import {
     AuthChallengeTokenPayload,
     ChallengeOutput,
+    DeviceCreateOutput,
+    DeviceCreatePayload,
     DeviceDetectionResult,
+    DeviceFindExistingPayload,
     DeviceSignature,
     DeviceVerifyPayload,
 } from '../interfaces';
@@ -60,7 +64,7 @@ export class DeviceService {
     /**
      * Finds an existing trusted device by user ID and signature
      */
-    async findExistingDevice(userId: string, deviceSignature: DeviceSignature, deviceStatus?: DeviceStatus) {
+    private async findExistingDevice({ userId, deviceSignature, deviceStatus }: DeviceFindExistingPayload) {
         const baseCondition = {
             userId,
             status: DeviceStatus.TRUSTED,
@@ -110,25 +114,15 @@ export class DeviceService {
     }
 
     /**
-     * Updates an existing device with new IP and login time
-     */
-    async updateDevice(deviceId: string, ipAddress: string): Promise<void> {
-        await this.deviceRepository.update(deviceId, {
-            lastLoginAt: new Date(),
-            ipAddress,
-        });
-    }
-
-    /**
      * Creates a new device in pending status
      */
-    async createDevice(
-        userId: string,
-        userAgent: string,
-        ipAddress: string,
-        fingerprint: string,
-        deviceSignature: DeviceSignature,
-    ) {
+    async createDevice({
+        userId,
+        userAgent,
+        ipAddress,
+        fingerprint,
+        deviceSignature,
+    }: DeviceCreatePayload): Promise<DeviceCreateOutput> {
         let deviceName: string;
         if (userAgent && userAgent.includes('PostmanRuntime')) {
             deviceName = 'Postman API Client';
@@ -203,7 +197,11 @@ export class DeviceService {
             throw new UnauthorizedException('Verify MFA first');
         }
 
-        const device = await this.findExistingDevice(userId, this.createDeviceSignature(req), DeviceStatus.PENDING);
+        const device = await this.findExistingDevice({
+            userId,
+            deviceSignature: this.createDeviceSignature(req),
+            deviceStatus: DeviceStatus.PENDING,
+        });
 
         if (!device || !device.verificationCode || !(await bcrypt.compare(code, device.verificationCode))) {
             throw new BadRequestException('Invalid or expired verification token');
@@ -234,19 +232,7 @@ export class DeviceService {
     /**
      * Gets a list of user devices with pagination
      */
-    async getUserDevices(
-        userId: string,
-        page = 1,
-        limit = 10,
-    ): Promise<{
-        items: any[];
-        meta: {
-            totalCount: number;
-            totalPages: number;
-            currentPage: number;
-            limit: number;
-        };
-    }> {
+    async getUserDevices(userId: string, page = 1, limit = 10): Promise<PaginatedResult<DeviceEntity>> {
         const offset = (page - 1) * limit;
 
         const [devices, totalCount] = await this.deviceRepository.findAndCountExtended({
@@ -332,10 +318,13 @@ export class DeviceService {
         const ipAddress = req.ip || '0.0.0.0';
         const fingerprint = (req.headers['x-device-fingerprint'] as string) || 'unknown';
         const deviceSignature = this.createDeviceSignature(req);
-        const existingDevice = await this.findExistingDevice(userId, deviceSignature);
+        const existingDevice = await this.findExistingDevice({ userId, deviceSignature });
 
         if (existingDevice) {
-            await this.updateDevice(existingDevice.id, ipAddress);
+            await this.deviceRepository.update(existingDevice.id, {
+                lastLoginAt: new Date(),
+                ipAddress,
+            });
             return {
                 deviceId: existingDevice.id,
                 isNewDevice: false,
@@ -343,7 +332,7 @@ export class DeviceService {
             };
         }
 
-        const newDevice = await this.createDevice(userId, userAgent, ipAddress, fingerprint, deviceSignature);
+        const newDevice = await this.createDevice({ userId, userAgent, ipAddress, fingerprint, deviceSignature });
 
         return {
             deviceId: newDevice.deviceId,

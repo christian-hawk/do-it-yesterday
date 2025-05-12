@@ -1,6 +1,6 @@
 import { Challenge } from '@qc/modules/auth/interfaces/challenge.interface';
 
-export interface loginOutput {
+export interface LoginOutput {
     accessToken?: string;
     authChallengeToken?: string;
     refreshToken?: string;

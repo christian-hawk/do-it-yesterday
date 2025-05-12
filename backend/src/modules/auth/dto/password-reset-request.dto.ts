@@ -1,8 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, MaxLength, MinLength } from 'class-validator';
-import { ResetPasswordPayload } from '../interfaces';
 
-export class ResetPasswordRequestDto implements ResetPasswordPayload {
+export class PasswordResetRequestDto {
     @ApiProperty({
         example: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2',
         description: 'The password reset token received via email',

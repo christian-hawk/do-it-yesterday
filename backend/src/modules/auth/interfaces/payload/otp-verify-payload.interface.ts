@@ -1,6 +1,6 @@
 import { Request } from 'express';
 
-export interface VerifyMFAPayload {
+export interface OtpVerifyPayloadInterface {
     userId: string;
     token: string;
     code: string;

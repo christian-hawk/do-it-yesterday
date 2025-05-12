@@ -7,9 +7,7 @@ import {
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { VerifyMFAPayload } from '@qc/modules/auth/interfaces/verify-mfa-payload.interface';
-import { DeviceService } from '../services';
-import { JWTService, HelpersService } from '@qc/modules/common';
+import { HelpersService, JWTService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
 import * as bcrypt from 'bcrypt';
 import { addMinutes, differenceInSeconds, isAfter } from 'date-fns';
@@ -19,13 +17,13 @@ import { MfaEntity } from '../entities';
 import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '../enums';
 import {
     AuthChallengeTokenPayload,
-    MfaResetPayload,
-    MfaSetupPayload,
-    MfaVerifyPayload,
     Challenge,
     ChallengeOutput,
+    MfaSetupPayload, OtpVerifyPayloadInterface,
+    VerifyMFAMethodPayload,
 } from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
+import { DeviceService } from '../services';
 
 @Injectable()
 export class MfaService {
@@ -126,13 +124,14 @@ export class MfaService {
                 throw new BadRequestException(`Unsupported MFA method: ${String(type)}`);
         }
 
-        let mfaMethod;
+        let mfaMethod: MfaEntity | null;
 
         if (existingMethod && existingMethod.status === MfaStatus.PENDING) {
             await this.mfaRepository.update(existingMethod.id, {
                 ...existingMethod,
                 identifier: finalIdentifier,
                 secret,
+                otpGeneratedAt: new Date(),
                 updatedAt: new Date(),
             });
             mfaMethod = await this.mfaRepository.findOneExtended({
@@ -150,6 +149,7 @@ export class MfaService {
                 status: MfaStatus.PENDING,
                 failedAttempts: 0,
                 isDefault: shouldBeDefault,
+                otpGeneratedAt: new Date(),
                 createdAt: new Date(),
                 updatedAt: new Date(),
             });
@@ -157,7 +157,7 @@ export class MfaService {
 
         if (type === MfaType.TOTP) {
             return {
-                id: String(mfaMethod.id),
+                id: String(mfaMethod?.id),
                 type,
                 otpAuthUri,
                 secretKey: secret,
@@ -165,7 +165,7 @@ export class MfaService {
         }
 
         return {
-            id: String(mfaMethod.id),
+            id: String(mfaMethod?.id),
             type,
         };
     }
@@ -173,7 +173,7 @@ export class MfaService {
     /**
      * Verify an MFA method using the provided code
      */
-    async verifyMfaMethod({ mfaMethodId, code }: MfaVerifyPayload): Promise<boolean> {
+    async verifyMfaMethod({ mfaMethodId, code }: VerifyMFAMethodPayload): Promise<boolean> {
         const mfa = await this.mfaRepository.findOneExtended({
             where: { id: mfaMethodId },
             include: ['secret'],
@@ -183,7 +183,7 @@ export class MfaService {
             throw new NotFoundException('MFA method not found');
         }
 
-        const { status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts } = mfa;
+        const { status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts, otpGeneratedAt } = mfa;
 
         if (!secret) {
             throw new ForbiddenException('Please request a code first');
@@ -222,6 +222,19 @@ export class MfaService {
                     break;
 
                 case MfaType.SMS:
+                    if (!otpGeneratedAt) {
+                        throw new BadRequestException('No active OTP found. Please request a new code.');
+                    }
+
+                    if (
+                        isAfter(
+                            new Date(),
+                            addMinutes(otpGeneratedAt, this.configService.get<number>('SMS_OTP_VALIDITY_MINUTES', 10)),
+                        )
+                    ) {
+                        await this.mfaRepository.update(mfaMethodId, { secret: null, otpGeneratedAt: null });
+                        throw new BadRequestException('OTP code has expired. Please request a new one.');
+                    }
                     isValid = await bcrypt.compare(code, secret || '');
                     break;
 
@@ -233,6 +246,7 @@ export class MfaService {
                 await this.mfaRepository.update(mfaMethodId, {
                     status: MfaStatus.ACTIVE,
                     secret: null,
+                    otpGeneratedAt: null,
                     lastVerifiedAt: new Date(),
                     failedAttempts: 0,
                     lockedUntil: null,
@@ -283,41 +297,8 @@ export class MfaService {
     }
 
     /**
-     * Reset a user's MFA configuration (admin function)
+     * Get challenge type by MFA type
      */
-    async resetUserMfa({ userId, reason }: MfaResetPayload): Promise<void> {
-        const user = await this.userService.findById(userId);
-        if (!user) {
-            throw new NotFoundException('User not found');
-        }
-
-        const mfaMethods = await this.mfaRepository.find({
-            where: { userId },
-        });
-
-        if (mfaMethods.length === 0) {
-            throw new NotFoundException('No MFA methods found for this user');
-        }
-
-        await Promise.all(mfaMethods.map((method) => this.mfaRepository.delete(method.id)));
-
-        console.log(`MFA reset for user ${userId}. Reason: ${reason}`);
-        console.log(`Notification sent to ${user.email} about MFA reset`);
-    }
-
-    /**
-     * Check if a user has any active MFA methods
-     */
-    async hasActiveMfaMethods(userId: string): Promise<boolean> {
-        const count = await this.mfaRepository.count({
-            where: {
-                userId,
-                status: MfaStatus.ACTIVE,
-            },
-        });
-        return count > 0;
-    }
-
     public getChallengeType(mfaType: MfaType) {
         return this.mfaChallengeDeliveryMapping[mfaType];
     }
@@ -352,7 +333,7 @@ export class MfaService {
         }
 
         const hashedOtp = await bcrypt.hash(otp, 10);
-        await this.mfaRepository.update(mfaMethodId, { secret: hashedOtp });
+        await this.mfaRepository.update(mfaMethodId, { secret: hashedOtp, otpGeneratedAt: new Date() });
 
         if (mfaMethod.type === MfaType.SMS) {
             console.log(`SMS OTP for ${mfaMethod.identifier}: ${otp}`);
@@ -360,9 +341,9 @@ export class MfaService {
     }
 
     /**
-     * Complete login after MFA verification. NOW handles device check.
+     * Verify OTP
      */
-    public async verifyMFA({ userId, token, code, req }: VerifyMFAPayload): Promise<ChallengeOutput> {
+    public async verifyOTP({ userId, token, code, req }: OtpVerifyPayloadInterface): Promise<ChallengeOutput> {
         const user = await this.userService.findById(userId);
         if (!user) throw new NotFoundException('User not found');
 

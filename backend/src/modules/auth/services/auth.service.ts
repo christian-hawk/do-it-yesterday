@@ -20,10 +20,10 @@ import {
     Challenge,
     JwtPayload,
     LoginCompletePayload,
-    loginOutput,
+    LoginOutput,
     RefreshTokenPayload,
-    RemindPasswordPayload,
-    ResetPasswordPayload,
+    PasswordRemindPayload,
+    PasswordResetPayload,
 } from '../interfaces';
 import { DeviceService } from './device.service';
 import { MfaService } from './mfa.service';
@@ -62,7 +62,7 @@ export class AuthService {
         return null;
     }
 
-    public async login(user: UserBasicInfo, req: Request): Promise<loginOutput> {
+    public async login(user: UserBasicInfo, req: Request): Promise<LoginOutput> {
         if (!user || !user.id || !user.email || !user.role) {
             throw new BadRequestException('Invalid user object provided for login.');
         }
@@ -146,7 +146,7 @@ export class AuthService {
     /**
      * Complete login after challenges.
      */
-    public async loginComplete({ userId, token }: LoginCompletePayload): Promise<loginOutput> {
+    public async loginComplete({ userId, token }: LoginCompletePayload): Promise<LoginOutput> {
         const user = await this.usersService.findById(userId);
         if (!user) throw new NotFoundException('User not found');
 
@@ -218,7 +218,7 @@ export class AuthService {
         };
     }
 
-    public async remindPassword({ email }: RemindPasswordPayload): Promise<void> {
+    public async remindPassword({ email }: PasswordRemindPayload): Promise<void> {
         const user = await this.usersService.findForEmailCheck(email);
         if (!user || user.status !== UserStatus.ACTIVE) return;
 
@@ -232,7 +232,7 @@ export class AuthService {
         console.log(`Password Reset Token for ${email}: ${resetToken}`);
     }
 
-    public async resetPassword({ token, newPassword }: ResetPasswordPayload): Promise<void> {
+    public async resetPassword({ token, newPassword }: PasswordResetPayload): Promise<void> {
         try {
             const payload: JwtPayload = await this.jwtService.verifyAsync(token);
 
@@ -295,5 +295,4 @@ export class AuthService {
         // In a real implementation, you would invalidate all sessions here
         // and send an email notification about the password change
     }
-
 }

@@ -10,8 +10,8 @@ import {
     LoginResponseDto,
     RefreshTokenRequestDto,
     RefreshTokenResponseDto,
-    RemindPasswordRequestDto,
-    ResetPasswordRequestDto,
+    PasswordRemindRequestDto,
+    PasswordResetRequestDto,
 } from '../dto';
 import { JWTAuthGuard, LocalAuthGuard } from '../guards';
 import { AuthService } from '../services';
@@ -84,10 +84,10 @@ export class AuthController {
     @Post('password/request')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Request a password reset' })
-    @ApiBody({ type: RemindPasswordRequestDto })
+    @ApiBody({ type: PasswordRemindRequestDto })
     @ApiResponse({ status: 204, description: 'If email exists, password reset instructions sent.' })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
-    async forgotPassword(@Body() { email }: RemindPasswordRequestDto): Promise<void> {
+    async forgotPassword(@Body() { email }: PasswordRemindRequestDto): Promise<void> {
         await this.authService.remindPassword({ email });
     }
 
@@ -95,10 +95,10 @@ export class AuthController {
     @Post('password/reset')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Reset password using a token' })
-    @ApiBody({ type: ResetPasswordRequestDto })
+    @ApiBody({ type: PasswordResetRequestDto })
     @ApiResponse({ status: 204, description: 'Password successfully reset.' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid token, expired token, or validation failed).' })
-    async resetPassword(@Body() { token, newPassword }: ResetPasswordRequestDto): Promise<void> {
+    async resetPassword(@Body() { token, newPassword }: PasswordResetRequestDto): Promise<void> {
         await this.authService.resetPassword({ token, newPassword });
     }
 
