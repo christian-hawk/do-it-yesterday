@@ -1,6 +1,6 @@
 # Quality and Compliance (Q&C) Platform
 
-**Project Goal:** To build an ISO/SOC2 compliant solution for the Teammate AI Q&C team to manage client interactions, documents, and compliance processes efficiently.
+**Project Goal:** To build an ISO/SOC2 compliant solution for the Q&C team to manage client interactions, documents, and compliance processes efficiently.
 
 ---
 
@@ -8,8 +8,11 @@
 
 This repository contains the source code and infrastructure configuration for the platform:
 
-- `api/` – Backend service (Node.js / Python / etc.)
-- `frontend/` – Web application interface (React / Vue / etc.)
+- `backend/` – Backend service (NextJS Backend)
+- `frontend/` – Web application interface (Angular)
+- `websocket/` – Web application interface (Python)
+- `ai-processors/` – AI Processor functions (Python (Lambda function compatible))
+- `ai-coordinator/` – AI Coordinator (Python)
 - `terraform/` – Infrastructure-as-Code (Terraform) for deployment and networking
 - `docs/` – Detailed technical documentation (architecture, modules, deployment, etc.)
 
@@ -23,12 +26,13 @@ Detailed technical documentation covering architecture, technology stack, deploy
 
 ---
 
-## Deployment Overview
+## Deployment Overview (Dev) - change respective environment by replacing "dev" with appropriate one
 
 The application is deployed to **Amazon ECS**, with separate services for the API and frontend. Infrastructure is provisioned using Terraform.
 
 - **Development API URL**: [https://dev-qc-api.onteammateai.com/](https://dev-qc-api.onteammateai.com/)
 - **Development Frontend URL**: [https://dev-qc-frontend.onteammateai.com/](https://dev-qc-frontend.onteammateai.com/)
+- **Development Websocket URL**: [https://dev-ws-frontend.onteammateai.com/](https://dev-ws-frontend.onteammateai.com/)
 
 > URLs for other environments (Staging, Prod) may follow a similar structure.
 
