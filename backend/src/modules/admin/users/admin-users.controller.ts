@@ -16,7 +16,7 @@ export class AdminUsersController {
     constructor(private readonly adminUsersService: AdminUsersService) {}
 
     @Get()
-    @CheckAbilities({ action: CaslAction.Read, subject: UserSubjects.UsersList })
+    @CheckAbilities({ action: CaslAction.Read, subject: UserSubjects.USERS_LIST })
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all users with pagination [Admin]' })
     @ApiPaginatedResponse(UserResponseDto, {
@@ -33,7 +33,7 @@ export class AdminUsersController {
     }
 
     @Get(':id')
-    @CheckAbilities({ action: CaslAction.Read, subject: UserSubjects.UserDetails })
+    @CheckAbilities({ action: CaslAction.Read, subject: UserSubjects.USER_DETAILS })
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get user details [Admin]' })
     @ApiParam({

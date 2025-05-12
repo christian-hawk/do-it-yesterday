@@ -9,9 +9,9 @@ import { ConfigService } from '@nestjs/config';
 import { v4 as uuid } from 'uuid';
 
 import { JWTService } from '@qc/modules/common';
-import { UserEntity } from './entities/user.entity';
-import { UserRole, UserStatus } from './enums';
-import { UsersRepository } from './users.repository';
+import { UserEntity } from '../entities';
+import { UserRole, UserStatus } from '../enums';
+import { UserRepository } from '../repositories';
 import {
     UserWithAuthFields,
     UserBasicInfo,
@@ -20,12 +20,12 @@ import {
     User,
     RegisterPayload,
     ResendVerificationPayload,
-} from './interfaces';
+} from '../interfaces';
 
 @Injectable()
-export class UsersService {
+export class UserService {
     constructor(
-        private readonly userRepository: UsersRepository,
+        private readonly userRepository: UserRepository,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
     ) {}

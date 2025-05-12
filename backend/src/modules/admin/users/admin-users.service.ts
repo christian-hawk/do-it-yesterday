@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { UsersService } from '@qc/modules/users/users.service';
+import { UserService } from '@qc/modules/users';
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
 import { PaginationQueryDto } from '@qc/modules/common/dto/pagination-query.dto';
 import { User, UserBasicInfo } from '@qc/modules/users';
@@ -11,7 +11,7 @@ import { PaginatedResult } from '@qc/modules/common';
 @Injectable()
 export class AdminUsersService {
     constructor(
-        private readonly usersService: UsersService,
+        private readonly userService: UserService,
         private readonly caslAbilityFactory: CaslAbilityFactory,
     ) {}
 
@@ -19,7 +19,7 @@ export class AdminUsersService {
         const { page = 1, limit = 10 } = paginationQuery;
         const skip = (page - 1) * limit;
 
-        const [users, totalCount] = await this.usersService.findAllWithPagination(skip, limit);
+        const [users, totalCount] = await this.userService.findAllWithPagination(skip, limit);
 
         return {
             items: users,
@@ -34,7 +34,7 @@ export class AdminUsersService {
 
     async getUserDetailsForAdmin(userId: string, currentUser: UserBasicInfo): Promise<User> {
         const ability = this.caslAbilityFactory.createForUser(currentUser);
-        const user = await this.usersService.findById(userId);
+        const user = await this.userService.findById(userId);
 
         if (!user) {
             throw new NotFoundException(`User with ID "${userId}" not found`);
@@ -48,13 +48,13 @@ export class AdminUsersService {
     }
 
     async updateUserAsAdmin(userId: string, updateUserDto: AdminUpdateUserDto): Promise<{ message: string }> {
-        const user = await this.usersService.findById(userId);
+        const user = await this.userService.findById(userId);
 
         if (!user) {
             throw new NotFoundException(`User with ID "${userId}" not found`);
         }
 
-        await this.usersService.updateUser(userId, updateUserDto);
+        await this.userService.updateUser(userId, updateUserDto);
 
         return {
             message: `User ${user.email} updated successfully`,
@@ -62,17 +62,16 @@ export class AdminUsersService {
     }
 
     async deleteUserByAdmin(userId: string): Promise<{ message: string }> {
-        const user = await this.usersService.findById(userId);
+        const user = await this.userService.findById(userId);
 
         if (!user) {
             throw new NotFoundException(`User with ID "${userId}" not found`);
         }
 
-        await this.usersService.deleteUser(userId);
+        await this.userService.deleteUser(userId);
 
         return {
             message: `User ${user.email} has been deleted`,
         };
     }
-
 }

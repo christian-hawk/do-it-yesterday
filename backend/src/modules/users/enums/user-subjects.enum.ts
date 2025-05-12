@@ -1,4 +1,4 @@
 export enum UserSubjects {
-    UserDetails = 'UserEntity',
-    UsersList = 'UsersList',
+    USER_DETAILS = 'UserEntity',
+    USERS_LIST = 'UsersList',
 }
