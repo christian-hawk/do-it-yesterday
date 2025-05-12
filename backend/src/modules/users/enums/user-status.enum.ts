@@ -1,5 +1,5 @@
 export enum UserStatus {
-    PENDING = 'PENDING',
-    ACTIVE = 'ACTIVE',
-    BLOCKED = 'BLOCKED',
+    PENDING = 'Pending',
+    ACTIVE = 'Active',
+    BLOCKED = 'Blocked',
 }

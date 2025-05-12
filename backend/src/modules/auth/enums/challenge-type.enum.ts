@@ -1,6 +1,7 @@
 export enum ChallengeType {
     MFA = 'MFA',
-    DEVICE_VERIFICATION = 'DeviceVerifiaction',
+    MFA_CONFIG = 'MFAConfig',
+    DEVICE_VERIFICATION = 'DeviceVerification',
     TERMS_ACCEPTANCE = 'TermsAcceptance',
     PASSWORD_RESET = 'PasswordReset',
 }

@@ -1,21 +1,19 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiResourceResponse } from '@qc/modules/common';
-import { UserBasicInfo, UserRole } from '@qc/modules/users';
+import { UserBasicInfo } from '@qc/modules/users';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
-import { GetCurrentUserId, Public, RestrictRoles } from '../decorators';
+import { AcceptsAuthChallengeToken, AuthInfo, GetCurrentUserId, Public } from '../decorators';
 import {
     LoginRequestDto,
     LoginResponseDto,
-    LoginWithMfaRequestDto,
     RefreshTokenRequestDto,
     RefreshTokenResponseDto,
     RemindPasswordRequestDto,
     ResetPasswordRequestDto,
 } from '../dto';
-import { JwtAuthGuard, LocalAuthGuard } from '../guards';
-import { AuthTokens } from '../interfaces';
+import { JWTAuthGuard, LocalAuthGuard } from '../guards';
 import { AuthService } from '../services';
 
 @ApiTags('Auth')
@@ -40,27 +38,25 @@ export class AuthController {
         });
     }
 
-    @Public()
-    @Post('login/mfa')
+    @Post('login/complete')
     @HttpCode(HttpStatus.OK)
+    @UseGuards(JWTAuthGuard)
+    @AcceptsAuthChallengeToken()
     @ApiOperation({ summary: 'Complete login with MFA verification' })
-    @ApiBody({ type: LoginWithMfaRequestDto })
     @ApiResourceResponse(LoginResponseDto, {
         description: 'MFA verification successful and user logged in.',
     })
     @ApiResponse({ status: 401, description: 'Unauthorized (invalid MFA code).' })
-    async loginWithMfa(
-        @Body() { temporaryToken, mfaMethodId, code }: LoginWithMfaRequestDto,
-        @Req() req: Request,
+    async loginComplete(
+        @AuthInfo('userId') userId: string,
+        @AuthInfo('token') token: string,
     ): Promise<LoginResponseDto> {
-        return plainToInstance(
-            LoginResponseDto,
-            await this.authService.loginWithMfa(temporaryToken, mfaMethodId, code, req),
-            { excludeExtraneousValues: true },
-        );
+        return plainToInstance(LoginResponseDto, await this.authService.loginComplete({ userId, token }), {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @UseGuards(JwtAuthGuard)
+    @UseGuards(JWTAuthGuard)
     @ApiBearerAuth()
     @Post('logout')
     @HttpCode(HttpStatus.NO_CONTENT)
@@ -106,7 +102,7 @@ export class AuthController {
         await this.authService.resetPassword({ token, newPassword });
     }
 
-    @UseGuards(JwtAuthGuard)
+    @UseGuards(JWTAuthGuard)
     @ApiBearerAuth()
     @Post('password/change')
     @HttpCode(HttpStatus.NO_CONTENT)
@@ -119,22 +115,5 @@ export class AuthController {
         @Body() { currentPassword, newPassword }: { currentPassword: string; newPassword: string },
     ): Promise<void> {
         await this.authService.changePassword(userId, currentPassword, newPassword);
-    }
-
-    @UseGuards(JwtAuthGuard)
-    @ApiBearerAuth()
-    @RestrictRoles(UserRole.ADMIN)
-    @Post('admin/password/reset')
-    @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Admin reset user password' })
-    @ApiResponse({ status: 200, description: 'Password successfully reset.' })
-    @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
-    @ApiResponse({ status: 403, description: 'Forbidden (insufficient privileges).' })
-    async adminResetPassword(
-        @GetCurrentUserId() adminUserId: string,
-        @Body() { userId, reason }: { userId: string; reason: string },
-    ): Promise<{ temporaryPassword: string }> {
-        const temporaryPassword = await this.authService.adminResetPassword(adminUserId, userId, reason);
-        return { temporaryPassword };
     }
 }

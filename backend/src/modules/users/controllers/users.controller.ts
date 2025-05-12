@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { GetCurrentUser, JwtAuthGuard, Public } from '@qc/modules/auth';
+import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { plainToInstance } from 'class-transformer';
 import { RegisterRequestDto, ResendVerificationRequestDto, UserResponseDto, VerifyEmailRequestDto } from '../dto';
@@ -48,7 +48,7 @@ export class UsersController {
     }
 
     @Get('me')
-    @UseGuards(JwtAuthGuard)
+    @UseGuards(JWTAuthGuard)
     @ApiBearerAuth()
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get current user profile' })

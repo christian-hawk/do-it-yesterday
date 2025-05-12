@@ -4,18 +4,27 @@ import {
     ForbiddenException,
     Injectable,
     NotFoundException,
+    UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JWTService } from '@qc/modules/common';
+import { VerifyMFAPayload } from '@qc/modules/auth/interfaces/verify-mfa-payload.interface';
+import { DeviceService } from '../services';
+import { JWTService, HelpersService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
 import * as bcrypt from 'bcrypt';
-import * as crypto from 'crypto';
 import { addMinutes, differenceInSeconds, isAfter } from 'date-fns';
 import { authenticator } from 'otplib';
 import { v4 as uuid } from 'uuid';
 import { MfaEntity } from '../entities';
-import { ChallengeDelivery, MfaStatus, MfaType } from '../enums';
-import { MfaResetPayload, MfaSetupPayload, MfaVerifyPayload } from '../interfaces/mfa.interface';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '../enums';
+import {
+    AuthChallengeTokenPayload,
+    MfaResetPayload,
+    MfaSetupPayload,
+    MfaVerifyPayload,
+    Challenge,
+    ChallengeOutput,
+} from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
 
 @Injectable()
@@ -23,15 +32,16 @@ export class MfaService {
     private readonly totpOptions: Parameters<typeof authenticator.create>[0];
     private readonly mfaChallengeDeliveryMapping = {
         [MfaType.SMS]: ChallengeDelivery.SMS,
-        [MfaType.EMAIL]: ChallengeDelivery.EMAIL,
         [MfaType.TOTP]: ChallengeDelivery.TOTP,
     };
 
     constructor(
         private readonly mfaRepository: MfaRepository,
-        private readonly usersService: UserService,
+        private readonly userService: UserService,
+        private readonly deviceService: DeviceService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
+        private readonly helpersService: HelpersService,
     ) {
         this.totpOptions = {
             digits: 6,
@@ -45,13 +55,13 @@ export class MfaService {
     /**
      * Setup a new MFA method for a user
      */
-    async setupMfaMethod({ userId, type, identifier }: MfaSetupPayload): Promise<{
+    async setupMfaMethod({ userId, type, identifier, isDefault }: MfaSetupPayload): Promise<{
         id: string;
         type: MfaType;
         otpAuthUri?: string;
         secretKey?: string;
     }> {
-        const user = await this.usersService.findById(userId);
+        const user = await this.userService.findById(userId);
         if (!user) {
             throw new NotFoundException('User not found');
         }
@@ -59,22 +69,42 @@ export class MfaService {
         const existingMethod = await this.mfaRepository.findOneExtended({
             where: {
                 userId,
-                type,
-                status: MfaStatus.ACTIVE,
             },
         });
 
-        if (existingMethod) {
+        if (existingMethod && existingMethod.status === MfaStatus.ACTIVE && existingMethod.type === type) {
             throw new ConflictException(`MFA method of type ${type} is already set up for this user`);
         }
 
+        const existingMethods = await this.mfaRepository.findAllExtended({
+            where: {
+                userId,
+            },
+        });
+
+        const shouldBeDefault = isDefault !== undefined ? isDefault : existingMethods.length === 0;
+        if (shouldBeDefault && existingMethods.length > 1) {
+            await this.mfaRepository.update(
+                existingMethods.map((mfaMethod) => mfaMethod.id),
+                {
+                    isDefault: false,
+                },
+            );
+        }
         let secret: string;
         let finalIdentifier: string;
+        let otpAuthUri: string | undefined;
+        let otp: string | undefined;
 
         switch (type) {
             case MfaType.TOTP:
                 secret = authenticator.generateSecret();
                 finalIdentifier = 'totp';
+                otpAuthUri = authenticator.keyuri(
+                    user.email,
+                    this.configService.get<string>('APP_NAME', 'QC App'),
+                    secret,
+                );
                 break;
 
             case MfaType.SMS:
@@ -87,73 +117,55 @@ export class MfaService {
                 }
 
                 finalIdentifier = identifier;
-                secret = crypto.randomBytes(20).toString('hex');
-                break;
-
-            case MfaType.EMAIL:
-                finalIdentifier = identifier || user.email;
-
-                if (!finalIdentifier.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
-                    throw new BadRequestException('Invalid email format');
-                }
-
-                secret = crypto.randomBytes(20).toString('hex');
+                otp = this.helpersService.generateNumericOtp(6);
+                secret = await bcrypt.hash(otp, 10);
+                console.log(`SMS OTP for ${finalIdentifier}: ${otp}`);
                 break;
 
             default:
                 throw new BadRequestException(`Unsupported MFA method: ${String(type)}`);
         }
 
-        const mfaMethod = await this.mfaRepository.save({
-            id: uuid(),
-            userId,
-            type,
-            identifier: finalIdentifier,
-            secret,
-            status: type === MfaType.TOTP ? MfaStatus.PENDING : MfaStatus.ACTIVE,
-            failedAttempts: 0,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        });
+        let mfaMethod;
+
+        if (existingMethod && existingMethod.status === MfaStatus.PENDING) {
+            await this.mfaRepository.update(existingMethod.id, {
+                ...existingMethod,
+                identifier: finalIdentifier,
+                secret,
+                updatedAt: new Date(),
+            });
+            mfaMethod = await this.mfaRepository.findOneExtended({
+                where: {
+                    id: existingMethod.id,
+                },
+            });
+        } else {
+            mfaMethod = await this.mfaRepository.save({
+                id: uuid(),
+                userId,
+                type,
+                identifier: finalIdentifier,
+                secret,
+                status: MfaStatus.PENDING,
+                failedAttempts: 0,
+                isDefault: shouldBeDefault,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            });
+        }
 
         if (type === MfaType.TOTP) {
-            const appName = this.configService.get<string>('APP_NAME', 'QC App');
-            const otpAuthUri = authenticator.keyuri(user.email, appName, secret);
-
             return {
-                id: mfaMethod.id,
+                id: String(mfaMethod.id),
                 type,
                 otpAuthUri,
                 secretKey: secret,
             };
-        } else if (type === MfaType.SMS) {
-            const otp = this.generateNumericOtp(6);
-
-            const hashedOtp = await bcrypt.hash(otp, 10);
-            await this.mfaRepository.update(mfaMethod.id, { secret: hashedOtp });
-
-            console.log(`SMS OTP for ${finalIdentifier}: ${otp}`);
-
-            return {
-                id: mfaMethod.id,
-                type,
-            };
-        } else if (type === MfaType.EMAIL) {
-            const otp = this.generateAlphanumericOtp(8);
-
-            const hashedOtp = await bcrypt.hash(otp, 10);
-            await this.mfaRepository.update(mfaMethod.id, { secret: hashedOtp });
-
-            console.log(`Email OTP for ${finalIdentifier}: ${otp}`);
-
-            return {
-                id: mfaMethod.id,
-                type,
-            };
         }
 
         return {
-            id: mfaMethod.id,
+            id: String(mfaMethod.id),
             type,
         };
     }
@@ -162,7 +174,6 @@ export class MfaService {
      * Verify an MFA method using the provided code
      */
     async verifyMfaMethod({ mfaMethodId, code }: MfaVerifyPayload): Promise<boolean> {
-        // Get the MFA method with secret included
         const mfa = await this.mfaRepository.findOneExtended({
             where: { id: mfaMethodId },
             include: ['secret'],
@@ -173,6 +184,10 @@ export class MfaService {
         }
 
         const { status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts } = mfa;
+
+        if (!secret) {
+            throw new ForbiddenException('Please request a code first');
+        }
 
         if (status === MfaStatus.LOCKED) {
             if (lockedUntil && isAfter(lockedUntil, new Date())) {
@@ -202,13 +217,12 @@ export class MfaService {
                 case MfaType.TOTP:
                     isValid = authenticator.verify({
                         token: code,
-                        secret,
+                        secret: secret || '',
                     });
                     break;
 
                 case MfaType.SMS:
-                case MfaType.EMAIL:
-                    isValid = await bcrypt.compare(code, secret);
+                    isValid = await bcrypt.compare(code, secret || '');
                     break;
 
                 default:
@@ -218,6 +232,7 @@ export class MfaService {
             if (isValid) {
                 await this.mfaRepository.update(mfaMethodId, {
                     status: MfaStatus.ACTIVE,
+                    secret: null,
                     lastVerifiedAt: new Date(),
                     failedAttempts: 0,
                     lockedUntil: null,
@@ -271,7 +286,7 @@ export class MfaService {
      * Reset a user's MFA configuration (admin function)
      */
     async resetUserMfa({ userId, reason }: MfaResetPayload): Promise<void> {
-        const user = await this.usersService.findById(userId);
+        const user = await this.userService.findById(userId);
         if (!user) {
             throw new NotFoundException('User not found');
         }
@@ -303,34 +318,7 @@ export class MfaService {
         return count > 0;
     }
 
-    /**
-     * Generate a random numeric OTP of specified length
-     */
-    private generateNumericOtp(length: number): string {
-        const digits = '0123456789';
-        let otp = '';
-        for (let i = 0; i < length; i++) {
-            otp += digits[Math.floor(Math.random() * 10)];
-        }
-        return otp;
-    }
-
-    /**
-     * Generate a random alphanumeric OTP of specified length
-     */
-    private generateAlphanumericOtp(length: number): string {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-        let otp = '';
-        for (let i = 0; i < length; i++) {
-            otp += chars[Math.floor(Math.random() * chars.length)];
-        }
-        return otp;
-    }
-
     public getChallengeType(mfaType: MfaType) {
-        if (!mfaType) {
-            return null;
-        }
         return this.mfaChallengeDeliveryMapping[mfaType];
     }
 
@@ -338,7 +326,10 @@ export class MfaService {
      * Generate a new OTP code for SMS or Email methods and send it to the user
      * This should be called during login process, not during setup
      */
-    async generateAndSendOtp(mfaMethodId: string): Promise<void> {
+    async generateAndSendOtp(mfaMethodId?: string): Promise<void> {
+        if (!mfaMethodId) {
+            return;
+        }
         const mfaMethod = await this.mfaRepository.findOneExtended({
             where: { id: mfaMethodId },
         });
@@ -355,9 +346,7 @@ export class MfaService {
 
         let otp: string;
         if (mfaMethod.type === MfaType.SMS) {
-            otp = this.generateNumericOtp(6);
-        } else if (mfaMethod.type === MfaType.EMAIL) {
-            otp = this.generateAlphanumericOtp(8);
+            otp = this.helpersService.generateNumericOtp(6);
         } else {
             throw new BadRequestException(`Unsupported MFA method: ${String(mfaMethod.type)}`);
         }
@@ -367,8 +356,68 @@ export class MfaService {
 
         if (mfaMethod.type === MfaType.SMS) {
             console.log(`SMS OTP for ${mfaMethod.identifier}: ${otp}`);
-        } else if (mfaMethod.type === MfaType.EMAIL) {
-            console.log(`Email OTP for ${mfaMethod.identifier}: ${otp}`);
         }
+    }
+
+    /**
+     * Complete login after MFA verification. NOW handles device check.
+     */
+    public async verifyMFA({ userId, token, code, req }: VerifyMFAPayload): Promise<ChallengeOutput> {
+        const user = await this.userService.findById(userId);
+        if (!user) throw new NotFoundException('User not found');
+
+        let incomingPayload: AuthChallengeTokenPayload;
+        try {
+            incomingPayload = await this.jwtService.verifyAsync(token);
+        } catch {
+            throw new UnauthorizedException('Invalid or expired challenge token.');
+        }
+
+        if (!incomingPayload.mfaRequired) {
+            throw new BadRequestException('MFA verification not expected for this session.');
+        }
+
+        if (!incomingPayload.mfaMethodId) {
+            throw new BadRequestException('Missing MFA method id.');
+        }
+
+        const isMfaVerified = await this.verifyMfaMethod({ mfaMethodId: incomingPayload.mfaMethodId, code });
+        if (!isMfaVerified) {
+            throw new UnauthorizedException('Invalid MFA code.');
+        }
+
+        delete incomingPayload.exp;
+        delete incomingPayload.iat;
+        const deviceChallengePayload: AuthChallengeTokenPayload = {
+            ...incomingPayload,
+            mfaVerified: true,
+        };
+        let challenge: Challenge | undefined;
+
+        const deviceInfo = await this.deviceService.handleDeviceVerification(userId, req);
+
+        if (deviceInfo) {
+            if (deviceInfo.isNewDevice) {
+                challenge = {
+                    type: ChallengeType.DEVICE_VERIFICATION,
+                    reason: ChallengeReason.UNKNOWN_DEVICE,
+                    delivery: ChallengeDelivery.EMAIL,
+                };
+            } else {
+                deviceChallengePayload.deviceVerified = true;
+            }
+        } else if (deviceInfo === null) {
+            throw new BadRequestException('Could not verify device information after MFA.');
+        }
+
+        const authChallengeToken = await this.jwtService.signAsync(
+            deviceChallengePayload,
+            this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+        );
+
+        return {
+            authChallengeToken,
+            challenge,
+        };
     }
 }

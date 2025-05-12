@@ -11,7 +11,7 @@ import {
 import { DeviceStatus } from '../enums';
 import { UserEntity } from '@qc/modules/users';
 
-@Entity('user_devices')
+@Entity('auth_devices')
 export class DeviceEntity {
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef', description: 'Unique device identifier (UUID)' })
     @PrimaryGeneratedColumn('uuid')
@@ -25,7 +25,7 @@ export class DeviceEntity {
     userId: string;
 
     @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
-    @JoinColumn({ name: 'userId' })
+    @JoinColumn({ name: 'user_id' })
     user: UserEntity;
 
     @ApiProperty({ description: 'Device name (browser/OS/device type)' })
@@ -48,9 +48,9 @@ export class DeviceEntity {
     })
     status: DeviceStatus;
 
-    @ApiProperty({ description: 'Device verification token for new devices' })
+    @ApiProperty({ description: 'Device verification code for new devices' })
     @Column({ type: 'varchar', length: 255, nullable: true })
-    verificationToken: string | null;
+    verificationCode: string | null;
 
     @ApiProperty({ description: 'Last time this device was used for login' })
     @Column({ type: 'timestamp', nullable: true })
@@ -65,4 +65,4 @@ export class DeviceEntity {
     updatedAt: Date;
 }
 
-export const DEVICE_ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof DeviceEntity> = ['verificationToken'];
+export const DEVICE_ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof DeviceEntity> = ['verificationCode'];

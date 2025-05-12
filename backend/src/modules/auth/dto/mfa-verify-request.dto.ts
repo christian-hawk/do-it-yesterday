@@ -3,15 +3,6 @@ import { IsNotEmpty, IsString, IsUUID, Length, Matches } from 'class-validator';
 
 export class MfaVerifyRequestDto {
     @ApiProperty({
-        example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef',
-        description: 'MFA method ID',
-        required: true,
-    })
-    @IsNotEmpty()
-    @IsUUID()
-    mfaMethodId: string;
-
-    @ApiProperty({
         example: '123456',
         description: 'OTP code (6 digits for TOTP/SMS, 8 alphanumeric for Email)',
         required: true,

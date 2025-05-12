@@ -1,13 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString } from 'class-validator';
 
-export class DeviceVerifyRequestDto {
+export class ChallengeDeviceVerifyRequestDto {
     @ApiProperty({
-        example: 'abc123def456',
-        description: 'Device verification token',
+        example: 'abc123de',
+        description: 'Device verification code',
         required: true,
     })
     @IsNotEmpty()
     @IsString()
-    token: string;
+    code: string;
 }

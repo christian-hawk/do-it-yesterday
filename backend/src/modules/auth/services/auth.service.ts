@@ -2,10 +2,12 @@ import {
     BadRequestException,
     ForbiddenException,
     Injectable,
+    InternalServerErrorException,
     NotFoundException,
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { MfaEntity } from '@qc/modules/auth/entities';
 import { ChallengeDelivery, ChallengeReason, ChallengeType } from '@qc/modules/auth/enums';
 import { JWTService } from '@qc/modules/common';
 
@@ -13,10 +15,11 @@ import { User, UserBasicInfo, UserRole, UserService, UserStatus } from '@qc/modu
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
 import {
-    AuthSessionTokenPayload,
+    AuthChallengeTokenPayload,
     AuthTokens,
     Challenge,
     JwtPayload,
+    LoginCompletePayload,
     loginOutput,
     RefreshTokenPayload,
     RemindPasswordPayload,
@@ -59,156 +62,109 @@ export class AuthService {
         return null;
     }
 
-    public async login(user?: UserBasicInfo, req?: Request): Promise<loginOutput> {
+    public async login(user: UserBasicInfo, req: Request): Promise<loginOutput> {
         if (!user || !user.id || !user.email || !user.role) {
             throw new BadRequestException('Invalid user object provided for login.');
         }
-
         if (user.status !== UserStatus.ACTIVE) {
-            switch (user.status) {
-                case UserStatus.PENDING:
-                    throw new UnauthorizedException(
-                        'Account not activated. Please check your email for verification instructions.',
-                    );
-                case UserStatus.BLOCKED:
-                    throw new UnauthorizedException('Account has been blocked. Please contact support.');
-                default:
-                    throw new UnauthorizedException('Account not in valid state for login.');
-            }
+            throw new UnauthorizedException('Account not in valid state for login.');
         }
 
-        const temporaryPayload: AuthSessionTokenPayload = {
-            sub: user.id,
-            mfa_required: false,
-            mfa_verified: false,
-            device_verified: true,
-        };
-        let sessionToken: string | null = null;
         let challenge: Challenge | undefined;
-        let deviceInfo;
+        let mfaMethods: MfaEntity[] = [];
+        let authChallengeTokenPayload: AuthChallengeTokenPayload | null = null;
 
         if (this.configService.get<boolean>('MFA_REQUIRED')) {
-            const mfaMethods = await this.mfaService.getUserMfaMethods(user.id);
+            mfaMethods = await this.mfaService.getUserMfaMethods(user.id);
+            authChallengeTokenPayload = {
+                sub: user.id,
+                mfaRequired: true,
+                mfaConfigured: mfaMethods.length > 0,
+                mfaVerified: false,
+                deviceVerified: false,
+            };
 
-            if (mfaMethods.length === 1) {
-                await this.mfaService.generateAndSendOtp(mfaMethods[0].id);
+            if (mfaMethods.length > 0) {
+                const defaultMfaMethod = mfaMethods.find((m) => m.isDefault) || mfaMethods[0];
+                if (!defaultMfaMethod) {
+                    console.error(`User ${user.id} has MFA methods but no default found.`);
+                    throw new InternalServerErrorException('MFA configuration error.');
+                }
+                await this.mfaService.generateAndSendOtp(defaultMfaMethod.id);
+                authChallengeTokenPayload.mfaMethodId = defaultMfaMethod.id;
+                challenge = {
+                    type: ChallengeType.MFA,
+                    reason: ChallengeReason.REQUIRED,
+                    delivery: this.mfaService.getChallengeType(defaultMfaMethod.type),
+                };
+            } else {
+                challenge = {
+                    type: ChallengeType.MFA_CONFIG,
+                    reason: ChallengeReason.REQUIRED,
+                    delivery: ChallengeDelivery.INLINE,
+                };
             }
+        }
 
-            temporaryPayload.mfa_required = true;
-
-            sessionToken = await this.jwtService.signAsync(
-                temporaryPayload,
+        if (authChallengeTokenPayload && challenge) {
+            const token = await this.jwtService.signAsync(
+                authChallengeTokenPayload,
                 this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
             );
+            return { authChallengeToken: token, challenge };
+        } else {
+            const deviceInfo = await this.deviceService.handleDeviceVerification(user.id, req);
 
-            challenge = {
-                type: ChallengeType.MFA,
-                reason: ChallengeReason.REQUIRED,
-                delivery:
-                    mfaMethods.length > 1
-                        ? ChallengeDelivery.CHOOSE_METHOD
-                        : mfaMethods[0]
-                          ? this.mfaService.getChallengeType(mfaMethods[0].type)
-                          : null,
-            };
-        }
-
-        if (req) {
-            const userAgent = req.headers['user-agent'] || 'Unknown';
-            const ipAddress = req.ip || '0.0.0.0';
-            const fingerprint = (req.headers['x-device-fingerprint'] as string) || 'unknown';
-
-            deviceInfo = await this.deviceService.detectDevice({
-                userId: user.id,
-                userAgent,
-                ipAddress,
-                fingerprint,
-            });
-        }
-
-        if (deviceInfo && deviceInfo.isNewDevice) {
-            const requireDeviceVerification = this.configService.get<boolean>('REQUIRE_DEVICE_VERIFICATION', true);
-
-            if (requireDeviceVerification) {
-                console.log(`New device detected, verification token: ${deviceInfo.verificationToken}`);
-                temporaryPayload.device_verified = false;
-                sessionToken = await this.jwtService.signAsync(
-                    temporaryPayload,
+            if (deviceInfo && deviceInfo.isNewDevice) {
+                const deviceChallengePayload: AuthChallengeTokenPayload = {
+                    sub: user.id,
+                    mfaRequired: false,
+                    mfaConfigured: false,
+                    mfaVerified: true,
+                    deviceVerified: false,
+                };
+                const token = await this.jwtService.signAsync(
+                    deviceChallengePayload,
                     this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
                 );
+                challenge = {
+                    type: ChallengeType.DEVICE_VERIFICATION,
+                    reason: ChallengeReason.UNKNOWN_DEVICE,
+                    delivery: ChallengeDelivery.EMAIL,
+                };
+                return { authChallengeToken: token, challenge };
+            } else if (deviceInfo === null) {
+                throw new BadRequestException('Could not verify device information.');
+            } else {
+                const tokens = await this.getTokens(user.id, user.email, user.role);
+                await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
+                return { ...tokens };
             }
-        }
-
-        if (sessionToken) {
-            return {
-                sessionToken,
-                challenge,
-            };
-        } else {
-            const tokens = await this.getTokens(user.id, user.email, user.role);
-            await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
-            return {
-                ...tokens,
-            };
         }
     }
 
     /**
-     * Complete login after MFA verification
+     * Complete login after challenges.
      */
-    public async loginWithMfa(
-        temporaryToken: string,
-        mfaMethodId: string,
-        code: string,
-        req?: Request,
-    ): Promise<AuthTokens> {
+    public async loginComplete({ userId, token }: LoginCompletePayload): Promise<loginOutput> {
+        const user = await this.usersService.findById(userId);
+        if (!user) throw new NotFoundException('User not found');
+
+        let incomingPayload: AuthChallengeTokenPayload;
         try {
-            // Verify the temporary token
-            //const payload = (await this.jwtService.verifyAsync(temporaryToken)) as TemporaryAuthPayload;
-
-            // if (!payload.requiresMfa || !payload.availableMfaMethods?.includes(mfaMethodId)) {
-            //     throw new BadRequestException('Invalid MFA method or temporary token');
-            // }
-
-            // Verify the MFA code
-            const verified = await this.mfaService.verifyMfaMethod({
-                mfaMethodId,
-                code,
-            });
-
-            if (!verified) {
-                throw new UnauthorizedException('Invalid MFA code');
-            }
-
-            // Track device information if available
-            // let deviceInfo;
-            // if (req) {
-            //     const userAgent = req.headers['user-agent'] || 'Unknown';
-            //     const ipAddress = req.ip || '0.0.0.0';
-            //     const fingerprint = (req.headers['x-device-fingerprint'] as string) || 'unknown';
-            //
-            //     // Track the device used for login
-            //     deviceInfo = await this.deviceService.detectDevice({
-            //         userId: payload.sub,
-            //         userAgent,
-            //         ipAddress,
-            //         fingerprint,
-            //     });
-            // }
-
-            // Generate access and refresh tokens
-            // const tokens = await this.getTokens(payload.sub, payload.email, payload.role);
-            // await this.updateRefreshTokenHash(payload.sub, tokens.refreshToken);
-            return {
-                accessToken: '',
-                refreshToken: '',
-            };
-        } catch (error) {
-            if (error instanceof UnauthorizedException || error instanceof BadRequestException) {
-                throw error;
-            }
-            throw new UnauthorizedException('MFA verification failed');
+            incomingPayload = await this.jwtService.verifyAsync(token);
+        } catch {
+            throw new UnauthorizedException('Invalid or expired challenge token.');
         }
+
+        const { mfaRequired, mfaVerified, deviceVerified } = incomingPayload || {};
+        if (!incomingPayload || (mfaRequired && (!mfaVerified || !deviceVerified))) {
+            throw new UnauthorizedException('Incomplete challenges.');
+        }
+
+        const tokens = await this.getTokens(userId, user.email, user.role);
+        await this.updateRefreshTokenHash(userId, tokens.refreshToken);
+        return { ...tokens };
     }
 
     public async logout(userId: string): Promise<boolean> {
@@ -340,37 +296,4 @@ export class AuthService {
         // and send an email notification about the password change
     }
 
-    /**
-     * Admin function to reset a user's password
-     */
-    public async adminResetPassword(adminUserId: string, targetUserId: string, reason: string): Promise<string> {
-        // Check if the admin user exists and has admin role
-        const adminUser = await this.usersService.findById(adminUserId);
-        if (!adminUser || adminUser.role !== UserRole.ADMIN) {
-            throw new ForbiddenException('Only administrators can reset passwords');
-        }
-
-        // Check if the target user exists
-        const targetUser = await this.usersService.findById(targetUserId);
-        if (!targetUser) {
-            throw new NotFoundException('User not found');
-        }
-
-        // Generate a temporary password
-        const temporaryPassword = this.passwordPolicyService.generateSecureTemporaryPassword();
-
-        // Update the user's password
-        await this.usersService.updateUser(targetUserId, {
-            password: temporaryPassword,
-        });
-
-        // In a real implementation, you would:
-        // 1. Log this action in an audit trail
-        // 2. Send notification to the user
-        // 3. Invalidate all sessions for the user
-
-        console.log(`Admin ${adminUser.email} reset password for user ${targetUser.email}. Reason: ${reason}`);
-
-        return temporaryPassword;
-    }
 }

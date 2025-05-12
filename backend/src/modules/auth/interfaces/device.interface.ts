@@ -1,3 +1,4 @@
+import { Request } from 'express';
 import { DeviceStatus } from '../enums';
 
 export interface Device {
@@ -7,7 +8,7 @@ export interface Device {
     fingerprint: string;
     ipAddress: string;
     status: DeviceStatus;
-    verificationToken?: string | null;
+    verificationCode?: string | null;
     lastLoginAt?: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -17,9 +18,29 @@ export interface DeviceDetectionPayload {
     userId: string;
     userAgent: string;
     ipAddress: string;
-    fingerprint: string;
+    fingerprint?: string;
 }
 
 export interface DeviceVerifyPayload {
+    code: string;
     token: string;
+    userId: string;
+    req: Request;
+}
+
+export interface DeviceSignature {
+    identifierType: 'fingerprint' | 'userAgent' | 'ipAddress';
+    value: string;
+    normalizedUserAgent?: string;
+}
+
+export interface DeviceDetectionResult {
+    deviceId: string;
+    isNewDevice: boolean;
+    verificationCode?: string | null;
+}
+
+export interface DeviceCreationResult {
+    deviceId: string;
+    verificationCode: string;
 }

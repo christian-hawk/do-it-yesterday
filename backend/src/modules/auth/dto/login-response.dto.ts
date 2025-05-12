@@ -5,9 +5,9 @@ import { IsOptional } from 'class-validator';
 
 export class LoginResponseDto {
     @Expose()
-    @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT Session Token' })
+    @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT Auth Challenge Token' })
     @IsOptional()
-    sessionToken: string;
+    authChallengeToken: string;
 
     @Expose()
     @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT Access Token' })

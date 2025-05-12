@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe } from '@nestjs/common';
-import { GetCurrentUser, JwtAuthGuard } from '@qc/modules/auth';
+import { GetCurrentUser, JWTAuthGuard } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { UserResponseDto, UserSubjects, UserBasicInfo } from '@qc/modules/users';
@@ -10,7 +10,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @ApiTags('Admin - Users')
 @Controller('admin/users')
-@UseGuards(JwtAuthGuard, CaslAbilityGuard)
+@UseGuards(JWTAuthGuard, CaslAbilityGuard)
 @ApiBearerAuth()
 export class AdminUsersController {
     constructor(private readonly adminUsersService: AdminUsersService) {}

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClsModule } from 'nestjs-cls';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { UserEntity } from './modules/users/entities/user.entity';
@@ -30,6 +31,7 @@ import { CaslModule } from '@qc/modules/casl/casl.module';
                 entities: [UserEntity],
                 synchronize: true,
                 autoLoadEntities: true,
+                namingStrategy: new SnakeNamingStrategy(),
             }),
         }),
         ClsModule.forRoot({

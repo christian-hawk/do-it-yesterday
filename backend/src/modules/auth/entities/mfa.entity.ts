@@ -11,7 +11,7 @@ import {
 import { MfaType, MfaStatus } from '../enums';
 import { UserEntity } from '@qc/modules/users';
 
-@Entity('user_mfa_methods')
+@Entity('mfa_methods')
 export class MfaEntity {
     @ApiProperty({
         example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef',
@@ -28,7 +28,7 @@ export class MfaEntity {
     userId: string;
 
     @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
-    @JoinColumn({ name: 'userId' })
+    @JoinColumn({ name: 'user_id' })
     user: UserEntity;
 
     @ApiProperty({ enum: MfaType, example: MfaType.TOTP, description: 'Type of MFA method' })
@@ -44,7 +44,7 @@ export class MfaEntity {
 
     @ApiProperty({ description: 'Encrypted secret data for the MFA method' })
     @Column({ type: 'varchar', length: 255, nullable: true })
-    secret: string;
+    secret: string | null;
 
     @ApiProperty({ enum: MfaStatus, example: MfaStatus.ACTIVE, description: 'Status of this MFA method' })
     @Column({
@@ -53,6 +53,12 @@ export class MfaEntity {
         default: MfaStatus.PENDING,
     })
     status: MfaStatus;
+
+    @ApiProperty({ description: 'Is MFA method default' })
+    @Column({
+        type: 'boolean',
+    })
+    isDefault: boolean;
 
     @ApiProperty({ description: 'Last verified date of this MFA method' })
     @Column({ type: 'timestamp', nullable: true })

@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
-import { JWTService } from './services';
+import { JWTService, HelpersService } from './services';
 
 @Global()
 @Module({
@@ -17,7 +17,7 @@ import { JWTService } from './services';
             }),
         }),
     ],
-    providers: [JWTService],
-    exports: [JWTService, JwtModule],
+    providers: [JWTService, HelpersService],
+    exports: [JWTService, JwtModule, HelpersService],
 })
 export class CommonModule {}

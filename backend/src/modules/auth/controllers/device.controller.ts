@@ -1,9 +1,23 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Query, UseGuards } from '@nestjs/common';
+import {
+    Body,
+    Controller,
+    Delete,
+    Get,
+    HttpCode,
+    HttpStatus,
+    Param,
+    Post,
+    Query,
+    Req,
+    UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { GetCurrentUserId, JwtAuthGuard, Public } from '@qc/modules/auth';
+import { GetCurrentUserId, JWTAuthGuard } from '@qc/modules/auth';
+import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators';
 import { ApiPaginatedResponse } from '@qc/modules/common';
+import { Request } from 'express';
 import { DeviceService } from '../services/device.service';
-import { DeviceResponseDto, DeviceVerifyRequestDto } from '../dto';
+import { DeviceResponseDto, ChallengeDeviceVerifyRequestDto } from '../dto';
 import { CheckAbilities } from '@qc/modules/casl/decorators';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { DeviceSubjects } from '../enums';
@@ -13,19 +27,7 @@ import { DeviceSubjects } from '../enums';
 export class DeviceController {
     constructor(private readonly deviceService: DeviceService) {}
 
-    @Public()
-    @Post('verify')
-    @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Verify a new device' })
-    @ApiBody({ type: DeviceVerifyRequestDto })
-    @ApiResponse({ status: 200, description: 'Device verified successfully.' })
-    @ApiResponse({ status: 400, description: 'Bad Request (invalid token).' })
-    async verifyDevice(@Body() { token }: DeviceVerifyRequestDto): Promise<{ success: boolean }> {
-        const success = await this.deviceService.verifyDevice({ token });
-        return { success };
-    }
-
-    @UseGuards(JwtAuthGuard)
+    @UseGuards(JWTAuthGuard)
     @ApiBearerAuth()
     @Get('')
     @HttpCode(HttpStatus.OK)
@@ -48,7 +50,7 @@ export class DeviceController {
         return this.deviceService.getUserDevices(userId, page, limit);
     }
 
-    @UseGuards(JwtAuthGuard)
+    @UseGuards(JWTAuthGuard)
     @ApiBearerAuth()
     @Delete(':deviceId')
     @HttpCode(HttpStatus.NO_CONTENT)
