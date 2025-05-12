@@ -1,30 +1,16 @@
-import {
-    Body,
-    Controller,
-    Delete,
-    Get,
-    HttpCode,
-    HttpStatus,
-    Param,
-    Post,
-    Query,
-    Req,
-    UseGuards,
-} from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GetCurrentUserId, JWTAuthGuard } from '@qc/modules/auth';
-import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators';
 import { ApiPaginatedResponse } from '@qc/modules/common';
-import { Request } from 'express';
 import { DeviceService } from '../services/device.service';
-import { DeviceResponseDto, ChallengeDeviceVerifyRequestDto } from '../dto';
+import { DeviceResponseDto } from '../dto';
 import { CheckAbilities } from '@qc/modules/casl/decorators';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { DeviceSubjects } from '../enums';
 
 @ApiTags('Devices')
 @Controller('auth/devices')
-export class DeviceController {
+export class DevicesController {
     constructor(private readonly deviceService: DeviceService) {}
 
     @UseGuards(JWTAuthGuard)

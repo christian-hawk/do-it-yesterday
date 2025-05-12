@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from '@qc/modules/users';
-import { AuthController, MfaMethodsController, DeviceController, ChallengeController } from './controllers';
+import { AuthController, MfaMethodsController, DevicesController, ChallengeController } from './controllers';
 import { DeviceEntity, MfaEntity, PasswordHistoryEntity } from './entities';
 import { DeviceRepository, MfaRepository, PasswordHistoryRepository } from './repositories';
 import { AuthService, DeviceService, MfaService, PasswordPolicyService } from './services';
@@ -14,7 +14,7 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         UsersModule,
         PassportModule.register({ defaultStrategy: 'jwt' }),
     ],
-    controllers: [AuthController, MfaMethodsController, DeviceController, ChallengeController],
+    controllers: [AuthController, MfaMethodsController, DevicesController, ChallengeController],
     providers: [
         AuthService,
         MfaService,

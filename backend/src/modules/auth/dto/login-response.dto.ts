@@ -7,7 +7,7 @@ export class LoginResponseDto {
     @Expose()
     @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT Auth Challenge Token' })
     @IsOptional()
-    authChallengeToken: string;
+    authChallengeToken?: string;
 
     @Expose()
     @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...', description: 'JWT Access Token' })
