@@ -8,6 +8,7 @@
 
 This repository contains the source code and infrastructure configuration for the platform:
 
+- `.github/workflows` - CI/CD scripts for Continuous Integration (CI)
 - `backend/` – Backend service (NextJS Backend)
 - `frontend/` – Web application interface (Angular)
 - `websocket/` – Web application interface (Python)
@@ -15,6 +16,7 @@ This repository contains the source code and infrastructure configuration for th
 - `ai-coordinator/` – AI Coordinator (Python)
 - `terraform/` – Infrastructure-as-Code (Terraform) for deployment and networking
 - `docs/` – Detailed technical documentation (architecture, modules, deployment, etc.)
+- `{service}/docs` - Detailed technical / implementation documentation based on the service
 
 ---
 
