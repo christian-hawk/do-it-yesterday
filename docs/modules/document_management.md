@@ -2,7 +2,7 @@
 
 Handles document storage, processing, version control, and workflow management for all files related to the pharmaceutical release process, while providing structured data storage and management through a robust relational database system.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [AI Processing](./ai_processing.md) | [Compliance](./compliance.md)
+**Navigation:** [← Module List](./NAVIGATION.md) | [AI Processing](./ai_processor.md) | [Compliance](./compliance.md)
 
 ## Key Components
 

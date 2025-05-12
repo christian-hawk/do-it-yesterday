@@ -17,18 +17,17 @@ This document provides a concise overview of the core modules that make up the Q
 
 | Module | Description | Key Features | Documentation |
 |--------|-------------|--------------|---------------|
-| **AI Processing** | Intelligent document analysis | • Document AI processing<br>• OCR and data extraction<br>• Human-in-the-loop review | [AI Processing Module](./modules/ai_processing.md) |
-| **Email Sync** | Email processing and management | • Email monitoring<br>• Automated responses<br>• Attachment processing | [Email Sync Module](./modules/email_sync.md) |
-| **Compliance** | Regulatory compliance functions | • Rule-based validation<br>• Compliance status tracking<br>• ISO 27001 and FDA 21 CFR Part 11 | [Compliance Module](./modules/compliance.md) |
-| **Reports** | Data visualization and reporting | • Compliance reporting<br>• Status dashboards<br>• Exportable reports | [Reports Module](./modules/reports.md) |
+| **AI Processing** | Intelligent document analysis | • Multi-model AI architecture<br>• OCR and data extraction<br>• Human-in-the-loop review<br>• Confidence scoring<br>• Document classification | [AI Processing Module](./modules/ai_processor.md) |
+| **AI Templating** | Template-based extraction framework | • Field template management<br>• Client-specific instructions<br>• Custom field handling<br>• Model selection<br>• Template testing | [AI Templating Module](./modules/ai_templating.md) |
+| **Digital Signature** | Electronic document signing | • 21 CFR Part 11 compliant<br>• Sequential and parallel workflows<br>• Certificate management<br>• Signature verification<br>• Mobile-friendly signing | [Signature Module](./modules/signature.md) |
+| **Email Sync** | Email processing and management | • Email monitoring<br>• Automated responses<br>• Attachment processing<br>• Email categorization | [Email Sync Module](./modules/email_sync.md) |
+| **Reports** | Data visualization and reporting | • Compliance reporting<br>• Status dashboards<br>• Exportable reports<br>• Custom report builder | [Reports Module](./modules/reports.md) |
 
 ## Integration Modules
 
 | Module | Description | Key Features | Documentation |
 |--------|-------------|--------------|---------------|
-| **ZenQMS Integration** | ZenQMS connectivity | • Bidirectional data flow<br>• Document sync<br>• Automated disposition creation | [ZenQMS Integration Module](./modules/zenqms.md) |
 | **Laboratory Integration** | Lab test processing | • Sample management<br>• Test result processing<br>• Laboratory submissions | [Laboratory Integration Module](./modules/laboratory_integration.md) |
-| **Warehouse Integration** | Warehouse operations connectivity | • Sample requests<br>• Release approvals<br>• Inventory tracking | [Warehouse Integration Module](./modules/warehouse_integration.md) |
 
 ## Support Modules
 
@@ -39,7 +38,7 @@ This document provides a concise overview of the core modules that make up the Q
 
 ## System Architecture
 
-The Q&C platform uses a microservices architecture deployed on AWS infrastructure. For the detailed architecture diagram and AWS services configuration, see the [Architecture](./architecture.md) document.
+The Q&C platform uses a microservices architecture deployed on AWS infrastructure with a focus on scalable AI processing capabilities. For the detailed architecture diagram and AWS services configuration, see the [Architecture](./architecture.md) document.
 
 ## Module Interactions
 
@@ -47,7 +46,7 @@ All modules interact through the API Gateway, which enforces authentication and 
 
 1. **Authentication** secures all modules with role-based access control
 2. **Document Management** provides centralized storage for all files
-3. **AI Processing** delivers intelligent document analysis to multiple modules
+3. **AI Processing** and **AI Templating** deliver intelligent document analysis to multiple modules
 4. **Email Sync** processes external communications and triggers workflows
 5. **Compliance** ensures regulatory requirements are met across all processes
 

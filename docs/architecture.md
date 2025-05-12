@@ -15,7 +15,7 @@ The system is composed of several key services designed to work together to prov
 
 ## Diagram
 
-![Q&C Architecture Diagram](img/diagram-qandc.drawio-0.8.png)
+![Q&C Architecture Diagram](img/diagram-qandc.drawio-0.8.1.png)
 
 The diagram above illustrates the complete infrastructure deployed across multiple availability zones, including our containerized services, serverless functions, and network security components.
 

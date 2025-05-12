@@ -1,21 +1,22 @@
 # Clients Module
 
-Manages pharmaceutical client information and relationships, serving as the foundation for organizing product data and compliance activities.
+Manages pharmaceutical client information and relationships, serving as the foundation for organizing product data and compliance activities. This module provides comprehensive client management with AI-assisted data extraction and automated compliance verification.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [Projects](./projects.md) | [Document Management](./document_management.md)
+**Navigation:** [← Module List](./NAVIGATION.md) | [Projects](./projects.md) | [Document Management](./document_management.md) | [AI Processing](./ai_processor.md) | [AI Templating](./ai_templating.md)
 
 **Data Models:** [Client Information Record](../data_models/clientinformationrecord.md)
 
 ## Key Components
 
-* **Client Profile Management** 
+* **Client Profile Management**
   * Company details (name, address, contact information)
   * Visual branding (logo, colors)
   * Description and notes
   * Custom fields
+  * Industry-specific classification
 
 * **Client Information Record (CIR) Integration**
-  * Structured client data from 75-page example document
+  * Structured client data from 50+ pages examples document
   * Reference data for client-specific procedures
   * Documentation requirements by client
   * Contact information database
@@ -29,6 +30,8 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Release process variations
   * Specific documentation requirements
   * Client-specific compliance rules
+  * AI template configurations
+  * Document extraction settings
 
 * **Audit Logging**
   * Track changes to client information
@@ -45,7 +48,7 @@ Manages pharmaceutical client information and relationships, serving as the foun
 ## Technical Requirements
 
 * **Data Management**
-  * Support for approximately 1,000 product records
+  * Support for 1,000+ product records
   * Relational database structures
   * Entity relationships to projects and products
   * Data validation and integrity checks
@@ -78,6 +81,8 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Client association with projects
   * Client settings applied to projects
   * Client data accessible within project context
+  * Project templates based on client type
+  * Automated project creation based on client events
 
 * **Authentication Module**
   * Client-based access permissions
@@ -88,6 +93,21 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Client-specific compliance rules
   * Reference data for validation
   * Custom compliance templates
+  * Automated compliance checking
+  * Regulatory requirement mapping by client
+
+* **AI Processing Module**
+  * Client-specific extraction templates
+  * Custom AI model selection by client
+  * Document categorization rules
+  * Learning from client-specific corrections
+
+## Security Considerations
+
+* Client data encryption at rest and in transit
+* Access controls based on user roles and client assignments
+* Audit logging for all client data modifications
+* Data retention policies configurable by client
 
 ## User Interface Requirements
 
@@ -96,18 +116,16 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Client activity summary
   * Quick access to related projects
   * Status indicators
+  * AI processing statistics
+  * Document extraction metrics
 
 * **Client Management Screens**
   * Creation and editing interfaces
-  * Bulk operations for multiple clients
   * Search and filter capabilities
-  * Export functions
 
 * **Client Settings**
   * Configuration interface for client-specific settings
   * Template management
-  * Permission configuration
-  * Integration settings
 
 ## Data Migration
 

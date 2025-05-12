@@ -102,45 +102,6 @@ Handles the synchronization and processing of emails from designated mailboxes, 
 6. Notification of processing completion to relevant users
 7. Storage of processed emails with searchable metadata
 
-### Automated Project Creation
-
-1. Warehouse receiving report email detected
-2. Document attachments extracted and processed
-3. AI image recognition applied to image-based attachments if needed
-4. Key data fields extracted:
-   * Client identification
-   * Product details and codes
-   * Lot/batch numbers
-   * Receiving information
-   * Temperature data (if available)
-5. Extracted data validated against known client and product databases
-6. Draft project created with:
-   * Client association
-   * Product information
-   * Batch/lot details
-   * Receiving date and reference numbers
-   * Initial quality status
-7. Quality Control Officer notified of draft project
-8. QCO reviews and verifies extracted data
-9. QCO approves or modifies project details and finalizes project creation
-10. System generates notifications to assigned team members
-11. Project appears in Pending Release Dashboard with "Initiated" status
-
-### Laboratory Results Processing
-
-1. Laboratory result email detected based on sender or content patterns
-2. Result attachments extracted and processed
-3. Test results mapped to structured data fields
-4. System matches results to existing test requests based on:
-   * Client reference numbers
-   * Product information
-   * Lot/batch numbers
-   * Test type identifiers
-5. Results are associated with corresponding project
-6. Disposition Consultant notified of test result receipt
-7. Result status updated in project timeline
-8. Results stored as project documents with appropriate metadata
-
 ## User Interface Requirements
 
 * **Mailbox Configuration Screen**

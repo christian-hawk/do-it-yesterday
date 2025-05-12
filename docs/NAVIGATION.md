@@ -37,7 +37,7 @@ This navigation page provides quick access to all documentation in the Q&C repos
 - [Document Management](./modules/document_management.md) - Document handling
 
 #### Feature Modules
-- [AI Processing](./modules/ai_processing.md) - Document analysis
+- [AI Processing](./modules/ai_processor.md) - Document analysis
 - [Email Sync](./modules/email_sync.md) - Email processing
 - [Compliance](./modules/compliance.md) - Regulatory compliance
 - [Reports](./modules/reports.md) - Data visualization
