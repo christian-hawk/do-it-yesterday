@@ -19,26 +19,17 @@ Enables team communication, document sharing, issue resolution, and collaborativ
 * **Notification System**
   * @mention functionality for user tagging
   * Role-based mentions (@QCO, @Disposition)
-  * Priority-based notification delivery
   * Read/unread status tracking
 
 * **Document Collaboration**
   * Real-time document review
   * Collaborative annotation of documents
   * Version comparison with comments
-  * Evidence collection for compliance
 
 * **Decision Support**
   * Collaborative decision workflows
   * Approval chains with accountability
   * Decision justification documentation
-  * Audit trails of collaborative decisions
-
-* **Issue Resolution**
-  * Problem-solving discussion spaces
-  * Task assignment within discussions
-  * Progress tracking for resolutions
-  * Integration with compliance workflows
 
 ## Technical Requirements
 
@@ -70,14 +61,11 @@ Enables team communication, document sharing, issue resolution, and collaborativ
 * **Document Management Module**
   * Shared document viewing
   * Collaborative annotation
-  * Version discussion
   * Attachment management
 
 * **Notifications Module**
   * Collaboration activity alerts
   * Priority-based delivery
-  * Digest options for high-volume spaces
-  * Custom notification preferences
 
 * **Projects Module**
   * Project context for discussions
@@ -99,9 +87,8 @@ Enables team communication, document sharing, issue resolution, and collaborativ
 |----------|---------|--------------|------------|---------------------|
 | High | Disposition Consultant | Comment on specific aspects of a release process | I can highlight concerns or questions for the team | • Context-specific commenting<br>• Notification to relevant team members<br>• Thread-based discussion<br>• Link to relevant documents/sections |
 | High | Quality Control Officer | Tag team members in discussions | I can get their attention on important matters | • @mention functionality<br>• Immediate notification delivery<br>• Email fallback for unread mentions<br>• Mention tracking and statistics |
-| High | Packaging Inspection Consultant | Share and annotate packaging images | I can get feedback on potential issues | • Collaborative viewing<br>• Comment thread on annotations<br>• Evidence preservation for audit |
+| High | Packaging Inspection Consultant | Share images | I can get feedback on potential issues | • Collaborative viewing<br>• Comment thread on annotations<br>• Evidence preservation for audit |
 | Medium | Team Member | Create topic-specific discussion threads | Related conversations stay organized | • Thread creation with metadata<br>• Topic categorization<br>• Searchable thread history<br>• Permission-based access control |
-| Medium | Quality Control Officer | Track discussion-based decisions | There is clear documentation of collaborative choices | • Decision recording within threads<br>• Approval workflow integration<br>• Audit trail of decision process<br>• Evidence linking to decisions |
 
 ## Regulatory Considerations
 

@@ -78,76 +78,23 @@ Provides intelligent document processing capabilities using AI models to extract
    * Upload validation
    * Initial document type classification
    * Metadata extraction from filename and source
-   * Queue assignment based on document characteristics
 
 2. **Document Preparation**
    * Resolution optimization and image enhancement
-   * OCR processing for non-searchable documents
-   * Page segmentation and structural analysis
-   * Table detection and preprocessing
-   * Content normalization
 
 3. **AI Processing**
    * Template selection based on document type and client
-   * AI model selection based on document complexity
    * Prompt construction with template parameters
    * Extraction execution with appropriate model
    * Multi-pass processing for complex documents
-   * Result compilation and confidence scoring
+   * Result compilation
 
 4. **Data Integration**
    * Field normalization and standardization
    * Validation against expected formats and ranges
-   * Integration with client data models
    * Storage in structured database format
    * Relationship mapping to existing records
    * Event triggers for downstream processes
-
-## Integration Points
-
-* **Document Management Module**
-  * Document type detection and routing
-  * Storage of processed documents with metadata
-  * Version control for documents and extracted data
-
-* **AI Templating Module**
-  * Template application during extraction
-  * Field mapping definitions
-  * Extraction rule configuration
-  * Client-specific instruction application
-
-* **Clients Module**
-  * Client-specific extraction rules
-  * Document format variations by client
-  * Preferred AI models by client and document type
-
-* **Projects Module**
-  * Extraction results integration with project workflows
-  * Project-specific document processing rules
-  * Batch processing for project documents
-  * Project milestone updates based on document processing
-
-* **Compliance Module**
-  * Regulatory requirement verification
-  * Compliance-specific field validation
-  * Audit trail for AI processing decisions
-
-## Performance Optimization
-
-* **Document Preprocessing**
-  * Smart document splitting for multi-part documents
-  * Image enhancement for poor quality scans
-  * Multi-threading for parallel processing
-  * Batch processing for high-volume documents
-
-* **AI Model Optimization**
-  * Dynamic model selection based on document characteristics
-  * Response parsing optimization
-  * Incremental extraction for large documents
-
-* **Resource Management**
-  * Resource allocation based on document complexity
-  * Scaling based on processing demand
 
 ## Security Considerations
 
@@ -170,5 +117,5 @@ Provides intelligent document processing capabilities using AI models to extract
 
 | Priority | As a... | I want to... | So that... | Acceptance Criteria |
 |----------|---------|--------------|------------|---------------------|
-| High | Quality Control Officer | Process laboratory results automatically | I can quickly capture test data without manual entry | • Upload interface for lab documents<br>• AI extraction of key test parameters<br>• Validation against expected ranges<br>• Verification interface for results<br>• Integration with client product database |
-| High | Quality Control Officer / System Administrator | Configure AI models by document type | Processing can be optimized for different documents | • Model selection interface<br>• Performance comparison metrics<br>• Cost and accuracy tradeoff visualization<br>• Client-specific model preferences<br>• Default model configuration |
+| High | Quality Control Officer / Project Manager | Process laboratory results automatically | I can quickly capture test data without manual entry | • Upload interface for lab documents<br>• AI extraction of key test parameters<br>• Validation against expected ranges<br>• Verification interface for results<br>• Integration with client product database |
+| High | Quality Control Officer / System Administrator | Configure AI models by document type | Processing can be optimized for different documents | • Model selection interface<br>• Client-specific model preferences<br>• Default model configuration |
