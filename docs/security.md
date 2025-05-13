@@ -18,19 +18,19 @@ This document outlines the security measures and compliance goals for the Q&C pl
 *   **Password Policy:**
     *   Minimum length: 12 characters.
     *   Complexity: Requires at least 1 uppercase letter, 1 digit, and 1 special character.
-    *   Password reset functionality must be provided.
+    *   Password reset functionality provided.
 *   **Device Management:**
     *   Track devices used for login.
     *   Notify users of sign-ins from unknown devices (see Notifications module).
 *   **Authorization:**
     *   Role-based access control (RBAC) using Groups and Permissions.
-    *   Permissions are likely client/project-based.
+    *   Permissions are client/project-based.
 *   **User Management:**
-    *   Invitation system for adding new users.
+    *   Invitation system for adding new users by the System Administrator.
 
 ## Audit Trails
 
-*   Comprehensive audit trails must be maintained for ISO 27001 and SOC 2 compliance.
+*   Comprehensive audit trails will be maintained for ISO 27001 and SOC 2 compliance.
 *   **AWS CloudWatch Logs & CloudTrail Implementation:**
     *   CloudWatch Logs for application and system logs
     *   CloudTrail for AWS API activity auditing
@@ -76,12 +76,12 @@ This document outlines the security measures and compliance goals for the Q&C pl
     *   AWS RDS with encryption enabled (AES-256)
     *   S3 with server-side encryption (SSE-S3 or SSE-KMS)
     *   EBS volumes encrypted
-    *   Secrets stored in AWS Secrets Manager (encrypted)
+    *   Secrets stored in AWS Secrets Manager
 *   **Data Retention:**
     *   Automated data lifecycle policies
     *   Backups retained for 30 days
     *   Database point-in-time recovery for 35 days
-    *   Email data retained according to client-specific policies
+    *   Email data retained for AI model retraining and optimization
 
 ## Network Security
 

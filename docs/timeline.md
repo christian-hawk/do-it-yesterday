@@ -8,61 +8,59 @@ This document outlines the logical development sequence for the Quality and Comp
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ MODULE                        │ Month 1       │ Month 2       │ Month 3       │ Month 4       │ Month 5 │
+│ MODULE                       │ Month 1       │ Month 2       │ Month 3       │ Month 4       │ Month 5  │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 1. UX/UI                      │█████          │               │               │               │         │
+│ 1. UX/UI                     │█████          │               │               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 2. Authentication             │    ███████████│               │               │               │         │
+│ 2. Authentication            │    ███████████│               │               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 3. Clients                    │    ███████████│               │               │               │         │
+│ 3. Permissions               │    ███████████│               │               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 4. Projects                   │    ███████████│               │               │               │         │
+│ 4. Clients                   │    ███████████│               │               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 5. Notifications              │    ███████████│               │               │               │         │
+│ 5. Projects                  │    ███████████│               │               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 6. Document & Data Management  │       ████████│███████████████│               │               │         │
+│ 6. Notifications             │    ███████████│               │               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 8. Email Sync                 │               │███████████████│               │               │         │
+│ 7. Document Management       │       ████████│███████████████│               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 9. Collaboration              │               │███████████████│███████████████│███████████████│██████   │
+│ 8. Email Sync                │               │███████████████│               │               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 10. ZenQMS Integration        │               │       ████████│███████████████│███████████████│         │
+│ 9. Collaboration             │               │███████████████│███████████████│███████████████│██████    │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 11. Laboratory Integration    │               │               │███████████████│               │         │
+│ 10. Signature                │               │       ████████│███████████████│               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 12. Warehouse Integration     │               │               │███████████████│               │         │
+│ 11. AI Processor             │███████████████│███████████████│███████████████│               │          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 13. AI Processing             │               │               │       ████████│███████████████│         │
+│ 12. AI Templating            │               │               │███████████████│███████████████│          │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 14. Compliance                │               │               │               │███████████████│         │
+│ 13. Reports                  │               │               │               │       ████████│██████    │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ 15. Reports                   │               │               │               │       ████████│██████   │
+│ User Experience Enhancements │               │               │               │       ████████│██████    │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ User Experience Enhancements  │               │               │               │       ████████│██████   │
+│ Security & Compliance Testing│               │               │               │       ████████│██████    │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Security & Compliance Testing │               │               │               │       ████████│██████   │
+│ Performance Optimization     │               │               │               │               │██████    │
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Performance Optimization      │               │               │               │               │██████   │
+│ Manual & Tech Documentation  │               │               │               │               │   ███████│
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Manual & Tech Documentation   │               │               │               │               │   ██████│
+│ Handover & Training          │               │               │               │               │      ████│
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Handover & Training           │               │               │               │               │      ███│
-├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
-│ Continuous Integration        │███████████████│███████████████│███████████████│███████████████│█████████│
+│ Continuous Integration       │███████████████│███████████████│███████████████│███████████████│██████████│
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 > **Note**: This timeline prioritizes core business modules first, with database and document management components coming later in the development process. The development follows these phases:
 >
 > - **Initial UX/UI Design** (Early Month 1): Design system and core interface components
-> - **Core Business Modules** (Month 1): Authentication, Clients, Projects, and Notifications developed first
+> - **Core Business Modules** (Month 1): Authentication, Permissions, Clients, Projects, and Notifications developed first
 > - **Database Development** (Month 1-2): Database schema design and implementation after initial business modules
-> - **Document & Communication** (Month 2): Document management and Email Sync implementation
-> - **Integration & Collaboration** (Months 2-5): ZenQMS, Laboratory, Warehouse integration and ongoing Collaboration
-> - **Intelligence** (Months 3-5): AI Processing, Compliance, Reports modules
+> - **Document & Communication** (Month 2): Document Management and Email Sync implementation
+> - **Integration & Collaboration** (Months 2-5): Signature integration, Collaboration modules
+> - **Intelligence** (Months 1-4): AI Processing, AI Templating, Reports modules
 > - **Finalization** (Month 5): UX enhancements, security testing, documentation, and handover
 
-## Module Dependency Map (Revised)
+## Module Dependency Map
 
 ```
                    ┌─────────────┐
@@ -72,27 +70,33 @@ This document outlines the logical development sequence for the Quality and Comp
                           │
                 ┌─────────┴──────────┐
                 ▼                    ▼
-       ┌─────────────┐      ┌───────────────┐
-       │ 2. Auth     │      │ 5. Notif.     │
-       │ Module      │      │ Module        │
-       └──────┬──────┘      └───────┬───────┘
+       ┌─────────────┐      ┌──────────────────┐
+       │ 2. Auth     │      │ 6. Notifications │
+       │ Module      │      │ Module           │
+       └──────┬──────┘      └───────┬──────────┘
               │                     │
               ▼                     │
        ┌─────────────┐              │
-       │ 3. Clients  │              │
+       │ 3. Perm.    │              │
        │ Module      │              │
        └──────┬──────┘              │
               │                     │
               ▼                     │
        ┌─────────────┐              │
-       │ 4. Projects ├──────────────┘
+       │ 4. Clients  │              │
+       │ Module      │              │
+       └──────┬──────┘              │
+              │                     │
+              ▼                     │
+       ┌─────────────┐              │
+       │ 5. Projects ├<─────────────┘
        │ Module      │
        └──────┬──────┘
               │
               ▼
        ┌─────────────┐
-       │ 6. Document │
-       │ & Data Mgmt │
+       │ 7. Document │
+       │ Management  │
        └──────┬──────┘
               │
               │
@@ -103,35 +107,32 @@ This document outlines the logical development sequence for the Quality and Comp
        │ Sync        │
        └──────┬──────┘
               │
-              └──────────────┬─────────────────────┐
+              └──────────────────────────────
                       │                     │
                       ▼                     ▼
-               ┌─────────────┐      ┌─────────────┐
-               │ 10. ZenQMS  │      │ 9. Collab.  │
-               │ Integration │      │ Module      │
-               └──────┬──────┘      └─────────────┘
+               ┌───────────────┐      ┌─────────────┐
+               │ 10. Signature │      │ 9. Collab.  │
+               │ Module        │      │ Module      │
+               └──────┬────────┘      └─────────────┘
                       │                    
-            ┌─────────┴──────────┐         
-            ▼                    ▼          
-    ┌───────────────┐    ┌───────────────┐  
-    │ 11. Laboratory│    │ 12. Warehouse │  
-    │ Integration   │    │ Integration   │  
-    └───────┬───────┘    └───────┬───────┘  
-            │                    │          
-            └─────────┬──────────┘          
-                      │                     
-                      ▼                     
+                      │         
+                      ▼                             
                ┌─────────────┐              
-               │ 13. AI      │              
-               │ Processing  │              
+               │ 11. AI      │              
+               │ Processor   │              
                └──────┬──────┘              
                       │                     
-              ┌───────┴───────┐             
-              ▼               ▼             
-       ┌─────────────┐  ┌─────────────┐     
-       │14.Compliance│  │15. Reports  │     
-       │ Module      │  │ Module      │     
-       └─────────────┘  └─────────────┘     
+                      ▼
+               ┌─────────────┐
+               │ 12. AI      │     
+               │ Templating  │     
+               └──────┬──────┘     
+                      │
+                      ▼
+               ┌─────────────┐     
+               │ 13. Reports │     
+               │ Module      │     
+               └─────────────┘     
 ```
 
 ## Module Descriptions
@@ -144,30 +145,32 @@ This document outlines the logical development sequence for the Quality and Comp
 2. **Authentication Module**
    * User authentication with MFA
    * Role-based access control
-   * Permission management system
 
-3. **Clients Module**
+3. **Permissions Module**
+   * Role-based permission system
+   * Access control management
+   * Permission hierarchy and inheritance
+
+4. **Clients Module**
    * Client profile management
    * Client settings and configuration
    * Client-specific data organization
 
-4. **Projects Module**
+5. **Projects Module**
    * Project workflow management
    * Client-project relationships
    * Project status tracking
 
-5. **Notifications Module**
+6. **Notifications Module**
    * Notification generation and delivery
    * User notification preferences
-   * Alert priority management
 
-6. **Document & Data Management Module**
-   * Core data structures and schema definitions
+7. **Document Management Module**
    * Document storage and organization system
-   * PostgreSQL database implementation
    * Version control implementation 
    * Document classification and metadata management
-   * Data access services and migration framework
+   * Document workflow processes
+   * Document comparison
 
 8. **Email Sync Module**
    * Email inbox monitoring and processing
@@ -179,32 +182,22 @@ This document outlines the logical development sequence for the Quality and Comp
    * Activity tracking
    * Shared workspace management
 
-10. **ZenQMS Integration Module**
-    * API connection to ZenQMS
-    * Data synchronization services
-    * Cross-system workflow management
+10. **Signature Module**
+    * Electronic signature integration
+    * Document signing workflows
+    * Signature validation and verification
 
-11. **Laboratory Integration Module**
-    * Sample request management
-    * Test result processing
-    * Laboratory data verification
-
-12. **Warehouse Integration Module**
-    * Inventory management connection
-    * Sample tracking
-    * Release implementation coordination
-
-13. **AI Processing Module**
+11. **AI Processor Module**
     * Document analysis engine
     * Intelligent data extraction
     * Anomaly detection system
 
-14. **Compliance Module**
-    * Regulatory requirements management
-    * Compliance rule engine
-    * Deviation detection and handling
+12. **AI Templating Module**
+    * Custom templating system
+    * Template management
+    * Template generation from AI analysis
 
-15. **Reports Module**
+13. **Reports Module**
     * Dashboard framework
     * Data visualization components
     * Compliance reporting system
@@ -213,18 +206,18 @@ This document outlines the logical development sequence for the Quality and Comp
 
 The implementation follows a user-centered, business-first approach that prioritizes core functionality before implementing infrastructure components:
 
-1. **Initial UX/UI Design** (Early Month 1)
+1. **Initial UX/UI Design** (Month 1)
    * Develop design system and interface components early
    * Create consistent visual language for the entire application
    * Establish UI patterns to guide implementation across all modules
 
 2. **Core Business Modules** (Month 1)
-   * Begin with Authentication, Clients, Projects, and Notifications modules
+   * Begin with Authentication, Permissions, Clients, Projects, and Notifications modules
    * Define key business entities and their relationships
    * Implement core functionality using simplified data storage initially
 
 3. **Document & Data Infrastructure** (Month 1-2)
-   * Implement Document & Data Management module after initial business module development
+   * Implement Document Management module after initial business module development
    * Design database schema based on business requirements gathered from first modules
    * Implement document storage, classification, and version control
    * Migrate early business entities to formal database structures
@@ -236,14 +229,13 @@ The implementation follows a user-centered, business-first approach that priorit
    * Connect email system to document management
 
 5. **Integration & Collaboration** (Months 2-5)
-   * Begin ZenQMS integration in month 2, continuing through month 4
+   * Begin Signature integration in month 2, continuing through month 3
    * Develop Collaboration module continuously from month 2 through month 5
-   * Implement Laboratory and Warehouse integration in month 3
 
-6. **Intelligence Layer** (Months 3-5)
-   * Develop AI Processing spanning months 3-4
-   * Implement Compliance module in month 4
-   * Create Reports module across months 4-5
+6. **Intelligence Layer** (Months 1-4)
+   * Develop AI Processor spanning months 1-3
+   * Implement AI Templating across months 3-4
+   * Create Reports module in months 4-5
 
 7. **Finalization & Handover** (Month 5)
    * Enhance user experience based on feedback

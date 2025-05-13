@@ -53,7 +53,6 @@ Provides essential reporting capabilities for monitoring, analyzing, and documen
 ## Integration Points
 
 * **Projects Module** - Provides project status and timeline data
-* **Document Management Module** - Supplies document verification status
-* **Laboratory Integration Module** - Provides test status and results
+* **Document Management Module** - Supplies document verification status (Warehouse, Laboratory, Package Inspection)
 * **Compliance Module** - Supplies deviation and compliance data
 * **Notifications Module** - Enables alerts based on report thresholds

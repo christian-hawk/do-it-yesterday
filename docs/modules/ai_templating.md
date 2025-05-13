@@ -136,10 +136,10 @@ All field types are treated similarly, just with different values:
 ┌─ Template Editor: Laboratory Test Results ────────────────────────────────────┐
 │ Client: [Acme Pharma ▼]              Document Type: [Lab Test Results ▼]      │
 │ AI Model: ┌───────────────────────┐                                           │
-│           │ Google AI Model v...  │                                           │
-│           │ Anthropic Model v...  │                                           │
-│           │ OpenAI Model v...     │                                           │
-│           │ Internal Model v...   │                                           │
+│           │ AI Model v.001        │                                           │
+│           │ AI Model v.002        │                                           │
+│           │ AI Model v.003        │                                           │
+│           │ AI Model v.004        │                                           │
 │           └───────────────────────┘                                           │
 ├───────────────────────────────────────────────────────────────────────────────┤
 │ Selected Fields:                                                              │
@@ -149,10 +149,10 @@ All field types are treated similarly, just with different values:
 │ 3. Test Method        [Required]  [Client Instructions ▼]         [Remove]    │
 │                                                                               │
 │ Model Selection Tips:                                                         │
-│ • Antropic Model XYZ: Best accuracy for complex documents and tables          │
-│ • Goodle Model ZYX: Good balance of speed and accuracy                        │
-│ • OpenAI Model ZZZ: Fastest processing, ideal for high-volume  documents      │
-│ • Internal Model XXX: Strong at sentiment analysis                            |
+│ • AI Model v.001: Best accuracy for complex documents and tables              │
+│ • AI Model v.002: Good balance of speed and accuracy                          │
+│ • AI Model v.003: Fastest processing, ideal for high-volume  documents        │
+│ • AI Model v.004: Strong at sentiment analysis                                |
 │ • ...                                                                         |
 │                                                                               │
 └───────────────────────────────────────────────────────────────────────────────┘
@@ -299,11 +299,9 @@ Instructions for Contract Labs: "Usually in upper right corner"
 | High | Quality Control Officer | Configure client-type specific instructions | I can ensure accurate extraction based on client category | • Client type dropdown<br>• Per-field instruction editor<br>• Instruction templates by client type<br>• Instruction preview<br>• Instruction validation |
 | High | Quality Control Officer | Add custom fields that go into notes | I can capture non-standard information specific to clients | • Custom field creation interface<br>• Notes integration toggle<br>• Custom field validation<br>• Field preview in notes format<br>• Custom field categorization |
 | High | Quality Control Officer | Create client-specific document templates | I can ensure accurate extraction for each client's unique documents | • Template creation interface<br>• Client association<br>• Document type selection<br>• Field configuration options<br>• Template testing capability |
-| High | System Administrator | Select the AI model for each template | I can optimize for accuracy vs. processing time | • Model selection dropdown<br>• Performance comparison metrics<br>• Model recommendation engine<br>• Cost and performance estimates |
 | Medium | Disposition Consultant | View extraction results with validation status | I can quickly identify areas requiring verification | • Extraction result visualization<br>• Field validation status<br>• Easy correction interface<br>• Template performance metrics |
 | Medium | Quality Control Officer | Test templates against sample documents | I can ensure templates work correctly before deployment | • Batch testing interface<br>• Success/failure visualization<br>• Field-level result review<br>• Performance metrics calculation<br>• Sample document library |
 | Medium | System Administrator | Configure document type definitions | I can standardize template creation across the system | • Document type configuration<br>• Standard field definitions<br>• Default extraction rules<br>• Template sharing across clients<br>• Global rule library |
-| Low | Data Analyst | View template performance metrics | I can identify areas for template improvement | • Performance dashboard<br>• Success rate by field<br>• Client-specific metrics<br>• Trend analysis over time<br>• Failure pattern identification |
 | Low | Quality Control Officer | Copy and modify existing templates | I can efficiently create similar templates | • Template duplication<br>• Cross-client template sharing<br>• Selective rule copying<br>• Batch field modification<br>• Template merge capabilities |
 
 ## Workflow Examples

@@ -8,14 +8,16 @@ This document outlines the high-level architecture of the Q&C platform.
 
 The system is composed of several key services designed to work together to provide the required functionality for quality and compliance management.
 
-*   **Frontend:** The user interface accessible by the Q&C team and potentially their clients.
+*   **Frontend:** The user interface accessible by the Q&C team and potentially - in the future - their clients.
 *   **Backend (API):** The core application logic, data management, and interface for the frontend and other services.
-*   **AI Modules (API AI Modules):** Specialized services handling AI-related tasks, likely including data extraction from documents.
+*   **AI Modules (API AI Modules):** Specialized services handling AI-related tasks, including but not limited to data extraction from documents, document and image analysis, content generation and more.
 *   **Lambda Functions:** Serverless functions for specific, event-driven tasks like email synchronization and processing.
 
 ## Diagram
 
-![Q&C Architecture Diagram](img/diagram-qandc.drawio-0.8.1.png)
+![Q&C Architecture Diagram v0.8.1](img/diagram-qandc.drawio-0.8.1.png)
+<center><i>Infrastructure Diagram rev. 0.8.1</i></center>
+<br>
 
 The diagram above illustrates the complete infrastructure deployed across multiple availability zones, including our containerized services, serverless functions, and network security components.
 
@@ -35,12 +37,10 @@ To maintain ISO 27001 and SOC 2 compliance, the following AWS services are requi
 * **AWS CloudWatch**: Monitors applications, resources, and services with comprehensive logging
 * **AWS Config**: Assesses, audits, and evaluates configurations of AWS resources
 * **AWS IAM**: Securely manages access to services and resources with fine-grained permissions
-* **AWS KMS**: Creates and controls encryption keys for data protection
 * **AWS Secrets Manager**: Rotates, manages, and retrieves database credentials, API keys, and other secrets
 
 ### Network Security
 * **AWS VPC**: Provides isolated network environments with security groups and network ACLs
-* **AWS Shield**: Protects against DDoS attacks
 * **AWS WAF**: Filters malicious web traffic based on configurable rules
 
 ### Data Security
@@ -48,18 +48,18 @@ To maintain ISO 27001 and SOC 2 compliance, the following AWS services are requi
 * **Amazon RDS**: Offers encrypted database services with automated backups
 * **AWS Backup**: Centrally manages and automates backups across AWS services
 
-### Compliance Validation
-* **AWS Artifact**: Provides on-demand access to AWS compliance reports
-* **AWS Security Hub**: Provides a comprehensive view of security alerts and compliance status
-
-### Monitoring
+### Debugging
 * **Sentry**: For application error tracking and performance monitoring (third-party)
+
+### Others
+* **Loops.so**: For transactional email sending (third party)
+* **Vonage**: For text (SMS) sending (third party)
 
 These services collectively ensure our platform meets ISO 27001 and SOC 2 compliance requirements through comprehensive security controls, monitoring, logging, and audit capabilities.
 
 ## Cost Estimates
 
-Based on our architecture diagram and revised deployment specifications, we've prepared accurate cost estimates for the Q&C platform across all environments.
+Based on our architecture diagram and revised deployment specifications, we've prepared cost estimates for the Q&C platform across all environments and saving options.
 
 ### Resource Allocation by Environment
 
@@ -74,7 +74,7 @@ Based on our architecture diagram and revised deployment specifications, we've p
 | Service Category | Service                 | Monthly Cost ($) | Details                                      |
 |------------------|-------------------------|------------------|----------------------------------------------|
 | **Compute**      | ECS (Fargate)           | $855 - $1,083    | • Dev/Stage/Prod: All using 1 vCPU, 2GB tasks<br>• Dev/Stage: 4-5 tasks each<br>• Prod: 4-5 baseline, up to 10 during peaks<br>• 3 availability zones |
-|                  | Lambda Functions        | $17 - $46        | • Document processor: 100K invocations<br>• Email sync: 50K invocations<br>• Average execution: 200ms |
+|                  | Lambda Functions        | $110 - $150      | • Document processor: 10K invocations<br>• Email sync: 5K invocations<br>• Average execution: 10000ms |
 | **Storage**      | S3                      | $57 - $114       | • 200GB standard storage<br>• Intelligent-Tiering for cost optimization<br>• Lifecycle rules for infrequent access |
 |                  | RDS (PostgreSQL)        | $171 - $319      | • Dev: Single AZ db.t3.medium<br>• Staging: Single AZ db.t3.medium<br>• Prod: Multi-AZ db.t3.medium<br>• 100GB storage per instance<br>• Daily automated snapshots at midnight EDT<br>• 7-day point-in-time recovery |
 | **Messaging**    | SQS                     | $6 - $17         | • Standard queues for processing<br>• ~1M requests per month |
@@ -84,7 +84,6 @@ Based on our architecture diagram and revised deployment specifications, we've p
 | **Security**     | CloudTrail              | $6               | • Management events only<br>• S3 data events for critical operations |
 |                  | CloudWatch              | $46 - $91        | • 30GB logs/month<br>• Essential metrics and alerts |
 |                  | AWS Config              | $17 - $34        | • Basic configuration tracking<br>• Focused on security-critical resources |
-|                  | AWS KMS                 | $14              | • Key management for essential encryption |
 |                  | AWS Secrets Manager     | $11              | • Secrets rotation for credentials |
 |                  | Security Hub            | $29 - $57        | • Core security controls<br>• Compliance checks for ISO/SOC |
 | **Third-Party**  | Sentry                  | $57              | • Team Lite plan (5 members) |

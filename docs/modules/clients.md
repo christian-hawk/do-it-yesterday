@@ -48,7 +48,7 @@ Manages pharmaceutical client information and relationships, serving as the foun
 ## Technical Requirements
 
 * **Data Management**
-  * Support for 1,000+ product records
+  * Support for 10,000+ product records
   * Relational database structures
   * Entity relationships to projects and products
   * Data validation and integrity checks

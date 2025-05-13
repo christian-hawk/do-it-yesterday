@@ -8,9 +8,6 @@ This document lists all third-party services integrated with the Q&C platform.
 - **Email sending:** Loops.so
 - **2FA codes:** Vonage
 
-## Authentication
-- **Identity Provider:** (TBD)
-
 ## Storage
 - **Object Storage:** AWS S3
 
@@ -43,25 +40,15 @@ This document lists all third-party services integrated with the Q&C platform.
     - Features: Code scanning, container scanning, open source dependencies monitoring, license compliance
     - CI/CD Integration: GitHub Actions, GitLab CI, Jenkins
     - Compliance: ISO 27001 certified, SOC 2 Type II compliant, supports compliance reporting
-  - **SonarQube**
+  - **SonarQube (Cloud)**
     - Pricing: Free (Community Edition), $120/month (Developer Edition), $15K/year (Enterprise Edition)
     - Features: SAST, code quality, security hotspots detection
     - Self-hosted or SonarCloud (cloud-based)
     - Compliance: SonarCloud is ISO 27001 certified and SOC 2 Type II compliant, Enterprise version supports compliance reporting
-- **Secret Management:** AWS Secrets Manager
-- **Compliance Automation:**
-  - **Vanta**
-    - Pricing: Starting at $400/month for Startup plan
-    - Features: Automated security monitoring, policy templates, vendor management
-    - Certifications: Automates evidence collection for ISO 27001, SOC 2, GDPR, HIPAA
-  - **Drata**
-    - Pricing: Starting at $6K/year for Starter plan
-    - Features: Continuous compliance monitoring, risk management, control mapping
-    - Certifications: Streamlines ISO 27001, SOC 2, GDPR, HIPAA certification processes
 
 ## Compliance Certifications
 All selected third-party services must meet the following compliance requirements:
 - ISO 27001 certified
-- SOC 2 Type II compliant (preferred)
+- SOC 2 Type II compliant
 
 *(This list will be updated as/if more integrations are added.)*

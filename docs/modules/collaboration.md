@@ -94,6 +94,4 @@ Enables team communication, document sharing, issue resolution, and collaborativ
 
 * All collaborative activities must maintain 21 CFR Part 11 compliance
 * Discussion records are subject to regulatory audit and inspection
-* Collaborative processes must support segregation of duties
-* Critical decision discussions require formal documentation
 * Collaboration spaces may contain regulated content requiring strict access controls

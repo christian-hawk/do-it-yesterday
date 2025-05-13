@@ -58,17 +58,6 @@ Provides secure digital signature capabilities for all documents requiring appro
   * Access control for signature operations
   * Security event monitoring and alerting (eg. failed to provide correct 2FA code)
 
-## API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/signatures/initiate` | POST | Start a new signature process |
-| `/api/signatures/{id}/sign` | POST | Apply a signature to a document |
-| `/api/signatures/{id}/status` | GET | Check signature process status |
-| `/api/signatures/validate` | POST | Validate a document's signatures |
-| `/api/signatures/certificate/{id}` | GET | Retrieve signature certificate |
-| `/api/signatures/audit/{id}` | GET | Get signature audit trail |
-
 ## Integration Points
 
 * **Document Management Module**
@@ -112,8 +101,6 @@ Provides secure digital signature capabilities for all documents requiring appro
   * Escalation notifications for delayed signatures
   * Completion confirmations
   * Rejection/change request alerts
-  * Batch signature status notifications
-  * Custom notification templates by document type
 
 ## Security Considerations
 
@@ -123,13 +110,10 @@ Provides secure digital signature capabilities for all documents requiring appro
 * Tamper-evident document handling with hash verification
 * Comprehensive access controls for signature operations
 * Secure storage of signature metadata and certificates
-* Certificate validation against current Certificate Revocation Lists (CRLs)
 
 ## Performance Optimization
 
-* Asynchronous signature processing for batch operations
 * Optimized signature verification for large documents
-* Caching of frequently accessed certificates
 * Efficient storage of signature metadata separate from document content
 * Scalable architecture for high-volume signature processing
 
@@ -186,75 +170,19 @@ Provides secure digital signature capabilities for all documents requiring appro
 3. Disposition Consultant initiates release decision
 4. Decision documented with justification
 5. Electronic signature requested with 21 CFR Part 11 compliance
-6. Additional authentication performed (if required by policy)
+6. Additional authentication performed (if required)
 7. Quality Control Officer review and countersignature (if required)
 8. Complete decision package with all signatures secured
 9. System updates project status based on signed decision
 10. Warehouse notification generated for approved products
 11. Complete audit package stored for regulatory purposes
 
-## Implementation Examples
-
-```typescript
-// Initiating a signature workflow
-const signatureProcess = await signatureService.initiate({
-  documentId: "doc-123456",
-  signatories: [
-    {
-      userId: "user-789",
-      role: "Document Owner",
-      signatureType: "QUALIFIED",
-      order: 1
-    },
-    {
-      userId: "user-456",
-      role: "Quality Approver",
-      signatureType: "ADVANCED",
-      order: 2
-    }
-  ],
-  expiresInDays: 14,
-  complianceFrameworks: ["21CFR11", "eIDAS"]
-});
-
-// Applying a signature
-const signatureResult = await signatureService.sign({
-  processId: signatureProcess.id,
-  userId: "user-789",
-  authenticationMethod: "MFA_SMS",
-  signaturePosition: {
-    page: 3,
-    x: 400,
-    y: 500,
-    width: 200,
-    height: 50
-  },
-  signatureText: "Approved by John Doe",
-  signatureReason: "I approve this document as the document owner"
-});
-
-// Validating signatures on a document
-const validationResult = await signatureService.validate({
-  documentId: "doc-123456",
-  validateForFrameworks: ["21CFR11"]
-});
-```
-
-## Future Enhancements
-
-1. Biometric signature verification (fingerprint, face recognition)
-2. Blockchain-based signature verification for enhanced non-repudiation
-3. AI-powered signature fraud detection
-4. Enhanced mobile signature experience with native app integration
-5. Expanded support for international signature standards
-
 ## User Stories
 
-| Priority | As a... | I want to... | So that... | Acceptance Criteria |
-|----------|---------|--------------|------------|---------------------|
-| High | Quality Control Officer | Route documents for digital signature | I can ensure proper authorization and compliance | • DocuSign integration<br>• Automatic routing based on document type<br>• Role-based signature assignment<br>• Signature status tracking<br>• Compliance with 21 CFR Part 11 |
-| High | Disposition Consultant | Digitally sign disposition decisions | I can formally authorize product release | • 21 CFR Part 11 compliant signature<br>• Authentication before signing<br>• Justification recording<br>• Audit trail generation<br>• Tamper-evident document sealing |
-| High | Quality Control Officer | View signature status for all project documents | I can track approval progress | • Dashboard of pending signatures<br>• Visual timeline of approval progress<br>• Filtering by document type<br>• Reminder capabilities |
-| Medium | System Administrator | Configure signature workflows by document type | I can ensure appropriate authorization processes | • Template configuration<br>• Role-based routing rules<br>• Sequential and parallel paths<br>• Delegation settings<br>• Compliance requirements by document |
-| Medium | Disposition Consultant | Receive notifications for pending signatures | I can prioritize time-sensitive approvals | • Email/system notifications<br>• Prioritized signature queue<br>• Deadline indicators |
-| Low | Quality Control Officer | Delegate signature authority | I can ensure business continuity | • Scope limitation options<br>• Audit trail of delegations<br>• Automatic expiration<br>• Notification to all relevant parties |
+| As a... | I want to... | So that... | Acceptance Criteria |
+|---------|--------------|------------|---------------------|
+| Quality Control Officer | Route documents for digital signature | I can ensure proper authorization and compliance | • DocuSign integration<br>• Automatic routing based on document type<br>• Role-based signature assignment<br>• Signature status tracking<br>• Compliance with 21 CFR Part 11 |
+| Disposition Consultant | Digitally sign disposition decisions | I can formally authorize product release | • 21 CFR Part 11 compliant signature<br>• Authentication before signing<br>• Justification recording<br>• Audit trail generation<br>• Tamper-evident document sealing |
+| Quality Control Officer | View signature status for all project documents | I can track approval progress | • Dashboard of pending signatures<br>• Visual timeline of approval progress<br>• Filtering by document type<br>• Reminder capabilities |
+| System Administrator | Configure signature workflows by document type | I can ensure appropriate authorization processes | • Template configuration<br>• Role-based routing rules<br>• Compliance requirements by document |
+| Disposition Consultant | Receive notifications for pending signatures | I can prioritize time-sensitive approvals | • Email/system notifications<br>• Deadline indicators |

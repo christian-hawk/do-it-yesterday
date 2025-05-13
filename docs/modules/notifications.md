@@ -9,7 +9,7 @@ Delivers timely, relevant alerts to users across multiple channels to support wo
   * Email notifications with responsive templates
   * SMS notifications
   * Notification Bell (UI) with categorized indicators
-  * Critical alert push notifications for administrators
+  * Critical alerts for administrators
 
 * **Notification Types**
   * **System Security**
@@ -27,7 +27,7 @@ Delivers timely, relevant alerts to users across multiple channels to support wo
     * Draft project approval requests (to QCO/PM)
     * Project status transitions (to QCO/PM/DC)
     * Timeline updates and adjustments (to QCO/PM/DC)
-    * Deadline approach warnings (24hr, 8hr, 2hr) (to QCO/PM/DC)
+    * Deadline approach warnings (48hr, 24hr, 8hr) (to QCO/PM/DC)
     * Project completion notifications (to QCO/PM/DC)
   
   * **Task Management**
@@ -64,13 +64,12 @@ Delivers timely, relevant alerts to users across multiple channels to support wo
 
 * **Notification Management**
   * User-configurable notification preferences by:
-    * Channel (in-app, email, SMS, push)
+    * Channel (in-app, email, SMS)
     * Notification type and category
   * Notification history
   * Notification grouping by context
   * Bulk action support (mark all read)
   * Priority-based delivery settings
-  * Escalation paths for unacknowledged critical notifications
 
 ## Technical Requirements
 
@@ -82,7 +81,6 @@ Delivers timely, relevant alerts to users across multiple channels to support wo
   * Lambda for notification processing
   * Offline notification queuing
   * Connection state management
-  * Push notification gateway integration
 
 * **Email Delivery**
   * Responsive HTML templates with plain text fallbacks
@@ -93,14 +91,9 @@ Delivers timely, relevant alerts to users across multiple channels to support wo
 * **Security Event Monitoring**
   * Integration with CloudTrail and CloudWatch
   * Security event pattern recognition
-  * Suspicious activity detection algorithms
-  * Geo-location verification for access attempts
-  * IP address tracking and comparison
   * Session monitoring for unusual behavior
-  * API usage anomaly detection
 
 * **Notification Storage and Retrieval**
-  * DynamoDB for notification storage
   * TTL-based archiving strategy
   * Efficient query patterns for notification retrieval
   * Notification read status synchronization

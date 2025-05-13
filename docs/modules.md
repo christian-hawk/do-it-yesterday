@@ -10,18 +10,18 @@ This document provides a concise overview of the core modules that make up the Q
 |--------|-------------|--------------|---------------|
 | **Authentication** | Secure access control system | • Multi-factor authentication<br>• Role-based access control<br>• Compliance with ISO/SOC standards | [Auth Module](./modules/auth.md) |
 | **Clients** | Client information management | • Client profiles<br>• CIR integration<br>• Client-specific settings | [Clients Module](./modules/clients.md) |
-| **Projects** | Project and task organization | • Mini-project management<br>• Task assignments<br>• Status tracking | [Projects Module](./modules/projects.md) |
+| **Projects** | Project and task organization | • Project overview and management<br>• Task assignments<br>• Status tracking | [Projects Module](./modules/projects.md) |
 | **Document & Data Management** | Document storage and data management | • Document organization<br>• Version control<br>• OCR capabilities<br>• Structured data storage<br>• Field validation | [Document & Data Management Module](./modules/document_management.md) |
 
 ## Feature Modules
 
 | Module | Description | Key Features | Documentation |
 |--------|-------------|--------------|---------------|
-| **AI Processing** | Intelligent document analysis | • Multi-model AI architecture<br>• OCR and data extraction<br>• Human-in-the-loop review<br>• Confidence scoring<br>• Document classification | [AI Processing Module](./modules/ai_processor.md) |
+| **AI Processing** | Intelligent document analysis | • Multi-model AI architecture<br>• Vision capabilities and data extraction<br>• Human-in-the-loop review<br>• Document classification | [AI Processing Module](./modules/ai_processor.md) |
 | **AI Templating** | Template-based extraction framework | • Field template management<br>• Client-specific instructions<br>• Custom field handling<br>• Model selection<br>• Template testing | [AI Templating Module](./modules/ai_templating.md) |
-| **Digital Signature** | Electronic document signing | • 21 CFR Part 11 compliant<br>• Sequential and parallel workflows<br>• Certificate management<br>• Signature verification<br>• Mobile-friendly signing | [Signature Module](./modules/signature.md) |
+| **Digital Signature** | Electronic document signing | • 21 CFR Part 11 compliant<br>• Signature verification<br>• Mobile-friendly signing | [Signature Module](./modules/signature.md) |
 | **Email Sync** | Email processing and management | • Email monitoring<br>• Automated responses<br>• Attachment processing<br>• Email categorization | [Email Sync Module](./modules/email_sync.md) |
-| **Reports** | Data visualization and reporting | • Compliance reporting<br>• Status dashboards<br>• Exportable reports<br>• Custom report builder | [Reports Module](./modules/reports.md) |
+| **Reports** | Data visualization and reporting | • Compliance reporting<br>• Status dashboards<br>• Exportable reports | [Reports Module](./modules/reports.md) |
 
 ## Support Modules
 
@@ -42,7 +42,6 @@ All modules interact with each other through a secured interface, which enforces
 2. **Document Management** provides centralized storage for all files
 3. **AI Processing** and **AI Templating** deliver intelligent document analysis to multiple modules
 4. **Email Sync** processes external communications and triggers workflows
-5. **Compliance** ensures regulatory requirements are met across all processes
 
 See the [Architecture](./architecture.md) document for a more detailed view of system design and component interactions.
 

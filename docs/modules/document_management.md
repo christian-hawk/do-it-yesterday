@@ -22,6 +22,7 @@ Handles document storage, processing, version control, and workflow management f
     * Certificates (Analysis, Compliance, Manufacture)
     * Carrier forms
     * Lab test results
+    * Custom documents
   * Document type recognition and classification
   * Type-specific metadata fields
 

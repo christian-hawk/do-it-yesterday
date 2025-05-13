@@ -29,26 +29,6 @@ Provides intelligent document processing capabilities using AI models to extract
 * **Quality Assurance**
   * Automated validation against expected data formats
 
-## AI Models and Providers
-
-* **Example Anthropic Claude Models**
-  * Claude 3 Opus: Highest accuracy for complex documents and tables
-  * Claude 3 Sonnet: Balanced performance for most document types
-  * Claude 3 Haiku: Fast processing for simple document formats
-  * Strong capabilities for understanding document context and relationships
-
-* **Example OpenAI Models**
-  * GPT-4o: Versatile multi-modal document processing
-  * GPT-4 Turbo: Strong performance on text-heavy documents
-  * GPT-3.5 Turbo: Cost-effective for standardized documents
-  * Specialized vision models for image analysis
-
-* **Example Google Models**
-  * Gemini Pro: Strong multi-language capabilities
-  * Vertex AI Document AI: Specialized document processing
-  * Form Parser: Optimized for structured form processing
-  * Custom OCR integration for enhanced text recognition
-
 ## Technical Implementation
 
 ### Processing Architecture
@@ -99,7 +79,7 @@ Provides intelligent document processing capabilities using AI models to extract
 ## Security Considerations
 
 * All document data encrypted at rest and in transit
-* Secure API communication with AI providers
+* Secure API communication with AI 
 * Access controls for document processing and results
 * Comprehensive audit logging for all processing activities
 
@@ -118,4 +98,4 @@ Provides intelligent document processing capabilities using AI models to extract
 | Priority | As a... | I want to... | So that... | Acceptance Criteria |
 |----------|---------|--------------|------------|---------------------|
 | High | Quality Control Officer / Project Manager | Process laboratory results automatically | I can quickly capture test data without manual entry | • Upload interface for lab documents<br>• AI extraction of key test parameters<br>• Validation against expected ranges<br>• Verification interface for results<br>• Integration with client product database |
-| High | Quality Control Officer / System Administrator | Configure AI models by document type | Processing can be optimized for different documents | • Model selection interface<br>• Client-specific model preferences<br>• Default model configuration |
+| High | Quality Control Officer / Project Manager | Configure AI models by document type | Processing can be optimized for different documents | • Model selection interface<br>• Client-specific model preferences<br>• Default model configuration |

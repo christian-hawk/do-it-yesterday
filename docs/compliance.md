@@ -17,10 +17,8 @@ The Q&C platform is designed to comply with ISO 27001, an international standard
 - **Asset Management**: Inventory and classification of information assets
 - **Access Control**: Strict user access management following least privilege principles
 - **Cryptography**: Data encryption both at rest and in transit
-- **Physical Security**: Controls for physical access to IT infrastructure
 - **Operations Security**: Documented procedures for IT operations
 - **Communications Security**: Secure network design and management
-- **Incident Management**: Procedures for responding to security incidents
 - **Business Continuity**: Plans for maintaining operations during disruptions
 
 ### SOC 2
@@ -95,7 +93,7 @@ The Compliance Module provides specialized functionality to manage compliance ch
 
 1. Compliance status verified before release approval
 2. All requirements confirmed complete
-3. Deviations documented with justifications
+3. Deviations documented with justifications (if applicable)
 4. Approval signatures captured digitally
 5. Compliance evidence package assembled
 
@@ -125,12 +123,6 @@ To maintain ISO 27001 and SOC 2 compliance, the following rotation and renewal p
 - **Just-in-Time Access**: Implemented for critical infrastructure changes
 
 ## Integration Points
-
-//###TBD
-//* **ZenQMS Integration**
-//  * Bidirectional sync of compliance documentation
-//  * Disposition checklist integration
-//  * Issue tracking synchronization
 
 * **Document Management Module**
   * Document classification and organization
@@ -167,17 +159,14 @@ To meet various regulatory requirements:
 ## Audit and Reporting
 
 - Comprehensive audit logs maintained for all system activities
-- Regular security assessments and penetration testing
-- Compliance reports available to clients upon request
+- Regular security assessments
 
 ## User Stories
 
 | Priority | As a... | I want to... | So that... | Acceptance Criteria |
 |----------|---------|--------------|------------|---------------------|
 | High | Disposition Consultant | See compliance requirements for each product | I know what requirements must be met for release | • Product-specific requirement display<br>• Requirement categorization<br>• Documentation links<br>• Verification checklist |
-| High | Quality Control Officer | Configure compliance rules | Rules align with regulatory requirements | • Rule configuration interface<br>• Product type mapping<br>• Client-specific variations<br>• Rule testing capability |
 | High | Disposition Consultant | Document compliance decisions | There is evidence of verification for audits | • Decision recording interface<br>• Evidence attachment<br>• Justification documentation<br>• Digital signature capture |
-| Medium | Quality Control Officer | Monitor compliance status | I can track overall compliance health | • Compliance dashboard<br>• Status by product/client<br>• Issue highlighting<br>• Trend visualization |
 | Medium | Disposition Consultant | Generate compliance reports | I can provide documentation for audits | • Report templates<br>• Evidence package generation<br>• Audit-ready formatting<br>• Digital signing options |
 
 ## Implementation Requirements
@@ -185,7 +174,6 @@ To meet various regulatory requirements:
 * ISO 27001 compliance for information security
 * FDA 21 CFR Part 11 compliance for electronic records/signatures
 * Full audit trails of all compliance activities
-* Configurable rules engine for flexible requirement management
-* Integration with external compliance systems
+* Integration with external compliance information
 
 *(This document will be updated as compliance implementation progresses.)*

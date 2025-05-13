@@ -1,10 +1,10 @@
 # Quality & Compliance (Q&C) Documentation
 
-This repository contains technical documentation for the AI Quality & Compliance (Q&C) platform.
+This repository contains technical documentation for the Quality & Compliance (Q&C) platform.
 
 **Target Audience:** Developers, DevOps engineers, and project stakeholders involved in the development and maintenance of the Q&C platform.
 
-**Project Goal:** To build an ISO/SOC2 compliant solution for the Q&C team to manage client interactions, documents, and compliance processes efficiently.
+**Project Goal:** To build an ISO/SOC2 compliant solution for the Q&C team to manage and automate client interactions, documents, and compliance processes efficiently.
 
 ## Process Overview
 
@@ -25,11 +25,11 @@ The following swimlane diagram illustrates the core processes of the Quality & C
 ### System Modules
 - [Modules Overview](./modules.md) - Summary of all platform modules with links to individual module documentation
 
-The platform consists of 14 modules grouped into Core, Feature, Integration, and Support categories. See the [Modules Overview](./modules.md) for details on each module's functionality.
+See the [Modules Overview](./modules.md) for details on each module's functionality.
 
 ## Design Mockups
 
-Design mockups can be found in the `img` directory:
+Design mockups (visual direction more than complete and finalised mockups) can be found in the `img` directory and are subject for further discussions:
 
 <table>
   <tr>

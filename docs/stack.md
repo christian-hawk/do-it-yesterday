@@ -9,7 +9,7 @@ This document details the technologies used across the Q&C platform.
 *   **Cloud Provider:** AWS
     *   *Support Window:* AWS maintains continuous service with no fixed end-of-life dates; features evolve continuously
 *   **Region:** `eu-central-1` (Frankfurt)
-*   **Containerization:** Docker (for services like AI Modules, potentially others)
+*   **Containerization:** Docker for all services
     *   *Support Window:* Docker Engine maintains stable releases for 12 months
 *   **CI/CD:** GitHub Actions
     *   *Support Window:* Continuous support with regular updates; no fixed EOL
@@ -17,7 +17,7 @@ This document details the technologies used across the Q&C platform.
     *   *Support Window:* Major versions supported for approximately 18-24 months
 *   **Networking:**
     *   AWS NAT Gateway (for predictable outbound IPs)
-    *   AWS Client VPN (with SAML) for accessing Dev/Staging environments.
+    *   VPN (Pritunl) for accessing Dev/Staging environments.
 
 ## Backend
 
@@ -53,13 +53,11 @@ This document details the technologies used across the Q&C platform.
     *   *Support Window:* No formal EOL policy; follows Python ecosystem
 *   **ML Libraries:** TensorFlow 2.x, PyTorch 2.x, Hugging Face Transformers
     *   *Support Window:* TensorFlow major versions typically supported for 3 years; PyTorch follows community-driven support
-*   **Containerization:** Docker
-    *   *Support Window:* Docker Engine maintains stable releases for 12 months
 
 ## Serverless
 
 *   **Functions:** AWS Lambda
-    *   *Support Window:* AWS maintains continuous service with runtime-specific support windows
+    *   *Support Window:* AWS maintains continuous service with runtime-specific support windows (Python3.11 expected to be supported for 5+ years)
 
 ## Other
 
