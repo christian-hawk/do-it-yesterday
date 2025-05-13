@@ -3,7 +3,12 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { plainToInstance } from 'class-transformer';
-import { RegisterRequestDto, ResendVerificationRequestDto, UserResponseDto, VerifyEmailRequestDto } from '../dto';
+import {
+    RegisterRequestDto,
+    ResendVerificationRequestDto,
+    UserResponseDto,
+    VerifyEmailRequestDto,
+} from '@qc/shared/dto';
 import { UserBasicInfo } from '../interfaces';
 import { UserService } from '../services';
 

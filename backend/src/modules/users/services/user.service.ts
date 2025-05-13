@@ -10,7 +10,7 @@ import { v4 as uuid } from 'uuid';
 
 import { JWTService } from '@qc/modules/common';
 import { UserEntity } from '../entities';
-import { UserRole, UserStatus } from '../enums';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 import { UserRepository } from '../repositories';
 import {
     UserWithAuthFields,

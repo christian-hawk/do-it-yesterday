@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { GetCurrentUserId, JWTAuthGuard } from '@qc/modules/auth';
 import { ApiPaginatedResponse } from '@qc/modules/common';
 import { DeviceService } from '../services/device.service';
-import { DeviceResponseDto } from '../dto';
+import { DeviceResponseDto } from '@qc/shared/dto';
 import { CheckAbilities } from '@qc/modules/casl/decorators';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { DeviceSubjects } from '../enums';

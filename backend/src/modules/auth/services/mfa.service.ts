@@ -14,7 +14,7 @@ import { addMinutes, differenceInSeconds, isAfter } from 'date-fns';
 import { authenticator } from 'otplib';
 import { v4 as uuid } from 'uuid';
 import { MfaEntity } from '../entities';
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '../enums';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '@qc/shared/enums';
 import {
     AuthChallengeTokenPayload,
     Challenge,

@@ -25,6 +25,8 @@ async function bootstrap() {
         }),
     );
 
+    app.setGlobalPrefix('api/v1');
+
     const clsService = app.get(ClsService);
     app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
     app.useGlobalInterceptors(new ResponseTransformInterceptor(clsService));

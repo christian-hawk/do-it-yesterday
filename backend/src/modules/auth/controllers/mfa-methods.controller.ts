@@ -5,7 +5,7 @@ import { JWTAuthGuard } from '../guards';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { plainToInstance } from 'class-transformer';
 
-import { MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto } from '../dto';
+import { MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto } from '@qc/shared/dto';
 import { MfaService } from '../services';
 
 @ApiTags('MFA Methods')

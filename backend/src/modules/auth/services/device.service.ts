@@ -7,7 +7,7 @@ import * as crypto from 'crypto';
 import { Request } from 'express';
 import { UAParser } from 'ua-parser-js';
 import { v4 as uuid } from 'uuid';
-import { DeviceStatus } from '../enums';
+import { DeviceStatus } from '@qc/shared/enums';
 import {
     AuthChallengeTokenPayload,
     ChallengeOutput,

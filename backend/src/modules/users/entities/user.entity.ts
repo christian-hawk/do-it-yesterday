@@ -11,7 +11,7 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from 'typeorm';
-import { UserRole, UserStatus } from '../enums';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 import { User } from '../interfaces';
 
 @Entity('users')

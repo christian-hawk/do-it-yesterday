@@ -1,5 +1,5 @@
 import { Request } from 'express';
-import { DeviceStatus } from '../enums';
+import { DeviceStatus } from '@qc/shared/enums';
 
 export interface Device {
     id: string;

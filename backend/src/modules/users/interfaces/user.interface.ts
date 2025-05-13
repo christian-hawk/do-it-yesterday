@@ -1,4 +1,4 @@
-import { UserRole, UserStatus } from '../enums';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 
 export interface User {
     id: string;

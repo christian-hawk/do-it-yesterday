@@ -1,4 +1,4 @@
-import { UserRole } from '@qc/modules/users';
+import { UserRole } from '@qc/shared/enums';
 
 export interface JwtPayload {
     sub: string;

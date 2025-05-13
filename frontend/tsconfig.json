@@ -1,0 +1,27 @@
+{
+    "extends": "../tsconfig.base.json",
+    "compileOnSave": false,
+    "compilerOptions": {
+        "outDir": "./dist/out-tsc",
+        "baseUrl": "./",
+        "strict": true,
+        "noImplicitOverride": true,
+        "noPropertyAccessFromIndexSignature": false,
+        "noImplicitReturns": true,
+        "noFallthroughCasesInSwitch": true,
+        "importHelpers": true,
+        "moduleResolution": "bundler",
+        "paths": {
+            "@/*": ["src/*"],
+            "@environments/*": ["src/environments/*"],
+            "@services/*": ["src/core/services/*"],
+            "class-transformer/*": ["node_modules/class-transformer/*"]
+        }
+    },
+    "angularCompilerOptions": {
+        "enableI18nLegacyMessageIdFormat": false,
+        "strictInjectionParameters": true,
+        "strictInputAccessModifiers": true,
+        "strictTemplates": true
+    }
+}

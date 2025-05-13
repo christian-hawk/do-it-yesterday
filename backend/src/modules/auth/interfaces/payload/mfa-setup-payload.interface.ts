@@ -1,4 +1,4 @@
-import { MfaType } from '../../enums';
+import { MfaType } from '@qc/shared/enums';
 
 export interface MfaSetupPayload {
     userId: string;

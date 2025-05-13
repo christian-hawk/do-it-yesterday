@@ -8,10 +8,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MfaEntity } from '@qc/modules/auth/entities';
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '@qc/modules/auth/enums';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType, UserRole, UserStatus } from '@qc/shared/enums';
 import { JWTService } from '@qc/modules/common';
 
-import { User, UserBasicInfo, UserRole, UserService, UserStatus } from '@qc/modules/users';
+import { User, UserBasicInfo, UserService } from '@qc/modules/users';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
 import {

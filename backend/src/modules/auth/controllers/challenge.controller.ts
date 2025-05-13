@@ -3,17 +3,17 @@ import { ConfigService } from '@nestjs/config';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators';
-import {
-    ChallengeVerifyMFARequestDto,
-    ChallengeDeviceVerifyRequestDto,
-    ChallengeInitMFARequestDto,
-    ChallengeInitMFAResponseDto,
-} from '@qc/modules/auth/dto';
-import { ChallengeBaseResponseDto } from '@qc/modules/auth/dto/challenge-base-response.dto';
-import { ChallengeReason, ChallengeType } from '@qc/modules/auth/enums';
 import { AuthChallengeTokenPayload } from '@qc/modules/auth/interfaces';
 import { DeviceService, MfaService } from '@qc/modules/auth/services';
 import { ApiResourceResponse, JWTService } from '@qc/modules/common';
+import {
+    ChallengeBaseResponseDto,
+    ChallengeDeviceVerifyRequestDto,
+    ChallengeInitMFARequestDto,
+    ChallengeInitMFAResponseDto,
+    ChallengeVerifyMFARequestDto,
+} from '@qc/shared/dto';
+import { ChallengeReason, ChallengeType } from '@qc/shared/enums';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
 

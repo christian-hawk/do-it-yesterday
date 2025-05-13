@@ -1,4 +1,4 @@
-import { Challenge } from '@qc/modules/auth/interfaces/challenge.interface';
+import { Challenge } from '../../interfaces';
 
 export interface ChallengeOutput {
     authChallengeToken: string;

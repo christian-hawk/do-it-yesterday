@@ -1,5 +1,5 @@
 {
-    "name": "qc-backend",
+    "name": "@qc/backend",
     "version": "0.0.1",
     "description": "",
     "author": "",
@@ -44,7 +44,8 @@
         "typeorm": "^0.3.22",
         "typeorm-naming-strategies": "^4.1.0",
         "ua-parser-js": "^2.0.3",
-        "uuid": "^11.1.0"
+        "uuid": "^11.1.0",
+        "@qc/shared": "*"
     },
     "devDependencies": {
         "@eslint/eslintrc": "^3.2.0",
@@ -97,5 +98,8 @@
         "moduleNameMapper": {
             "^@qc/(.*)$": "<rootDir>/$1"
         }
+    },
+    "engines": {
+        "node": ">= 22.15.0"
     }
 }

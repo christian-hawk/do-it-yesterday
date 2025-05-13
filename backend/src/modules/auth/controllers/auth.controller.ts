@@ -12,7 +12,7 @@ import {
     RefreshTokenResponseDto,
     PasswordRemindRequestDto,
     PasswordResetRequestDto,
-} from '../dto';
+} from '@qc/shared/dto';
 import { JWTAuthGuard, LocalAuthGuard } from '../guards';
 import { AuthService } from '../services';
 

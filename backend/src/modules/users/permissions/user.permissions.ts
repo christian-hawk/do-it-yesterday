@@ -2,7 +2,8 @@ import { AbilityBuilder } from '@casl/ability';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { AppAbility } from '@qc/modules/casl/types';
 
-import { UserRole, UserSubjects } from '../enums';
+import { UserSubjects } from '../enums';
+import { UserRole } from '@qc/shared/enums';
 import { UserBasicInfo } from '../interfaces';
 
 export function defineUserAbilities(user: UserBasicInfo, builder: AbilityBuilder<AppAbility>): void {

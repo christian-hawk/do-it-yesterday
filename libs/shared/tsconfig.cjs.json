@@ -1,0 +1,9 @@
+// libs/shared
+{
+    "extends": "./tsconfig.lib.json",
+    "compilerOptions": {
+        "module": "CommonJS",
+        "moduleResolution": "Node",
+        "outDir": "./dist/cjs"
+    }
+}
