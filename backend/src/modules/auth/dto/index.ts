@@ -10,5 +10,6 @@ export * from './challenge-verify-mfa-request.dto';
 export * from './refresh-token-response.dto';
 export * from './password-reset-request.dto';
 export * from './password-remind-request.dto';
-export * from './challenge-response.dto';
+export * from './challenge.dto';
 export * from './challenge-init-mfa-request.dto';
+export * from './challenge-init-mfa-response.dto';

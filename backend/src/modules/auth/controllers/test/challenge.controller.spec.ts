@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import {
     ChallengeDeviceVerifyRequestDto,
     ChallengeInitMFARequestDto,
-    ChallengeResponseDto,
+    ChallengeDto,
     ChallengeVerifyMFARequestDto,
 } from '../../dto';
 import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '../../enums';
@@ -38,7 +38,7 @@ const mockConfigService = {
     get: jest.fn(),
 };
 
-const mockChallengeResponse: ChallengeResponseDto = {
+const mockChallengeResponse: ChallengeDto = {
     authChallengeToken: 'newChallengeToken',
     challenge: undefined,
 };

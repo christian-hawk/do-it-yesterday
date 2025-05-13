@@ -4,12 +4,12 @@ import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators';
 import {
-    ChallengeResponseDto,
     ChallengeVerifyMFARequestDto,
     ChallengeDeviceVerifyRequestDto,
     ChallengeInitMFARequestDto,
-    MfaSetupResponseDto,
+    ChallengeInitMFAResponseDto,
 } from '@qc/modules/auth/dto';
+import { ChallengeBaseResponseDto } from '@qc/modules/auth/dto/challenge-base-response.dto';
 import { ChallengeReason, ChallengeType } from '@qc/modules/auth/enums';
 import { AuthChallengeTokenPayload } from '@qc/modules/auth/interfaces';
 import { DeviceService, MfaService } from '@qc/modules/auth/services';
@@ -33,7 +33,7 @@ export class ChallengeController {
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Set up a initial MFA method' })
     @ApiBody({ type: ChallengeInitMFARequestDto })
-    @ApiResourceResponse(MfaSetupResponseDto, {
+    @ApiResourceResponse(ChallengeInitMFAResponseDto, {
         description: 'MFA method init successfully initiated.',
     })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
@@ -43,7 +43,7 @@ export class ChallengeController {
         @AuthInfo('isChallenge') isChallenge: boolean,
         @AuthInfo('token') token: string,
         @Body() setupDto: ChallengeInitMFARequestDto,
-    ): Promise<ChallengeResponseDto> {
+    ): Promise<ChallengeInitMFAResponseDto> {
         if (!isChallenge) {
             throw new ForbiddenException();
         }
@@ -60,7 +60,7 @@ export class ChallengeController {
         authChallengeTokenPayload.mfaMethodId = result.id;
 
         return plainToInstance(
-            ChallengeResponseDto,
+            ChallengeInitMFAResponseDto,
             {
                 authChallengeToken: await this.jwtService.signAsync(
                     authChallengeTokenPayload,
@@ -83,7 +83,7 @@ export class ChallengeController {
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Verify OTP challenge' })
     @ApiBody({ type: ChallengeVerifyMFARequestDto })
-    @ApiResourceResponse(ChallengeResponseDto, {
+    @ApiResourceResponse(ChallengeBaseResponseDto, {
         description: 'Challenge successful response.',
     })
     @ApiResponse({ status: 401, description: 'Unauthorized (invalid OTP).' })
@@ -92,26 +92,32 @@ export class ChallengeController {
         @AuthInfo('token') token: string,
         @Body() { code }: ChallengeVerifyMFARequestDto,
         @Req() req: Request,
-    ): Promise<ChallengeResponseDto> {
-        return plainToInstance(ChallengeResponseDto, await this.mfaService.verifyOTP({ userId, token, code, req }), {
-            excludeExtraneousValues: true,
-        });
+    ): Promise<ChallengeBaseResponseDto> {
+        return plainToInstance(
+            ChallengeBaseResponseDto,
+            await this.mfaService.verifyOTP({ userId, token, code, req }),
+            {
+                excludeExtraneousValues: true,
+            },
+        );
     }
 
     @Post('verify-device')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Verify a new device' })
     @ApiBody({ type: ChallengeDeviceVerifyRequestDto })
-    @ApiResponse({ status: 200, description: 'Device verified successfully.' })
+    @ApiResourceResponse(ChallengeBaseResponseDto, {
+        description: 'Device successful verified.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid token).' })
     async verifyDevice(
         @AuthInfo('userId') userId: string,
         @AuthInfo('token') token: string,
         @Body() { code }: ChallengeDeviceVerifyRequestDto,
         @Req() req: Request,
-    ): Promise<ChallengeResponseDto> {
+    ): Promise<ChallengeBaseResponseDto> {
         return plainToInstance(
-            ChallengeResponseDto,
+            ChallengeBaseResponseDto,
             await this.deviceService.verifyDevice({ code, userId, token, req }),
             {
                 excludeExtraneousValues: true,
