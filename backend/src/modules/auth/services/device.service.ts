@@ -86,7 +86,7 @@ export class DeviceService {
         if (deviceSignature.identifierType === 'fingerprint') {
             primaryCondition['fingerprint'] = deviceSignature.value;
         } else if (deviceSignature.identifierType === 'userAgent') {
-            primaryCondition['name'] = deviceSignature.value;
+            primaryCondition['name'] = this.parseUserAgent(deviceSignature.value);
         } else {
             primaryCondition['ipAddress'] = deviceSignature.value;
         }
@@ -202,6 +202,8 @@ export class DeviceService {
             deviceSignature: this.createDeviceSignature(req),
             deviceStatus: DeviceStatus.PENDING,
         });
+
+        console.log('this.createDeviceSignature(req)', this.createDeviceSignature(req));
 
         if (!device || !device.verificationCode || !(await bcrypt.compare(code, device.verificationCode))) {
             throw new BadRequestException('Invalid or expired verification token');

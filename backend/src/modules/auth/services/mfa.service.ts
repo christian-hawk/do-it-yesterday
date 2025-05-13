@@ -19,7 +19,8 @@ import {
     AuthChallengeTokenPayload,
     Challenge,
     ChallengeOutput,
-    MfaSetupPayload, OtpVerifyPayloadInterface,
+    MfaSetupPayload,
+    OtpVerifyPayloadInterface,
     VerifyMFAMethodPayload,
 } from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
@@ -185,7 +186,7 @@ export class MfaService {
 
         const { status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts, otpGeneratedAt } = mfa;
 
-        if (!secret) {
+        if (!secret && type !== MfaType.TOTP) {
             throw new ForbiddenException('Please request a code first');
         }
 
@@ -245,7 +246,6 @@ export class MfaService {
             if (isValid) {
                 await this.mfaRepository.update(mfaMethodId, {
                     status: MfaStatus.ACTIVE,
-                    secret: null,
                     otpGeneratedAt: null,
                     lastVerifiedAt: new Date(),
                     failedAttempts: 0,

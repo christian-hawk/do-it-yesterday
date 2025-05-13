@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MfaEntity } from '@qc/modules/auth/entities';
-import { ChallengeDelivery, ChallengeReason, ChallengeType } from '@qc/modules/auth/enums';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '@qc/modules/auth/enums';
 import { JWTService } from '@qc/modules/common';
 
 import { User, UserBasicInfo, UserRole, UserService, UserStatus } from '@qc/modules/users';
@@ -21,9 +21,9 @@ import {
     JwtPayload,
     LoginCompletePayload,
     LoginOutput,
-    RefreshTokenPayload,
     PasswordRemindPayload,
     PasswordResetPayload,
+    RefreshTokenPayload,
 } from '../interfaces';
 import { DeviceService } from './device.service';
 import { MfaService } from './mfa.service';
@@ -90,7 +90,9 @@ export class AuthService {
                     console.error(`User ${user.id} has MFA methods but no default found.`);
                     throw new InternalServerErrorException('MFA configuration error.');
                 }
-                await this.mfaService.generateAndSendOtp(defaultMfaMethod.id);
+                if (defaultMfaMethod.type !== MfaType.TOTP) {
+                    await this.mfaService.generateAndSendOtp(defaultMfaMethod.id);
+                }
                 authChallengeTokenPayload.mfaMethodId = defaultMfaMethod.id;
                 challenge = {
                     type: ChallengeType.MFA,

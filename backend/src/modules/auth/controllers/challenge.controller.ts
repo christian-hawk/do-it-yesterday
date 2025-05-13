@@ -66,6 +66,7 @@ export class ChallengeController {
                     authChallengeTokenPayload,
                     this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
                 ),
+                ...result,
                 challenge: {
                     type: ChallengeType.MFA,
                     reason: ChallengeReason.REQUIRED,

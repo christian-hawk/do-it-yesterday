@@ -13,4 +13,14 @@ export class ChallengeResponseDto {
     @ApiProperty({ example: {}, description: 'Challenge details' })
     @IsOptional()
     challenge?: Challenge;
+
+    @Expose()
+    @ApiProperty({ example: {}, description: 'OTP QR Code' })
+    @IsOptional()
+    otpAuthUri?: string;
+
+    @Expose()
+    @ApiProperty({ example: {}, description: 'OTP secret code (TOTP only)' })
+    @IsOptional()
+    secretKey?: string;
 }
