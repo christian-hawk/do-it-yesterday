@@ -1,5 +1,6 @@
 import { createReducer, on, Action } from '@ngrx/store';
 import { AuthState } from '@/app/shared/interfaces';
+import { AppLoaded } from './auth.actions';
 import * as AuthActions from './auth.actions';
 import { initialAuthState } from './auth.state';
 
@@ -160,11 +161,13 @@ export const authReducer = createReducer(
         ...state,
         user,
         error: null,
+        initialized: true,
     })),
 
     on(AuthActions.loadUserProfileFailure, (state, { error }) => ({
         ...state,
         error,
+        initialized: true,
     })),
 
     on(AuthActions.refreshToken, (state) => ({
@@ -229,6 +232,11 @@ export const authReducer = createReducer(
         },
         error: null,
     })),
+
+    on(AuthActions.AppLoaded, (state) => ({
+        ...state,
+        initialized: true,
+    }))
 );
 
 export function reducer(state: AuthState | undefined, action: Action) {

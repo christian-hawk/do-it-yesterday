@@ -1,5 +1,6 @@
 import { createFeatureSelector, createSelector } from '@ngrx/store';
 import { AuthState } from '@/app/shared/interfaces';
+import { UserRole } from '@qc/shared';
 
 export const selectAuthState = createFeatureSelector<AuthState>('auth');
 
@@ -41,4 +42,9 @@ export const selectTotpData = createSelector(
 
 export const selectUserRole = createSelector(selectUser, (user) => user?.role);
 
-export const selectIsAdmin = createSelector(selectUserRole, (role) => role === 'Admin');
+export const selectIsAdmin = createSelector(selectUserRole, (role) => role === UserRole.ADMIN);
+
+export const selectAuthInitialized = createSelector(
+    selectAuthState,
+    (state: AuthState) => state.initialized
+);

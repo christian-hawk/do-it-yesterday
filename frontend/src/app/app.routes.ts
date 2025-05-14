@@ -1,5 +1,6 @@
 import { AuthGuard } from '@/app/core/guards/auth.guard';
 import { Routes } from '@angular/router';
+import { adminGuard } from './core/guards/admin.guard';
 
 export const routes: Routes = [
     {
@@ -19,7 +20,8 @@ export const routes: Routes = [
     {
         path: 'admin',
         loadChildren: () => import('./features/admin/admin.routes').then((r) => r.ADMIN_ROUTES),
-        canMatch: [],
+        canActivate: [AuthGuard],
+        canMatch: [adminGuard],
     },
     {
         path: '**',

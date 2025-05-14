@@ -15,4 +15,5 @@ export const initialAuthState: AuthState = {
     isLoggedIn: false,
     isLoading: false,
     error: null,
+    initialized: false,
 };

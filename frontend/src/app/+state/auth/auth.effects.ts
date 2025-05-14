@@ -310,7 +310,6 @@ export class AuthEffects {
         () =>
             this.#actions$.pipe(
                 ofType(AuthActions.loadUserProfileSuccess),
-                tap(() => this.#router.navigate(['/profile'])),
             ),
         { dispatch: false },
     );

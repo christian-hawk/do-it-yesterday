@@ -15,6 +15,7 @@ export const loginSuccess = createAction(
 );
 
 export const loginFailure = createAction('[Auth] Login Failure', props<{ error: string }>());
+export const AppLoaded = createAction('[Auth] App loaded');
 
 export const initiateMfaSetup = createAction(
     '[Auth] Initiate MFA Setup',

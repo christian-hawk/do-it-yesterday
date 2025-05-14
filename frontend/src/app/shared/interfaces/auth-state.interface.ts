@@ -9,4 +9,5 @@ export interface AuthState {
     isLoggedIn: boolean;
     isLoading: boolean;
     error: string | null;
+    initialized: boolean;
 }
