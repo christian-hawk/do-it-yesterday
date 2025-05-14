@@ -1,10 +1,11 @@
 import { ChallengeState } from '@/app/shared/interfaces';
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { ChallengeDto } from '@qc/shared';
 import { ChallengeType, ChallengeDelivery, ChallengeReason, MfaType } from '@qc/shared/enums';
-import { of, EMPTY } from 'rxjs';
+import { of, EMPTY, Observable } from 'rxjs';
 import { map, exhaustMap, catchError, tap, withLatestFrom, switchMap } from 'rxjs/operators';
 import { Action, Store } from '@ngrx/store';
 
@@ -40,6 +41,32 @@ export class AuthEffects {
     readonly #router = inject(Router);
     readonly #store = inject(Store);
 
+    private handleAuthError(
+        error: any,
+        failureActionCreator: (props: { error: string }) => Action,
+        notificationTitle: string,
+        defaultErrorMessage: string,
+        customErrorHandler?: (error: HttpErrorResponse) => void,
+    ): Observable<Action> {
+        let errorMessage = defaultErrorMessage;
+        if (error instanceof HttpErrorResponse) {
+            errorMessage = error.error?.message || defaultErrorMessage;
+            if (customErrorHandler) {
+                customErrorHandler(error);
+            }
+        } else if (error instanceof Error) {
+            errorMessage = error.message;
+        } else if (typeof error === 'string') {
+            errorMessage = error;
+        }
+        try {
+            this.#notificationService.showError(notificationTitle, errorMessage);
+        } catch (e) {
+            console.error('Failed to show notification', e);
+        }
+        return of(failureActionCreator({ error: errorMessage }));
+    }
+
     login$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.login),
@@ -53,31 +80,14 @@ export class AuthEffects {
                             challenge,
                         }),
                     ),
-                    catchError((error) => {
-                        try {
-                            let errorMessage = 'Invalid credentials';
-
-                            if (error.status === 401) {
-                                errorMessage = error.error?.message || 'Invalid email or password';
-                            } else if (error.status === 429) {
-                                errorMessage = 'Too many login attempts. Please try again later.';
-                            } else if (error.status === 403) {
-                                errorMessage = 'Your account has been locked. Please contact support.';
-                            } else if (error.error?.message) {
-                                errorMessage = error.error.message;
-                            }
-
-                            this.#notificationService.showError('Login Failed', errorMessage);
-                        } catch (e) {
-                            console.error('Failed to show notification', e);
-                        }
-
-                        return of(
-                            AuthActions.loginFailure({
-                                error: error.error?.message || 'Invalid email or password',
-                            }),
-                        );
-                    }),
+                    catchError((error: HttpErrorResponse) =>
+                        this.handleAuthError(
+                            error,
+                            AuthActions.loginFailure,
+                            'Login Failed',
+                            'Invalid email or password',
+                        ),
+                    ),
                 ),
             ),
         ),
@@ -131,20 +141,19 @@ export class AuthEffects {
                                 secretKey,
                             }),
                         ),
-                        catchError((error) => {
-                            this.#notificationService.showError(
+                        catchError((error: HttpErrorResponse) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.initiateMfaSetupFailure,
                                 'MFA Setup Failed',
-                                error.error?.message || 'Could not set up MFA',
-                            );
-                            if (error.status === 401) {
-                                this.#router.navigate(['/auth/login']);
-                            }
-                            return of(
-                                AuthActions.initiateMfaSetupFailure({
-                                    error: error.error?.message || 'MFA setup failed',
-                                }),
-                            );
-                        }),
+                                'Could not set up MFA',
+                                (httpError) => {
+                                    if (httpError.status === 401) {
+                                        this.#router.navigate(['/auth/login']);
+                                    }
+                                },
+                            ),
+                        ),
                     ),
             ),
         ),
@@ -165,20 +174,19 @@ export class AuthEffects {
                                 challenge,
                             }),
                         ),
-                        catchError((error) => {
-                            this.#notificationService.showError(
+                        catchError((error: HttpErrorResponse) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.verifyMfaCodeFailure,
                                 'MFA Verification Failed',
-                                error.error?.message || 'Invalid verification code',
-                            );
-                            if (error.status === 401) {
-                                this.#router.navigate(['/auth/login']);
-                            }
-                            return of(
-                                AuthActions.verifyMfaCodeFailure({
-                                    error: error.error?.message || 'MFA verification failed',
-                                }),
-                            );
-                        }),
+                                'Invalid verification code',
+                                (httpError) => {
+                                    if (httpError.status === 401) {
+                                        this.#router.navigate(['/auth/login']);
+                                    }
+                                },
+                            ),
+                        ),
                     ),
             ),
         ),
@@ -213,20 +221,19 @@ export class AuthEffects {
                                 challenge,
                             }),
                         ),
-                        catchError((error) => {
-                            this.#notificationService.showError(
+                        catchError((error) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.verifyDeviceFailure,
                                 'Device Verification Failed',
-                                error.error?.message || 'Invalid verification code',
-                            );
-                            if (error.status === 401) {
-                                this.#router.navigate(['/auth/login']);
-                            }
-                            return of(
-                                AuthActions.verifyDeviceFailure({
-                                    error: error.error?.message || 'Device verification failed',
-                                }),
-                            );
-                        }),
+                                'Invalid verification code',
+                                (httpError) => {
+                                    if (httpError.status === 401) {
+                                        this.#router.navigate(['/auth/login']);
+                                    }
+                                },
+                            ),
+                        ),
                     ),
             ),
         ),
@@ -252,17 +259,14 @@ export class AuthEffects {
                             challenge,
                         }),
                     ),
-                    catchError((error) => {
-                        this.#notificationService.showError(
+                    catchError((error) =>
+                        this.handleAuthError(
+                            error,
+                            AuthActions.completeLoginFailure,
                             'Login Completion Failed',
-                            error.error?.message || 'Failed to complete login process',
-                        );
-                        return of(
-                            AuthActions.completeLoginFailure({
-                                error: error.error?.message || 'Failed to complete login',
-                            }),
-                        );
-                    }),
+                            'Failed to complete login process',
+                        ),
+                    ),
                 ),
             ),
         ),
@@ -289,17 +293,14 @@ export class AuthEffects {
             exhaustMap(() =>
                 this.#userService.getProfile().pipe(
                     map(({ data }) => AuthActions.loadUserProfileSuccess({ user: data })),
-                    catchError((error) => {
-                        this.#notificationService.showError(
+                    catchError((error) =>
+                        this.handleAuthError(
+                            error,
+                            AuthActions.loadUserProfileFailure,
                             'Profile Load Failed',
-                            error.error?.message || 'Could not load your profile',
-                        );
-                        return of(
-                            AuthActions.loadUserProfileFailure({
-                                error: error.error?.message || 'Failed to load user profile',
-                            }),
-                        );
-                    }),
+                            'Could not load your profile',
+                        ),
+                    ),
                 ),
             ),
         ),
@@ -333,14 +334,14 @@ export class AuthEffects {
                             refreshToken,
                         }),
                     ),
-                    catchError((error) => {
-                        this.#notificationService.showError('Session Refresh Failed', 'Please login again');
-                        return of(
-                            AuthActions.refreshTokenFailure({
-                                error: error.error?.message || 'Token refresh failed',
-                            }),
-                        );
-                    }),
+                    catchError((error) =>
+                        this.handleAuthError(
+                            error,
+                            AuthActions.refreshTokenFailure,
+                            'Session Refresh Failed',
+                            'Please login again',
+                        ),
+                    ),
                 );
             }),
         ),
