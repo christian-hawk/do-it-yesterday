@@ -1,17 +1,24 @@
+import { selectIsLoggedIn } from '@/app/+state/auth/auth.selectors';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { Store } from '@ngrx/store';
+import { map, take } from 'rxjs/operators';
 
 @Injectable({ providedIn: 'root' })
 export class AuthGuard {
-    readonly #authService = inject(AuthService);
+    readonly #store = inject(Store);
     readonly #router = inject(Router);
 
     canActivate() {
-        if (this.#authService.isAuthenticated()) {
-            return true;
-        }
-
-        return this.#router.parseUrl('/auth/login');
+        return this.#store.select(selectIsLoggedIn).pipe(
+            take(1),
+            map((isLoggedIn) => {
+                if (isLoggedIn) {
+                    return true;
+                }
+                console.log('REDIRECT TO LOGIN')
+                return this.#router.createUrlTree(['/auth/login']);
+            }),
+        );
     }
 }

@@ -9,8 +9,8 @@ export class DeviceService extends ApiService {
         return '/auth/devices';
     }
 
-    getUserDevices(): Observable<DeviceResponseDto[]> {
-        return this.getPaginated<DeviceResponseDto>('').pipe(map((response) => response.data));
+    getUserDevices() {
+        return this.getPaginated<DeviceResponseDto>('');
     }
 
     removeDevice(deviceId: string): Observable<void> {

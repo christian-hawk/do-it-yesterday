@@ -1,4 +1,3 @@
-import { SingleResponse } from '@/app/shared/types';
 import { Injectable } from '@angular/core';
 import { ApiService } from './api.service';
 import {
@@ -15,15 +14,15 @@ export class AuthChallengeService extends ApiService {
         return '/auth/challenge';
     }
 
-    initMfaMethod(request: ChallengeInitMFARequestDto): SingleResponse<ChallengeInitMFAResponseDto> {
-        return this.post('init-mfa', request);
+    initMfaMethod(request: ChallengeInitMFARequestDto) {
+        return this.post<ChallengeInitMFAResponseDto>('init-mfa', request);
     }
 
-    verifyMfaOtp(request: ChallengeVerifyMFARequestDto): SingleResponse<ChallengeBaseResponseDto> {
-        return this.post('verify-otp', request);
+    verifyMfaOtp(request: ChallengeVerifyMFARequestDto) {
+        return this.post<ChallengeBaseResponseDto>('verify-otp', request);
     }
 
-    verifyDevice(request: ChallengeDeviceVerifyRequestDto): SingleResponse<ChallengeBaseResponseDto> {
-        return this.post('verify-device', request);
+    verifyDevice(request: ChallengeDeviceVerifyRequestDto) {
+        return this.post<ChallengeBaseResponseDto>('verify-device', request);
     }
 }

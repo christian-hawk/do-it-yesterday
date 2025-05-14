@@ -7,8 +7,9 @@ import {
     RefreshTokenResponseDto,
     PasswordRemindRequestDto,
     PasswordResetRequestDto,
-} from '../../dto';
-import { UserBasicInfo, UserRole, UserStatus } from '@qc/modules/users';
+} from '@qc/shared/dto';
+import { UserRole, UserStatus } from '@qc/shared/enums';
+import { UserBasicInfo } from '@qc/modules/users';
 import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';

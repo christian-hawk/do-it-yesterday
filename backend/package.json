@@ -28,7 +28,9 @@
         "@nestjs/passport": "^11.0.5",
         "@nestjs/platform-express": "^11.0.1",
         "@nestjs/swagger": "^11.1.5",
+        "@nestjs/throttler": "^6.4.0",
         "@nestjs/typeorm": "^11.0.0",
+        "@qc/shared": "*",
         "bcrypt": "^5.1.1",
         "class-transformer": "^0.5.1",
         "class-validator": "^0.14.1",
@@ -44,8 +46,7 @@
         "typeorm": "^0.3.22",
         "typeorm-naming-strategies": "^4.1.0",
         "ua-parser-js": "^2.0.3",
-        "uuid": "^11.1.0",
-        "@qc/shared": "*"
+        "uuid": "^11.1.0"
     },
     "devDependencies": {
         "@eslint/eslintrc": "^3.2.0",

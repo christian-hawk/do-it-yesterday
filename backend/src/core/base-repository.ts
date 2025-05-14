@@ -9,6 +9,7 @@ export interface ExtendedFindOptions<T extends ObjectLiteral> {
         field: keyof T;
         direction: 'ASC' | 'DESC';
     };
+    relations?: string[];
 }
 
 export abstract class BaseRepository<T extends ObjectLiteral> extends Repository<T> {
@@ -36,6 +37,12 @@ export abstract class BaseRepository<T extends ObjectLiteral> extends Repository
                 } else {
                     console.warn(`Attempted to include disallowed or non-existent field: ${String(key)}`);
                 }
+            }
+        }
+
+        if (options.relations?.length) {
+            for (const relation of options.relations) {
+                query.leftJoinAndSelect(`${alias}.${relation}`, relation);
             }
         }
 

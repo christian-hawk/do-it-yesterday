@@ -1,5 +1,7 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -8,10 +10,10 @@ import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { TagModule } from 'primeng/tag';
 
-import { DeviceService } from '../../../core/services/device.service';
+import { DeviceService } from '@/app/core/services';
 import { DeviceResponseDto } from '@qc/shared/dto';
-import { AuthenticatedLayoutComponent } from '../../../shared/layouts/authenticated-layout.component';
-import { UserService } from '../../../core/services/user.service';
+import { AuthenticatedLayoutComponent } from '@/app/shared/layouts/authenticated-layout.component';
+import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 
 @Component({
     selector: 'app-devices',
@@ -25,10 +27,11 @@ import { UserService } from '../../../core/services/user.service';
         ConfirmDialogModule,
         TagModule,
         AuthenticatedLayoutComponent,
+        RouterLink,
     ],
     providers: [ConfirmationService, MessageService],
     template: `
-        <app-authenticated-layout [userEmail]="userEmail" [isAdmin]="isAdmin">
+        <app-authenticated-layout [userEmail]="(user$ | async)?.email || ''" [isAdmin]="!!(isAdmin$ | async)">
             <p-toast></p-toast>
             <p-confirmDialog header="Confirmation" icon="pi pi-exclamation-triangle"></p-confirmDialog>
 
@@ -65,7 +68,7 @@ import { UserService } from '../../../core/services/user.service';
                             </ng-template>
                             <ng-template pTemplate="body" let-device>
                                 <tr>
-                                    <td>{{ device.name }}</td>
+                                    <td>{{ device.userAgent.parsedUserAgent }}</td>
                                     <td>{{ device.ipAddress }}</td>
                                     <td>
                                         <p-tag
@@ -122,35 +125,26 @@ import { UserService } from '../../../core/services/user.service';
 })
 export class DevicesComponent implements OnInit {
     readonly #deviceService = inject(DeviceService);
-    readonly #userService = inject(UserService);
     readonly #confirmationService = inject(ConfirmationService);
     readonly #messageService = inject(MessageService);
+    readonly #store = inject(Store);
 
     devices: DeviceResponseDto[] = [];
-    loading = true;
-    userEmail = '';
-    isAdmin = false;
+    user$ = this.#store.select(AuthSelectors.selectUser);
+    isAdmin$ = this.#store.select(AuthSelectors.selectIsAdmin);
+    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    public loading = false;
 
     ngOnInit(): void {
-        this.loadUserProfile();
         this.loadDevices();
-    }
-
-    loadUserProfile(): void {
-        this.#userService.getProfile().subscribe({
-            next: (userData) => {
-                this.userEmail = userData.email;
-                this.isAdmin = userData.role === 'Admin';
-            },
-        });
     }
 
     loadDevices(): void {
         this.loading = true;
 
         this.#deviceService.getUserDevices().subscribe({
-            next: (devices) => {
-                this.devices = devices;
+            next: ({ data }) => {
+                this.devices = data;
                 this.loading = false;
             },
             error: () => {
@@ -166,7 +160,7 @@ export class DevicesComponent implements OnInit {
 
     confirmRemoveDevice(device: DeviceResponseDto): void {
         this.#confirmationService.confirm({
-            message: `Are you sure you want to remove the device "${device.name}"?`,
+            message: `Are you sure you want to remove the device "${device.userAgentName}"?`,
             accept: () => {
                 this.removeDevice(device);
             },

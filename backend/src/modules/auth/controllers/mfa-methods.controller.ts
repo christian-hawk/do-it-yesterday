@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { GetCurrentUserId, AuthInfo } from '../decorators';
+import { AuthInfo } from '../decorators';
 import { JWTAuthGuard } from '../guards';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { plainToInstance } from 'class-transformer';
@@ -62,7 +62,7 @@ export class MfaMethodsController {
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all MFA methods for the current user' })
     @ApiResponse({ status: 200, description: 'List of MFA methods.' })
-    async getMfaMethods(@GetCurrentUserId() userId: string): Promise<any[]> {
+    async getMfaMethods(@AuthInfo('userId') userId: string): Promise<any[]> {
         return this.mfaService.getUserMfaMethods(userId);
     }
 }

@@ -9,7 +9,7 @@ export class LoginResponseDto {
 
     @Expose()
     @IsOptional()
-    accessToken: string;
+    accessToken?: string;
 
     @Expose()
     @IsOptional()

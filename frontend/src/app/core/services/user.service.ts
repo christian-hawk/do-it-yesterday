@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
 import { UserResponseDto } from '@qc/shared/dto';
 
@@ -9,8 +9,8 @@ export class UserService extends ApiService {
         return '/users';
     }
 
-    getProfile(): Observable<UserResponseDto> {
-        return this.get<UserResponseDto>('me').pipe(map((response) => response.data));
+    getProfile() {
+        return this.get<UserResponseDto>('me');
     }
 
     register(email: string, password: string): Observable<void> {

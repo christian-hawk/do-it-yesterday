@@ -19,7 +19,7 @@ export const routes: Routes = [
     {
         path: 'admin',
         loadChildren: () => import('./features/admin/admin.routes').then((r) => r.ADMIN_ROUTES),
-        canMatch: [() => import('./core/guards/admin.guard').then((g) => g.adminGuard())],
+        canMatch: [],
     },
     {
         path: '**',

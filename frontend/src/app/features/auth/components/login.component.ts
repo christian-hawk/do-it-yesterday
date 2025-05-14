@@ -1,14 +1,15 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { PasswordModule } from 'primeng/password';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
+import { RouterModule } from '@angular/router';
 
-import { AuthService } from '../../../core/services/auth.service';
+import { Store } from '@ngrx/store';
+import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 
 @Component({
     selector: 'app-login',
@@ -22,6 +23,7 @@ import { AuthService } from '../../../core/services/auth.service';
         PasswordModule,
         CardModule,
         MessageModule,
+        RouterModule,
     ],
     template: `
         <div class="flex justify-center items-center min-h-screen bg-gray-50">
@@ -40,12 +42,19 @@ import { AuthService } from '../../../core/services/auth.service';
                             pInputText
                             formControlName="email"
                             class="w-full"
+                            placeholder="Enter your email"
                             [ngClass]="{ 'ng-invalid ng-dirty': submitted && loginForm.controls.email.errors }"
                         />
-                        <small *ngIf="submitted && loginForm.controls.email.errors?.['required']" class="text-red-500">
+                        <small
+                            *ngIf="submitted && loginForm.controls.email.errors?.['required']"
+                            class="text-red-500 mt-1 block"
+                        >
                             Email is required
                         </small>
-                        <small *ngIf="submitted && loginForm.controls.email.errors?.['email']" class="text-red-500">
+                        <small
+                            *ngIf="submitted && loginForm.controls.email.errors?.['email']"
+                            class="text-red-500 mt-1 block"
+                        >
                             Please enter a valid email
                         </small>
                     </div>
@@ -59,11 +68,12 @@ import { AuthService } from '../../../core/services/auth.service';
                             [toggleMask]="true"
                             styleClass="w-full"
                             inputStyleClass="w-full"
+                            placeholder="Enter your password"
                             [ngClass]="{ 'ng-invalid ng-dirty': submitted && loginForm.controls.password.errors }"
                         ></p-password>
                         <small
                             *ngIf="submitted && loginForm.controls.password.errors?.['required']"
-                            class="text-red-500"
+                            class="text-red-500 mt-1 block"
                         >
                             Password is required
                         </small>
@@ -75,43 +85,46 @@ import { AuthService } from '../../../core/services/auth.service';
                         </a>
                     </div>
 
-                    <p-message
-                        *ngIf="errorMessage"
-                        severity="error"
-                        [text]="errorMessage"
-                        styleClass="w-full mb-4"
-                    ></p-message>
+                    <div *ngIf="error$ | async as errorMessage" class="mb-4">
+                        <p-message
+                            severity="error"
+                            [text]="errorMessage || 'Authentication failed'"
+                            styleClass="w-full"
+                        ></p-message>
+                    </div>
 
                     <button
                         pButton
                         type="submit"
                         label="Sign In"
-                        class="w-full p-button-primary"
-                        [loading]="loading"
+                        icon="pi pi-sign-in"
+                        class="w-full"
+                        [loading]="(isLoading$ | async) || false"
+                        [disabled]="(isLoading$ | async) || false"
                     ></button>
 
                     <div class="mt-6 text-center">
                         <span class="text-gray-600 text-sm">Don't have an account?</span>
-                        <a routerLink="/auth/register" class="text-blue-600 hover:text-blue-800 text-sm ml-1"
-                            >Sign up</a
-                        >
+                        <a routerLink="/auth/register" class="text-blue-600 hover:text-blue-800 text-sm ml-1">
+                            Sign up
+                        </a>
                     </div>
                 </form>
             </div>
         </div>
     `,
 })
-export class LoginComponent {
-    readonly #authService = inject(AuthService);
-    readonly #router = inject(Router);
+export class LoginComponent implements OnInit {
     readonly #formBuilder = inject(FormBuilder);
+    readonly #store = inject(Store);
 
-    loginForm: FormGroup;
-    loading = false;
+    loginForm!: FormGroup;
     submitted = false;
-    errorMessage = '';
 
-    constructor() {
+    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    error$ = this.#store.select(AuthSelectors.selectAuthError);
+
+    ngOnInit(): void {
         this.loginForm = this.#formBuilder.group({
             email: ['', [Validators.required, Validators.email]],
             password: ['', Validators.required],
@@ -120,45 +133,13 @@ export class LoginComponent {
 
     onSubmit(): void {
         this.submitted = true;
-        this.errorMessage = '';
 
         if (this.loginForm.invalid) {
             return;
         }
 
-        this.loading = true;
-
-        this.#authService.login(this.loginForm.value).subscribe({
-            next: (response) => {
-                this.loading = false;
-
-                if (response.challenge) {
-                    switch (response.challenge.type) {
-                        case 'MFA':
-                            this.#router.navigate(['/auth/mfa-verify']);
-                            break;
-                        case 'MFAConfig':
-                            this.#router.navigate(['/auth/mfa-setup']);
-                            break;
-                        case 'DeviceVerification':
-                            this.#router.navigate(['/auth/device-verify']);
-                            break;
-                        default:
-                            this.#router.navigate(['/profile']);
-                    }
-                } else {
-                    this.#router.navigate(['/profile']);
-                }
-            },
-            error: (error) => {
-                this.loading = false;
-
-                if (error.status === 401) {
-                    this.errorMessage = 'Invalid email or password';
-                } else {
-                    this.errorMessage = 'An error occurred. Please try again.';
-                }
-            },
-        });
+        this.loginForm.markAsPristine();
+        this.#store.dispatch(AuthActions.clearChallenge());
+        this.#store.dispatch(AuthActions.login({ credentials: this.loginForm.value }));
     }
 }

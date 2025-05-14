@@ -1,25 +1,35 @@
-import { HttpInterceptorFn, HttpRequest } from '@angular/common/http';
-import { inject } from '@angular/core';
-import { AuthService } from '../services/auth.service';
+import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { Observable } from 'rxjs';
+import { AuthSelectors } from '@/app/+state/auth';
+import { ChallengeStorageService } from '@/app/core/services';
 
-export const challengeInterceptor: HttpInterceptorFn = (req, next) => {
-    const authService = inject(AuthService);
+@Injectable()
+export class ChallengeInterceptor implements HttpInterceptor {
+    private store = inject(Store);
+    private challengeStorage = inject(ChallengeStorageService);
 
-    if (req.url.includes('/api/v1/auth/challenge') || req.url.includes('/api/v1/auth/login/complete')) {
-        const authChallengeToken = authService.getAuthChallengeToken();
+    intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+        let authChallengeToken = this.store.selectSignal(AuthSelectors.selectAuthChallengeToken)();
+
+        if (!authChallengeToken) {
+            authChallengeToken = this.challengeStorage.getAuthChallengeToken();
+
+            if (authChallengeToken && this.challengeStorage.isTokenExpired()) {
+                this.challengeStorage.clearChallenge();
+                authChallengeToken = null;
+            }
+        }
 
         if (authChallengeToken) {
-            req = addChallengeToken(req, authChallengeToken);
+            request = request.clone({
+                setHeaders: {
+                    Authorization: `Bearer ${authChallengeToken}`,
+                },
+            });
         }
+
+        return next.handle(request);
     }
-
-    return next(req);
-};
-
-function addChallengeToken(req: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
-    return req.clone({
-        setHeaders: {
-            Authorization: `Bearer ${token}`,
-        },
-    });
 }

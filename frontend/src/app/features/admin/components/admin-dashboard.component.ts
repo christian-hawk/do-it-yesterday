@@ -150,8 +150,8 @@ export class AdminDashboardComponent implements OnInit {
 
     loadUserProfile(): void {
         this.#userService.getProfile().subscribe({
-            next: (userData) => {
-                this.userEmail = userData.email;
+            next: ({ data }) => {
+                this.userEmail = data.email;
             },
         });
     }

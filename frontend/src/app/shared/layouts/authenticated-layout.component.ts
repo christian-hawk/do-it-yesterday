@@ -1,11 +1,13 @@
 import { Component, Input, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { Store } from '@ngrx/store';
 import { AuthService } from '../../core/services/auth.service';
 import { ButtonModule } from 'primeng/button';
 import { MenuModule } from 'primeng/menu';
 import { MenuItem } from 'primeng/api';
 import { Router } from '@angular/router';
+import { AuthActions } from '@/app/+state/auth';
 
 @Component({
     selector: 'app-authenticated-layout',
@@ -65,6 +67,7 @@ export class AuthenticatedLayoutComponent {
     readonly #authService = inject(AuthService);
 
     readonly #router = inject(Router);
+    readonly #store = inject(Store);
 
     @Input() userEmail = '';
     @Input() isAdmin = false;
@@ -87,9 +90,7 @@ export class AuthenticatedLayoutComponent {
             label: 'Logout',
             icon: 'pi pi-sign-out',
             command: () => {
-                this.#authService.logout().subscribe(() => {
-                    this.#router.navigate(['/auth/login']);
-                });
+                this.#store.dispatch(AuthActions.logout());
             },
         },
     ];

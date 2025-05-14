@@ -1,19 +1,31 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
+import { InputOtpModule } from 'primeng/inputotp';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { AuthService } from '../../../core/services/auth.service';
-import { AuthChallengeService } from '../../../core/services/auth-challenge.service';
+import { Store } from '@ngrx/store';
+import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 
 @Component({
     selector: 'app-mfa-verify',
     standalone: true,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, InputTextModule, ButtonModule, CardModule, MessageModule],
+    imports: [
+        CommonModule,
+        FormsModule,
+        ReactiveFormsModule,
+        InputTextModule,
+        ButtonModule,
+        CardModule,
+        MessageModule,
+        InputOtpModule,
+        RouterLink,
+    ],
     template: `
         <div class="flex justify-center items-center min-h-screen bg-gray-50">
             <div class="w-full max-w-md p-6">
@@ -24,32 +36,32 @@ import { AuthChallengeService } from '../../../core/services/auth-challenge.serv
 
                 <form [formGroup]="otpForm" (ngSubmit)="onSubmit()" class="bg-white shadow-md rounded-lg p-8">
                     <div class="mb-6">
-                        <label for="otp" class="block text-sm font-medium text-gray-700 mb-2">Verification Code</label>
-                        <input
-                            id="otp"
-                            type="text"
-                            pInputText
-                            formControlName="code"
-                            class="w-full text-center text-xl tracking-wider"
-                            placeholder="Enter code"
-                            [ngClass]="{ 'ng-invalid ng-dirty': submitted && otpForm.controls.code.errors }"
-                        />
-                        <small *ngIf="submitted && otpForm.controls.code.errors?.['required']" class="text-red-500">
+                        <label for="otp" class="block text-sm font-medium text-gray-700 mb-4">Verification Code</label>
+                        <div class="flex justify-center">
+                            <p-inputOtp formControlName="code" [length]="6" [integerOnly]="true"></p-inputOtp>
+                        </div>
+                        <small
+                            *ngIf="submitted && otpForm.controls.code.errors?.['required']"
+                            class="text-red-500 block mt-2 text-center"
+                        >
                             Verification code is required
                         </small>
-                        <small *ngIf="submitted && otpForm.controls.code.errors?.['pattern']" class="text-red-500">
+                        <small
+                            *ngIf="submitted && otpForm.controls.code.errors?.['pattern']"
+                            class="text-red-500 block mt-2 text-center"
+                        >
                             Please enter a valid code
                         </small>
                     </div>
 
-                    <p class="text-gray-600 text-sm mb-6">
+                    <p class="text-gray-600 text-sm mb-6 text-center">
                         {{ otpMethodDescription }}
                     </p>
 
                     <p-message
-                        *ngIf="errorMessage"
+                        *ngIf="error$ | async"
                         severity="error"
-                        [text]="errorMessage"
+                        [text]="(error$ | async) || ''"
                         styleClass="w-full mb-4"
                     ></p-message>
 
@@ -57,8 +69,8 @@ import { AuthChallengeService } from '../../../core/services/auth-challenge.serv
                         pButton
                         type="submit"
                         label="Verify"
-                        class="w-full p-button-primary"
-                        [loading]="loading"
+                        class="w-full"
+                        [loading]="(isLoading$ | async) || false"
                     ></button>
 
                     <div class="mt-6 text-center">
@@ -70,16 +82,19 @@ import { AuthChallengeService } from '../../../core/services/auth-challenge.serv
     `,
 })
 export class MfaVerifyComponent implements OnInit {
-    readonly #authService = inject(AuthService);
-    readonly #authChallengeService = inject(AuthChallengeService);
+    readonly #store = inject(Store);
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
+    readonly #destroyRef = inject(DestroyRef);
 
     otpForm: FormGroup;
-    loading = false;
     submitted = false;
-    errorMessage = '';
     otpMethodDescription = 'Enter the verification code from your authenticator app.';
+
+    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    error$ = this.#store.select(AuthSelectors.selectAuthError);
+    hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
+    challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
 
     constructor() {
         this.otpForm = this.#formBuilder.group({
@@ -88,60 +103,46 @@ export class MfaVerifyComponent implements OnInit {
     }
 
     ngOnInit(): void {
-        const challenge = this.#authService.getCurrentChallenge();
-        const authChallengeToken = this.#authService.getAuthChallengeToken();
+        this.hasChallenge$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((hasChallenge) => {
+            if (!hasChallenge) {
+                console.log('MFA Verify: No challenge token, redirecting to login');
+                this.#router.navigate(['/auth/login']);
+            }
+        });
 
-        if (!challenge || !authChallengeToken) {
-            this.#router.navigate(['/auth/login']);
-            return;
-        }
-        if (challenge.delivery === 'SMS') {
-            this.otpMethodDescription = 'Enter the verification code sent to your phone.';
-        } else if (challenge.delivery === 'Email') {
-            this.otpMethodDescription = 'Enter the verification code sent to your email.';
-        } else {
-            this.otpMethodDescription = 'Enter the verification code from your authenticator app.';
-        }
+        this.challengeInfo$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((challengeInfo) => {
+            console.log('MFA Verify: Challenge info', challengeInfo);
+
+            if (!challengeInfo || challengeInfo.type !== 'MFA') {
+                console.log('MFA Verify: Not an MFA challenge');
+                //this.#router.navigate(['/auth/login']);
+                return;
+            }
+
+            if (challengeInfo.delivery === 'SMS') {
+                this.otpMethodDescription = 'Enter the verification code sent to your phone.';
+            } else if (challengeInfo.delivery === 'Email') {
+                this.otpMethodDescription = 'Enter the verification code sent to your email.';
+            } else {
+                this.otpMethodDescription = 'Enter the verification code from your authenticator app.';
+            }
+        });
     }
 
     onSubmit(): void {
         this.submitted = true;
-        this.errorMessage = '';
 
         if (this.otpForm.invalid) {
             return;
         }
 
-        this.loading = true;
+        const code = this.otpForm.get('code')?.value;
+        console.log('MFA Verify: Submitting verification code:', code);
 
-        this.#authChallengeService.verifyMfaOtp(this.otpForm.value).subscribe({
-            next: ({ data }) => {
-                this.#authService.updateChallenge(data.authChallengeToken, data.challenge);
-                if (data.challenge && data.challenge.type === 'DeviceVerification') {
-                    this.#router.navigate(['/auth/device-verify']);
-                } else {
-                    this.#authService.completeLogin().subscribe({
-                        next: () => {
-                            this.loading = false;
-                            this.#router.navigate(['/profile']);
-                        },
-                        error: (error) => {
-                            this.loading = false;
-                        },
-                    });
-                }
-            },
-            error: (error) => {
-                this.loading = false;
-
-                if (error.status === 401) {
-                    this.errorMessage = 'Invalid verification code. Please try again.';
-                } else if (error.status === 403) {
-                    this.errorMessage = 'Too many failed attempts. Please try again later.';
-                } else {
-                    this.errorMessage = 'An error occurred. Please try again.';
-                }
-            },
-        });
+        this.#store.dispatch(
+            AuthActions.verifyMfaCode({
+                code,
+            }),
+        );
     }
 }

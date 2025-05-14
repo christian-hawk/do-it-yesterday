@@ -63,7 +63,7 @@ export class AuthController {
     @ApiOperation({ summary: 'Log out the current user' })
     @ApiResponse({ status: 204, description: 'Successfully logged out.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
-    async logout(@GetCurrentUserId() userId: string): Promise<void> {
+    async logout(@AuthInfo('userId') userId: string): Promise<void> {
         await this.authService.logout(userId);
     }
 
