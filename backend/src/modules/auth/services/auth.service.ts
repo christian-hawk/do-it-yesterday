@@ -71,33 +71,26 @@ export class AuthService {
         }
 
         let challenge: Challenge | undefined;
-        let mfaMethods: MfaEntity[] = [];
         let authChallengeTokenPayload: AuthChallengeTokenPayload | null = null;
 
         if (this.configService.get<boolean>('MFA_REQUIRED')) {
-            mfaMethods = await this.mfaService.getUserMfaMethods(user.id);
+            const mfaMethod = await this.mfaService.getUserDefaultMfaMethod(user.id);
             authChallengeTokenPayload = {
                 sub: user.id,
                 mfaRequired: true,
-                mfaConfigured: mfaMethods.length > 0,
+                mfaConfigured: !!mfaMethod,
                 mfaVerified: false,
                 deviceVerified: false,
             };
-
-            if (mfaMethods.length > 0) {
-                const defaultMfaMethod = mfaMethods.find((m) => m.isDefault) || mfaMethods[0];
-                if (!defaultMfaMethod) {
-                    console.error(`User ${user.id} has MFA methods but no default found.`);
-                    throw new InternalServerErrorException('MFA configuration error.');
+            if (mfaMethod) {
+                if (mfaMethod.type !== MfaType.TOTP) {
+                    await this.mfaService.generateAndSendOtp(mfaMethod.id);
                 }
-                if (defaultMfaMethod.type !== MfaType.TOTP) {
-                    await this.mfaService.generateAndSendOtp(defaultMfaMethod.id);
-                }
-                authChallengeTokenPayload.mfaMethodId = defaultMfaMethod.id;
+                authChallengeTokenPayload.mfaMethodId = mfaMethod.id;
                 challenge = {
                     type: ChallengeType.MFA,
                     reason: ChallengeReason.REQUIRED,
-                    delivery: this.mfaService.getChallengeType(defaultMfaMethod.type),
+                    delivery: this.mfaService.getChallengeType(mfaMethod.type),
                 };
             } else {
                 challenge = {

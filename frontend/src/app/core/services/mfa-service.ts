@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { map } from 'rxjs';
 import { ApiService } from './api.service';
-import { MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto } from '@qc/shared/dto';
+import { MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto, MfaMethodResponseDto } from '@qc/shared/dto';
 
 @Injectable({ providedIn: 'root' })
 export class MfaService extends ApiService {
@@ -9,15 +9,15 @@ export class MfaService extends ApiService {
         return '/auth/mfa-methods';
     }
 
-    getMfaMethods(): Observable<unknown[]> {
-        return this.get<unknown[]>('').pipe(map((response) => response.data));
+    getMfaMethods() {
+        return this.getPaginated<MfaMethodResponseDto>('').pipe(map((response) => response.data));
     }
 
-    setupMfaMethod(request: MfaSetupRequestDto): Observable<MfaSetupResponseDto> {
+    setupMfaMethod(request: MfaSetupRequestDto) {
         return this.post<MfaSetupResponseDto>('', request).pipe(map((response) => response.data));
     }
 
-    verifyMfaMethod(mfaMethodId: string, request: MfaVerifyRequestDto): Observable<void> {
-        return this.postVoid(`${mfaMethodId}/verify`, request);
+    verifyOtp(mfaMethodId: string, request: MfaVerifyRequestDto) {
+        return this.postVoid(`${mfaMethodId}/verify-otp`, request);
     }
 }

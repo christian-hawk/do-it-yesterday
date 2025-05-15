@@ -1,6 +1,6 @@
 import { Request } from 'express';
 
-export interface OtpVerifyPayloadInterface {
+export interface ChallengeVerifyOTPPayload {
     userId: string;
     token: string;
     code: string;

@@ -99,16 +99,13 @@ export class DeviceService {
             conditions.push(primaryCondition);
         }
 
-        // If we don't have specific conditions, get all user devices and filter by userAgent
         if (conditions.length === 0) {
             const devices = await this.deviceRepository.findAllExtended({
                 where: baseCondition,
                 include: ['verificationCode'],
             });
 
-            // If using userAgent as identifier, find by comparing userAgentId
             if (deviceSignature.identifierType === 'userAgent' && deviceSignature.fullUserAgent) {
-                // Find userAgent by fullUserAgent
                 const userAgent = await this.userAgentRepository.findOneExtended({
                     where: { fullUserAgent: deviceSignature.fullUserAgent },
                 });

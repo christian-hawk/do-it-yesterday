@@ -12,7 +12,6 @@ import { TagModule } from 'primeng/tag';
 
 import { DeviceService } from '@/app/core/services';
 import { DeviceResponseDto } from '@qc/shared/dto';
-import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 
 @Component({
     selector: 'app-devices',
@@ -126,9 +125,6 @@ export class DevicesComponent implements OnInit {
     readonly #store = inject(Store);
 
     devices: DeviceResponseDto[] = [];
-    user$ = this.#store.select(AuthSelectors.selectUser);
-    isAdmin$ = this.#store.select(AuthSelectors.selectIsAdmin);
-    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
     public loading = false;
 
     ngOnInit(): void {
@@ -156,7 +152,7 @@ export class DevicesComponent implements OnInit {
 
     confirmRemoveDevice(device: DeviceResponseDto): void {
         this.#confirmationService.confirm({
-            message: `Are you sure you want to remove the device "${device.userAgentName}"?`,
+            message: `Are you sure you want to remove the device "${device.userAgent.parsedUserAgent}"?`,
             accept: () => {
                 this.removeDevice(device);
             },

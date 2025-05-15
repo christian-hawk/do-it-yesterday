@@ -1,4 +1,5 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterOutlet } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Store } from '@ngrx/store';
@@ -32,7 +33,9 @@ import { TokenStorageService } from './core/services';
         <ng-template #loading>
             <div class="fixed inset-0 flex items-center justify-center bg-white">
                 <div class="text-center">
-                    <div class="w-16 h-16 border-4 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin mx-auto"></div>
+                    <div
+                        class="w-16 h-16 border-4 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent rounded-full animate-spin mx-auto"
+                    ></div>
                     <p class="mt-4 text-gray-700">Loading...</p>
                 </div>
             </div>
@@ -42,13 +45,14 @@ import { TokenStorageService } from './core/services';
 export class AppComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #tokenStorage = inject(TokenStorageService);
+    readonly #destroyRef = inject(DestroyRef);
     user$ = this.#store.select(AuthSelectors.selectUser);
     appInitialized$ = this.#store.select(AuthSelectors.selectAuthInitialized);
 
     ngOnInit(): void {
         this.#store.dispatch(AuthActions.initAuthFromStorage());
-        
-        this.user$.pipe(take(1)).subscribe((user) => {
+
+        this.user$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((user) => {
             const accessToken = this.#tokenStorage.getAccessToken();
             if (!user && accessToken) {
                 this.#store.dispatch(AuthActions.loadUserProfile());

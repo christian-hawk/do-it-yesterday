@@ -5,7 +5,8 @@ import {
     ChallengeDeviceVerifyRequestDto,
     ChallengeInitMFARequestDto,
     ChallengeInitMFAResponseDto,
-    ChallengeVerifyMFARequestDto,
+    ChallengeVerifyOTPRequestDto,
+    ChallengeChangeMFARequestDto,
 } from '@qc/shared/dto';
 
 @Injectable({ providedIn: 'root' })
@@ -18,8 +19,12 @@ export class AuthChallengeService extends ApiService {
         return this.post<ChallengeInitMFAResponseDto>('init-mfa', request);
     }
 
-    verifyMfaOtp(request: ChallengeVerifyMFARequestDto) {
+    verifyOtp(request: ChallengeVerifyOTPRequestDto) {
         return this.post<ChallengeBaseResponseDto>('verify-otp', request);
+    }
+
+    changeMfa(request: ChallengeChangeMFARequestDto) {
+        return this.post<ChallengeBaseResponseDto>('change-mfa', request);
     }
 
     verifyDevice(request: ChallengeDeviceVerifyRequestDto) {

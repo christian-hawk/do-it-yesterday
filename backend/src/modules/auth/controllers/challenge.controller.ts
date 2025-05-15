@@ -4,14 +4,15 @@ import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators';
 import { AuthChallengeTokenPayload } from '@qc/modules/auth/interfaces';
-import { DeviceService, MfaService } from '@qc/modules/auth/services';
+import { ChallengeService, DeviceService, MfaService } from '@qc/modules/auth/services';
 import { ApiResourceResponse, JWTService } from '@qc/modules/common';
 import {
     ChallengeBaseResponseDto,
+    ChallengeChangeMFARequestDto,
     ChallengeDeviceVerifyRequestDto,
     ChallengeInitMFARequestDto,
     ChallengeInitMFAResponseDto,
-    ChallengeVerifyMFARequestDto,
+    ChallengeVerifyOTPRequestDto,
 } from '@qc/shared/dto';
 import { ChallengeReason, ChallengeType } from '@qc/shared/enums';
 import { plainToInstance } from 'class-transformer';
@@ -25,6 +26,7 @@ export class ChallengeController {
     constructor(
         private readonly deviceService: DeviceService,
         private readonly mfaService: MfaService,
+        private readonly challengeService: ChallengeService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
     ) {}
@@ -82,7 +84,7 @@ export class ChallengeController {
     @Post('verify-otp')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Verify OTP challenge' })
-    @ApiBody({ type: ChallengeVerifyMFARequestDto })
+    @ApiBody({ type: ChallengeVerifyOTPRequestDto })
     @ApiResourceResponse(ChallengeBaseResponseDto, {
         description: 'Challenge successful response.',
     })
@@ -90,12 +92,12 @@ export class ChallengeController {
     async verifyOTP(
         @AuthInfo('userId') userId: string,
         @AuthInfo('token') token: string,
-        @Body() { code }: ChallengeVerifyMFARequestDto,
+        @Body() { code }: ChallengeVerifyOTPRequestDto,
         @Req() req: Request,
     ): Promise<ChallengeBaseResponseDto> {
         return plainToInstance(
             ChallengeBaseResponseDto,
-            await this.mfaService.verifyOTP({ userId, token, code, req }),
+            await this.challengeService.verifyOTP({ userId, token, code, req }),
             {
                 excludeExtraneousValues: true,
             },
@@ -119,6 +121,26 @@ export class ChallengeController {
         return plainToInstance(
             ChallengeBaseResponseDto,
             await this.deviceService.verifyDevice({ code, userId, token, req }),
+            {
+                excludeExtraneousValues: true,
+            },
+        );
+    }
+
+    @Post('change-mfa')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Change MFA Method in Challenge' })
+    @ApiBody({ type: ChallengeChangeMFARequestDto })
+    @ApiResourceResponse(ChallengeBaseResponseDto)
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid token or MFA method).' })
+    async changeMFA(
+        @AuthInfo('userId') userId: string,
+        @AuthInfo('token') token: string,
+        @Body() { mfaMethodId }: ChallengeChangeMFARequestDto,
+    ): Promise<ChallengeBaseResponseDto> {
+        return plainToInstance(
+            ChallengeBaseResponseDto,
+            await this.challengeService.changeMfaMethod({ userId, mfaMethodId, token }),
             {
                 excludeExtraneousValues: true,
             },

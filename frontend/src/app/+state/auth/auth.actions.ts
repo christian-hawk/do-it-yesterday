@@ -94,3 +94,13 @@ export const restoreChallengeState = createAction(
         challenge: ChallengeDto;
     }>(),
 );
+
+export const changeMfaMethod = createAction('[Auth] Change MFA Method', props<{ mfaMethodId: string }>());
+export const changeMfaMethodSuccess = createAction(
+    '[Auth] Change MFA Method Success',
+    props<{
+        authChallengeToken: string;
+        challenge?: ChallengeDto;
+    }>(),
+);
+export const changeMfaMethodFailure = createAction('[Auth] Change MFA Method Failure', props<{ error: string }>());

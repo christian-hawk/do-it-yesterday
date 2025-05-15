@@ -1,5 +1,6 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MfaMethodResponseDto } from '@qc/shared/dto';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { TableModule } from 'primeng/table';
@@ -9,14 +10,6 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { Store } from '@ngrx/store';
 import { MfaService } from '@/app/core/services/mfa-service';
 import { finalize } from 'rxjs/operators';
-
-interface MfaDevice {
-    id: string;
-    type: string;
-    name: string;
-    createdAt: string;
-    lastUsed: string | null;
-}
 
 @Component({
     selector: 'app-mfa-methods',
@@ -40,7 +33,7 @@ interface MfaDevice {
                     </div>
 
                     <p-table
-                        [value]="mfaDevices"
+                        [value]="mfaMethods"
                         [paginator]="true"
                         [rows]="5"
                         [showCurrentPageReport]="true"
@@ -53,9 +46,9 @@ interface MfaDevice {
                         <ng-template pTemplate="header">
                             <tr>
                                 <th>Type</th>
-                                <th>Name</th>
+                                <th>Identifier</th>
                                 <th>Added</th>
-                                <th>Last Used</th>
+                                <th>Last Verified</th>
                                 <th>Actions</th>
                             </tr>
                         </ng-template>
@@ -67,9 +60,9 @@ interface MfaDevice {
                                         {{ device.type }}
                                     </span>
                                 </td>
-                                <td>{{ device.name }}</td>
+                                <td>{{ device.identifier }}</td>
                                 <td>{{ device.createdAt | date: 'medium' }}</td>
-                                <td>{{ device.lastUsed ? (device.lastUsed | date: 'medium') : 'Never' }}</td>
+                                <td>{{ device.lastVerifiedAt ? (device.lastVerifiedAt | date: 'medium') : 'Never' }}</td>
                                 <td>
                                     <button
                                         pButton
@@ -103,7 +96,7 @@ export class MfaMethodsComponent implements OnInit {
     #messageService = inject(MessageService);
     #mfaService = inject(MfaService);
 
-    mfaDevices: MfaDevice[] = [];
+    mfaMethods: MfaMethodResponseDto[] = [];
     loading = true;
 
     ngOnInit(): void {
@@ -116,8 +109,8 @@ export class MfaMethodsComponent implements OnInit {
             .getMfaMethods()
             .pipe(finalize(() => (this.loading = false)))
             .subscribe({
-                next: (devices) => {
-                    this.mfaDevices = devices as MfaDevice[];
+                next: (mfaMethods) => {
+                    this.mfaMethods = mfaMethods as MfaMethodResponseDto[];
                 },
                 error: (error) => {
                     this.#messageService.add({
@@ -138,32 +131,32 @@ export class MfaMethodsComponent implements OnInit {
         });
     }
 
-    editDevice(device: MfaDevice): void {
+    editDevice(mfaMethod: MfaMethodResponseDto): void {
         this.#messageService.add({
             severity: 'info',
             summary: 'Not Implemented',
-            detail: `Edit device ${device.name} feature is not implemented yet`,
+            detail: `Edit device ${mfaMethod.type} feature is not implemented yet`,
         });
     }
 
-    confirmDelete(device: MfaDevice): void {
+    confirmDelete(mfaMethod: MfaMethodResponseDto): void {
         this.#confirmationService.confirm({
-            message: `Are you sure you want to remove "${device.name}"?`,
+            message: `Are you sure you want to remove "${mfaMethod.type}"?`,
             accept: () => {
-                this.deleteDevice(device);
+                this.deleteMfaMethod(mfaMethod);
             },
         });
     }
 
-    deleteDevice(device: MfaDevice): void {
+    deleteMfaMethod(device: MfaMethodResponseDto): void {
         this.loading = true;
         setTimeout(() => {
-            this.mfaDevices = this.mfaDevices.filter((d) => d.id !== device.id);
+            this.mfaMethods = this.mfaMethods.filter((d) => d.id !== device.id);
             this.loading = false;
             this.#messageService.add({
                 severity: 'success',
                 summary: 'Success',
-                detail: `${device.name} has been removed`,
+                detail: `${device.type} has been removed`,
             });
         }, 500);
     }

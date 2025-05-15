@@ -4,27 +4,18 @@ import {
     ForbiddenException,
     Injectable,
     NotFoundException,
-    UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { HelpersService, JWTService } from '@qc/modules/common';
+import { HelpersService, PaginatedResult } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
+import { ChallengeDelivery, MfaStatus, MfaType } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import { addMinutes, differenceInSeconds, isAfter } from 'date-fns';
 import { authenticator } from 'otplib';
 import { v4 as uuid } from 'uuid';
 import { MfaEntity } from '../entities';
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '@qc/shared/enums';
-import {
-    AuthChallengeTokenPayload,
-    Challenge,
-    ChallengeOutput,
-    MfaSetupPayload,
-    OtpVerifyPayloadInterface,
-    VerifyMFAMethodPayload,
-} from '../interfaces';
+import { MfaSetupPayload, VerifyMFAMethodPayload } from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
-import { DeviceService } from '../services';
 
 @Injectable()
 export class MfaService {
@@ -37,18 +28,46 @@ export class MfaService {
     constructor(
         private readonly mfaRepository: MfaRepository,
         private readonly userService: UserService,
-        private readonly deviceService: DeviceService,
-        private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
     ) {
         this.totpOptions = {
             digits: 6,
-            step: 30, // 30 seconds validity for TOTP
-            window: 1, // Allow 1 step before/after for clock drift
+            step: 30,
+            window: 1,
         };
 
         authenticator.options = this.totpOptions;
+    }
+
+    private checkMfaMethodLimit(existingMethods: MfaEntity[], type: MfaType) {
+        if (!existingMethods.length) return;
+
+        const activeMethodsByType = existingMethods
+            .filter((method) => method.status !== MfaStatus.PENDING)
+            .reduce(
+                (
+                    acc: {
+                        [key: string]: number;
+                    },
+                    method,
+                ) => {
+                    acc[method.type] = (acc[method.type] || 0) + 1;
+                    return acc;
+                },
+                {},
+            );
+
+        const methodLimits = {
+            [MfaType.TOTP]: 1,
+            [MfaType.SMS]: this.configService.get<number>('USER_MAX_SMS_MFA_METHODS', 3),
+        };
+
+        if (activeMethodsByType[type] >= methodLimits[type]) {
+            throw new ConflictException(
+                `Maximum number of MFA methods of type ${type} is already set up for this user`,
+            );
+        }
     }
 
     /**
@@ -65,21 +84,16 @@ export class MfaService {
             throw new NotFoundException('User not found');
         }
 
-        const existingMethod = await this.mfaRepository.findOneExtended({
-            where: {
-                userId,
-            },
-        });
-
-        if (existingMethod && existingMethod.status === MfaStatus.ACTIVE && existingMethod.type === type) {
-            throw new ConflictException(`MFA method of type ${type} is already set up for this user`);
-        }
-
         const existingMethods = await this.mfaRepository.findAllExtended({
             where: {
                 userId,
             },
         });
+        this.checkMfaMethodLimit(existingMethods, type);
+
+        const existingMethod = existingMethods.filter(
+            (mfaMethod) => mfaMethod.type === type && mfaMethod.identifier === identifier,
+        )[0];
 
         const shouldBeDefault = isDefault !== undefined ? isDefault : existingMethods.length === 0;
         if (shouldBeDefault && existingMethods.length > 1) {
@@ -183,13 +197,10 @@ export class MfaService {
         if (!mfa) {
             throw new NotFoundException('MFA method not found');
         }
-
         const { status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts, otpGeneratedAt } = mfa;
-
         if (!secret && type !== MfaType.TOTP) {
             throw new ForbiddenException('Please request a code first');
         }
-
         if (status === MfaStatus.LOCKED) {
             if (lockedUntil && isAfter(lockedUntil, new Date())) {
                 throw new ForbiddenException(
@@ -203,16 +214,13 @@ export class MfaService {
                 });
             }
         }
-
         if (lastVerifiedAt) {
             const secondsSinceLastAttempt = differenceInSeconds(new Date(), lastVerifiedAt);
             if (secondsSinceLastAttempt < 5) {
                 throw new ForbiddenException('Please wait before trying again');
             }
         }
-
         let isValid = false;
-
         try {
             switch (type) {
                 case MfaType.TOTP:
@@ -221,12 +229,10 @@ export class MfaService {
                         secret: secret || '',
                     });
                     break;
-
                 case MfaType.SMS:
                     if (!otpGeneratedAt) {
                         throw new BadRequestException('No active OTP found. Please request a new code.');
                     }
-
                     if (
                         isAfter(
                             new Date(),
@@ -238,11 +244,9 @@ export class MfaService {
                     }
                     isValid = await bcrypt.compare(code, secret || '');
                     break;
-
                 default:
                     throw new BadRequestException(`Unsupported MFA method: ${String(type)}`);
             }
-
             if (isValid) {
                 await this.mfaRepository.update(mfaMethodId, {
                     status: MfaStatus.ACTIVE,
@@ -251,11 +255,9 @@ export class MfaService {
                     failedAttempts: 0,
                     lockedUntil: null,
                 });
-
                 return true;
             } else {
                 const newFailedAttempts = (failedAttempts || 0) + 1;
-
                 if (newFailedAttempts >= 5) {
                     await this.mfaRepository.update(mfaMethodId, {
                         status: MfaStatus.LOCKED,
@@ -263,7 +265,6 @@ export class MfaService {
                         lockedUntil: addMinutes(new Date(), 30),
                         lastVerifiedAt: new Date(),
                     });
-
                     throw new ForbiddenException(
                         'Too many failed attempts. MFA verification has been locked for 30 minutes',
                     );
@@ -272,7 +273,6 @@ export class MfaService {
                         failedAttempts: newFailedAttempts,
                         lastVerifiedAt: new Date(),
                     });
-
                     throw new BadRequestException(`Invalid code. ${5 - newFailedAttempts} attempts remaining.`);
                 }
             }
@@ -287,12 +287,31 @@ export class MfaService {
     /**
      * Get all active MFA methods for a user
      */
-    async getUserMfaMethods(userId: string): Promise<MfaEntity[]> {
-        return this.mfaRepository.findAllExtended({
-            where: {
-                userId,
-                status: MfaStatus.ACTIVE,
+    async getUserMfaMethods(userId: string, page = 1, limit = 10): Promise<PaginatedResult<MfaEntity>> {
+        const offset = (page - 1) * limit;
+        const [mfaMethods, totalCount] = await this.mfaRepository.findAndCountExtended({
+            where: { userId },
+            orderBy: { field: 'createdAt', direction: 'DESC' },
+            limit,
+            offset,
+        });
+        return {
+            items: mfaMethods,
+            meta: {
+                totalCount,
+                totalPages: Math.ceil(totalCount / limit),
+                currentPage: page,
+                limit,
             },
+        };
+    }
+
+    /**
+     * Get default MFA method for a user
+     */
+    async getUserDefaultMfaMethod(userId: string): Promise<MfaEntity | null> {
+        return this.mfaRepository.findOne({
+            where: { userId, isDefault: true },
         });
     }
 
@@ -304,7 +323,7 @@ export class MfaService {
     }
 
     /**
-     * Generate a new OTP code for SMS or Email methods and send it to the user
+     * Generate a new OTP code for SMS methods and send it to the user
      * This should be called during login process, not during setup
      */
     async generateAndSendOtp(mfaMethodId?: string): Promise<void> {
@@ -340,65 +359,7 @@ export class MfaService {
         }
     }
 
-    /**
-     * Verify OTP
-     */
-    public async verifyOTP({ userId, token, code, req }: OtpVerifyPayloadInterface): Promise<ChallengeOutput> {
-        const user = await this.userService.findById(userId);
-        if (!user) throw new NotFoundException('User not found');
-
-        let incomingPayload: AuthChallengeTokenPayload;
-        try {
-            incomingPayload = await this.jwtService.verifyAsync(token);
-        } catch {
-            throw new UnauthorizedException('Invalid or expired challenge token.');
-        }
-
-        if (!incomingPayload.mfaRequired) {
-            throw new BadRequestException('MFA verification not expected for this session.');
-        }
-
-        if (!incomingPayload.mfaMethodId) {
-            throw new BadRequestException('Missing MFA method id.');
-        }
-
-        const isMfaVerified = await this.verifyMfaMethod({ mfaMethodId: incomingPayload.mfaMethodId, code });
-        if (!isMfaVerified) {
-            throw new UnauthorizedException('Invalid MFA code.');
-        }
-
-        delete incomingPayload.exp;
-        delete incomingPayload.iat;
-        const deviceChallengePayload: AuthChallengeTokenPayload = {
-            ...incomingPayload,
-            mfaVerified: true,
-        };
-        let challenge: Challenge | undefined;
-
-        const deviceInfo = await this.deviceService.handleDeviceVerification(userId, req);
-
-        if (deviceInfo) {
-            if (deviceInfo.isNewDevice) {
-                challenge = {
-                    type: ChallengeType.DEVICE_VERIFICATION,
-                    reason: ChallengeReason.UNKNOWN_DEVICE,
-                    delivery: ChallengeDelivery.EMAIL,
-                };
-            } else {
-                deviceChallengePayload.deviceVerified = true;
-            }
-        } else if (deviceInfo === null) {
-            throw new BadRequestException('Could not verify device information after MFA.');
-        }
-
-        const authChallengeToken = await this.jwtService.signAsync(
-            deviceChallengePayload,
-            this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
-        );
-
-        return {
-            authChallengeToken,
-            challenge,
-        };
+    async findById(mfaMethodId: string): Promise<MfaEntity | null> {
+        return this.mfaRepository.findOneBy({ id: mfaMethodId });
     }
 }

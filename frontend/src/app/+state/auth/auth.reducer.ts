@@ -203,6 +203,7 @@ export const authReducer = createReducer(
 
     on(AuthActions.logoutSuccess, () => ({
         ...initialAuthState,
+        initialized: true,
     })),
 
     on(AuthActions.logoutFailure, (state, { error }) => ({
@@ -236,6 +237,31 @@ export const authReducer = createReducer(
     on(AuthActions.AppLoaded, (state) => ({
         ...state,
         initialized: true,
+    })),
+
+    on(AuthActions.changeMfaMethod, (state) => ({
+        ...state,
+        isLoading: true,
+        error: null,
+    })),
+
+    on(AuthActions.changeMfaMethodSuccess, (state, { authChallengeToken, challenge }) => ({
+        ...state,
+        isLoading: false,
+        challenge: {
+            ...state.challenge,
+            authChallengeToken,
+            challengeType: challenge?.type || null,
+            challengeReason: challenge?.reason || null,
+            challengeDelivery: challenge?.delivery || null,
+        },
+        error: null,
+    })),
+
+    on(AuthActions.changeMfaMethodFailure, (state, { error }) => ({
+        ...state,
+        isLoading: false,
+        error,
     }))
 );
 

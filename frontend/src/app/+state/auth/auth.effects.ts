@@ -164,7 +164,7 @@ export class AuthEffects {
             ofType(AuthActions.verifyMfaCode),
             exhaustMap((action) =>
                 this.#authChallengeService
-                    .verifyMfaOtp({
+                    .verifyOtp({
                         code: action.code,
                     })
                     .pipe(
@@ -203,6 +203,39 @@ export class AuthEffects {
                     return of(AuthActions.completeLogin());
                 }
             }),
+        ),
+    );
+
+    changeMfaMethod$ = createEffect(() =>
+        this.#actions$.pipe(
+            ofType(AuthActions.changeMfaMethod),
+            exhaustMap((action) =>
+                this.#authChallengeService
+                    .changeMfa({
+                        mfaMethodId: action.mfaMethodId,
+                    })
+                    .pipe(
+                        map(({ data: { authChallengeToken, challenge } }) =>
+                            AuthActions.changeMfaMethodSuccess({
+                                authChallengeToken,
+                                challenge,
+                            }),
+                        ),
+                        catchError((error: HttpErrorResponse) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.changeMfaMethodFailure,
+                                'Change MFA Method Failed',
+                                'Could not change MFA method',
+                                (httpError) => {
+                                    if (httpError.status === 401) {
+                                        this.#router.navigate(['/auth/login']);
+                                    }
+                                },
+                            ),
+                        ),
+                    ),
+            ),
         ),
     );
 
