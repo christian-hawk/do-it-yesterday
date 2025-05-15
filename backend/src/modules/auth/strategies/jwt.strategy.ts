@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
+import { ConfigKey } from '@qc/core/enums';
 import { User, UserService } from '@qc/modules/users';
 import { UserStatus } from '@qc/shared/enums';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -15,7 +16,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
-            secretOrKey: configService.getOrThrow<string>('SECRET'),
+            secretOrKey: configService.getOrThrow<string>(ConfigKey.SECRET),
         });
     }
 

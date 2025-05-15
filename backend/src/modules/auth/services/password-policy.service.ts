@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ConfigKey } from 'src/core/enums';
 import { PasswordHistoryRepository } from '../repositories';
 import * as bcrypt from 'bcrypt';
 import { addDays, differenceInDays, isAfter } from 'date-fns';
@@ -14,9 +15,9 @@ export class PasswordPolicyService {
         private readonly passwordHistoryRepository: PasswordHistoryRepository,
         private readonly configService: ConfigService,
     ) {
-        this.minPasswordLength = this.configService.get<number>('PASSWORD_MIN_LENGTH', 12);
-        this.passwordHistoryLimit = this.configService.get<number>('PASSWORD_HISTORY_LIMIT', 10);
-        this.passwordExpirationDays = this.configService.get<number>('PASSWORD_EXPIRATION_DAYS', 90);
+        this.minPasswordLength = this.configService.get<number>(ConfigKey.PASSWORD_MIN_LENGTH)!;
+        this.passwordHistoryLimit = this.configService.get<number>(ConfigKey.PASSWORD_HISTORY_LIMIT)!;
+        this.passwordExpirationDays = this.configService.get<number>(ConfigKey.PASSWORD_EXPIRATION_DAYS)!;
     }
 
     /**

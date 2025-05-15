@@ -1,0 +1,44 @@
+import { RuntimeException } from '@nestjs/core/errors/exceptions';
+import { AppConfigDto } from '../dto';
+import { ConfigKey } from '../enums';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+
+export default async () => {
+    const env = process.env;
+    const appConfig = {
+        [ConfigKey.PORT]: env.PORT || 3000,
+        [ConfigKey.DB_HOST]: env.DB_HOST,
+        [ConfigKey.DB_PORT]: env.DB_PORT,
+        [ConfigKey.DB_USERNAME]: env.DB_USERNAME,
+        [ConfigKey.DB_PASSWORD]: env.DB_PASSWORD,
+        [ConfigKey.DB_DATABASE]: env.DB_DATABASE,
+        [ConfigKey.SECRET]: env.SECRET,
+        [ConfigKey.JWT_ACCESS_EXPIRATION]: env.JWT_ACCESS_EXPIRATION || '15m',
+        [ConfigKey.JWT_REFRESH_EXPIRATION]: env.JWT_REFRESH_EXPIRATION || '7d',
+        [ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION]: env.AUTH_SESSION_TOKEN_EXPIRATION || '10m',
+        [ConfigKey.VERIFICATION_TOKEN_EXPIRATION]: env.VERIFICATION_TOKEN_EXPIRATION || '24h',
+        [ConfigKey.PASSWORD_RESET_EXPIRATION_MINUTES]: env.PASSWORD_RESET_EXPIRATION_MINUTES,
+        [ConfigKey.MFA_REQUIRED]: env.MFA_REQUIRED || true,
+        [ConfigKey.DEVICE_VERIFICATION_REQUIRED]: env.DEVICE_VERIFICATION_REQUIRED || true,
+        [ConfigKey.USER_MAX_SMS_MFA_METHODS]: env.USER_MAX_SMS_MFA_METHODS || 3,
+        [ConfigKey.THROTTLER_TTL]: env.THROTTLER_TTL || 60,
+        [ConfigKey.THROTTLER_LIMIT]: env.THROTTLER_LIMIT || 10,
+        [ConfigKey.SMS_OTP_VALIDITY_MINUTES]: env.SMS_OTP_VALIDITY_MINUTES || 10,
+        [ConfigKey.PASSWORD_MIN_LENGTH]: env.PASSWORD_MIN_LENGTH || 12,
+        [ConfigKey.PASSWORD_HISTORY_LIMIT]: env.PASSWORD_HISTORY_LIMIT || 10,
+        [ConfigKey.PASSWORD_EXPIRATION_DAYS]: env.PASSWORD_EXPIRATION_DAYS || 90,
+    };
+
+    const appConfigInstance = plainToInstance(AppConfigDto, appConfig);
+
+    await validate(appConfigInstance).then((errors) => {
+        if (errors.length > 0) {
+            console.log(errors);
+            throw new RuntimeException('AppConfig validation failed.');
+        } else {
+            console.log('AppConfig validation succeed.');
+        }
+    });
+    return appConfigInstance;
+};

@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ConfigKey } from 'src/core/enums';
 import { DeviceEntity, UserAgentEntity } from '@qc/modules/auth/entities';
 import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
 import * as bcrypt from 'bcrypt';
@@ -287,7 +288,7 @@ export class DeviceService {
 
         const authChallengeToken = await this.jwtService.signAsync(
             deviceChallengePayload,
-            this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+            this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
 
         return {

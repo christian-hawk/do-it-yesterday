@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ConfigKey } from 'src/core/enums';
 import { JWTService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
 import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '@qc/shared/enums';
@@ -65,7 +66,7 @@ export class ChallengeService {
         };
         const authChallengeToken = await this.jwtService.signAsync(
             deviceChallengePayload,
-            this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+            this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
         return {
             authChallengeToken,
@@ -112,7 +113,7 @@ export class ChallengeService {
         }
         const authChallengeToken = await this.jwtService.signAsync(
             deviceChallengePayload,
-            this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+            this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
         return {
             authChallengeToken,

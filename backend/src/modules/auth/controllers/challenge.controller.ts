@@ -6,6 +6,7 @@ import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators
 import { AuthChallengeTokenPayload } from '@qc/modules/auth/interfaces';
 import { ChallengeService, DeviceService, MfaService } from '@qc/modules/auth/services';
 import { ApiResourceResponse, JWTService } from '@qc/modules/common';
+import { ConfigKey } from 'src/core/enums';
 import {
     ChallengeBaseResponseDto,
     ChallengeChangeMFARequestDto,
@@ -66,7 +67,7 @@ export class ChallengeController {
             {
                 authChallengeToken: await this.jwtService.signAsync(
                     authChallengeTokenPayload,
-                    this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+                    this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
                 ),
                 ...result,
                 challenge: {

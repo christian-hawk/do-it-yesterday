@@ -5,7 +5,7 @@ import { adminGuard } from './core/guards/admin.guard';
 export const routes: Routes = [
     {
         path: '',
-        redirectTo: 'auth/login',
+        redirectTo: '/profile',
         pathMatch: 'full',
     },
     {
@@ -25,6 +25,6 @@ export const routes: Routes = [
     },
     {
         path: '**',
-        redirectTo: 'auth/login',
+        redirectTo: '/profile',
     },
 ];

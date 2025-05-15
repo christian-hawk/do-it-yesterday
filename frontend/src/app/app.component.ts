@@ -52,6 +52,7 @@ export class AppComponent implements OnInit {
     ngOnInit(): void {
         this.#store.dispatch(AuthActions.initAuthFromStorage());
 
+        // Listen for user state changes
         this.user$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((user) => {
             const accessToken = this.#tokenStorage.getAccessToken();
             if (!user && accessToken) {
@@ -59,6 +60,18 @@ export class AppComponent implements OnInit {
             } else if (!user && !accessToken) {
                 this.#store.dispatch(AuthActions.AppLoaded());
             }
+        });
+
+        // Listen for token changes
+        this.#tokenStorage.tokens$.pipe(
+            takeUntilDestroyed(this.#destroyRef),
+            filter(tokens => !!tokens.accessToken)
+        ).subscribe(tokens => {
+            this.user$.pipe(take(1)).subscribe(user => {
+                if (!user) {
+                    this.#store.dispatch(AuthActions.loadUserProfile());
+                }
+            });
         });
     }
 

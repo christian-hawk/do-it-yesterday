@@ -99,6 +99,7 @@ export class AuthEffects {
                 ofType(AuthActions.loginSuccess),
                 tap(({ accessToken, refreshToken, authChallengeToken, challenge }) => {
                     if (accessToken && refreshToken) {
+                        this.#challengeStorage.clearChallenge();
                         this.#tokenStorage.saveTokens(accessToken, refreshToken);
                     }
                     if (challenge && authChallengeToken) {
@@ -311,10 +312,10 @@ export class AuthEffects {
                 ofType(AuthActions.completeLoginSuccess),
                 tap(({ accessToken, refreshToken }) => {
                     if (accessToken && refreshToken) {
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
                         this.#challengeStorage.clearChallenge();
+                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
                     }
-                    this.#router.navigate(['/profile']);
+                    this.#router.navigate(['/']);
                 }),
             ),
         { dispatch: false },

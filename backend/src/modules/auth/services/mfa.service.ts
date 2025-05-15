@@ -6,6 +6,7 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ConfigKey } from 'src/core/enums';
 import { HelpersService, PaginatedResult } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
 import { ChallengeDelivery, MfaStatus, MfaType } from '@qc/shared/enums';
@@ -60,7 +61,7 @@ export class MfaService {
 
         const methodLimits = {
             [MfaType.TOTP]: 1,
-            [MfaType.SMS]: this.configService.get<number>('USER_MAX_SMS_MFA_METHODS', 3),
+            [MfaType.SMS]: this.configService.get<number>(ConfigKey.USER_MAX_SMS_MFA_METHODS, 3),
         };
 
         if (activeMethodsByType[type] >= methodLimits[type]) {
@@ -115,7 +116,7 @@ export class MfaService {
                 finalIdentifier = 'totp';
                 otpAuthUri = authenticator.keyuri(
                     user.email,
-                    this.configService.get<string>('APP_NAME', 'QC App'),
+                    this.configService.get<string>(ConfigKey.APP_NAME, 'QC App'),
                     secret,
                 );
                 break;
@@ -236,7 +237,10 @@ export class MfaService {
                     if (
                         isAfter(
                             new Date(),
-                            addMinutes(otpGeneratedAt, this.configService.get<number>('SMS_OTP_VALIDITY_MINUTES', 10)),
+                            addMinutes(
+                                otpGeneratedAt,
+                                this.configService.get<number>(ConfigKey.SMS_OTP_VALIDITY_MINUTES, 10),
+                            ),
                         )
                     ) {
                         await this.mfaRepository.update(mfaMethodId, { secret: null, otpGeneratedAt: null });

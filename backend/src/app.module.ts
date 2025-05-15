@@ -13,26 +13,27 @@ import { UsersModule, userRulesProvider } from './modules/users/users.module';
 import { CommonModule } from './modules/common/common.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { CaslModule } from '@qc/modules/casl/casl.module';
-import throttlerConfig from './core/config/throttler.config';
+import appConfig from './core/config/app.config';
 import { AppThrottlerModule } from './core/throttler/throttler.module';
+import { ConfigKey } from '@qc/core/enums';
 
 @Module({
     imports: [
         ConfigModule.forRoot({
             isGlobal: true,
             envFilePath: '.env',
-            load: [throttlerConfig],
+            load: [appConfig],
         }),
         TypeOrmModule.forRootAsync({
             imports: [ConfigModule],
             inject: [ConfigService],
             useFactory: (configService: ConfigService) => ({
                 type: 'postgres',
-                host: configService.get<string>('DB_HOST'),
-                port: configService.get<number>('DB_PORT'),
-                username: configService.get<string>('DB_USERNAME'),
-                password: configService.get<string>('DB_PASSWORD'),
-                database: configService.get<string>('DB_DATABASE'),
+                host: configService.get<string>(ConfigKey.DB_HOST),
+                port: configService.get<number>(ConfigKey.DB_PORT),
+                username: configService.get<string>(ConfigKey.DB_USERNAME),
+                password: configService.get<string>(ConfigKey.DB_PASSWORD),
+                database: configService.get<string>(ConfigKey.DB_DATABASE),
                 entities: [UserEntity],
                 synchronize: true,
                 autoLoadEntities: true,

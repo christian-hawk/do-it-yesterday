@@ -2,12 +2,11 @@ import {
     BadRequestException,
     ForbiddenException,
     Injectable,
-    InternalServerErrorException,
     NotFoundException,
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MfaEntity } from '@qc/modules/auth/entities';
+import { ConfigKey } from 'src/core/enums';
 import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType, UserRole, UserStatus } from '@qc/shared/enums';
 import { JWTService } from '@qc/modules/common';
 
@@ -73,7 +72,7 @@ export class AuthService {
         let challenge: Challenge | undefined;
         let authChallengeTokenPayload: AuthChallengeTokenPayload | null = null;
 
-        if (this.configService.get<boolean>('MFA_REQUIRED')) {
+        if (this.configService.get(ConfigKey.MFA_REQUIRED)) {
             const mfaMethod = await this.mfaService.getUserDefaultMfaMethod(user.id);
             authChallengeTokenPayload = {
                 sub: user.id,
@@ -104,7 +103,7 @@ export class AuthService {
         if (authChallengeTokenPayload && challenge) {
             const token = await this.jwtService.signAsync(
                 authChallengeTokenPayload,
-                this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+                this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
             );
             return { authChallengeToken: token, challenge };
         } else {
@@ -120,7 +119,7 @@ export class AuthService {
                 };
                 const token = await this.jwtService.signAsync(
                     deviceChallengePayload,
-                    this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+                    this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
                 );
                 challenge = {
                     type: ChallengeType.DEVICE_VERIFICATION,
@@ -203,8 +202,14 @@ export class AuthService {
         };
 
         const [at, rt] = await Promise.all([
-            this.jwtService.signAsync(jwtPayload, this.configService.get<string>('JWT_ACCESS_EXPIRATION') || '15m'),
-            this.jwtService.signAsync(jwtPayload, this.configService.get<string>('JWT_REFRESH_EXPIRATION') || '7d'),
+            this.jwtService.signAsync(
+                jwtPayload,
+                this.configService.get<string>(ConfigKey.JWT_ACCESS_EXPIRATION) || '15m',
+            ),
+            this.jwtService.signAsync(
+                jwtPayload,
+                this.configService.get<string>(ConfigKey.JWT_REFRESH_EXPIRATION) || '7d',
+            ),
         ]);
 
         return {
@@ -217,7 +222,7 @@ export class AuthService {
         const user = await this.usersService.findForEmailCheck(email);
         if (!user || user.status !== UserStatus.ACTIVE) return;
 
-        const expirationMinutes = this.configService.get<number>('PASSWORD_RESET_EXPIRATION_MINUTES', 60);
+        const expirationMinutes = this.configService.get<number>(ConfigKey.PASSWORD_RESET_EXPIRATION_MINUTES, 60);
         const resetToken = await this.jwtService.signAsync(
             { sub: user.id, email, purpose: 'password-reset' },
             `${expirationMinutes}m`,

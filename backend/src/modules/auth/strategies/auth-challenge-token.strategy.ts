@@ -4,6 +4,7 @@ import { UserService } from '@qc/modules/users';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
+import { ConfigKey } from '@qc/core/enums';
 import { AuthChallengeTokenPayload } from '../interfaces';
 
 @Injectable()
@@ -15,7 +16,7 @@ export class AuthChallengeTokenStrategy extends PassportStrategy(Strategy, 'auth
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
-            secretOrKey: configService.getOrThrow<string>('SECRET'),
+            secretOrKey: configService.getOrThrow<string>(ConfigKey.SECRET),
         });
     }
 

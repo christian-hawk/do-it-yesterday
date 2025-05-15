@@ -1,20 +1,33 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { MfaService } from '@/app/core/services/mfa-service';
 import { CommonModule } from '@angular/common';
-import { MfaMethodResponseDto } from '@qc/shared/dto';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormBuilder } from '@angular/forms';
+import { MfaMethodResponseDto, MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto } from '@qc/shared/dto';
+import { MfaType } from '@qc/shared/enums';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { TableModule } from 'primeng/table';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { Store } from '@ngrx/store';
-import { MfaService } from '@/app/core/services/mfa-service';
 import { finalize } from 'rxjs/operators';
+import { MfaMethodsListComponent } from './mfa-methods-list.component';
+import { AddMfaMethodComponent } from './add-mfa-method.component';
+import { DeleteMfaMethodComponent } from './delete-mfa-method.component';
+import { MfaVerificationService } from '../services/mfa-verification.service';
 
 @Component({
     selector: 'app-mfa-methods',
     standalone: true,
-    imports: [CommonModule, ButtonModule, CardModule, TableModule, ConfirmDialogModule, ToastModule],
+    imports: [
+        CommonModule,
+        ButtonModule,
+        CardModule,
+        ConfirmDialogModule,
+        ToastModule,
+        MfaMethodsListComponent,
+        AddMfaMethodComponent,
+        DeleteMfaMethodComponent,
+    ],
     providers: [ConfirmationService, MessageService],
     template: `
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -28,76 +41,61 @@ import { finalize } from 'rxjs/operators';
                             label="Add New Device"
                             icon="pi pi-plus"
                             class="p-button-primary"
-                            (click)="addNewDevice()"
+                            (click)="addDeviceDialogVisible = true"
                         ></button>
                     </div>
 
-                    <p-table
-                        [value]="mfaMethods"
-                        [paginator]="true"
-                        [rows]="5"
-                        [showCurrentPageReport]="true"
-                        styleClass="p-datatable-sm"
-                        [rowHover]="true"
-                        responsiveLayout="scroll"
+                    <app-mfa-methods-list
+                        [methods]="mfaMethods"
                         [loading]="loading"
-                        emptyMessage="No MFA methods found"
-                    >
-                        <ng-template pTemplate="header">
-                            <tr>
-                                <th>Type</th>
-                                <th>Identifier</th>
-                                <th>Added</th>
-                                <th>Last Verified</th>
-                                <th>Actions</th>
-                            </tr>
-                        </ng-template>
-                        <ng-template pTemplate="body" let-device>
-                            <tr>
-                                <td>
-                                    <span class="inline-flex items-center">
-                                        <i class="pi pi-shield mr-2"></i>
-                                        {{ device.type }}
-                                    </span>
-                                </td>
-                                <td>{{ device.identifier }}</td>
-                                <td>{{ device.createdAt | date: 'medium' }}</td>
-                                <td>{{ device.lastVerifiedAt ? (device.lastVerifiedAt | date: 'medium') : 'Never' }}</td>
-                                <td>
-                                    <button
-                                        pButton
-                                        type="button"
-                                        icon="pi pi-pencil"
-                                        class="p-button-text p-button-sm mr-2"
-                                        (click)="editDevice(device)"
-                                    ></button>
-                                    <button
-                                        pButton
-                                        type="button"
-                                        icon="pi pi-trash"
-                                        class="p-button-text p-button-danger p-button-sm"
-                                        (click)="confirmDelete(device)"
-                                    ></button>
-                                </td>
-                            </tr>
-                        </ng-template>
-                    </p-table>
+                        (editDevice)="editDevice($event)"
+                        (deleteDevice)="confirmDelete($event)"
+                    ></app-mfa-methods-list>
                 </div>
             </div>
         </div>
+
+        <!-- Add MFA Method Dialog -->
+        <app-add-mfa-method
+            [(visible)]="addDeviceDialogVisible"
+            [isLoading]="isLoading"
+            [setupResponse]="setupResponse"
+            [error]="error"
+            (methodSelected)="selectMethod($event)"
+            (smsSetup)="setupSms($event)"
+            (verifyCode)="verifyOtp($event)"
+            (reset)="resetAddState()"
+        ></app-add-mfa-method>
+
+        <!-- Delete MFA Method Dialog -->
+        <app-delete-mfa-method
+            [(visible)]="deleteDialogVisible"
+            [methodToDelete]="methodToDelete"
+            [availableMethods]="mfaMethods"
+            [isLoading]="isLoading"
+            [error]="error"
+            (requestVerificationCode)="requestVerificationCode($event)"
+            (confirmDelete)="confirmDeleteWithCode($event)"
+        ></app-delete-mfa-method>
 
         <p-confirmDialog header="Confirmation" icon="pi pi-exclamation-triangle"></p-confirmDialog>
         <p-toast></p-toast>
     `,
 })
 export class MfaMethodsComponent implements OnInit {
-    readonly #store = inject(Store);
     #confirmationService = inject(ConfirmationService);
     #messageService = inject(MessageService);
     #mfaService = inject(MfaService);
+    #verificationService = inject(MfaVerificationService);
 
     mfaMethods: MfaMethodResponseDto[] = [];
     loading = true;
+    addDeviceDialogVisible = false;
+    deleteDialogVisible = false;
+    isLoading = false;
+    setupResponse: MfaSetupResponseDto | null = null;
+    error = '';
+    methodToDelete: MfaMethodResponseDto | null = null;
 
     ngOnInit(): void {
         this.loadMfaDevices();
@@ -123,12 +121,97 @@ export class MfaMethodsComponent implements OnInit {
             });
     }
 
-    addNewDevice(): void {
-        this.#messageService.add({
-            severity: 'info',
-            summary: 'Not Implemented',
-            detail: 'Add new MFA device feature is not implemented yet',
-        });
+    selectMethod(method: string): void {
+        if (method === 'TOTP') {
+            this.setupTotp();
+        }
+    }
+
+    setupTotp(): void {
+        this.isLoading = true;
+        this.error = '';
+
+        const request: MfaSetupRequestDto = {
+            type: MfaType.TOTP,
+        };
+
+        this.#mfaService
+            .setupMfaMethod(request)
+            .pipe(finalize(() => (this.isLoading = false)))
+            .subscribe({
+                next: (response) => {
+                    this.setupResponse = response;
+                },
+                error: (error) => {
+                    if (error.status === 409) {
+                        this.error = 'You have reached the maximum number of allowed MFA methods.';
+                    } else {
+                        this.error = 'Failed to setup TOTP authentication. Please try again.';
+                    }
+                    console.error('Error setting up TOTP:', error);
+                },
+            });
+    }
+
+    setupSms(phoneNumber: string): void {
+        this.isLoading = true;
+        this.error = '';
+
+        const request: MfaSetupRequestDto = {
+            type: MfaType.SMS,
+            identifier: phoneNumber,
+        };
+
+        this.#mfaService
+            .setupMfaMethod(request)
+            .pipe(finalize(() => (this.isLoading = false)))
+            .subscribe({
+                next: (response) => {
+                    this.setupResponse = response;
+                },
+                error: (error) => {
+                    if (error.status === 409) {
+                        this.error = 'You have reached the maximum number of allowed MFA methods.';
+                    } else {
+                        this.error =
+                            'Failed to setup SMS authentication. Please check your phone number and try again.';
+                    }
+                    console.error('Error setting up SMS:', error);
+                },
+            });
+    }
+
+    verifyOtp(data: {setupId: string, code: string}): void {
+        this.isLoading = true;
+        this.error = '';
+
+        const request: MfaVerifyRequestDto = {
+            code: data.code,
+        };
+
+        this.#mfaService
+            .verifyOtp(data.setupId, request)
+            .pipe(finalize(() => (this.isLoading = false)))
+            .subscribe({
+                next: () => {
+                    this.#messageService.add({
+                        severity: 'success',
+                        summary: 'Success',
+                        detail: 'MFA method has been verified and activated successfully',
+                    });
+                    this.addDeviceDialogVisible = false;
+                    this.loadMfaDevices();
+                },
+                error: (error) => {
+                    this.error = 'Failed to verify the code. Please try again.';
+                    console.error('Error verifying code:', error);
+                },
+            });
+    }
+
+    resetAddState(): void {
+        this.error = '';
+        this.setupResponse = null;
     }
 
     editDevice(mfaMethod: MfaMethodResponseDto): void {
@@ -140,24 +223,54 @@ export class MfaMethodsComponent implements OnInit {
     }
 
     confirmDelete(mfaMethod: MfaMethodResponseDto): void {
-        this.#confirmationService.confirm({
-            message: `Are you sure you want to remove "${mfaMethod.type}"?`,
-            accept: () => {
-                this.deleteMfaMethod(mfaMethod);
-            },
-        });
+        this.methodToDelete = mfaMethod;
+        this.error = '';
+        this.deleteDialogVisible = true;
     }
 
-    deleteMfaMethod(device: MfaMethodResponseDto): void {
-        this.loading = true;
-        setTimeout(() => {
-            this.mfaMethods = this.mfaMethods.filter((d) => d.id !== device.id);
-            this.loading = false;
-            this.#messageService.add({
-                severity: 'success',
-                summary: 'Success',
-                detail: `${device.type} has been removed`,
+    requestVerificationCode(methodId: string): void {
+        this.isLoading = true;
+        this.error = '';
+
+        this.#verificationService
+            .requestOtp(methodId)
+            .pipe(finalize(() => (this.isLoading = false)))
+            .subscribe({
+                next: () => {
+                    this.#messageService.add({
+                        severity: 'info',
+                        summary: 'Code Sent',
+                        detail: 'Verification code has been sent to your device',
+                    });
+                },
+                error: (error: any) => {
+                    this.error = 'Failed to send verification code. Please try again.';
+                    console.error('Error sending verification code:', error);
+                },
             });
-        }, 500);
+    }
+
+    confirmDeleteWithCode(data: {methodId: string, code: string, verificationMethodId: string}): void {
+        this.isLoading = true;
+        this.error = '';
+
+        this.#verificationService
+            .deleteMfaMethod(data.methodId, { code: data.code, mfaMethodId: data.verificationMethodId })
+            .pipe(finalize(() => (this.isLoading = false)))
+            .subscribe({
+                next: () => {
+                    this.#messageService.add({
+                        severity: 'success',
+                        summary: 'Success',
+                        detail: 'MFA method has been deleted successfully',
+                    });
+                    this.deleteDialogVisible = false;
+                    this.loadMfaDevices();
+                },
+                error: (error: any) => {
+                    this.error = 'Failed to delete MFA method. Please check the code and try again.';
+                    console.error('Error deleting MFA method:', error);
+                },
+            });
     }
 }
