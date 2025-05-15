@@ -5,3 +5,4 @@ beautifulsoup4==4.12.2
 python-dotenv==1.0.0
 werkzeug==2.3.7
 uvicorn>=0.30.0
+fastapi[standard]=
