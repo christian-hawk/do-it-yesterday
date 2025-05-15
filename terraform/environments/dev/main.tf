@@ -56,7 +56,7 @@ module "ecr" {
   source = "../../modules/ecr"
 
   scan_on_push = true
-  repositories = ["qc/api", "qc/frontend"]
+  repositories = ["qc/api", "qc/frontend", "qc/docs"]
 
   additional_tags = var.additional_tags
 }
@@ -392,6 +392,30 @@ module "ecs" {
         }
       ]
       log_stream_name      = "api"
+      health_check_path    = "/"
+      enable_load_balancer = true
+      desired_count        = 1
+    },
+    {
+      name   = "docs"
+      image  = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/docs:latest"
+      cpu    = 512
+      memory = 1024
+      port   = 8000
+      environment = [
+        { name = "API_NAME", value = "Q&C Docs" },
+        { name = "API_HOST", value = "0.0.0.0" },
+        { name = "API_PORT", value = 8000 },
+        { name = "DOCS_LOGIN", value = local.secrets["DOCS_LOGIN"] },
+        { name = "DOCS_PASSWORD", value = local.secrets["DOCS_PASSWORD"] },
+      ]
+      port_mapping = [
+        {
+          containerPort = 8000
+          hostPort      = 8000
+        }
+      ]
+      log_stream_name      = "docs"
       health_check_path    = "/"
       enable_load_balancer = true
       desired_count        = 1

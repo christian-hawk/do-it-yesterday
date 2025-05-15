@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="search-container">
+    <div class="content-wrapper-inner">
+        <div class="markdown-body">
+            <h1>Search Results</h1>
+            
+            {% if query %}
+            <p>Showing results for: <strong>{{ query }}</strong></p>
+            
+            {% if results %}
+            <ul class="search-results">
+                {% for result in results %}
+                <li class="search-result">
+                    <h3><a href="{{ result.path }}">{{ result.title }}</a></h3>
+                    <p>{{ result.snippet | safe }}</p>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p>No results found for your query.</p>
+            {% endif %}
+            
+            {% else %}
+            <p>Enter a search term to find content in the documentation.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

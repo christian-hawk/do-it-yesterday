@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ 'dark' if dark_mode == 'true' else 'light' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if title %}{{ title }} - {% endif %}Q&C Documentation</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- GitHub-like CSS -->
+    <style>
+        :root {
+            --bg-color: #fff;
+            --text-color: #24292e;
+            --link-color: #0366d6;
+            --border-color: #e1e4e8;
+            --header-bg: #f6f8fa;
+            --code-bg: #f6f8fa;
+            --code-text: #24292e;
+            --blockquote-color: #6a737d;
+            --mark-bg: #fffbdd;
+            --active-item-bg: #f1f8ff;
+            --hover-item-bg: #f6f8fa;
+            --button-hover: #f3f4f6;
+            --shadow-color: rgba(0, 0, 0, 0.1);
+        }
+        
+        [data-theme="dark"] {
+            --bg-color: #0d1117;
+            --text-color: #c9d1d9;
+            --link-color: #58a6ff;
+            --border-color: #30363d;
+            --header-bg: #161b22;
+            --code-bg: #1e2631;
+            --code-text: #e6edf3;
+            --blockquote-color: #8b949e;
+            --mark-bg: #341a00;
+            --active-item-bg: #1f2937;
+            --hover-item-bg: #1a2233;
+            --button-hover: #1f2937;
+            --shadow-color: rgba(0, 0, 0, 0.3);
+        }
+        
+        /* Enable smooth transitions between light/dark mode */
+        * {
+            transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            max-width: 100%;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .content-wrapper {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 260px;
+            padding: 20px;
+            border-right: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            overflow-y: auto;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+        
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            width: 100%;
+        }
+        
+        @media (max-width: 768px) {
+            .content-wrapper {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+                position: static;
+            }
+            
+            .mobile-nav-toggle {
+                display: block;
+            }
+            
+            .sidebar-content {
+                display: none;
+            }
+            
+            .sidebar-content.show {
+                display: block;
+            }
+        }
+        
+        .mobile-nav-toggle {
+            display: none;
+            width: 100%;
+            padding: 10px;
+            background: none;
+            border: none;
+            color: var(--text-color);
+            text-align: left;
+            font-weight: bold;
+        }
+        
+        /* Navigation */
+        .nav-section {
+            margin-bottom: 20px;
+        }
+        
+        .nav-section h4 {
+            font-size: 16px;
+            margin-top: 5px;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+        
+        .nav-list {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .nav-list li {
+            margin-bottom: 6px;
+        }
+        
+        .nav-list a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-size: 14px;
+            display: block;
+            padding: 3px 0;
+        }
+        
+        .nav-list a:hover {
+            text-decoration: none;
+            background-color: var(--hover-item-bg);
+            border-radius: 6px;
+        }
+        
+        .nav-list a.active {
+            font-weight: 600;
+            background-color: var(--active-item-bg);
+            border-radius: 6px;
+            border-left: 3px solid var(--link-color);
+            padding-left: 10px;
+        }
+        
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            background-color: var(--header-bg);
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 2px 10px var(--shadow-color);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            width: 100%;
+        }
+        
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .header h1 {
+            font-size: 22px;
+            margin: 0;
+            font-weight: 600;
+        }
+        
+        .header a {
+            color: var(--text-color);
+            text-decoration: none;
+        }
+        
+        .header-logo {
+            height: 30px;
+            margin-right: 10px;
+        }
+        
+        .search-form {
+            display: flex;
+            margin-left: auto;
+            margin-right: 16px;
+        }
+        
+        .search-form input {
+            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            width: 250px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 5px var(--shadow-color);
+        }
+        
+        .search-form input:focus {
+            outline: none;
+            box-shadow: 0 0 0 2px var(--link-color);
+            width: 300px;
+        }
+        
+        .search-form input::placeholder {
+            color: var(--blockquote-color);
+        }
+        
+        /* Breadcrumbs */
+        .breadcrumbs {
+            display: flex;
+            list-style: none;
+            padding: 0;
+            margin: 0 0 16px 0;
+            flex-wrap: wrap;
+        }
+        
+        .breadcrumbs li {
+            display: flex;
+            align-items: center;
+            font-size: 14px;
+        }
+        
+        .breadcrumbs li:not(:last-child)::after {
+            content: '/';
+            margin: 0 8px;
+            color: var(--blockquote-color);
+        }
+        
+        .breadcrumbs a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+        
+        .breadcrumbs a:hover {
+            text-decoration: underline;
+        }
+        
+        /* Markdown content */
+        .markdown-body {
+            font-size: 16px;
+            line-height: 1.6;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .markdown-body h1,
+        .markdown-body h2,
+        .markdown-body h3,
+        .markdown-body h4,
+        .markdown-body h5,
+        .markdown-body h6 {
+            margin-top: 24px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            line-height: 1.25;
+            color: var(--text-color);
+        }
+        
+        .markdown-body h1 {
+            font-size: 32px;
+            padding-bottom: 0.3em;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .markdown-body h2 {
+            font-size: 24px;
+            padding-bottom: 0.3em;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .markdown-body h3 {
+            font-size: 20px;
+        }
+        
+        .markdown-body h4 {
+            font-size: 16px;
+        }
+        
+        .markdown-body p,
+        .markdown-body blockquote,
+        .markdown-body ul,
+        .markdown-body ol,
+        .markdown-body dl,
+        .markdown-body table,
+        .markdown-body pre {
+            margin-top: 0;
+            margin-bottom: 16px;
+        }
+        
+        .markdown-body a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+        
+        .markdown-body a:hover {
+            text-decoration: underline;
+        }
+        
+        .markdown-body img {
+            max-width: 100%;
+            box-sizing: border-box;
+            border-style: none;
+        }
+        
+        .markdown-body pre {
+            padding: 16px;
+            overflow: auto;
+            font-size: 85%;
+            line-height: 1.45;
+            border-radius: 6px;
+            background-color: var(--code-bg);
+            border: 1px solid var(--border-color);
+        }
+        
+        .markdown-body code {
+            padding: 0.2em 0.4em;
+            margin: 0;
+            font-size: 85%;
+            background-color: var(--code-bg);
+            color: var(--code-text, var(--text-color));
+            border-radius: 6px;
+        }
+        
+        .markdown-body pre > code {
+            padding: 0;
+            margin: 0;
+            font-size: 100%;
+            background-color: transparent;
+            border: 0;
+            color: var(--code-text, var(--text-color));
+        }
+        
+        .markdown-body blockquote {
+            padding: 0 1em;
+            color: var(--blockquote-color);
+            border-left: 0.25em solid var(--border-color);
+        }
+        
+        .markdown-body table {
+            display: block;
+            width: 100%;
+            overflow: auto;
+            border-collapse: collapse;
+        }
+        
+        .markdown-body table th,
+        .markdown-body table td {
+            padding: 6px 13px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .markdown-body table tr {
+            background-color: var(--bg-color);
+            border-top: 1px solid var(--border-color);
+        }
+        
+        .markdown-body table tr:nth-child(2n) {
+            background-color: var(--code-bg);
+        }
+        
+        .markdown-body hr {
+            border: 0;
+            height: 1px;
+            background-color: var(--border-color);
+            margin: 24px 0;
+        }
+        
+        .markdown-body ul,
+        .markdown-body ol {
+            padding-left: 2em;
+        }
+        
+        .markdown-body mark {
+            background-color: var(--mark-bg);
+            color: var(--text-color);
+        }
+        
+        .document-container,
+        .directory-container,
+        .search-container,
+        .error-container {
+            padding: 2rem 0;
+            width: 100%;
+            min-height: 70vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        .btn-primary {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: var(--link-color);
+            color: white !important;
+            text-decoration: none !important;
+            border-radius: 4px;
+            font-weight: 500;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 2px 5px var(--shadow-color);
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--active-item-bg);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px var(--shadow-color);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        
+        .content-wrapper-inner {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+        
+        .directory-list {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .directory-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+            margin-top: 20px;
+        }
+        
+        .directory-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            margin-bottom: 5px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+            box-shadow: 0 2px 5px var(--shadow-color);
+        }
+        
+        .directory-item:hover {
+            background-color: var(--hover-item-bg);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px var(--shadow-color);
+            text-decoration: none;
+            border-color: var(--link-color);
+        }
+        
+        .directory-item svg {
+            color: var(--link-color);
+            flex-shrink: 0;
+        }
+        
+        /* User controls */
+        .user-controls {
+            display: flex;
+            align-items: center;
+        }
+        
+        .theme-toggle-form {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            align-items: center;
+        }
+        
+        .theme-toggle {
+            background: none;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            cursor: pointer;
+            padding: 10px;
+            margin-left: 15px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.3s, transform 0.2s, box-shadow 0.3s;
+            box-shadow: 0 2px 5px var(--shadow-color);
+        }
+        
+        .theme-toggle:hover {
+            background-color: var(--button-hover);
+            transform: scale(1.1);
+            box-shadow: 0 4px 10px var(--shadow-color);
+        }
+        
+        .theme-toggle:active {
+            transform: scale(0.9);
+        }
+        
+        [data-theme="dark"] .theme-toggle {
+            background-color: #2d333b;
+        }
+        
+        [data-theme="dark"] .theme-toggle:hover {
+            background-color: #374151;
+        }
+        
+        .username {
+            font-size: 14px;
+            margin-left: 10px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 10px;
+            border-radius: 20px;
+            background-color: var(--hover-item-bg);
+        }
+        
+        /* Search results */
+        .search-results {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .search-result {
+            margin-bottom: 24px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        .search-result h3 {
+            margin-top: 0;
+            margin-bottom: 8px;
+        }
+        
+        .search-result p {
+            margin: 0;
+            color: var(--blockquote-color);
+        }
+        
+        .search-result mark {
+            background-color: var(--mark-bg);
+            padding: 2px 0;
+        }
+    </style>
+    
+    <!-- Highlight.js for code syntax highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+</head>
+<body>
+    <div class="content-wrapper">
+        <aside class="sidebar">
+            <button class="mobile-nav-toggle">
+                <span>☰</span> Navigation
+            </button>
+            <div class="sidebar-content">
+                <div class="nav-section">
+                    <h4>Core Documentation</h4>
+                    <ul class="nav-list">
+                        <li><a href="/">Home</a></li>
+                        {% for item in navigation.core %}
+                        <li><a href="/view/{{ item.path }}" {% if current_path == item.path %}class="active"{% endif %}>{{ item.title }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                
+                {% if navigation.modules %}
+                <div class="nav-section">
+                    <h4>Modules</h4>
+                    <ul class="nav-list">
+                        {% for item in navigation.modules %}
+                        <li><a href="/view/{{ item.path }}" {% if current_path == item.path %}class="active"{% endif %}>{{ item.title }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                
+                {% if navigation.data_models %}
+                <div class="nav-section">
+                    <h4>Data Models</h4>
+                    <ul class="nav-list">
+                        {% for item in navigation.data_models %}
+                        {% if item.path.endswith('.pdf') %}
+                        <li><a href="/{{ item.path }}" target="_blank">{{ item.title }}</a></li>
+                        {% else %}
+                        <li><a href="/view/{{ item.path }}" {% if current_path == item.path %}class="active"{% endif %}>{{ item.title }}</a></li>
+                        {% endif %}
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </aside>
+        
+        <div class="main-content">
+            <header class="header">
+                <div class="header-left">
+                    <button class="mobile-nav-toggle" aria-label="Toggle navigation">☰</button>
+                    <a href="/">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="header-logo"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"></path></svg>
+                    </a>
+                    <h1><a href="/">Quality & Compliance Docs</a></h1>
+                </div>
+                <form action="/search" method="get" class="search-form">
+                    <input type="text" name="q" placeholder="Search documentation..." value="{{ query if query is defined else '' }}">
+                </form>
+                <div class="user-controls">
+                {% if username %}
+                    <span class="username">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        {{ username }}
+                    </span>
+                {% endif %}
+                <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-sun theme-light-icon" style="display: {% if dark_mode == 'true' %}inline-block{% else %}none{% endif %};"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-moon theme-dark-icon" style="display: {% if dark_mode == 'true' %}none{% else %}inline-block{% endif %};"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                </button>
+            </header>
+            
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+    
+    <!-- Bootstrap Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Mobile navigation toggle
+        document.querySelector('.mobile-nav-toggle').addEventListener('click', function() {
+            document.querySelector('.sidebar-content').classList.toggle('show');
+        });
+        
+        // Syntax highlighting
+        document.addEventListener('DOMContentLoaded', (event) => {
+            // Apply syntax highlighting to code blocks
+            document.querySelectorAll('pre code').forEach((block) => {
+                hljs.highlightBlock(block);
+            });
+            
+            // Theme toggle implementation
+            const themeToggleButton = document.getElementById('theme-toggle');
+            const lightIcon = document.querySelector('.theme-light-icon');
+            const darkIcon = document.querySelector('.theme-dark-icon');
+            
+            themeToggleButton.addEventListener('click', function() {
+                const isDarkMode = document.documentElement.getAttribute('data-theme') === 'dark';
+                
+                // Show visual feedback
+                themeToggleButton.style.transform = 'scale(0.8)';
+                
+                // Toggle theme
+                if (isDarkMode) {
+                    document.documentElement.setAttribute('data-theme', 'light');
+                    localStorage.setItem('theme', 'light');
+                    lightIcon.style.display = 'none';
+                    darkIcon.style.display = 'inline-block';
+                } else {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                    localStorage.setItem('theme', 'dark');
+                    lightIcon.style.display = 'inline-block';
+                    darkIcon.style.display = 'none';
+                }
+                
+                // Restore button scale after animation
+                setTimeout(() => {
+                    themeToggleButton.style.transform = '';
+                }, 300);
+            });
+            
+            // Initialize theme based on localStorage (for page refreshes)
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+                if (savedTheme === 'dark') {
+                    lightIcon.style.display = 'inline-block';
+                    darkIcon.style.display = 'none';
+                } else {
+                    lightIcon.style.display = 'none';
+                    darkIcon.style.display = 'inline-block';
+                }
+            }
+            
+            // Keyboard shortcut for toggling dark mode (Alt+Shift+D)
+            document.addEventListener('keydown', function(e) {
+                if (e.altKey && e.shiftKey && e.key === 'D') {
+                    themeToggleButton.click();
+                }
+            });
+            
+            // Fix image links and add alt text
+            document.querySelectorAll('.markdown-body img').forEach(img => {
+                if (!img.getAttribute('alt')) {
+                    img.setAttribute('alt', 'Documentation image');
+                }
+                
+                img.addEventListener('error', function() {
+                    console.error('Image failed to load:', this.getAttribute('src'));
+                });
+            });
+        });
+    </script>
+</body>
+</html>

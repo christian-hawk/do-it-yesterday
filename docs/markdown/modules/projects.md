@@ -6,7 +6,7 @@ This document consolidates the Projects module documentation, workflow stages, a
 
 The Projects module manages pharmaceutical release projects that organize and track all activities related to product disposition and compliance verification within the platform.
 
-![Q&C Process Swimlane Diagram](../general/process/swimlane.png)
+![Q&C Process Swimlane Diagram](../img/swimlane.png)
 
 ## Key Components
 
