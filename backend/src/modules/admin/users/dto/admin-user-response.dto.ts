@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { UserBasicInfo, UserRole, UserStatus } from '@qc/modules/users';
+import { UserBasicInfo } from '@qc/modules/users';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 
 export class AdminUserResponseDto implements UserBasicInfo {
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef' })

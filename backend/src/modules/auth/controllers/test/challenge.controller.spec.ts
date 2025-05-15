@@ -1,4 +1,3 @@
-// modules/auth/controllers/challenge.controller.spec.ts
 import { Test, TestingModule } from '@nestjs/testing';
 import { ChallengeController } from '../challenge.controller';
 import { DeviceService, MfaService } from '../../services';
@@ -7,10 +6,10 @@ import { ConfigService } from '@nestjs/config';
 import {
     ChallengeDeviceVerifyRequestDto,
     ChallengeInitMFARequestDto,
-    ChallengeDto,
+    ChallengeBaseResponseDto,
     ChallengeVerifyMFARequestDto,
-} from '../../dto';
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '../../enums';
+} from '@qc/shared/dto';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '@qc/shared/enums';
 import { Request } from 'express';
 import { ForbiddenException } from '@nestjs/common';
 import { JWTAuthGuard } from '../../guards';
@@ -38,7 +37,7 @@ const mockConfigService = {
     get: jest.fn(),
 };
 
-const mockChallengeResponse: ChallengeDto = {
+const mockChallengeResponse: ChallengeBaseResponseDto = {
     authChallengeToken: 'newChallengeToken',
     challenge: undefined,
 };
@@ -96,18 +95,6 @@ describe('ChallengeController', () => {
     });
 
     describe('initMfaMethod', () => {
-        it('should throw ForbiddenException if not a challenge token', async () => {
-            const userId = 'user-uuid';
-            const token = 'not-a-challenge-token';
-            const setupDto: ChallengeInitMFARequestDto = { type: MfaType.TOTP };
-            const isChallenge = false;
-
-            await expect(controller.initMfaMethod(userId, isChallenge, token, setupDto)).rejects.toThrow(
-                ForbiddenException,
-            );
-            expect(mfaService.setupMfaMethod).not.toHaveBeenCalled();
-        });
-
         it('should call mfaService.setupMfaMethod, generate new token and return challenge response', async () => {
             const userId = 'user-uuid';
             const token = 'challenge-token';

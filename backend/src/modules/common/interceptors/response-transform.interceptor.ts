@@ -2,7 +2,7 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nes
 import { ClsService } from 'nestjs-cls';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { ResponsePaginatedDto, ResponsePaginatedMetaDto, ResponseSingleResourceDto } from '../dto';
+import { ResponsePaginatedDto, ResponsePaginatedMetaDto, ResponseSingleResourceDto } from '@qc/shared/dto';
 import { PaginatedResult } from '../interfaces';
 
 @Injectable()

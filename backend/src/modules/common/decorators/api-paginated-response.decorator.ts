@@ -1,6 +1,6 @@
 import { applyDecorators, HttpStatus, Type } from '@nestjs/common';
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
-import { ResponsePaginatedDto, ResponsePaginatedMetaDto } from '../dto';
+import { ResponsePaginatedDto, ResponsePaginatedMetaDto } from '@qc/shared/dto';
 
 export interface ApiPaginatedResponseOptions {
     status?: number;

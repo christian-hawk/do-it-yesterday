@@ -3,14 +3,14 @@ import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from '@qc/modules/users';
 import { AuthController, MfaMethodsController, DevicesController, ChallengeController } from './controllers';
-import { DeviceEntity, MfaEntity, PasswordHistoryEntity } from './entities';
-import { DeviceRepository, MfaRepository, PasswordHistoryRepository } from './repositories';
-import { AuthService, DeviceService, MfaService, PasswordPolicyService } from './services';
+import { DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity } from './entities';
+import { DeviceRepository, MfaRepository, PasswordHistoryRepository, UserAgentRepository } from './repositories';
+import { AuthService, DeviceService, MfaService, PasswordPolicyService, ChallengeService } from './services';
 import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([DeviceEntity, MfaEntity, PasswordHistoryEntity]),
+        TypeOrmModule.forFeature([DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity]),
         UsersModule,
         PassportModule.register({ defaultStrategy: 'jwt' }),
     ],
@@ -20,12 +20,14 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         MfaService,
         DeviceService,
         PasswordPolicyService,
+        ChallengeService,
         LocalStrategy,
         JwtStrategy,
         JwtRefreshStrategy,
         DeviceRepository,
         MfaRepository,
         PasswordHistoryRepository,
+        UserAgentRepository,
     ],
     exports: [AuthService],
 })

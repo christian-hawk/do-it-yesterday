@@ -1,0 +1,42 @@
+import { AuthEffects } from '@/app/+state/auth/auth.effects';
+import { reducers } from '@/app/+state/reducers';
+import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { provideAnimations } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
+import { APP_CONFIG } from '@environments/environment';
+import { provideEffects } from '@ngrx/effects';
+import { provideStore } from '@ngrx/store';
+import { provideStoreDevtools } from '@ngrx/store-devtools';
+import Aura from '@primeng/themes/aura';
+import { MessageService } from 'primeng/api';
+import { providePrimeNG } from 'primeng/config';
+
+import { routes } from './app.routes';
+import { ChallengeInterceptor } from './core/interceptors/challenge.interceptor';
+import { TokenInterceptor } from './core/interceptors/token.interceptor';
+
+export const appConfig: ApplicationConfig = {
+    providers: [
+        provideZoneChangeDetection({ eventCoalescing: true }),
+        provideRouter(routes),
+        provideHttpClient(withInterceptorsFromDi()),
+        { provide: HTTP_INTERCEPTORS, useClass: TokenInterceptor, multi: true },
+        { provide: HTTP_INTERCEPTORS, useClass: ChallengeInterceptor, multi: true },
+        provideAnimations(),
+        providePrimeNG({
+            theme: {
+                preset: Aura,
+            },
+        }),
+        provideStore(reducers),
+        provideEffects([AuthEffects]),
+        provideStoreDevtools({
+            maxAge: 25,
+            logOnly: APP_CONFIG.production,
+            connectInZone: true,
+        }),
+        //{ provide: ErrorHandler, useClass: GlobalErrorHandler },
+        MessageService,
+    ],
+};

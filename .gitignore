@@ -5,3 +5,6 @@
 .idea
 ***.env
 ***pycache***
+/node_modules
+npm-debug.log
+/dist

@@ -1,13 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DeviceEntity } from '@qc/modules/auth/entities';
+import { DeviceEntity, UserAgentEntity } from '@qc/modules/auth/entities';
 import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Request } from 'express';
 import { UAParser } from 'ua-parser-js';
 import { v4 as uuid } from 'uuid';
-import { DeviceStatus } from '../enums';
+import { DeviceStatus } from '@qc/shared/enums';
 import {
     AuthChallengeTokenPayload,
     ChallengeOutput,
@@ -19,11 +19,13 @@ import {
     DeviceVerifyPayload,
 } from '../interfaces';
 import { DeviceRepository } from '../repositories/device.repository';
+import { UserAgentRepository } from '../repositories/user-agent.repository';
 
 @Injectable()
 export class DeviceService {
     constructor(
         private readonly deviceRepository: DeviceRepository,
+        private readonly userAgentRepository: UserAgentRepository,
         private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
         private readonly jwtService: JWTService,
@@ -36,28 +38,31 @@ export class DeviceService {
         const userAgent = req.headers['user-agent'] || 'Unknown';
         const ipAddress = req.ip || '0.0.0.0';
         const fingerprint = (req.headers['x-device-fingerprint'] as string) || 'unknown';
-        const normalizedUserAgent = this.normalizeUserAgent(userAgent);
+        const parsedUserAgent = this.parseUserAgent(userAgent);
 
         if (fingerprint && fingerprint !== 'unknown') {
             return {
                 identifierType: 'fingerprint',
                 value: fingerprint,
-                normalizedUserAgent,
+                parsedUserAgent,
+                fullUserAgent: userAgent,
             };
         }
 
         if (userAgent && userAgent !== 'Unknown') {
             return {
                 identifierType: 'userAgent',
-                value: normalizedUserAgent,
-                normalizedUserAgent,
+                value: parsedUserAgent,
+                parsedUserAgent,
+                fullUserAgent: userAgent,
             };
         }
 
         return {
             identifierType: 'ipAddress',
             value: ipAddress,
-            normalizedUserAgent,
+            parsedUserAgent,
+            fullUserAgent: userAgent,
         };
     }
 
@@ -79,24 +84,41 @@ export class DeviceService {
             status: DeviceStatus;
             ipAddress?: string;
             fingerprint?: string;
-            name?: string;
         }[] = [];
 
         const primaryCondition = { ...baseCondition };
         if (deviceSignature.identifierType === 'fingerprint') {
             primaryCondition['fingerprint'] = deviceSignature.value;
         } else if (deviceSignature.identifierType === 'userAgent') {
-            primaryCondition['name'] = this.parseUserAgent(deviceSignature.value);
+            // We'll find devices by fingerprint or IP, and then filter by userAgent
         } else {
             primaryCondition['ipAddress'] = deviceSignature.value;
         }
-        conditions.push(primaryCondition);
 
-        if (deviceSignature.normalizedUserAgent?.includes('Postman')) {
-            conditions.push({
-                ...baseCondition,
-                ipAddress: deviceSignature.value,
+        if (Object.keys(primaryCondition).length > 2) {
+            conditions.push(primaryCondition);
+        }
+
+        if (conditions.length === 0) {
+            const devices = await this.deviceRepository.findAllExtended({
+                where: baseCondition,
+                include: ['verificationCode'],
             });
+
+            if (deviceSignature.identifierType === 'userAgent' && deviceSignature.fullUserAgent) {
+                const userAgent = await this.userAgentRepository.findOneExtended({
+                    where: { fullUserAgent: deviceSignature.fullUserAgent },
+                });
+
+                if (userAgent) {
+                    const matchingDevice = devices.find((device) => device.userAgentId === userAgent.id);
+                    if (matchingDevice) {
+                        return matchingDevice;
+                    }
+                }
+            }
+
+            return null;
         }
 
         for (const condition of conditions) {
@@ -114,6 +136,55 @@ export class DeviceService {
     }
 
     /**
+     * Finds or creates UserAgentEntity
+     */
+    private async findOrCreateUserAgent(userAgent: string): Promise<UserAgentEntity> {
+        if (!userAgent || userAgent === 'Unknown') {
+            userAgent = 'Unknown';
+        }
+
+        const existingUserAgent = await this.userAgentRepository.findOneExtended({
+            where: { fullUserAgent: userAgent },
+        });
+
+        if (existingUserAgent) {
+            return existingUserAgent;
+        }
+
+        const parsedUserAgent = this.parseUserAgent(userAgent);
+
+        try {
+            const parser = new UAParser(userAgent);
+            const result = parser.getResult();
+
+            const now = new Date();
+            return await this.userAgentRepository.save({
+                id: uuid(),
+                fullUserAgent: userAgent,
+                parsedUserAgent,
+                browser: result.browser.name || 'Unknown Browser',
+                os: result.os.name || 'Unknown OS',
+                deviceType: result.device.type || undefined,
+                createdAt: now,
+                updatedAt: now,
+            });
+        } catch (error) {
+            console.error('Error parsing user agent:', error);
+            const now = new Date();
+            return await this.userAgentRepository.save({
+                id: uuid(),
+                fullUserAgent: userAgent,
+                parsedUserAgent,
+                browser: 'Unknown',
+                os: 'Unknown',
+                deviceType: undefined,
+                createdAt: now,
+                updatedAt: now,
+            });
+        }
+    }
+
+    /**
      * Creates a new device in pending status
      */
     async createDevice({
@@ -123,24 +194,19 @@ export class DeviceService {
         fingerprint,
         deviceSignature,
     }: DeviceCreatePayload): Promise<DeviceCreateOutput> {
-        let deviceName: string;
-        if (userAgent && userAgent.includes('PostmanRuntime')) {
-            deviceName = 'Postman API Client';
-        } else {
-            deviceName = this.parseUserAgent(userAgent || 'Unknown');
-        }
-
         const verificationCode = this.helpersService.generateNumericOtp(8);
         const fingerprintValue =
             deviceSignature.identifierType === 'fingerprint'
                 ? deviceSignature.value
                 : fingerprint || `generated-${crypto.randomBytes(8).toString('hex')}`;
 
+        const userAgentEntity = await this.findOrCreateUserAgent(userAgent);
+
         const existingPendingDevice = await this.deviceRepository.findOneExtended({
             where: {
                 userId,
                 status: DeviceStatus.PENDING,
-                name: deviceName,
+                userAgentId: userAgentEntity.id,
                 ipAddress,
             },
         });
@@ -161,7 +227,7 @@ export class DeviceService {
         const newDevice = await this.deviceRepository.save({
             id: uuid(),
             userId,
-            name: deviceName,
+            userAgentId: userAgentEntity.id,
             fingerprint: fingerprintValue,
             ipAddress,
             status: DeviceStatus.PENDING,
@@ -203,8 +269,6 @@ export class DeviceService {
             deviceStatus: DeviceStatus.PENDING,
         });
 
-        console.log('this.createDeviceSignature(req)', this.createDeviceSignature(req));
-
         if (!device || !device.verificationCode || !(await bcrypt.compare(code, device.verificationCode))) {
             throw new BadRequestException('Invalid or expired verification token');
         }
@@ -242,6 +306,7 @@ export class DeviceService {
             orderBy: { field: 'lastLoginAt', direction: 'DESC' },
             limit,
             offset,
+            relations: ['userAgent'],
         });
 
         return {
@@ -269,18 +334,6 @@ export class DeviceService {
 
         await this.deviceRepository.delete(deviceId);
         return true;
-    }
-
-    private normalizeUserAgent(userAgent: string): string {
-        if (!userAgent || userAgent === 'Unknown') {
-            return 'Unknown';
-        }
-
-        if (userAgent.includes('PostmanRuntime')) {
-            return 'Postman API Client';
-        }
-
-        return userAgent;
     }
 
     private parseUserAgent(userAgent: string): string {

@@ -8,7 +8,7 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from 'typeorm';
-import { MfaType, MfaStatus } from '../enums';
+import { MfaType, MfaStatus } from '@qc/shared/enums';
 import { UserEntity } from '@qc/modules/users';
 
 @Entity('mfa_methods')

@@ -4,9 +4,13 @@ import { AppModule } from './app.module';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ResponseTransformInterceptor } from '@qc/modules/common/interceptors/response-transform.interceptor';
+import express from 'express';
 
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
+
+    const expressApp = app.getHttpAdapter().getInstance() as express.Application;
+    expressApp.set('trust proxy', true);
 
     app.enableCors({
         origin: 'http://localhost:4200',
@@ -24,6 +28,7 @@ async function bootstrap() {
             },
         }),
     );
+    app.setGlobalPrefix('api/v1');
 
     const clsService = app.get(ClsService);
     app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));

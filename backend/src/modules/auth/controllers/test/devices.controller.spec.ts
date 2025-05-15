@@ -3,8 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CaslAbilityGuard } from '@qc/modules/casl';
 import { CaslAbilityFactory } from '@qc/modules/casl/casl-ability.factory';
-import { DeviceResponseDto } from '../../dto';
-import { DeviceStatus } from '../../enums';
+import { DeviceResponseDto } from '@qc/shared/dto';
+import { DeviceStatus } from '@qc/shared/enums';
 import { JWTAuthGuard } from '../../guards';
 import { DeviceService } from '../../services';
 import { DevicesController } from '../devices.controller';
@@ -17,7 +17,9 @@ const mockDeviceService = {
 
 const mockDevice: DeviceResponseDto = {
     id: 'device-uuid-1',
-    name: 'Chrome on Windows 10',
+    userAgentName: 'Chrome on Windows 10',
+    browser: 'Chrome',
+    os: 'Windows 10',
     ipAddress: '192.168.1.100',
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     status: DeviceStatus.TRUSTED,

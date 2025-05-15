@@ -1,4 +1,4 @@
-import { MfaType, MfaStatus } from '../enums';
+import { MfaType, MfaStatus } from '@qc/shared/enums';
 
 export interface MfaMethod {
     id: string;

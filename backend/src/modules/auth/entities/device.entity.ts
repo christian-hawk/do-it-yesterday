@@ -8,8 +8,9 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from 'typeorm';
-import { DeviceStatus } from '../enums';
+import { DeviceStatus } from '@qc/shared/enums';
 import { UserEntity } from '@qc/modules/users';
+import { UserAgentEntity } from './user-agent.entity';
 
 @Entity('auth_devices')
 export class DeviceEntity {
@@ -28,9 +29,16 @@ export class DeviceEntity {
     @JoinColumn({ name: 'user_id' })
     user: UserEntity;
 
-    @ApiProperty({ description: 'Device name (browser/OS/device type)' })
-    @Column({ type: 'varchar', length: 255 })
-    name: string;
+    @ApiProperty({
+        example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef',
+        description: 'User Agent ID associated with this device',
+    })
+    @Column({ type: 'uuid' })
+    userAgentId: string;
+
+    @ManyToOne(() => UserAgentEntity, userAgent => userAgent.devices)
+    @JoinColumn({ name: 'user_agent_id' })
+    userAgent: UserAgentEntity;
 
     @ApiProperty({ description: 'Device fingerprint hash' })
     @Column({ type: 'varchar', length: 255 })

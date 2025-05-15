@@ -1,6 +1,6 @@
-import { IsEmail, IsOptional, IsEnum, IsNotEmpty, IsString, MinLength, MaxLength } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, IsString, MinLength, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { UserRole, UserStatus } from '@qc/modules/users';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 import { Transform } from 'class-transformer';
 
 export class AdminCreateUserDto {

@@ -1,0 +1,31 @@
+{
+    "name": "qc-monorepo",
+    "version": "0.0.0",
+    "scripts": {
+        "clean": "npm run clean --workspaces --if-present",
+        "build": "npm run build --workspaces --if-present",
+        "test": "npm run test --workspaces --if-present",
+        "lint": "npm run lint --workspaces --if-present",
+        "format": "prettier --write \"**/*.{ts,tsx,js,json,md,html,css,scss}\"",
+        "start:frontend": "npm run start:dev --workspace=@qc/frontend",
+        "start:backend": "npm run start:dev --workspace=@qc/backend",
+        "build:frontend": "npm run build --workspace=@qc/frontend",
+        "build:frontend:prod": "npm run build:prod --workspace=@qc/frontend",
+        "build:backend": "npm run build --workspace=@qc/backend",
+        "build:shared": "npm run build --workspace=@qc/shared",
+        "watch:shared": "npm run watch --workspace=@qc/shared"
+    },
+    "private": true,
+    "workspaces": [
+        "backend",
+        "frontend",
+        "libs/*"
+    ],
+    "dependencies": {
+        "reflect-metadata": "^0.2.2"
+    },
+    "devDependencies": {
+        "prettier": "^3.5.3",
+        "typescript": "~5.7.2"
+    }
+}

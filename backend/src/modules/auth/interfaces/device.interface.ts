@@ -1,10 +1,10 @@
 import { Request } from 'express';
-import { DeviceStatus } from '../enums';
+import { DeviceStatus } from '@qc/shared/enums';
 
 export interface Device {
     id: string;
     userId: string;
-    name: string;
+    userAgentId: string;
     fingerprint: string;
     ipAddress: string;
     status: DeviceStatus;
@@ -28,14 +28,15 @@ export interface DeviceVerifyPayload {
     req: Request;
 }
 
-export interface DeviceSignature {
-    identifierType: 'fingerprint' | 'userAgent' | 'ipAddress';
-    value: string;
-    normalizedUserAgent?: string;
-}
-
 export interface DeviceDetectionResult {
     deviceId: string;
     isNewDevice: boolean;
-    verificationCode?: string | null;
+    verificationCode: string | null;
+}
+
+export interface DeviceSignature {
+    identifierType: 'fingerprint' | 'userAgent' | 'ipAddress';
+    value: string;
+    parsedUserAgent?: string;
+    fullUserAgent?: string;
 }

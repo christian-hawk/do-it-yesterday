@@ -9,6 +9,7 @@ export interface ExtendedFindOptions<T extends ObjectLiteral> {
         field: keyof T;
         direction: 'ASC' | 'DESC';
     };
+    relations?: string[];
 }
 
 export abstract class BaseRepository<T extends ObjectLiteral> extends Repository<T> {
@@ -39,6 +40,10 @@ export abstract class BaseRepository<T extends ObjectLiteral> extends Repository
             }
         }
 
+        if (options.relations?.length) {
+            this.addRelationsToQuery(query, alias, options.relations);
+        }
+
         if (options.limit) {
             query.limit(options.limit);
         }
@@ -52,6 +57,43 @@ export abstract class BaseRepository<T extends ObjectLiteral> extends Repository
         }
 
         return query;
+    }
+
+    private addRelationsToQuery(query: SelectQueryBuilder<T>, alias: string, relations: string[]): void {
+        const sortedRelations = [...relations].sort();
+
+        const processedRelations = new Set<string>();
+
+        for (const relation of sortedRelations) {
+            if (processedRelations.has(relation)) {
+                continue;
+            }
+
+            const parts = relation.split('.');
+            if (parts.length === 1) {
+                const relationAlias = `${alias}_${relation}`;
+                query.leftJoinAndSelect(`${alias}.${relation}`, relationAlias);
+                processedRelations.add(relation);
+            } else {
+                let currentAlias = alias;
+                let currentPath = '';
+
+                for (let i = 0; i < parts.length; i++) {
+                    const part = parts[i];
+                    const prevPath = currentPath;
+                    currentPath = prevPath ? `${prevPath}.${part}` : part;
+                    if (!processedRelations.has(currentPath)) {
+                        const newAlias = `${alias}_${currentPath.replace(/\./g, '_')}`;
+                        const joinPath = prevPath
+                            ? `${alias}_${prevPath.replace(/\./g, '_')}.${part}`
+                            : `${currentAlias}.${part}`;
+                        query.leftJoinAndSelect(joinPath, newAlias);
+                        processedRelations.add(currentPath);
+                        currentAlias = newAlias;
+                    }
+                }
+            }
+        }
     }
 
     async findAllExtended(options?: ExtendedFindOptions<T>): Promise<T[]> {

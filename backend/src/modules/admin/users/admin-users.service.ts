@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { UserService } from '@qc/modules/users';
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
-import { PaginationQueryDto } from '@qc/modules/common/dto/pagination-query.dto';
+import { PaginationQueryDto } from '@qc/shared/dto';
 import { User, UserBasicInfo } from '@qc/modules/users';
 
 import { CaslAbilityFactory } from '@qc/modules/casl/casl-ability.factory';

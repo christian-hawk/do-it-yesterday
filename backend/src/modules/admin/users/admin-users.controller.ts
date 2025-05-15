@@ -2,11 +2,11 @@ import { Controller, Get, Param, Query, UseGuards, HttpCode, HttpStatus, ParseUU
 import { GetCurrentUser, JWTAuthGuard } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
-import { UserResponseDto, UserSubjects, UserBasicInfo } from '@qc/modules/users';
+import { UserSubjects, UserBasicInfo } from '@qc/modules/users';
 import { AdminUsersService } from './admin-users.service';
-import { PaginationQueryDto, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
+import { PaginationQueryDto, UserResponseDto } from '@qc/shared/dto';
 import { plainToInstance } from 'class-transformer';
-import { PaginatedResult } from '@qc/modules/common';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Admin - Users')
 @Controller('admin/users')

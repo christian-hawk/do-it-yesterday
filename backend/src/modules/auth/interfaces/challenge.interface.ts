@@ -1,4 +1,4 @@
-import { ChallengeDelivery, ChallengeReason, ChallengeType } from '@qc/modules/auth/enums';
+import { ChallengeDelivery, ChallengeReason, ChallengeType } from '@qc/shared/enums';
 
 export interface Challenge {
     type: ChallengeType;
