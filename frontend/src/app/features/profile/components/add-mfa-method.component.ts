@@ -40,13 +40,11 @@ import { MfaVerificationService } from '../services/mfa-verification.service';
         >
             <p-steps [model]="steps" [activeIndex]="currentStep" [readonly]="true" styleClass="mb-6"></p-steps>
 
-            <!-- Step 1: Choose Method -->
             <app-mfa-method-selector
                 *ngIf="currentStep === 0"
                 (methodSelected)="selectMethod($event)"
             ></app-mfa-method-selector>
-
-            <!-- Step 2: Set Up Method (TOTP) -->
+            
             <app-totp-setup
                 *ngIf="currentStep === 1 && selectedMethod === 'TOTP'"
                 [setupData]="setupResponse"
@@ -55,8 +53,7 @@ import { MfaVerificationService } from '../services/mfa-verification.service';
                 (continueToVerification)="goToStep(2)"
                 (tryAnotherMethod)="resetAndGoToMethodSelection()"
             ></app-totp-setup>
-
-            <!-- Step 2: Set Up Method (SMS) -->
+            
             <app-sms-setup
                 *ngIf="currentStep === 1 && selectedMethod === 'SMS'"
                 [phoneForm]="phoneForm"
@@ -66,8 +63,7 @@ import { MfaVerificationService } from '../services/mfa-verification.service';
                 (onSendCode)="onSmsSetup()"
                 (tryAnotherMethod)="resetAndGoToMethodSelection()"
             ></app-sms-setup>
-
-            <!-- Step 3: Verify -->
+            
             <app-otp-verification
                 *ngIf="currentStep === 2"
                 [otpForm]="otpForm"
@@ -91,7 +87,7 @@ export class AddMfaMethodComponent {
     @Output() visibleChange = new EventEmitter<boolean>();
     @Output() methodSelected = new EventEmitter<string>();
     @Output() smsSetup = new EventEmitter<string>();
-    @Output() verifyCode = new EventEmitter<{setupId: string, code: string}>();
+    @Output() verifyCode = new EventEmitter<{ setupId: string; code: string }>();
     @Output() reset = new EventEmitter<void>();
 
     steps: MenuItem[] = [{ label: 'Choose Method' }, { label: 'Setup' }, { label: 'Verify' }];
@@ -130,6 +126,11 @@ export class AddMfaMethodComponent {
 
         const phoneNumber = this.phoneForm.get('phone')?.value;
         this.smsSetup.emit(phoneNumber);
+        if (!this.isLoading && !this.error) {
+            setTimeout(() => {
+                this.goToStep(2);
+            }, 1000);
+        }
     }
 
     verifyOtp(): void {
@@ -142,7 +143,7 @@ export class AddMfaMethodComponent {
         const code = this.otpForm.get('code')?.value;
         this.verifyCode.emit({
             setupId: this.setupResponse.id,
-            code
+            code,
         });
     }
 
@@ -154,4 +155,4 @@ export class AddMfaMethodComponent {
         this.reset.emit();
         this.goToStep(0);
     }
-} 
+}

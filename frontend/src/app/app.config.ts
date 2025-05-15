@@ -1,5 +1,6 @@
 import { AuthEffects } from '@/app/+state/auth/auth.effects';
 import { reducers } from '@/app/+state/reducers';
+import { preset } from '@/app/app.preset';
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideAnimations } from '@angular/platform-browser/animations';
@@ -8,7 +9,6 @@ import { APP_CONFIG } from '@environments/environment';
 import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
-import Aura from '@primeng/themes/aura';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 
@@ -26,7 +26,10 @@ export const appConfig: ApplicationConfig = {
         provideAnimations(),
         providePrimeNG({
             theme: {
-                preset: Aura,
+                preset: preset,
+                options: {
+                    darkModeSelector: false,
+                },
             },
         }),
         provideStore(reducers),

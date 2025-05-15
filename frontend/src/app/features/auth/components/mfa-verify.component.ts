@@ -1,3 +1,4 @@
+import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { Component, inject, OnInit, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -33,123 +34,144 @@ import { MfaType } from '@qc/shared/enums';
         RouterLink,
         DialogModule,
         ListboxModule,
+        AuthWrapperComponent,
     ],
     template: `
-        <div class="flex justify-center items-center min-h-screen bg-gray-50">
-            <div class="w-full max-w-md p-6">
-                <div class="text-center mb-8">
-                    <h1 class="text-3xl font-bold text-gray-800">Two-Factor Authentication</h1>
-                    <p class="text-gray-600 mt-2">Please enter the verification code</p>
-                </div>
-
-                <form *ngIf="!showMfaMethodSelector" [formGroup]="otpForm" (ngSubmit)="onSubmit()" class="bg-white shadow-md rounded-lg p-8">
-                    <div class="mb-6">
-                        <label for="otp" class="block text-sm font-medium text-gray-700 mb-4">Verification Code</label>
-                        <div class="flex justify-center">
-                            <p-inputOtp formControlName="code" [length]="6" [integerOnly]="true"></p-inputOtp>
+        <app-auth-wrapper viewName="otp">
+            <div class="flex justify-center items-center h-full">
+                <div class="w-full max-w-lg p-6">
+                    <form *ngIf="!showMfaMethodSelector" [formGroup]="otpForm" (ngSubmit)="onSubmit()">
+                        <div class="text-center mb-18">
+                            <h1 class="text-2xl font-bold">Two-Factor Authentication</h1>
+                            <p class="opacity-50 mt-2">{{ otpMethodDescription }}</p>
                         </div>
-                        <small
-                            *ngIf="submitted && otpForm.controls.code.errors?.['required']"
-                            class="text-red-500 block mt-2 text-center"
-                        >
-                            Verification code is required
-                        </small>
-                        <small
-                            *ngIf="submitted && otpForm.controls.code.errors?.['pattern']"
-                            class="text-red-500 block mt-2 text-center"
-                        >
-                            Please enter a valid code
-                        </small>
-                    </div>
+                        <div class="mb-18">
+                            <div class="flex justify-center">
+                                <p-inputOtp
+                                    formControlName="code"
+                                    [length]="6"
+                                    [integerOnly]="true"
+                                    size="large"
+                                    (onChange)="onOtpChange($event)"
+                                />
+                            </div>
+                            <small
+                                *ngIf="submitted && otpForm.controls.code.errors?.['required']"
+                                class="text-rose-500 block mt-2 text-center"
+                            >
+                                Verification code is required
+                            </small>
+                            <small
+                                *ngIf="submitted && otpForm.controls.code.errors?.['pattern']"
+                                class="text-rose-500 block mt-2 text-center"
+                            >
+                                Please enter a valid code
+                            </small>
+                        </div>
 
-                    <p class="text-gray-600 text-sm mb-6 text-center">
-                        {{ otpMethodDescription }}
-                    </p>
+                        <div class="my-12">
+                            <div *ngIf="error$ | async as errorMessage" class="mb-4">
+                                <p-message
+                                    severity="error"
+                                    size="large"
+                                    icon="pi pi-exclamation-circle"
+                                    [text]="errorMessage || ''"
+                                    styleClass="w-full place-items-center"
+                                />
+                            </div>
+                            <p-button
+                                type="submit"
+                                label="Verify"
+                                icon="pi pi-check"
+                                [loading]="(isLoading$ | async) || false"
+                                size="large"
+                                styleClass="w-full"
+                            />
+                        </div>
 
-                    <p-message
-                        *ngIf="error$ | async"
-                        severity="error"
-                        [text]="(error$ | async) || ''"
-                        styleClass="w-full mb-4"
-                    ></p-message>
+                        <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-15 text-center">
+                            <a href="javascript:void(0)" (click)="showMethodSelector()" class="hover:underline text-sm">
+                                Use other method
+                            </a>
+                        </div>
 
-                    <button
-                        pButton
-                        type="submit"
-                        label="Verify"
-                        class="w-full"
-                        [loading]="(isLoading$ | async) || false"
-                    ></button>
+                        <div class="mt-3 text-center">
+                            <a routerLink="/auth/login" class="hover:underline text-sm opacity-25">Back to login</a>
+                        </div>
+                    </form>
 
-                    <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-6 text-center">
-                        <a href="javascript:void(0)" (click)="showMethodSelector()" class="text-blue-600 hover:text-blue-800 text-sm">
-                            Use other method
-                        </a>
-                    </div>
+                    <div *ngIf="showMfaMethodSelector">
+                        <div class="mb-18 text-center">
+                            <h1 class="text-2xl font-bold">Choose Authentication Method</h1>
+                            <p class="opacity-50 mt-2">Select an authentication method from the list below</p>
+                        </div>
 
-                    <div class="mt-6 text-center">
-                        <a routerLink="/auth/login" class="text-blue-600 hover:text-blue-800 text-sm">Back to login</a>
-                    </div>
-                </form>
-
-                <div *ngIf="showMfaMethodSelector" class="bg-white shadow-md rounded-lg p-8">
-                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Choose Authentication Method</h2>
-                    <p class="text-gray-600 text-sm mb-6">Select an authentication method from the list below</p>
-
-                    <div class="mb-6">
-                        <p-listbox 
-                            [options]="availableMfaMethods" 
-                            [(ngModel)]="selectedMfaMethod" 
-                            optionLabel="name" 
-                            styleClass="w-full"
-                            [disabled]="changingMethod"
-                        >
-                            <ng-template let-method pTemplate="item">
-                                <div class="flex align-items-center gap-2">
-                                    <i 
-                                        [class]="method.type === 'TOTP' ? 'pi pi-mobile' : 'pi pi-comment'"
-                                        class="mr-2"
-                                    ></i>
-                                    <div>
-                                        <div>{{ method.name }}</div>
-                                        <div class="text-sm text-gray-600">
-                                            {{ method.type === 'TOTP' ? 'Authenticator App' : (method.type === 'SMS' ? 'SMS to ' + method.identifier : method.type) }}
+                        <div class="mb-6">
+                            <p-listbox
+                                [options]="availableMfaMethods"
+                                [(ngModel)]="selectedMfaMethod"
+                                optionLabel="name"
+                                styleClass="w-full"
+                                [disabled]="changingMethod"
+                            >
+                                <ng-template let-method pTemplate="item">
+                                    <div class="flex align-items-center gap-2">
+                                        <i
+                                            [class]="method.type === 'TOTP' ? 'pi pi-mobile' : 'pi pi-comment'"
+                                            class="mr-2"
+                                        ></i>
+                                        <div>
+                                            <div>{{ method.name }}</div>
+                                            <div class="text-sm text-gray-600">
+                                                {{
+                                                    method.type === 'TOTP'
+                                                        ? 'Authenticator App'
+                                                        : method.type === 'SMS'
+                                                          ? 'SMS to ' + method.identifier
+                                                          : method.type
+                                                }}
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            </ng-template>
-                        </p-listbox>
-                    </div>
+                                </ng-template>
+                            </p-listbox>
+                        </div>
 
-                    <p-message
-                        *ngIf="error$ | async"
-                        severity="error"
-                        [text]="(error$ | async) || ''"
-                        styleClass="w-full mb-4"
-                    ></p-message>
+                        <p-message
+                            *ngIf="error$ | async"
+                            severity="error"
+                            size="large"
+                            icon="pi pi-exclamation-circle"
+                            [text]="(error$ | async) || ''"
+                            styleClass="w-full mb-4 w-full place-items-center"
+                        />
 
-                    <div class="flex gap-2">
-                        <button
-                            pButton
-                            type="button"
-                            label="Continue"
-                            class="flex-1"
-                            [loading]="changingMethod"
-                            [disabled]="!selectedMfaMethod"
-                            (click)="changeMfaMethod()"
-                        ></button>
-                        <button
-                            pButton
-                            type="button"
-                            label="Cancel"
-                            class="p-button-outlined"
-                            [disabled]="changingMethod"
-                            (click)="cancelMethodChange()"
-                        ></button>
+                        <div>
+                            <p-button
+                                type="button"
+                                label="Continue"
+                                class="flex-1"
+                                [loading]="changingMethod"
+                                [disabled]="!selectedMfaMethod"
+                                (click)="changeMfaMethod()"
+                                styleClass="w-full mb-2"
+                                size="large"
+                            />
+                            <p-button
+                                type="button"
+                                label="Cancel"
+                                class="p-button-outlined"
+                                [disabled]="changingMethod"
+                                (click)="cancelMethodChange()"
+                                styleClass="w-full"
+                                severity="secondary"
+                                size="large"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </app-auth-wrapper>
     `,
 })
 export class MfaVerifyComponent implements OnInit {
@@ -209,10 +231,11 @@ export class MfaVerifyComponent implements OnInit {
 
     loadMfaMethods(): void {
         this.loadingMethods = true;
-        this.#mfaService.getMfaMethods()
+        this.#mfaService
+            .getMfaMethods()
             .pipe(
-                finalize(() => this.loadingMethods = false),
-                takeUntilDestroyed(this.#destroyRef)
+                finalize(() => (this.loadingMethods = false)),
+                takeUntilDestroyed(this.#destroyRef),
             )
             .subscribe({
                 next: (methods) => {
@@ -221,7 +244,7 @@ export class MfaVerifyComponent implements OnInit {
                 },
                 error: (error) => {
                     console.error('Error fetching MFA methods:', error);
-                }
+                },
             });
     }
 
@@ -236,18 +259,18 @@ export class MfaVerifyComponent implements OnInit {
 
     changeMfaMethod(): void {
         if (!this.selectedMfaMethod) return;
-        
+
         this.changingMethod = true;
         this.#store.dispatch(
             AuthActions.changeMfaMethod({
                 mfaMethodId: this.selectedMfaMethod.id,
-            })
+            }),
         );
 
-        // Listen for the success action to reset the UI
-        this.#store.select(AuthSelectors.selectIsLoading)
+        this.#store
+            .select(AuthSelectors.selectIsLoading)
             .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe(isLoading => {
+            .subscribe((isLoading) => {
                 if (!isLoading && this.changingMethod) {
                     this.changingMethod = false;
                     this.showMfaMethodSelector = false;
@@ -272,5 +295,12 @@ export class MfaVerifyComponent implements OnInit {
                 code,
             }),
         );
+    }
+
+    onOtpChange(event: any): void {
+        const value = event.value;
+        if (value && value.length === 6 && /^\d{6}$/.test(value)) {
+            this.onSubmit();
+        }
     }
 }

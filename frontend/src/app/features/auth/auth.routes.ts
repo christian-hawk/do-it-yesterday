@@ -12,38 +12,38 @@ export const AUTH_ROUTES: Routes = [
     {
         path: '',
         redirectTo: 'login',
-        pathMatch: 'full'
+        pathMatch: 'full',
     },
     {
         path: 'login',
-        component: LoginComponent
+        component: LoginComponent,
     },
     {
         path: 'register',
-        component: RegisterComponent
+        component: RegisterComponent,
     },
     {
         path: 'verify-email/:token',
-        component: VerifyEmailComponent
+        component: VerifyEmailComponent,
     },
     {
         path: 'forgot-password',
-        component: ForgotPasswordComponent
+        component: ForgotPasswordComponent,
     },
     {
         path: 'reset-password/:token',
-        component: ResetPasswordComponent
+        component: ResetPasswordComponent,
     },
     {
         path: 'mfa-setup',
-        component: MfaSetupComponent
+        component: MfaSetupComponent,
     },
     {
         path: 'mfa-verify',
-        component: MfaVerifyComponent
+        component: MfaVerifyComponent,
     },
     {
         path: 'device-verify',
-        component: DeviceVerifyComponent
-    }
+        component: DeviceVerifyComponent,
+    },
 ];

@@ -1,3 +1,4 @@
+import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -9,57 +10,60 @@ import { UserService } from '@/app/core/services';
 @Component({
     selector: 'app-verify-email',
     standalone: true,
-    imports: [CommonModule, ButtonModule, CardModule, ProgressSpinnerModule, RouterModule],
+    imports: [CommonModule, ButtonModule, CardModule, ProgressSpinnerModule, RouterModule, AuthWrapperComponent],
     template: `
-        <div class="flex justify-center items-center min-h-screen bg-gray-50">
-            <div class="w-full max-w-md p-6">
-                <div *ngIf="verifying" class="bg-white shadow-md rounded-lg p-8 text-center">
-                    <p-progressSpinner styleClass="w-16 h-16 mb-4"></p-progressSpinner>
-                    <h2 class="text-2xl font-bold text-gray-800 mb-4">Verifying Your Email</h2>
-                    <p class="text-gray-600">Please wait while we verify your email address...</p>
-                </div>
-
-                <div *ngIf="verificationSuccess" class="bg-white shadow-md rounded-lg p-8 text-center">
-                    <div class="text-green-500 text-5xl mb-4">
-                        <i class="pi pi-check-circle"></i>
+        <app-auth-wrapper viewName="register">
+            <div class="flex text-center justify-center items-center h-full">
+                <div class="w-full max-w-lg p-6">
+                    <div class="mb-18">
+                        <ng-container *ngIf="verifying">
+                            <p-progressSpinner styleClass="w-16 h-16 mb-4"></p-progressSpinner>
+                            <h1 class="text-2xl font-bold">Verifying Your Email</h1>
+                            <p class="opacity-50 mt-2">Please wait while we verify your email address...</p>
+                        </ng-container>
+                        <ng-container *ngIf="verificationSuccess">
+                            <div class="text-lime-500 mb-6">
+                                <i class="pi pi-check-circle" style="font-size: 2.5rem"></i>
+                            </div>
+                            <h1 class="text-2xl font-bold">Email Verified!</h1>
+                            <p class="opacity-50 mt-2">
+                                Your email has been successfully verified. You can now log in to your account.
+                            </p>
+                            <p-button
+                                type="button"
+                                label="Go to Login"
+                                icon="pi pi-sign-in"
+                                routerLink="/auth/login"
+                                styleClass="w-full mt-12"
+                                size="large"
+                            />
+                        </ng-container>
+                        <ng-container *ngIf="verificationError">
+                            <div class="text-rose-500 mb-6">
+                                <i class="pi pi-times-circle" style="font-size: 2.5rem"></i>
+                            </div>
+                            <h1 class="text-2xl font-bold">Verification Failed</h1>
+                            <p class="opacity-50 mt-2">
+                                {{ errorMessage }}
+                            </p>
+                            <p-button
+                                type="button"
+                                label="Go to Login"
+                                icon="pi pi-sign-in"
+                                routerLink="/auth/login"
+                                styleClass="w-full mt-12"
+                                size="large"
+                            />
+                        </ng-container>
                     </div>
-                    <h2 class="text-2xl font-bold text-gray-800 mb-4">Email Verified!</h2>
-                    <p class="text-gray-600 mb-6">
-                        Your email has been successfully verified. You can now log in to your account.
-                    </p>
-                    <button
-                        pButton
-                        type="button"
-                        label="Go to Login"
-                        icon="pi pi-sign-in"
-                        routerLink="/auth/login"
-                    ></button>
-                </div>
-
-                <div *ngIf="verificationError" class="bg-white shadow-md rounded-lg p-8 text-center">
-                    <div class="text-red-500 text-5xl mb-4">
-                        <i class="pi pi-times-circle"></i>
-                    </div>
-                    <h2 class="text-2xl font-bold text-gray-800 mb-4">Verification Failed</h2>
-                    <p class="text-gray-600 mb-6">
-                        {{ errorMessage }}
-                    </p>
-                    <button
-                        pButton
-                        type="button"
-                        label="Back to Login"
-                        icon="pi pi-sign-in"
-                        routerLink="/auth/login"
-                    ></button>
                 </div>
             </div>
-        </div>
+        </app-auth-wrapper>
     `,
 })
 export class VerifyEmailComponent implements OnInit {
     readonly #userService = inject(UserService);
     readonly #route = inject(ActivatedRoute);
-    readonly #router = inject(Router);
 
     verifying = true;
     verificationSuccess = false;

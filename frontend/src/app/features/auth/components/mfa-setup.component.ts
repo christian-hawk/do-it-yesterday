@@ -1,3 +1,4 @@
+import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,11 +14,11 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 import { filter, take } from 'rxjs/operators';
 
 // Shared MFA Components
-import { 
-    MfaMethodSelectorComponent, 
-    TotpSetupComponent, 
-    SmsSetupComponent, 
-    OtpVerificationComponent 
+import {
+    MfaMethodSelectorComponent,
+    TotpSetupComponent,
+    SmsSetupComponent,
+    OtpVerificationComponent,
 } from '@/app/shared/components/mfa';
 import { MfaType } from '@qc/shared/enums';
 import { MfaSetupResponseDto } from '@qc/shared/dto';
@@ -38,26 +39,24 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
         MfaMethodSelectorComponent,
         TotpSetupComponent,
         SmsSetupComponent,
-        OtpVerificationComponent
+        OtpVerificationComponent,
+        AuthWrapperComponent,
     ],
     template: `
-        <div class="flex justify-center items-center min-h-screen bg-gray-50">
-            <div class="w-full max-w-md p-6">
-                <div class="text-center mb-8">
-                    <h1 class="text-3xl font-bold text-gray-800">Set Up Two-Factor Authentication</h1>
-                    <p class="text-gray-600 mt-2">Enhance your account security</p>
-                </div>
+        <app-auth-wrapper viewName="otp">
+            <div class="flex justify-center items-center h-full">
+                <div class="w-full max-w-lg p-6">
+                    <div class="mb-18">
+                        <h1 class="text-2xl font-bold">Set Up Two-Factor Authentication</h1>
+                        <p class="opacity-50 mt-2">Enhance your account security</p>
+                    </div>
 
-                <p-steps [model]="steps" [activeIndex]="currentStep" [readonly]="true" styleClass="mb-6"></p-steps>
+                    <p-steps [model]="steps" [activeIndex]="currentStep" [readonly]="true" styleClass="mb-12"></p-steps>
 
-                <div class="bg-white shadow-md rounded-lg">
-                    <!-- Step 1: Choose Method -->
                     <app-mfa-method-selector
                         *ngIf="currentStep === 0"
                         (methodSelected)="selectMethod($event)"
                     ></app-mfa-method-selector>
-                    
-                    <!-- Step 2: Setup Method -->
                     <app-totp-setup
                         *ngIf="currentStep === 1 && mfaMethod === 'TOTP'"
                         [setupData]="totpSetupData"
@@ -76,8 +75,7 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
                         (onSendCode)="setupSms()"
                         (tryAnotherMethod)="goToStep(0)"
                     ></app-sms-setup>
-                    
-                    <!-- Step 3: Verify -->
+
                     <app-otp-verification
                         *ngIf="currentStep === 2"
                         [otpForm]="otpForm"
@@ -88,7 +86,7 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
                     ></app-otp-verification>
                 </div>
             </div>
-        </div>
+        </app-auth-wrapper>
     `,
 })
 export class MfaSetupComponent implements OnInit {
@@ -96,10 +94,10 @@ export class MfaSetupComponent implements OnInit {
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
 
-    steps: MenuItem[] = [{ label: 'Choose Method' }, { label: 'Setup' }, { label: 'Verify' }];
+    steps: MenuItem[] = [{ label: 'Method' }, { label: 'Setup' }, { label: 'Verify' }];
     currentStep = 0;
     mfaMethod = '';
-    
+
     totpSetupData: MfaSetupResponseDto | null = null;
 
     isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
@@ -145,7 +143,7 @@ export class MfaSetupComponent implements OnInit {
                     id: 'temp-id', // Temporary ID as the store doesn't provide one
                     methodType: MfaType.TOTP,
                     otpAuthUri: data.otpAuthUri,
-                    secretKey: data.secretKey
+                    secretKey: data.secretKey,
                 } as MfaSetupResponseDto;
             }
         });

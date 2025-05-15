@@ -60,7 +60,7 @@ export class UserService {
                 status: UserStatus.PENDING,
             });
 
-            console.log(`Verification code: ${verificationToken}`);
+            console.log(`http://localhost:4200/auth/verify-email/${verificationToken}`);
             return user;
         } catch (error) {
             console.error('Could not register user', error);
@@ -74,6 +74,8 @@ export class UserService {
                 where: { verificationToken: token },
                 include: ['verificationToken'],
             });
+
+            console.log('user', user);
 
             if (!user || user.verificationToken !== token) {
                 throw new BadRequestException('Invalid verification token');

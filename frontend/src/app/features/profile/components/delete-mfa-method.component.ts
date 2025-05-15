@@ -137,6 +137,9 @@ export class DeleteMfaMethodComponent implements OnInit {
         }
 
         this.requestVerificationCode.emit(this.selectedVerificationMethod.id);
+        setTimeout(() => {
+            this.verificationStep = true;
+        }, 1000);
     }
 
     onConfirmDelete(): void {

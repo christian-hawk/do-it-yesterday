@@ -6,13 +6,13 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ConfigKey } from 'src/core/enums';
 import { HelpersService, PaginatedResult } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
 import { ChallengeDelivery, MfaStatus, MfaType } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import { addMinutes, differenceInSeconds, isAfter } from 'date-fns';
 import { authenticator } from 'otplib';
+import { ConfigKey } from 'src/core/enums';
 import { v4 as uuid } from 'uuid';
 import { MfaEntity } from '../entities';
 import { MfaSetupPayload, VerifyMFAMethodPayload } from '../interfaces';
@@ -294,7 +294,7 @@ export class MfaService {
     async getUserMfaMethods(userId: string, page = 1, limit = 10): Promise<PaginatedResult<MfaEntity>> {
         const offset = (page - 1) * limit;
         const [mfaMethods, totalCount] = await this.mfaRepository.findAndCountExtended({
-            where: { userId },
+            where: { userId, status: MfaStatus.ACTIVE },
             orderBy: { field: 'createdAt', direction: 'DESC' },
             limit,
             offset,

@@ -7,26 +7,23 @@ import { AuthActions, AuthSelectors } from '@/app/+state/auth';
 import { AsyncPipe } from '@angular/common';
 import { UserRole } from '@qc/shared';
 import { AuthenticatedLayoutComponent } from './shared/layouts/authenticated-layout.component';
-import { UnauthenticatedLayoutComponent } from './shared/layouts/unauthenticated-layout.component';
-import { map, Observable, of, switchMap, take, filter } from 'rxjs';
+import { take, filter } from 'rxjs';
 import { TokenStorageService } from './core/services';
 
 @Component({
     selector: 'app-root',
     standalone: true,
-    imports: [CommonModule, RouterOutlet, AsyncPipe, AuthenticatedLayoutComponent, UnauthenticatedLayoutComponent],
+    imports: [CommonModule, RouterOutlet, AsyncPipe, AuthenticatedLayoutComponent],
     template: `
         <ng-container *ngIf="appInitialized$ | async; else loading">
             <ng-container *ngIf="user$ | async as user; else unauthenticated">
                 <app-authenticated-layout [userEmail]="user.email" [isAdmin]="user.role === UserRole.ADMIN">
-                    <router-outlet></router-outlet>
+                    <router-outlet />
                 </app-authenticated-layout>
             </ng-container>
 
             <ng-template #unauthenticated>
-                <app-unauthenticated-layout>
-                    <router-outlet></router-outlet>
-                </app-unauthenticated-layout>
+                <router-outlet />
             </ng-template>
         </ng-container>
 
@@ -52,7 +49,6 @@ export class AppComponent implements OnInit {
     ngOnInit(): void {
         this.#store.dispatch(AuthActions.initAuthFromStorage());
 
-        // Listen for user state changes
         this.user$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((user) => {
             const accessToken = this.#tokenStorage.getAccessToken();
             if (!user && accessToken) {
@@ -62,17 +58,18 @@ export class AppComponent implements OnInit {
             }
         });
 
-        // Listen for token changes
-        this.#tokenStorage.tokens$.pipe(
-            takeUntilDestroyed(this.#destroyRef),
-            filter(tokens => !!tokens.accessToken)
-        ).subscribe(tokens => {
-            this.user$.pipe(take(1)).subscribe(user => {
-                if (!user) {
-                    this.#store.dispatch(AuthActions.loadUserProfile());
-                }
+        this.#tokenStorage.tokens$
+            .pipe(
+                takeUntilDestroyed(this.#destroyRef),
+                filter((tokens) => !!tokens.accessToken),
+            )
+            .subscribe((tokens) => {
+                this.user$.pipe(take(1)).subscribe((user) => {
+                    if (!user) {
+                        this.#store.dispatch(AuthActions.loadUserProfile());
+                    }
+                });
             });
-        });
     }
 
     protected readonly UserRole = UserRole;

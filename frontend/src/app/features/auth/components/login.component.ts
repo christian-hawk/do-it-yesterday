@@ -1,3 +1,4 @@
+import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
@@ -24,94 +25,103 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
         CardModule,
         MessageModule,
         RouterModule,
+        AuthWrapperComponent,
+    ],
+    styles: [
+        `
+            :host {
+                display: contents;
+            }
+        `,
     ],
     template: `
-        <div class="flex justify-center items-center min-h-screen bg-gray-50">
-            <div class="w-full max-w-md p-6">
-                <div class="text-center mb-8">
-                    <h1 class="text-3xl font-bold text-gray-800">Welcome</h1>
-                    <p class="text-gray-600 mt-2">Sign in to your account</p>
+        <app-auth-wrapper>
+            <div class="flex justify-center items-center h-full">
+                <div class="w-full max-w-lg p-6">
+                    <div class="mb-18">
+                        <h1 class="text-2xl font-bold">Welcome back</h1>
+                        <p class="opacity-50 mt-2">Please enter your details to sign in</p>
+                    </div>
+
+                    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+                        <div class="my-4">
+                            <input
+                                id="email"
+                                type="email"
+                                pInputText
+                                formControlName="email"
+                                class="w-full"
+                                placeholder="Enter your email"
+                                pSize="large"
+                                [ngClass]="{ 'ng-invalid ng-dirty': submitted && loginForm.controls.email.errors }"
+                            />
+                            <small
+                                *ngIf="submitted && loginForm.controls.email.errors?.['required']"
+                                class="text-rose-500 mt-1 block"
+                            >
+                                Email is required
+                            </small>
+                            <small
+                                *ngIf="submitted && loginForm.controls.email.errors?.['email']"
+                                class="text-rose-500 mt-1 block"
+                            >
+                                Please enter a valid email
+                            </small>
+                        </div>
+                        <div class="my-4">
+                            <p-password
+                                id="password"
+                                formControlName="password"
+                                [feedback]="false"
+                                [toggleMask]="true"
+                                styleClass="w-full"
+                                inputStyleClass="w-full"
+                                placeholder="Enter your password"
+                                size="large"
+                                [ngClass]="{ 'ng-invalid ng-dirty': submitted && loginForm.controls.password.errors }"
+                            />
+                            <small
+                                *ngIf="submitted && loginForm.controls.password.errors?.['required']"
+                                class="text-rose-500 mt-1 block"
+                            >
+                                Password is required
+                            </small>
+                            <div class="text-right mt-1">
+                                <a routerLink="/auth/forgot-password" class="hover:underline text-xs opacity-50">
+                                    Forgot password?
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="my-12">
+                            <div *ngIf="error$ | async as errorMessage" class="mb-4">
+                                <p-message
+                                    severity="error"
+                                    size="large"
+                                    icon="pi pi-exclamation-circle"
+                                    [text]="errorMessage || 'Authentication failed'"
+                                    styleClass="w-full place-items-center"
+                                />
+                            </div>
+                            <p-button
+                                type="submit"
+                                label="Sign In"
+                                icon="pi pi-lock"
+                                [loading]="(isLoading$ | async) || false"
+                                [disabled]="(isLoading$ | async) || false"
+                                size="large"
+                                styleClass="w-full"
+                            />
+                        </div>
+
+                        <div class="text-center text-sm">
+                            <span class="opacity-50">Don’t have an account yet?</span>
+                            <a routerLink="/auth/register" class="font-bold hover:underline ml-1">Sign up</a>
+                        </div>
+                    </form>
                 </div>
-
-                <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" class="bg-white shadow-md rounded-lg p-8">
-                    <div class="mb-6">
-                        <label for="email" class="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                        <input
-                            id="email"
-                            type="email"
-                            pInputText
-                            formControlName="email"
-                            class="w-full"
-                            placeholder="Enter your email"
-                            [ngClass]="{ 'ng-invalid ng-dirty': submitted && loginForm.controls.email.errors }"
-                        />
-                        <small
-                            *ngIf="submitted && loginForm.controls.email.errors?.['required']"
-                            class="text-red-500 mt-1 block"
-                        >
-                            Email is required
-                        </small>
-                        <small
-                            *ngIf="submitted && loginForm.controls.email.errors?.['email']"
-                            class="text-red-500 mt-1 block"
-                        >
-                            Please enter a valid email
-                        </small>
-                    </div>
-
-                    <div class="mb-6">
-                        <label for="password" class="block text-sm font-medium text-gray-700 mb-2">Password</label>
-                        <p-password
-                            id="password"
-                            formControlName="password"
-                            [feedback]="false"
-                            [toggleMask]="true"
-                            styleClass="w-full"
-                            inputStyleClass="w-full"
-                            placeholder="Enter your password"
-                            [ngClass]="{ 'ng-invalid ng-dirty': submitted && loginForm.controls.password.errors }"
-                        ></p-password>
-                        <small
-                            *ngIf="submitted && loginForm.controls.password.errors?.['required']"
-                            class="text-red-500 mt-1 block"
-                        >
-                            Password is required
-                        </small>
-                    </div>
-
-                    <div class="text-right mb-4">
-                        <a routerLink="/auth/forgot-password" class="text-blue-600 hover:text-blue-800 text-sm">
-                            Forgot password?
-                        </a>
-                    </div>
-
-                    <div *ngIf="error$ | async as errorMessage" class="mb-4">
-                        <p-message
-                            severity="error"
-                            [text]="errorMessage || 'Authentication failed'"
-                            styleClass="w-full"
-                        ></p-message>
-                    </div>
-
-                    <button
-                        pButton
-                        type="submit"
-                        label="Sign In"
-                        icon="pi pi-sign-in"
-                        class="w-full"
-                        [loading]="(isLoading$ | async) || false"
-                        [disabled]="(isLoading$ | async) || false"
-                    ></button>
-
-                    <div class="mt-6 text-center">
-                        <span class="text-gray-600 text-sm">Don't have an account?</span>
-                        <a routerLink="/auth/register" class="text-blue-600 hover:text-blue-800 text-sm ml-1">
-                            Sign up
-                        </a>
-                    </div>
-                </form>
             </div>
-        </div>
+        </app-auth-wrapper>
     `,
 })
 export class LoginComponent implements OnInit {
