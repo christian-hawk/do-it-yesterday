@@ -60,8 +60,8 @@ resource "aws_lb_listener_rule" "this" {
   for_each = { for container in var.containers : container.name => container if container.enable_load_balancer == true }
 
   listener_arn = aws_alb_listener.https.arn
-  priority     = 100 + index(keys({ for container in var.containers : container.name => container if container.enable_load_balancer == true }), each.key)
-
+  # priority     = 100 + index(keys({ for container in var.containers : container.name => container if container.enable_load_balancer == true }), each.key)
+  priority = 100 + index([for container in var.containers : container.name if container.enable_load_balancer],each.value.name)
   action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.this[each.key].arn

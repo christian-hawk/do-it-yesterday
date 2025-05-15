@@ -324,7 +324,7 @@ module "rds" {
   identifier                      = "${var.environment}-${var.name}-rds"
   storage_type                    = "gp3"
   engine                          = "postgres"
-  engine_version                  = "16.3"
+  engine_version                  = "16.4"
   instance_class                  = "db.t3.micro"
   db_name                         = "${var.name}"
   db_username                     = local.secrets["POSTGRES_USER"]
@@ -397,30 +397,6 @@ module "ecs" {
       desired_count        = 1
     },
     {
-      name   = "docs"
-      image  = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/docs:latest"
-      cpu    = 512
-      memory = 1024
-      port   = 8000
-      environment = [
-        { name = "API_NAME", value = "Q&C Docs" },
-        { name = "API_HOST", value = "0.0.0.0" },
-        { name = "API_PORT", value = 8000 },
-        { name = "DOCS_LOGIN", value = local.secrets["DOCS_LOGIN"] },
-        { name = "DOCS_PASSWORD", value = local.secrets["DOCS_PASSWORD"] },
-      ]
-      port_mapping = [
-        {
-          containerPort = 8000
-          hostPort      = 8000
-        }
-      ]
-      log_stream_name      = "docs"
-      health_check_path    = "/"
-      enable_load_balancer = true
-      desired_count        = 1
-    },
-    {
       name   = "frontend"
       image  = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/frontend:latest"
       cpu    = 512
@@ -436,6 +412,30 @@ module "ecs" {
         }
       ]
       log_stream_name      = "frontend"
+      health_check_path    = "/"
+      enable_load_balancer = true
+      desired_count        = 1
+    },
+    {
+      name   = "docs"
+      image  = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/docs:latest"
+      cpu    = 256
+      memory = 512
+      port   = 8000
+      environment = [
+        { name = "API_NAME", value = "Q&C Docs" },
+        { name = "API_HOST", value = "0.0.0.0" },
+        { name = "API_PORT", value = 8000 },
+        { name = "DOCS_LOGIN", value = local.secrets["DOCS_LOGIN"] },
+        { name = "DOCS_PASSWORD", value = local.secrets["DOCS_PASSWORD"] },
+      ]
+      port_mapping = [
+        {
+          containerPort = 8000
+          hostPort      = 8000
+        }
+      ]
+      log_stream_name      = "docs"
       health_check_path    = "/"
       enable_load_balancer = true
       desired_count        = 1
