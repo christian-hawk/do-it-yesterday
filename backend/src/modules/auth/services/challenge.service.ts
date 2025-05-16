@@ -12,8 +12,9 @@ import {
     AuthChallengeTokenPayload,
     Challenge,
     ChallengeOutput,
-    ChallengeRequestOTPPayload,
-    ChallengeVerifyOTPPayload,
+    ChallengeRequestOtpPayload,
+    ChallengeResendOtpPayload,
+    ChallengeVerifyOtpPayload,
     ProcessNextChallengePayload,
 } from '../interfaces';
 import { DeviceService } from './device.service';
@@ -95,7 +96,7 @@ export class ChallengeService {
     /**
      * Change MFA Method in Challenge
      */
-    public async changeMfaMethod({ userId, mfaMethodId, token }: ChallengeRequestOTPPayload): Promise<ChallengeOutput> {
+    public async changeMfaMethod({ userId, mfaMethodId, token }: ChallengeRequestOtpPayload): Promise<ChallengeOutput> {
         const incomingPayload = await this.validateToken({ userId, token });
         const mfaMethod = await this.mfaService.findById(mfaMethodId);
         if (!mfaMethod || mfaMethod.status !== MfaStatus.ACTIVE) {
@@ -133,36 +134,52 @@ export class ChallengeService {
     /**
      * Verify OTP Challenge
      */
-    public async verifyOtp({ userId, token, code, req }: ChallengeVerifyOTPPayload): Promise<ChallengeOutput> {
+    public async verifyOtp({ userId, token, code, req }: ChallengeVerifyOtpPayload): Promise<ChallengeOutput> {
         const incomingPayload = await this.validateToken({ userId, token });
-
         if (!incomingPayload.mfaMethodId) {
             throw new BadRequestException('Missing MFA method id.');
         }
-
         const isMfaVerified = await this.mfaService.verifyMfaMethod({
             mfaMethodId: incomingPayload.mfaMethodId,
             code,
         });
-
         if (!isMfaVerified) {
             throw new UnauthorizedException('Invalid MFA code.');
         }
-
         delete incomingPayload.exp;
         delete incomingPayload.iat;
-
         const updatedPayload = {
             ...incomingPayload,
             mfaVerified: true,
         };
-
         const intermediateToken = await this.jwtService.signAsync(
             updatedPayload,
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
-
         return this.processNextChallenge({ userId, token: intermediateToken, req });
+    }
+
+    /**
+     * Resend OTP Challenge
+     */
+    public async resendOtp({ userId, token, req }: ChallengeResendOtpPayload): Promise<ChallengeOutput> {
+        const incomingPayload = await this.validateToken({ userId, token });
+        if (!incomingPayload.mfaMethodId) {
+            throw new BadRequestException('Missing MFA method id.');
+        }
+        await this.mfaService.generateAndSendOtp(incomingPayload.mfaMethodId);
+        delete incomingPayload.exp;
+        delete incomingPayload.iat;
+        const updatedPayload = {
+            ...incomingPayload,
+        };
+        const intermediateToken = await this.jwtService.signAsync(
+            updatedPayload,
+            this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+        );
+        return {
+            authChallengeToken: intermediateToken
+        }
     }
 
     /**

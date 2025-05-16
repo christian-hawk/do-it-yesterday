@@ -298,24 +298,6 @@ export const authReducer = createReducer(
     on(AuthActions.skipPasswordChange, (state) => ({
         ...state,
     })),
-
-    // on(AuthActions.skipPasswordChangeSuccess, (state, { accessToken, refreshToken }) => ({
-    //     ...state,
-    //     isLoading: false,
-    //     tokens: {
-    //         accessToken: accessToken || null,
-    //         refreshToken: refreshToken || null,
-    //     },
-    //     challenge: null,
-    //     isLoggedIn: true,
-    //     error: null,
-    // })),
-    //
-    // on(AuthActions.skipPasswordChangeFailure, (state, { error }) => ({
-    //     ...state,
-    //     isLoading: false,
-    //     error,
-    // })),
 );
 
 export function reducer(state: AuthState | undefined, action: Action) {

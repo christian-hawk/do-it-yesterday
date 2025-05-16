@@ -75,7 +75,7 @@ export class ChallengeController {
 
         if (result.type === MfaType.SMS) {
             challenge.details = {
-                phoneNumber: result.identifier,
+                phoneNumber: result.identifier || '',
             };
         }
         return plainToInstance(
@@ -102,7 +102,7 @@ export class ChallengeController {
         description: 'Challenge successful response.',
     })
     @ApiResponse({ status: 401, description: 'Unauthorized (invalid OTP).' })
-    async verifyOTP(
+    async verifyOtp(
         @AuthInfo('userId') userId: string,
         @AuthInfo('token') token: string,
         @Body() { code }: ChallengeVerifyOtpRequestDto,
@@ -111,6 +111,27 @@ export class ChallengeController {
         return plainToInstance(
             ChallengeBaseResponseDto,
             await this.challengeService.verifyOtp({ userId, token, code, req }),
+            {
+                excludeExtraneousValues: true,
+            },
+        );
+    }
+
+    @Post('resend-otp')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Resend OTP challenge' })
+    @ApiResourceResponse(ChallengeBaseResponseDto, {
+        description: 'Challenge successful response.',
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized (invalid OTP).' })
+    async resendOtp(
+        @AuthInfo('userId') userId: string,
+        @AuthInfo('token') token: string,
+        @Req() req: Request,
+    ): Promise<ChallengeBaseResponseDto> {
+        return plainToInstance(
+            ChallengeBaseResponseDto,
+            await this.challengeService.resendOtp({ userId, token, req }),
             {
                 excludeExtraneousValues: true,
             },

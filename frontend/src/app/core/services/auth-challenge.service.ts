@@ -24,6 +24,10 @@ export class AuthChallengeService extends ApiService {
         return this.post<ChallengeBaseResponseDto>('verify-otp', request);
     }
 
+    resendOtp() {
+        return this.post<ChallengeBaseResponseDto>('resend-otp');
+    }
+
     changeMfa(request: ChallengeChangeMfaRequestDto) {
         return this.post<ChallengeBaseResponseDto>('change-mfa', request);
     }

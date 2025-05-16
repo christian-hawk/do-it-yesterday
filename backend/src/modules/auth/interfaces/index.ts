@@ -2,6 +2,7 @@ export * from './payload/jwt-payload.interface';
 export * from './payload/mfa-setup-payload.interface';
 export * from './payload/mfa-verify-payload.interface';
 export * from './payload/challenge-verify-otp-payload.interface';
+export * from './payload/challenge-resend-otp-payload.interface';
 export * from './payload/challenge-request-otp-payload.interface';
 export * from './payload/refresh-token-payload.interface';
 export * from './payload/login-complete-payload.interface';

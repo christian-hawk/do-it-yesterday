@@ -16,10 +16,12 @@ import { ListboxModule } from 'primeng/listbox';
 import { Store } from '@ngrx/store';
 import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 import { MfaService } from '@/app/core/services/mfa-service';
+import { AuthChallengeService } from '@/app/core/services/auth-challenge.service';
 import { MfaMethodResponseDto } from '@qc/shared/dto';
 import { finalize } from 'rxjs/operators';
 import { MfaType } from '@qc/shared/enums';
 import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verification.component';
+import { interval, Subscription } from 'rxjs';
 
 @Component({
     selector: 'app-mfa-verify',
@@ -59,6 +61,19 @@ import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verifi
                             [phoneNumber]="phoneNumber"
                             (onVerify)="onSubmit()"
                         ></app-otp-verification>
+
+<!--                        <div *ngIf="isSmsMethod && phoneNumber" class="mt-4 text-center">-->
+<!--                            <a -->
+<!--                                href="javascript:void(0)" -->
+<!--                                [class.opacity-50]="canResendOtp === false"-->
+<!--                                [class.cursor-not-allowed]="canResendOtp === false"-->
+<!--                                [class.hover:underline]="canResendOtp"-->
+<!--                                (click)="canResendOtp && resendOtp()" -->
+<!--                                class="text-sm"-->
+<!--                            >-->
+<!--                                {{ canResendOtp ? 'Resend code' : 'Resend code (' + resendCountdown + 's)' }}-->
+<!--                            </a>-->
+<!--                        </div>-->
 
                         <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-15 text-center">
                             <a href="javascript:void(0)" (click)="showMethodSelector()" class="hover:underline text-sm">
@@ -151,6 +166,7 @@ export class MfaVerifyComponent implements OnInit {
     readonly #formBuilder = inject(FormBuilder);
     readonly #destroyRef = inject(DestroyRef);
     readonly #mfaService = inject(MfaService);
+    readonly #authChallengeService = inject(AuthChallengeService);
 
     otpForm: FormGroup;
     submitted = false;
@@ -161,6 +177,13 @@ export class MfaVerifyComponent implements OnInit {
     changingMethod = false;
     loadingMethods = false;
     phoneNumber: string | null = null;
+    isSmsMethod = false;
+
+    // OTP resend functionality
+    canResendOtp = false;
+    resendCountdown = 60;
+    resendingOtp = false;
+    private resendTimerSubscription?: Subscription;
 
     isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
     error$ = this.#store.select(AuthSelectors.selectAuthError);
@@ -191,7 +214,9 @@ export class MfaVerifyComponent implements OnInit {
                 return;
             }
 
-            if (challengeInfo.delivery === 'SMS') {
+            this.isSmsMethod = challengeInfo.delivery === 'SMS';
+
+            if (this.isSmsMethod) {
                 this.otpMethodDescription = 'Enter the verification code sent to your phone.';
                 this.#store
                     .select((state) => state['auth']?.challenge?.details?.phoneNumber)
@@ -199,12 +224,17 @@ export class MfaVerifyComponent implements OnInit {
                     .subscribe((phoneNumber) => {
                         this.phoneNumber = phoneNumber || null;
                     });
+                
+                // Start the resend OTP timer
+                this.startResendTimer();
             } else if (challengeInfo.delivery === 'Email') {
                 this.otpMethodDescription = 'Enter the verification code sent to your email.';
                 this.phoneNumber = null;
+                this.stopResendTimer();
             } else {
                 this.otpMethodDescription = 'Enter the verification code from your authenticator app.';
                 this.phoneNumber = null;
+                this.stopResendTimer();
             }
         });
     }
@@ -257,6 +287,11 @@ export class MfaVerifyComponent implements OnInit {
                     this.showMfaMethodSelector = false;
                     this.selectedMfaMethod = null;
                     this.otpForm.reset();
+                    
+                    // Reset the resend timer if the method was changed to SMS
+                    if (this.isSmsMethod) {
+                        this.startResendTimer();
+                    }
                 }
             });
     }
@@ -276,5 +311,54 @@ export class MfaVerifyComponent implements OnInit {
                 code,
             }),
         );
+    }
+
+    startResendTimer(): void {
+        this.stopResendTimer();
+        this.canResendOtp = false;
+        this.resendCountdown = 60;
+        
+        this.resendTimerSubscription = interval(1000)
+            .pipe(takeUntilDestroyed(this.#destroyRef))
+            .subscribe(() => {
+                this.resendCountdown--;
+                if (this.resendCountdown <= 0) {
+                    this.canResendOtp = true;
+                    this.stopResendTimer();
+                }
+            });
+    }
+
+    stopResendTimer(): void {
+        if (this.resendTimerSubscription) {
+            this.resendTimerSubscription.unsubscribe();
+            this.resendTimerSubscription = undefined;
+        }
+    }
+
+    resendOtp(): void {
+        if (!this.canResendOtp || this.resendingOtp) {
+            return;
+        }
+
+        this.resendingOtp = true;
+        this.#authChallengeService.resendOtp()
+            .pipe(
+                finalize(() => {
+                    this.resendingOtp = false;
+                    this.startResendTimer();
+                }),
+                takeUntilDestroyed(this.#destroyRef)
+            )
+            .subscribe({
+                next: (response) => {
+                    console.log('OTP resent successfully:', response);
+                    this.otpForm.reset();
+                    this.submitted = false;
+                },
+                error: (error) => {
+                    console.error('Error resending OTP:', error);
+                }
+            });
     }
 }
