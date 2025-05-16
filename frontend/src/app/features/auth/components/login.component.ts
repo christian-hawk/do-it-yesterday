@@ -9,6 +9,7 @@ import { PasswordModule } from 'primeng/password';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import { RouterModule } from '@angular/router';
+import { CheckboxModule } from 'primeng/checkbox';
 
 import { Store } from '@ngrx/store';
 import { AuthSelectors, AuthActions } from '@/app/+state/auth';
@@ -27,6 +28,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
         MessageModule,
         RouterModule,
         AuthWrapperComponent,
+        CheckboxModule,
     ],
     styles: [
         `
@@ -87,12 +89,24 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                             >
                                 Password is required
                             </small>
-                            <div class="text-right mt-1">
-                                <a routerLink="/auth/forgot-password" class="hover:underline text-xs opacity-50">
-                                    Forgot password?
-                                </a>
+                            <div class="grid grid-cols-2 mt-3 content-center">
+                                <div class="flex content-center items-center">
+                                    <div class="flex content-center items-center">
+                                        <p-checkbox formControlName="rememberMe" [binary]="true" inputId="rememberMe" class="flex content-center items-center" />
+                                        <label for="rememberMe" class="ml-2 cursor-pointer text-sm">Remember me</label>
+                                    </div>
+                                </div>
+                                <div class="flex content-start items-end justify-end">
+                                    <a routerLink="/auth/forgot-password" class="hover:underline text-xs opacity-50">
+                                        Forgot password?
+                                    </a>
+                                </div>
                             </div>
+                            
+                            
                         </div>
+
+                        
 
                         <div class="my-12">
                             <div *ngIf="error$ | async as errorMessage" class="mb-4">
@@ -140,14 +154,15 @@ export class LoginComponent implements OnInit {
         this.loginForm = this.#formBuilder.group({
             email: ['', [Validators.required, Validators.email]],
             password: ['', Validators.required],
+            rememberMe: [false],
         });
-        
+
         this.error$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe(() => {
             setTimeout(() => {
                 this.#store.dispatch(AuthActions.clearError());
             }, 2000);
         });
-        
+
         this.#store.dispatch(AuthActions.clearChallenge());
     }
 

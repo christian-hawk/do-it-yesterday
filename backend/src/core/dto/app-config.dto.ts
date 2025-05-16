@@ -33,7 +33,11 @@ export class AppConfigDto {
 
     @IsString()
     @Type(() => String)
-    jwtRefreshExpiration: string;
+    jwtRefreshShortExpiration: string;
+
+    @IsString()
+    @Type(() => String)
+    jwtRefreshLongExpiration: string;
 
     @IsString()
     @Type(() => String)

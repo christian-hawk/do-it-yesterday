@@ -87,8 +87,6 @@ export class UserService {
                 include: ['verificationToken'],
             });
 
-            console.log('user', user);
-
             if (!user || user.verificationToken !== token) {
                 throw new BadRequestException('Invalid verification token');
             }

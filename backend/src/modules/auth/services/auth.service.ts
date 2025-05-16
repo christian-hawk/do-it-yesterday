@@ -9,13 +9,14 @@ import { ConfigService } from '@nestjs/config';
 import { JWTService } from '@qc/modules/common';
 
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
-import { UserRole, UserStatus } from '@qc/shared/enums';
+import { UserStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
 import { ConfigKey } from 'src/core/enums';
 import {
     AuthChallengeTokenPayload,
     AuthTokens,
+    GetTokensPayload,
     JwtPayload,
     LoginCompletePayload,
     LoginOutput,
@@ -60,7 +61,7 @@ export class AuthService {
         return null;
     }
 
-    public async login(user: UserBasicInfo, req: Request): Promise<LoginOutput> {
+    public async login(user: UserBasicInfo, req: Request, rememberMe?: boolean): Promise<LoginOutput> {
         if (!user || !user.id || !user.email || !user.role) {
             throw new BadRequestException('Invalid user object provided for login.');
         }
@@ -69,7 +70,10 @@ export class AuthService {
         }
 
         return new Promise<LoginOutput>((resolve, reject) => {
-            this.eventEmitter.emit('auth.login.initiated', new AuthLoginInitiatedEvent(user, req, resolve, reject));
+            this.eventEmitter.emit(
+                'auth.login.initiated',
+                new AuthLoginInitiatedEvent(user, req, !!rememberMe, resolve, reject),
+            );
         });
     }
 
@@ -92,7 +96,12 @@ export class AuthService {
             throw new UnauthorizedException('Incomplete challenges.');
         }
 
-        const tokens = await this.getTokens(userId, user.email, user.role);
+        const tokens = await this.getTokens({
+            userId,
+            email: user.email,
+            role: user.role,
+            rememberMe: incomingPayload.rememberMe,
+        });
         await this.updateRefreshTokenHash(userId, tokens.refreshToken);
         return { ...tokens };
     }
@@ -105,23 +114,23 @@ export class AuthService {
     public async refreshTokens({ refreshToken }: RefreshTokenPayload): Promise<AuthTokens> {
         try {
             const payload: JwtPayload = await this.jwtService.verifyAsync(refreshToken);
-
             const user = await this.usersService.findForTokenRefresh(payload.sub);
-
             if (!user || !user.hashedRefreshToken) {
                 throw new ForbiddenException('Access Denied');
             }
-
             if (user.status !== UserStatus.ACTIVE) {
                 throw new ForbiddenException('User account is not active');
             }
-
             const rtMatches = await bcrypt.compare(refreshToken, user.hashedRefreshToken);
             if (!rtMatches) {
                 throw new ForbiddenException('Access Denied - Invalid token');
             }
-
-            const tokens = await this.getTokens(user.id, user.email, user.role);
+            const tokens = await this.getTokens({
+                userId: user.id,
+                email: user.email,
+                role: user.role,
+                rememberMe: payload.rememberMe,
+            });
             await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
             return tokens;
         } catch (error) {
@@ -130,27 +139,28 @@ export class AuthService {
         }
     }
 
-    public async getTokens(userId: string, email: string, role: UserRole): Promise<AuthTokens> {
+    public async getTokens({ userId, email, role, rememberMe }: GetTokensPayload): Promise<AuthTokens> {
         const jwtPayload: JwtPayload = {
             sub: userId,
             email: email,
             role: role,
+            rememberMe,
         };
-
-        const [at, rt] = await Promise.all([
+        const [accessToken, refreshToken] = await Promise.all([
             this.jwtService.signAsync(
                 jwtPayload,
-                this.configService.get<string>(ConfigKey.JWT_ACCESS_EXPIRATION) || '15m',
+                this.configService.get<string>(ConfigKey.JWT_ACCESS_EXPIRATION) || '5m',
             ),
             this.jwtService.signAsync(
                 jwtPayload,
-                this.configService.get<string>(ConfigKey.JWT_REFRESH_EXPIRATION) || '7d',
+                this.configService.get<string>(
+                    rememberMe ? ConfigKey.JWT_REFRESH_LONG_EXPIRATION : ConfigKey.JWT_REFRESH_SHORT_EXPIRATION,
+                ) || '15m',
             ),
         ]);
-
         return {
-            accessToken: at,
-            refreshToken: rt,
+            accessToken,
+            refreshToken,
         };
     }
 

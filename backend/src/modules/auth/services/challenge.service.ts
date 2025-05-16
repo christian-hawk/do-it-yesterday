@@ -14,6 +14,7 @@ import {
     ChallengeOutput,
     ChallengeRequestOTPPayload,
     ChallengeVerifyOTPPayload,
+    ProcessNextChallengePayload,
 } from '../interfaces';
 import { DeviceService } from './device.service';
 import { MfaService } from './mfa.service';
@@ -50,7 +51,7 @@ export class ChallengeService {
                 updatedPayload,
                 this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
             );
-            const challengeOutput = await this.processNextChallenge(userId, intermediateToken, req);
+            const challengeOutput = await this.processNextChallenge({ userId, token: intermediateToken, req });
             resolve(challengeOutput);
         } catch (error) {
             reject(error);
@@ -59,9 +60,9 @@ export class ChallengeService {
 
     @OnEvent('auth.login.initiated')
     async handleAuthLoginInitiatedEvent(event: AuthLoginInitiatedEvent): Promise<void> {
-        const { user, req, resolve, reject } = event;
+        const { user, req, rememberMe, resolve, reject } = event;
         try {
-            const challengeResult = await this.processNextChallenge(user.id, null, req);
+            const challengeResult = await this.processNextChallenge({ userId: user.id, token: null, rememberMe, req });
             if (!challengeResult.challenge) {
                 const loginOutput = await this.authService.loginComplete({
                     userId: user.id,
@@ -161,7 +162,7 @@ export class ChallengeService {
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
 
-        return this.processNextChallenge(userId, intermediateToken, req);
+        return this.processNextChallenge({ userId, token: intermediateToken, req });
     }
 
     /**
@@ -206,13 +207,18 @@ export class ChallengeService {
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
 
-        return this.processNextChallenge(userId, intermediateToken, req);
+        return this.processNextChallenge({ userId, token: intermediateToken, req });
     }
 
     /**
      * Process next challenge in the authentication flow
      */
-    public async processNextChallenge(userId: string, token: string | null, req: Request): Promise<ChallengeOutput> {
+    public async processNextChallenge({
+        userId,
+        token,
+        rememberMe,
+        req,
+    }: ProcessNextChallengePayload): Promise<ChallengeOutput> {
         let payload: AuthChallengeTokenPayload;
 
         if (token) {
@@ -233,6 +239,7 @@ export class ChallengeService {
                 mfaVerified: false,
                 deviceVerified: false,
                 passwordChangeRequired: false,
+                rememberMe,
             };
         }
 

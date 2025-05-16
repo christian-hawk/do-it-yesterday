@@ -32,8 +32,8 @@ export class AuthController {
         description: 'User successfully logged in.',
     })
     @ApiResponse({ status: 401, description: 'Unauthorized (invalid credentials).' })
-    async login(@Req() req: Request): Promise<LoginResponseDto> {
-        const result = await this.authService.login(req.user as UserBasicInfo, req);
+    async login(@Body() { rememberMe }: LoginRequestDto, @Req() req: Request): Promise<LoginResponseDto> {
+        const result = await this.authService.login(req.user as UserBasicInfo, req, rememberMe);
         return plainToInstance(LoginResponseDto, result, {
             excludeExtraneousValues: true,
         });

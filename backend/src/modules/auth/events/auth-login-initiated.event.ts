@@ -6,6 +6,7 @@ export class AuthLoginInitiatedEvent {
     constructor(
         public readonly user: UserBasicInfo,
         public readonly req: Request,
+        public readonly rememberMe: boolean,
         public readonly resolve: (output: LoginOutput) => void,
         public readonly reject: (error: any) => void,
     ) {}
