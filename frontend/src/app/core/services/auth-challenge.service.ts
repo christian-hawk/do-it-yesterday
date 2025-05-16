@@ -3,10 +3,11 @@ import { ApiService } from './api.service';
 import {
     ChallengeBaseResponseDto,
     ChallengeDeviceVerifyRequestDto,
-    ChallengeInitMFARequestDto,
-    ChallengeInitMFAResponseDto,
-    ChallengeVerifyOTPRequestDto,
-    ChallengeChangeMFARequestDto,
+    ChallengeChangePasswordRequestDto,
+    ChallengeInitMfaRequestDto,
+    ChallengeInitMfaResponseDto,
+    ChallengeVerifyOtpRequestDto,
+    ChallengeChangeMfaRequestDto,
 } from '@qc/shared/dto';
 
 @Injectable({ providedIn: 'root' })
@@ -15,19 +16,23 @@ export class AuthChallengeService extends ApiService {
         return '/auth/challenge';
     }
 
-    initMfaMethod(request: ChallengeInitMFARequestDto) {
-        return this.post<ChallengeInitMFAResponseDto>('init-mfa', request);
+    initMfaMethod(request: ChallengeInitMfaRequestDto) {
+        return this.post<ChallengeInitMfaResponseDto>('init-mfa', request);
     }
 
-    verifyOtp(request: ChallengeVerifyOTPRequestDto) {
+    verifyOtp(request: ChallengeVerifyOtpRequestDto) {
         return this.post<ChallengeBaseResponseDto>('verify-otp', request);
     }
 
-    changeMfa(request: ChallengeChangeMFARequestDto) {
+    changeMfa(request: ChallengeChangeMfaRequestDto) {
         return this.post<ChallengeBaseResponseDto>('change-mfa', request);
     }
 
     verifyDevice(request: ChallengeDeviceVerifyRequestDto) {
         return this.post<ChallengeBaseResponseDto>('verify-device', request);
+    }
+
+    changePassword(request: ChallengeChangePasswordRequestDto) {
+        return this.post<ChallengeBaseResponseDto>('change-password', request);
     }
 }

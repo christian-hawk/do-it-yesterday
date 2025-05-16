@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterRequestDto {
     @IsNotEmpty()
@@ -9,7 +9,10 @@ export class RegisterRequestDto {
 
     @IsNotEmpty()
     @IsString()
-    @MinLength(8, { message: 'Password must be at least 8 characters long' })
+    @MinLength(12, { message: 'Password must be at least 12 characters long' })
     @MaxLength(100, { message: 'Password must be at most 100 characters long' })
+    @Matches(/[A-Z]/, { message: 'Password must contain at least one uppercase letter' })
+    @Matches(/\d/, { message: 'Password must contain at least one digit' })
+    @Matches(/[^A-Za-z0-9]/, { message: 'Password must contain at least one special character' })
     password: string;
 }

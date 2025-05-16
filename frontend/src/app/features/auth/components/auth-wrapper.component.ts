@@ -15,7 +15,9 @@ import { RouterModule } from '@angular/router';
     ],
     template: `
         <div class="grid grid-cols-2 gap-4 min-h-screen p-6">
-            <div><ng-content></ng-content></div>
+            <div>
+                <ng-content></ng-content>
+            </div>
             <div>
                 <div
                     class="w-full h-full bg-lime-500 rounded-xl bg-no-repeat bg-cover bg-center"

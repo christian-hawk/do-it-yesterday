@@ -133,22 +133,14 @@ export const authReducer = createReducer(
                       refreshToken,
                   }
                 : null,
-        challenge: challenge
-            ? {
-                  authChallengeToken,
-                  challengeType: challenge?.type || null,
-                  challengeReason: challenge?.reason || null,
-                  challengeDelivery: challenge?.delivery || null,
-                  details: challenge?.details || null,
-              }
-            : {
-                  authChallengeToken: null,
-                  challengeType: null,
-                  challengeReason: null,
-                  challengeDelivery: null,
-                  details: null,
-              },
-        isLoggedIn: true,
+        challenge: {
+            authChallengeToken,
+            challengeType: challenge?.type || null,
+            challengeReason: challenge?.reason || null,
+            challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
+        },
+        isLoggedIn: !!accessToken,
         error: null,
     })),
 
@@ -166,6 +158,7 @@ export const authReducer = createReducer(
     on(AuthActions.loadUserProfileSuccess, (state, { user }) => ({
         ...state,
         user,
+        isLoggedIn: true,
         error: null,
         initialized: true,
     })),
@@ -276,6 +269,53 @@ export const authReducer = createReducer(
         ...state,
         error: '',
     })),
+
+    on(AuthActions.changePassword, (state) => ({
+        ...state,
+        isLoading: true,
+        error: null,
+    })),
+
+    on(AuthActions.changePasswordSuccess, (state, { authChallengeToken, challenge }) => ({
+        ...state,
+        isLoading: false,
+        challenge: {
+            authChallengeToken,
+            challengeType: challenge?.type || null,
+            challengeReason: challenge?.reason || null,
+            challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
+        },
+        error: null,
+    })),
+
+    on(AuthActions.changePasswordFailure, (state, { error }) => ({
+        ...state,
+        isLoading: false,
+        error,
+    })),
+
+    on(AuthActions.skipPasswordChange, (state) => ({
+        ...state,
+    })),
+
+    // on(AuthActions.skipPasswordChangeSuccess, (state, { accessToken, refreshToken }) => ({
+    //     ...state,
+    //     isLoading: false,
+    //     tokens: {
+    //         accessToken: accessToken || null,
+    //         refreshToken: refreshToken || null,
+    //     },
+    //     challenge: null,
+    //     isLoggedIn: true,
+    //     error: null,
+    // })),
+    //
+    // on(AuthActions.skipPasswordChangeFailure, (state, { error }) => ({
+    //     ...state,
+    //     isLoading: false,
+    //     error,
+    // })),
 );
 
 export function reducer(state: AuthState | undefined, action: Action) {

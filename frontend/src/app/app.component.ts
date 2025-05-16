@@ -47,6 +47,7 @@ export class AppComponent implements OnInit {
     appInitialized$ = this.#store.select(AuthSelectors.selectAuthInitialized);
 
     ngOnInit(): void {
+
         this.#store.dispatch(AuthActions.initAuthFromStorage());
 
         this.user$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((user) => {

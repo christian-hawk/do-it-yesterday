@@ -2,17 +2,18 @@ import { Body, Controller, HttpCode, HttpStatus, Post, Req, UseGuards } from '@n
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { UserBasicInfo } from '@qc/modules/users';
-import { plainToInstance } from 'class-transformer';
-import { Request } from 'express';
-import { AcceptsAuthChallengeToken, AuthInfo, Public } from '../decorators';
 import {
     LoginRequestDto,
     LoginResponseDto,
-    RefreshTokenRequestDto,
-    RefreshTokenResponseDto,
+    PasswordChangeRequestDto,
     PasswordRemindRequestDto,
     PasswordResetRequestDto,
+    RefreshTokenRequestDto,
+    RefreshTokenResponseDto,
 } from '@qc/shared/dto';
+import { plainToInstance } from 'class-transformer';
+import { Request } from 'express';
+import { AcceptsAuthChallengeToken, AuthInfo, Public } from '../decorators';
 import { JWTAuthGuard, LocalAuthGuard } from '../guards';
 import { AuthService } from '../services';
 
@@ -107,13 +108,14 @@ export class AuthController {
     @Post('password/change')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Change password (requires current password)' })
+    @ApiBody({ type: PasswordChangeRequestDto })
     @ApiResponse({ status: 204, description: 'Password successfully changed.' })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized (invalid current password).' })
     async changePassword(
         @AuthInfo('userId') userId: string,
-        @Body() { currentPassword, newPassword }: { currentPassword: string; newPassword: string },
+        @Body() { currentPassword, newPassword }: PasswordChangeRequestDto,
     ): Promise<void> {
-        await this.authService.changePassword(userId, currentPassword, newPassword);
+        await this.authService.changePassword({ userId, currentPassword, newPassword });
     }
 }

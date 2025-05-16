@@ -116,7 +116,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                         </div>
 
                         <div class="text-center text-sm">
-                            <span class="opacity-50">Don’t have an account yet?</span>
+                            <span class="opacity-50">Don't have an account yet?</span>
                             <a routerLink="/auth/register" class="font-bold hover:underline ml-1">Sign up</a>
                         </div>
                     </form>
@@ -141,11 +141,14 @@ export class LoginComponent implements OnInit {
             email: ['', [Validators.required, Validators.email]],
             password: ['', Validators.required],
         });
+        
         this.error$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe(() => {
             setTimeout(() => {
                 this.#store.dispatch(AuthActions.clearError());
             }, 2000);
         });
+        
+        this.#store.dispatch(AuthActions.clearChallenge());
     }
 
     onSubmit(): void {

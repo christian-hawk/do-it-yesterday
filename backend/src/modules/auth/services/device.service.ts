@@ -1,14 +1,22 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+    BadRequestException,
+    forwardRef,
+    Inject,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ConfigKey } from 'src/core/enums';
 import { DeviceEntity, UserAgentEntity } from '@qc/modules/auth/entities';
+import { ChallengeService } from '@qc/modules/auth/services/challenge.service';
 import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
+import { DeviceStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Request } from 'express';
+import { ConfigKey } from 'src/core/enums';
 import { UAParser } from 'ua-parser-js';
 import { v4 as uuid } from 'uuid';
-import { DeviceStatus } from '@qc/shared/enums';
 import {
     AuthChallengeTokenPayload,
     ChallengeOutput,
@@ -30,6 +38,8 @@ export class DeviceService {
         private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
         private readonly jwtService: JWTService,
+        @Inject(forwardRef(() => ChallengeService))
+        private readonly challengeService: ChallengeService,
     ) {}
 
     /**
@@ -281,19 +291,17 @@ export class DeviceService {
 
         delete incomingPayload.exp;
         delete incomingPayload.iat;
-        const deviceChallengePayload: AuthChallengeTokenPayload = {
+
+        const updatedPayload = {
             ...incomingPayload,
             deviceVerified: true,
         };
-
-        const authChallengeToken = await this.jwtService.signAsync(
-            deviceChallengePayload,
+        const intermediateToken = await this.jwtService.signAsync(
+            updatedPayload,
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
 
-        return {
-            authChallengeToken,
-        };
+        return this.challengeService.processNextChallenge(userId, intermediateToken, req);
     }
 
     /**

@@ -2,7 +2,7 @@ import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '../.
 import { Expose, Transform, Type } from 'class-transformer';
 import { IsOptional, IsString } from 'class-validator';
 
-class ChallengeDetailsDto {
+export class ChallengeDetailsDto {
     @Expose()
     @Transform(({ value }) => {
         const suffix = value.substring(value.length - 3);

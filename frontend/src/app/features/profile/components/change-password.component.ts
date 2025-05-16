@@ -11,6 +11,7 @@ import { Store } from '@ngrx/store';
 import { AuthSelectors } from '@/app/+state/auth';
 import { AuthService } from '@/app/core/services/auth.service';
 import { finalize } from 'rxjs/operators';
+import { StrongPasswordCreationComponent } from '@/app/shared/components/password-input/strong-password-creation.component';
 
 @Component({
     selector: 'app-change-password',
@@ -23,6 +24,7 @@ import { finalize } from 'rxjs/operators';
         InputTextModule,
         PasswordModule,
         ToastModule,
+        StrongPasswordCreationComponent,
     ],
     providers: [MessageService],
     template: `
@@ -63,32 +65,10 @@ import { finalize } from 'rxjs/operators';
                                 <label for="newPassword" class="block text-sm font-medium text-gray-700 mb-1">
                                     New Password
                                 </label>
-                                <p-password
-                                    id="newPassword"
+                                <app-strong-password-creation
                                     formControlName="newPassword"
-                                    [toggleMask]="true"
-                                    styleClass="w-full"
-                                    inputStyleClass="w-full"
-                                ></p-password>
-                                <div
-                                    *ngIf="
-                                        passwordForm.get('newPassword')?.invalid &&
-                                        (passwordForm.get('newPassword')?.dirty ||
-                                            passwordForm.get('newPassword')?.touched)
-                                    "
-                                    class="mt-1 text-sm text-red-600"
-                                >
-                                    <div *ngIf="passwordForm.get('newPassword')?.errors?.['required']">
-                                        New password is required
-                                    </div>
-                                    <div *ngIf="passwordForm.get('newPassword')?.errors?.['minlength']">
-                                        Password must be at least 12 characters long
-                                    </div>
-                                    <div *ngIf="passwordForm.get('newPassword')?.errors?.['pattern']">
-                                        Password must include at least one uppercase letter, one digit, and one
-                                        special character
-                                    </div>
-                                </div>
+                                    [submitted]="passwordForm.get('newPassword')?.touched || false"
+                                ></app-strong-password-creation>
                             </div>
 
                             <div>
@@ -158,14 +138,7 @@ export class ChangePasswordComponent {
     passwordForm: FormGroup = this.#formBuilder.group(
         {
             currentPassword: ['', [Validators.required]],
-            newPassword: [
-                '',
-                [
-                    Validators.required,
-                    Validators.minLength(12),
-                    Validators.pattern(/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/),
-                ],
-            ],
+            newPassword: ['', Validators.required],
             confirmPassword: ['', [Validators.required]],
         },
         { validators: this.passwordMatchValidator },

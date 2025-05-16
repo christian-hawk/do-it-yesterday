@@ -1,4 +1,5 @@
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
+import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -34,18 +35,19 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
         MessageModule,
         StepsModule,
         RouterModule,
-        // Shared MFA Components
         MfaMethodSelectorComponent,
         TotpSetupComponent,
         SmsSetupComponent,
         OtpVerificationComponent,
         AuthWrapperComponent,
+        ChallengeTimerComponent,
     ],
     template: `
         <app-auth-wrapper viewName="otp">
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
-                    <div class="mb-18">
+                    <div class="mb-18 text-center">
+                        <app-challenge-timer />
                         <h1 class="text-2xl font-bold">Set Up Two-Factor Authentication</h1>
                         <p class="opacity-50 mt-2">Enhance your account security</p>
                     </div>

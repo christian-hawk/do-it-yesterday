@@ -1,4 +1,5 @@
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
+import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
 import { Component, inject, OnInit, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
@@ -18,6 +19,7 @@ import { MfaService } from '@/app/core/services/mfa-service';
 import { MfaMethodResponseDto } from '@qc/shared/dto';
 import { finalize } from 'rxjs/operators';
 import { MfaType } from '@qc/shared/enums';
+import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verification.component';
 
 @Component({
     selector: 'app-mfa-verify',
@@ -35,60 +37,28 @@ import { MfaType } from '@qc/shared/enums';
         DialogModule,
         ListboxModule,
         AuthWrapperComponent,
+        ChallengeTimerComponent,
+        OtpVerificationComponent,
     ],
     template: `
         <app-auth-wrapper viewName="otp">
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
-                    <form *ngIf="!showMfaMethodSelector" [formGroup]="otpForm" (ngSubmit)="onSubmit()">
+                    <div *ngIf="!showMfaMethodSelector">
                         <div class="text-center mb-18">
+                            <app-challenge-timer />
                             <h1 class="text-2xl font-bold">Two-Factor Authentication</h1>
                             <p class="opacity-50 mt-2">{{ otpMethodDescription }}</p>
-                            <p *ngIf="phoneNumber" class="opacity-70 mt-1 text-sm">Code sent to: {{ phoneNumber }}</p>
-                        </div>
-                        <div class="mb-18">
-                            <div class="flex justify-center">
-                                <p-inputOtp
-                                    formControlName="code"
-                                    [length]="6"
-                                    [integerOnly]="true"
-                                    size="large"
-                                    (onChange)="onOtpChange($event)"
-                                />
-                            </div>
-                            <small
-                                *ngIf="submitted && otpForm.controls.code.errors?.['required']"
-                                class="text-rose-500 block mt-2 text-center"
-                            >
-                                Verification code is required
-                            </small>
-                            <small
-                                *ngIf="submitted && otpForm.controls.code.errors?.['pattern']"
-                                class="text-rose-500 block mt-2 text-center"
-                            >
-                                Please enter a valid code
-                            </small>
                         </div>
 
-                        <div class="my-12">
-                            <div *ngIf="error$ | async as errorMessage" class="mb-4">
-                                <p-message
-                                    severity="error"
-                                    size="large"
-                                    icon="pi pi-exclamation-circle"
-                                    [text]="errorMessage || ''"
-                                    styleClass="w-full place-items-center"
-                                />
-                            </div>
-                            <p-button
-                                type="submit"
-                                label="Verify"
-                                icon="pi pi-check"
-                                [loading]="(isLoading$ | async) || false"
-                                size="large"
-                                styleClass="w-full"
-                            />
-                        </div>
+                        <app-otp-verification
+                            [otpForm]="otpForm"
+                            [otpFormSubmitted]="submitted"
+                            [isLoading]="(isLoading$ | async) || false"
+                            [error]="(error$ | async) || ''"
+                            [phoneNumber]="phoneNumber"
+                            (onVerify)="onSubmit()"
+                        ></app-otp-verification>
 
                         <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-15 text-center">
                             <a href="javascript:void(0)" (click)="showMethodSelector()" class="hover:underline text-sm">
@@ -96,10 +66,10 @@ import { MfaType } from '@qc/shared/enums';
                             </a>
                         </div>
 
-                        <div class="mt-3 text-center">
-                            <a routerLink="/auth/login" class="hover:underline text-sm opacity-25">Back to login</a>
+                        <div class="mt-15 text-center">
+                            <a routerLink="/auth/login" class="hover:underline opacity-25 text-sm">Back to login</a>
                         </div>
-                    </form>
+                    </div>
 
                     <div *ngIf="showMfaMethodSelector">
                         <div class="mb-18 text-center">
@@ -223,9 +193,10 @@ export class MfaVerifyComponent implements OnInit {
 
             if (challengeInfo.delivery === 'SMS') {
                 this.otpMethodDescription = 'Enter the verification code sent to your phone.';
-                this.#store.select(state => state['auth']?.challenge?.details?.phoneNumber)
+                this.#store
+                    .select((state) => state['auth']?.challenge?.details?.phoneNumber)
                     .pipe(takeUntilDestroyed(this.#destroyRef))
-                    .subscribe(phoneNumber => {
+                    .subscribe((phoneNumber) => {
                         this.phoneNumber = phoneNumber || null;
                     });
             } else if (challengeInfo.delivery === 'Email') {
@@ -305,12 +276,5 @@ export class MfaVerifyComponent implements OnInit {
                 code,
             }),
         );
-    }
-
-    onOtpChange(event: any): void {
-        const value = event.value;
-        if (value && value.length === 6 && /^\d{6}$/.test(value)) {
-            this.onSubmit();
-        }
     }
 }

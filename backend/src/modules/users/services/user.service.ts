@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKey } from '@qc/core/enums';
+import { PasswordPolicyService } from '@qc/modules/auth/services/password-policy.service';
+import { DataSource } from 'typeorm';
 
 import { JWTService } from '@qc/modules/common';
 import { UserRole, UserStatus } from '@qc/shared/enums';
@@ -29,13 +31,23 @@ export class UserService {
         private readonly userRepository: UserRepository,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
+        private readonly passwordPolicyService: PasswordPolicyService,
+        private readonly dataSource: DataSource,
     ) {}
 
     async create(user: User): Promise<UserEntity> {
-        const newUser = this.userRepository.create({
-            ...user,
+        return this.dataSource.transaction(async (transactionalEntityManager) => {
+            const newUser = this.userRepository.create({
+                ...user,
+            });
+            const userEntity = await transactionalEntityManager.save(newUser);
+            await this.passwordPolicyService.addToPasswordHistory(
+                userEntity.id,
+                userEntity.password,
+                transactionalEntityManager,
+            );
+            return userEntity;
         });
-        return this.userRepository.save(newUser);
     }
 
     async register(data: RegisterPayload): Promise<UserEntity> {

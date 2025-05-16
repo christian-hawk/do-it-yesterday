@@ -105,3 +105,20 @@ export const changeMfaMethodSuccess = createAction(
 );
 export const changeMfaMethodFailure = createAction('[Auth] Change MFA Method Failure', props<{ error: string }>());
 export const clearError = createAction('[AUTH] Clear error');
+
+export const changePassword = createAction(
+    '[Auth] Change Password',
+    props<{ newPassword: string; confirmPassword: string }>(),
+);
+
+export const changePasswordSuccess = createAction(
+    '[Auth] Change Password Success',
+    props<{
+        authChallengeToken: string | null;
+        challenge?: ChallengeDto;
+    }>(),
+);
+
+export const changePasswordFailure = createAction('[Auth] Change Password Failure', props<{ error: string }>());
+
+export const skipPasswordChange = createAction('[Auth] Skip Password Change');

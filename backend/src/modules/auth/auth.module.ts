@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from '@qc/modules/users';
@@ -11,7 +11,7 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
 @Module({
     imports: [
         TypeOrmModule.forFeature([DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity]),
-        UsersModule,
+        forwardRef(() => UsersModule),
         PassportModule.register({ defaultStrategy: 'jwt' }),
     ],
     controllers: [AuthController, MfaMethodsController, DevicesController, ChallengeController],
@@ -29,6 +29,6 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         PasswordHistoryRepository,
         UserAgentRepository,
     ],
-    exports: [AuthService],
+    exports: [AuthService, PasswordPolicyService],
 })
 export class AuthModule {}

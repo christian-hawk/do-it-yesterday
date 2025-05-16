@@ -42,6 +42,6 @@ export class AuthService extends ApiService {
     }
 
     changePassword(currentPassword: string, newPassword: string) {
-        return this.postVoid('password/change', { currentPassword, newPassword });
+        return this.post<LoginResponseDto>('password/change', { currentPassword, newPassword });
     }
 }

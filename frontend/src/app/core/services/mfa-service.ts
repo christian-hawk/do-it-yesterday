@@ -27,7 +27,6 @@ export class MfaService extends ApiService {
     }
 
     deleteMfaMethod(mfaMethodId: string, request: { code: string; mfaMethodId: string }) {
-        // Use postVoid with a custom header to make it act like a DELETE
         return this.http
             .request(
                 'DELETE',

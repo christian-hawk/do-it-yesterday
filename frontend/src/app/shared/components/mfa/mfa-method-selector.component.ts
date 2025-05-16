@@ -34,7 +34,7 @@ import { MfaType } from '@qc/shared/enums';
 export class MfaMethodSelectorComponent {
     @Output() methodSelected = new EventEmitter<string>();
 
-    MfaType = MfaType; // Expose enum to template
+    MfaType = MfaType;
 
     selectMethod(method: string): void {
         this.methodSelected.emit(method);

@@ -5,6 +5,7 @@ export interface AuthChallengeTokenPayload {
     mfaVerified: boolean;
     mfaMethodId?: string;
     deviceVerified: boolean;
+    passwordChangeRequired: boolean;
     exp?: number;
     iat?: number;
 }

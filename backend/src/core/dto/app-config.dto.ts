@@ -66,4 +66,16 @@ export class AppConfigDto {
     @IsInt()
     @Type(() => Number)
     smsOtpValidityMinutes: number;
+
+    @IsInt()
+    @Type(() => Number)
+    minPasswordLength: number;
+
+    @IsInt()
+    @Type(() => Number)
+    passwordHistoryLimit: number;
+
+    @IsInt()
+    @Type(() => Number)
+    passwordExpirationDays: number;
 }

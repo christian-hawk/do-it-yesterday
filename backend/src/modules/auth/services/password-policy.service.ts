@@ -4,6 +4,7 @@ import { ConfigKey } from 'src/core/enums';
 import { PasswordHistoryRepository } from '../repositories';
 import * as bcrypt from 'bcrypt';
 import { addDays, differenceInDays, isAfter } from 'date-fns';
+import { EntityManager } from 'typeorm';
 
 @Injectable()
 export class PasswordPolicyService {
@@ -27,19 +28,15 @@ export class PasswordPolicyService {
         if (!password || password.length < this.minPasswordLength) {
             throw new BadRequestException(`Password must be at least ${this.minPasswordLength} characters long`);
         }
-
         if (!/[A-Z]/.test(password)) {
             throw new BadRequestException('Password must contain at least one uppercase letter');
         }
-
         if (!/\d/.test(password)) {
             throw new BadRequestException('Password must contain at least one digit');
         }
-
         if (!/[^A-Za-z0-9]/.test(password)) {
             throw new BadRequestException('Password must contain at least one special character');
         }
-
         return true;
     }
 
@@ -68,14 +65,18 @@ export class PasswordPolicyService {
     /**
      * Add a password to the user's password history
      */
-    async addToPasswordHistory(userId: string, hashedPassword: string): Promise<void> {
-        await this.passwordHistoryRepository.save({
+    async addToPasswordHistory(userId: string, hashedPassword: string, entityManager?: EntityManager): Promise<void> {
+        const repository = entityManager
+            ? entityManager.getRepository(this.passwordHistoryRepository.target)
+            : this.passwordHistoryRepository;
+
+        await repository.save({
             userId,
             hashedPassword,
             createdAt: new Date(),
         });
 
-        const allHistory = await this.passwordHistoryRepository.find({
+        const allHistory = await repository.find({
             where: { userId },
             order: { createdAt: 'DESC' },
         });
@@ -83,7 +84,7 @@ export class PasswordPolicyService {
         if (allHistory.length > this.passwordHistoryLimit) {
             const entriesToDelete = allHistory.slice(this.passwordHistoryLimit);
             for (const entry of entriesToDelete) {
-                await this.passwordHistoryRepository.delete(entry.id);
+                await repository.delete(entry.id);
             }
         }
     }
@@ -91,16 +92,15 @@ export class PasswordPolicyService {
     /**
      * Check if a password needs to be changed based on age
      */
-    checkPasswordExpiration(passwordUpdatedAt: Date): {
+    private checkPasswordExpiration(passwordUpdatedAt: Date): {
         needsChange: boolean;
         daysRemaining?: number;
         inGracePeriod?: boolean;
     } {
-        const expirationDate = addDays(passwordUpdatedAt, this.passwordExpirationDays);
+        const expirationDate = addDays(new Date(passwordUpdatedAt), this.passwordExpirationDays);
         const now = new Date();
-
         if (isAfter(now, expirationDate)) {
-            const gracePeriodEnd = addDays(expirationDate, 3); // 3 days grace period
+            const gracePeriodEnd = addDays(expirationDate, 3);
             if (isAfter(now, gracePeriodEnd)) {
                 return {
                     needsChange: true,
@@ -117,7 +117,7 @@ export class PasswordPolicyService {
         } else {
             const daysRemaining = differenceInDays(expirationDate, now);
             return {
-                needsChange: daysRemaining <= 14,
+                needsChange: false,
                 daysRemaining,
             };
         }
@@ -145,5 +145,23 @@ export class PasswordPolicyService {
             .split('')
             .sort(() => 0.5 - Math.random())
             .join('');
+    }
+
+    /**
+     * Check password expiration for user
+     */
+    async checkPasswordExpirationForUser(userId: string): Promise<{
+        needsChange: boolean;
+        daysRemaining?: number;
+        inGracePeriod?: boolean;
+    }> {
+        const latestPasswordEntry = await this.passwordHistoryRepository.findOne({
+            where: { userId },
+            order: { createdAt: 'DESC' },
+        });
+        if (!latestPasswordEntry) {
+            return { needsChange: false };
+        }
+        return this.checkPasswordExpiration(latestPasswordEntry.createdAt);
     }
 }

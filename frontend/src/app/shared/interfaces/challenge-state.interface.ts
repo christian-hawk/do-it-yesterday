@@ -1,3 +1,5 @@
+import { ChallengeDto } from '@qc/shared/dto';
+
 export interface ChallengeState {
     authChallengeToken?: string | null;
     challengeType?: string | null;
@@ -8,4 +10,5 @@ export interface ChallengeState {
     details?: {
         phoneNumber?: string;
     } | null;
+    challenge?: ChallengeDto;
 }

@@ -45,7 +45,7 @@ import { MfaType } from '@qc/shared/enums';
                 *ngIf="currentStep === 0"
                 (methodSelected)="selectMethod($event)"
             ></app-mfa-method-selector>
-            
+
             <app-totp-setup
                 *ngIf="currentStep === 1 && selectedMethod === 'TOTP'"
                 [setupData]="setupResponse"
@@ -54,7 +54,7 @@ import { MfaType } from '@qc/shared/enums';
                 (continueToVerification)="goToStep(2)"
                 (tryAnotherMethod)="resetAndGoToMethodSelection()"
             ></app-totp-setup>
-            
+
             <app-sms-setup
                 *ngIf="currentStep === 1 && selectedMethod === 'SMS'"
                 [phoneForm]="phoneForm"
@@ -66,7 +66,7 @@ import { MfaType } from '@qc/shared/enums';
                 (tryAnotherMethod)="resetAndGoToMethodSelection()"
                 (continueToVerification)="goToStep(2)"
             ></app-sms-setup>
-            
+
             <app-otp-verification
                 *ngIf="currentStep === 2"
                 [otpForm]="otpForm"
@@ -114,8 +114,7 @@ export class AddMfaMethodComponent {
     get maskedPhoneNumber(): string | null {
         const phone = this.phoneForm.get('phone')?.value;
         if (!phone) return null;
-        
-        // Create a masked version of the phone number
+
         const suffix = phone.slice(-3);
         const maskedPart = '*'.repeat(phone.length - 3);
         return `${maskedPart}${suffix}`;

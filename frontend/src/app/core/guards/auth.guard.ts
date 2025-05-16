@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { map, filter, take, switchMap } from 'rxjs/operators';
-import { Observable } from 'rxjs';
+import { map, filter, take, switchMap, tap, withLatestFrom } from 'rxjs/operators';
+import { Observable, combineLatest } from 'rxjs';
 import { AuthSelectors } from '@/app/+state/auth';
 import { selectIsLoggedIn } from '@/app/+state/auth/auth.selectors';
 
@@ -12,23 +12,35 @@ export class AuthGuard {
     readonly #router = inject(Router);
 
     canActivate() {
-        return this.#store.select(selectIsLoggedIn).pipe(
-            take(1),
-            map((isLoggedIn) => {
-                if (isLoggedIn) {
-                    return true;
-                }
-                console.log('REDIRECT TO LOGIN')
-                return this.#router.createUrlTree(['/auth/login']);
-            }),
-        );
-    }
-    
-    private waitForAuthInitialized(): Observable<boolean> {
         return this.#store.select(AuthSelectors.selectAuthInitialized).pipe(
             filter(initialized => initialized),
             take(1),
-            switchMap(() => this.#store.select(AuthSelectors.selectIsLoggedIn).pipe(take(1)))
+            tap(() => console.log('Auth initialized')),
+            switchMap(() => 
+                combineLatest([
+                    this.#store.select(selectIsLoggedIn),
+                    this.#store.select(AuthSelectors.selectUser),
+                    this.#store.select(AuthSelectors.selectAuthState)
+                ])
+            ),
+            take(1),
+            tap(([isLoggedIn, user, authState]) => {
+                console.log('Auth guard state:', {
+                    isLoggedIn,
+                    hasUser: !!user,
+                    user,
+                    hasTokens: !!authState.tokens?.accessToken,
+                    accessTokenExists: !!authState.tokens?.accessToken,
+                    refreshTokenExists: !!authState.tokens?.refreshToken
+                });
+            }),
+            map(([isLoggedIn]) => {
+                if (isLoggedIn) {
+                    return true;
+                }
+                console.log('Redirecting to login');
+                return this.#router.createUrlTree(['/auth/login']);
+            })
         );
     }
 }

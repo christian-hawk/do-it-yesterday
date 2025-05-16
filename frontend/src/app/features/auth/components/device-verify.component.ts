@@ -1,4 +1,5 @@
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
+import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -26,14 +27,16 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
         InputOtpModule,
         RouterModule,
         AuthWrapperComponent,
+        ChallengeTimerComponent,
     ],
     template: `
         <app-auth-wrapper viewName="otp">
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
-                    <div class="mb-18">
+                    <div class="mb-18 text-center">
+                        <app-challenge-timer />
                         <h1 class="text-2xl font-bold">Verify New Device</h1>
-                        <p class="opacity-50 mt-2">We've detected a login from a new device</p>
+                        <p class="text-amber-500 mt-2">We've detected a login from a new device</p>
                     </div>
 
                     <form [formGroup]="verifyForm" (ngSubmit)="onSubmit()">
@@ -69,7 +72,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                                 [text]="(error$ | async) || ''"
                                 styleClass="w-full place-items-center"
                             />
-                            
+
                             <p-button
                                 type="submit"
                                 label="Verify Device"
@@ -81,9 +84,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                         </div>
 
                         <div class="mt-15 text-center">
-                            <a routerLink="/auth/login" class="hover:underline opacity-25 text-sm"
-                                >Back to login</a
-                            >
+                            <a routerLink="/auth/login" class="hover:underline opacity-25 text-sm">Back to login</a>
                         </div>
                     </form>
                 </div>

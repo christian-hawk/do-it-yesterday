@@ -1,8 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
+    Inject,
+    forwardRef,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuthService } from '@qc/modules/auth/services/auth.service';
+import { PasswordPolicyService } from '@qc/modules/auth/services/password-policy.service';
 import { JWTService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
 import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '@qc/shared/enums';
+import { Request } from 'express';
 
 import { ConfigKey } from 'src/core/enums';
 import {
@@ -25,9 +35,13 @@ export class ChallengeService {
     constructor(
         private readonly mfaService: MfaService,
         private readonly userService: UserService,
-        private readonly deviceService: DeviceService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
+        private readonly passwordPolicyService: PasswordPolicyService,
+        @Inject(forwardRef(() => DeviceService))
+        private readonly deviceService: DeviceService,
+        @Inject(forwardRef(() => AuthService))
+        private readonly authService: AuthService,
     ) {}
 
     private async validateToken({ userId, token }: { userId: string; token: string }) {
@@ -86,44 +100,39 @@ export class ChallengeService {
     /**
      * Verify OTP Challenge
      */
-    public async verifyOTP({ userId, token, code, req }: ChallengeVerifyOTPPayload): Promise<ChallengeOutput> {
+    public async verifyOtp({ userId, token, code, req }: ChallengeVerifyOTPPayload): Promise<ChallengeOutput> {
         const incomingPayload = await this.validateToken({ userId, token });
+
         if (!incomingPayload.mfaMethodId) {
             throw new BadRequestException('Missing MFA method id.');
         }
-        const isMfaVerified = await this.mfaService.verifyMfaMethod({ mfaMethodId: incomingPayload.mfaMethodId, code });
+
+        const isMfaVerified = await this.mfaService.verifyMfaMethod({
+            mfaMethodId: incomingPayload.mfaMethodId,
+            code,
+        });
+
         if (!isMfaVerified) {
             throw new UnauthorizedException('Invalid MFA code.');
         }
+
+        // Update payload to mark MFA as verified
         delete incomingPayload.exp;
         delete incomingPayload.iat;
-        const deviceChallengePayload: AuthChallengeTokenPayload = {
+
+        const updatedPayload = {
             ...incomingPayload,
             mfaVerified: true,
         };
-        let challenge: Challenge | undefined;
-        const deviceInfo = await this.deviceService.handleDeviceVerification(userId, req);
-        if (deviceInfo) {
-            if (deviceInfo.isNewDevice) {
-                challenge = {
-                    type: ChallengeType.DEVICE_VERIFICATION,
-                    reason: ChallengeReason.UNKNOWN_DEVICE,
-                    delivery: ChallengeDelivery.EMAIL,
-                };
-            } else {
-                deviceChallengePayload.deviceVerified = true;
-            }
-        } else if (deviceInfo === null) {
-            throw new BadRequestException('Could not verify device information after MFA.');
-        }
-        const authChallengeToken = await this.jwtService.signAsync(
-            deviceChallengePayload,
+
+        // Sign intermediate token
+        const intermediateToken = await this.jwtService.signAsync(
+            updatedPayload,
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
-        return {
-            authChallengeToken,
-            challenge,
-        };
+
+        // Process next challenge in the flow
+        return this.processNextChallenge(userId, intermediateToken, req);
     }
 
     /**
@@ -131,5 +140,164 @@ export class ChallengeService {
      */
     public getChallengeType(mfaType: MfaType) {
         return this.mfaChallengeDeliveryMapping[mfaType];
+    }
+
+    async changePassword({
+        userId,
+        token,
+        currentPassword,
+        newPassword,
+        req,
+    }: {
+        userId: string;
+        token: string;
+        currentPassword: string;
+        newPassword: string;
+        req: Request;
+    }): Promise<ChallengeOutput> {
+        let incomingPayload: AuthChallengeTokenPayload;
+        try {
+            incomingPayload = await this.jwtService.verifyAsync(token);
+        } catch {
+            throw new UnauthorizedException('Invalid or expired challenge token.');
+        }
+
+        await this.authService.changePassword({ userId, currentPassword, newPassword });
+
+        delete incomingPayload.exp;
+        delete incomingPayload.iat;
+
+        const updatedPayload = {
+            ...incomingPayload,
+            passwordChangeRequired: false,
+        };
+
+        const intermediateToken = await this.jwtService.signAsync(
+            updatedPayload,
+            this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+        );
+
+        return this.processNextChallenge(userId, intermediateToken, req);
+    }
+
+    /**
+     * Process next challenge in the authentication flow
+     */
+    public async processNextChallenge(userId: string, token: string | null, req: Request): Promise<ChallengeOutput> {
+        let payload: AuthChallengeTokenPayload;
+
+        if (token) {
+            try {
+                payload = await this.jwtService.verifyAsync(token);
+            } catch {
+                throw new UnauthorizedException('Invalid or expired challenge token.');
+            }
+
+            delete payload.exp;
+            delete payload.iat;
+            payload = { ...payload };
+        } else {
+            payload = {
+                sub: userId,
+                mfaRequired: this.configService.get(ConfigKey.MFA_REQUIRED)!,
+                mfaConfigured: false,
+                mfaVerified: false,
+                deviceVerified: false,
+                passwordChangeRequired: false,
+            };
+        }
+
+        let challenge: Challenge | undefined;
+
+        if (payload.mfaRequired && !payload.mfaVerified) {
+            if (!payload.mfaMethodId) {
+                const mfaMethod = await this.mfaService.getUserDefaultMfaMethod(userId);
+                payload.mfaConfigured = !!mfaMethod;
+
+                if (mfaMethod) {
+                    if (mfaMethod.type !== MfaType.TOTP) {
+                        await this.mfaService.generateAndSendOtp(mfaMethod.id);
+                    }
+                    payload.mfaMethodId = mfaMethod.id;
+
+                    challenge = {
+                        type: ChallengeType.MFA,
+                        reason: ChallengeReason.REQUIRED,
+                        delivery: this.getChallengeType(mfaMethod.type),
+                        details: mfaMethod.type === MfaType.SMS ? { phoneNumber: mfaMethod.identifier } : undefined,
+                    };
+                } else {
+                    challenge = {
+                        type: ChallengeType.MFA_CONFIG,
+                        reason: ChallengeReason.REQUIRED,
+                        delivery: ChallengeDelivery.INLINE,
+                    };
+                }
+
+                const authChallengeToken = await this.jwtService.signAsync(
+                    payload,
+                    this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+                );
+
+                return { authChallengeToken, challenge };
+            }
+
+            if (!token) {
+                token = await this.jwtService.signAsync(
+                    payload,
+                    this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+                );
+            }
+            return { authChallengeToken: token };
+        }
+
+        if (!payload.deviceVerified && req) {
+            const deviceInfo = await this.deviceService.handleDeviceVerification(userId, req);
+            if (deviceInfo && deviceInfo.isNewDevice) {
+                challenge = {
+                    type: ChallengeType.DEVICE_VERIFICATION,
+                    reason: ChallengeReason.UNKNOWN_DEVICE,
+                    delivery: ChallengeDelivery.EMAIL,
+                };
+            } else if (deviceInfo === null) {
+                throw new BadRequestException('Could not verify device information.');
+            } else {
+                payload.deviceVerified = true;
+            }
+        }
+
+        if (challenge && challenge.type === ChallengeType.DEVICE_VERIFICATION) {
+            const authChallengeToken = await this.jwtService.signAsync(
+                payload,
+                this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+            );
+
+            return { authChallengeToken, challenge };
+        }
+
+        if (
+            (payload.mfaVerified || !payload.mfaRequired) &&
+            payload.deviceVerified &&
+            !payload.passwordChangeRequired
+        ) {
+            const passwordStatus = await this.passwordPolicyService.checkPasswordExpirationForUser(userId);
+            if (passwordStatus.needsChange) {
+                payload.passwordChangeRequired = passwordStatus.needsChange && !passwordStatus.inGracePeriod;
+                challenge = {
+                    type: ChallengeType.PASSWORD_CHANGE,
+                    reason: passwordStatus.inGracePeriod ? ChallengeReason.EXPIRES : ChallengeReason.EXPIRED,
+                    delivery: ChallengeDelivery.INLINE,
+                };
+            }
+        }
+        const authChallengeToken = await this.jwtService.signAsync(
+            payload,
+            this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+        );
+
+        return {
+            authChallengeToken,
+            challenge,
+        };
     }
 }
