@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { HelpersService, PaginatedResult } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
-import { ChallengeDelivery, MfaStatus, MfaType } from '@qc/shared/enums';
+import { MfaStatus, MfaType } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import { addMinutes, differenceInSeconds, isAfter } from 'date-fns';
 import { authenticator } from 'otplib';
@@ -21,10 +21,6 @@ import { MfaRepository } from '../repositories/mfa.repository';
 @Injectable()
 export class MfaService {
     private readonly totpOptions: Parameters<typeof authenticator.create>[0];
-    private readonly mfaChallengeDeliveryMapping = {
-        [MfaType.SMS]: ChallengeDelivery.SMS,
-        [MfaType.TOTP]: ChallengeDelivery.TOTP,
-    };
 
     constructor(
         private readonly mfaRepository: MfaRepository,
@@ -74,12 +70,7 @@ export class MfaService {
     /**
      * Setup a new MFA method for a user
      */
-    async setupMfaMethod({ userId, type, identifier, isDefault }: MfaSetupPayload): Promise<{
-        id: string;
-        type: MfaType;
-        otpAuthUri?: string;
-        secretKey?: string;
-    }> {
+    async setupMfaMethod({ userId, type, identifier, isDefault }: MfaSetupPayload): Promise<MfaEntity | null> {
         const user = await this.userService.findById(userId);
         if (!user) {
             throw new NotFoundException('User not found');
@@ -171,19 +162,7 @@ export class MfaService {
             });
         }
 
-        if (type === MfaType.TOTP) {
-            return {
-                id: String(mfaMethod?.id),
-                type,
-                otpAuthUri,
-                secretKey: secret,
-            };
-        }
-
-        return {
-            id: String(mfaMethod?.id),
-            type,
-        };
+        return mfaMethod;
     }
 
     /**
@@ -317,13 +296,6 @@ export class MfaService {
         return this.mfaRepository.findOne({
             where: { userId, isDefault: true },
         });
-    }
-
-    /**
-     * Get challenge type by MFA type
-     */
-    public getChallengeType(mfaType: MfaType) {
-        return this.mfaChallengeDeliveryMapping[mfaType];
     }
 
     /**

@@ -1,11 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ConfigKey } from 'src/core/enums';
 import { JWTService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
 import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '@qc/shared/enums';
 
-import { authenticator } from 'otplib';
+import { ConfigKey } from 'src/core/enums';
 import {
     AuthChallengeTokenPayload,
     Challenge,
@@ -13,11 +12,11 @@ import {
     ChallengeRequestOTPPayload,
     ChallengeVerifyOTPPayload,
 } from '../interfaces';
-import { DeviceService, MfaService } from '../services';
+import { DeviceService } from './device.service';
+import { MfaService } from './mfa.service';
 
 @Injectable()
 export class ChallengeService {
-    private readonly totpOptions: Parameters<typeof authenticator.create>[0];
     private readonly mfaChallengeDeliveryMapping = {
         [MfaType.SMS]: ChallengeDelivery.SMS,
         [MfaType.TOTP]: ChallengeDelivery.TOTP,
@@ -68,13 +67,19 @@ export class ChallengeService {
             deviceChallengePayload,
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
+        const challenge: Challenge = {
+            type: ChallengeType.MFA,
+            reason: ChallengeReason.REQUIRED,
+            delivery: this.getChallengeType(mfaMethod.type),
+        };
+        if (mfaMethod.type === MfaType.SMS) {
+            challenge.details = {
+                phoneNumber: mfaMethod.identifier,
+            };
+        }
         return {
             authChallengeToken,
-            challenge: {
-                type: ChallengeType.MFA,
-                reason: ChallengeReason.REQUIRED,
-                delivery: this.mfaService.getChallengeType(mfaMethod.type),
-            },
+            challenge,
         };
     }
 
@@ -119,5 +124,12 @@ export class ChallengeService {
             authChallengeToken,
             challenge,
         };
+    }
+
+    /**
+     * Get challenge type by MFA type
+     */
+    public getChallengeType(mfaType: MfaType) {
+        return this.mfaChallengeDeliveryMapping[mfaType];
     }
 }

@@ -13,6 +13,7 @@ import {
     TotpSetupComponent,
 } from '@/app/shared/components/mfa';
 import { MfaVerificationService } from '../services/mfa-verification.service';
+import { MfaType } from '@qc/shared/enums';
 
 @Component({
     selector: 'app-add-mfa-method',
@@ -60,8 +61,10 @@ import { MfaVerificationService } from '../services/mfa-verification.service';
                 [phoneFormSubmitted]="phoneFormSubmitted"
                 [isLoading]="isLoading"
                 [error]="error"
+                [setupSuccess]="!!setupResponse && !error"
                 (onSendCode)="onSmsSetup()"
                 (tryAnotherMethod)="resetAndGoToMethodSelection()"
+                (continueToVerification)="goToStep(2)"
             ></app-sms-setup>
             
             <app-otp-verification
@@ -70,6 +73,7 @@ import { MfaVerificationService } from '../services/mfa-verification.service';
                 [otpFormSubmitted]="otpFormSubmitted"
                 [isLoading]="isLoading"
                 [error]="error"
+                [phoneNumber]="selectedMethod === 'SMS' && phoneForm.valid ? maskedPhoneNumber : null"
                 (onVerify)="verifyOtp()"
             ></app-otp-verification>
         </p-dialog>
@@ -107,6 +111,16 @@ export class AddMfaMethodComponent {
         this.otpForm = this.#verificationService.createOtpForm();
     }
 
+    get maskedPhoneNumber(): string | null {
+        const phone = this.phoneForm.get('phone')?.value;
+        if (!phone) return null;
+        
+        // Create a masked version of the phone number
+        const suffix = phone.slice(-3);
+        const maskedPart = '*'.repeat(phone.length - 3);
+        return `${maskedPart}${suffix}`;
+    }
+
     onDialogHide(): void {
         this.visibleChange.emit(false);
     }
@@ -126,11 +140,6 @@ export class AddMfaMethodComponent {
 
         const phoneNumber = this.phoneForm.get('phone')?.value;
         this.smsSetup.emit(phoneNumber);
-        if (!this.isLoading && !this.error) {
-            setTimeout(() => {
-                this.goToStep(2);
-            }, 1000);
-        }
     }
 
     verifyOtp(): void {

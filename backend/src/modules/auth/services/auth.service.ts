@@ -6,13 +6,13 @@ import {
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ConfigKey } from 'src/core/enums';
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType, UserRole, UserStatus } from '@qc/shared/enums';
 import { JWTService } from '@qc/modules/common';
 
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType, UserRole, UserStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
+import { ConfigKey } from 'src/core/enums';
 import {
     AuthChallengeTokenPayload,
     AuthTokens,
@@ -24,6 +24,7 @@ import {
     PasswordResetPayload,
     RefreshTokenPayload,
 } from '../interfaces';
+import { ChallengeService } from './challenge.service';
 import { DeviceService } from './device.service';
 import { MfaService } from './mfa.service';
 import { PasswordPolicyService } from './password-policy.service';
@@ -37,6 +38,7 @@ export class AuthService {
         private readonly mfaService: MfaService,
         private readonly deviceService: DeviceService,
         private readonly passwordPolicyService: PasswordPolicyService,
+        private readonly challengeService: ChallengeService,
     ) {}
 
     private async updateRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
@@ -46,7 +48,7 @@ export class AuthService {
     }
 
     public async validateUser(email: string, password: string): Promise<Partial<User> | null> {
-        const user = await this.usersService.findForAuthentication(email);
+        const user = await this.usersService.findForAuthentication({ email });
         if (user && (await user.comparePassword(password))) {
             if (user.status === UserStatus.PENDING) {
                 throw new UnauthorizedException(
@@ -89,8 +91,13 @@ export class AuthService {
                 challenge = {
                     type: ChallengeType.MFA,
                     reason: ChallengeReason.REQUIRED,
-                    delivery: this.mfaService.getChallengeType(mfaMethod.type),
+                    delivery: this.challengeService.getChallengeType(mfaMethod.type),
                 };
+                if (mfaMethod.type === MfaType.SMS) {
+                    challenge.details = {
+                        phoneNumber: mfaMethod.identifier,
+                    };
+                }
             } else {
                 challenge = {
                     type: ChallengeType.MFA_CONFIG,
@@ -270,29 +277,23 @@ export class AuthService {
      * Change user password (requires current password)
      */
     public async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
-        const user = await this.usersService.findForAuthentication(userId);
+        const user = await this.usersService.findForAuthentication({ id: userId });
 
         if (!user || !(await user.comparePassword(currentPassword))) {
             throw new UnauthorizedException('Current password is incorrect');
         }
 
-        // Check password against policy
+        if (currentPassword === newPassword) {
+            throw new BadRequestException('New password must be different from current password');
+        }
+
         this.passwordPolicyService.validatePasswordStrength(newPassword);
-
-        // Check if this password was used before
         await this.passwordPolicyService.checkPasswordHistory(userId, newPassword);
-
-        // Update the password
         await this.usersService.updateUser(userId, {
             password: newPassword,
         });
-
-        // Add the new password to history
         const saltRounds = 10;
         const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
         await this.passwordPolicyService.addToPasswordHistory(userId, hashedPassword);
-
-        // In a real implementation, you would invalidate all sessions here
-        // and send an email notification about the password change
     }
 }

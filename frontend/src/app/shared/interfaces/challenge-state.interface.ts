@@ -5,4 +5,7 @@ export interface ChallengeState {
     challengeDelivery?: string | null;
     otpAuthUri?: string;
     secretKey?: string;
+    details?: {
+        phoneNumber?: string;
+    } | null;
 }

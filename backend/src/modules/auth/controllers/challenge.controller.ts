@@ -3,10 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators';
-import { AuthChallengeTokenPayload } from '@qc/modules/auth/interfaces';
+import { AuthChallengeTokenPayload, Challenge } from '@qc/modules/auth/interfaces';
 import { ChallengeService, DeviceService, MfaService } from '@qc/modules/auth/services';
 import { ApiResourceResponse, JWTService } from '@qc/modules/common';
-import { ConfigKey } from 'src/core/enums';
 import {
     ChallengeBaseResponseDto,
     ChallengeChangeMFARequestDto,
@@ -15,9 +14,10 @@ import {
     ChallengeInitMFAResponseDto,
     ChallengeVerifyOTPRequestDto,
 } from '@qc/shared/dto';
-import { ChallengeReason, ChallengeType } from '@qc/shared/enums';
+import { ChallengeReason, ChallengeType, MfaType } from '@qc/shared/enums';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
+import { ConfigKey } from 'src/core/enums';
 
 @ApiTags('Challenge')
 @UseGuards(JWTAuthGuard)
@@ -56,12 +56,28 @@ export class ChallengeController {
             identifier: setupDto.identifier,
             isInitial: true,
         });
+
+        if (!result) {
+            throw new ForbiddenException("Cant' setup MFA");
+        }
+
         const authChallengeTokenPayload: AuthChallengeTokenPayload = await this.jwtService.verifyAsync(token);
         delete authChallengeTokenPayload.exp;
         delete authChallengeTokenPayload.iat;
         authChallengeTokenPayload.mfaConfigured = true;
         authChallengeTokenPayload.mfaMethodId = result.id;
 
+        const challenge: Challenge = {
+            type: ChallengeType.MFA,
+            reason: ChallengeReason.REQUIRED,
+            delivery: this.challengeService.getChallengeType(result.type),
+        };
+
+        if (result.type === MfaType.SMS) {
+            challenge.details = {
+                phoneNumber: result.identifier,
+            };
+        }
         return plainToInstance(
             ChallengeInitMFAResponseDto,
             {
@@ -70,11 +86,7 @@ export class ChallengeController {
                     this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
                 ),
                 ...result,
-                challenge: {
-                    type: ChallengeType.MFA,
-                    reason: ChallengeReason.REQUIRED,
-                    delivery: this.mfaService.getChallengeType(result.type),
-                },
+                challenge,
             },
             {
                 excludeExtraneousValues: true,

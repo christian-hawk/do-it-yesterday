@@ -24,9 +24,12 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
 
             <form [formGroup]="otpForm" class="mb-6">
                 <div class="mb-4">
-                    <label for="otp" class="block text-sm text-center mb-4">
+                    <label for="otp" class="block text-sm text-center mb-2">
                         Enter the 6-digit verification code
                     </label>
+                    <p *ngIf="phoneNumber" class="text-center mb-4 text-sm opacity-70">
+                        Code sent to: {{ phoneNumber }}
+                    </p>
                     <div class="flex justify-center">
                         <p-inputOtp
                             formControlName="code"
@@ -75,6 +78,7 @@ export class OtpVerificationComponent {
     @Input() otpFormSubmitted: boolean = false;
     @Input() isLoading: boolean = false;
     @Input() error: string = '';
+    @Input() phoneNumber: string | null = null;
 
     @Output() onVerify = new EventEmitter<void>();
 

@@ -13,7 +13,6 @@ import { Store } from '@ngrx/store';
 import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 import { filter, take } from 'rxjs/operators';
 
-// Shared MFA Components
 import {
     MfaMethodSelectorComponent,
     TotpSetupComponent,
@@ -133,14 +132,10 @@ export class MfaSetupComponent implements OnInit {
                 this.#router.navigate(['/auth/login']);
             }
         });
-
-        // Subscribe to the store to get the TOTP data after initialization
         this.#store.select(AuthSelectors.selectTotpData).subscribe((data) => {
             if (data?.otpAuthUri && data?.secretKey) {
-                // We create a partial MfaSetupResponseDto with the data from the store
-                // The shared component treats it as potentially null, so this is safe
                 this.totpSetupData = {
-                    id: 'temp-id', // Temporary ID as the store doesn't provide one
+                    id: 'temp-id',
                     methodType: MfaType.TOTP,
                     otpAuthUri: data.otpAuthUri,
                     secretKey: data.secretKey,
@@ -159,7 +154,6 @@ export class MfaSetupComponent implements OnInit {
     }
 
     setupTotp(): void {
-        // Dispatch the action to get the TOTP data from the API
         this.#store.dispatch(
             AuthActions.initiateMfaSetup({
                 mfaType: 'TOTP',

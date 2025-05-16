@@ -104,3 +104,4 @@ export const changeMfaMethodSuccess = createAction(
     }>(),
 );
 export const changeMfaMethodFailure = createAction('[Auth] Change MFA Method Failure', props<{ error: string }>());
+export const clearError = createAction('[AUTH] Clear error');

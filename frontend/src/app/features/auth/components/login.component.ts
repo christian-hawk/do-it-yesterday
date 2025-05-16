@@ -1,6 +1,7 @@
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
@@ -127,6 +128,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 export class LoginComponent implements OnInit {
     readonly #formBuilder = inject(FormBuilder);
     readonly #store = inject(Store);
+    readonly #destroyRef = inject(DestroyRef);
 
     loginForm!: FormGroup;
     submitted = false;
@@ -138,6 +140,11 @@ export class LoginComponent implements OnInit {
         this.loginForm = this.#formBuilder.group({
             email: ['', [Validators.required, Validators.email]],
             password: ['', Validators.required],
+        });
+        this.error$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe(() => {
+            setTimeout(() => {
+                this.#store.dispatch(AuthActions.clearError());
+            }, 2000);
         });
     }
 

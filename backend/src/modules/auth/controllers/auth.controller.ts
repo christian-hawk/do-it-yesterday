@@ -4,7 +4,7 @@ import { ApiResourceResponse } from '@qc/modules/common';
 import { UserBasicInfo } from '@qc/modules/users';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
-import { AcceptsAuthChallengeToken, AuthInfo, GetCurrentUserId, Public } from '../decorators';
+import { AcceptsAuthChallengeToken, AuthInfo, Public } from '../decorators';
 import {
     LoginRequestDto,
     LoginResponseDto,
@@ -111,7 +111,7 @@ export class AuthController {
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized (invalid current password).' })
     async changePassword(
-        @GetCurrentUserId() userId: string,
+        @AuthInfo('userId') userId: string,
         @Body() { currentPassword, newPassword }: { currentPassword: string; newPassword: string },
     ): Promise<void> {
         await this.authService.changePassword(userId, currentPassword, newPassword);

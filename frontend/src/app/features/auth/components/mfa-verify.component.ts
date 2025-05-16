@@ -44,6 +44,7 @@ import { MfaType } from '@qc/shared/enums';
                         <div class="text-center mb-18">
                             <h1 class="text-2xl font-bold">Two-Factor Authentication</h1>
                             <p class="opacity-50 mt-2">{{ otpMethodDescription }}</p>
+                            <p *ngIf="phoneNumber" class="opacity-70 mt-1 text-sm">Code sent to: {{ phoneNumber }}</p>
                         </div>
                         <div class="mb-18">
                             <div class="flex justify-center">
@@ -189,6 +190,7 @@ export class MfaVerifyComponent implements OnInit {
     showMfaMethodSelector = false;
     changingMethod = false;
     loadingMethods = false;
+    phoneNumber: string | null = null;
 
     isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
     error$ = this.#store.select(AuthSelectors.selectAuthError);
@@ -221,10 +223,17 @@ export class MfaVerifyComponent implements OnInit {
 
             if (challengeInfo.delivery === 'SMS') {
                 this.otpMethodDescription = 'Enter the verification code sent to your phone.';
+                this.#store.select(state => state['auth']?.challenge?.details?.phoneNumber)
+                    .pipe(takeUntilDestroyed(this.#destroyRef))
+                    .subscribe(phoneNumber => {
+                        this.phoneNumber = phoneNumber || null;
+                    });
             } else if (challengeInfo.delivery === 'Email') {
                 this.otpMethodDescription = 'Enter the verification code sent to your email.';
+                this.phoneNumber = null;
             } else {
                 this.otpMethodDescription = 'Enter the verification code from your authenticator app.';
+                this.phoneNumber = null;
             }
         });
     }
@@ -250,6 +259,7 @@ export class MfaVerifyComponent implements OnInit {
 
     showMethodSelector(): void {
         this.showMfaMethodSelector = true;
+        this.#store.dispatch(AuthActions.clearError());
     }
 
     cancelMethodChange(): void {

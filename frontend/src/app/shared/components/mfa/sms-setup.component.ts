@@ -58,8 +58,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
                     <p-progressSpinner [style]="{ width: '50px', height: '50px' }"></p-progressSpinner>
                 </div>
 
-                <button
-                    pButton
+                <p-button
                     type="button"
                     label="Send Verification Code"
                     icon="pi pi-send"
@@ -67,18 +66,30 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
                     [loading]="isLoading"
                     [disabled]="phoneForm.invalid"
                     (click)="onSendCode.emit()"
-                ></button>
+                    size="large"
+                />
+            </div>
+
+            <div *ngIf="!error && setupSuccess" class="mt-4">
+                <p-button
+                    type="button"
+                    label="Verify Code"
+                    icon="pi pi-arrow-right"
+                    class="w-full"
+                    (click)="continueToVerification.emit()"
+                    size="large"
+                />
             </div>
 
             <div *ngIf="error" class="mt-4">
-                <button
-                    pButton
+                <p-button
                     type="button"
                     label="Try Another Method"
                     icon="pi pi-arrow-left"
                     class="w-full"
                     (click)="tryAnotherMethod.emit()"
-                ></button>
+                    size="large"
+                />
             </div>
         </div>
     `,
@@ -88,7 +99,9 @@ export class SmsSetupComponent {
     @Input() phoneFormSubmitted: boolean = false;
     @Input() isLoading: boolean = false;
     @Input() error: string = '';
+    @Input() setupSuccess: boolean = false;
 
     @Output() onSendCode = new EventEmitter<void>();
     @Output() tryAnotherMethod = new EventEmitter<void>();
+    @Output() continueToVerification = new EventEmitter<void>();
 }

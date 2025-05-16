@@ -121,9 +121,9 @@ export class UserService {
         });
     }
 
-    async findForAuthentication(email: string): Promise<UserWithAuthFields | null> {
+    async findForAuthentication(where: { [key: string]: string }): Promise<UserWithAuthFields | null> {
         return this.userRepository.findOneExtended({
-            where: { email },
+            where,
             include: ['password'],
         });
     }

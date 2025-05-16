@@ -1,5 +1,5 @@
 import { ChallengeDto } from '../../dto/auth';
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
 import { IsOptional } from 'class-validator';
 
 export class LoginResponseDto {
@@ -17,5 +17,6 @@ export class LoginResponseDto {
 
     @Expose()
     @IsOptional()
+    @Type(() => ChallengeDto)
     challenge?: ChallengeDto;
 }
