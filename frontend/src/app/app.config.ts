@@ -14,6 +14,7 @@ import { providePrimeNG } from 'primeng/config';
 
 import { routes } from './app.routes';
 import { ChallengeInterceptor } from './core/interceptors/challenge.interceptor';
+import { FingerprintInterceptor } from './core/interceptors/fingerprint.interceptor';
 import { TokenInterceptor } from './core/interceptors/token.interceptor';
 
 export const appConfig: ApplicationConfig = {
@@ -23,6 +24,7 @@ export const appConfig: ApplicationConfig = {
         provideHttpClient(withInterceptorsFromDi()),
         { provide: HTTP_INTERCEPTORS, useClass: TokenInterceptor, multi: true },
         { provide: HTTP_INTERCEPTORS, useClass: ChallengeInterceptor, multi: true },
+        { provide: HTTP_INTERCEPTORS, useClass: FingerprintInterceptor, multi: true },
         provideAnimations(),
         providePrimeNG({
             theme: {
