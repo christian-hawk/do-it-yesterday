@@ -1,11 +1,4 @@
-import {
-    BadRequestException,
-    Injectable,
-    NotFoundException,
-    UnauthorizedException,
-    Inject,
-    forwardRef,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '@qc/modules/auth/services/auth.service';
 import { PasswordPolicyService } from '@qc/modules/auth/services/password-policy.service';
@@ -24,6 +17,9 @@ import {
 } from '../interfaces';
 import { DeviceService } from './device.service';
 import { MfaService } from './mfa.service';
+import { OnEvent } from '@nestjs/event-emitter';
+import { DeviceVerifiedEvent } from '../events/device-verified.event';
+import { AuthLoginInitiatedEvent } from '../events/auth-login-initiated.event';
 
 @Injectable()
 export class ChallengeService {
@@ -38,11 +34,47 @@ export class ChallengeService {
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
         private readonly passwordPolicyService: PasswordPolicyService,
-        @Inject(forwardRef(() => DeviceService))
         private readonly deviceService: DeviceService,
-        @Inject(forwardRef(() => AuthService))
         private readonly authService: AuthService,
     ) {}
+
+    @OnEvent('auth.device.verified')
+    async handleDeviceVerifiedEvent(event: DeviceVerifiedEvent): Promise<void> {
+        const { userId, incomingPayload, req, resolve, reject } = event;
+        try {
+            const updatedPayload = {
+                ...incomingPayload,
+                deviceVerified: true,
+            };
+            const intermediateToken = await this.jwtService.signAsync(
+                updatedPayload,
+                this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+            );
+            const challengeOutput = await this.processNextChallenge(userId, intermediateToken, req);
+            resolve(challengeOutput);
+        } catch (error) {
+            reject(error);
+        }
+    }
+
+    @OnEvent('auth.login.initiated')
+    async handleAuthLoginInitiatedEvent(event: AuthLoginInitiatedEvent): Promise<void> {
+        const { user, req, resolve, reject } = event;
+        try {
+            const challengeResult = await this.processNextChallenge(user.id, null, req);
+            if (!challengeResult.challenge) {
+                const loginOutput = await this.authService.loginComplete({
+                    userId: user.id,
+                    token: challengeResult.authChallengeToken,
+                });
+                resolve(loginOutput);
+            } else {
+                resolve(challengeResult);
+            }
+        } catch (error) {
+            reject(error);
+        }
+    }
 
     private async validateToken({ userId, token }: { userId: string; token: string }) {
         const user = await this.userService.findById(userId);
@@ -116,7 +148,6 @@ export class ChallengeService {
             throw new UnauthorizedException('Invalid MFA code.');
         }
 
-        // Update payload to mark MFA as verified
         delete incomingPayload.exp;
         delete incomingPayload.iat;
 
@@ -125,13 +156,11 @@ export class ChallengeService {
             mfaVerified: true,
         };
 
-        // Sign intermediate token
         const intermediateToken = await this.jwtService.signAsync(
             updatedPayload,
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
 
-        // Process next challenge in the flow
         return this.processNextChallenge(userId, intermediateToken, req);
     }
 

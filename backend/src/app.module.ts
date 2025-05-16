@@ -16,6 +16,7 @@ import { CaslModule } from '@qc/modules/casl/casl.module';
 import appConfig from './core/config/app.config';
 import { AppThrottlerModule } from './core/throttler/throttler.module';
 import { ConfigKey } from '@qc/core/enums';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
     imports: [
@@ -40,6 +41,7 @@ import { ConfigKey } from '@qc/core/enums';
                 namingStrategy: new SnakeNamingStrategy(),
             }),
         }),
+        EventEmitterModule.forRoot(),
         AppThrottlerModule,
         ClsModule.forRoot({
             global: true,

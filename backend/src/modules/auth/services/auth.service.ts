@@ -1,8 +1,6 @@
 import {
     BadRequestException,
     ForbiddenException,
-    forwardRef,
-    Inject,
     Injectable,
     NotFoundException,
     UnauthorizedException,
@@ -26,8 +24,9 @@ import {
     PasswordResetPayload,
     RefreshTokenPayload,
 } from '../interfaces';
-import { ChallengeService } from './challenge.service';
 import { PasswordPolicyService } from './password-policy.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AuthLoginInitiatedEvent } from '../events/auth-login-initiated.event';
 
 @Injectable()
 export class AuthService {
@@ -36,8 +35,7 @@ export class AuthService {
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
         private readonly passwordPolicyService: PasswordPolicyService,
-        @Inject(forwardRef(() => ChallengeService))
-        private readonly challengeService: ChallengeService,
+        private readonly eventEmitter: EventEmitter2,
     ) {}
 
     private async updateRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
@@ -69,12 +67,10 @@ export class AuthService {
         if (user.status !== UserStatus.ACTIVE) {
             throw new UnauthorizedException('Account not in valid state for login.');
         }
-        const challengeResult = await this.challengeService.processNextChallenge(user.id, null, req);
-        if (!challengeResult.challenge) {
-            return await this.loginComplete({ userId: user.id, token: challengeResult.authChallengeToken });
-        }
 
-        return challengeResult;
+        return new Promise<LoginOutput>((resolve, reject) => {
+            this.eventEmitter.emit('auth.login.initiated', new AuthLoginInitiatedEvent(user, req, resolve, reject));
+        });
     }
 
     /**
