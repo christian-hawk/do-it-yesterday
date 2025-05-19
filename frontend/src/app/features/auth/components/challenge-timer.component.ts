@@ -30,8 +30,8 @@ export class ChallengeTimerComponent implements OnInit {
             .startTimer()
             .pipe(takeUntilDestroyed(this.#destroyRef))
             .subscribe((time) => {
-                this.remainingTime = time;
-                this.formattedTime = this.#timerService.formatTimeRemaining(time);
+                this.remainingTime = time?.timeRemaining || null;
+                this.formattedTime = this.#timerService.formatTimeRemaining(this.remainingTime);
             });
     }
 }

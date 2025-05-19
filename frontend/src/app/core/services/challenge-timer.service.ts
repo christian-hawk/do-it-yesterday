@@ -2,45 +2,48 @@ import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, Subscription, timer } from 'rxjs';
 import { ChallengeStorageService } from './challenge-storage.service';
 
+export interface ChallengeTime {
+    timeRemaining: number | null;
+    timeElapsed: number | null;
+}
+
 @Injectable({
     providedIn: 'root',
 })
 export class ChallengeTimerService {
     readonly #challengeStorageService = inject(ChallengeStorageService);
 
-    private timeRemaining$ = new BehaviorSubject<number | null>(null);
+    private time$ = new BehaviorSubject<ChallengeTime | null>(null);
     private timerSubscription: Subscription | null = null;
 
     /**
      * Starts the challenge token countdown timer
      * @returns Observable that emits the remaining time in seconds
      */
-    startTimer(): Observable<number | null> {
+    startTimer(): Observable<ChallengeTime | null> {
         this.stopTimer();
 
         const token = this.#challengeStorageService.getAuthChallengeToken();
         if (!token) {
-            this.timeRemaining$.next(null);
-            return this.timeRemaining$.asObservable();
+            this.time$.next(null);
+            return this.time$.asObservable();
         }
 
         try {
             const payload = this.parseJwt(token);
-            if (!payload || !payload.exp) {
-                this.timeRemaining$.next(null);
-                return this.timeRemaining$.asObservable();
+            if (!payload || !payload.exp || !payload.iat) {
+                this.time$.next(null);
+                return this.time$.asObservable();
             }
 
             const updateTimer = () => {
                 const currentTime = Math.floor(Date.now() / 1000);
                 const timeLeft = payload.exp - currentTime;
-
-                if (timeLeft <= 0) {
-                    this.timeRemaining$.next(0);
-                    this.handleExpiration();
-                } else {
-                    this.timeRemaining$.next(timeLeft);
-                }
+                const timeElapsed = currentTime - payload.iat;
+                this.time$.next({
+                    timeRemaining: timeLeft <= 0 ? 0 : timeLeft,
+                    timeElapsed,
+                });
             };
 
             updateTimer();
@@ -48,10 +51,10 @@ export class ChallengeTimerService {
                 updateTimer();
             });
         } catch (e) {
-            this.timeRemaining$.next(null);
+            this.time$.next(null);
         }
 
-        return this.timeRemaining$.asObservable();
+        return this.time$.asObservable();
     }
 
     /**

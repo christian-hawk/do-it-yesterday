@@ -26,7 +26,7 @@ export class ChallengeProcessorService {
     readonly #router = inject(Router);
     readonly #challengeTimerService = inject(ChallengeTimerService);
 
-    processChallenge(result: ChallengeResult): Observable<ChallengeResult> {
+    processChallenge(result: ChallengeResult, updateToken: boolean = false): Observable<ChallengeResult> {
         if (result.accessToken && result.refreshToken) {
             this.#challengeStorage.clearChallenge();
             this.#tokenStorage.saveTokens(result.accessToken, result.refreshToken);
@@ -49,6 +49,11 @@ export class ChallengeProcessorService {
             this.#challengeTimerService.resetTimer();
 
             this.routeToChallenge(result.challenge.type);
+        } else if (result.authChallengeToken && updateToken) {
+            this.#challengeStorage.saveChallenge({
+                authChallengeToken: result.authChallengeToken,
+            });
+            this.#challengeTimerService.resetTimer();
         } else if (result.authChallengeToken) {
             this.#challengeStorage.saveChallenge({
                 authChallengeToken: result.authChallengeToken,

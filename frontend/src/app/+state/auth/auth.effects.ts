@@ -18,7 +18,7 @@ import {
     ChallengeStorageService,
     ChallengeProcessorService,
 } from '@/app/core/services';
-import { selectRefreshToken } from './auth.selectors';
+import { selectAuthState, selectRefreshToken } from './auth.selectors';
 
 interface ActionWithStoragePayload extends Action {
     accessToken?: string | null;
@@ -562,4 +562,15 @@ export class AuthEffects {
         ),
     );
 
+    updateAuthChallengeToken$ = createEffect(
+        () =>
+            this.#actions$.pipe(
+                ofType(AuthActions.updateAuthChallengeToken),
+                withLatestFrom(this.#store.select(selectAuthState)),
+                tap(([{ authChallengeToken }]) => {
+                    this.#challengeProcessor.processChallenge({ authChallengeToken }, true);
+                }),
+            ),
+        { dispatch: false },
+    );
 }

@@ -3,7 +3,6 @@ import { User } from '@/app/shared/interfaces';
 import { LoginRequestDto, ChallengeDto } from '@qc/shared/dto';
 
 export const login = createAction('[Auth] Login', props<{ credentials: LoginRequestDto }>());
-
 export const loginSuccess = createAction(
     '[Auth] Login Success',
     props<{
@@ -13,15 +12,12 @@ export const loginSuccess = createAction(
         challenge?: ChallengeDto;
     }>(),
 );
-
 export const loginFailure = createAction('[Auth] Login Failure', props<{ error: string }>());
-export const AppLoaded = createAction('[Auth] App loaded');
-
+export const appLoaded = createAction('[Auth] App loaded');
 export const initiateMfaSetup = createAction(
     '[Auth] Initiate MFA Setup',
     props<{ mfaType: string; identifier?: string }>(),
 );
-
 export const initiateMfaSetupSuccess = createAction(
     '[Auth] Initiate MFA Setup Success',
     props<{
@@ -50,7 +46,6 @@ export const verifyDeviceSuccess = createAction(
         challenge?: ChallengeDto;
     }>(),
 );
-
 export const verifyDeviceFailure = createAction('[Auth] Verify Device Failure', props<{ error: string }>());
 export const completeLogin = createAction('[Auth] Complete Login');
 export const completeLoginSuccess = createAction(
@@ -62,12 +57,10 @@ export const completeLoginSuccess = createAction(
         challenge?: ChallengeDto;
     }>(),
 );
-
 export const completeLoginFailure = createAction('[Auth] Complete Login Failure', props<{ error: string }>());
 export const loadUserProfile = createAction('[Auth] Load User Profile');
 export const loadUserProfileSuccess = createAction('[Auth] Load User Profile Success', props<{ user: User }>());
 export const loadUserProfileFailure = createAction('[Auth] Load User Profile Failure', props<{ error: string }>());
-
 export const refreshToken = createAction('[Auth] Refresh Token');
 export const refreshTokenSuccess = createAction(
     '[Auth] Refresh Token Success',
@@ -78,15 +71,12 @@ export const refreshTokenSuccess = createAction(
         challenge?: ChallengeDto;
     }>(),
 );
-
 export const refreshTokenFailure = createAction('[Auth] Refresh Token Failure', props<{ error: string }>());
 export const logout = createAction('[Auth] Logout');
 export const logoutSuccess = createAction('[Auth] Logout Success');
 export const logoutFailure = createAction('[Auth] Logout Failure', props<{ error: string }>());
 export const clearChallenge = createAction('[Auth] Clear Challenge');
-
 export const initAuthFromStorage = createAction('[Auth] Initialize Auth from Storage');
-
 export const restoreChallengeState = createAction(
     '[Auth] Restore Challenge State',
     props<{
@@ -94,7 +84,6 @@ export const restoreChallengeState = createAction(
         challenge: ChallengeDto;
     }>(),
 );
-
 export const changeMfaMethod = createAction('[Auth] Change MFA Method', props<{ mfaMethodId: string }>());
 export const changeMfaMethodSuccess = createAction(
     '[Auth] Change MFA Method Success',
@@ -105,12 +94,10 @@ export const changeMfaMethodSuccess = createAction(
 );
 export const changeMfaMethodFailure = createAction('[Auth] Change MFA Method Failure', props<{ error: string }>());
 export const clearError = createAction('[AUTH] Clear error');
-
 export const changePassword = createAction(
     '[Auth] Change Password',
     props<{ newPassword: string; confirmPassword: string }>(),
 );
-
 export const changePasswordSuccess = createAction(
     '[Auth] Change Password Success',
     props<{
@@ -118,7 +105,9 @@ export const changePasswordSuccess = createAction(
         challenge?: ChallengeDto;
     }>(),
 );
-
 export const changePasswordFailure = createAction('[Auth] Change Password Failure', props<{ error: string }>());
-
 export const skipPasswordChange = createAction('[Auth] Skip Password Change');
+export const updateAuthChallengeToken = createAction(
+    '[Auth] Update Auth Challenge Token',
+    props<{ authChallengeToken: string }>(),
+);

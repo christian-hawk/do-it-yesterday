@@ -1,7 +1,6 @@
 import { MfaService } from '@/app/core/services/mfa-service';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
-import { FormBuilder } from '@angular/forms';
 import { MfaMethodResponseDto, MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto } from '@qc/shared/dto';
 import { MfaType } from '@qc/shared/enums';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -83,10 +82,9 @@ import { MfaVerificationService } from '../services/mfa-verification.service';
     `,
 })
 export class MfaMethodsComponent implements OnInit {
-    #confirmationService = inject(ConfirmationService);
-    #messageService = inject(MessageService);
-    #mfaService = inject(MfaService);
-    #verificationService = inject(MfaVerificationService);
+    readonly #messageService = inject(MessageService);
+    readonly #mfaService = inject(MfaService);
+    readonly #verificationService = inject(MfaVerificationService);
 
     mfaMethods: MfaMethodResponseDto[] = [];
     loading = true;

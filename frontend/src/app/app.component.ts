@@ -55,7 +55,7 @@ export class AppComponent implements OnInit {
             if (!user && accessToken) {
                 this.#store.dispatch(AuthActions.loadUserProfile());
             } else if (!user && !accessToken) {
-                this.#store.dispatch(AuthActions.AppLoaded());
+                this.#store.dispatch(AuthActions.appLoaded());
             }
         });
 

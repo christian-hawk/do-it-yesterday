@@ -1,9 +1,11 @@
+import { ChallengeTimerService } from '@/app/core/services';
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
 import { Component, inject, OnInit, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
+import { MessageService } from 'primeng/api';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -18,10 +20,9 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 import { MfaService } from '@/app/core/services/mfa-service';
 import { AuthChallengeService } from '@/app/core/services/auth-challenge.service';
 import { MfaMethodResponseDto } from '@qc/shared/dto';
+import { Toast } from 'primeng/toast';
 import { finalize } from 'rxjs/operators';
-import { MfaType } from '@qc/shared/enums';
 import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verification.component';
-import { interval, Subscription } from 'rxjs';
 
 @Component({
     selector: 'app-mfa-verify',
@@ -41,6 +42,7 @@ import { interval, Subscription } from 'rxjs';
         AuthWrapperComponent,
         ChallengeTimerComponent,
         OtpVerificationComponent,
+        Toast,
     ],
     template: `
         <app-auth-wrapper viewName="otp">
@@ -62,18 +64,18 @@ import { interval, Subscription } from 'rxjs';
                             (onVerify)="onSubmit()"
                         ></app-otp-verification>
 
-<!--                        <div *ngIf="isSmsMethod && phoneNumber" class="mt-4 text-center">-->
-<!--                            <a -->
-<!--                                href="javascript:void(0)" -->
-<!--                                [class.opacity-50]="canResendOtp === false"-->
-<!--                                [class.cursor-not-allowed]="canResendOtp === false"-->
-<!--                                [class.hover:underline]="canResendOtp"-->
-<!--                                (click)="canResendOtp && resendOtp()" -->
-<!--                                class="text-sm"-->
-<!--                            >-->
-<!--                                {{ canResendOtp ? 'Resend code' : 'Resend code (' + resendCountdown + 's)' }}-->
-<!--                            </a>-->
-<!--                        </div>-->
+                        <div *ngIf="isSmsMethod && phoneNumber" class="mt-4 text-center">
+                            <a
+                                href="javascript:void(0)"
+                                [class.opacity-50]="canResendOtp === false"
+                                [class.cursor-not-allowed]="canResendOtp === false"
+                                [class.hover:underline]="canResendOtp"
+                                (click)="canResendOtp && resendOtp()"
+                                class="text-sm"
+                            >
+                                {{ canResendOtp ? 'Resend code' : 'Resend code (' + resendCountdown + 's)' }}
+                            </a>
+                        </div>
 
                         <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-15 text-center">
                             <a href="javascript:void(0)" (click)="showMethodSelector()" class="hover:underline text-sm">
@@ -157,16 +159,19 @@ import { interval, Subscription } from 'rxjs';
                     </div>
                 </div>
             </div>
+            <p-toast></p-toast>
         </app-auth-wrapper>
     `,
 })
 export class MfaVerifyComponent implements OnInit {
+    readonly #messageService = inject(MessageService);
     readonly #store = inject(Store);
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
     readonly #destroyRef = inject(DestroyRef);
     readonly #mfaService = inject(MfaService);
     readonly #authChallengeService = inject(AuthChallengeService);
+    readonly #timerService = inject(ChallengeTimerService);
 
     otpForm: FormGroup;
     submitted = false;
@@ -179,11 +184,10 @@ export class MfaVerifyComponent implements OnInit {
     phoneNumber: string | null = null;
     isSmsMethod = false;
 
-    // OTP resend functionality
     canResendOtp = false;
+    resendCooldown = 60;
     resendCountdown = 60;
     resendingOtp = false;
-    private resendTimerSubscription?: Subscription;
 
     isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
     error$ = this.#store.select(AuthSelectors.selectAuthError);
@@ -224,17 +228,24 @@ export class MfaVerifyComponent implements OnInit {
                     .subscribe((phoneNumber) => {
                         this.phoneNumber = phoneNumber || null;
                     });
-                
-                // Start the resend OTP timer
-                this.startResendTimer();
+
+                this.#timerService
+                    .startTimer()
+                    .pipe(takeUntilDestroyed(this.#destroyRef))
+                    .subscribe((time) => {
+                        this.resendCountdown = this.resendCooldown - (time?.timeElapsed || 0);
+                        if ((time?.timeElapsed || 0) >= this.resendCooldown) {
+                            this.canResendOtp = true;
+                        } else {
+                            this.canResendOtp = false;
+                        }
+                    });
             } else if (challengeInfo.delivery === 'Email') {
                 this.otpMethodDescription = 'Enter the verification code sent to your email.';
                 this.phoneNumber = null;
-                this.stopResendTimer();
             } else {
                 this.otpMethodDescription = 'Enter the verification code from your authenticator app.';
                 this.phoneNumber = null;
-                this.stopResendTimer();
             }
         });
     }
@@ -287,11 +298,6 @@ export class MfaVerifyComponent implements OnInit {
                     this.showMfaMethodSelector = false;
                     this.selectedMfaMethod = null;
                     this.otpForm.reset();
-                    
-                    // Reset the resend timer if the method was changed to SMS
-                    if (this.isSmsMethod) {
-                        this.startResendTimer();
-                    }
                 }
             });
     }
@@ -313,52 +319,34 @@ export class MfaVerifyComponent implements OnInit {
         );
     }
 
-    startResendTimer(): void {
-        this.stopResendTimer();
-        this.canResendOtp = false;
-        this.resendCountdown = 60;
-        
-        this.resendTimerSubscription = interval(1000)
-            .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe(() => {
-                this.resendCountdown--;
-                if (this.resendCountdown <= 0) {
-                    this.canResendOtp = true;
-                    this.stopResendTimer();
-                }
-            });
-    }
-
-    stopResendTimer(): void {
-        if (this.resendTimerSubscription) {
-            this.resendTimerSubscription.unsubscribe();
-            this.resendTimerSubscription = undefined;
-        }
-    }
-
     resendOtp(): void {
         if (!this.canResendOtp || this.resendingOtp) {
             return;
         }
 
         this.resendingOtp = true;
-        this.#authChallengeService.resendOtp()
+        this.#authChallengeService
+            .resendOtp()
             .pipe(
                 finalize(() => {
                     this.resendingOtp = false;
-                    this.startResendTimer();
                 }),
-                takeUntilDestroyed(this.#destroyRef)
+                takeUntilDestroyed(this.#destroyRef),
             )
             .subscribe({
-                next: (response) => {
-                    console.log('OTP resent successfully:', response);
+                next: ({ data: { authChallengeToken } }) => {
+                    this.#messageService.add({
+                        severity: 'success',
+                        summary: 'Success',
+                        detail: 'Code resent',
+                    });
+                    this.#store.dispatch(AuthActions.updateAuthChallengeToken({ authChallengeToken }));
                     this.otpForm.reset();
                     this.submitted = false;
                 },
                 error: (error) => {
                     console.error('Error resending OTP:', error);
-                }
+                },
             });
     }
 }

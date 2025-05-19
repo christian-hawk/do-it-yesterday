@@ -1,6 +1,6 @@
 import { createReducer, on, Action } from '@ngrx/store';
 import { AuthState } from '@/app/shared/interfaces';
-import { AppLoaded, clearError } from './auth.actions';
+import { updateAuthChallengeToken } from './auth.actions';
 import * as AuthActions from './auth.actions';
 import { initialAuthState } from './auth.state';
 
@@ -235,7 +235,7 @@ export const authReducer = createReducer(
         error: null,
     })),
 
-    on(AuthActions.AppLoaded, (state) => ({
+    on(AuthActions.appLoaded, (state) => ({
         ...state,
         initialized: true,
     })),
@@ -297,6 +297,14 @@ export const authReducer = createReducer(
 
     on(AuthActions.skipPasswordChange, (state) => ({
         ...state,
+    })),
+
+    on(AuthActions.updateAuthChallengeToken, (state, { authChallengeToken }) => ({
+        ...state,
+        challenge: {
+            ...state.challenge,
+            authChallengeToken,
+        },
     })),
 );
 
