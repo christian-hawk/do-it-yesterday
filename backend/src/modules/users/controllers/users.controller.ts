@@ -3,12 +3,7 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { plainToInstance } from 'class-transformer';
-import {
-    RegisterRequestDto,
-    ResendVerificationRequestDto,
-    UserResponseDto,
-    VerifyEmailRequestDto,
-} from '@qc/shared/dto';
+import { RegisterRequestDto, ResendVerificationRequestDto, UserResponseDto } from '@qc/shared/dto';
 import { UserBasicInfo } from '../interfaces';
 import { UserService } from '../services';
 
@@ -35,10 +30,9 @@ export class UsersController {
     @Get('register/verify-email/:token')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Activate user account' })
-    @ApiBody({ type: VerifyEmailRequestDto })
     @ApiResponse({ status: 204, description: 'Account activated successfully.' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid or expired token).' })
-    async verifyEmail(@Param('token') { token }: VerifyEmailRequestDto): Promise<void> {
+    async verifyEmail(@Param('token') token: string): Promise<void> {
         await this.userService.verify(token);
     }
 

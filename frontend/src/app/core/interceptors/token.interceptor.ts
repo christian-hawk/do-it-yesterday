@@ -1,17 +1,11 @@
-import { Injectable } from '@angular/core';
-import {
-    HttpRequest,
-    HttpHandler,
-    HttpEvent,
-    HttpInterceptor,
-    HttpErrorResponse,
-} from '@angular/common/http';
-import { Observable, throwError, BehaviorSubject, of } from 'rxjs';
-import { catchError, filter, take, switchMap, finalize } from 'rxjs/operators';
-import { Store } from '@ngrx/store';
-import { TokenStorageService } from '@/app/core/services';
 import * as AuthActions from '@/app/+state/auth/auth.actions';
+import { TokenStorageService } from '@/app/core/services';
+import { HttpErrorResponse, HttpEvent, HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
+import { Injectable } from '@angular/core';
 import { APP_CONFIG } from '@environments/environment';
+import { Store } from '@ngrx/store';
+import { BehaviorSubject, Observable, throwError } from 'rxjs';
+import { catchError, filter, finalize, switchMap, take } from 'rxjs/operators';
 
 @Injectable()
 export class TokenInterceptor implements HttpInterceptor {
@@ -20,7 +14,7 @@ export class TokenInterceptor implements HttpInterceptor {
 
     constructor(
         private tokenStorage: TokenStorageService,
-        private store: Store
+        private store: Store,
     ) {}
 
     intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
@@ -31,18 +25,18 @@ export class TokenInterceptor implements HttpInterceptor {
         }
 
         return next.handle(request).pipe(
-            catchError(error => {
+            catchError((error) => {
                 if (error instanceof HttpErrorResponse && error.status === 401) {
                     if (this.isAuthRelatedRequest(request)) {
                         console.log('Auth related request detected, not triggering token refresh:', request.url);
                         return throwError(() => error);
                     }
-                    
+
                     return this.handle401Error(request, next);
                 }
 
                 return throwError(() => error);
-            })
+            }),
         );
     }
 
@@ -56,21 +50,16 @@ export class TokenInterceptor implements HttpInterceptor {
         }
         const pathAfterAuth = url.slice(authBaseUrl.length);
 
-        const excludePatterns = [
-            /^\/login/,          // Login
-            /^\/logout/,         // Logout
-            /^\/challenge/,      // Challenge endpoints
-            /^\/password/        // Password reset/recovery
-        ];
+        const excludePatterns = [/^\/login/, /^\/logout/, /^\/challenge/, /^\/password/];
 
-        return excludePatterns.some(pattern => pattern.test(pathAfterAuth));
+        return excludePatterns.some((pattern) => pattern.test(pathAfterAuth));
     }
 
     private addTokenHeader(request: HttpRequest<any>, token: string): HttpRequest<any> {
         return request.clone({
             setHeaders: {
-                Authorization: `Bearer ${token}`
-            }
+                Authorization: `Bearer ${token}`,
+            },
         });
     }
 
@@ -78,7 +67,7 @@ export class TokenInterceptor implements HttpInterceptor {
         if (this.isAuthRelatedRequest(request)) {
             return throwError(() => new Error('Auth request unauthorized'));
         }
-        
+
         if (!this.isRefreshing) {
             this.isRefreshing = true;
             this.refreshTokenSubject.next(null);
@@ -88,24 +77,24 @@ export class TokenInterceptor implements HttpInterceptor {
             this.store.dispatch(AuthActions.refreshToken());
 
             return this.tokenStorage.tokens$.pipe(
-                filter(tokens => !!tokens.accessToken),
+                filter((tokens) => !!tokens.accessToken),
                 take(1),
-                switchMap(tokens => {
+                switchMap((tokens) => {
                     console.log('Token refresh successful, continuing with request');
                     this.refreshTokenSubject.next(tokens.accessToken!);
                     return next.handle(this.addTokenHeader(request, tokens.accessToken!));
                 }),
                 finalize(() => {
                     this.isRefreshing = false;
-                })
+                }),
             );
         } else {
             return this.refreshTokenSubject.pipe(
-                filter(token => token !== null),
+                filter((token) => token !== null),
                 take(1),
-                switchMap(token => {
+                switchMap((token) => {
                     return next.handle(this.addTokenHeader(request, token!));
-                })
+                }),
             );
         }
     }

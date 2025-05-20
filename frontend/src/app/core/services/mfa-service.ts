@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { map } from 'rxjs';
 import { ApiService } from './api.service';
 import { MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto, MfaMethodResponseDto } from '@qc/shared/dto';
+import { HttpHeaders } from '@angular/common/http';
 
 @Injectable({ providedIn: 'root' })
 export class MfaService extends ApiService {
@@ -19,5 +20,22 @@ export class MfaService extends ApiService {
 
     verifyOtp(mfaMethodId: string, request: MfaVerifyRequestDto) {
         return this.postVoid(`${mfaMethodId}/verify-otp`, request);
+    }
+
+    requestOtp(mfaMethodId: string) {
+        return this.postVoid(`${mfaMethodId}/request-otp`);
+    }
+
+    deleteMfaMethod(mfaMethodId: string, request: { code: string; mfaMethodId: string }) {
+        return this.http
+            .request(
+                'DELETE',
+                `${this.apiUrl}/${this.basePath.replace(/^\/|\/$/g, '')}/${mfaMethodId.replace(/^\/|\/$/g, '')}`,
+                {
+                    body: request,
+                    withCredentials: true,
+                },
+            )
+            .pipe(map(() => undefined));
     }
 }

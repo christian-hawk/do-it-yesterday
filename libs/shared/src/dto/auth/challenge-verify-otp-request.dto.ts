@@ -1,6 +1,6 @@
 import { IsNotEmpty, IsString, Length, Matches } from 'class-validator';
 
-export class ChallengeVerifyOTPRequestDto {
+export class ChallengeVerifyOtpRequestDto {
     @IsNotEmpty()
     @IsString()
     @Length(6, 8)

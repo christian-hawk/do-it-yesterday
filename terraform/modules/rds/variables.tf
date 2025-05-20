@@ -102,3 +102,9 @@ variable "allow_major_version_upgrade" {
   type        = bool
   default     = false
 }
+
+variable "auto_minor_version_upgrade" {
+  description = "Indicates that minor version upgrades are applied automatically to the DB instance during the maintenance window"
+  type        = bool
+  default     = false
+}

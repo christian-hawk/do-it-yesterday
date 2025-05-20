@@ -3,4 +3,5 @@ export enum ChallengeReason {
     UNKNOWN_DEVICE = 'UnknownDevice',
     TERMS_UPDATE = 'TermsUpdate',
     EXPIRED = 'Expired',
+    EXPIRES = 'Expires',
 }

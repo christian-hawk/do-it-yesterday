@@ -6,21 +6,24 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { v4 as uuid } from 'uuid';
+import { ConfigKey } from '@qc/core/enums';
+import { PasswordPolicyService } from '@qc/modules/auth/services/password-policy.service';
+import { DataSource } from 'typeorm';
 
 import { JWTService } from '@qc/modules/common';
-import { UserEntity } from '../entities';
 import { UserRole, UserStatus } from '@qc/shared/enums';
-import { UserRepository } from '../repositories';
+import { v4 as uuid } from 'uuid';
+import { UserEntity } from '../entities';
 import {
-    UserWithAuthFields,
-    UserBasicInfo,
-    UserWithRefreshTokenFields,
-    UserWithResetTokenFields,
-    User,
     RegisterPayload,
     ResendVerificationPayload,
+    User,
+    UserBasicInfo,
+    UserWithAuthFields,
+    UserWithRefreshTokenFields,
+    UserWithResetTokenFields,
 } from '../interfaces';
+import { UserRepository } from '../repositories';
 
 @Injectable()
 export class UserService {
@@ -28,13 +31,23 @@ export class UserService {
         private readonly userRepository: UserRepository,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
+        private readonly passwordPolicyService: PasswordPolicyService,
+        private readonly dataSource: DataSource,
     ) {}
 
     async create(user: User): Promise<UserEntity> {
-        const newUser = this.userRepository.create({
-            ...user,
+        return this.dataSource.transaction(async (transactionalEntityManager) => {
+            const newUser = this.userRepository.create({
+                ...user,
+            });
+            const userEntity = await transactionalEntityManager.save(newUser);
+            await this.passwordPolicyService.addToPasswordHistory(
+                userEntity.id,
+                userEntity.password,
+                transactionalEntityManager,
+            );
+            return userEntity;
         });
-        return this.userRepository.save(newUser);
     }
 
     async register(data: RegisterPayload): Promise<UserEntity> {
@@ -45,10 +58,10 @@ export class UserService {
 
         try {
             const userId = uuid();
-            const expirationHours = this.configService.get<number>('VERIFICATION_TOKEN_EXPIRATION_HOURS', 24);
+            const expiration = this.configService.get<string>(ConfigKey.VERIFICATION_TOKEN_EXPIRATION);
             const verificationToken = await this.jwtService.signAsync(
                 { sub: userId, email: data.email, purpose: 'verification' },
-                `${expirationHours}h`,
+                `${expiration}`,
             );
 
             const user = await this.create({
@@ -59,7 +72,7 @@ export class UserService {
                 status: UserStatus.PENDING,
             });
 
-            console.log(`Verification code: ${verificationToken}`);
+            console.log(`http://localhost:4200/auth/verify-email/${verificationToken}`);
             return user;
         } catch (error) {
             console.error('Could not register user', error);
@@ -100,10 +113,10 @@ export class UserService {
             );
         }
 
-        const expirationHours = this.configService.get<number>('VERIFICATION_TOKEN_EXPIRATION_HOURS', 24);
+        const expiration = this.configService.get<string>(ConfigKey.VERIFICATION_TOKEN_EXPIRATION);
         const verificationToken = await this.jwtService.signAsync(
             { sub: user.id, email, purpose: 'verification' },
-            `${expirationHours}h`,
+            `${expiration}`,
         );
 
         await this.userRepository.update(user.id, {
@@ -118,9 +131,9 @@ export class UserService {
         });
     }
 
-    async findForAuthentication(email: string): Promise<UserWithAuthFields | null> {
+    async findForAuthentication(where: { [key: string]: string }): Promise<UserWithAuthFields | null> {
         return this.userRepository.findOneExtended({
-            where: { email },
+            where,
             include: ['password'],
         });
     }

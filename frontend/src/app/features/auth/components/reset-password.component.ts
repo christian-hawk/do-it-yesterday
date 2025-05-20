@@ -4,11 +4,11 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
-import { PasswordModule } from 'primeng/password';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 
 import { AuthService } from '../../../core/services/auth.service';
+import { StrongPasswordCreationComponent } from '@/app/shared/components/password-input/strong-password-creation.component';
 
 @Component({
     selector: 'app-reset-password',
@@ -19,10 +19,10 @@ import { AuthService } from '../../../core/services/auth.service';
         ReactiveFormsModule,
         InputTextModule,
         ButtonModule,
-        PasswordModule,
         CardModule,
         MessageModule,
         RouterModule,
+        StrongPasswordCreationComponent,
     ],
     template: `
         <div class="flex justify-center items-center min-h-screen bg-gray-50">
@@ -40,30 +40,10 @@ import { AuthService } from '../../../core/services/auth.service';
                 >
                     <div class="mb-6">
                         <label for="password" class="block text-sm font-medium text-gray-700 mb-2">New Password</label>
-                        <p-password
-                            id="password"
+                        <app-strong-password-creation
                             formControlName="newPassword"
-                            [toggleMask]="true"
-                            styleClass="w-full"
-                            inputStyleClass="w-full"
-                            placeholder="Enter your new password"
-                            [ngClass]="{
-                                'ng-invalid ng-dirty': submitted && resetPasswordForm.controls.newPassword.errors,
-                            }"
-                            [feedback]="true"
-                        ></p-password>
-                        <small
-                            *ngIf="submitted && resetPasswordForm.controls.newPassword.errors?.['required']"
-                            class="text-red-500 mt-1 block"
-                        >
-                            Password is required
-                        </small>
-                        <small
-                            *ngIf="submitted && resetPasswordForm.controls.newPassword.errors?.['minlength']"
-                            class="text-red-500 mt-1 block"
-                        >
-                            Password must be at least 8 characters
-                        </small>
+                            [submitted]="submitted"
+                        ></app-strong-password-creation>
                     </div>
 
                     <p-message
@@ -118,7 +98,7 @@ export class ResetPasswordComponent implements OnInit {
 
     constructor() {
         this.resetPasswordForm = this.#formBuilder.group({
-            newPassword: ['', [Validators.required, Validators.minLength(8)]],
+            newPassword: ['', Validators.required],
         });
     }
 

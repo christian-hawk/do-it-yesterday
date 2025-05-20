@@ -10,3 +10,6 @@ export * from './auth-challenge.service';
 export * from './global-error-handler.service';
 export * from './token-storage.service';
 export * from './challenge-storage.service';
+export * from './challenge-processor.service';
+export * from './challenge-timer.service';
+export * from './fingerprint.service';

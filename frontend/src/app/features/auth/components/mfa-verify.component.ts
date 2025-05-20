@@ -1,7 +1,11 @@
+import { ChallengeTimerService } from '@/app/core/services';
+import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
+import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
 import { Component, inject, OnInit, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
+import { MessageService } from 'primeng/api';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -14,9 +18,11 @@ import { ListboxModule } from 'primeng/listbox';
 import { Store } from '@ngrx/store';
 import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 import { MfaService } from '@/app/core/services/mfa-service';
+import { AuthChallengeService } from '@/app/core/services/auth-challenge.service';
 import { MfaMethodResponseDto } from '@qc/shared/dto';
+import { Toast } from 'primeng/toast';
 import { finalize } from 'rxjs/operators';
-import { MfaType } from '@qc/shared/enums';
+import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verification.component';
 
 @Component({
     selector: 'app-mfa-verify',
@@ -33,131 +39,139 @@ import { MfaType } from '@qc/shared/enums';
         RouterLink,
         DialogModule,
         ListboxModule,
+        AuthWrapperComponent,
+        ChallengeTimerComponent,
+        OtpVerificationComponent,
+        Toast,
     ],
     template: `
-        <div class="flex justify-center items-center min-h-screen bg-gray-50">
-            <div class="w-full max-w-md p-6">
-                <div class="text-center mb-8">
-                    <h1 class="text-3xl font-bold text-gray-800">Two-Factor Authentication</h1>
-                    <p class="text-gray-600 mt-2">Please enter the verification code</p>
-                </div>
-
-                <form *ngIf="!showMfaMethodSelector" [formGroup]="otpForm" (ngSubmit)="onSubmit()" class="bg-white shadow-md rounded-lg p-8">
-                    <div class="mb-6">
-                        <label for="otp" class="block text-sm font-medium text-gray-700 mb-4">Verification Code</label>
-                        <div class="flex justify-center">
-                            <p-inputOtp formControlName="code" [length]="6" [integerOnly]="true"></p-inputOtp>
+        <app-auth-wrapper viewName="otp">
+            <div class="flex justify-center items-center h-full">
+                <div class="w-full max-w-lg p-6">
+                    <div *ngIf="!showMfaMethodSelector">
+                        <div class="text-center mb-18">
+                            <app-challenge-timer />
+                            <h1 class="text-2xl font-bold">Two-Factor Authentication</h1>
+                            <p class="opacity-50 mt-2">{{ otpMethodDescription }}</p>
                         </div>
-                        <small
-                            *ngIf="submitted && otpForm.controls.code.errors?.['required']"
-                            class="text-red-500 block mt-2 text-center"
-                        >
-                            Verification code is required
-                        </small>
-                        <small
-                            *ngIf="submitted && otpForm.controls.code.errors?.['pattern']"
-                            class="text-red-500 block mt-2 text-center"
-                        >
-                            Please enter a valid code
-                        </small>
+
+                        <app-otp-verification
+                            [otpForm]="otpForm"
+                            [otpFormSubmitted]="submitted"
+                            [isLoading]="(isLoading$ | async) || false"
+                            [error]="(error$ | async) || ''"
+                            [phoneNumber]="phoneNumber"
+                            (onVerify)="onSubmit()"
+                        ></app-otp-verification>
+
+                        <div *ngIf="isSmsMethod && phoneNumber" class="mt-4 text-center">
+                            <a
+                                href="javascript:void(0)"
+                                [class.opacity-50]="canResendOtp === false"
+                                [class.cursor-not-allowed]="canResendOtp === false"
+                                [class.hover:underline]="canResendOtp"
+                                (click)="canResendOtp && resendOtp()"
+                                class="text-sm"
+                            >
+                                {{ canResendOtp ? 'Resend code' : 'Resend code (' + resendCountdown + 's)' }}
+                            </a>
+                        </div>
+
+                        <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-15 text-center">
+                            <a href="javascript:void(0)" (click)="showMethodSelector()" class="hover:underline text-sm">
+                                Use other method
+                            </a>
+                        </div>
+
+                        <div class="mt-15 text-center">
+                            <a routerLink="/auth/login" class="hover:underline opacity-25 text-sm">Back to login</a>
+                        </div>
                     </div>
 
-                    <p class="text-gray-600 text-sm mb-6 text-center">
-                        {{ otpMethodDescription }}
-                    </p>
+                    <div *ngIf="showMfaMethodSelector">
+                        <div class="mb-18 text-center">
+                            <h1 class="text-2xl font-bold">Choose Authentication Method</h1>
+                            <p class="opacity-50 mt-2">Select an authentication method from the list below</p>
+                        </div>
 
-                    <p-message
-                        *ngIf="error$ | async"
-                        severity="error"
-                        [text]="(error$ | async) || ''"
-                        styleClass="w-full mb-4"
-                    ></p-message>
-
-                    <button
-                        pButton
-                        type="submit"
-                        label="Verify"
-                        class="w-full"
-                        [loading]="(isLoading$ | async) || false"
-                    ></button>
-
-                    <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-6 text-center">
-                        <a href="javascript:void(0)" (click)="showMethodSelector()" class="text-blue-600 hover:text-blue-800 text-sm">
-                            Use other method
-                        </a>
-                    </div>
-
-                    <div class="mt-6 text-center">
-                        <a routerLink="/auth/login" class="text-blue-600 hover:text-blue-800 text-sm">Back to login</a>
-                    </div>
-                </form>
-
-                <div *ngIf="showMfaMethodSelector" class="bg-white shadow-md rounded-lg p-8">
-                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Choose Authentication Method</h2>
-                    <p class="text-gray-600 text-sm mb-6">Select an authentication method from the list below</p>
-
-                    <div class="mb-6">
-                        <p-listbox 
-                            [options]="availableMfaMethods" 
-                            [(ngModel)]="selectedMfaMethod" 
-                            optionLabel="name" 
-                            styleClass="w-full"
-                            [disabled]="changingMethod"
-                        >
-                            <ng-template let-method pTemplate="item">
-                                <div class="flex align-items-center gap-2">
-                                    <i 
-                                        [class]="method.type === 'TOTP' ? 'pi pi-mobile' : 'pi pi-comment'"
-                                        class="mr-2"
-                                    ></i>
-                                    <div>
-                                        <div>{{ method.name }}</div>
-                                        <div class="text-sm text-gray-600">
-                                            {{ method.type === 'TOTP' ? 'Authenticator App' : (method.type === 'SMS' ? 'SMS to ' + method.identifier : method.type) }}
+                        <div class="mb-6">
+                            <p-listbox
+                                [options]="availableMfaMethods"
+                                [(ngModel)]="selectedMfaMethod"
+                                optionLabel="name"
+                                styleClass="w-full"
+                                [disabled]="changingMethod"
+                            >
+                                <ng-template let-method pTemplate="item">
+                                    <div class="flex align-items-center gap-2">
+                                        <i
+                                            [class]="method.type === 'TOTP' ? 'pi pi-mobile' : 'pi pi-comment'"
+                                            class="mr-2"
+                                        ></i>
+                                        <div>
+                                            <div>{{ method.name }}</div>
+                                            <div class="text-sm text-gray-600">
+                                                {{
+                                                    method.type === 'TOTP'
+                                                        ? 'Authenticator App'
+                                                        : method.type === 'SMS'
+                                                          ? 'SMS to ' + method.identifier
+                                                          : method.type
+                                                }}
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            </ng-template>
-                        </p-listbox>
-                    </div>
+                                </ng-template>
+                            </p-listbox>
+                        </div>
 
-                    <p-message
-                        *ngIf="error$ | async"
-                        severity="error"
-                        [text]="(error$ | async) || ''"
-                        styleClass="w-full mb-4"
-                    ></p-message>
+                        <p-message
+                            *ngIf="error$ | async"
+                            severity="error"
+                            size="large"
+                            icon="pi pi-exclamation-circle"
+                            [text]="(error$ | async) || ''"
+                            styleClass="w-full mb-4 w-full place-items-center"
+                        />
 
-                    <div class="flex gap-2">
-                        <button
-                            pButton
-                            type="button"
-                            label="Continue"
-                            class="flex-1"
-                            [loading]="changingMethod"
-                            [disabled]="!selectedMfaMethod"
-                            (click)="changeMfaMethod()"
-                        ></button>
-                        <button
-                            pButton
-                            type="button"
-                            label="Cancel"
-                            class="p-button-outlined"
-                            [disabled]="changingMethod"
-                            (click)="cancelMethodChange()"
-                        ></button>
+                        <div>
+                            <p-button
+                                type="button"
+                                label="Continue"
+                                class="flex-1"
+                                [loading]="changingMethod"
+                                [disabled]="!selectedMfaMethod"
+                                (click)="changeMfaMethod()"
+                                styleClass="w-full mb-2"
+                                size="large"
+                            />
+                            <p-button
+                                type="button"
+                                label="Cancel"
+                                class="p-button-outlined"
+                                [disabled]="changingMethod"
+                                (click)="cancelMethodChange()"
+                                styleClass="w-full"
+                                severity="secondary"
+                                size="large"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
+            <p-toast></p-toast>
+        </app-auth-wrapper>
     `,
 })
 export class MfaVerifyComponent implements OnInit {
+    readonly #messageService = inject(MessageService);
     readonly #store = inject(Store);
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
     readonly #destroyRef = inject(DestroyRef);
     readonly #mfaService = inject(MfaService);
+    readonly #authChallengeService = inject(AuthChallengeService);
+    readonly #timerService = inject(ChallengeTimerService);
 
     otpForm: FormGroup;
     submitted = false;
@@ -167,6 +181,13 @@ export class MfaVerifyComponent implements OnInit {
     showMfaMethodSelector = false;
     changingMethod = false;
     loadingMethods = false;
+    phoneNumber: string | null = null;
+    isSmsMethod = false;
+
+    canResendOtp = false;
+    resendCooldown = 60;
+    resendCountdown = 60;
+    resendingOtp = false;
 
     isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
     error$ = this.#store.select(AuthSelectors.selectAuthError);
@@ -197,22 +218,45 @@ export class MfaVerifyComponent implements OnInit {
                 return;
             }
 
-            if (challengeInfo.delivery === 'SMS') {
+            this.isSmsMethod = challengeInfo.delivery === 'SMS';
+
+            if (this.isSmsMethod) {
                 this.otpMethodDescription = 'Enter the verification code sent to your phone.';
+                this.#store
+                    .select((state) => state['auth']?.challenge?.details?.phoneNumber)
+                    .pipe(takeUntilDestroyed(this.#destroyRef))
+                    .subscribe((phoneNumber) => {
+                        this.phoneNumber = phoneNumber || null;
+                    });
+
+                this.#timerService
+                    .startTimer()
+                    .pipe(takeUntilDestroyed(this.#destroyRef))
+                    .subscribe((time) => {
+                        this.resendCountdown = this.resendCooldown - (time?.timeElapsed || 0);
+                        if ((time?.timeElapsed || 0) >= this.resendCooldown) {
+                            this.canResendOtp = true;
+                        } else {
+                            this.canResendOtp = false;
+                        }
+                    });
             } else if (challengeInfo.delivery === 'Email') {
                 this.otpMethodDescription = 'Enter the verification code sent to your email.';
+                this.phoneNumber = null;
             } else {
                 this.otpMethodDescription = 'Enter the verification code from your authenticator app.';
+                this.phoneNumber = null;
             }
         });
     }
 
     loadMfaMethods(): void {
         this.loadingMethods = true;
-        this.#mfaService.getMfaMethods()
+        this.#mfaService
+            .getMfaMethods()
             .pipe(
-                finalize(() => this.loadingMethods = false),
-                takeUntilDestroyed(this.#destroyRef)
+                finalize(() => (this.loadingMethods = false)),
+                takeUntilDestroyed(this.#destroyRef),
             )
             .subscribe({
                 next: (methods) => {
@@ -221,12 +265,13 @@ export class MfaVerifyComponent implements OnInit {
                 },
                 error: (error) => {
                     console.error('Error fetching MFA methods:', error);
-                }
+                },
             });
     }
 
     showMethodSelector(): void {
         this.showMfaMethodSelector = true;
+        this.#store.dispatch(AuthActions.clearError());
     }
 
     cancelMethodChange(): void {
@@ -236,18 +281,18 @@ export class MfaVerifyComponent implements OnInit {
 
     changeMfaMethod(): void {
         if (!this.selectedMfaMethod) return;
-        
+
         this.changingMethod = true;
         this.#store.dispatch(
             AuthActions.changeMfaMethod({
                 mfaMethodId: this.selectedMfaMethod.id,
-            })
+            }),
         );
 
-        // Listen for the success action to reset the UI
-        this.#store.select(AuthSelectors.selectIsLoading)
+        this.#store
+            .select(AuthSelectors.selectIsLoading)
             .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe(isLoading => {
+            .subscribe((isLoading) => {
                 if (!isLoading && this.changingMethod) {
                     this.changingMethod = false;
                     this.showMfaMethodSelector = false;
@@ -272,5 +317,36 @@ export class MfaVerifyComponent implements OnInit {
                 code,
             }),
         );
+    }
+
+    resendOtp(): void {
+        if (!this.canResendOtp || this.resendingOtp) {
+            return;
+        }
+
+        this.resendingOtp = true;
+        this.#authChallengeService
+            .resendOtp()
+            .pipe(
+                finalize(() => {
+                    this.resendingOtp = false;
+                }),
+                takeUntilDestroyed(this.#destroyRef),
+            )
+            .subscribe({
+                next: ({ data: { authChallengeToken } }) => {
+                    this.#messageService.add({
+                        severity: 'success',
+                        summary: 'Success',
+                        detail: 'Code resent',
+                    });
+                    this.#store.dispatch(AuthActions.updateAuthChallengeToken({ authChallengeToken }));
+                    this.otpForm.reset();
+                    this.submitted = false;
+                },
+                error: (error) => {
+                    console.error('Error resending OTP:', error);
+                },
+            });
     }
 }

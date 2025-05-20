@@ -1,12 +1,11 @@
-import { ChallengeState } from '@/app/shared/interfaces';
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { ChallengeDto } from '@qc/shared';
-import { ChallengeType, ChallengeDelivery, ChallengeReason, MfaType } from '@qc/shared/enums';
+import { ChallengeDto } from '@qc/shared/dto';
+import { MfaType } from '@qc/shared/enums';
 import { of, EMPTY, Observable } from 'rxjs';
-import { map, exhaustMap, catchError, tap, withLatestFrom, switchMap } from 'rxjs/operators';
+import { map, exhaustMap, catchError, tap, withLatestFrom, switchMap, filter } from 'rxjs/operators';
 import { Action, Store } from '@ngrx/store';
 
 import * as AuthActions from './auth.actions';
@@ -17,8 +16,9 @@ import {
     NotificationService,
     TokenStorageService,
     ChallengeStorageService,
+    ChallengeProcessorService,
 } from '@/app/core/services';
-import { selectRefreshToken } from './auth.selectors';
+import { selectAuthState, selectRefreshToken } from './auth.selectors';
 
 interface ActionWithStoragePayload extends Action {
     accessToken?: string | null;
@@ -38,6 +38,7 @@ export class AuthEffects {
     readonly #notificationService = inject(NotificationService);
     readonly #tokenStorage = inject(TokenStorageService);
     readonly #challengeStorage = inject(ChallengeStorageService);
+    readonly #challengeProcessor = inject(ChallengeProcessorService);
     readonly #router = inject(Router);
     readonly #store = inject(Store);
 
@@ -97,28 +98,7 @@ export class AuthEffects {
         () =>
             this.#actions$.pipe(
                 ofType(AuthActions.loginSuccess),
-                tap(({ accessToken, refreshToken, authChallengeToken, challenge }) => {
-                    if (accessToken && refreshToken) {
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
-                    }
-                    if (challenge && authChallengeToken) {
-                        switch (challenge.type) {
-                            case 'MFA':
-                                this.#router.navigate(['/auth/mfa-verify']);
-                                break;
-                            case 'MFAConfig':
-                                this.#router.navigate(['/auth/mfa-setup']);
-                                break;
-                            case 'DeviceVerification':
-                                this.#router.navigate(['/auth/device-verify']);
-                                break;
-                            default:
-                                this.#router.navigate(['/profile']);
-                        }
-                    } else {
-                        this.#router.navigate(['/profile']);
-                    }
-                }),
+                switchMap((result) => this.#challengeProcessor.processChallenge(result)),
             ),
         { dispatch: false },
     );
@@ -127,18 +107,18 @@ export class AuthEffects {
         this.#actions$.pipe(
             ofType(AuthActions.initiateMfaSetup),
             exhaustMap(({ mfaType, identifier }) =>
-                this.#authChallengeService
-                    .initMfaMethod({
+                this.#challengeProcessor
+                    .submitChallenge(this.#authChallengeService.initMfaMethod.bind(this.#authChallengeService), {
                         type: mfaType as MfaType,
                         identifier,
                     })
                     .pipe(
-                        map(({ data: { authChallengeToken, challenge, otpAuthUri, secretKey } }) =>
+                        map((result) =>
                             AuthActions.initiateMfaSetupSuccess({
-                                authChallengeToken,
-                                challenge,
-                                otpAuthUri,
-                                secretKey,
+                                authChallengeToken: result.authChallengeToken!,
+                                challenge: result.challenge!,
+                                otpAuthUri: result.otpAuthUri,
+                                secretKey: result.secretKey,
                             }),
                         ),
                         catchError((error: HttpErrorResponse) =>
@@ -159,19 +139,32 @@ export class AuthEffects {
         ),
     );
 
+    initiateMfaSetupSuccess$ = createEffect(
+        () =>
+            this.#actions$.pipe(
+                ofType(AuthActions.initiateMfaSetupSuccess),
+                tap((result) => {
+                    if (result.challenge && result.authChallengeToken) {
+                        this.#challengeProcessor.processChallenge(result);
+                    }
+                }),
+            ),
+        { dispatch: false },
+    );
+
     verifyMfaCode$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.verifyMfaCode),
             exhaustMap((action) =>
-                this.#authChallengeService
-                    .verifyOtp({
+                this.#challengeProcessor
+                    .submitChallenge(this.#authChallengeService.verifyOtp.bind(this.#authChallengeService), {
                         code: action.code,
                     })
                     .pipe(
-                        map(({ data: { authChallengeToken, challenge } }) =>
+                        map((result) =>
                             AuthActions.verifyMfaCodeSuccess({
-                                authChallengeToken,
-                                challenge,
+                                authChallengeToken: result.authChallengeToken!,
+                                challenge: result.challenge,
                             }),
                         ),
                         catchError((error: HttpErrorResponse) =>
@@ -195,13 +188,16 @@ export class AuthEffects {
     verifyMfaCodeSuccess$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.verifyMfaCodeSuccess),
-            switchMap(({ challenge }) => {
-                if (challenge && challenge.type === 'DeviceVerification') {
-                    this.#router.navigate(['/auth/device-verify']);
-                    return EMPTY;
-                } else {
+            switchMap((result) => {
+                if (!result.challenge) {
                     return of(AuthActions.completeLogin());
                 }
+
+                if (result.challenge && result.authChallengeToken) {
+                    this.#challengeProcessor.processChallenge(result);
+                }
+
+                return EMPTY;
             }),
         ),
     );
@@ -210,22 +206,22 @@ export class AuthEffects {
         this.#actions$.pipe(
             ofType(AuthActions.changeMfaMethod),
             exhaustMap((action) =>
-                this.#authChallengeService
-                    .changeMfa({
+                this.#challengeProcessor
+                    .submitChallenge(this.#authChallengeService.changeMfa.bind(this.#authChallengeService), {
                         mfaMethodId: action.mfaMethodId,
                     })
                     .pipe(
-                        map(({ data: { authChallengeToken, challenge } }) =>
+                        map((result) =>
                             AuthActions.changeMfaMethodSuccess({
-                                authChallengeToken,
-                                challenge,
+                                authChallengeToken: result.authChallengeToken!,
+                                challenge: result.challenge,
                             }),
                         ),
                         catchError((error: HttpErrorResponse) =>
                             this.handleAuthError(
                                 error,
                                 AuthActions.changeMfaMethodFailure,
-                                'Change MFA Method Failed',
+                                'MFA Method Change Failed',
                                 'Could not change MFA method',
                                 (httpError) => {
                                     if (httpError.status === 401) {
@@ -239,22 +235,39 @@ export class AuthEffects {
         ),
     );
 
+    changeMfaMethodSuccess$ = createEffect(() =>
+        this.#actions$.pipe(
+            ofType(AuthActions.changeMfaMethodSuccess),
+            switchMap((result) => {
+                if (!result.challenge) {
+                    return of(AuthActions.completeLogin());
+                }
+
+                if (result.challenge && result.authChallengeToken) {
+                    this.#challengeProcessor.processChallenge(result);
+                }
+
+                return EMPTY;
+            }),
+        ),
+    );
+
     verifyDevice$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.verifyDevice),
             exhaustMap((action) =>
-                this.#authChallengeService
-                    .verifyDevice({
+                this.#challengeProcessor
+                    .submitChallenge(this.#authChallengeService.verifyDevice.bind(this.#authChallengeService), {
                         code: action.code,
                     })
                     .pipe(
-                        map(({ data: { authChallengeToken, challenge } }) =>
+                        map((result) =>
                             AuthActions.verifyDeviceSuccess({
-                                authChallengeToken,
-                                challenge,
+                                authChallengeToken: result.authChallengeToken!,
+                                challenge: result.challenge,
                             }),
                         ),
-                        catchError((error) =>
+                        catchError((error: HttpErrorResponse) =>
                             this.handleAuthError(
                                 error,
                                 AuthActions.verifyDeviceFailure,
@@ -275,16 +288,34 @@ export class AuthEffects {
     verifyDeviceSuccess$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.verifyDeviceSuccess),
-            map(() => AuthActions.completeLogin()),
+            switchMap((result) => {
+                if (!result.challenge) {
+                    return of(AuthActions.completeLogin());
+                }
+
+                if (result.challenge && result.authChallengeToken) {
+                    this.#challengeProcessor.processChallenge(result);
+                }
+
+                return EMPTY;
+            }),
         ),
     );
 
     completeLogin$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.completeLogin),
-            exhaustMap(() =>
-                this.#authService.completeLogin().pipe(
-                    map(({ data: { authChallengeToken, challenge, accessToken, refreshToken } }) =>
+            exhaustMap(() => {
+                const token = this.#challengeStorage.getAuthChallengeToken();
+                if (!token) {
+                    return of(
+                        AuthActions.completeLoginFailure({
+                            error: 'No challenge token found',
+                        }),
+                    );
+                }
+                return this.#authService.completeLogin().pipe(
+                    map(({ data: { accessToken, refreshToken, authChallengeToken, challenge } }) =>
                         AuthActions.completeLoginSuccess({
                             accessToken,
                             refreshToken,
@@ -292,16 +323,16 @@ export class AuthEffects {
                             challenge,
                         }),
                     ),
-                    catchError((error) =>
+                    catchError((error: HttpErrorResponse) =>
                         this.handleAuthError(
                             error,
                             AuthActions.completeLoginFailure,
-                            'Login Completion Failed',
-                            'Failed to complete login process',
+                            'Login Failed',
+                            'Could not complete authentication',
                         ),
                     ),
-                ),
-            ),
+                );
+            }),
         ),
     );
 
@@ -309,13 +340,7 @@ export class AuthEffects {
         () =>
             this.#actions$.pipe(
                 ofType(AuthActions.completeLoginSuccess),
-                tap(({ accessToken, refreshToken }) => {
-                    if (accessToken && refreshToken) {
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
-                        this.#challengeStorage.clearChallenge();
-                    }
-                    this.#router.navigate(['/profile']);
-                }),
+                switchMap((result) => this.#challengeProcessor.processChallenge(result)),
             ),
         { dispatch: false },
     );
@@ -326,12 +351,12 @@ export class AuthEffects {
             exhaustMap(() =>
                 this.#userService.getProfile().pipe(
                     map(({ data }) => AuthActions.loadUserProfileSuccess({ user: data })),
-                    catchError((error) =>
+                    catchError((error: HttpErrorResponse) =>
                         this.handleAuthError(
                             error,
                             AuthActions.loadUserProfileFailure,
-                            'Profile Load Failed',
-                            'Could not load your profile',
+                            'User Profile Error',
+                            'Could not load user profile',
                         ),
                     ),
                 ),
@@ -339,43 +364,29 @@ export class AuthEffects {
         ),
     );
 
-    loadUserProfileSuccess$ = createEffect(
-        () =>
-            this.#actions$.pipe(
-                ofType(AuthActions.loadUserProfileSuccess),
-            ),
-        { dispatch: false },
-    );
-
     refreshToken$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.refreshToken),
             withLatestFrom(this.#store.select(selectRefreshToken)),
-            exhaustMap(([_, refreshToken]) => {
-                const storedRefreshToken = refreshToken || this.#tokenStorage.getRefreshToken();
-
-                if (!storedRefreshToken) {
-                    this.#tokenStorage.clearTokens();
-                    return EMPTY;
-                }
-
-                return this.#authService.refreshToken(storedRefreshToken).pipe(
+            filter(([_, refreshToken]) => !!refreshToken),
+            exhaustMap(([_, refreshToken]) =>
+                this.#authService.refreshToken(refreshToken!).pipe(
                     map(({ data: { accessToken, refreshToken } }) =>
                         AuthActions.refreshTokenSuccess({
                             accessToken,
                             refreshToken,
                         }),
                     ),
-                    catchError((error) =>
+                    catchError((error: HttpErrorResponse) =>
                         this.handleAuthError(
                             error,
                             AuthActions.refreshTokenFailure,
-                            'Session Refresh Failed',
-                            'Please login again',
+                            'Token Refresh Failed',
+                            'Could not refresh authentication',
                         ),
                     ),
-                );
-            }),
+                ),
+            ),
         ),
     );
 
@@ -420,27 +431,27 @@ export class AuthEffects {
     initAuthFromStorage$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.initAuthFromStorage),
-            switchMap(() => {
+            exhaustMap(() => {
                 const accessToken = this.#tokenStorage.getAccessToken();
                 const refreshToken = this.#tokenStorage.getRefreshToken();
                 const challenge = this.#challengeStorage.getChallengeFromStorage();
 
                 if (accessToken && refreshToken) {
-                    return of(AuthActions.refreshTokenSuccess({ accessToken, refreshToken }));
-                } else if (challenge) {
-                    return of(
-                        AuthActions.restoreChallengeState({
-                            authChallengeToken: challenge.authChallengeToken!,
-                            challenge: {
-                                type: challenge.challengeType! as ChallengeType,
-                                reason: challenge.challengeReason! as ChallengeReason,
-                                delivery: challenge.challengeDelivery! as ChallengeDelivery,
-                            },
-                        }),
-                    );
-                } else {
-                    return EMPTY;
+                    return of(AuthActions.loadUserProfile());
+                } else if (challenge?.authChallengeToken) {
+                    const challengeDto = challenge.challenge;
+
+                    if (challengeDto) {
+                        return of(
+                            AuthActions.restoreChallengeState({
+                                authChallengeToken: challenge.authChallengeToken,
+                                challenge: challengeDto,
+                            }),
+                        );
+                    }
                 }
+
+                return EMPTY;
             }),
         ),
     );
@@ -451,19 +462,7 @@ export class AuthEffects {
                 ofType(AuthActions.restoreChallengeState),
                 tap(({ challenge }) => {
                     if (challenge) {
-                        switch (challenge.type) {
-                            case 'MFA':
-                                this.#router.navigate(['/auth/mfa-verify']);
-                                break;
-                            case 'MFAConfig':
-                                this.#router.navigate(['/auth/mfa-setup']);
-                                break;
-                            case 'DeviceVerification':
-                                this.#router.navigate(['/auth/device-verify']);
-                                break;
-                            default:
-                                this.#router.navigate(['/auth/login']);
-                        }
+                        this.#challengeProcessor.routeToChallenge(challenge.type);
                     }
                 }),
             ),
@@ -473,40 +472,103 @@ export class AuthEffects {
     saveAuthDataToStorage$ = createEffect(
         () =>
             this.#actions$.pipe(
-                ofType(
+                ofType<ActionWithStoragePayload>(
                     AuthActions.loginSuccess,
-                    AuthActions.initiateMfaSetupSuccess,
+                    AuthActions.completeLoginSuccess,
+                    AuthActions.changePasswordSuccess,
                     AuthActions.verifyMfaCodeSuccess,
                     AuthActions.verifyDeviceSuccess,
-                    AuthActions.completeLoginSuccess,
-                    AuthActions.refreshTokenSuccess,
                 ),
-                tap((action: ActionWithStoragePayload) => {
-                    if (action.accessToken && action.refreshToken) {
-                        this.#tokenStorage.saveTokens(action.accessToken, action.refreshToken);
+                tap(({ accessToken, refreshToken, authChallengeToken, challenge }) => {
+                    if (accessToken && refreshToken) {
+                        this.#challengeStorage.clearChallenge();
+                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
+                    } else if (authChallengeToken && challenge) {
+                        this.#challengeStorage.saveChallenge({
+                            authChallengeToken,
+                            challenge,
+                            challengeType: challenge.type,
+                            challengeReason: challenge.reason,
+                            challengeDelivery: challenge.delivery,
+                            details: challenge.details,
+                        });
                     }
+                }),
+            ),
+        { dispatch: false },
+    );
 
-                    if (action.authChallengeToken && action.challenge) {
-                        const challengeStateToSave: ChallengeState = {
-                            authChallengeToken: action.authChallengeToken,
-                            challengeType: action.challenge.type || null,
-                            challengeReason: action.challenge.reason || null,
-                            challengeDelivery: action.challenge.delivery || null,
-                        };
-                        if (action.otpAuthUri) {
-                            challengeStateToSave.otpAuthUri = action.otpAuthUri;
-                        }
-                        if (action.secretKey) {
-                            challengeStateToSave.secretKey = action.secretKey;
-                        }
-                        this.#challengeStorage.saveChallenge(challengeStateToSave);
-                    }
+    clearChallenge$ = createEffect(
+        () =>
+            this.#actions$.pipe(
+                ofType(AuthActions.clearChallenge),
+                tap(() => {
+                    this.#challengeStorage.clearChallenge();
+                }),
+            ),
+        { dispatch: false },
+    );
 
-                    if (action.type === AuthActions.completeLoginSuccess.type) {
-                        if (action.accessToken && action.refreshToken) {
-                            this.#challengeStorage.clearChallenge();
-                        }
-                    }
+    changePassword$ = createEffect(() =>
+        this.#actions$.pipe(
+            ofType(AuthActions.changePassword),
+            exhaustMap((action) =>
+                this.#challengeProcessor
+                    .submitChallenge(this.#authChallengeService.changePassword.bind(this.#authChallengeService), {
+                        newPassword: action.newPassword,
+                        confirmPassword: action.confirmPassword,
+                    })
+                    .pipe(
+                        map((result) =>
+                            AuthActions.changePasswordSuccess({
+                                authChallengeToken: result.authChallengeToken || null,
+                                challenge: result.challenge,
+                            }),
+                        ),
+                        catchError((error: HttpErrorResponse) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.changePasswordFailure,
+                                'Password Change Failed',
+                                'Could not change password',
+                            ),
+                        ),
+                    ),
+            ),
+        ),
+    );
+
+    changePasswordSuccess$ = createEffect(() =>
+        this.#actions$.pipe(
+            ofType(AuthActions.changePasswordSuccess),
+            switchMap((result) => {
+                if (!result.challenge) {
+                    return of(AuthActions.completeLogin());
+                }
+
+                if (result.challenge && result.authChallengeToken) {
+                    this.#challengeProcessor.processChallenge(result);
+                }
+
+                return EMPTY;
+            }),
+        ),
+    );
+
+    skipPasswordChange$ = createEffect(() =>
+        this.#actions$.pipe(
+            ofType(AuthActions.skipPasswordChange),
+            map(() => AuthActions.completeLogin()),
+        ),
+    );
+
+    updateAuthChallengeToken$ = createEffect(
+        () =>
+            this.#actions$.pipe(
+                ofType(AuthActions.updateAuthChallengeToken),
+                withLatestFrom(this.#store.select(selectAuthState)),
+                tap(([{ authChallengeToken }]) => {
+                    this.#challengeProcessor.processChallenge({ authChallengeToken }, true);
                 }),
             ),
         { dispatch: false },

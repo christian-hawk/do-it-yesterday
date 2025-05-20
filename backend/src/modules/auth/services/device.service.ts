@@ -1,13 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { DeviceEntity, UserAgentEntity } from '@qc/modules/auth/entities';
 import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
+import { DeviceStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Request } from 'express';
 import { UAParser } from 'ua-parser-js';
 import { v4 as uuid } from 'uuid';
-import { DeviceStatus } from '@qc/shared/enums';
 import {
     AuthChallengeTokenPayload,
     ChallengeOutput,
@@ -20,15 +19,17 @@ import {
 } from '../interfaces';
 import { DeviceRepository } from '../repositories/device.repository';
 import { UserAgentRepository } from '../repositories/user-agent.repository';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { DeviceVerifiedEvent } from '../events/device-verified.event';
 
 @Injectable()
 export class DeviceService {
     constructor(
         private readonly deviceRepository: DeviceRepository,
         private readonly userAgentRepository: UserAgentRepository,
-        private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
         private readonly jwtService: JWTService,
+        private readonly eventEmitter: EventEmitter2,
     ) {}
 
     /**
@@ -90,7 +91,7 @@ export class DeviceService {
         if (deviceSignature.identifierType === 'fingerprint') {
             primaryCondition['fingerprint'] = deviceSignature.value;
         } else if (deviceSignature.identifierType === 'userAgent') {
-            // We'll find devices by fingerprint or IP, and then filter by userAgent
+            primaryCondition['name'] = deviceSignature.value;
         } else {
             primaryCondition['ipAddress'] = deviceSignature.value;
         }
@@ -278,21 +279,16 @@ export class DeviceService {
             verificationCode: null,
         });
 
-        delete incomingPayload.exp;
-        delete incomingPayload.iat;
-        const deviceChallengePayload: AuthChallengeTokenPayload = {
-            ...incomingPayload,
-            deviceVerified: true,
-        };
+        return new Promise<ChallengeOutput>((resolve, reject) => {
+            const eventPayloadForChallenge = { ...incomingPayload };
+            delete eventPayloadForChallenge.exp;
+            delete eventPayloadForChallenge.iat;
 
-        const authChallengeToken = await this.jwtService.signAsync(
-            deviceChallengePayload,
-            this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
-        );
-
-        return {
-            authChallengeToken,
-        };
+            this.eventEmitter.emit(
+                'auth.device.verified',
+                new DeviceVerifiedEvent(userId, eventPayloadForChallenge, req, resolve, reject),
+            );
+        });
     }
 
     /**

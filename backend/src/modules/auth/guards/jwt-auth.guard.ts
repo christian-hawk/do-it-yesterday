@@ -40,7 +40,6 @@ export class JWTAuthGuard extends AuthGuard('jwt') {
         let tokenPayload: AuthChallengeTokenPayload & JwtPayload;
         try {
             tokenPayload = await this.jwtService.verifyAsync(token);
-            console.log('tokenPayload', tokenPayload);
         } catch {
             throw new UnauthorizedException('Invalid token signature');
         }

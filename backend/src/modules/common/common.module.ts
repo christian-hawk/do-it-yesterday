@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
+import { ConfigKey } from '@qc/core/enums';
 import { JWTService, HelpersService } from './services';
 
 @Global()
@@ -10,9 +11,9 @@ import { JWTService, HelpersService } from './services';
             imports: [ConfigModule],
             inject: [ConfigService],
             useFactory: (configService: ConfigService) => ({
-                secret: configService.get('SECRET'),
+                secret: configService.get(ConfigKey.SECRET),
                 signOptions: {
-                    expiresIn: configService.get('JWT_ACCESS_EXPIRATION', '15m'),
+                    expiresIn: configService.get(ConfigKey.JWT_ACCESS_EXPIRATION),
                 },
             }),
         }),

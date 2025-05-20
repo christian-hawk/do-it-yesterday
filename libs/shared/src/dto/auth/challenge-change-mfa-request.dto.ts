@@ -1,7 +1,7 @@
 import { Expose } from 'class-transformer';
 import { IsNotEmpty, IsUUID } from 'class-validator';
 
-export class ChallengeChangeMFARequestDto {
+export class ChallengeChangeMfaRequestDto {
     @Expose()
     @IsUUID()
     @IsNotEmpty()

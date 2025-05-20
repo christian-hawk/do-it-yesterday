@@ -64,16 +64,8 @@ export class MfaMethodsController {
     @ApiResponse({ status: 200, description: 'MFA method verified successfully.' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid code).' })
     @ApiResponse({ status: 403, description: 'Forbidden (too many attempts).' })
-    async requestMfaMethodOTP(
-        @Body() verifyDto: MfaVerifyRequestDto,
-        @Param('mfaMethodId') mfaMethodId: string,
-    ): Promise<{ success: boolean }> {
-        const success = await this.mfaService.verifyMfaMethod({
-            mfaMethodId,
-            code: verifyDto.code,
-        });
-
-        return { success };
+    async requestMfaMethodOTP(@Param('mfaMethodId') mfaMethodId: string): Promise<void> {
+        await this.mfaService.generateAndSendOtp(mfaMethodId);
     }
 
     @Post(':mfaMethodId/verify-otp')

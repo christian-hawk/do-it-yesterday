@@ -2,32 +2,32 @@ import {
     BadRequestException,
     ForbiddenException,
     Injectable,
-    InternalServerErrorException,
     NotFoundException,
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MfaEntity } from '@qc/modules/auth/entities';
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType, UserRole, UserStatus } from '@qc/shared/enums';
 import { JWTService } from '@qc/modules/common';
 
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
+import { UserStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import { Request } from 'express';
+import { ConfigKey } from 'src/core/enums';
 import {
     AuthChallengeTokenPayload,
     AuthTokens,
-    Challenge,
+    GetTokensPayload,
     JwtPayload,
     LoginCompletePayload,
     LoginOutput,
+    PasswordChangePayload,
     PasswordRemindPayload,
     PasswordResetPayload,
     RefreshTokenPayload,
 } from '../interfaces';
-import { DeviceService } from './device.service';
-import { MfaService } from './mfa.service';
 import { PasswordPolicyService } from './password-policy.service';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AuthLoginInitiatedEvent } from '../events/auth-login-initiated.event';
 
 @Injectable()
 export class AuthService {
@@ -35,9 +35,8 @@ export class AuthService {
         private readonly usersService: UserService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
-        private readonly mfaService: MfaService,
-        private readonly deviceService: DeviceService,
         private readonly passwordPolicyService: PasswordPolicyService,
+        private readonly eventEmitter: EventEmitter2,
     ) {}
 
     private async updateRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
@@ -47,7 +46,7 @@ export class AuthService {
     }
 
     public async validateUser(email: string, password: string): Promise<Partial<User> | null> {
-        const user = await this.usersService.findForAuthentication(email);
+        const user = await this.usersService.findForAuthentication({ email });
         if (user && (await user.comparePassword(password))) {
             if (user.status === UserStatus.PENDING) {
                 throw new UnauthorizedException(
@@ -62,7 +61,7 @@ export class AuthService {
         return null;
     }
 
-    public async login(user: UserBasicInfo, req: Request): Promise<LoginOutput> {
+    public async login(user: UserBasicInfo, req: Request, rememberMe?: boolean): Promise<LoginOutput> {
         if (!user || !user.id || !user.email || !user.role) {
             throw new BadRequestException('Invalid user object provided for login.');
         }
@@ -70,72 +69,12 @@ export class AuthService {
             throw new UnauthorizedException('Account not in valid state for login.');
         }
 
-        let challenge: Challenge | undefined;
-        let authChallengeTokenPayload: AuthChallengeTokenPayload | null = null;
-
-        if (this.configService.get<boolean>('MFA_REQUIRED')) {
-            const mfaMethod = await this.mfaService.getUserDefaultMfaMethod(user.id);
-            authChallengeTokenPayload = {
-                sub: user.id,
-                mfaRequired: true,
-                mfaConfigured: !!mfaMethod,
-                mfaVerified: false,
-                deviceVerified: false,
-            };
-            if (mfaMethod) {
-                if (mfaMethod.type !== MfaType.TOTP) {
-                    await this.mfaService.generateAndSendOtp(mfaMethod.id);
-                }
-                authChallengeTokenPayload.mfaMethodId = mfaMethod.id;
-                challenge = {
-                    type: ChallengeType.MFA,
-                    reason: ChallengeReason.REQUIRED,
-                    delivery: this.mfaService.getChallengeType(mfaMethod.type),
-                };
-            } else {
-                challenge = {
-                    type: ChallengeType.MFA_CONFIG,
-                    reason: ChallengeReason.REQUIRED,
-                    delivery: ChallengeDelivery.INLINE,
-                };
-            }
-        }
-
-        if (authChallengeTokenPayload && challenge) {
-            const token = await this.jwtService.signAsync(
-                authChallengeTokenPayload,
-                this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
+        return new Promise<LoginOutput>((resolve, reject) => {
+            this.eventEmitter.emit(
+                'auth.login.initiated',
+                new AuthLoginInitiatedEvent(user, req, !!rememberMe, resolve, reject),
             );
-            return { authChallengeToken: token, challenge };
-        } else {
-            const deviceInfo = await this.deviceService.handleDeviceVerification(user.id, req);
-
-            if (deviceInfo && deviceInfo.isNewDevice) {
-                const deviceChallengePayload: AuthChallengeTokenPayload = {
-                    sub: user.id,
-                    mfaRequired: false,
-                    mfaConfigured: false,
-                    mfaVerified: true,
-                    deviceVerified: false,
-                };
-                const token = await this.jwtService.signAsync(
-                    deviceChallengePayload,
-                    this.configService.get<string>('AUTH_SESSION_TOKEN_EXPIRATION') || '10m',
-                );
-                challenge = {
-                    type: ChallengeType.DEVICE_VERIFICATION,
-                    reason: ChallengeReason.UNKNOWN_DEVICE,
-                    delivery: ChallengeDelivery.EMAIL,
-                };
-                return { authChallengeToken: token, challenge };
-            } else if (deviceInfo === null) {
-                throw new BadRequestException('Could not verify device information.');
-            } else {
-                const tokens = await this.getTokens(user.id, user.email, user.role);
-                await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
-                return { ...tokens };
-            }
-        }
+        });
     }
 
     /**
@@ -152,12 +91,17 @@ export class AuthService {
             throw new UnauthorizedException('Invalid or expired challenge token.');
         }
 
-        const { mfaRequired, mfaVerified, deviceVerified } = incomingPayload || {};
-        if (!incomingPayload || (mfaRequired && (!mfaVerified || !deviceVerified))) {
+        const { mfaRequired, mfaVerified, deviceVerified, passwordChangeRequired } = incomingPayload || {};
+        if (!incomingPayload || (mfaRequired && (!mfaVerified || !deviceVerified)) || passwordChangeRequired) {
             throw new UnauthorizedException('Incomplete challenges.');
         }
 
-        const tokens = await this.getTokens(userId, user.email, user.role);
+        const tokens = await this.getTokens({
+            userId,
+            email: user.email,
+            role: user.role,
+            rememberMe: incomingPayload.rememberMe,
+        });
         await this.updateRefreshTokenHash(userId, tokens.refreshToken);
         return { ...tokens };
     }
@@ -170,23 +114,23 @@ export class AuthService {
     public async refreshTokens({ refreshToken }: RefreshTokenPayload): Promise<AuthTokens> {
         try {
             const payload: JwtPayload = await this.jwtService.verifyAsync(refreshToken);
-
             const user = await this.usersService.findForTokenRefresh(payload.sub);
-
             if (!user || !user.hashedRefreshToken) {
                 throw new ForbiddenException('Access Denied');
             }
-
             if (user.status !== UserStatus.ACTIVE) {
                 throw new ForbiddenException('User account is not active');
             }
-
             const rtMatches = await bcrypt.compare(refreshToken, user.hashedRefreshToken);
             if (!rtMatches) {
                 throw new ForbiddenException('Access Denied - Invalid token');
             }
-
-            const tokens = await this.getTokens(user.id, user.email, user.role);
+            const tokens = await this.getTokens({
+                userId: user.id,
+                email: user.email,
+                role: user.role,
+                rememberMe: payload.rememberMe,
+            });
             await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
             return tokens;
         } catch (error) {
@@ -195,21 +139,28 @@ export class AuthService {
         }
     }
 
-    public async getTokens(userId: string, email: string, role: UserRole): Promise<AuthTokens> {
+    public async getTokens({ userId, email, role, rememberMe }: GetTokensPayload): Promise<AuthTokens> {
         const jwtPayload: JwtPayload = {
             sub: userId,
             email: email,
             role: role,
+            rememberMe,
         };
-
-        const [at, rt] = await Promise.all([
-            this.jwtService.signAsync(jwtPayload, this.configService.get<string>('JWT_ACCESS_EXPIRATION') || '15m'),
-            this.jwtService.signAsync(jwtPayload, this.configService.get<string>('JWT_REFRESH_EXPIRATION') || '7d'),
+        const [accessToken, refreshToken] = await Promise.all([
+            this.jwtService.signAsync(
+                jwtPayload,
+                this.configService.get<string>(ConfigKey.JWT_ACCESS_EXPIRATION) || '5m',
+            ),
+            this.jwtService.signAsync(
+                jwtPayload,
+                this.configService.get<string>(
+                    rememberMe ? ConfigKey.JWT_REFRESH_LONG_EXPIRATION : ConfigKey.JWT_REFRESH_SHORT_EXPIRATION,
+                ) || '15m',
+            ),
         ]);
-
         return {
-            accessToken: at,
-            refreshToken: rt,
+            accessToken,
+            refreshToken,
         };
     }
 
@@ -217,7 +168,7 @@ export class AuthService {
         const user = await this.usersService.findForEmailCheck(email);
         if (!user || user.status !== UserStatus.ACTIVE) return;
 
-        const expirationMinutes = this.configService.get<number>('PASSWORD_RESET_EXPIRATION_MINUTES', 60);
+        const expirationMinutes = this.configService.get<number>(ConfigKey.PASSWORD_RESET_EXPIRATION_MINUTES, 60);
         const resetToken = await this.jwtService.signAsync(
             { sub: user.id, email, purpose: 'password-reset' },
             `${expirationMinutes}m`,
@@ -237,18 +188,15 @@ export class AuthService {
                 throw new BadRequestException('Invalid password reset token');
             }
 
-            // Check password against policy
             this.passwordPolicyService.validatePasswordStrength(newPassword);
 
-            // Check if this password was used before
             await this.passwordPolicyService.checkPasswordHistory(payload.sub, newPassword);
 
-            const updatedUser = await this.usersService.updateUser(payload.sub, {
+            await this.usersService.updateUser(payload.sub, {
                 password: newPassword,
                 passwordResetToken: null,
             });
 
-            // Add the new password to history
             const saltRounds = 10;
             const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
             await this.passwordPolicyService.addToPasswordHistory(payload.sub, hashedPassword);
@@ -264,30 +212,24 @@ export class AuthService {
     /**
      * Change user password (requires current password)
      */
-    public async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
-        const user = await this.usersService.findForAuthentication(userId);
+    public async changePassword({ userId, currentPassword, newPassword }: PasswordChangePayload): Promise<void> {
+        const user = await this.usersService.findForAuthentication({ id: userId });
 
-        if (!user || !(await user.comparePassword(currentPassword))) {
+        if (!user || (currentPassword && !(await user.comparePassword(currentPassword)))) {
             throw new UnauthorizedException('Current password is incorrect');
         }
 
-        // Check password against policy
+        if (currentPassword === newPassword) {
+            throw new BadRequestException('New password must be different from current password');
+        }
+
         this.passwordPolicyService.validatePasswordStrength(newPassword);
-
-        // Check if this password was used before
         await this.passwordPolicyService.checkPasswordHistory(userId, newPassword);
-
-        // Update the password
         await this.usersService.updateUser(userId, {
             password: newPassword,
         });
-
-        // Add the new password to history
         const saltRounds = 10;
         const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
         await this.passwordPolicyService.addToPasswordHistory(userId, hashedPassword);
-
-        // In a real implementation, you would invalidate all sessions here
-        // and send an email notification about the password change
     }
 }

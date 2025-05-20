@@ -1,17 +1,30 @@
-import { ChallengeDelivery, ChallengeReason, ChallengeType } from '../../enums/auth';
-import { Expose } from 'class-transformer';
-import { IsOptional } from 'class-validator';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '../../enums/auth';
+import { Expose, Transform, Type } from 'class-transformer';
+import { IsOptional, IsString } from 'class-validator';
+
+export class ChallengeDetailsDto {
+    @Expose()
+    @Transform(({ value }) => {
+        const suffix = value.substring(value.length - 3);
+        const maskedPart = '*'.repeat(value.length - 3);
+        return `${maskedPart}${suffix}`;
+    })
+    @IsString()
+    phoneNumber: string;
+}
 
 export class ChallengeDto {
     @Expose()
-    @IsOptional()
-    type?: ChallengeType;
+    type: ChallengeType;
+
+    @Expose()
+    reason: ChallengeReason;
+
+    @Expose()
+    delivery: ChallengeDelivery | null;
 
     @Expose()
     @IsOptional()
-    reason?: ChallengeReason;
-
-    @Expose()
-    @IsOptional()
-    delivery?: ChallengeDelivery | null;
+    @Type(() => ChallengeDetailsDto)
+    details?: ChallengeDetailsDto;
 }

@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty } from 'class-validator';
+import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class LoginRequestDto {
     @IsNotEmpty()
@@ -6,5 +6,10 @@ export class LoginRequestDto {
     email: string;
 
     @IsNotEmpty()
+    @IsString()
     password: string;
+
+    @IsOptional()
+    @IsBoolean()
+    rememberMe?: boolean;
 }

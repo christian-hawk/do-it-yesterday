@@ -16,6 +16,7 @@ resource "aws_db_instance" "this" {
   engine                          = var.engine
   engine_version                  = var.engine_version
   allow_major_version_upgrade     = var.allow_major_version_upgrade
+  auto_minor_version_upgrade      = var.auto_minor_version_upgrade
   instance_class                  = var.instance_class
   db_name                         = var.db_name
   identifier                      = var.identifier

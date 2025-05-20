@@ -2,7 +2,7 @@ import { ChallengeBaseResponseDto } from './challenge-base-response.dto';
 import { Expose } from 'class-transformer';
 import { IsOptional } from 'class-validator';
 
-export class ChallengeInitMFAResponseDto extends ChallengeBaseResponseDto {
+export class ChallengeInitMfaResponseDto extends ChallengeBaseResponseDto {
     @Expose()
     @IsOptional()
     otpAuthUri?: string;

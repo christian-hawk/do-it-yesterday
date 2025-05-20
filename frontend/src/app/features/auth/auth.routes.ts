@@ -7,43 +7,58 @@ import { RegisterComponent } from './components/register.component';
 import { MfaSetupComponent } from './components/mfa-setup.component';
 import { MfaVerifyComponent } from './components/mfa-verify.component';
 import { DeviceVerifyComponent } from './components/device-verify.component';
+import { PasswordChangeComponent } from './components/password-change.component';
+import { PublicGuard } from '@/app/core/guards/public.guard';
 
 export const AUTH_ROUTES: Routes = [
     {
         path: '',
         redirectTo: 'login',
-        pathMatch: 'full'
+        pathMatch: 'full',
     },
     {
         path: 'login',
-        component: LoginComponent
+        component: LoginComponent,
+        canActivate: [PublicGuard]
     },
     {
         path: 'register',
-        component: RegisterComponent
+        component: RegisterComponent,
+        canActivate: [PublicGuard]
     },
     {
         path: 'verify-email/:token',
-        component: VerifyEmailComponent
+        component: VerifyEmailComponent,
+        canActivate: [PublicGuard]
     },
     {
         path: 'forgot-password',
-        component: ForgotPasswordComponent
+        component: ForgotPasswordComponent,
+        canActivate: [PublicGuard]
     },
     {
         path: 'reset-password/:token',
-        component: ResetPasswordComponent
+        component: ResetPasswordComponent,
+        canActivate: [PublicGuard]
     },
     {
         path: 'mfa-setup',
-        component: MfaSetupComponent
+        component: MfaSetupComponent,
+        canActivate: [PublicGuard]
     },
     {
         path: 'mfa-verify',
-        component: MfaVerifyComponent
+        component: MfaVerifyComponent,
+        canActivate: [PublicGuard]
     },
     {
         path: 'device-verify',
-        component: DeviceVerifyComponent
-    }
+        component: DeviceVerifyComponent,
+        canActivate: [PublicGuard]
+    },
+    {
+        path: 'password-change',
+        component: PasswordChangeComponent,
+        canActivate: [PublicGuard]
+    },
 ];

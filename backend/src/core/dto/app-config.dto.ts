@@ -1,0 +1,85 @@
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsInt, IsString } from 'class-validator';
+import boolString from 'boolstring';
+
+export class AppConfigDto {
+    @IsInt()
+    @Type(() => Number)
+    port: number;
+
+    @IsString()
+    @Type(() => String)
+    dbHost: string;
+
+    @IsInt()
+    @Type(() => Number)
+    dbPort: number;
+
+    @IsString()
+    @Type(() => String)
+    dbUsername: string;
+
+    @IsString()
+    @Type(() => String)
+    dbPassword: string;
+
+    @IsString()
+    @Type(() => String)
+    secret: string;
+
+    @IsString()
+    @Type(() => String)
+    jwtAccessExpiration: string;
+
+    @IsString()
+    @Type(() => String)
+    jwtRefreshShortExpiration: string;
+
+    @IsString()
+    @Type(() => String)
+    jwtRefreshLongExpiration: string;
+
+    @IsString()
+    @Type(() => String)
+    authSessionTokenExpiration: string;
+
+    @IsInt()
+    @Type(() => Number)
+    passwordResetExpirationMinutes: number;
+
+    @IsBoolean()
+    @Transform(({ value }) => boolString(value))
+    mfaRequired: boolean;
+
+    @IsBoolean()
+    @Transform(({ value }) => boolString(value))
+    deviceVerificationRequired: boolean;
+
+    @IsInt()
+    @Type(() => Number)
+    userMaxSmsMfaMethods: number;
+
+    @IsInt()
+    @Type(() => Number)
+    throttlerTtl: number;
+
+    @IsInt()
+    @Type(() => Number)
+    throttlerLimit: number;
+
+    @IsInt()
+    @Type(() => Number)
+    smsOtpValidityMinutes: number;
+
+    @IsInt()
+    @Type(() => Number)
+    minPasswordLength: number;
+
+    @IsInt()
+    @Type(() => Number)
+    passwordHistoryLimit: number;
+
+    @IsInt()
+    @Type(() => Number)
+    passwordExpirationDays: number;
+}

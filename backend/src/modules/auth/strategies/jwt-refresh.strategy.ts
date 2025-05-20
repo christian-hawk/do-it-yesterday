@@ -1,11 +1,12 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
-import { PassportStrategy } from '@nestjs/passport';
-import { Strategy, ExtractJwt } from 'passport-jwt';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Request } from 'express';
+import { PassportStrategy } from '@nestjs/passport';
+import { ConfigKey } from '@qc/core/enums';
 import { UserService } from '@qc/modules/users';
-import { JwtPayload } from '../interfaces';
 import * as bcrypt from 'bcrypt';
+import { Request } from 'express';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { JwtPayload } from '../interfaces';
 
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
@@ -15,7 +16,7 @@ export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh'
     ) {
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-            secretOrKey: configService.getOrThrow<string>('SECRET'),
+            secretOrKey: configService.getOrThrow<string>(ConfigKey.SECRET),
             passReqToCallback: true,
         });
     }

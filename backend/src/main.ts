@@ -34,9 +34,9 @@ async function bootstrap() {
     app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
     app.useGlobalInterceptors(new ResponseTransformInterceptor(clsService));
 
-    const config = new DocumentBuilder().setTitle('Q&C API').setDescription('').setVersion('1.0').build();
+    const swaggerConfig = new DocumentBuilder().setTitle('Q&C API').setDescription('').setVersion('1.0').build();
 
-    const document = SwaggerModule.createDocument(app, config);
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
     SwaggerModule.setup('api-docs', app, document, {
         jsonDocumentUrl: 'api-docs/json',
         explorer: true,

@@ -4,4 +4,7 @@ export interface Challenge {
     type: ChallengeType;
     reason: ChallengeReason;
     delivery: ChallengeDelivery | null;
+    details?: {
+        phoneNumber: string;
+    };
 }

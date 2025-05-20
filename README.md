@@ -9,8 +9,9 @@
 This repository contains the source code and infrastructure configuration for the platform:
 
 - `.github/workflows` - CI/CD scripts for Continuous Integration (CI)
-- `backend/` – Backend service (NextJS Backend)
-- `frontend/` – Web application interface (Angular)
+- `backend/` – Backend application (NestJS)
+- `frontend/` – Web application (Angular)
+- `libs/` – Shared libs for backend & frontend
 - `websocket/` – Web application interface (Python)
 - `ai-processors/` – AI Processor functions (Python (Lambda function compatible))
 - `ai-coordinator/` – AI Coordinator (Python)

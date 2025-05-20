@@ -1,6 +1,6 @@
 import { createReducer, on, Action } from '@ngrx/store';
 import { AuthState } from '@/app/shared/interfaces';
-import { AppLoaded } from './auth.actions';
+import { updateAuthChallengeToken } from './auth.actions';
 import * as AuthActions from './auth.actions';
 import { initialAuthState } from './auth.state';
 
@@ -28,6 +28,7 @@ export const authReducer = createReducer(
             challengeType: challenge?.type || null,
             challengeReason: challenge?.reason || null,
             challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
         },
         isLoggedIn: !!accessToken,
         error: null,
@@ -54,7 +55,8 @@ export const authReducer = createReducer(
             challengeReason: challenge?.reason || null,
             challengeDelivery: challenge?.delivery || null,
             otpAuthUri,
-            secretKey
+            secretKey,
+            details: challenge?.details || null,
         },
         error: null,
     })),
@@ -79,6 +81,7 @@ export const authReducer = createReducer(
             challengeType: challenge?.type || null,
             challengeReason: challenge?.reason || null,
             challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
         },
         error: null,
     })),
@@ -103,6 +106,7 @@ export const authReducer = createReducer(
             challengeType: challenge?.type || null,
             challengeReason: challenge?.reason || null,
             challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
         },
         error: null,
     })),
@@ -129,20 +133,14 @@ export const authReducer = createReducer(
                       refreshToken,
                   }
                 : null,
-        challenge: challenge
-            ? {
-                  authChallengeToken,
-                  challengeType: challenge?.type || null,
-                  challengeReason: challenge?.reason || null,
-                  challengeDelivery: challenge?.delivery || null,
-              }
-            : {
-                  authChallengeToken: null,
-                  challengeType: null,
-                  challengeReason: null,
-                  challengeDelivery: null,
-              },
-        isLoggedIn: true,
+        challenge: {
+            authChallengeToken,
+            challengeType: challenge?.type || null,
+            challengeReason: challenge?.reason || null,
+            challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
+        },
+        isLoggedIn: !!accessToken,
         error: null,
     })),
 
@@ -160,6 +158,7 @@ export const authReducer = createReducer(
     on(AuthActions.loadUserProfileSuccess, (state, { user }) => ({
         ...state,
         user,
+        isLoggedIn: true,
         error: null,
         initialized: true,
     })),
@@ -219,6 +218,7 @@ export const authReducer = createReducer(
             challengeType: null,
             challengeReason: null,
             challengeDelivery: null,
+            details: null,
         },
         error: null,
     })),
@@ -230,11 +230,12 @@ export const authReducer = createReducer(
             challengeType: challenge?.type || null,
             challengeReason: challenge?.reason || null,
             challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
         },
         error: null,
     })),
 
-    on(AuthActions.AppLoaded, (state) => ({
+    on(AuthActions.appLoaded, (state) => ({
         ...state,
         initialized: true,
     })),
@@ -249,11 +250,11 @@ export const authReducer = createReducer(
         ...state,
         isLoading: false,
         challenge: {
-            ...state.challenge,
             authChallengeToken,
             challengeType: challenge?.type || null,
             challengeReason: challenge?.reason || null,
             challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
         },
         error: null,
     })),
@@ -262,7 +263,49 @@ export const authReducer = createReducer(
         ...state,
         isLoading: false,
         error,
-    }))
+    })),
+
+    on(AuthActions.clearError, (state) => ({
+        ...state,
+        error: '',
+    })),
+
+    on(AuthActions.changePassword, (state) => ({
+        ...state,
+        isLoading: true,
+        error: null,
+    })),
+
+    on(AuthActions.changePasswordSuccess, (state, { authChallengeToken, challenge }) => ({
+        ...state,
+        isLoading: false,
+        challenge: {
+            authChallengeToken,
+            challengeType: challenge?.type || null,
+            challengeReason: challenge?.reason || null,
+            challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
+        },
+        error: null,
+    })),
+
+    on(AuthActions.changePasswordFailure, (state, { error }) => ({
+        ...state,
+        isLoading: false,
+        error,
+    })),
+
+    on(AuthActions.skipPasswordChange, (state) => ({
+        ...state,
+    })),
+
+    on(AuthActions.updateAuthChallengeToken, (state, { authChallengeToken }) => ({
+        ...state,
+        challenge: {
+            ...state.challenge,
+            authChallengeToken,
+        },
+    })),
 );
 
 export function reducer(state: AuthState | undefined, action: Action) {

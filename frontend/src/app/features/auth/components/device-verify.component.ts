@@ -1,3 +1,5 @@
+import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
+import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -24,56 +26,70 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
         MessageModule,
         InputOtpModule,
         RouterModule,
+        AuthWrapperComponent,
+        ChallengeTimerComponent,
     ],
     template: `
-        <div class="flex justify-center items-center min-h-screen bg-gray-50">
-            <div class="w-full max-w-md p-6">
-                <div class="text-center mb-8">
-                    <h1 class="text-3xl font-bold text-gray-800">Verify New Device</h1>
-                    <p class="text-gray-600 mt-2">We've detected a login from a new device</p>
-                </div>
+        <app-auth-wrapper viewName="otp">
+            <div class="flex justify-center items-center h-full">
+                <div class="w-full max-w-lg p-6">
+                    <div class="mb-18 text-center">
+                        <app-challenge-timer />
+                        <h1 class="text-2xl font-bold">Verify New Device</h1>
+                        <p class="text-amber-500 mt-2">We've detected a login from a new device</p>
+                    </div>
 
-                <form [formGroup]="verifyForm" (ngSubmit)="onSubmit()" class="bg-white shadow-md rounded-lg p-8">
-                    <div class="mb-6">
-                        <p class="text-gray-700 mb-4">
-                            For your security, we've sent a verification code to your email address. Please enter that
-                            code below to verify this device.
-                        </p>
+                    <form [formGroup]="verifyForm" (ngSubmit)="onSubmit()">
+                        <div class="mb-6">
+                            <p class="opacity-50 mb-4">
+                                For your security, we've sent a verification code to your email address. Please enter
+                                that code below to verify this device.
+                            </p>
 
-                        <label for="code" class="block text-sm font-medium text-gray-700 mb-4">Verification Code</label>
-                        <div class="flex justify-center">
-                            <p-inputOtp formControlName="code" [length]="8"></p-inputOtp>
+                            <div class="flex justify-center mt-6 mb-18">
+                                <p-inputOtp
+                                    formControlName="code"
+                                    [length]="8"
+                                    [integerOnly]="true"
+                                    size="large"
+                                    (onChange)="onOtpChange($event)"
+                                />
+                            </div>
+                            <small
+                                *ngIf="submitted && verifyForm.controls.code.errors?.['required']"
+                                class="text-rose-500 block mt-2 text-center"
+                            >
+                                Verification code is required
+                            </small>
                         </div>
-                        <small
-                            *ngIf="submitted && verifyForm.controls.code.errors?.['required']"
-                            class="text-red-500 block mt-2 text-center"
-                        >
-                            Verification code is required
-                        </small>
-                    </div>
 
-                    <p-message
-                        *ngIf="error$ | async"
-                        severity="error"
-                        [text]="(error$ | async) || ''"
-                        styleClass="w-full mb-4"
-                    ></p-message>
+                        <div class="my-12">
+                            <p-message
+                                *ngIf="error$ | async"
+                                severity="error"
+                                size="large"
+                                icon="pi pi-exclamation-circle"
+                                [text]="(error$ | async) || ''"
+                                styleClass="w-full place-items-center"
+                            />
 
-                    <button
-                        pButton
-                        type="submit"
-                        label="Verify Device"
-                        icon="pi pi-shield"
-                        class="w-full"
-                        [loading]="(isLoading$ | async) || false"
-                    ></button>
+                            <p-button
+                                type="submit"
+                                label="Verify Device"
+                                icon="pi pi-shield"
+                                [loading]="(isLoading$ | async) || false"
+                                size="large"
+                                styleClass="w-full"
+                            />
+                        </div>
 
-                    <div class="mt-6 text-center">
-                        <a routerLink="/auth/login" class="text-blue-600 hover:text-blue-800 text-sm">Back to login</a>
-                    </div>
-                </form>
+                        <div class="mt-15 text-center">
+                            <a routerLink="/auth/login" class="hover:underline opacity-25 text-sm">Back to login</a>
+                        </div>
+                    </form>
+                </div>
             </div>
-        </div>
+        </app-auth-wrapper>
     `,
 })
 export class DeviceVerifyComponent implements OnInit {
@@ -107,5 +123,12 @@ export class DeviceVerifyComponent implements OnInit {
                 code,
             }),
         );
+    }
+
+    onOtpChange(event: any): void {
+        const value = event.value;
+        if (value && value.length === 8 && /^\d{8}$/.test(value)) {
+            this.onSubmit();
+        }
     }
 }
