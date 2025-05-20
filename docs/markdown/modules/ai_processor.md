@@ -2,7 +2,7 @@
 
 Provides intelligent document processing capabilities using AI models to extract structured information from pharmaceutical documentation, enabling efficient data capture and analysis.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [AI Templating](./ai_templating.md) | [Document Management](./document_management.md) | [Clients](./clients.md)
+**Navigation:** [← Module List](../modules/NAVIGATION.md) | [AI Templating](../modules/ai_templating.md) | [Document Management](../modules/document_management.md) | [Clients](../modules/clients.md)
 
 ## Key Components
 
@@ -83,19 +83,9 @@ Provides intelligent document processing capabilities using AI models to extract
 * Access controls for document processing and results
 * Comprehensive audit logging for all processing activities
 
-## Future Enhancements
-
-1. Adaptive learning from user corrections
-2. Multi-document correlation for information verification
-3. Enhanced table extraction capabilities for complex layouts
-4. Automated document forgery detection
-5. Advanced language support for international documents
-6. Custom domain-specific models for pharmaceutical documents
-7. Zero-shot learning for previously unseen document types
-
 ## User Stories
 
 | Priority | As a... | I want to... | So that... | Acceptance Criteria |
 |----------|---------|--------------|------------|---------------------|
-| High | Quality Control Officer / Project Manager | Process laboratory results automatically | I can quickly capture test data without manual entry | • Upload interface for lab documents<br>• AI extraction of key test parameters<br>• Validation against expected ranges<br>• Verification interface for results<br>• Integration with client product database |
-| High | Quality Control Officer / Project Manager | Configure AI models by document type | Processing can be optimized for different documents | • Model selection interface<br>• Client-specific model preferences<br>• Default model configuration |
+| High | Quality Control Officer / Consultant | Process laboratory results automatically | I can quickly capture test data without manual entry | • Upload interface for lab documents<br>• AI extraction of key test parameters<br>• Validation against expected ranges<br>• Verification interface for results<br>• Integration with client product database |
+| High | Quality Control Officer / Consultant | Configure AI models by document type | Processing can be optimized for different documents | • Model selection interface<br>• Client-specific model preferences<br>• Default model configuration |

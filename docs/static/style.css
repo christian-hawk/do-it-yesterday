@@ -192,6 +192,25 @@ body {
     font-weight: bold;
 }
 
+/* Broken links styling */
+.broken-link {
+    color: #d73a49;
+    text-decoration: line-through;
+    position: relative;
+    cursor: help;
+}
+
+[data-theme="dark"] .broken-link {
+    color: #f85149;
+}
+
+.broken-link:after {
+    content: "⚠️";
+    font-size: 12px;
+    margin-left: 4px;
+    display: inline-block;
+}
+
 /* Search highlighting */
 mark {
     background-color: var(--mark-bg);

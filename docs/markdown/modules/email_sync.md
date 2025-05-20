@@ -73,12 +73,6 @@ Handles the synchronization and processing of emails from designated mailboxes, 
   * Association with projects
   * Full-text indexing of email content
 
-* **Laboratory Integration Module**
-  * Forwarding of lab result emails
-  * Matching results to requests
-  * Test result extraction and formatting
-  * Automated COA (and similar) processing
-
 * **Projects Module**
   * Automated project creation from emails
   * Association of emails with projects
@@ -125,7 +119,7 @@ Handles the synchronization and processing of emails from designated mailboxes, 
 | **As a** | **I want to** | **So that I can** | **Acceptance Criteria** |
 |----------|---------------|-------------------|-------------------------|
 | Quality Control Officer | Configure mailbox connections | Enable processing of relevant emails | • Secure credential storage<br>• OAuth 2.0 integration<br>• Connection testing<br>• Multiple mailbox support |
-| Quality Control Officer | Be notified when draft projects are created from emails | Review and finalize project details | • Real-time notifications<br>• Complete extraction details<br>• Data verification interface<br>• One-click approval<br>• Edit capability for corrections |
+| Quality Control Officer / Consultant | Be notified when draft projects are created from emails | Review and finalize project details | • Real-time notifications<br>• Complete extraction details<br>• Data verification interface<br>• One-click approval<br>• Edit capability for corrections |
 | Disposition Consultant | Receive notifications of lab results | Track important test data | • Result receipt confirmation<br>• Automatic project association<br>• Result summary in notification<br>• Direct links to full results |
 | Disposition Consultant | View email conversation history related to a project | Access all relevant communications | • Threaded conversation view<br>• Attachment preview<br>• Chronological ordering<br>• Search within project emails |
 | System Administrator | Monitor email processing performance | Ensure system reliability | • Processing metrics dashboard<br>• Error rate tracking<br>• Volume statistics<br>• Performance trend analysis<br>• Alerting for processing issues |

@@ -2,7 +2,7 @@
 
 Handles document storage, processing, version control, and workflow management for all files related to the pharmaceutical release process, while providing structured data storage and management through a robust relational database system.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [AI Processing](./ai_processor.md) | [Compliance](./compliance.md)
+**Navigation:** [← Module List](../modules/NAVIGATION.md) | [AI Processing](../modules/ai_processor.md) | [Compliance](../compliance.md)
 
 ## Key Components
 
@@ -16,13 +16,13 @@ Handles document storage, processing, version control, and workflow management f
 
 * **Document Type Management**
   * Support for various document types:
-    * Warehouse receiving reports
-    * Sample request forms
-    * Product specifications
-    * Certificates (Analysis, Compliance, Manufacture)
-    * Carrier forms
-    * Lab test results
-    * Custom documents
+    * Certificate of Manufacture 
+    * Health Canada Group 2-4 Certification 
+    * Temperature Data Logger 
+    * Batch Certificate 
+    * Executed Batch Record 
+    * Fabrication Deviations 
+    * Lab Deviations 
   * Document type recognition and classification
   * Type-specific metadata fields
 
@@ -59,13 +59,13 @@ Handles document storage, processing, version control, and workflow management f
   * Structured data organization
   * Relationship management between entities
   * Replacement for current Excel workbook system
-  * Integration with Sample Request Forms
+  * Integration with Finished Product Specifications
   * Integration with Sample Requirements Summary
   * Integration with Confirmatory Testing Schedule
   * Unified data model connecting all quality documentation
 
-* **Field Validation**
-  * Validation against warehouse receiving reports
+* **Validation**
+  * Validation against various document types
   * Data integrity checks
   * Format verification
   * Cross-reference validation
@@ -223,10 +223,10 @@ Handles document storage, processing, version control, and workflow management f
 | Priority | As a... | I want to... | So that... | Acceptance Criteria |
 |----------|---------|--------------|------------|---------------------|
 | High | Disposition Consultant | Upload documents to the system | They can be processed and linked to the appropriate release | • Multiple document upload support<br>• Common format acceptance<br>• Basic metadata capture<br>• Upload progress indicator |
-| High | Quality Control Officer | Have documents automatically classified | Key information is extracted without manual data entry | • Accurate document type recognition<br>• Data extraction from appropriate fields<br>• User verification interface<br>• Automatic linking to records |
+| High | Disposition Consultant | Have documents automatically classified | Key information is extracted without manual data entry | • Accurate document type recognition<br>• Data extraction from appropriate fields<br>• User verification interface<br>• Automatic linking to records |
 | High | Disposition Consultant | Access all documents related to a disposition | I can perform a thorough review | • Complete document listing<br>• Categorization by document type<br>• Quick preview capability<br>• Download options |
 | Medium | Disposition Consultant | Track document versions | I can see document history and access previous versions | • Version history display<br>• Change tracking<br>• Version comparison<br>• Restore functionality |
-| Low | Quality Control Officer | Compare documents side-by-side | I can verify information consistency across documents | • Two-document comparison view<br>• Difference highlighting<br>• Navigation through differences<br>• Comparison report generation |
+| Low | Disposition Consultant | Compare documents side-by-side | I can verify information consistency across documents | • Two-document comparison view<br>• Difference highlighting<br>• Navigation through differences<br>• Comparison report generation |
 
 ### Database Management
 

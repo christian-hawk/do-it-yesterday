@@ -8,7 +8,7 @@ This document provides a concise overview of the core modules that make up the Q
 
 | Module | Description | Key Features | Documentation |
 |--------|-------------|--------------|---------------|
-| **Authentication** | Secure access control system | • Multi-factor authentication<br>• Role-based access control<br>• Compliance with ISO/SOC standards | [Auth Module](./modules/auth.md) |
+| **Authentication** | Secure access control system | • Multi-factor authentication<br>• Role-based access control<br>• Compliance with ISO/SOC standards | [Auth Module](./modules/auth.md), [Permissions](./modules/permissions.md)
 | **Clients** | Client information management | • Client profiles<br>• CIR integration<br>• Client-specific settings | [Clients Module](./modules/clients.md) |
 | **Projects** | Project and task organization | • Project overview and management<br>• Task assignments<br>• Status tracking | [Projects Module](./modules/projects.md) |
 | **Document & Data Management** | Document storage and data management | • Document organization<br>• Version control<br>• OCR capabilities<br>• Structured data storage<br>• Field validation | [Document & Data Management Module](./modules/document_management.md) |
@@ -36,12 +36,7 @@ The Q&C platform uses a microservices architecture deployed on AWS infrastructur
 
 ## Module Interactions
 
-All modules interact with each other through a secured interface, which enforces authentication and routes requests appropriately. Key interactions include:
-
-1. **Authentication** secures all modules with role-based access control
-2. **Document Management** provides centralized storage for all files
-3. **AI Processing** and **AI Templating** deliver intelligent document analysis to multiple modules
-4. **Email Sync** processes external communications and triggers workflows
+All modules interact with each other through a secured interface, which enforces authentication and routes requests appropriately. 
 
 See the [Architecture](./architecture.md) document for a more detailed view of system design and component interactions.
 

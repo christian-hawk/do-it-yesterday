@@ -165,8 +165,8 @@ To meet various regulatory requirements:
 
 | Priority | As a... | I want to... | So that... | Acceptance Criteria |
 |----------|---------|--------------|------------|---------------------|
-| High | Disposition Consultant | See compliance requirements for each product | I know what requirements must be met for release | • Product-specific requirement display<br>• Requirement categorization<br>• Documentation links<br>• Verification checklist |
-| High | Disposition Consultant | Document compliance decisions | There is evidence of verification for audits | • Decision recording interface<br>• Evidence attachment<br>• Justification documentation<br>• Digital signature capture |
+| High | QCO | See compliance requirements for each product | I know what requirements must be met for release | • Product-specific requirement display<br>• Requirement categorization<br>• Documentation links<br>• Verification checklist |
+| High | QCO | Document compliance decisions | There is evidence of verification for audits | • Decision recording interface<br>• Evidence attachment<br>• Justification documentation<br>• Digital signature capture |
 | Medium | Disposition Consultant | Generate compliance reports | I can provide documentation for audits | • Report templates<br>• Evidence package generation<br>• Audit-ready formatting<br>• Digital signing options |
 
 ## Implementation Requirements

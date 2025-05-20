@@ -47,6 +47,8 @@ This document outlines the logical development sequence for the Quality and Comp
 │ Handover & Training          │               │               │               │               │      ████│
 ├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
 │ Continuous Integration       │███████████████│███████████████│███████████████│███████████████│██████████│
+├─────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ Project Management           │███████████████│███████████████│███████████████│███████████████│██████████│
 └─────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -217,7 +219,7 @@ The implementation follows a user-centered, business-first approach that priorit
    * Implement core functionality using simplified data storage initially
 
 3. **Document & Data Infrastructure** (Month 1-2)
-   * Implement Document Management module after initial business module development
+   * Core business module development
    * Design database schema based on business requirements gathered from first modules
    * Implement document storage, classification, and version control
    * Migrate early business entities to formal database structures

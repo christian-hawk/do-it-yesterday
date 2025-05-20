@@ -2,7 +2,7 @@
 
 Manages pharmaceutical client information and relationships, serving as the foundation for organizing product data and compliance activities. This module provides comprehensive client management with AI-assisted data extraction and automated compliance verification.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [Projects](./projects.md) | [Document Management](./document_management.md) | [AI Processing](./ai_processor.md) | [AI Templating](./ai_templating.md)
+**Navigation:** [← Module List](../modules/NAVIGATION.md) | [Projects](../modules/projects.md) | [Document Management](../modules/document_management.md) | [AI Processing](../modules/ai_processor.md) | [AI Templating](../modules/ai_templating.md)
 
 **Data Models:** [Client Information Record](../data_models/clientinformationrecord.md)
 
@@ -57,6 +57,7 @@ Manages pharmaceutical client information and relationships, serving as the foun
     * [Sample Requirements Summary (QR-015-1)](../data_models/clientinformationrecord.md#quality-documentation-entity)
     * [Confirmatory Testing Schedule (QR-049-1)](../data_models/clientinformationrecord.md#quality-documentation-entity)
     * Master Product Database
+    * Finished Product Specification
 
 * **Version Control**
   * Versioning for client fields and settings
@@ -69,11 +70,8 @@ Manages pharmaceutical client information and relationships, serving as the foun
   * Integration with document management system
   * Automatic filing based on client identifiers
   * Metadata tagging
-  * Storage of quality documentation forms:
-    * Sample Request Forms (QR-036-1)
-    * Sample Requirements Summary (QR-015-1)
-    * Confirmatory Testing Schedule (QR-049-1)
-  * Unified data model with Master Product Database
+  * Storage of quality and compliance documents (incoming, generated)
+  * Unified data model with Master Product Database and other core documents
 
 ## Integration Points
 
@@ -113,6 +111,7 @@ Manages pharmaceutical client information and relationships, serving as the foun
 
 * **Client Dashboard**
   * Overview of client information
+    * Ability to export into PDF
   * Client activity summary
   * Quick access to related projects
   * Status indicators
@@ -163,9 +162,9 @@ The data model includes:
 - **Contacts**: Personnel information across all entities - [Full Definition](../data_models/clientinformationrecord.md#5-contacts)
 
 #### Quality Documentation Tables
-- **Sample Request Forms** (QR-036-1): Links to Products
-- **Sample Requirements Summary** (QR-015-1): Links to Products and Testing requirements
-- **Confirmatory Testing Schedule** (QR-049-1): Links to Products and testing timelines
+- Finished Product Specification
+- Sample Requirements Summary
+- Confirmatory Testing Schedule
 
 #### Process Configuration Tables
 - **DispositionProcessConfig**: Settings for product assessment and release - [Full Definition](../data_models/clientinformationrecord.md#11-dispositionprocessconfig)

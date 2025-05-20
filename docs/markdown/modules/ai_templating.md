@@ -2,7 +2,7 @@
 
 Provides a simple templating system for document extraction, allowing users to select fields from dropdowns and add custom fields based on client requirements.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [AI Processing](./ai_processor.md) | [Clients](./clients.md) | [Projects](./projects.md)
+**Navigation:** [← Module List](../modules/NAVIGATION.md) | [AI Processing](../modules/ai_processor.md) | [Clients](../modules/clients.md) | [Projects](../modules/projects.md)
 
 ## Key Components
 

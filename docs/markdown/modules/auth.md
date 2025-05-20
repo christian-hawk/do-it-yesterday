@@ -2,7 +2,7 @@
 
 Provides secure access control to the platform with multi-factor authentication, comprehensive audit logging, and account security features.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [Main Documentation](../README.md) | [Security Documentation](../security.md)
+**Navigation:** [← Module List](../modules/NAVIGATION.md) | [Main Documentation](../README.md) | [Security Documentation](../security.md)
 
 ## Key Components
 

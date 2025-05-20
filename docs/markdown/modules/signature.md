@@ -2,7 +2,7 @@
 
 Provides secure digital signature capabilities for all documents requiring approval within release process, ensuring proper authorization, compliance, and audit trails. The module supports multiple signature types compliant with 21 CFR Part 11, eIDAS, and other electronic signature standards.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [Document Management](./document_management.md) | [Projects](./projects.md)
+**Navigation:** [← Module List](../modules/NAVIGATION.md) | [Document Management](../modules/document_management.md) | [Projects](../modules/projects.md)
 
 ## Key Components
 

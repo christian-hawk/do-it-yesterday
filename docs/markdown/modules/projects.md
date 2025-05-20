@@ -144,7 +144,8 @@ The Projects module manages pharmaceutical release projects that organize and tr
    - **Automatic Initiation:** Email with attachment(s) from Warehouse is analyzed by system
    - **Semi-Automatic Initiation:** Quality Control Officer (QCO) uploads documents to system
    - **Manual Initiation:** QCO manually enters all required information
-2. System extracts key information from documentation:
+2. QCO assigns Disposition Consultant (DC) from available team members
+3. System extracts key information from documentation:
    - Client details
    - Product identification
    - Batch/lot information
@@ -152,15 +153,14 @@ The Projects module manages pharmaceutical release projects that organize and tr
    - Condition of Shipment data
    - Visual Inspection of Product Data
    - Temperature data (if applicable)
-3. QCO reviews extracted data for completeness and accuracy
+3. DC reviews extracted data for completeness and accuracy
 4. System validates product against Master Product Database
-5. QCO confirms or corrects extracted information
-6. QCO selects client from database (or system auto-selects the client)
-7. QCO documents any special conditions or handling requirements
-8. QCO assigns Disposition Consultant from available team members
-9.  QCO finalizes project setup and initiates workflow
-10. System generates notifications to assigned team members
-11. Project appears in Pending Release Dashboard with "Initiated" status
+5. DC confirms or corrects extracted information
+6. DC selects client from database (or system auto-selects the client)
+7. DC documents any special conditions or handling requirements
+8. DC finalizes project setup and initiates workflow
+9. System generates notifications to assigned team members
+10. Project appears in Pending Release Dashboard with "Initiated" status
 
 **Technical Requirements:**
 - Email parsing functionality for receiving reports
@@ -274,7 +274,7 @@ The initial documentation will create a record in the system consisting of two m
   - Quality Control inspection samples
   - Retention samples
   - Other samples (Health Canada, client requests, etc.)
-- Form review and approval by Quality Control Officer
+- Form review and approval by DC
 - Distribution to Warehouse with specific handling instructions
 
 **Required Documents for the Workflow:**
@@ -301,7 +301,7 @@ The initial documentation will create a record in the system consisting of two m
 6. DC reviews and adjusts calculated quantities if needed
 7. DC adds any special handling or shipping instructions
 8. DC submits completed form for QCO approval
-9. QCO reviews and approves the Sample Request Form
+9. DC reviews and approves the Sample Request Form
 10. System generates formal Sample Request Form
 11. System distributes the form to warehouse via email
 12. System updates project status and notifies relevant stakeholders
@@ -419,7 +419,7 @@ The initial documentation will create a record in the system consisting of two m
    - Notifies disposition manager and project managers
    - Creates task for deviation review and assessment
    - Links to relevant regulatory guidelines and historical cases
-5. Disposition manager reviews AI-flagged deviations:
+5. Disposition Consultant reviews AI-flagged deviations:
    - Reviews AI analysis and categorization
    - Confirms or adjusts severity assessment
    - Documents additional observations
@@ -498,8 +498,8 @@ The initial documentation will create a record in the system consisting of two m
 5. System presents extracted data for PIC verification
 6. PIC confirms or corrects extracted data
 7. System integrates photo evidence and form data into inspection record
-8. QCO receives notification of completed inspection for review
-9. QCO reviews inspection data and photos before approval
+8. Disposition Consultant receives notification of completed inspection for review
+9. Disposition Consultant reviews inspection data and photos before approval
 
 **Technical Requirements:**
 - Mobile-optimized photo capture interface
@@ -743,8 +743,8 @@ The document is generated based on attached photographs and previous project doc
 
 | Priority | As a... | I want to... | So that... | Acceptance Criteria |
 |----------|---------|--------------|------------|---------------------|
-| High | Quality Control Officer | Create and set up new release projects | I can track all activities related to a product release | - Client selection<br>- Product and batch information capture<br>- Team assignment functionality<br>- Timeline establishment<br>- Initial status setting |
-| High | Quality Control Officer | Process warehouse receiving information | I can initiate the release process with accurate data | - Support for multiple initiation methods (email, manual, semi-automatic)<br>- AI data extraction from documentation<br>- Data validation against Master Product Database<br>- Client-specific requirements application |
+| High | Disposition Consultant | Create and set up new release projects | I can track all activities related to a product release | - Client selection<br>- Product and batch information capture<br>- Team assignment functionality<br>- Timeline establishment<br>- Initial status setting |
+| High | Disposition Consultant | Process warehouse receiving information | I can initiate the release process with accurate data | - Support for multiple initiation methods (email, manual, semi-automatic)<br>- AI data extraction from documentation<br>- Data validation against Master Product Database<br>- Client-specific requirements application |
 | High | Disposition Consultant | Access all project-related documentation | I can review all information needed for disposition | - Comprehensive document organization<br>- Document status tracking<br>- Quick access to core documents<br>- Version control for modified documents |
 | High | Disposition Consultant | Generate sample request forms | I can ensure appropriate samples are collected for testing | - Integration with Master Product Database<br>- Calculation of required sample quantities<br>- QCO approval workflow<br>- Distribution to warehouse |
 | High | Disposition Consultant | Receive AI-powered deviation alerts | I can quickly address quality issues in lab results | - Automated deviation detection<br>- Risk-based deviation categorization<br>- Real-time notifications<br>- Context-rich deviation reports<br>- Decision support recommendations |

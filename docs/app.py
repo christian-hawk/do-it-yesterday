@@ -139,7 +139,20 @@ def process_markdown(content, file_path):
         if src and not src.startswith(('http://', 'https://', '/')):
             # Calculate relative path from file to image
             file_dir = os.path.dirname(file_path)
-            img_path = os.path.normpath(os.path.join(file_dir, src))
+            
+            # Handle ./ prefix for images
+            clean_src = src
+            if src.startswith('./'):
+                clean_src = src[2:]  # Remove ./ prefix
+                
+            img_path = os.path.normpath(os.path.join(file_dir, clean_src))
+            print(f"Processing relative image: {src} -> {img_path}")
+            
+            if os.path.exists(img_path):
+                print(f"Image file exists: {img_path}")
+            else:
+                print(f"WARNING: Image file does not exist: {img_path}")
+                
             img_rel_path = os.path.relpath(img_path, DOCS_DIR)
             img['src'] = f'/{img_rel_path}'
     
@@ -160,17 +173,64 @@ def process_markdown(content, file_path):
             elif href.endswith('.md'):
                 # Calculate absolute path
                 if not href.startswith('/'):
+                    # Handle relative paths with ./ or ../ prefix or without prefix
                     file_dir = os.path.dirname(file_path)
-                    link_path = os.path.normpath(os.path.join(file_dir, href))
-                    link_rel_path = os.path.relpath(link_path, DOCS_DIR)
-                    a['href'] = f'/view/{link_rel_path}'
+                    # Explicitly strip ./ prefix if it exists (common in module navigation)
+                    clean_href = href
+                    if href.startswith('./'):
+                        clean_href = href[2:]  # Remove ./ prefix
+                    
+                    # If in modules directory, ensure links remain in modules directory
+                    if 'modules/' in file_path and not href.startswith('../'):
+                        # For links like "document_management.md" or "./auth.md" in modules directory
+                        # Make sure they stay in the modules directory
+                        if not clean_href.startswith('modules/'):
+                            # Handle links within the same directory
+                            link_path = os.path.normpath(os.path.join(file_dir, clean_href))
+                            print(f"Processing modules relative link: {href} -> {link_path}")
+                        else:
+                            # This shouldn't happen often, but handle it just in case
+                            link_path = os.path.normpath(os.path.join(DOCS_DIR, clean_href))
+                            print(f"Processing absolute modules link: {href} -> {link_path}")
+                    else:
+                        # For any other path, process normally
+                        link_path = os.path.normpath(os.path.join(file_dir, clean_href))
+                        print(f"Processing relative link: {href} -> {link_path}")
+                    
+                    # Verify the target file exists (for debugging)
+                    if os.path.exists(link_path):
+                        print(f"Target file exists: {link_path}")
+                        link_rel_path = os.path.relpath(link_path, DOCS_DIR)
+                        a['href'] = f'/view/{link_rel_path}'
+                    else:
+                        print(f"WARNING: Target file does not exist: {link_path}")
+                        # Add a class to mark broken links and preserve the original href for debugging
+                        a['class'] = a.get('class', '') + ' broken-link'
+                        a['data-original-href'] = href
+                        a['title'] = f"Broken link: {href}"
+                        # Try to provide a best-effort link in case the file might exist in a different location
+                        filename = os.path.basename(clean_href)
+                        a['href'] = f'/search?q={filename}'
                 else:
                     # Just append /view to absolute paths
                     a['href'] = f'/view{href}'
             elif not href.startswith(('#', '/')):
                 # For other file types, make absolute
                 file_dir = os.path.dirname(file_path)
-                link_path = os.path.normpath(os.path.join(file_dir, href))
+                
+                # Handle ./ prefix for other file types as well
+                clean_href = href
+                if href.startswith('./'):
+                    clean_href = href[2:]  # Remove ./ prefix
+                
+                link_path = os.path.normpath(os.path.join(file_dir, clean_href))
+                print(f"Processing relative link (non-MD): {href} -> {link_path}")
+                
+                if os.path.exists(link_path):
+                    print(f"Target file exists: {link_path}")
+                else:
+                    print(f"WARNING: Target file does not exist: {link_path}")
+                
                 link_rel_path = os.path.relpath(link_path, DOCS_DIR)
                 a['href'] = f'/{link_rel_path}'
     

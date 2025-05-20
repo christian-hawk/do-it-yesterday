@@ -2,7 +2,7 @@
 
 Provides role-based authorization, permission management, and access control to ensure users have appropriate access to platform resources.
 
-**Navigation:** [← Module List](./NAVIGATION.md) | [Main Documentation](../README.md) | [Security Documentation](../security.md)
+**Navigation:** [← Module List](../modules/NAVIGATION.md) | [Main Documentation](../README.md) | [Security Documentation](../security.md)
 
 ## Key Components
 
@@ -213,7 +213,7 @@ System Administrators can:
 | QCO | Assign consultants to projects | Work is properly distributed | • Project assignment interface<br>• Role-based task assignment<br>• Assignment notifications |
 | Disposition Consultant | View my assigned projects | I can focus on my responsibilities | • Role-filtered project list<br>• Client context filtering<br>• Permission-based data access |
 | System Administrator | Create custom roles | I can address specific business needs | • Role customization interface<br>• Permission template application<br>• Custom role testing |
-| QCO | Generate reports for my clients | I can track progress and compliance | • Client-scoped reporting<br>• Permission-based data filtering<br>• Export capabilities |
+| QCO / Consultant | Generate reports for my clients | I can track progress and compliance | • Client-scoped reporting<br>• Permission-based data filtering<br>• Export capabilities |
 
 ## Compliance Requirements
 

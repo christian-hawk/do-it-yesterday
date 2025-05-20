@@ -1,8 +1,8 @@
-# Security & Compliance
+# Security
 
 This document outlines the security measures and compliance goals for the Q&C platform.
 
-**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Authentication Module](./modules/auth.md) | [Compliance Module](./modules/compliance.md) | [Compliance Standards](./compliance.md)
+**Navigation:** [← Documentation Home](./NAVIGATION.md) | [Authentication Module](./modules/auth.md) | [Compliance Standards](./compliance.md)
 
 ## Compliance Goals
 
