@@ -17,6 +17,8 @@ import { v4 as uuid } from 'uuid';
 import { MfaEntity } from '../entities';
 import { MfaSetupPayload, VerifyMFAMethodPayload } from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
+import { AuthLogService } from './auth-log.service';
+import { Request } from 'express';
 
 @Injectable()
 export class MfaService {
@@ -27,6 +29,7 @@ export class MfaService {
         private readonly userService: UserService,
         private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
+        private readonly authLogService: AuthLogService,
     ) {
         this.totpOptions = {
             digits: 6,
@@ -185,7 +188,7 @@ export class MfaService {
     /**
      * Verify an MFA method using the provided code
      */
-    async verifyMfaMethod({ mfaMethodId, code }: VerifyMFAMethodPayload): Promise<boolean> {
+    async verifyMfaMethod({ mfaMethodId, code, req }: VerifyMFAMethodPayload): Promise<boolean> {
         const mfa = await this.mfaRepository.findOneExtended({
             where: { id: mfaMethodId },
             include: ['secret'],
@@ -194,7 +197,7 @@ export class MfaService {
         if (!mfa) {
             throw new NotFoundException('MFA method not found');
         }
-        const { status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts, otpGeneratedAt } = mfa;
+        const { userId, status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts, otpGeneratedAt } = mfa;
         if (!secret && type !== MfaType.TOTP) {
             throw new ForbiddenException('Please request a code first');
         }
@@ -257,6 +260,9 @@ export class MfaService {
                 });
                 return true;
             } else {
+                if (req && userId) {
+                    await this.authLogService.logInvalidMfaCode(userId, req);
+                }
                 const newFailedAttempts = (failedAttempts || 0) + 1;
                 if (newFailedAttempts >= 5) {
                     await this.mfaRepository.update(mfaMethodId, {

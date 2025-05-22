@@ -1,11 +1,10 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
-import { DeviceEntity, UserAgentEntity } from '@qc/modules/auth/entities';
+import { DeviceEntity } from '@qc/modules/auth/entities';
 import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
 import { DeviceStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Request } from 'express';
-import { UAParser } from 'ua-parser-js';
 import { v4 as uuid } from 'uuid';
 import {
     AuthChallengeTokenPayload,
@@ -18,54 +17,21 @@ import {
     DeviceVerifyPayload,
 } from '../interfaces';
 import { DeviceRepository } from '../repositories/device.repository';
-import { UserAgentRepository } from '../repositories/user-agent.repository';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { DeviceVerifiedEvent } from '../events/device-verified.event';
+import { AuthLogService } from './auth-log.service';
+import { UserAgentService } from './user-agent.service';
 
 @Injectable()
 export class DeviceService {
     constructor(
         private readonly deviceRepository: DeviceRepository,
-        private readonly userAgentRepository: UserAgentRepository,
+        private readonly userAgentService: UserAgentService,
         private readonly helpersService: HelpersService,
         private readonly jwtService: JWTService,
         private readonly eventEmitter: EventEmitter2,
+        private readonly authLogService: AuthLogService,
     ) {}
-
-    /**
-     * Creates a device signature based on provided device information
-     */
-    createDeviceSignature(req: Request): DeviceSignature {
-        const userAgent = req.headers['user-agent'] || 'Unknown';
-        const ipAddress = req.ip || '0.0.0.0';
-        const fingerprint = (req.headers['x-device-fingerprint'] as string) || 'unknown';
-        const parsedUserAgent = this.parseUserAgent(userAgent);
-
-        if (fingerprint && fingerprint !== 'unknown') {
-            return {
-                identifierType: 'fingerprint',
-                value: fingerprint,
-                parsedUserAgent,
-                fullUserAgent: userAgent,
-            };
-        }
-
-        if (userAgent && userAgent !== 'Unknown') {
-            return {
-                identifierType: 'userAgent',
-                value: parsedUserAgent,
-                parsedUserAgent,
-                fullUserAgent: userAgent,
-            };
-        }
-
-        return {
-            identifierType: 'ipAddress',
-            value: ipAddress,
-            parsedUserAgent,
-            fullUserAgent: userAgent,
-        };
-    }
 
     /**
      * Finds an existing trusted device by user ID and signature
@@ -107,9 +73,7 @@ export class DeviceService {
             });
 
             if (deviceSignature.identifierType === 'userAgent' && deviceSignature.fullUserAgent) {
-                const userAgent = await this.userAgentRepository.findOneExtended({
-                    where: { fullUserAgent: deviceSignature.fullUserAgent },
-                });
+                const userAgent = await this.userAgentService.findOrCreateUserAgent(deviceSignature.fullUserAgent);
 
                 if (userAgent) {
                     const matchingDevice = devices.find((device) => device.userAgentId === userAgent.id);
@@ -137,55 +101,6 @@ export class DeviceService {
     }
 
     /**
-     * Finds or creates UserAgentEntity
-     */
-    private async findOrCreateUserAgent(userAgent: string): Promise<UserAgentEntity> {
-        if (!userAgent || userAgent === 'Unknown') {
-            userAgent = 'Unknown';
-        }
-
-        const existingUserAgent = await this.userAgentRepository.findOneExtended({
-            where: { fullUserAgent: userAgent },
-        });
-
-        if (existingUserAgent) {
-            return existingUserAgent;
-        }
-
-        const parsedUserAgent = this.parseUserAgent(userAgent);
-
-        try {
-            const parser = new UAParser(userAgent);
-            const result = parser.getResult();
-
-            const now = new Date();
-            return await this.userAgentRepository.save({
-                id: uuid(),
-                fullUserAgent: userAgent,
-                parsedUserAgent,
-                browser: result.browser.name || 'Unknown Browser',
-                os: result.os.name || 'Unknown OS',
-                deviceType: result.device.type || undefined,
-                createdAt: now,
-                updatedAt: now,
-            });
-        } catch (error) {
-            console.error('Error parsing user agent:', error);
-            const now = new Date();
-            return await this.userAgentRepository.save({
-                id: uuid(),
-                fullUserAgent: userAgent,
-                parsedUserAgent,
-                browser: 'Unknown',
-                os: 'Unknown',
-                deviceType: undefined,
-                createdAt: now,
-                updatedAt: now,
-            });
-        }
-    }
-
-    /**
      * Creates a new device in pending status
      */
     async createDevice({
@@ -201,7 +116,7 @@ export class DeviceService {
                 ? deviceSignature.value
                 : fingerprint || `generated-${crypto.randomBytes(8).toString('hex')}`;
 
-        const userAgentEntity = await this.findOrCreateUserAgent(userAgent);
+        const userAgentEntity = await this.userAgentService.findOrCreateUserAgent(userAgent);
 
         const existingPendingDevice = await this.deviceRepository.findOneExtended({
             where: {
@@ -250,7 +165,7 @@ export class DeviceService {
     }
 
     /**
-     * Verifies a device using verification token
+     * Verifies a device using the provided verification code
      */
     async verifyDevice({ code, userId, token, req }: DeviceVerifyPayload): Promise<ChallengeOutput> {
         let incomingPayload: AuthChallengeTokenPayload;
@@ -266,17 +181,26 @@ export class DeviceService {
 
         const device = await this.findExistingDevice({
             userId,
-            deviceSignature: this.createDeviceSignature(req),
+            deviceSignature: this.userAgentService.createDeviceSignature(req),
             deviceStatus: DeviceStatus.PENDING,
         });
 
-        if (!device || !device.verificationCode || !(await bcrypt.compare(code, device.verificationCode))) {
-            throw new BadRequestException('Invalid or expired verification token');
+        if (!device || !device.verificationCode) {
+            throw new NotFoundException('No pending device verification found.');
+        }
+
+        const isValid = await bcrypt.compare(code, device.verificationCode);
+        if (!isValid) {
+            if (req) {
+                await this.authLogService.logInvalidDeviceVerification(userId, req);
+            }
+            throw new BadRequestException('Invalid verification code.');
         }
 
         await this.deviceRepository.update(device.id, {
             status: DeviceStatus.TRUSTED,
             verificationCode: null,
+            lastLoginAt: new Date(),
         });
 
         return new Promise<ChallengeOutput>((resolve, reject) => {
@@ -332,34 +256,6 @@ export class DeviceService {
         return true;
     }
 
-    private parseUserAgent(userAgent: string): string {
-        if (!userAgent || userAgent === 'Unknown') {
-            return 'Unknown Device';
-        }
-
-        if (userAgent.includes('PostmanRuntime')) {
-            return 'Postman API Client';
-        }
-
-        try {
-            const parser = new UAParser(userAgent);
-            const result = parser.getResult();
-
-            const browser = result.browser.name || 'Unknown Browser';
-            const os = result.os.name || 'Unknown OS';
-            const osVersion = result.os.version ? ` ${result.os.version}` : '';
-            const deviceType = result.device.type
-                ? ` (${result.device.type.charAt(0).toUpperCase() + result.device.type.slice(1)})`
-                : '';
-            const deviceModel = result.device.model ? ` ${result.device.model}` : '';
-
-            return `${browser} on ${os}${osVersion}${deviceType}${deviceModel}`;
-        } catch (error) {
-            console.error('Error parsing user agent:', error);
-            return `${userAgent.substring(0, 30)}${userAgent.length > 30 ? '...' : ''}`;
-        }
-    }
-
     public async handleDeviceVerification(userId: string, req: Request): Promise<DeviceDetectionResult | null> {
         if (!req) {
             return null;
@@ -368,7 +264,7 @@ export class DeviceService {
         const userAgent = req.headers['user-agent'] || 'Unknown';
         const ipAddress = req.ip || '0.0.0.0';
         const fingerprint = (req.headers['x-device-fingerprint'] as string) || 'unknown';
-        const deviceSignature = this.createDeviceSignature(req);
+        const deviceSignature = this.userAgentService.createDeviceSignature(req);
         const existingDevice = await this.findExistingDevice({ userId, deviceSignature });
 
         if (existingDevice) {

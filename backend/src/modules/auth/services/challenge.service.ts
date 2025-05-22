@@ -142,6 +142,7 @@ export class ChallengeService {
         const isMfaVerified = await this.mfaService.verifyMfaMethod({
             mfaMethodId: incomingPayload.mfaMethodId,
             code,
+            req,
         });
         if (!isMfaVerified) {
             throw new UnauthorizedException('Invalid MFA code.');

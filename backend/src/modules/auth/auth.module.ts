@@ -3,16 +3,16 @@ import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UsersModule } from '@qc/modules/users';
 import { AuthController, MfaMethodsController, DevicesController, ChallengeController } from './controllers';
-import { DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity } from './entities';
-import { DeviceRepository, MfaRepository, PasswordHistoryRepository, UserAgentRepository } from './repositories';
-import { AuthService, DeviceService, MfaService, PasswordPolicyService, ChallengeService } from './services';
+import { DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity, AuthLogEntity } from './entities';
+import { DeviceRepository, MfaRepository, PasswordHistoryRepository, UserAgentRepository, AuthLogRepository } from './repositories';
+import { AuthService, DeviceService, MfaService, PasswordPolicyService, ChallengeService, AuthLogService, UserAgentService } from './services';
 import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Global()
 @Module({
     imports: [
-        TypeOrmModule.forFeature([DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity]),
+        TypeOrmModule.forFeature([DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity, AuthLogEntity]),
         forwardRef(() => UsersModule),
         PassportModule.register({ defaultStrategy: 'jwt' }),
         EventEmitterModule,
@@ -24,6 +24,8 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         DeviceService,
         PasswordPolicyService,
         ChallengeService,
+        AuthLogService,
+        UserAgentService,
         LocalStrategy,
         JwtStrategy,
         JwtRefreshStrategy,
@@ -31,6 +33,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         MfaRepository,
         PasswordHistoryRepository,
         UserAgentRepository,
+        AuthLogRepository,
     ],
     exports: [AuthService, PasswordPolicyService, JwtStrategy, JwtRefreshStrategy, LocalStrategy, PassportModule],
 })

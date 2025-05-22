@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AcceptsAuthChallengeToken, AuthInfo } from '../decorators';
 import { JWTAuthGuard } from '../guards';
 import { ApiPaginatedResponse, ApiResourceResponse, PaginatedResult } from '@qc/modules/common';
 import { plainToInstance } from 'class-transformer';
+import { Request } from 'express';
 
 import { MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto, MfaMethodResponseDto } from '@qc/shared/dto';
 import { MfaService } from '../services';
@@ -78,10 +79,12 @@ export class MfaMethodsController {
     async verifyMfaMethod(
         @Body() verifyDto: MfaVerifyRequestDto,
         @Param('mfaMethodId') mfaMethodId: string,
+        @Req() req: Request,
     ): Promise<{ success: boolean }> {
         const success = await this.mfaService.verifyMfaMethod({
             mfaMethodId,
             code: verifyDto.code,
+            req,
         });
 
         return { success };

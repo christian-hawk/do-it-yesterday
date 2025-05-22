@@ -29,6 +29,7 @@ import {
 import { PasswordPolicyService } from './password-policy.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AuthLoginInitiatedEvent } from '../events/auth-login-initiated.event';
+import { AuthLogService } from './auth-log.service';
 
 @Injectable()
 export class AuthService {
@@ -38,6 +39,7 @@ export class AuthService {
         private readonly configService: ConfigService,
         private readonly passwordPolicyService: PasswordPolicyService,
         private readonly eventEmitter: EventEmitter2,
+        private readonly authLogService: AuthLogService,
     ) {}
 
     private async updateRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
@@ -46,7 +48,7 @@ export class AuthService {
         await this.usersService.saveRefreshToken(userId, hashedRefreshToken);
     }
 
-    public async validateUser(email: string, password: string): Promise<Partial<User> | null> {
+    public async validateUser(email: string, password: string, req: Request): Promise<Partial<User> | null> {
         const user = await this.usersService.findForAuthentication({ email });
         if (!user) {
             return null;
@@ -61,6 +63,7 @@ export class AuthService {
         }
         const isPasswordValid = await user.comparePassword(password);
         if (!isPasswordValid) {
+            await this.authLogService.logFailedLogin(user.id, req);
             const failedAttempts = await this.usersService.incrementFailedLoginAttempts(user.id);
             if (failedAttempts >= this.configService.get<number>(ConfigKey.MAX_FAILED_LOGIN_ATTEMPTS, 10)) {
                 await this.usersService.blockUserAccount(user.id);
