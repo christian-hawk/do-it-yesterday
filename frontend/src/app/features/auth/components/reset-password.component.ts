@@ -2,7 +2,7 @@ import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrappe
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +12,6 @@ import { MessageModule } from 'primeng/message';
 import { AuthActions } from '@/app/+state/auth';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { AuthService } from '../../../core/services/auth.service';
-import { StrongPasswordCreationComponent } from '@/app/shared/components/password-input/strong-password-creation.component';
 
 @Component({
     selector: 'app-reset-password',
@@ -26,7 +25,6 @@ import { StrongPasswordCreationComponent } from '@/app/shared/components/passwor
         CardModule,
         MessageModule,
         RouterModule,
-        StrongPasswordCreationComponent,
         AuthWrapperComponent,
         ProgressSpinner,
     ],
