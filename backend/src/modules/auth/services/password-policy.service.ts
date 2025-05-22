@@ -84,7 +84,11 @@ export class PasswordPolicyService {
         if (allHistory.length > this.passwordHistoryLimit) {
             const entriesToDelete = allHistory.slice(this.passwordHistoryLimit);
             for (const entry of entriesToDelete) {
-                await repository.delete(entry.id);
+                if (repository instanceof PasswordHistoryRepository) {
+                    await repository.hardDelete(entry.id);
+                } else {
+                    await repository.delete(entry.id);
+                }
             }
         }
     }

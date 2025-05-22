@@ -7,6 +7,7 @@ import {
     ManyToOne,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
+    DeleteDateColumn,
 } from 'typeorm';
 import { DeviceStatus } from '@qc/shared/enums';
 import { UserEntity } from '@qc/modules/users';
@@ -71,6 +72,10 @@ export class DeviceEntity {
     @ApiProperty({ description: 'Timestamp when the device was last updated' })
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
+
+    @ApiProperty({ description: 'Timestamp when the record was deleted' })
+    @DeleteDateColumn({ type: 'timestamp' })
+    deletedAt: Date;
 }
 
 export const DEVICE_ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof DeviceEntity> = ['verificationCode'];

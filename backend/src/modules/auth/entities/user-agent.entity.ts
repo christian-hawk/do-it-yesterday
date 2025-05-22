@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+    Column,
+    CreateDateColumn,
+    DeleteDateColumn,
+    Entity,
+    OneToMany,
+    PrimaryGeneratedColumn,
+    UpdateDateColumn,
+} from 'typeorm';
 import { DeviceEntity } from './device.entity';
 
 @Entity('user_agents')
@@ -41,4 +49,8 @@ export class UserAgentEntity {
     @ApiProperty({ description: 'Timestamp when the user agent was last updated' })
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
+
+    @ApiProperty({ description: 'Timestamp when the record was deleted' })
+    @DeleteDateColumn({ type: 'timestamp' })
+    deletedAt: Date;
 }

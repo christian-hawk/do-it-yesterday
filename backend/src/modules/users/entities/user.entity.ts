@@ -5,7 +5,7 @@ import {
     BeforeInsert,
     BeforeUpdate,
     Column,
-    CreateDateColumn,
+    CreateDateColumn, DeleteDateColumn,
     Entity,
     Index,
     PrimaryGeneratedColumn,
@@ -64,6 +64,10 @@ export class UserEntity implements User {
     @ApiProperty({ description: 'Timestamp when the user was last updated' })
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
+
+    @ApiProperty({ description: 'Timestamp when the record was deleted' })
+    @DeleteDateColumn({ type: 'timestamp' })
+    deletedAt: Date;
 
     @BeforeInsert()
     @BeforeUpdate()

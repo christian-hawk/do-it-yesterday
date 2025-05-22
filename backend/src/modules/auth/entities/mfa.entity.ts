@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
     Column,
-    CreateDateColumn,
+    CreateDateColumn, DeleteDateColumn,
     Entity,
     JoinColumn,
     ManyToOne,
@@ -83,6 +83,10 @@ export class MfaEntity {
     @ApiProperty({ description: 'Timestamp when the MFA method was last updated' })
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
+
+    @ApiProperty({ description: 'Timestamp when the record was deleted' })
+    @DeleteDateColumn({ type: 'timestamp' })
+    deletedAt: Date;
 }
 
 export const MFA_ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof MfaEntity> = ['secret'];
