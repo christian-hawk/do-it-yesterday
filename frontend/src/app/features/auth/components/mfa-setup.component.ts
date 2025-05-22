@@ -94,23 +94,20 @@ export class MfaSetupComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
+    readonly #hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
+    readonly #challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
 
-    steps: MenuItem[] = [{ label: 'Method' }, { label: 'Setup' }, { label: 'Verify' }];
-    currentStep = 0;
-    mfaMethod = '';
+    public readonly steps: MenuItem[] = [{ label: 'Method' }, { label: 'Setup' }, { label: 'Verify' }];
+    public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
+    public readonly phoneForm: FormGroup;
+    public readonly otpForm: FormGroup;
 
-    totpSetupData: MfaSetupResponseDto | null = null;
-
-    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
-    error$ = this.#store.select(AuthSelectors.selectAuthError);
-    hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
-    challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
-
-    phoneForm: FormGroup;
-    phoneFormSubmitted = false;
-
-    otpForm: FormGroup;
-    otpFormSubmitted = false;
+    public currentStep = 0;
+    public mfaMethod = '';
+    public totpSetupData: MfaSetupResponseDto | null = null;
+    public otpFormSubmitted = false;
+    public phoneFormSubmitted = false;
 
     constructor() {
         this.phoneForm = this.#formBuilder.group({
@@ -123,13 +120,13 @@ export class MfaSetupComponent implements OnInit {
     }
 
     ngOnInit(): void {
-        this.hasChallenge$.subscribe((hasChallenge) => {
+        this.#hasChallenge$.subscribe((hasChallenge) => {
             if (!hasChallenge) {
                 this.#router.navigate(['/auth/login']);
             }
         });
 
-        this.challengeInfo$.subscribe((challengeInfo) => {
+        this.#challengeInfo$.subscribe((challengeInfo) => {
             if (!challengeInfo || (challengeInfo.type !== 'MFAConfig' && challengeInfo.type !== 'MFA')) {
                 this.#router.navigate(['/auth/login']);
             }

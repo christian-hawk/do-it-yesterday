@@ -6,6 +6,7 @@ import {
     UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuthPasswordResetInitiatedEvent } from '@qc/modules/auth/events';
 import { JWTService } from '@qc/modules/common';
 
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
@@ -175,31 +176,22 @@ export class AuthService {
         );
 
         await this.usersService.savePasswordResetToken(user.id, resetToken);
-        console.log(`Password Reset Token for ${email}: ${resetToken}`);
+        console.log(`Password Reset url for ${email}: http://localhost:4200/auth/reset-password/${resetToken}`);
     }
 
-    public async resetPassword({ token, newPassword }: PasswordResetPayload): Promise<void> {
+    public async resetPassword({ token, req }: PasswordResetPayload): Promise<any> {
         try {
-            const payload: JwtPayload = await this.jwtService.verifyAsync(token);
-
+            await this.jwtService.verifyAsync(token);
             const user = await this.usersService.findForPasswordReset(token);
-
             if (!user || user.passwordResetToken !== token) {
                 throw new BadRequestException('Invalid password reset token');
             }
-
-            this.passwordPolicyService.validatePasswordStrength(newPassword);
-
-            await this.passwordPolicyService.checkPasswordHistory(payload.sub, newPassword);
-
-            await this.usersService.updateUser(payload.sub, {
-                password: newPassword,
-                passwordResetToken: null,
+            return new Promise<LoginOutput>((resolve, reject) => {
+                this.eventEmitter.emit(
+                    'auth.passwordReset.initiated',
+                    new AuthPasswordResetInitiatedEvent(user, req, resolve, reject),
+                );
             });
-
-            const saltRounds = 10;
-            const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
-            await this.passwordPolicyService.addToPasswordHistory(payload.sub, hashedPassword);
         } catch (error) {
             console.error('Could not reset password', error);
             if (error instanceof BadRequestException) {

@@ -306,6 +306,19 @@ export const authReducer = createReducer(
             authChallengeToken,
         },
     })),
+
+    on(AuthActions.initiateChallengeVerification, (state, { authChallengeToken, challenge }) => ({
+        ...state,
+        isLoading: false,
+        challenge: {
+            authChallengeToken,
+            challengeType: challenge?.type || null,
+            challengeReason: challenge?.reason || null,
+            challengeDelivery: challenge?.delivery || null,
+            details: challenge?.details || null,
+        },
+        error: null,
+    })),
 );
 
 export function reducer(state: AuthState | undefined, action: Action) {

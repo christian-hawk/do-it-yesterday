@@ -1,12 +1,16 @@
+import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
+import { Store } from '@ngrx/store';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 
+import { AuthActions } from '@/app/+state/auth';
+import { ProgressSpinner } from 'primeng/progressspinner';
 import { AuthService } from '../../../core/services/auth.service';
 import { StrongPasswordCreationComponent } from '@/app/shared/components/password-input/strong-password-creation.component';
 
@@ -23,84 +27,49 @@ import { StrongPasswordCreationComponent } from '@/app/shared/components/passwor
         MessageModule,
         RouterModule,
         StrongPasswordCreationComponent,
+        AuthWrapperComponent,
+        ProgressSpinner,
     ],
     template: `
-        <div class="flex justify-center items-center min-h-screen bg-gray-50">
-            <div class="w-full max-w-md p-6">
-                <div class="text-center mb-8">
-                    <h1 class="text-3xl font-bold text-gray-800">Reset Password</h1>
-                    <p class="text-gray-600 mt-2">Create a new password for your account</p>
-                </div>
-
-                <form
-                    *ngIf="!resetSuccessful"
-                    [formGroup]="resetPasswordForm"
-                    (ngSubmit)="onSubmit()"
-                    class="bg-white shadow-md rounded-lg p-8"
-                >
-                    <div class="mb-6">
-                        <label for="password" class="block text-sm font-medium text-gray-700 mb-2">New Password</label>
-                        <app-strong-password-creation
-                            formControlName="newPassword"
-                            [submitted]="submitted"
-                        ></app-strong-password-creation>
-                    </div>
-
-                    <p-message
-                        *ngIf="errorMessage"
-                        severity="error"
-                        [text]="errorMessage"
-                        styleClass="w-full mb-4"
-                    ></p-message>
-
-                    <button
-                        pButton
-                        type="submit"
-                        label="Reset Password"
-                        icon="pi pi-lock"
-                        class="w-full"
-                        [loading]="loading"
-                    ></button>
-                </form>
-
-                <div *ngIf="resetSuccessful" class="bg-white shadow-md rounded-lg p-8 text-center">
-                    <div class="text-green-500 text-5xl mb-4">
-                        <i class="pi pi-check-circle"></i>
-                    </div>
-                    <h2 class="text-2xl font-bold text-gray-800 mb-4">Password Reset Successful!</h2>
-                    <p class="text-gray-600 mb-6">
-                        Your password has been reset successfully. You can now log in with your new password.
-                    </p>
-                    <button
-                        pButton
-                        type="button"
-                        label="Go to Login"
-                        icon="pi pi-sign-in"
-                        routerLink="/auth/login"
-                    ></button>
+        <app-auth-wrapper viewName="register">
+            <div class="flex justify-center items-center h-full">
+                <div class="w-full max-w-lg p-6">
+                    <ng-container *ngIf="isLoading">
+                        <p-progressSpinner strokeWidth="4" [style]="{ width: '64px', height: '64px'}" />
+                        <h1 class="text-2xl font-bold mt-5">Verifying Your Request</h1>
+                        <p class="opacity-50 mt-2">Please wait while we verify your password reset request...</p>
+                    </ng-container>
+                    <ng-container *ngIf="errorMessage">
+                        <div class="text-rose-500 mb-6">
+                            <i class="pi pi-times-circle" style="font-size: 3.5rem"></i>
+                        </div>
+                        <h1 class="text-2xl font-bold">Verification Failed</h1>
+                        <p class="opacity-50 mt-2">
+                            {{ errorMessage }}
+                        </p>
+                        <p-button
+                            type="button"
+                            label="Go to Login"
+                            icon="pi pi-sign-in"
+                            routerLink="/auth/login"
+                            styleClass="w-full mt-12"
+                            size="large"
+                        />
+                    </ng-container>
                 </div>
             </div>
-        </div>
+        </app-auth-wrapper>
     `,
 })
 export class ResetPasswordComponent implements OnInit {
     readonly #authService = inject(AuthService);
     readonly #route = inject(ActivatedRoute);
     readonly #router = inject(Router);
-    readonly #formBuilder = inject(FormBuilder);
+    readonly #store = inject(Store);
 
-    resetPasswordForm: FormGroup;
-    token = '';
-    loading = false;
-    submitted = false;
-    errorMessage = '';
-    resetSuccessful = false;
-
-    constructor() {
-        this.resetPasswordForm = this.#formBuilder.group({
-            newPassword: ['', Validators.required],
-        });
-    }
+    public token = '';
+    public isLoading = true;
+    public errorMessage: string | null = '';
 
     ngOnInit(): void {
         this.token = this.#route.snapshot.paramMap.get('token') || '';
@@ -108,27 +77,14 @@ export class ResetPasswordComponent implements OnInit {
         if (!this.token) {
             this.#router.navigate(['/auth/login']);
         }
-    }
 
-    onSubmit(): void {
-        this.submitted = true;
-        this.errorMessage = '';
-
-        if (this.resetPasswordForm.invalid) {
-            return;
-        }
-
-        this.loading = true;
-
-        const { newPassword } = this.resetPasswordForm.value;
-
-        this.#authService.resetPassword({ token: this.token, newPassword }).subscribe({
-            next: () => {
-                this.loading = false;
-                this.resetSuccessful = true;
+        this.#authService.resetPassword({ token: this.token }).subscribe({
+            next: (response) => {
+                this.isLoading = false;
+                this.#store.dispatch(AuthActions.initiateChallengeVerification({ ...response.data }));
             },
             error: (error) => {
-                this.loading = false;
+                this.isLoading = false;
 
                 if (error.status === 400) {
                     this.errorMessage = 'Invalid or expired token. Please request a new password reset.';

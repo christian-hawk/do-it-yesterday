@@ -8,6 +8,7 @@ import {
     RefreshTokenResponseDto,
     PasswordRemindRequestDto,
     PasswordResetRequestDto,
+    ChallengeBaseResponseDto,
 } from '@qc/shared/dto';
 
 @Injectable({ providedIn: 'root' })
@@ -38,7 +39,7 @@ export class AuthService extends ApiService {
     }
 
     resetPassword(request: PasswordResetRequestDto) {
-        return this.postVoid('password/reset', request);
+        return this.post<ChallengeBaseResponseDto>('password/reset', request);
     }
 
     changePassword(currentPassword: string, newPassword: string) {

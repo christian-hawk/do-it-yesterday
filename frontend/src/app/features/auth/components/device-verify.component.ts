@@ -96,10 +96,11 @@ export class DeviceVerifyComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #formBuilder = inject(FormBuilder);
 
-    verifyForm: FormGroup;
-    submitted = false;
-    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
-    error$ = this.#store.select(AuthSelectors.selectAuthError);
+    public readonly verifyForm: FormGroup;
+    public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
+
+    public submitted = false;
 
     constructor() {
         this.verifyForm = this.#formBuilder.group({
@@ -111,13 +112,10 @@ export class DeviceVerifyComponent implements OnInit {
 
     onSubmit(): void {
         this.submitted = true;
-
         if (this.verifyForm.invalid) {
             return;
         }
-
         const code = this.verifyForm.get('code')?.value;
-        console.log('Submitting device verification code:', code);
         this.#store.dispatch(
             AuthActions.verifyDevice({
                 code,

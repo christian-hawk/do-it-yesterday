@@ -1,7 +1,7 @@
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -16,9 +16,9 @@ import { UserService } from '@/app/core/services';
             <div class="flex text-center justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
                     <div class="mb-18">
-                        <ng-container *ngIf="verifying">
-                            <p-progressSpinner styleClass="w-16 h-16 mb-4"></p-progressSpinner>
-                            <h1 class="text-2xl font-bold">Verifying Your Email</h1>
+                        <ng-container *ngIf="isLoading">
+                            <p-progressSpinner strokeWidth="4" [style]="{ width: '64px', height: '64px' }" />
+                            <h1 class="text-2xl font-bold mt-5">Verifying Your Email</h1>
                             <p class="opacity-50 mt-2">Please wait while we verify your email address...</p>
                         </ng-container>
                         <ng-container *ngIf="verificationSuccess">
@@ -38,9 +38,9 @@ import { UserService } from '@/app/core/services';
                                 size="large"
                             />
                         </ng-container>
-                        <ng-container *ngIf="verificationError">
+                        <ng-container *ngIf="errorMessage">
                             <div class="text-rose-500 mb-6">
-                                <i class="pi pi-times-circle" style="font-size: 2.5rem"></i>
+                                <i class="pi pi-times-circle" style="font-size: 3.5rem"></i>
                             </div>
                             <h1 class="text-2xl font-bold">Verification Failed</h1>
                             <p class="opacity-50 mt-2">
@@ -65,29 +65,25 @@ export class VerifyEmailComponent implements OnInit {
     readonly #userService = inject(UserService);
     readonly #route = inject(ActivatedRoute);
 
-    verifying = true;
-    verificationSuccess = false;
-    verificationError = false;
-    errorMessage = 'The verification link is invalid or has expired. Please request a new verification email.';
+    public isLoading = true;
+    public verificationSuccess = false;
+    public errorMessage: string | null = null;
 
     ngOnInit(): void {
         const token = this.#route.snapshot.paramMap.get('token');
-
         if (!token) {
-            this.verifying = false;
-            this.verificationError = true;
+            this.isLoading = false;
+            this.errorMessage =
+                'The verification link is invalid or has expired. Please request a new verification email.';
             return;
         }
-
         this.#userService.verifyEmail(token).subscribe({
             next: () => {
-                this.verifying = false;
+                this.isLoading = false;
                 this.verificationSuccess = true;
             },
             error: (error) => {
-                this.verifying = false;
-                this.verificationError = true;
-
+                this.isLoading = false;
                 if (error.status === 400) {
                     this.errorMessage =
                         'The verification link is invalid or has expired. Please request a new verification email.';

@@ -5,4 +5,5 @@ export interface ProcessNextChallengePayload {
     token: string | null;
     rememberMe?: boolean;
     req: Request;
+    passwordChangeRequired?: boolean;
 }

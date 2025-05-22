@@ -111,3 +111,11 @@ export const updateAuthChallengeToken = createAction(
     '[Auth] Update Auth Challenge Token',
     props<{ authChallengeToken: string }>(),
 );
+
+export const initiateChallengeVerification = createAction(
+    '[Auth] Initiate Challenge Verification',
+    props<{
+        authChallengeToken: string;
+        challenge?: ChallengeDto;
+    }>(),
+);

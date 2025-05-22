@@ -1,13 +1,7 @@
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import {
-    FormsModule,
-    ReactiveFormsModule,
-    FormGroup,
-    FormBuilder,
-    Validators,
-} from '@angular/forms';
+import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -88,7 +82,7 @@ import { StrongPasswordCreationComponent } from '@/app/shared/components/passwor
                                 size="large"
                                 label="Sign Up"
                                 styleClass="w-full"
-                                [loading]="loading"
+                                [loading]="isLoading"
                             />
                         </div>
 
@@ -118,11 +112,12 @@ export class RegisterComponent {
     readonly #userService = inject(UserService);
     readonly #formBuilder = inject(FormBuilder);
 
-    registerForm: FormGroup;
-    loading = false;
-    submitted = false;
-    errorMessage = '';
-    registrationSuccessful = false;
+    public readonly registerForm: FormGroup;
+
+    public isLoading = false;
+    public submitted = false;
+    public errorMessage = '';
+    public registrationSuccessful = false;
 
     constructor() {
         this.registerForm = this.#formBuilder.group({
@@ -139,17 +134,17 @@ export class RegisterComponent {
             return;
         }
 
-        this.loading = true;
+        this.isLoading = true;
 
         const { email, password } = this.registerForm.value;
 
         this.#userService.register(email, password).subscribe({
             next: () => {
-                this.loading = false;
+                this.isLoading = false;
                 this.registrationSuccessful = true;
             },
             error: (error) => {
-                this.loading = false;
+                this.isLoading = false;
 
                 if (error.status === 409) {
                     this.errorMessage = 'Email already exists';

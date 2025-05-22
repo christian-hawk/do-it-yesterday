@@ -103,6 +103,15 @@ export class AuthEffects {
         { dispatch: false },
     );
 
+    initiateChallengeVerification$ = createEffect(
+        () =>
+            this.#actions$.pipe(
+                ofType(AuthActions.initiateChallengeVerification),
+                switchMap((result) => this.#challengeProcessor.processChallenge(result)),
+            ),
+        { dispatch: false },
+    );
+
     initiateMfaSetup$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.initiateMfaSetup),

@@ -22,8 +22,8 @@ export class ChallengeTimerComponent implements OnInit {
     readonly #timerService = inject(ChallengeTimerService);
     readonly #destroyRef = inject(DestroyRef);
 
-    remainingTime: number | null = null;
-    formattedTime: string = '--:--';
+    public remainingTime: number | null = null;
+    public formattedTime: string = '--:--';
 
     ngOnInit(): void {
         this.#timerService

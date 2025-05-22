@@ -1,4 +1,6 @@
+import { Request } from 'express';
+
 export interface PasswordResetPayload {
     token: string;
-    newPassword: string;
+    req: Request;
 }

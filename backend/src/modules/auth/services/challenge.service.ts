@@ -162,7 +162,7 @@ export class ChallengeService {
     /**
      * Resend OTP Challenge
      */
-    public async resendOtp({ userId, token, req }: ChallengeResendOtpPayload): Promise<ChallengeOutput> {
+    public async resendOtp({ userId, token }: ChallengeResendOtpPayload): Promise<ChallengeOutput> {
         const incomingPayload = await this.validateToken({ userId, token });
         if (!incomingPayload.mfaMethodId) {
             throw new BadRequestException('Missing MFA method id.');
@@ -178,8 +178,8 @@ export class ChallengeService {
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
         return {
-            authChallengeToken: intermediateToken
-        }
+            authChallengeToken: intermediateToken,
+        };
     }
 
     /**
@@ -235,6 +235,7 @@ export class ChallengeService {
         token,
         rememberMe,
         req,
+        passwordChangeRequired = false,
     }: ProcessNextChallengePayload): Promise<ChallengeOutput> {
         let payload: AuthChallengeTokenPayload;
 
@@ -255,7 +256,7 @@ export class ChallengeService {
                 mfaConfigured: false,
                 mfaVerified: false,
                 deviceVerified: false,
-                passwordChangeRequired: false,
+                passwordChangeRequired,
                 rememberMe,
             };
         }
@@ -328,13 +329,9 @@ export class ChallengeService {
             return { authChallengeToken, challenge };
         }
 
-        if (
-            (payload.mfaVerified || !payload.mfaRequired) &&
-            payload.deviceVerified &&
-            !payload.passwordChangeRequired
-        ) {
+        if ((payload.mfaVerified || !payload.mfaRequired) && payload.deviceVerified) {
             const passwordStatus = await this.passwordPolicyService.checkPasswordExpirationForUser(userId);
-            if (passwordStatus.needsChange) {
+            if ((!payload.passwordChangeRequired && passwordStatus.needsChange) || payload.passwordChangeRequired) {
                 payload.passwordChangeRequired = passwordStatus.needsChange && !passwordStatus.inGracePeriod;
                 challenge = {
                     type: ChallengeType.PASSWORD_CHANGE,
@@ -352,5 +349,22 @@ export class ChallengeService {
             authChallengeToken,
             challenge,
         };
+    }
+
+    @OnEvent('auth.passwordReset.initiated')
+    async resetPassword(event: AuthLoginInitiatedEvent): Promise<void> {
+        const { user, req, resolve, reject } = event;
+        try {
+            const challengeResult = await this.processNextChallenge({
+                userId: user.id,
+                token: null,
+                rememberMe: false,
+                passwordChangeRequired: true,
+                req,
+            });
+            resolve(challengeResult);
+        } catch (error) {
+            reject(error);
+        }
     }
 }

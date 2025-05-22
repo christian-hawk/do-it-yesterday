@@ -73,7 +73,7 @@ import { AuthService } from '../../../core/services/auth.service';
                             <p-button
                                 type="submit"
                                 label="Reset Password"
-                                [loading]="loading"
+                                [loading]="isLoading"
                                 size="large"
                                 styleClass="w-full"
                             />
@@ -106,15 +106,15 @@ import { AuthService } from '../../../core/services/auth.service';
         </app-auth-wrapper>
     `,
 })
-export class ForgotPasswordComponent {
+export class RemindPasswordComponent {
     readonly #authService = inject(AuthService);
     readonly #formBuilder = inject(FormBuilder);
 
-    forgotPasswordForm: FormGroup;
-    loading = false;
-    submitted = false;
-    errorMessage = '';
-    resetRequestSent = false;
+    public forgotPasswordForm: FormGroup;
+    public isLoading = false;
+    public submitted = false;
+    public errorMessage = '';
+    public resetRequestSent = false;
 
     constructor() {
         this.forgotPasswordForm = this.#formBuilder.group({
@@ -130,15 +130,15 @@ export class ForgotPasswordComponent {
             return;
         }
 
-        this.loading = true;
+        this.isLoading = true;
 
         this.#authService.forgotPassword(this.forgotPasswordForm.value).subscribe({
             next: () => {
-                this.loading = false;
+                this.isLoading = false;
                 this.resetRequestSent = true;
             },
-            error: (error) => {
-                this.loading = false;
+            error: () => {
+                this.isLoading = false;
                 this.resetRequestSent = true;
             },
         });

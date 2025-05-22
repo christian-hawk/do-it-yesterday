@@ -127,15 +127,15 @@ export class PasswordChangeComponent implements OnInit {
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
     readonly #destroyRef = inject(DestroyRef);
+    readonly #hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
+    readonly #challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
 
-    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
-    error$ = this.#store.select(AuthSelectors.selectAuthError);
-    hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
-    challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
+    public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
+    public readonly passwordForm: FormGroup;
 
-    passwordForm: FormGroup;
-    submitted = false;
-    isExpired = false;
+    public submitted = false;
+    public isExpired = false;
 
     constructor() {
         this.passwordForm = this.#formBuilder.group(
@@ -143,18 +143,18 @@ export class PasswordChangeComponent implements OnInit {
                 newPassword: ['', Validators.required],
                 confirmPassword: ['', [Validators.required]],
             },
-            { validators: this.passwordMatchValidator },
+            { validators: this.#passwordMatchValidator },
         );
     }
 
     ngOnInit(): void {
-        this.hasChallenge$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((hasChallenge) => {
+        this.#hasChallenge$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((hasChallenge) => {
             if (!hasChallenge) {
                 this.#router.navigate(['/auth/login']);
             }
         });
 
-        this.challengeInfo$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((challengeInfo) => {
+        this.#challengeInfo$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((challengeInfo) => {
             if (!challengeInfo) {
                 this.#router.navigate(['/auth/login']);
                 return;
@@ -167,7 +167,7 @@ export class PasswordChangeComponent implements OnInit {
         });
     }
 
-    passwordMatchValidator(form: FormGroup) {
+    #passwordMatchValidator(form: FormGroup) {
         const newPassword = form.get('newPassword')?.value;
         const confirmPassword = form.get('confirmPassword')?.value;
 

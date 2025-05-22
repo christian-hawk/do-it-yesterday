@@ -92,21 +92,22 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                             <div class="grid grid-cols-2 mt-3 content-center">
                                 <div class="flex content-center items-center">
                                     <div class="flex content-center items-center">
-                                        <p-checkbox formControlName="rememberMe" [binary]="true" inputId="rememberMe" class="flex content-center items-center" />
+                                        <p-checkbox
+                                            formControlName="rememberMe"
+                                            [binary]="true"
+                                            inputId="rememberMe"
+                                            class="flex content-center items-center"
+                                        />
                                         <label for="rememberMe" class="ml-2 cursor-pointer text-sm">Remember me</label>
                                     </div>
                                 </div>
                                 <div class="flex content-start items-end justify-end">
-                                    <a routerLink="/auth/forgot-password" class="hover:underline text-xs opacity-50">
+                                    <a routerLink="/auth/remind-password" class="hover:underline text-xs opacity-50">
                                         Forgot password?
                                     </a>
                                 </div>
                             </div>
-                            
-                            
                         </div>
-
-                        
 
                         <div class="my-12">
                             <div *ngIf="error$ | async as errorMessage" class="mb-4">
@@ -144,19 +145,17 @@ export class LoginComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #destroyRef = inject(DestroyRef);
 
-    loginForm!: FormGroup;
-    submitted = false;
+    public readonly loginForm: FormGroup = this.#formBuilder.group({
+        email: ['', [Validators.required, Validators.email]],
+        password: ['', Validators.required],
+        rememberMe: [false],
+    });
+    public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
 
-    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
-    error$ = this.#store.select(AuthSelectors.selectAuthError);
+    public submitted = false;
 
     ngOnInit(): void {
-        this.loginForm = this.#formBuilder.group({
-            email: ['', [Validators.required, Validators.email]],
-            password: ['', Validators.required],
-            rememberMe: [false],
-        });
-
         this.error$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe(() => {
             setTimeout(() => {
                 this.#store.dispatch(AuthActions.clearError());

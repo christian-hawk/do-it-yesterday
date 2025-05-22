@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 import { ApiResourceResponse } from '@qc/modules/common';
 import { UserBasicInfo } from '@qc/modules/users';
 import {
+    ChallengeBaseResponseDto,
     LoginRequestDto,
     LoginResponseDto,
     PasswordChangeRequestDto,
@@ -88,19 +89,24 @@ export class AuthController {
     @ApiBody({ type: PasswordRemindRequestDto })
     @ApiResponse({ status: 204, description: 'If email exists, password reset instructions sent.' })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
-    async forgotPassword(@Body() { email }: PasswordRemindRequestDto): Promise<void> {
+    async remindPassword(@Body() { email }: PasswordRemindRequestDto): Promise<void> {
         await this.authService.remindPassword({ email });
     }
 
     @Public()
     @Post('password/reset')
-    @HttpCode(HttpStatus.NO_CONTENT)
+    @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Reset password using a token' })
     @ApiBody({ type: PasswordResetRequestDto })
-    @ApiResponse({ status: 204, description: 'Password successfully reset.' })
+    @ApiResponse({ status: 200, description: 'Password challenge initiated.' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid token, expired token, or validation failed).' })
-    async resetPassword(@Body() { token, newPassword }: PasswordResetRequestDto): Promise<void> {
-        await this.authService.resetPassword({ token, newPassword });
+    async resetPassword(
+        @Body() { token }: PasswordResetRequestDto,
+        @Req() req: Request,
+    ): Promise<ChallengeBaseResponseDto> {
+        return plainToInstance(ChallengeBaseResponseDto, await this.authService.resetPassword({ token, req }), {
+            excludeExtraneousValues: true,
+        });
     }
 
     @UseGuards(JWTAuthGuard)

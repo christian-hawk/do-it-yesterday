@@ -172,27 +172,27 @@ export class MfaVerifyComponent implements OnInit {
     readonly #mfaService = inject(MfaService);
     readonly #authChallengeService = inject(AuthChallengeService);
     readonly #timerService = inject(ChallengeTimerService);
+    readonly #hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
+    readonly #challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
+    readonly #resendCooldown = 60;
 
-    otpForm: FormGroup;
-    submitted = false;
-    otpMethodDescription = 'Enter the verification code from your authenticator app.';
-    availableMfaMethods: MfaMethodResponseDto[] = [];
-    selectedMfaMethod: MfaMethodResponseDto | null = null;
-    showMfaMethodSelector = false;
-    changingMethod = false;
-    loadingMethods = false;
-    phoneNumber: string | null = null;
-    isSmsMethod = false;
+    #resendingOtp = false;
+    #loadingMethods = false;
 
-    canResendOtp = false;
-    resendCooldown = 60;
-    resendCountdown = 60;
-    resendingOtp = false;
+    public readonly otpForm: FormGroup;
+    public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
+    public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
 
-    isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
-    error$ = this.#store.select(AuthSelectors.selectAuthError);
-    hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
-    challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
+    public submitted = false;
+    public otpMethodDescription = 'Enter the verification code from your authenticator app.';
+    public availableMfaMethods: MfaMethodResponseDto[] = [];
+    public selectedMfaMethod: MfaMethodResponseDto | null = null;
+    public showMfaMethodSelector = false;
+    public changingMethod = false;
+    public phoneNumber: string | null = null;
+    public isSmsMethod = false;
+    public canResendOtp = false;
+    public resendCountdown = 60;
 
     constructor() {
         this.otpForm = this.#formBuilder.group({
@@ -201,7 +201,7 @@ export class MfaVerifyComponent implements OnInit {
     }
 
     ngOnInit(): void {
-        this.hasChallenge$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((hasChallenge) => {
+        this.#hasChallenge$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((hasChallenge) => {
             if (!hasChallenge) {
                 console.log('MFA Verify: No challenge token, redirecting to login');
                 this.#router.navigate(['/auth/login']);
@@ -210,7 +210,7 @@ export class MfaVerifyComponent implements OnInit {
             }
         });
 
-        this.challengeInfo$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((challengeInfo) => {
+        this.#challengeInfo$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((challengeInfo) => {
             console.log('MFA Verify: Challenge info', challengeInfo);
 
             if (!challengeInfo || challengeInfo.type !== 'MFA') {
@@ -233,8 +233,8 @@ export class MfaVerifyComponent implements OnInit {
                     .startTimer()
                     .pipe(takeUntilDestroyed(this.#destroyRef))
                     .subscribe((time) => {
-                        this.resendCountdown = this.resendCooldown - (time?.timeElapsed || 0);
-                        if ((time?.timeElapsed || 0) >= this.resendCooldown) {
+                        this.resendCountdown = this.#resendCooldown - (time?.timeElapsed || 0);
+                        if ((time?.timeElapsed || 0) >= this.#resendCooldown) {
                             this.canResendOtp = true;
                         } else {
                             this.canResendOtp = false;
@@ -251,11 +251,11 @@ export class MfaVerifyComponent implements OnInit {
     }
 
     loadMfaMethods(): void {
-        this.loadingMethods = true;
+        this.#loadingMethods = true;
         this.#mfaService
             .getMfaMethods()
             .pipe(
-                finalize(() => (this.loadingMethods = false)),
+                finalize(() => (this.#loadingMethods = false)),
                 takeUntilDestroyed(this.#destroyRef),
             )
             .subscribe({
@@ -320,16 +320,16 @@ export class MfaVerifyComponent implements OnInit {
     }
 
     resendOtp(): void {
-        if (!this.canResendOtp || this.resendingOtp) {
+        if (!this.canResendOtp || this.#resendingOtp) {
             return;
         }
 
-        this.resendingOtp = true;
+        this.#resendingOtp = true;
         this.#authChallengeService
             .resendOtp()
             .pipe(
                 finalize(() => {
-                    this.resendingOtp = false;
+                    this.#resendingOtp = false;
                 }),
                 takeUntilDestroyed(this.#destroyRef),
             )

@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './components/login.component';
-import { ForgotPasswordComponent } from './components/forgot-password.component';
+import { RemindPasswordComponent } from './components/remind-password.component';
 import { ResetPasswordComponent } from './components/reset-password.component';
 import { VerifyEmailComponent } from './components/verify-email.component';
 import { RegisterComponent } from './components/register.component';
@@ -32,8 +32,8 @@ export const AUTH_ROUTES: Routes = [
         canActivate: [PublicGuard]
     },
     {
-        path: 'forgot-password',
-        component: ForgotPasswordComponent,
+        path: 'remind-password',
+        component: RemindPasswordComponent,
         canActivate: [PublicGuard]
     },
     {
