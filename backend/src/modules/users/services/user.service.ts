@@ -199,4 +199,30 @@ export class UserService {
             throw new NotFoundException(`User with ID "${userId}" not found`);
         }
     }
+
+    async incrementFailedLoginAttempts(userId: string): Promise<number> {
+        const user = await this.userRepository.findOneExtended({
+            where: { id: userId },
+            include: ['failedLoginAttempts'],
+        });
+        
+        if (!user) {
+            throw new NotFoundException(`User with ID "${userId}" not found`);
+        }
+        
+        const newCount = (user.failedLoginAttempts || 0) + 1;
+        await this.userRepository.update(userId, { failedLoginAttempts: newCount });
+        return newCount;
+    }
+
+    async resetFailedLoginAttempts(userId: string): Promise<void> {
+        await this.userRepository.update(userId, { failedLoginAttempts: 0 });
+    }
+
+    async blockUserAccount(userId: string): Promise<void> {
+        await this.userRepository.update(userId, { 
+            status: UserStatus.BLOCKED,
+            failedLoginAttempts: 0
+        });
+    }
 }

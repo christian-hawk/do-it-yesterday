@@ -27,6 +27,10 @@ export class AppConfigDto {
     @Type(() => String)
     secret: string;
 
+    @IsInt()
+    @Type(() => Number)
+    saltRounds: number;
+
     @IsString()
     @Type(() => String)
     jwtAccessExpiration: string;

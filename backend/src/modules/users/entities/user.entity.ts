@@ -5,7 +5,8 @@ import {
     BeforeInsert,
     BeforeUpdate,
     Column,
-    CreateDateColumn, DeleteDateColumn,
+    CreateDateColumn,
+    DeleteDateColumn,
     Entity,
     Index,
     PrimaryGeneratedColumn,
@@ -46,6 +47,10 @@ export class UserEntity implements User {
     status: UserStatus;
 
     @Exclude()
+    @Column({ type: 'integer', default: 0 })
+    failedLoginAttempts: number;
+
+    @Exclude()
     @Column({ type: 'varchar', nullable: true, select: false })
     hashedRefreshToken?: string | null;
 
@@ -73,7 +78,7 @@ export class UserEntity implements User {
     @BeforeUpdate()
     async hashPassword() {
         if (this.password) {
-            const saltRounds = 10;
+            const saltRounds = process.env.SALT_ROUNDS || 10;
             this.password = await bcrypt.hash(this.password, saltRounds);
         }
     }
@@ -91,4 +96,5 @@ export const ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof UserEntity> = [
     'hashedRefreshToken',
     'passwordResetToken',
     'verificationToken',
+    'failedLoginAttempts',
 ];

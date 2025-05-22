@@ -7,6 +7,7 @@ export enum ConfigKey {
     DB_PASSWORD = 'dbPassword',
     DB_DATABASE = 'dbDatabase',
     SECRET = 'secret',
+    SALT_ROUNDS = 'saltRounds',
     JWT_ACCESS_EXPIRATION = 'jwtAccessExpiration',
     JWT_REFRESH_SHORT_EXPIRATION = 'jwtRefreshShortExpiration',
     JWT_REFRESH_LONG_EXPIRATION = 'jwtRefreshLongExpiration',
@@ -22,4 +23,5 @@ export enum ConfigKey {
     PASSWORD_MIN_LENGTH = 'minPasswordLength',
     PASSWORD_HISTORY_LIMIT = 'passwordHistoryLimit',
     PASSWORD_EXPIRATION_DAYS = 'passwordExpirationDays',
+    MAX_FAILED_LOGIN_ATTEMPTS = 'maxFailedLoginAttempts',
 }

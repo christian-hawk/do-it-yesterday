@@ -14,6 +14,7 @@ export default async () => {
         [ConfigKey.DB_PASSWORD]: env.DB_PASSWORD,
         [ConfigKey.DB_DATABASE]: env.DB_DATABASE,
         [ConfigKey.SECRET]: env.SECRET,
+        [ConfigKey.SALT_ROUNDS]: env.SALT_ROUNDS,
         [ConfigKey.JWT_ACCESS_EXPIRATION]: env.JWT_ACCESS_EXPIRATION || '5m',
         [ConfigKey.JWT_REFRESH_SHORT_EXPIRATION]: env.JWT_REFRESH_SHORT_EXPIRATION || '15m',
         [ConfigKey.JWT_REFRESH_LONG_EXPIRATION]: env.JWT_REFRESH_LONG_EXPIRATION || '7d',

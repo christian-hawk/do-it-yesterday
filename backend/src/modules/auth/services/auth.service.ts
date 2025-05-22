@@ -41,25 +41,38 @@ export class AuthService {
     ) {}
 
     private async updateRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
-        const saltRounds = 10;
+        const saltRounds = this.configService.get<number>(ConfigKey.SALT_ROUNDS, 10);
         const hashedRefreshToken = await bcrypt.hash(refreshToken, saltRounds);
         await this.usersService.saveRefreshToken(userId, hashedRefreshToken);
     }
 
     public async validateUser(email: string, password: string): Promise<Partial<User> | null> {
         const user = await this.usersService.findForAuthentication({ email });
-        if (user && (await user.comparePassword(password))) {
-            if (user.status === UserStatus.PENDING) {
+        if (!user) {
+            return null;
+        }
+        if (user.status === UserStatus.BLOCKED) {
+            throw new UnauthorizedException('Account has been blocked. Please contact support.');
+        }
+        if (user.status === UserStatus.PENDING) {
+            throw new UnauthorizedException(
+                'Account not activated. Please check your email for verification instructions.',
+            );
+        }
+        const isPasswordValid = await user.comparePassword(password);
+        if (!isPasswordValid) {
+            const failedAttempts = await this.usersService.incrementFailedLoginAttempts(user.id);
+            if (failedAttempts >= this.configService.get<number>(ConfigKey.MAX_FAILED_LOGIN_ATTEMPTS, 10)) {
+                await this.usersService.blockUserAccount(user.id);
                 throw new UnauthorizedException(
-                    'Account not activated. Please check your email for verification instructions.',
+                    'Account has been blocked due to too many failed login attempts. Please contact support.',
                 );
             }
-            if (user.status === UserStatus.BLOCKED) {
-                throw new UnauthorizedException('Account has been blocked. Please contact support.');
-            }
-            return user;
+            return null;
         }
-        return null;
+
+        await this.usersService.resetFailedLoginAttempts(user.id);
+        return user;
     }
 
     public async login(user: UserBasicInfo, req: Request, rememberMe?: boolean): Promise<LoginOutput> {
@@ -220,7 +233,7 @@ export class AuthService {
         await this.usersService.updateUser(userId, {
             password: newPassword,
         });
-        const saltRounds = 10;
+        const saltRounds = this.configService.get<number>(ConfigKey.SALT_ROUNDS, 10);
         const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
         await this.passwordPolicyService.addToPasswordHistory(userId, hashedPassword);
     }

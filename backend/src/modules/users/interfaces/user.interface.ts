@@ -6,6 +6,7 @@ export interface User {
     status: UserStatus;
     role: UserRole;
     password?: string;
+    failedLoginAttempts?: number;
     hashedRefreshToken?: string | null;
     passwordResetToken?: string | null;
     verificationToken?: string | null;
@@ -15,7 +16,7 @@ export interface User {
 
 export type UserBasicInfo = Pick<User, 'id' | 'email' | 'role' | 'status'>;
 export type UserWithAuthFields = UserBasicInfo &
-    Pick<User, 'password'> & {
+    Pick<User, 'password' | 'failedLoginAttempts'> & {
         comparePassword(attempt: string): Promise<boolean>;
     };
 export type UserWithRefreshTokenFields = UserBasicInfo & Pick<User, 'hashedRefreshToken'>;

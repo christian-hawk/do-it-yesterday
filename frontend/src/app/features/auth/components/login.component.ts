@@ -1,5 +1,5 @@
 import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
@@ -140,10 +140,11 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
         </app-auth-wrapper>
     `,
 })
-export class LoginComponent implements OnInit {
+export class LoginComponent implements OnInit, OnDestroy {
     readonly #formBuilder = inject(FormBuilder);
     readonly #store = inject(Store);
     readonly #destroyRef = inject(DestroyRef);
+    #errorTimeoutId: ReturnType<typeof setTimeout> = setTimeout(() => {});
 
     public readonly loginForm: FormGroup = this.#formBuilder.group({
         email: ['', [Validators.required, Validators.email]],
@@ -152,14 +153,16 @@ export class LoginComponent implements OnInit {
     });
     public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
     public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
-
     public submitted = false;
+
 
     ngOnInit(): void {
         this.error$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe(() => {
-            setTimeout(() => {
+            clearTimeout(this.#errorTimeoutId);
+            this.#errorTimeoutId = setTimeout(() => {
                 this.#store.dispatch(AuthActions.clearError());
-            }, 2000);
+                clearTimeout(this.#errorTimeoutId);
+            }, 4000);
         });
 
         this.#store.dispatch(AuthActions.clearChallenge());
@@ -167,6 +170,7 @@ export class LoginComponent implements OnInit {
 
     onSubmit(): void {
         this.submitted = true;
+        clearTimeout(this.#errorTimeoutId);
 
         if (this.loginForm.invalid) {
             return;
@@ -175,5 +179,9 @@ export class LoginComponent implements OnInit {
         this.loginForm.markAsPristine();
         this.#store.dispatch(AuthActions.clearChallenge());
         this.#store.dispatch(AuthActions.login({ credentials: this.loginForm.value }));
+    }
+
+    ngOnDestroy(): void {
+        clearTimeout(this.#errorTimeoutId);
     }
 }
