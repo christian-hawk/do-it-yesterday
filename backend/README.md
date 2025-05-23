@@ -22,7 +22,7 @@ It is crucial for all developers working on this project to familiarize themselv
 ## Project setup
 
 ```bash
-$ npm install
+$ npm install 
 ```
 
 ## Compile and run the project
