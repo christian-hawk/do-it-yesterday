@@ -40,11 +40,11 @@ jobs:
           context: .
           file: backend/Dockerfile-dev
           push: true
-          tags: ${{ steps.ecr-login.outputs.registry }}/qc/backend:latest
+          tags: ${{ steps.ecr-login.outputs.registry }}/qc/api:latest
 
       - name: Deploy to Amazon ECS
         run: |
-          aws ecs update-service --cluster dev-qc-ecs-cluster --service backend --force-new-deployment
+          aws ecs update-service --cluster dev-qc-ecs-cluster --service api --force-new-deployment
 
       - name: Logout from Amazon ECR
         run: docker logout ${{ steps.ecr-login.outputs.registry }}

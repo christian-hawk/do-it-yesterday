@@ -1,6 +1,6 @@
 export const APP_CONFIG = {
     production: false,
-    apiUrl: 'http://localhost:3000/api/v1',
-    appUrl: 'http://localhost:4200',
+    apiUrl: 'https://dev-qc-api.onteammateai.com/api/v1',
+    appUrl: 'https://dev-qc-frontend.onteammateai.com',
     debug: true,
 };
