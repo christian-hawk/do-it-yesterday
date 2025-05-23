@@ -10,6 +10,7 @@
         "start:frontend": "npm run start:dev --workspace=@qc/frontend",
         "start:backend": "npm run start:dev --workspace=@qc/backend",
         "build:frontend": "npm run build --workspace=@qc/frontend",
+        "build:frontend:dev": "npm run build:dev --workspace=@qc/frontend",
         "build:frontend:prod": "npm run build:prod --workspace=@qc/frontend",
         "build:backend": "npm run build --workspace=@qc/backend",
         "build:shared": "npm run build --workspace=@qc/shared",
