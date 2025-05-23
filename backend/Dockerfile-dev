@@ -1,0 +1,91 @@
+# Development Dockerfile for NestJS backend
+FROM node:22.15.0-alpine as build
+
+WORKDIR /app
+
+# Copy root package files and install dependencies
+COPY ../package*.json ./
+COPY ../tsconfig.base.json ./
+
+# Copy workspace packages
+COPY ../libs/ ./libs/
+COPY package*.json ./backend/
+
+# Install all dependencies (including workspaces)
+RUN npm ci --legacy-peer-deps
+
+# Copy backend source code
+COPY . ./backend/
+
+# Build shared libraries first
+RUN npm run build:shared
+
+# Build backend
+RUN npm run build:backend
+
+# Production stage
+FROM node:22.15.0-alpine as production
+
+WORKDIR /app
+
+# Install dumb-init for proper signal handling
+RUN apk add --no-cache dumb-init
+
+# Create non-root user
+RUN addgroup -g 1001 -S nodejs
+RUN adduser -S nestjs -u 1001
+
+# Copy root package files
+COPY ../package*.json ./
+COPY ../tsconfig.base.json ./
+
+# Copy shared libraries built code
+COPY --from=build /app/libs/ ./libs/
+
+# Copy backend package.json
+COPY package*.json ./backend/
+
+# Install only production dependencies
+RUN npm ci --only=production --legacy-peer-deps && npm cache clean --force
+
+# Copy built application
+COPY --from=build /app/backend/dist ./backend/dist
+
+# Set environment variables for development
+ENV NODE_ENV=development
+ENV PORT=8000
+ENV SECRET=dev-secret-key-change-in-production
+ENV SALT_ROUNDS=10
+ENV JWT_ACCESS_EXPIRATION=15m
+ENV JWT_REFRESH_SHORT_EXPIRATION=1h
+ENV JWT_REFRESH_LONG_EXPIRATION=7d
+ENV AUTH_SESSION_TOKEN_EXPIRATION=10m
+ENV VERIFICATION_TOKEN_EXPIRATION=24h
+ENV PASSWORD_RESET_EXPIRATION_MINUTES=60
+ENV MFA_REQUIRED=false
+ENV DEVICE_VERIFICATION_REQUIRED=false
+ENV USER_MAX_SMS_MFA_METHODS=3
+ENV THROTTLER_TTL=60
+ENV THROTTLER_LIMIT=10
+ENV SMS_OTP_VALIDITY_MINUTES=10
+ENV PASSWORD_MIN_LENGTH=8
+ENV PASSWORD_HISTORY_LIMIT=5
+ENV PASSWORD_EXPIRATION_DAYS=90
+ENV DEBUG=true
+
+# Database configuration (should be overridden in docker-compose or deployment)
+ENV DB_HOST=localhost
+ENV DB_PORT=5432
+ENV DB_USERNAME=postgres
+ENV DB_PASSWORD=postgres
+ENV DB_DATABASE=qc_dev
+
+# Change ownership of the app directory
+RUN chown -R nestjs:nodejs /app
+USER nestjs
+
+# Expose port
+EXPOSE 8000
+
+# Start the application
+CMD ["dumb-init", "node", "backend/dist/main"] 

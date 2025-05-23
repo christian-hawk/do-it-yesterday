@@ -25,6 +25,10 @@ export class AppConfigDto {
 
     @IsString()
     @Type(() => String)
+    dbDatabase: string;
+
+    @IsString()
+    @Type(() => String)
     secret: string;
 
     @IsInt()

@@ -38,6 +38,7 @@ jobs:
         uses: docker/build-push-action@v4
         with:
           context: frontend/.
+          file: Dockerfile-dev
           push: true
           tags: ${{ steps.ecr-login.outputs.registry }}/qc/frontend:latest
 
