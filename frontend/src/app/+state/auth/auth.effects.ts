@@ -377,25 +377,31 @@ export class AuthEffects {
         this.#actions$.pipe(
             ofType(AuthActions.refreshToken),
             withLatestFrom(this.#store.select(selectRefreshToken)),
-            filter(([_, refreshToken]) => !!refreshToken),
-            exhaustMap(([_, refreshToken]) =>
-                this.#authService.refreshToken(refreshToken!).pipe(
+            switchMap(([_, refreshToken]) => {
+                if (!refreshToken) {
+                    console.error('No refresh token found in store when attempting token refresh');
+                    return of(AuthActions.refreshTokenFailure({ error: 'No refresh token available' }));
+                }
+                
+                console.log('Refreshing token with refreshToken');
+                return this.#authService.refreshToken(refreshToken).pipe(
                     map(({ data: { accessToken, refreshToken } }) =>
                         AuthActions.refreshTokenSuccess({
                             accessToken,
                             refreshToken,
                         }),
                     ),
-                    catchError((error: HttpErrorResponse) =>
-                        this.handleAuthError(
+                    catchError((error: HttpErrorResponse) => {
+                        console.error('Token refresh failed:', error);
+                        return this.handleAuthError(
                             error,
                             AuthActions.refreshTokenFailure,
                             'Token Refresh Failed',
                             'Could not refresh authentication',
-                        ),
-                    ),
-                ),
-            ),
+                        );
+                    }),
+                );
+            }),
         ),
     );
 

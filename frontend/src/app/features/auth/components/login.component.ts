@@ -1,4 +1,4 @@
-import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
+import { AuthWrapperComponent } from './auth-wrapper.component';
 import { Component, DestroyRef, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -15,7 +15,7 @@ import { Store } from '@ngrx/store';
 import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 
 @Component({
-    selector: 'app-login',
+    selector: 'qc-login',
     standalone: true,
     imports: [
         CommonModule,
@@ -38,7 +38,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
         `,
     ],
     template: `
-        <app-auth-wrapper>
+        <qc-auth-wrapper>
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
                     <div class="mb-18">
@@ -137,7 +137,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                     </form>
                 </div>
             </div>
-        </app-auth-wrapper>
+        </qc-auth-wrapper>
     `,
 })
 export class LoginComponent implements OnInit, OnDestroy {

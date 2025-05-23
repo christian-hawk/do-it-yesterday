@@ -1,10 +1,10 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ChallengeTimerService } from '@/app/core/services/challenge-timer.service';
 
 @Component({
-    selector: 'app-challenge-timer',
+    selector: 'qc-challenge-timer',
     standalone: true,
     imports: [CommonModule],
     template: `

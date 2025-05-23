@@ -1,30 +1,61 @@
-import { AuthGuard } from '@/app/core/guards/auth.guard';
+import { adminGuard, authGuard, publicGuard } from '@/app/core/guards';
 import { Routes } from '@angular/router';
-import { adminGuard } from './core/guards/admin.guard';
 
 export const routes: Routes = [
     {
         path: '',
-        redirectTo: '/profile',
-        pathMatch: 'full',
+        loadChildren: () => import('./features/dashboard/dashboard.routes').then((r) => r.DASHBOARD_ROUTES),
+        canActivate: [authGuard],
+    },
+    {
+        path: 'projects',
+        loadChildren: () => import('./features/projects/projects.routes').then((r) => r.PROJECTS_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
+        path: 'clients',
+        loadChildren: () => import('./features/clients/clients.routes').then((r) => r.CLIENTS_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
+        path: 'reports',
+        loadChildren: () => import('./features/reports/reports.routes').then((r) => r.REPORTS_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
+        path: 'collaboration',
+        loadChildren: () => import('./features/collaboration/collaboration.routes').then((r) => r.COLLABORATION_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
+        path: 'compliance',
+        loadChildren: () => import('./features/compliance/compliance.routes').then((r) => r.COMPLIANCE_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
     },
     {
         path: 'auth',
         loadChildren: () => import('./features/auth/auth.routes').then((r) => r.AUTH_ROUTES),
+        canActivate: [publicGuard],
     },
     {
-        path: 'profile',
-        loadChildren: () => import('./features/profile/profile.routes').then((r) => r.PROFILE_ROUTES),
-        canActivate: [AuthGuard],
+        path: 'settings',
+        loadChildren: () => import('@/app/features/settings/settings.routes').then((r) => r.SETTINGS_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
     },
     {
         path: 'admin',
         loadChildren: () => import('./features/admin/admin.routes').then((r) => r.ADMIN_ROUTES),
-        canActivate: [AuthGuard],
-        canMatch: [adminGuard],
+        canActivate: [authGuard, adminGuard],
+        canMatch: [authGuard, adminGuard],
     },
     {
         path: '**',
-        redirectTo: '/profile',
+        redirectTo: '/',
     },
 ];

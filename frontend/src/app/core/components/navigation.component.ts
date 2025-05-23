@@ -1,0 +1,145 @@
+import { User } from '@/app/shared/interfaces';
+import { Component, Output, EventEmitter } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NgIf } from '@angular/common';
+import { Store } from '@ngrx/store';
+import { AuthSelectors } from '@/app/+state/auth';
+import { SvgIconComponent } from 'angular-svg-icon';
+
+interface LinkItem {
+    icon?: string;
+    title: string;
+    link: string[];
+    exactLink?: boolean;
+    hasPermission?: boolean;
+    children?: LinkItem[];
+}
+
+@Component({
+    selector: 'qc-navigation',
+    standalone: true,
+    imports: [SvgIconComponent, RouterLink, RouterLinkActive, NgIf],
+    template: `
+        <nav class="flex flex-col mt-8">
+            <ul class="text-white" *ngIf="user">
+                @for (menuItem of menuItems; track menuItem) {
+                    <li class="py-1" *ngIf="menuItem.hasPermission === undefined || menuItem.hasPermission">
+                        <a
+                            class="flex content-center gap-3 px-8 py-3 border-s-4 border-transparent opacity-60 hover:opacity-100 transition-opacity"
+                            [routerLink]="menuItem.link"
+                            routerLinkActive="border-white opacity-100"
+                            [routerLinkActiveOptions]="{
+                                exact: menuItem?.exactLink || false,
+                            }"
+                            (click)="onMenuItemClick()"
+                            #rla="routerLinkActive"
+                        >
+                            <svg-icon [src]="'icons/' + menuItem.icon + '.svg'"></svg-icon>
+                            <span>{{ menuItem.title }}</span>
+                        </a>
+                        <ul
+                            class="ms-18 me-5 mb-4 text-sm"
+                            *ngIf="menuItem.children && menuItem.children.length && rla.isActive"
+                        >
+                            @for (menuItemChildren of menuItem.children; track menuItemChildren) {
+                                <li
+                                    *ngIf="
+                                        menuItemChildren.hasPermission === undefined || menuItemChildren.hasPermission
+                                    "
+                                >
+                                    <a
+                                        class="flex content-center py-1.5 opacity-60 hover:opacity-100 transition-opacity"
+                                        [routerLink]="menuItemChildren.link"
+                                        routerLinkActive="active"
+                                        [routerLinkActiveOptions]="{
+                                            exact: menuItemChildren?.exactLink || false,
+                                        }"
+                                        (click)="onMenuItemClick()"
+                                    >
+                                        {{ menuItemChildren.title }}
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </li>
+                }
+            </ul>
+        </nav>
+    `,
+})
+export class NavigationComponent {
+    @Output() closeMenu = new EventEmitter<void>();
+
+    public menuItems: LinkItem[] = [];
+    public user: User | null = null;
+
+    constructor(private store: Store) {
+        this.store
+            .select(AuthSelectors.selectUser)
+            .pipe(takeUntilDestroyed())
+            .subscribe((user) => {
+                if (user === null) return;
+                this.user = user;
+                this.initMenuItems();
+            });
+    }
+
+    initMenuItems() {
+        if (!this.user) {
+            return;
+        }
+        this.menuItems = [
+            {
+                icon: 'home',
+                title: 'Dashboard',
+                link: [''],
+                hasPermission: true,
+                exactLink: true,
+            },
+            {
+                icon: 'archive',
+                title: 'Projects',
+                link: ['projects'],
+                hasPermission: true,
+                children: [{
+                    title: 'Active',
+                    link: ['projects'],
+                    hasPermission: true,
+                }, {
+                    title: 'Completed',
+                    link: ['projects'],
+                    hasPermission: true,
+                }]
+            },
+            {
+                icon: 'briefcase',
+                title: 'Clients',
+                link: ['clients'],
+                hasPermission: true,
+            },
+            {
+                icon: 'clipboard',
+                title: 'Reports',
+                link: ['reports'],
+                hasPermission: true,
+            },
+            {
+                icon: 'annotation',
+                title: 'Collaboration',
+                link: ['collaboration'],
+                hasPermission: true,
+            },
+            {
+                icon: 'check-square',
+                title: 'Compliance',
+                link: ['compliance'],
+                hasPermission: true,
+            },
+        ];
+    }
+
+    onMenuItemClick() {
+        this.closeMenu.emit();
+    }
+}

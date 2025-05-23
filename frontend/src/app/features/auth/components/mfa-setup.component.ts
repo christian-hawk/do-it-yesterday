@@ -1,30 +1,30 @@
-import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
-import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
+import { AuthActions, AuthSelectors } from '@/app/+state/auth';
+
+import {
+    MfaMethodSelectorComponent,
+    OtpVerificationComponent,
+    SmsSetupComponent,
+    TotpSetupComponent,
+} from '@/app/shared/components';
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
+
+import { Store } from '@ngrx/store';
+import { MfaSetupResponseDto } from '@qc/shared/dto';
+import { MfaType } from '@qc/shared/enums';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import { StepsModule } from 'primeng/steps';
-
-import { Store } from '@ngrx/store';
-import { AuthSelectors, AuthActions } from '@/app/+state/auth';
 import { filter, take } from 'rxjs/operators';
-
-import {
-    MfaMethodSelectorComponent,
-    TotpSetupComponent,
-    SmsSetupComponent,
-    OtpVerificationComponent,
-} from '@/app/shared/components/mfa';
-import { MfaType } from '@qc/shared/enums';
-import { MfaSetupResponseDto } from '@qc/shared/dto';
+import { AuthWrapperComponent } from './auth-wrapper.component';
+import { ChallengeTimerComponent } from './challenge-timer.component';
 
 @Component({
-    selector: 'app-mfa-setup',
+    selector: 'qc-mfa-setup',
     standalone: true,
     imports: [
         CommonModule,
@@ -43,31 +43,28 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
         ChallengeTimerComponent,
     ],
     template: `
-        <app-auth-wrapper viewName="otp">
+        <qc-auth-wrapper viewName="otp">
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
                     <div class="mb-18 text-center">
-                        <app-challenge-timer />
+                        <qc-challenge-timer />
                         <h1 class="text-2xl font-bold">Set Up Two-Factor Authentication</h1>
                         <p class="opacity-50 mt-2">Enhance your account security</p>
                     </div>
-
                     <p-steps [model]="steps" [activeIndex]="currentStep" [readonly]="true" styleClass="mb-12"></p-steps>
-
-                    <app-mfa-method-selector
+                    <qc-mfa-method-selector
                         *ngIf="currentStep === 0"
                         (methodSelected)="selectMethod($event)"
-                    ></app-mfa-method-selector>
-                    <app-totp-setup
+                    ></qc-mfa-method-selector>
+                    <qc-totp-setup
                         *ngIf="currentStep === 1 && mfaMethod === 'TOTP'"
                         [setupData]="totpSetupData"
                         [isLoading]="(isLoading$ | async) || false"
                         [error]="(error$ | async) || ''"
                         (continueToVerification)="goToStep(2)"
                         (tryAnotherMethod)="goToStep(0)"
-                    ></app-totp-setup>
-
-                    <app-sms-setup
+                    />
+                    <qc-sms-setup
                         *ngIf="currentStep === 1 && mfaMethod === 'SMS'"
                         [phoneForm]="phoneForm"
                         [phoneFormSubmitted]="phoneFormSubmitted"
@@ -75,19 +72,18 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
                         [error]="(error$ | async) || ''"
                         (onSendCode)="setupSms()"
                         (tryAnotherMethod)="goToStep(0)"
-                    ></app-sms-setup>
-
-                    <app-otp-verification
+                    />
+                    <qc-otp-verification
                         *ngIf="currentStep === 2"
                         [otpForm]="otpForm"
                         [otpFormSubmitted]="otpFormSubmitted"
                         [isLoading]="(isLoading$ | async) || false"
                         [error]="(error$ | async) || ''"
                         (onVerify)="verifyOtp()"
-                    ></app-otp-verification>
+                    />
                 </div>
             </div>
-        </app-auth-wrapper>
+        </qc-auth-wrapper>
     `,
 })
 export class MfaSetupComponent implements OnInit {

@@ -78,7 +78,7 @@ export class UserEntity implements User {
     @BeforeUpdate()
     async hashPassword() {
         if (this.password) {
-            const saltRounds = process.env.SALT_ROUNDS || 10;
+            const saltRounds = parseInt(process.env.SALT_ROUNDS || '10');
             this.password = await bcrypt.hash(this.password, saltRounds);
         }
     }

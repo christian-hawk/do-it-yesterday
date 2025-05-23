@@ -1,20 +1,20 @@
-import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
-import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
-import { Component, inject, OnInit } from '@angular/core';
+import { AuthActions, AuthSelectors } from '@/app/+state/auth';
 import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
-import { InputTextModule } from 'primeng/inputtext';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { MessageModule } from 'primeng/message';
-import { InputOtpModule } from 'primeng/inputotp';
 
 import { Store } from '@ngrx/store';
-import { AuthSelectors, AuthActions } from '@/app/+state/auth';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { InputOtpModule } from 'primeng/inputotp';
+import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
+import { AuthWrapperComponent } from './auth-wrapper.component';
+import { ChallengeTimerComponent } from './challenge-timer.component';
 
 @Component({
-    selector: 'app-device-verify',
+    selector: 'qc-device-verify',
     standalone: true,
     imports: [
         CommonModule,
@@ -30,11 +30,11 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
         ChallengeTimerComponent,
     ],
     template: `
-        <app-auth-wrapper viewName="otp">
+        <qc-auth-wrapper viewName="otp">
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
                     <div class="mb-18 text-center">
-                        <app-challenge-timer />
+                        <qc-challenge-timer />
                         <h1 class="text-2xl font-bold">Verify New Device</h1>
                         <p class="text-amber-500 mt-2">We've detected a login from a new device</p>
                     </div>
@@ -89,7 +89,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                     </form>
                 </div>
             </div>
-        </app-auth-wrapper>
+        </qc-auth-wrapper>
     `,
 })
 export class DeviceVerifyComponent implements OnInit {

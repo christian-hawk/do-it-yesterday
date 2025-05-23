@@ -1,18 +1,17 @@
-import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
-import { Component, inject } from '@angular/core';
+import { UserService } from '@/app/core/services';
+import { PasswordFormComponent } from '@/app/shared/components';
 import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
-import { InputTextModule } from 'primeng/inputtext';
+import { Component, inject } from '@angular/core';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { RouterModule } from '@angular/router';
-
-import { UserService } from '../../../core/services/user.service';
-import { StrongPasswordCreationComponent } from '@/app/shared/components/password-input/strong-password-creation.component';
+import { AuthWrapperComponent } from './auth-wrapper.component';
 
 @Component({
-    selector: 'app-register',
+    selector: 'qc-register',
     standalone: true,
     imports: [
         CommonModule,
@@ -24,10 +23,10 @@ import { StrongPasswordCreationComponent } from '@/app/shared/components/passwor
         MessageModule,
         RouterModule,
         AuthWrapperComponent,
-        StrongPasswordCreationComponent,
+        PasswordFormComponent,
     ],
     template: `
-        <app-auth-wrapper viewName="register">
+        <qc-auth-wrapper viewName="register">
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
                     <form *ngIf="!registrationSuccessful" [formGroup]="registerForm" (ngSubmit)="onSubmit()">
@@ -61,10 +60,7 @@ import { StrongPasswordCreationComponent } from '@/app/shared/components/passwor
                         </div>
 
                         <div class="my-4">
-                            <app-strong-password-creation
-                                formControlName="password"
-                                [submitted]="submitted"
-                            ></app-strong-password-creation>
+                            <qc-password-form formControlName="password" [submitted]="submitted" />
                         </div>
 
                         <div class="my-12">
@@ -105,7 +101,7 @@ import { StrongPasswordCreationComponent } from '@/app/shared/components/passwor
                     </div>
                 </div>
             </div>
-        </app-auth-wrapper>
+        </qc-auth-wrapper>
     `,
 })
 export class RegisterComponent {

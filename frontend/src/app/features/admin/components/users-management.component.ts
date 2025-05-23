@@ -52,20 +52,8 @@ import { UserResponseDto } from '@qc/shared/dto';
                     </div>
 
                     <div>
-                        <button
-                            pButton
-                            type="button"
-                            label="Filter"
-                            icon="pi pi-filter"
-                            class="p-button-outlined mr-2"
-                        ></button>
-                        <button
-                            pButton
-                            type="button"
-                            label="Export"
-                            icon="pi pi-download"
-                            class="p-button-outlined"
-                        ></button>
+                        <p-button type="button" label="Filter" icon="pi pi-filter" class="p-button-outlined mr-2" />
+                        <p-button type="button" label="Export" icon="pi pi-download" class="p-button-outlined" />
                     </div>
                 </div>
 
@@ -102,30 +90,27 @@ import { UserResponseDto } from '@qc/shared/dto';
                             </td>
                             <td>{{ user.createdAt | date }}</td>
                             <td>
-                                <button
-                                    pButton
+                                <p-button
                                     type="button"
                                     icon="pi pi-eye"
                                     class="p-button-text p-button-sm"
                                     title="View Details"
                                     (click)="viewUserDetails(user)"
-                                ></button>
-                                <button
-                                    pButton
+                                />
+                                <p-button
                                     type="button"
                                     icon="pi pi-user-edit"
                                     class="p-button-text p-button-sm"
                                     title="Edit User"
-                                ></button>
-                                <button
+                                />
+                                <p-button
                                     *ngIf="user.status !== 'Blocked'"
-                                    pButton
                                     type="button"
                                     icon="pi pi-ban"
                                     class="p-button-text p-button-danger p-button-sm"
                                     title="Block User"
                                     (click)="confirmBlockUser(user)"
-                                ></button>
+                                />
                             </td>
                         </tr>
                     </ng-template>

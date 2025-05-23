@@ -23,13 +23,12 @@ import { UserService } from '../../../core/services/user.service';
                     <div class="text-center">
                         <span class="text-3xl font-bold">120</span>
                         <p class="text-gray-500 mt-2">Active accounts</p>
-                        <button
-                            pButton
+                        <p-button
                             type="button"
                             label="View Details"
                             class="p-button-text mt-4"
                             routerLink="/admin/users"
-                        ></button>
+                        />
                     </div>
                 </p-card>
 
@@ -42,7 +41,7 @@ import { UserService } from '../../../core/services/user.service';
                     <div class="text-center">
                         <span class="text-3xl font-bold">24</span>
                         <p class="text-gray-500 mt-2">Last 7 days</p>
-                        <button pButton type="button" label="View Details" class="p-button-text mt-4"></button>
+                        <p-button type="button" label="View Details" class="p-button-text mt-4" />
                     </div>
                 </p-card>
 
@@ -55,11 +54,11 @@ import { UserService } from '../../../core/services/user.service';
                     <div class="text-center">
                         <span class="text-3xl font-bold">68%</span>
                         <p class="text-gray-500 mt-2">Of total users</p>
-                        <button pButton type="button" label="View Details" class="p-button-text mt-4"></button>
+                        <p-button type="button" label="View Details" class="p-button-text mt-4" />
                     </div>
                 </p-card>
             </div>
-            
+
             <div class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="bg-white shadow rounded-lg overflow-hidden">
                     <div class="p-6">
@@ -79,7 +78,7 @@ import { UserService } from '../../../core/services/user.service';
                     </div>
                 </div>
             </div>
-            
+
             <div class="mt-8">
                 <h3 class="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
 

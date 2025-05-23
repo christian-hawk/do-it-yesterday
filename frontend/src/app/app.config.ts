@@ -9,6 +9,7 @@ import { APP_CONFIG } from '@environments/environment';
 import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
+import { provideAngularSvgIcon } from 'angular-svg-icon';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 
@@ -41,6 +42,7 @@ export const appConfig: ApplicationConfig = {
             logOnly: APP_CONFIG.production,
             connectInZone: true,
         }),
+        provideAngularSvgIcon(),
         //{ provide: ErrorHandler, useClass: GlobalErrorHandler },
         MessageService,
     ],

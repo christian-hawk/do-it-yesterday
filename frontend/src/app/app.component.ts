@@ -1,25 +1,77 @@
+import { NavigationComponent, UserMenuComponent } from '@/app/core/components';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterOutlet } from '@angular/router';
-import { CommonModule } from '@angular/common';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { AuthActions, AuthSelectors } from '@/app/+state/auth';
 import { AsyncPipe } from '@angular/common';
 import { UserRole } from '@qc/shared';
-import { AuthenticatedLayoutComponent } from './shared/layouts/authenticated-layout.component';
 import { take, filter } from 'rxjs';
 import { TokenStorageService } from './core/services';
 
 @Component({
-    selector: 'app-root',
+    selector: 'qc-root',
     standalone: true,
-    imports: [CommonModule, RouterOutlet, AsyncPipe, AuthenticatedLayoutComponent],
+    imports: [
+        CommonModule,
+        RouterOutlet,
+        AsyncPipe,
+        RouterLink,
+        NavigationComponent,
+        NgOptimizedImage,
+        UserMenuComponent,
+    ],
     template: `
         <ng-container *ngIf="appInitialized$ | async; else loading">
             <ng-container *ngIf="user$ | async as user; else unauthenticated">
-                <app-authenticated-layout [userEmail]="user.email" [isAdmin]="user.role === UserRole.ADMIN">
-                    <router-outlet />
-                </app-authenticated-layout>
+                <div class="flex h-screen w-full">
+                    <div
+                        *ngIf="isMobileMenuOpen"
+                        class="fixed inset-0 bg-black/20 z-40 lg:hidden"
+                        (click)="closeMobileMenu()"
+                    ></div>
+                    <aside
+                        class="w-64 bg-lime-500 py-6 flex-shrink-0 flex flex-col transition-transform duration-300 ease-in-out z-50"
+                        [class.fixed]="true"
+                        [class.inset-y-0]="true"
+                        [class.left-0]="true"
+                        [class.-translate-x-full]="!isMobileMenuOpen"
+                        [class.translate-x-0]="isMobileMenuOpen"
+                        [class.lg:translate-x-0]="true"
+                        [class.lg:static]="true"
+                        [class.lg:inset-0]="false"
+                    >
+                        <a routerLink="/">
+                            <img
+                                ngSrc="logo-horizontal-reverse-tall.png"
+                                width="160"
+                                height="90"
+                                alt="Q&C Services"
+                                class="mx-6"
+                                priority
+                            />
+                        </a>
+                        <qc-navigation class="flex-grow" (closeMenu)="closeMobileMenu()" />
+                        <qc-user-menu class="mx-6" />
+                    </aside>
+
+                    <main class="flex-grow overflow-auto">
+                        <header class="lg:hidden bg-lime-500 px-4 py-3 flex items-center justify-between">
+                            <button (click)="toggleMobileMenu()" class="p-2 text-gray-600" aria-label="Open menu">
+                                <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path
+                                        stroke-linecap="round"
+                                        stroke-linejoin="round"
+                                        stroke-width="2"
+                                        d="M4 6h16M4 12h16M4 18h16"
+                                    />
+                                </svg>
+                            </button>
+                        </header>
+                        <router-outlet />
+                    </main>
+                </div>
             </ng-container>
 
             <ng-template #unauthenticated>
@@ -46,7 +98,21 @@ export class AppComponent implements OnInit {
     user$ = this.#store.select(AuthSelectors.selectUser);
     appInitialized$ = this.#store.select(AuthSelectors.selectAuthInitialized);
 
+    isMobileMenuOpen = false;
+
     ngOnInit(): void {
+        const accessToken = this.#tokenStorage.getAccessToken();
+        const refreshToken = this.#tokenStorage.getRefreshToken();
+
+        if (accessToken && refreshToken) {
+            console.log('Synchronizing tokens from localStorage to store');
+            this.#store.dispatch(
+                AuthActions.refreshTokenSuccess({
+                    accessToken,
+                    refreshToken,
+                }),
+            );
+        }
 
         this.#store.dispatch(AuthActions.initAuthFromStorage());
 
@@ -71,6 +137,14 @@ export class AppComponent implements OnInit {
                     }
                 });
             });
+    }
+
+    toggleMobileMenu(): void {
+        this.isMobileMenuOpen = !this.isMobileMenuOpen;
+    }
+
+    closeMobileMenu(): void {
+        this.isMobileMenuOpen = false;
     }
 
     protected readonly UserRole = UserRole;

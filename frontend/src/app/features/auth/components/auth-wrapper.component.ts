@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 
 @Component({
-    selector: 'app-auth-wrapper',
+    selector: 'qc-auth-wrapper',
     standalone: true,
     imports: [CommonModule, RouterModule],
     styles: [

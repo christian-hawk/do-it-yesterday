@@ -1,18 +1,18 @@
-import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
-import { Component, inject, OnInit } from '@angular/core';
+import { UserService } from '@/app/core/services';
 import { CommonModule } from '@angular/common';
+import { Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
-import { UserService } from '@/app/core/services';
+import { AuthWrapperComponent } from './auth-wrapper.component';
 
 @Component({
-    selector: 'app-verify-email',
+    selector: 'qc-verify-email',
     standalone: true,
     imports: [CommonModule, ButtonModule, CardModule, ProgressSpinnerModule, RouterModule, AuthWrapperComponent],
     template: `
-        <app-auth-wrapper viewName="register">
+        <qc-auth-wrapper viewName="register">
             <div class="flex text-center justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
                     <div class="mb-18">
@@ -58,7 +58,7 @@ import { UserService } from '@/app/core/services';
                     </div>
                 </div>
             </div>
-        </app-auth-wrapper>
+        </qc-auth-wrapper>
     `,
 })
 export class VerifyEmailComponent implements OnInit {

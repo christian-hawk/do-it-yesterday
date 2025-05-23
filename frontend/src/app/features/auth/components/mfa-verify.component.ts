@@ -1,31 +1,29 @@
-import { ChallengeTimerService } from '@/app/core/services';
-import { AuthWrapperComponent } from '@/app/features/auth/components/auth-wrapper.component';
-import { ChallengeTimerComponent } from '@/app/features/auth/components/challenge-timer.component';
-import { Component, inject, OnInit, DestroyRef } from '@angular/core';
+import { AuthActions, AuthSelectors } from '@/app/+state/auth';
+import { AuthChallengeService, ChallengeTimerService, MfaService } from '@/app/core/services';
+import { OtpVerificationComponent } from '@/app/shared/components';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
-import { FormsModule, ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
-import { MessageService } from 'primeng/api';
-import { InputTextModule } from 'primeng/inputtext';
-import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
-import { MessageModule } from 'primeng/message';
-import { InputOtpModule } from 'primeng/inputotp';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DialogModule } from 'primeng/dialog';
-import { ListboxModule } from 'primeng/listbox';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 
 import { Store } from '@ngrx/store';
-import { AuthSelectors, AuthActions } from '@/app/+state/auth';
-import { MfaService } from '@/app/core/services/mfa-service';
-import { AuthChallengeService } from '@/app/core/services/auth-challenge.service';
 import { MfaMethodResponseDto } from '@qc/shared/dto';
+import { MessageService } from 'primeng/api';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
+import { InputOtpModule } from 'primeng/inputotp';
+import { InputTextModule } from 'primeng/inputtext';
+import { ListboxModule } from 'primeng/listbox';
+import { MessageModule } from 'primeng/message';
 import { Toast } from 'primeng/toast';
 import { finalize } from 'rxjs/operators';
-import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verification.component';
+import { AuthWrapperComponent } from './auth-wrapper.component';
+import { ChallengeTimerComponent } from './challenge-timer.component';
 
 @Component({
-    selector: 'app-mfa-verify',
+    selector: 'qc-mfa-verify',
     standalone: true,
     imports: [
         CommonModule,
@@ -45,24 +43,24 @@ import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verifi
         Toast,
     ],
     template: `
-        <app-auth-wrapper viewName="otp">
+        <qc-auth-wrapper viewName="otp">
             <div class="flex justify-center items-center h-full">
                 <div class="w-full max-w-lg p-6">
                     <div *ngIf="!showMfaMethodSelector">
                         <div class="text-center mb-18">
-                            <app-challenge-timer />
+                            <qc-challenge-timer />
                             <h1 class="text-2xl font-bold">Two-Factor Authentication</h1>
                             <p class="opacity-50 mt-2">{{ otpMethodDescription }}</p>
                         </div>
 
-                        <app-otp-verification
+                        <qc-otp-verification
                             [otpForm]="otpForm"
                             [otpFormSubmitted]="submitted"
                             [isLoading]="(isLoading$ | async) || false"
                             [error]="(error$ | async) || ''"
                             [phoneNumber]="phoneNumber"
                             (onVerify)="onSubmit()"
-                        ></app-otp-verification>
+                        />
 
                         <div *ngIf="isSmsMethod && phoneNumber" class="mt-4 text-center">
                             <a
@@ -160,7 +158,7 @@ import { OtpVerificationComponent } from '@/app/shared/components/mfa/otp-verifi
                 </div>
             </div>
             <p-toast></p-toast>
-        </app-auth-wrapper>
+        </qc-auth-wrapper>
     `,
 })
 export class MfaVerifyComponent implements OnInit {
@@ -168,10 +166,10 @@ export class MfaVerifyComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #router = inject(Router);
     readonly #formBuilder = inject(FormBuilder);
-    readonly #destroyRef = inject(DestroyRef);
     readonly #mfaService = inject(MfaService);
     readonly #authChallengeService = inject(AuthChallengeService);
     readonly #timerService = inject(ChallengeTimerService);
+    readonly #destroyRef = inject(DestroyRef);
     readonly #hasChallenge$ = this.#store.select(AuthSelectors.selectHasChallenge);
     readonly #challengeInfo$ = this.#store.select(AuthSelectors.selectChallengeInfo);
     readonly #resendCooldown = 60;

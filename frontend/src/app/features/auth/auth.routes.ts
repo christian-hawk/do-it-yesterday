@@ -1,14 +1,16 @@
+import { publicGuard } from '@/app/core/guards';
 import { Routes } from '@angular/router';
+import {
+    DeviceVerifyComponent,
+    MfaSetupComponent,
+    MfaVerifyComponent,
+    PasswordChallengeComponent,
+    PasswordRemindComponent,
+    PasswordResetComponent,
+    RegisterComponent,
+    VerifyEmailComponent,
+} from './components';
 import { LoginComponent } from './components/login.component';
-import { RemindPasswordComponent } from './components/remind-password.component';
-import { ResetPasswordComponent } from './components/reset-password.component';
-import { VerifyEmailComponent } from './components/verify-email.component';
-import { RegisterComponent } from './components/register.component';
-import { MfaSetupComponent } from './components/mfa-setup.component';
-import { MfaVerifyComponent } from './components/mfa-verify.component';
-import { DeviceVerifyComponent } from './components/device-verify.component';
-import { PasswordChangeComponent } from './components/password-change.component';
-import { PublicGuard } from '@/app/core/guards/public.guard';
 
 export const AUTH_ROUTES: Routes = [
     {
@@ -19,46 +21,46 @@ export const AUTH_ROUTES: Routes = [
     {
         path: 'login',
         component: LoginComponent,
-        canActivate: [PublicGuard]
+        canActivate: [publicGuard],
     },
     {
         path: 'register',
         component: RegisterComponent,
-        canActivate: [PublicGuard]
+        canActivate: [publicGuard],
     },
     {
         path: 'verify-email/:token',
         component: VerifyEmailComponent,
-        canActivate: [PublicGuard]
+        canActivate: [publicGuard],
     },
     {
         path: 'remind-password',
-        component: RemindPasswordComponent,
-        canActivate: [PublicGuard]
+        component: PasswordRemindComponent,
+        canActivate: [publicGuard],
     },
     {
         path: 'reset-password/:token',
-        component: ResetPasswordComponent,
-        canActivate: [PublicGuard]
+        component: PasswordResetComponent,
+        canActivate: [publicGuard],
     },
     {
         path: 'mfa-setup',
         component: MfaSetupComponent,
-        canActivate: [PublicGuard]
+        canActivate: [publicGuard],
     },
     {
         path: 'mfa-verify',
         component: MfaVerifyComponent,
-        canActivate: [PublicGuard]
+        canActivate: [publicGuard],
     },
     {
         path: 'device-verify',
         component: DeviceVerifyComponent,
-        canActivate: [PublicGuard]
+        canActivate: [publicGuard],
     },
     {
         path: 'password-change',
-        component: PasswordChangeComponent,
-        canActivate: [PublicGuard]
+        component: PasswordChallengeComponent,
+        canActivate: [publicGuard],
     },
 ];
