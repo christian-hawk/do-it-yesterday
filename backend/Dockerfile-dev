@@ -4,18 +4,18 @@ FROM node:22.15.0-alpine as build
 WORKDIR /app
 
 # Copy root package files and install dependencies
-COPY ../package*.json ./
-COPY ../tsconfig.base.json ./
+COPY package*.json ./
+COPY tsconfig.base.json ./
 
 # Copy workspace packages
-COPY ../libs/ ./libs/
-COPY package*.json ./backend/
+COPY libs/ ./libs/
+COPY backend/package*.json ./backend/
 
 # Install all dependencies (including workspaces)
 RUN npm ci --legacy-peer-deps
 
 # Copy backend source code
-COPY . ./backend/
+COPY backend/ ./backend/
 
 # Build shared libraries first
 RUN npm run build:shared
@@ -36,14 +36,14 @@ RUN addgroup -g 1001 -S nodejs
 RUN adduser -S nestjs -u 1001
 
 # Copy root package files
-COPY ../package*.json ./
-COPY ../tsconfig.base.json ./
+COPY package*.json ./
+COPY tsconfig.base.json ./
 
 # Copy shared libraries built code
 COPY --from=build /app/libs/ ./libs/
 
 # Copy backend package.json
-COPY package*.json ./backend/
+COPY backend/package*.json ./backend/
 
 # Install only production dependencies
 RUN npm ci --only=production --legacy-peer-deps && npm cache clean --force
@@ -53,7 +53,7 @@ COPY --from=build /app/backend/dist ./backend/dist
 
 # Set environment variables for development
 ENV NODE_ENV=development
-ENV PORT=8000
+ENV PORT=3000
 ENV SECRET=dev-secret-key-change-in-production
 ENV SALT_ROUNDS=10
 ENV JWT_ACCESS_EXPIRATION=15m
@@ -85,7 +85,7 @@ RUN chown -R nestjs:nodejs /app
 USER nestjs
 
 # Expose port
-EXPOSE 8000
+EXPOSE 3000
 
 # Start the application
 CMD ["dumb-init", "node", "backend/dist/main"] 
