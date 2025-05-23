@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HelpersService, PaginatedResult } from '@qc/modules/common';
+import { EventsService } from '@qc/modules/events/events.service';
 import { UserService } from '@qc/modules/users';
 import { MfaStatus, MfaType } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
@@ -30,6 +31,7 @@ export class MfaService {
         private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
         private readonly authLogService: AuthLogService,
+        private readonly eventsService: EventsService,
     ) {
         this.totpOptions = {
             digits: 6,
@@ -133,6 +135,9 @@ export class MfaService {
                 finalIdentifier = identifier;
                 otp = this.helpersService.generateNumericOtp(6);
                 secret = await bcrypt.hash(otp, 10);
+                this.eventsService.sendEvent({
+                    data: `SMS OTP for ${finalIdentifier}: ${otp}`,
+                });
                 console.log(`SMS OTP for ${finalIdentifier}: ${otp}`);
                 break;
 
@@ -361,6 +366,9 @@ export class MfaService {
         await this.mfaRepository.update(mfaMethodId, { secret: hashedOtp, otpGeneratedAt: new Date() });
 
         if (mfaMethod.type === MfaType.SMS) {
+            this.eventsService.sendEvent({
+                data: `SMS OTP for ${mfaMethod.identifier}: ${otp}`,
+            });
             console.log(`SMS OTP for ${mfaMethod.identifier}: ${otp}`);
         }
     }

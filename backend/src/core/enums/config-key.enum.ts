@@ -24,4 +24,5 @@ export enum ConfigKey {
     PASSWORD_HISTORY_LIMIT = 'passwordHistoryLimit',
     PASSWORD_EXPIRATION_DAYS = 'passwordExpirationDays',
     MAX_FAILED_LOGIN_ATTEMPTS = 'maxFailedLoginAttempts',
+    DEBUG = 'debug',
 }

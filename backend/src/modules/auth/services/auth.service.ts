@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { AuthPasswordResetInitiatedEvent } from '@qc/modules/auth/events';
 import { JWTService } from '@qc/modules/common';
+import { EventsService } from '@qc/modules/events/events.service';
 
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
 import { UserStatus } from '@qc/shared/enums';
@@ -40,6 +41,7 @@ export class AuthService {
         private readonly passwordPolicyService: PasswordPolicyService,
         private readonly eventEmitter: EventEmitter2,
         private readonly authLogService: AuthLogService,
+        private readonly eventsService: EventsService,
     ) {}
 
     private async updateRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
@@ -192,6 +194,9 @@ export class AuthService {
         );
 
         await this.usersService.savePasswordResetToken(user.id, resetToken);
+        this.eventsService.sendEvent({
+            data: `Password Reset url for ${email}: http://localhost:4200/auth/reset-password/${resetToken}`,
+        });
         console.log(`Password Reset url for ${email}: http://localhost:4200/auth/reset-password/${resetToken}`);
     }
 

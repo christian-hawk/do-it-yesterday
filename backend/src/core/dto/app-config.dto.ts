@@ -86,4 +86,8 @@ export class AppConfigDto {
     @IsInt()
     @Type(() => Number)
     passwordExpirationDays: number;
+
+    @IsBoolean()
+    @Transform(({ value }) => boolString(value))
+    debug: boolean;
 }

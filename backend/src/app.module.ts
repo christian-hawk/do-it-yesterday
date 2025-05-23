@@ -12,6 +12,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule, userRulesProvider } from './modules/users/users.module';
 import { CommonModule } from './modules/common/common.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { EventsModule } from './modules/events/events.module';
 import { CaslModule } from '@qc/modules/casl/casl.module';
 import appConfig from './core/config/app.config';
 import { AppThrottlerModule } from './core/throttler/throttler.module';
@@ -55,6 +56,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         AuthModule,
         UsersModule,
         AdminModule,
+        EventsModule,
     ],
     controllers: [AppController],
     providers: [

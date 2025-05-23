@@ -1,4 +1,5 @@
 import { NavigationComponent, UserMenuComponent } from '@/app/core/components';
+import { SseService } from '@/app/core/services/sse.service';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -9,6 +10,7 @@ import { AsyncPipe } from '@angular/common';
 import { UserRole } from '@qc/shared';
 import { take, filter } from 'rxjs';
 import { TokenStorageService } from './core/services';
+import { APP_CONFIG } from '@environments/environment';
 
 @Component({
     selector: 'qc-root',
@@ -95,6 +97,7 @@ export class AppComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #tokenStorage = inject(TokenStorageService);
     readonly #destroyRef = inject(DestroyRef);
+    readonly #sseService = inject(SseService);
     user$ = this.#store.select(AuthSelectors.selectUser);
     appInitialized$ = this.#store.select(AuthSelectors.selectAuthInitialized);
 
@@ -137,6 +140,10 @@ export class AppComponent implements OnInit {
                     }
                 });
             });
+
+        if (APP_CONFIG.debug) {
+            this.#sseService.connect();
+        }
     }
 
     toggleMobileMenu(): void {

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { DeviceEntity } from '@qc/modules/auth/entities';
 import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
+import { EventsService } from '@qc/modules/events/events.service';
 import { DeviceStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
@@ -13,7 +14,6 @@ import {
     DeviceCreatePayload,
     DeviceDetectionResult,
     DeviceFindExistingPayload,
-    DeviceSignature,
     DeviceVerifyPayload,
 } from '../interfaces';
 import { DeviceRepository } from '../repositories/device.repository';
@@ -31,6 +31,7 @@ export class DeviceService {
         private readonly jwtService: JWTService,
         private readonly eventEmitter: EventEmitter2,
         private readonly authLogService: AuthLogService,
+        private readonly eventsService: EventsService,
     ) {}
 
     /**
@@ -152,7 +153,9 @@ export class DeviceService {
             createdAt: now,
             updatedAt: now,
         });
-
+        this.eventsService.sendEvent({
+            data: `New device detected for user ${userId}. Verification required. Verification code: ${verificationCode}`,
+        });
         console.log(
             `New device detected for user ${userId}. Verification required. Verification code: ${verificationCode}`,
         );

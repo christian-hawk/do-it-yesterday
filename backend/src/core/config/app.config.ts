@@ -30,6 +30,7 @@ export default async () => {
         [ConfigKey.PASSWORD_MIN_LENGTH]: env.PASSWORD_MIN_LENGTH || 12,
         [ConfigKey.PASSWORD_HISTORY_LIMIT]: env.PASSWORD_HISTORY_LIMIT || 10,
         [ConfigKey.PASSWORD_EXPIRATION_DAYS]: env.PASSWORD_EXPIRATION_DAYS || 90,
+        [ConfigKey.DEBUG]: env.DEBUG,
     };
 
     const appConfigInstance = plainToInstance(AppConfigDto, appConfig);

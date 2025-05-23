@@ -1,11 +1,26 @@
 import { forwardRef, Module, Global } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { EventsModule } from '@qc/modules/events/events.module';
 import { UsersModule } from '@qc/modules/users';
 import { AuthController, MfaMethodsController, DevicesController, ChallengeController } from './controllers';
 import { DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity, AuthLogEntity } from './entities';
-import { DeviceRepository, MfaRepository, PasswordHistoryRepository, UserAgentRepository, AuthLogRepository } from './repositories';
-import { AuthService, DeviceService, MfaService, PasswordPolicyService, ChallengeService, AuthLogService, UserAgentService } from './services';
+import {
+    DeviceRepository,
+    MfaRepository,
+    PasswordHistoryRepository,
+    UserAgentRepository,
+    AuthLogRepository,
+} from './repositories';
+import {
+    AuthService,
+    DeviceService,
+    MfaService,
+    PasswordPolicyService,
+    ChallengeService,
+    AuthLogService,
+    UserAgentService,
+} from './services';
 import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 
@@ -16,6 +31,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         forwardRef(() => UsersModule),
         PassportModule.register({ defaultStrategy: 'jwt' }),
         EventEmitterModule,
+        EventsModule,
     ],
     controllers: [AuthController, MfaMethodsController, DevicesController, ChallengeController],
     providers: [
