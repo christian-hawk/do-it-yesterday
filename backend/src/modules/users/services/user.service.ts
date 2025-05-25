@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ConfigKey } from '@qc/core/enums';
 import { PasswordHistoryService } from '@qc/modules/auth/services/password-history.service';
+import { EventsService } from '@qc/modules/events/events.service';
 import { DataSource } from 'typeorm';
 
 import { JWTService } from '@qc/modules/common';
@@ -33,8 +34,16 @@ export class UserService {
         private readonly configService: ConfigService,
         private readonly passwordHistoryService: PasswordHistoryService,
         private readonly dataSource: DataSource,
+        private readonly eventsService: EventsService,
     ) {}
 
+    /**
+     * Creates a new user entity with password history tracking.
+     * Executes within a database transaction to ensure data consistency.
+     *
+     * @param user - User data to create the new user entity
+     * @returns Promise containing the created user entity
+     */
     async create(user: User): Promise<UserEntity> {
         return this.dataSource.transaction(async (transactionalEntityManager) => {
             const newUser = this.userRepository.create({
@@ -50,6 +59,15 @@ export class UserService {
         });
     }
 
+    /**
+     * Registers a new user with email verification.
+     * Creates user account in PENDING status and generates verification token.
+     *
+     * @param data - Registration data including email, password, and other user details
+     * @returns Promise containing the created user entity
+     * @throws {ConflictException} When email is already registered
+     * @throws {InternalServerErrorException} When user creation fails
+     */
     async register(data: RegisterPayload): Promise<UserEntity> {
         const existingUser = await this.findForEmailCheck(data.email);
         if (existingUser) {
@@ -72,7 +90,12 @@ export class UserService {
                 status: UserStatus.PENDING,
             });
 
-            console.log(`http://localhost:4200/auth/verify-email/${verificationToken}`);
+            this.eventsService.sendEvent({
+                data: `Verification link for user ${data.email}: http://localhost:4200/auth/verify-email/${verificationToken}`,
+            });
+            console.log(
+                `Verification link for user ${data.email}: http://localhost:4200/auth/verify-email/${verificationToken}`,
+            );
             return user;
         } catch (error) {
             console.error('Could not register user', error);
@@ -80,6 +103,14 @@ export class UserService {
         }
     }
 
+    /**
+     * Verifies a user's email address using the verification token.
+     * Activates the user account and clears the verification token.
+     *
+     * @param token - The email verification token
+     * @returns Promise that resolves when verification is complete
+     * @throws {BadRequestException} When verification token is invalid or expired
+     */
     async verify(token: string): Promise<void> {
         try {
             const user = await this.userRepository.findOneExtended({
@@ -101,6 +132,15 @@ export class UserService {
         }
     }
 
+    /**
+     * Resends email verification token to a user.
+     * Only works for users with PENDING status.
+     *
+     * @param payload - Contains the email address to resend verification to
+     * @param payload.email - The email address of the user
+     * @returns Promise that resolves when verification email is sent
+     * @throws {BadRequestException} When account is already active or has invalid status
+     */
     async resendVerification({ email }: ResendVerificationPayload): Promise<void> {
         const user = await this.findForEmailCheck(email);
         if (!user) return;
@@ -122,15 +162,32 @@ export class UserService {
         await this.userRepository.update(user.id, {
             verificationToken,
         });
+        this.eventsService.sendEvent({
+            data: `Verification token for user ${email}: ${verificationToken}`,
+        });
         console.log(`Verification token: ${verificationToken}`);
     }
 
+    /**
+     * Finds a user by ID for JWT token validation.
+     * Returns basic user information without sensitive fields.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise containing basic user info or null if not found
+     */
     async findForJwtValidation(userId: string): Promise<UserBasicInfo | null> {
         return await this.userRepository.findOneExtended({
             where: { id: userId },
         });
     }
 
+    /**
+     * Finds a user for authentication purposes.
+     * Includes password field for authentication validation.
+     *
+     * @param where - Query conditions to find the user
+     * @returns Promise containing user with auth fields or null if not found
+     */
     async findForAuthentication(where: { [key: string]: string }): Promise<UserWithAuthFields | null> {
         return this.userRepository.findOneExtended({
             where,
@@ -138,12 +195,26 @@ export class UserService {
         });
     }
 
+    /**
+     * Finds a user by email for email validation checks.
+     * Returns basic user information for email existence verification.
+     *
+     * @param email - The email address to search for
+     * @returns Promise containing basic user info or null if not found
+     */
     async findForEmailCheck(email: string): Promise<UserBasicInfo | null> {
         return this.userRepository.findOneExtended({
             where: { email },
         });
     }
 
+    /**
+     * Finds a user for token refresh operations.
+     * Includes hashed refresh token field for token validation.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise containing user with refresh token fields or null if not found
+     */
     async findForTokenRefresh(userId: string): Promise<UserWithRefreshTokenFields | null> {
         return this.userRepository.findOneExtended({
             where: { id: userId },
@@ -151,6 +222,13 @@ export class UserService {
         });
     }
 
+    /**
+     * Finds a user for password reset operations.
+     * Includes password reset token field for validation.
+     *
+     * @param token - The password reset token to search for
+     * @returns Promise containing user with reset token fields or null if not found
+     */
     async findForPasswordReset(token: string): Promise<UserWithResetTokenFields | null> {
         return this.userRepository.findOneExtended({
             where: { passwordResetToken: token },
@@ -158,6 +236,14 @@ export class UserService {
         });
     }
 
+    /**
+     * Updates user data for a specific user.
+     * Merges provided data with existing user record.
+     *
+     * @param userId - The user's unique identifier
+     * @param data - Partial user data to update
+     * @returns Promise that resolves when update is complete
+     */
     async updateUser(userId: string, data: Partial<User>): Promise<void> {
         const user = await this.userRepository.findOneBy({
             id: userId,
@@ -168,6 +254,14 @@ export class UserService {
         }
     }
 
+    /**
+     * Retrieves all users with pagination support.
+     * Returns users ordered by creation date (newest first).
+     *
+     * @param skip - Number of records to skip for pagination
+     * @param limit - Maximum number of records to return
+     * @returns Promise containing array of users and total count
+     */
     async findAllWithPagination(skip: number, limit: number): Promise<[UserBasicInfo[], number]> {
         const [users, total] = await this.userRepository.findAndCount({
             skip,
@@ -180,18 +274,46 @@ export class UserService {
         return [users, total];
     }
 
+    /**
+     * Saves or clears a refresh token for a user.
+     *
+     * @param userId - The user's unique identifier
+     * @param hashedRefreshToken - The hashed refresh token to save, or null to clear
+     * @returns Promise that resolves when operation is complete
+     */
     async saveRefreshToken(userId: string, hashedRefreshToken: string | null): Promise<void> {
         await this.userRepository.update(userId, { hashedRefreshToken });
     }
 
+    /**
+     * Saves or clears a password reset token for a user.
+     *
+     * @param userId - The user's unique identifier
+     * @param passwordResetToken - The password reset token to save, or null to clear
+     * @returns Promise that resolves when operation is complete
+     */
     async savePasswordResetToken(userId: string, passwordResetToken: string | null): Promise<void> {
         await this.userRepository.update(userId, { passwordResetToken });
     }
 
+    /**
+     * Finds a user by their unique identifier.
+     * Returns basic user information.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise containing basic user info or null if not found
+     */
     async findById(userId: string): Promise<UserBasicInfo | null> {
         return this.userRepository.findOneBy({ id: userId });
     }
 
+    /**
+     * Permanently deletes a user from the database.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise that resolves when deletion is complete
+     * @throws {NotFoundException} When user with specified ID is not found
+     */
     async deleteUser(userId: string): Promise<void> {
         const result = await this.userRepository.delete(userId);
 
@@ -200,6 +322,14 @@ export class UserService {
         }
     }
 
+    /**
+     * Increments the failed login attempts counter for a user.
+     * Tracks security-related failed authentication attempts.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise containing the new failed attempts count
+     * @throws {NotFoundException} When user with specified ID is not found
+     */
     async incrementFailedLoginAttempts(userId: string): Promise<number> {
         const user = await this.userRepository.findOneExtended({
             where: { id: userId },
@@ -215,10 +345,24 @@ export class UserService {
         return newCount;
     }
 
+    /**
+     * Resets the failed login attempts counter to zero for a user.
+     * Called after successful authentication to clear the failure count.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise that resolves when reset is complete
+     */
     async resetFailedLoginAttempts(userId: string): Promise<void> {
         await this.userRepository.update(userId, { failedLoginAttempts: 0 });
     }
 
+    /**
+     * Blocks a user account due to security violations.
+     * Sets user status to BLOCKED and resets failed login attempts.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise that resolves when account is blocked
+     */
     async blockUserAccount(userId: string): Promise<void> {
         await this.userRepository.update(userId, {
             status: UserStatus.BLOCKED,

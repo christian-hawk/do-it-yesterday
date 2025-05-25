@@ -20,7 +20,13 @@ export class PasswordHistoryService {
     }
 
     /**
-     * Add a password to the user's password history
+     * Adds a password to the user's password history.
+     * Maintains the configured history limit by removing oldest entries.
+     * 
+     * @param userId - The user's unique identifier
+     * @param hashedPassword - The hashed password to store
+     * @param entityManager - Optional entity manager for transaction support
+     * @returns Promise that resolves when the operation is complete
      */
     async addToPasswordHistory(userId: string, hashedPassword: string, entityManager?: EntityManager): Promise<void> {
         const repository = entityManager
@@ -51,7 +57,13 @@ export class PasswordHistoryService {
     }
 
     /**
-     * Check if a password has been used before
+     * Checks if a password has been used before.
+     * Validates against the configured number of recent passwords.
+     * 
+     * @param userId - The user's unique identifier
+     * @param newPassword - The new password to check against history
+     * @returns Promise that resolves to true if password is valid
+     * @throws {BadRequestException} When password has been used recently
      */
     async checkPasswordHistory(userId: string, newPassword: string): Promise<boolean> {
         const passwordHistory = await this.passwordHistoryRepository.find({
@@ -73,7 +85,11 @@ export class PasswordHistoryService {
     }
 
     /**
-     * Check if a password needs to be changed based on age
+     * Checks if a password needs to be changed based on age.
+     * Calculates expiration status including grace period handling.
+     * 
+     * @param passwordUpdatedAt - The date when the password was last updated
+     * @returns Object containing expiration status and remaining days
      */
     private checkPasswordExpiration(passwordUpdatedAt: Date): {
         needsChange: boolean;
@@ -107,7 +123,11 @@ export class PasswordHistoryService {
     }
 
     /**
-     * Check password expiration for user
+     * Checks password expiration status for a specific user.
+     * Retrieves the latest password entry and evaluates its expiration status.
+     * 
+     * @param userId - The user's unique identifier
+     * @returns Promise containing expiration status, days remaining, and grace period info
      */
     async checkPasswordExpirationForUser(userId: string): Promise<{
         needsChange: boolean;

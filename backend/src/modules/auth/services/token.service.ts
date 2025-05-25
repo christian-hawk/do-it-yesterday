@@ -15,12 +15,29 @@ export class TokenService {
         private readonly configService: ConfigService,
     ) {}
 
+    /**
+     * Updates the hashed refresh token for a user in the database.
+     * 
+     * @param userId - The ID of the user to update
+     * @param refreshToken - The refresh token to hash and store
+     * @returns Promise that resolves when the token is updated
+     */
     private async updateRefreshTokenHash(userId: string, refreshToken: string): Promise<void> {
         const saltRounds = this.configService.get<number>(ConfigKey.SALT_ROUNDS, 10);
         const hashedRefreshToken = await bcrypt.hash(refreshToken, saltRounds);
         await this.usersService.saveRefreshToken(userId, hashedRefreshToken);
     }
 
+    /**
+     * Generates new access and refresh tokens for a user.
+     * 
+     * @param payload - Object containing user information for token generation
+     * @param payload.userId - The user's unique identifier
+     * @param payload.email - The user's email address
+     * @param payload.role - The user's role
+     * @param payload.rememberMe - Whether to use extended expiration time
+     * @returns Promise containing the generated access and refresh tokens
+     */
     public async getTokens({ userId, email, role, rememberMe }: GetTokensPayload): Promise<AuthTokens> {
         const jwtPayload: JwtPayload = {
             sub: userId,
@@ -46,6 +63,15 @@ export class TokenService {
         };
     }
 
+    /**
+     * Refreshes access tokens using a valid refresh token.
+     * Validates the refresh token, checks user status, and generates new tokens.
+     * 
+     * @param payload - Object containing the refresh token
+     * @param payload.refreshToken - The refresh token to validate and use for new token generation
+     * @returns Promise containing new access and refresh tokens
+     * @throws {ForbiddenException} When refresh token is invalid, user not found, or account inactive
+     */
     public async refreshTokens({ refreshToken }: RefreshTokenPayload): Promise<AuthTokens> {
         try {
             const payload: JwtPayload = await this.jwtService.verifyAsync(refreshToken);
@@ -74,10 +100,23 @@ export class TokenService {
         }
     }
 
+    /**
+     * Updates the refresh token hash for a specific user.
+     * 
+     * @param userId - The ID of the user to update
+     * @param refreshToken - The new refresh token to hash and store
+     * @returns Promise that resolves when the operation is complete
+     */
     public async updateUserRefreshToken(userId: string, refreshToken: string): Promise<void> {
         await this.updateRefreshTokenHash(userId, refreshToken);
     }
 
+    /**
+     * Clears the refresh token for a user (used during logout).
+     * 
+     * @param userId - The ID of the user whose refresh token should be cleared
+     * @returns Promise that resolves when the operation is complete
+     */
     public async clearRefreshToken(userId: string): Promise<void> {
         await this.usersService.saveRefreshToken(userId, null);
     }

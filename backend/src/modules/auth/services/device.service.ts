@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DeviceEntity } from '@qc/modules/auth/entities';
-import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
+import { HelpersService, PaginatedResult } from '@qc/modules/common';
 import { EventsService } from '@qc/modules/events/events.service';
 import { DeviceStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
@@ -14,7 +14,6 @@ import {
     DeviceFindExistingPayload,
 } from '../interfaces';
 import { DeviceRepository } from '../repositories/device.repository';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserAgentService } from './user-agent.service';
 
 @Injectable()
@@ -27,7 +26,14 @@ export class DeviceService {
     ) {}
 
     /**
-     * Finds an existing trusted device by user ID and req
+     * Finds an existing device by user ID and request information.
+     * Searches for trusted devices using various identifiers like fingerprint, user agent, or IP.
+     * 
+     * @param params - Device search parameters
+     * @param params.userId - The user's unique identifier
+     * @param params.deviceStatus - Optional device status filter
+     * @param params.req - Express request object containing device information
+     * @returns Promise containing the found device or null if not found
      */
     public async findExistingDevice({ userId, deviceStatus, req }: DeviceFindExistingPayload) {
         const baseCondition = {
@@ -95,7 +101,16 @@ export class DeviceService {
     }
 
     /**
-     * Creates a new device in pending status
+     * Creates a new device in pending status.
+     * Generates a verification code and stores device information for verification.
+     * 
+     * @param payload - Device creation parameters
+     * @param payload.userId - The user's unique identifier
+     * @param payload.userAgent - The user agent string from the request
+     * @param payload.ipAddress - The IP address of the device
+     * @param payload.fingerprint - Optional device fingerprint
+     * @param payload.deviceSignature - Device signature information
+     * @returns Promise containing the created device ID and verification code
      */
     async createDevice({
         userId,
@@ -161,7 +176,12 @@ export class DeviceService {
     }
 
     /**
-     * Verifies a device
+     * Marks a device as trusted after successful verification.
+     * Updates device status and clears the verification code.
+     * 
+     * @param deviceId - The unique identifier of the device to trust
+     * @returns Promise that resolves when the device is marked as trusted
+     * @throws {NotFoundException} When device ID is not provided or device not found
      */
     async markDeviceTrusted(deviceId?: string): Promise<void> {
         if (!deviceId) {
@@ -183,7 +203,13 @@ export class DeviceService {
     }
 
     /**
-     * Gets a list of user devices with pagination
+     * Retrieves a paginated list of user devices.
+     * Returns devices ordered by last login date with user agent information.
+     * 
+     * @param userId - The user's unique identifier
+     * @param page - Page number for pagination (default: 1)
+     * @param limit - Number of items per page (default: 10)
+     * @returns Promise containing paginated list of user devices
      */
     async getUserDevices(userId: string, page = 1, limit = 10): Promise<PaginatedResult<DeviceEntity>> {
         const offset = (page - 1) * limit;
@@ -208,7 +234,12 @@ export class DeviceService {
     }
 
     /**
-     * Removes a device
+     * Removes a device from the user's trusted devices list.
+     * 
+     * @param userId - The user's unique identifier
+     * @param deviceId - The unique identifier of the device to remove
+     * @returns Promise that resolves to true when device is successfully removed
+     * @throws {NotFoundException} When device is not found
      */
     async removeDevice(userId: string, deviceId: string): Promise<boolean> {
         const device = await this.deviceRepository.findOneExtended({
@@ -223,6 +254,14 @@ export class DeviceService {
         return true;
     }
 
+    /**
+     * Handles device verification during the authentication process.
+     * Checks for existing trusted devices or creates a new pending device.
+     * 
+     * @param userId - The user's unique identifier
+     * @param req - Express request object containing device information
+     * @returns Promise containing device detection result or null if request is invalid
+     */
     public async handleDeviceVerification(userId: string, req: Request): Promise<DeviceDetectionResult | null> {
         if (!req) {
             return null;

@@ -11,18 +11,48 @@ export class AuthLogService {
         private readonly userAgentService: UserAgentService,
     ) {}
 
+    /**
+     * Logs a failed login attempt for security monitoring.
+     * 
+     * @param userId - The user ID (null if user not found)
+     * @param req - Express request object containing client information
+     * @returns Promise that resolves when the log entry is created
+     */
     async logFailedLogin(userId: string | null, req: Request): Promise<void> {
         await this.createAuthLog(userId, req, AuthLogType.INVALID_PASSWORD);
     }
 
+    /**
+     * Logs an invalid MFA code attempt for security monitoring.
+     * 
+     * @param userId - The user's unique identifier
+     * @param req - Express request object containing client information
+     * @returns Promise that resolves when the log entry is created
+     */
     async logInvalidMfaCode(userId: string, req: Request): Promise<void> {
         await this.createAuthLog(userId, req, AuthLogType.INVALID_MFA_CODE);
     }
 
+    /**
+     * Logs an invalid device verification attempt for security monitoring.
+     * 
+     * @param userId - The user's unique identifier
+     * @param req - Express request object containing client information
+     * @returns Promise that resolves when the log entry is created
+     */
     async logInvalidDeviceVerification(userId: string, req: Request): Promise<void> {
         await this.createAuthLog(userId, req, AuthLogType.INVALID_DEVICE_VERIFICATION);
     }
 
+    /**
+     * Creates an authentication log entry with device and request information.
+     * 
+     * @param userId - The user ID (null if user not found)
+     * @param req - Express request object containing client information
+     * @param type - The type of authentication event being logged
+     * @param details - Optional additional details to include in the log
+     * @returns Promise that resolves when the log entry is created
+     */
     private async createAuthLog(
         userId: string | null,
         req: Request,

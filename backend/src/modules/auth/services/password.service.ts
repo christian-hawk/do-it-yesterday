@@ -23,6 +23,14 @@ export class PasswordService {
         this.minPasswordLength = this.configService.get<number>(ConfigKey.PASSWORD_MIN_LENGTH)!;
     }
 
+    /**
+     * Initiates the password reset process by sending a reset token.
+     * Generates a JWT token and sends it via email for password reset.
+     *
+     * @param payload - Password reminder request details
+     * @param payload.email - The email address to send the reset token to
+     * @returns Promise that resolves when the reset email is sent
+     */
     public async remindPassword({ email }: PasswordRemindPayload): Promise<void> {
         const user = await this.userService.findForEmailCheck(email);
         if (!user || user.status !== UserStatus.ACTIVE) return;
@@ -40,6 +48,19 @@ export class PasswordService {
         console.log(`Password Reset url for ${email}: http://localhost:4200/auth/reset-password/${resetToken}`);
     }
 
+    /**
+     * Changes a user's password after validating the current password.
+     * Verifies the current password before allowing the change.
+     *
+     * @param payload - Password change request details
+     * @param payload.userId - The user's unique identifier
+     * @param payload.currentPassword - The user's current password
+     * @param payload.newPassword - The new password to set
+     * @param payload.confirmPassword - Confirmation of the new password
+     * @returns Promise that resolves when the password is changed
+     * @throws {BadRequestException} When new password is same as current
+     * @throws {UnauthorizedException} When current password is incorrect
+     */
     public async changePassword({
         userId,
         currentPassword,
@@ -56,6 +77,17 @@ export class PasswordService {
         await this.setPassword({ userId, newPassword, confirmPassword });
     }
 
+    /**
+     * Sets a new password for a user without requiring current password verification.
+     * Used during password reset or forced password changes.
+     *
+     * @param payload - Password setting details
+     * @param payload.userId - The user's unique identifier
+     * @param payload.newPassword - The new password to set
+     * @param payload.confirmPassword - Confirmation of the new password
+     * @returns Promise that resolves when the password is set
+     * @throws {BadRequestException} When passwords don't match or validation fails
+     */
     public async setPassword({
         userId,
         newPassword,
@@ -75,7 +107,12 @@ export class PasswordService {
     }
 
     /**
-     * Validate a password against the password policy
+     * Validates a password against the configured password policy.
+     * Checks minimum length, uppercase letters, digits, and special characters.
+     *
+     * @param password - The password to validate
+     * @returns True if password meets all requirements
+     * @throws {BadRequestException} When password doesn't meet policy requirements
      */
     validatePasswordStrength(password: string): boolean {
         if (!password || password.length < this.minPasswordLength) {

@@ -41,6 +41,14 @@ export class MfaService {
         authenticator.options = this.totpOptions;
     }
 
+    /**
+     * Checks if the user has reached the maximum number of MFA methods for a specific type.
+     * Enforces limits on TOTP (1 max) and SMS (configurable max) methods.
+     *
+     * @param existingMethods - Array of existing MFA methods for the user
+     * @param type - The type of MFA method being added
+     * @throws {ConflictException} When the maximum number of methods for the type is exceeded
+     */
     private checkMfaMethodLimit(existingMethods: MfaEntity[], type: MfaType) {
         if (!existingMethods.length) return;
 
@@ -72,7 +80,18 @@ export class MfaService {
     }
 
     /**
-     * Setup a new MFA method for a user
+     * Sets up a new MFA method for a user.
+     * Validates limits, generates secrets/codes, and creates the MFA method record.
+     *
+     * @param payload - Configuration for the new MFA method
+     * @param payload.userId - The user's unique identifier
+     * @param payload.type - The type of MFA method (TOTP or SMS)
+     * @param payload.identifier - Phone number for SMS or undefined for TOTP
+     * @param payload.isDefault - Whether this should be the default MFA method
+     * @returns Promise containing the created MFA method details including secrets/URIs
+     * @throws {NotFoundException} When user is not found
+     * @throws {ConflictException} When maximum MFA methods limit is reached
+     * @throws {BadRequestException} When invalid parameters are provided
      */
     async setupMfaMethod({ userId, type, identifier, isDefault }: MfaSetupPayload): Promise<{
         id: string;
@@ -190,7 +209,17 @@ export class MfaService {
     }
 
     /**
-     * Verify an MFA method using the provided code
+     * Verifies an MFA method using the provided code.
+     * Handles both TOTP and SMS verification with rate limiting and lockout protection.
+     *
+     * @param payload - Verification details
+     * @param payload.mfaMethodId - The ID of the MFA method to verify
+     * @param payload.code - The verification code entered by the user
+     * @param payload.req - Express request object for logging purposes
+     * @returns Promise that resolves to true if verification succeeds
+     * @throws {NotFoundException} When MFA method is not found
+     * @throws {ForbiddenException} When method is locked, rate limited, or verification fails
+     * @throws {BadRequestException} When code is invalid or expired
      */
     async verifyMfaMethod({ mfaMethodId, code, req }: VerifyMFAMethodPayload): Promise<boolean> {
         const mfa = await this.mfaRepository.findOneExtended({
@@ -295,7 +324,13 @@ export class MfaService {
     }
 
     /**
-     * Get all active MFA methods for a user
+     * Retrieves all active MFA methods for a user with pagination.
+     * Only returns methods with ACTIVE status, ordered by creation date.
+     *
+     * @param userId - The user's unique identifier
+     * @param page - Page number for pagination (default: 1)
+     * @param limit - Number of items per page (default: 10)
+     * @returns Promise containing paginated list of active MFA methods
      */
     async getUserMfaMethods(userId: string, page = 1, limit = 10): Promise<PaginatedResult<MfaEntity>> {
         const offset = (page - 1) * limit;
@@ -317,7 +352,11 @@ export class MfaService {
     }
 
     /**
-     * Get default MFA method for a user
+     * Retrieves the default MFA method for a user.
+     * Returns the MFA method marked as default for authentication challenges.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise containing the default MFA method or null if none exists
      */
     async getUserDefaultMfaMethod(userId: string): Promise<MfaEntity | null> {
         return this.mfaRepository.findOne({
@@ -326,8 +365,13 @@ export class MfaService {
     }
 
     /**
-     * Generate a new OTP code for SMS methods and send it to the user
-     * This should be called during login process, not during setup
+     * Generates and sends a new OTP code for SMS-based MFA methods.
+     * Used during the login process when a fresh OTP is needed.
+     *
+     * @param mfaMethodId - The ID of the MFA method to generate OTP for
+     * @throws {NotFoundException} When MFA method is not found or not active
+     * @throws {BadRequestException} When called on TOTP method or unsupported type
+     * @throws {ForbiddenException} When rate limited (less than 60 seconds since last OTP)
      */
     async generateAndSendOtp(mfaMethodId?: string): Promise<void> {
         if (!mfaMethodId) {
@@ -372,6 +416,12 @@ export class MfaService {
         }
     }
 
+    /**
+     * Finds an MFA method by its ID.
+     *
+     * @param mfaMethodId - The unique identifier of the MFA method
+     * @returns Promise containing the MFA method or null if not found
+     */
     async findById(mfaMethodId: string): Promise<MfaEntity | null> {
         return this.mfaRepository.findOneBy({ id: mfaMethodId });
     }

@@ -41,6 +41,17 @@ export class ChallengeService {
         private readonly authLogService: AuthLogService,
     ) {}
 
+    /**
+     * Validates a challenge token and ensures MFA is required for the session.
+     * 
+     * @param params - Token validation parameters
+     * @param params.userId - The user's unique identifier
+     * @param params.token - The challenge token to validate
+     * @returns Promise containing the decoded token payload
+     * @throws {NotFoundException} When user is not found
+     * @throws {UnauthorizedException} When token is invalid or expired
+     * @throws {BadRequestException} When MFA is not expected for this session
+     */
     private async validateToken({ userId, token }: { userId: string; token: string }) {
         const user = await this.userService.findById(userId);
         if (!user) throw new NotFoundException('User not found');
@@ -57,7 +68,15 @@ export class ChallengeService {
     }
 
     /**
-     * Change MFA Method in Challenge
+     * Changes the MFA method for an ongoing authentication challenge.
+     * Generates new OTP for SMS methods and updates the challenge token.
+     * 
+     * @param params - MFA method change parameters
+     * @param params.userId - The user's unique identifier
+     * @param params.mfaMethodId - The new MFA method ID to use
+     * @param params.token - Current challenge token
+     * @returns Promise containing updated challenge with new MFA method
+     * @throws {BadRequestException} When MFA method is invalid
      */
     public async changeMfaMethod({ userId, mfaMethodId, token }: ChallengeRequestOtpPayload): Promise<ChallengeOutput> {
         const incomingPayload = await this.validateToken({ userId, token });
@@ -95,7 +114,17 @@ export class ChallengeService {
     }
 
     /**
-     * Verify OTP Challenge
+     * Verifies an OTP code during the authentication challenge process.
+     * Updates the challenge token with MFA verification status on success.
+     * 
+     * @param params - OTP verification parameters
+     * @param params.userId - The user's unique identifier
+     * @param params.token - Current challenge token
+     * @param params.code - The OTP code to verify
+     * @param params.req - Express request object for logging
+     * @returns Promise containing the next challenge or completion status
+     * @throws {BadRequestException} When MFA method ID is missing
+     * @throws {UnauthorizedException} When OTP code is invalid
      */
     public async verifyOtp({ userId, token, code, req }: ChallengeVerifyOtpPayload): Promise<ChallengeOutput> {
         const incomingPayload = await this.validateToken({ userId, token });
@@ -124,7 +153,13 @@ export class ChallengeService {
     }
 
     /**
-     * Resend OTP Challenge
+     * Resends an OTP code for SMS-based MFA methods during authentication.
+     * 
+     * @param params - OTP resend parameters
+     * @param params.userId - The user's unique identifier
+     * @param params.token - Current challenge token
+     * @returns Promise containing updated challenge token
+     * @throws {BadRequestException} When MFA method ID is missing
      */
     public async resendOtp({ userId, token }: ChallengeResendOtpPayload): Promise<ChallengeOutput> {
         const incomingPayload = await this.validateToken({ userId, token });
@@ -147,12 +182,28 @@ export class ChallengeService {
     }
 
     /**
-     * Get challenge type by MFA type
+     * Maps MFA type to the corresponding challenge delivery type.
+     * 
+     * @param mfaType - The MFA method type (SMS or TOTP)
+     * @returns The corresponding challenge delivery type
      */
     public getChallengeType(mfaType: MfaType) {
         return this.mfaChallengeDeliveryMapping[mfaType];
     }
 
+    /**
+     * Processes password change during the authentication challenge flow.
+     * Validates and sets the new password, then continues with remaining challenges.
+     * 
+     * @param params - Password change parameters
+     * @param params.userId - The user's unique identifier
+     * @param params.token - Current challenge token
+     * @param params.newPassword - The new password to set
+     * @param params.confirmPassword - Password confirmation
+     * @param params.req - Express request object
+     * @returns Promise containing the next challenge or completion status
+     * @throws {UnauthorizedException} When challenge token is invalid or expired
+     */
     public async changePassword({
         userId,
         token,
@@ -181,7 +232,18 @@ export class ChallengeService {
     }
 
     /**
-     * Process next challenge in the authentication flow
+     * Determines and processes the next required challenge in the authentication flow.
+     * Handles MFA, device verification, and password change requirements.
+     * 
+     * @param params - Challenge processing parameters
+     * @param params.userId - The user's unique identifier
+     * @param params.token - Current challenge token (optional for initial call)
+     * @param params.rememberMe - Whether to remember the user's session
+     * @param params.req - Express request object
+     * @param params.passwordChangeRequired - Whether password change is mandatory
+     * @returns Promise containing the next challenge or authentication completion
+     * @throws {UnauthorizedException} When challenge token is invalid or expired
+     * @throws {BadRequestException} When device verification fails
      */
     public async processNextChallenge({
         userId,
@@ -304,6 +366,20 @@ export class ChallengeService {
         };
     }
 
+    /**
+     * Verifies a device using the provided verification code.
+     * Marks the device as trusted and continues with the authentication flow.
+     * 
+     * @param params - Device verification parameters
+     * @param params.code - The device verification code
+     * @param params.userId - The user's unique identifier
+     * @param params.token - Current challenge token
+     * @param params.req - Express request object
+     * @returns Promise containing the next challenge or completion status
+     * @throws {UnauthorizedException} When token is invalid or MFA not verified
+     * @throws {NotFoundException} When no pending device verification is found
+     * @throws {BadRequestException} When verification code is invalid
+     */
     async verifyDevice({ code, userId, token, req }: DeviceVerifyPayload): Promise<ChallengeOutput> {
         let incomingPayload: AuthChallengeTokenPayload;
         try {
