@@ -16,10 +16,12 @@ import {
     AuthService,
     DeviceService,
     MfaService,
-    PasswordPolicyService,
+    PasswordService,
+    PasswordHistoryService,
     ChallengeService,
     AuthLogService,
     UserAgentService,
+    TokenService,
 } from './services';
 import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -38,10 +40,12 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         AuthService,
         MfaService,
         DeviceService,
-        PasswordPolicyService,
+        PasswordService,
+        PasswordHistoryService,
         ChallengeService,
         AuthLogService,
         UserAgentService,
+        TokenService,
         LocalStrategy,
         JwtStrategy,
         JwtRefreshStrategy,
@@ -51,6 +55,6 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         UserAgentRepository,
         AuthLogRepository,
     ],
-    exports: [AuthService, PasswordPolicyService, JwtStrategy, JwtRefreshStrategy, LocalStrategy, PassportModule],
+    exports: [PasswordHistoryService],
 })
 export class AuthModule {}

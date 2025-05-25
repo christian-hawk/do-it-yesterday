@@ -1,8 +1,8 @@
+import { Request } from 'express';
 import { DeviceStatus } from '@qc/shared/enums';
-import { DeviceSignature } from '../../interfaces';
 
 export interface DeviceFindExistingPayload {
     userId: string;
-    deviceSignature: DeviceSignature;
+    req: Request;
     deviceStatus?: DeviceStatus;
 }

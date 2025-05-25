@@ -19,15 +19,14 @@ import { MfaEntity } from '../entities';
 import { MfaSetupPayload, VerifyMFAMethodPayload } from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
 import { AuthLogService } from './auth-log.service';
-import { Request } from 'express';
 
 @Injectable()
 export class MfaService {
     private readonly totpOptions: Parameters<typeof authenticator.create>[0];
 
     constructor(
-        private readonly mfaRepository: MfaRepository,
         private readonly userService: UserService,
+        private readonly mfaRepository: MfaRepository,
         private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
         private readonly authLogService: AuthLogService,

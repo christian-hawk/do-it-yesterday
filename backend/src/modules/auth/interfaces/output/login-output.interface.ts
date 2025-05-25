@@ -1,8 +1,6 @@
-import { Challenge } from '../../interfaces';
+import { ChallengeOutput } from '../../interfaces';
 
-export interface LoginOutput {
+export interface LoginOutput extends Partial<ChallengeOutput> {
     accessToken?: string;
-    authChallengeToken?: string;
     refreshToken?: string;
-    challenge?: Challenge;
 }

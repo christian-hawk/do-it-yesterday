@@ -14,6 +14,7 @@ export * from './payload/device-create-payload.interface';
 export * from './payload/password-change-payload.interface';
 export * from './payload/process-next-challenge-payload.interface';
 export * from './payload/get-tokens-payload.interface';
+export * from './payload/challenge-change-password-payload.interface';
 export * from './device.interface';
 export * from './challenge.interface';
 export * from './mfa-method.interface';

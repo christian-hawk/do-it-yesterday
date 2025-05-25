@@ -1,27 +1,27 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AuthService } from '@qc/modules/auth/services/auth.service';
-import { PasswordPolicyService } from '@qc/modules/auth/services/password-policy.service';
 import { JWTService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaStatus, MfaType } from '@qc/shared/enums';
-import { Request } from 'express';
+import { ChallengeDelivery, ChallengeReason, ChallengeType, DeviceStatus, MfaStatus, MfaType } from '@qc/shared/enums';
+import * as bcrypt from 'bcrypt';
 
 import { ConfigKey } from 'src/core/enums';
 import {
     AuthChallengeTokenPayload,
     Challenge,
+    ChallengeChangePasswordPayload,
     ChallengeOutput,
     ChallengeRequestOtpPayload,
     ChallengeResendOtpPayload,
     ChallengeVerifyOtpPayload,
+    DeviceVerifyPayload,
     ProcessNextChallengePayload,
 } from '../interfaces';
+import { AuthLogService } from './auth-log.service';
 import { DeviceService } from './device.service';
 import { MfaService } from './mfa.service';
-import { OnEvent } from '@nestjs/event-emitter';
-import { DeviceVerifiedEvent } from '../events/device-verified.event';
-import { AuthLoginInitiatedEvent } from '../events/auth-login-initiated.event';
+import { PasswordHistoryService } from './password-history.service';
+import { PasswordService } from './password.service';
 
 @Injectable()
 export class ChallengeService {
@@ -35,48 +35,11 @@ export class ChallengeService {
         private readonly userService: UserService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
-        private readonly passwordPolicyService: PasswordPolicyService,
+        private readonly passwordService: PasswordService,
+        private readonly passwordHistoryService: PasswordHistoryService,
         private readonly deviceService: DeviceService,
-        private readonly authService: AuthService,
+        private readonly authLogService: AuthLogService,
     ) {}
-
-    @OnEvent('auth.device.verified')
-    async handleDeviceVerifiedEvent(event: DeviceVerifiedEvent): Promise<void> {
-        const { userId, incomingPayload, req, resolve, reject } = event;
-        try {
-            const updatedPayload = {
-                ...incomingPayload,
-                deviceVerified: true,
-            };
-            const intermediateToken = await this.jwtService.signAsync(
-                updatedPayload,
-                this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
-            );
-            const challengeOutput = await this.processNextChallenge({ userId, token: intermediateToken, req });
-            resolve(challengeOutput);
-        } catch (error) {
-            reject(error);
-        }
-    }
-
-    @OnEvent('auth.login.initiated')
-    async handleAuthLoginInitiatedEvent(event: AuthLoginInitiatedEvent): Promise<void> {
-        const { user, req, rememberMe, resolve, reject } = event;
-        try {
-            const challengeResult = await this.processNextChallenge({ userId: user.id, token: null, rememberMe, req });
-            if (!challengeResult.challenge) {
-                const loginOutput = await this.authService.loginComplete({
-                    userId: user.id,
-                    token: challengeResult.authChallengeToken,
-                });
-                resolve(loginOutput);
-            } else {
-                resolve(challengeResult);
-            }
-        } catch (error) {
-            reject(error);
-        }
-    }
 
     private async validateToken({ userId, token }: { userId: string; token: string }) {
         const user = await this.userService.findById(userId);
@@ -190,41 +153,30 @@ export class ChallengeService {
         return this.mfaChallengeDeliveryMapping[mfaType];
     }
 
-    async changePassword({
+    public async changePassword({
         userId,
         token,
-        currentPassword,
         newPassword,
+        confirmPassword,
         req,
-    }: {
-        userId: string;
-        token: string;
-        currentPassword: string;
-        newPassword: string;
-        req: Request;
-    }): Promise<ChallengeOutput> {
+    }: ChallengeChangePasswordPayload): Promise<ChallengeOutput> {
         let incomingPayload: AuthChallengeTokenPayload;
         try {
             incomingPayload = await this.jwtService.verifyAsync(token);
         } catch {
             throw new UnauthorizedException('Invalid or expired challenge token.');
         }
-
-        await this.authService.changePassword({ userId, currentPassword, newPassword });
-
+        await this.passwordService.setPassword({ userId, newPassword, confirmPassword });
         delete incomingPayload.exp;
         delete incomingPayload.iat;
-
         const updatedPayload = {
             ...incomingPayload,
             passwordChangeRequired: false,
         };
-
         const intermediateToken = await this.jwtService.signAsync(
             updatedPayload,
             this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
         );
-
         return this.processNextChallenge({ userId, token: intermediateToken, req });
     }
 
@@ -331,7 +283,7 @@ export class ChallengeService {
         }
 
         if ((payload.mfaVerified || !payload.mfaRequired) && payload.deviceVerified) {
-            const passwordStatus = await this.passwordPolicyService.checkPasswordExpirationForUser(userId);
+            const passwordStatus = await this.passwordHistoryService.checkPasswordExpirationForUser(userId);
             if ((!payload.passwordChangeRequired && passwordStatus.needsChange) || payload.passwordChangeRequired) {
                 payload.passwordChangeRequired = passwordStatus.needsChange && !passwordStatus.inGracePeriod;
                 challenge = {
@@ -352,20 +304,40 @@ export class ChallengeService {
         };
     }
 
-    @OnEvent('auth.passwordReset.initiated')
-    async resetPassword(event: AuthLoginInitiatedEvent): Promise<void> {
-        const { user, req, resolve, reject } = event;
+    async verifyDevice({ code, userId, token, req }: DeviceVerifyPayload): Promise<ChallengeOutput> {
+        let incomingPayload: AuthChallengeTokenPayload;
         try {
-            const challengeResult = await this.processNextChallenge({
-                userId: user.id,
-                token: null,
-                rememberMe: false,
-                passwordChangeRequired: true,
-                req,
-            });
-            resolve(challengeResult);
-        } catch (error) {
-            reject(error);
+            incomingPayload = await this.jwtService.verifyAsync(token);
+        } catch {
+            throw new UnauthorizedException('Invalid or expired challenge token.');
         }
+        if (incomingPayload.mfaRequired && !incomingPayload.mfaVerified) {
+            throw new UnauthorizedException('Verify MFA first');
+        }
+        const device = await this.deviceService.findExistingDevice({
+            userId,
+            req,
+            deviceStatus: DeviceStatus.PENDING,
+        });
+        if (!device || !device.verificationCode) {
+            throw new NotFoundException('No pending device verification found.');
+        }
+        const isValid = await bcrypt.compare(code, device.verificationCode);
+        if (!isValid) {
+            if (req) {
+                await this.authLogService.logInvalidDeviceVerification(userId, req);
+            }
+            throw new BadRequestException('Invalid verification code.');
+        }
+        await this.deviceService.markDeviceTrusted(device?.id);
+        const updatedPayload = {
+            ...incomingPayload,
+            deviceVerified: true,
+        };
+        const intermediateToken = await this.jwtService.signAsync(
+            updatedPayload,
+            this.configService.get<string>(ConfigKey.AUTH_SESSION_TOKEN_EXPIRATION) || '10m',
+        );
+        return await this.processNextChallenge({ userId, token: intermediateToken, req });
     }
 }

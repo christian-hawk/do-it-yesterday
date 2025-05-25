@@ -4,7 +4,7 @@ import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { AcceptsAuthChallengeToken, AuthInfo } from '@qc/modules/auth/decorators';
 import { AuthChallengeTokenPayload, Challenge } from '@qc/modules/auth/interfaces';
-import { ChallengeService, DeviceService, MfaService } from '@qc/modules/auth/services';
+import { ChallengeService, MfaService } from '@qc/modules/auth/services';
 import { ApiResourceResponse, JWTService } from '@qc/modules/common';
 import {
     ChallengeBaseResponseDto,
@@ -13,6 +13,7 @@ import {
     ChallengeInitMfaRequestDto,
     ChallengeInitMfaResponseDto,
     ChallengeVerifyOtpRequestDto,
+    ChallengeChangePasswordRequestDto,
 } from '@qc/shared/dto';
 import { ChallengeReason, ChallengeType, MfaType } from '@qc/shared/enums';
 import { plainToInstance } from 'class-transformer';
@@ -25,7 +26,6 @@ import { ConfigKey } from 'src/core/enums';
 @Controller('auth/challenge')
 export class ChallengeController {
     constructor(
-        private readonly deviceService: DeviceService,
         private readonly mfaService: MfaService,
         private readonly challengeService: ChallengeService,
         private readonly jwtService: JWTService,
@@ -154,7 +154,7 @@ export class ChallengeController {
     ): Promise<ChallengeBaseResponseDto> {
         return plainToInstance(
             ChallengeBaseResponseDto,
-            await this.deviceService.verifyDevice({ code, userId, token, req }),
+            await this.challengeService.verifyDevice({ code, userId, token, req }),
             {
                 excludeExtraneousValues: true,
             },
@@ -184,18 +184,18 @@ export class ChallengeController {
     @Post('change-password')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Change MFA Method in Challenge' })
-    @ApiBody({ type: ChallengeChangeMfaRequestDto })
+    @ApiBody({ type: ChallengeChangePasswordRequestDto })
     @ApiResourceResponse(ChallengeBaseResponseDto)
     @ApiResponse({ status: 400, description: 'Bad Request (invalid token or MFA method).' })
     async changePassword(
         @AuthInfo('userId') userId: string,
         @AuthInfo('token') token: string,
-        @Body() { currentPassword, newPassword }: { currentPassword: string; newPassword: string },
+        @Body() { newPassword, confirmPassword }: ChallengeChangePasswordRequestDto,
         @Req() req: Request,
     ): Promise<ChallengeBaseResponseDto> {
         return plainToInstance(
             ChallengeBaseResponseDto,
-            await this.challengeService.changePassword({ userId, currentPassword, newPassword, token, req }),
+            await this.challengeService.changePassword({ userId, newPassword, confirmPassword, token, req }),
             {
                 excludeExtraneousValues: true,
             },

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { DeviceEntity } from '@qc/modules/auth/entities';
 import { HelpersService, JWTService, PaginatedResult } from '@qc/modules/common';
 import { EventsService } from '@qc/modules/events/events.service';
@@ -8,18 +8,13 @@ import * as crypto from 'crypto';
 import { Request } from 'express';
 import { v4 as uuid } from 'uuid';
 import {
-    AuthChallengeTokenPayload,
-    ChallengeOutput,
     DeviceCreateOutput,
     DeviceCreatePayload,
     DeviceDetectionResult,
     DeviceFindExistingPayload,
-    DeviceVerifyPayload,
 } from '../interfaces';
 import { DeviceRepository } from '../repositories/device.repository';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { DeviceVerifiedEvent } from '../events/device-verified.event';
-import { AuthLogService } from './auth-log.service';
 import { UserAgentService } from './user-agent.service';
 
 @Injectable()
@@ -28,16 +23,13 @@ export class DeviceService {
         private readonly deviceRepository: DeviceRepository,
         private readonly userAgentService: UserAgentService,
         private readonly helpersService: HelpersService,
-        private readonly jwtService: JWTService,
-        private readonly eventEmitter: EventEmitter2,
-        private readonly authLogService: AuthLogService,
         private readonly eventsService: EventsService,
     ) {}
 
     /**
-     * Finds an existing trusted device by user ID and signature
+     * Finds an existing trusted device by user ID and req
      */
-    private async findExistingDevice({ userId, deviceSignature, deviceStatus }: DeviceFindExistingPayload) {
+    public async findExistingDevice({ userId, deviceStatus, req }: DeviceFindExistingPayload) {
         const baseCondition = {
             userId,
             status: DeviceStatus.TRUSTED,
@@ -54,6 +46,7 @@ export class DeviceService {
             fingerprint?: string;
         }[] = [];
 
+        const deviceSignature = this.userAgentService.createDeviceSignature(req);
         const primaryCondition = { ...baseCondition };
         if (deviceSignature.identifierType === 'fingerprint') {
             primaryCondition['fingerprint'] = deviceSignature.value;
@@ -168,53 +161,24 @@ export class DeviceService {
     }
 
     /**
-     * Verifies a device using the provided verification code
+     * Verifies a device
      */
-    async verifyDevice({ code, userId, token, req }: DeviceVerifyPayload): Promise<ChallengeOutput> {
-        let incomingPayload: AuthChallengeTokenPayload;
-        try {
-            incomingPayload = await this.jwtService.verifyAsync(token);
-        } catch {
-            throw new UnauthorizedException('Invalid or expired challenge token.');
+    async markDeviceTrusted(deviceId?: string): Promise<void> {
+        if (!deviceId) {
+            throw new NotFoundException('No device id provided');
         }
-
-        if (incomingPayload.mfaRequired && !incomingPayload.mfaVerified) {
-            throw new UnauthorizedException('Verify MFA first');
-        }
-
-        const device = await this.findExistingDevice({
-            userId,
-            deviceSignature: this.userAgentService.createDeviceSignature(req),
-            deviceStatus: DeviceStatus.PENDING,
+        const device = await this.deviceRepository.findOneExtended({
+            where: {
+                id: deviceId,
+            },
         });
-
         if (!device || !device.verificationCode) {
             throw new NotFoundException('No pending device verification found.');
         }
-
-        const isValid = await bcrypt.compare(code, device.verificationCode);
-        if (!isValid) {
-            if (req) {
-                await this.authLogService.logInvalidDeviceVerification(userId, req);
-            }
-            throw new BadRequestException('Invalid verification code.');
-        }
-
         await this.deviceRepository.update(device.id, {
             status: DeviceStatus.TRUSTED,
             verificationCode: null,
             lastLoginAt: new Date(),
-        });
-
-        return new Promise<ChallengeOutput>((resolve, reject) => {
-            const eventPayloadForChallenge = { ...incomingPayload };
-            delete eventPayloadForChallenge.exp;
-            delete eventPayloadForChallenge.iat;
-
-            this.eventEmitter.emit(
-                'auth.device.verified',
-                new DeviceVerifiedEvent(userId, eventPayloadForChallenge, req, resolve, reject),
-            );
         });
     }
 
@@ -268,7 +232,7 @@ export class DeviceService {
         const ipAddress = req.ip || '0.0.0.0';
         const fingerprint = (req.headers['x-device-fingerprint'] as string) || 'unknown';
         const deviceSignature = this.userAgentService.createDeviceSignature(req);
-        const existingDevice = await this.findExistingDevice({ userId, deviceSignature });
+        const existingDevice = await this.findExistingDevice({ userId, req });
 
         if (existingDevice) {
             await this.deviceRepository.update(existingDevice.id, {

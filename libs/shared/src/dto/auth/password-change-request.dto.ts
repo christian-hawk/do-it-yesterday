@@ -1,4 +1,5 @@
 import { IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Match } from '../../utils';
 
 export class PasswordChangeRequestDto {
     @IsNotEmpty()
@@ -13,4 +14,9 @@ export class PasswordChangeRequestDto {
     @Matches(/\d/, { message: 'Password must contain at least one digit' })
     @Matches(/[^A-Za-z0-9]/, { message: 'Password must contain at least one special character' })
     newPassword: string;
+
+    @IsNotEmpty()
+    @IsString()
+    @Match('newPassword', { message: 'Passwords do not match' })
+    confirmPassword: string;
 }

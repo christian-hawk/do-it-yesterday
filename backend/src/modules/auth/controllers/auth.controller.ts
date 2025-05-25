@@ -16,12 +16,15 @@ import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
 import { AcceptsAuthChallengeToken, AuthInfo, Public } from '../decorators';
 import { JWTAuthGuard, LocalAuthGuard } from '../guards';
-import { AuthService } from '../services';
+import { AuthService, PasswordService } from '../services';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-    constructor(private readonly authService: AuthService) {}
+    constructor(
+        private readonly authService: AuthService,
+        private readonly passwordService: PasswordService,
+    ) {}
 
     @Public()
     @UseGuards(LocalAuthGuard)
@@ -90,7 +93,7 @@ export class AuthController {
     @ApiResponse({ status: 204, description: 'If email exists, password reset instructions sent.' })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     async remindPassword(@Body() { email }: PasswordRemindRequestDto): Promise<void> {
-        await this.authService.remindPassword({ email });
+        await this.passwordService.remindPassword({ email });
     }
 
     @Public()
@@ -120,8 +123,8 @@ export class AuthController {
     @ApiResponse({ status: 401, description: 'Unauthorized (invalid current password).' })
     async changePassword(
         @AuthInfo('userId') userId: string,
-        @Body() { currentPassword, newPassword }: PasswordChangeRequestDto,
+        @Body() { currentPassword, newPassword, confirmPassword }: PasswordChangeRequestDto,
     ): Promise<void> {
-        await this.authService.changePassword({ userId, currentPassword, newPassword });
+        await this.passwordService.changePassword({ userId, currentPassword, newPassword, confirmPassword });
     }
 }

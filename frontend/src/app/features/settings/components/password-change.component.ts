@@ -46,7 +46,8 @@ import { finalize } from 'rxjs/operators';
                                 [toggleMask]="true"
                                 styleClass="w-full"
                                 inputStyleClass="w-full"
-                            ></p-password>
+                                size="large"
+                            />
                             <div
                                 *ngIf="
                                     passwordForm.get('currentPassword')?.invalid &&
@@ -82,7 +83,8 @@ import { finalize } from 'rxjs/operators';
                                 [toggleMask]="true"
                                 styleClass="w-full"
                                 inputStyleClass="w-full"
-                            ></p-password>
+                                size="large"
+                            />
                             <div
                                 *ngIf="
                                     passwordForm.get('confirmPassword')?.invalid &&
@@ -157,10 +159,10 @@ export class PasswordChangeComponent {
 
         this.isSubmitting = true;
 
-        const { currentPassword, newPassword } = this.passwordForm.value;
+        const { currentPassword, newPassword, confirmPassword } = this.passwordForm.value;
 
         this.#authService
-            .changePassword(currentPassword, newPassword)
+            .changePassword({ currentPassword, newPassword, confirmPassword })
             .pipe(finalize(() => (this.isSubmitting = false)))
             .subscribe({
                 next: () => {

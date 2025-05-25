@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKey } from '@qc/core/enums';
-import { PasswordPolicyService } from '@qc/modules/auth/services/password-policy.service';
+import { PasswordHistoryService } from '@qc/modules/auth/services/password-history.service';
 import { DataSource } from 'typeorm';
 
 import { JWTService } from '@qc/modules/common';
@@ -31,7 +31,7 @@ export class UserService {
         private readonly userRepository: UserRepository,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
-        private readonly passwordPolicyService: PasswordPolicyService,
+        private readonly passwordHistoryService: PasswordHistoryService,
         private readonly dataSource: DataSource,
     ) {}
 
@@ -41,7 +41,7 @@ export class UserService {
                 ...user,
             });
             const userEntity = await transactionalEntityManager.save(newUser);
-            await this.passwordPolicyService.addToPasswordHistory(
+            await this.passwordHistoryService.addToPasswordHistory(
                 userEntity.id,
                 userEntity.password,
                 transactionalEntityManager,
@@ -205,11 +205,11 @@ export class UserService {
             where: { id: userId },
             include: ['failedLoginAttempts'],
         });
-        
+
         if (!user) {
             throw new NotFoundException(`User with ID "${userId}" not found`);
         }
-        
+
         const newCount = (user.failedLoginAttempts || 0) + 1;
         await this.userRepository.update(userId, { failedLoginAttempts: newCount });
         return newCount;
@@ -220,9 +220,9 @@ export class UserService {
     }
 
     async blockUserAccount(userId: string): Promise<void> {
-        await this.userRepository.update(userId, { 
+        await this.userRepository.update(userId, {
             status: UserStatus.BLOCKED,
-            failedLoginAttempts: 0
+            failedLoginAttempts: 0,
         });
     }
 }

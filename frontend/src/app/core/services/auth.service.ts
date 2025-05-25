@@ -42,7 +42,15 @@ export class AuthService extends ApiService {
         return this.post<ChallengeBaseResponseDto>('password/reset', request);
     }
 
-    changePassword(currentPassword: string, newPassword: string) {
-        return this.post<LoginResponseDto>('password/change', { currentPassword, newPassword });
+    changePassword({
+        currentPassword,
+        newPassword,
+        confirmPassword,
+    }: {
+        currentPassword: string;
+        newPassword: string;
+        confirmPassword: string;
+    }) {
+        return this.post<LoginResponseDto>('password/change', { currentPassword, newPassword, confirmPassword });
     }
 }
