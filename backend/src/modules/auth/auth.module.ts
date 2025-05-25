@@ -55,6 +55,6 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         UserAgentRepository,
         AuthLogRepository,
     ],
-    exports: [PasswordHistoryService, TypeOrmModule],
+    exports: [PasswordHistoryService],
 })
 export class AuthModule {}

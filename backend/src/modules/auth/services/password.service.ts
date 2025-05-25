@@ -84,7 +84,6 @@ export class PasswordService {
     /**
      * Sets a new password for a user without requiring current password verification.
      * Used during password reset or forced password changes.
-     * Password history tracking is handled automatically by TypeORM subscriber.
      *
      * @param payload - Password setting details
      * @param payload.userId - The user's unique identifier
@@ -103,9 +102,12 @@ export class PasswordService {
         }
         this.validatePasswordStrength(newPassword);
         await this.passwordHistoryService.checkPasswordHistory(userId, newPassword);
-        await this.userService.updateUser(userId, {
+        const userEntity = await this.userService.updateUser(userId, {
             password: newPassword,
         });
+        if (userEntity) {
+            await this.passwordHistoryService.addToPasswordHistory(userId, userEntity.password);
+        }
     }
 
     /**

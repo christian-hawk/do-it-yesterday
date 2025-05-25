@@ -244,13 +244,13 @@ export class UserService {
      * @param data - Partial user data to update
      * @returns Promise that resolves when update is complete
      */
-    async updateUser(userId: string, data: Partial<User>): Promise<void> {
+    async updateUser(userId: string, data: Partial<User>): Promise<UserEntity | void> {
         const user = await this.userRepository.findOneBy({
             id: userId,
         });
         if (user) {
             Object.assign(user, data);
-            await this.userRepository.save(user);
+            return await this.userRepository.save(user);
         }
     }
 

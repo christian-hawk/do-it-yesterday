@@ -406,6 +406,8 @@ export class ChallengeService {
             throw new BadRequestException('Invalid verification code.');
         }
         await this.deviceService.markDeviceTrusted(device?.id);
+        delete incomingPayload.exp;
+        delete incomingPayload.iat;
         const updatedPayload = {
             ...incomingPayload,
             deviceVerified: true,

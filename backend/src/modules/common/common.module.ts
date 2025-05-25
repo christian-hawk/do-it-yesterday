@@ -12,9 +12,6 @@ import { JWTService, HelpersService } from './services';
             inject: [ConfigService],
             useFactory: (configService: ConfigService) => ({
                 secret: configService.get(ConfigKey.SECRET),
-                signOptions: {
-                    expiresIn: configService.get(ConfigKey.JWT_ACCESS_EXPIRATION),
-                },
             }),
         }),
     ],
