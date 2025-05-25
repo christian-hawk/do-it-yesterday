@@ -22,7 +22,7 @@ export class PasswordHistoryService {
     /**
      * Adds a password to the user's password history.
      * Maintains the configured history limit by removing oldest entries.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @param hashedPassword - The hashed password to store
      * @param entityManager - Optional entity manager for transaction support
@@ -59,7 +59,7 @@ export class PasswordHistoryService {
     /**
      * Checks if a password has been used before.
      * Validates against the configured number of recent passwords.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @param newPassword - The new password to check against history
      * @returns Promise that resolves to true if password is valid
@@ -85,47 +85,39 @@ export class PasswordHistoryService {
     }
 
     /**
-     * Checks if a password needs to be changed based on age.
-     * Calculates expiration status including grace period handling.
-     * 
-     * @param passwordUpdatedAt - The date when the password was last updated
-     * @returns Object containing expiration status and remaining days
+     * Evaluates if a password has expired based on the creation date.
+     * Considers grace period for warnings before enforcing expiration.
+     *
+     * @param passwordCreatedAt - Date when the password was created
+     * @returns Object containing expiration status and remaining days information
      */
-    private checkPasswordExpiration(passwordUpdatedAt: Date): {
+    checkPasswordExpiration(passwordCreatedAt: Date): {
         needsChange: boolean;
         daysRemaining?: number;
         inGracePeriod?: boolean;
     } {
-        const expirationDate = addDays(new Date(passwordUpdatedAt), this.passwordExpirationDays);
         const now = new Date();
+        const expirationDate = addDays(passwordCreatedAt, this.passwordExpirationDays);
+        const daysUntilExpiration = differenceInDays(expirationDate, now);
+
         if (isAfter(now, expirationDate)) {
-            const gracePeriodEnd = addDays(expirationDate, 3);
-            if (isAfter(now, gracePeriodEnd)) {
-                return {
-                    needsChange: true,
-                    inGracePeriod: false,
-                };
-            } else {
-                const graceDaysRemaining = differenceInDays(gracePeriodEnd, now);
-                return {
-                    needsChange: true,
-                    inGracePeriod: true,
-                    daysRemaining: graceDaysRemaining,
-                };
-            }
-        } else {
-            const daysRemaining = differenceInDays(expirationDate, now);
-            return {
-                needsChange: false,
-                daysRemaining,
-            };
+            return { needsChange: true, daysRemaining: 0 };
         }
+
+        const gracePeriodDays = 7;
+        const inGracePeriod = daysUntilExpiration <= gracePeriodDays;
+
+        return {
+            needsChange: false,
+            daysRemaining: daysUntilExpiration,
+            inGracePeriod,
+        };
     }
 
     /**
      * Checks password expiration status for a specific user.
      * Retrieves the latest password entry and evaluates its expiration status.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @returns Promise containing expiration status, days remaining, and grace period info
      */

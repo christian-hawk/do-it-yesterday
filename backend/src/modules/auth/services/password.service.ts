@@ -7,7 +7,6 @@ import { UserService } from '@qc/modules/users';
 import { UserStatus } from '@qc/shared/enums';
 import { ConfigKey } from 'src/core/enums';
 import { PasswordHistoryService } from './password-history.service';
-import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class PasswordService {
@@ -24,28 +23,33 @@ export class PasswordService {
     }
 
     /**
-     * Initiates the password reset process by sending a reset token.
-     * Generates a JWT token and sends it via email for password reset.
+     * Sends a password reset link to the user's email address.
+     * Generates a secure token and sends it via email service.
      *
-     * @param payload - Password reminder request details
-     * @param payload.email - The email address to send the reset token to
+     * @param payload - Password reset request details
+     * @param payload.email - The user's email address
      * @returns Promise that resolves when the reset email is sent
+     * @throws {BadRequestException} When user account is not active
      */
     public async remindPassword({ email }: PasswordRemindPayload): Promise<void> {
         const user = await this.userService.findForEmailCheck(email);
-        if (!user || user.status !== UserStatus.ACTIVE) return;
+        if (!user) return;
 
-        const expirationMinutes = this.configService.get<number>(ConfigKey.PASSWORD_RESET_EXPIRATION_MINUTES, 60);
-        const resetToken = await this.jwtService.signAsync(
+        if (user.status !== UserStatus.ACTIVE) {
+            throw new BadRequestException('Account is not active. Please contact support.');
+        }
+
+        const expiration = this.configService.get<string>(ConfigKey.VERIFICATION_TOKEN_EXPIRATION);
+        const passwordResetToken = await this.jwtService.signAsync(
             { sub: user.id, email, purpose: 'password-reset' },
-            `${expirationMinutes}m`,
+            `${expiration}`,
         );
 
-        await this.userService.savePasswordResetToken(user.id, resetToken);
+        await this.userService.savePasswordResetToken(user.id, passwordResetToken);
         this.eventsService.sendEvent({
-            data: `Password Reset url for ${email}: http://localhost:4200/auth/reset-password/${resetToken}`,
+            data: `Password reset link for user ${email}: http://localhost:4200/auth/reset-password/${passwordResetToken}`,
         });
-        console.log(`Password Reset url for ${email}: http://localhost:4200/auth/reset-password/${resetToken}`);
+        console.log(`Password reset token: ${passwordResetToken}`);
     }
 
     /**
@@ -80,6 +84,7 @@ export class PasswordService {
     /**
      * Sets a new password for a user without requiring current password verification.
      * Used during password reset or forced password changes.
+     * Password history tracking is handled automatically by TypeORM subscriber.
      *
      * @param payload - Password setting details
      * @param payload.userId - The user's unique identifier
@@ -101,21 +106,17 @@ export class PasswordService {
         await this.userService.updateUser(userId, {
             password: newPassword,
         });
-        const saltRounds = this.configService.get<number>(ConfigKey.SALT_ROUNDS, 10);
-        const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
-        await this.passwordHistoryService.addToPasswordHistory(userId, hashedPassword);
     }
 
     /**
-     * Validates a password against the configured password policy.
-     * Checks minimum length, uppercase letters, digits, and special characters.
+     * Validates password strength requirements.
+     * Ensures password meets minimum security standards.
      *
      * @param password - The password to validate
-     * @returns True if password meets all requirements
-     * @throws {BadRequestException} When password doesn't meet policy requirements
+     * @throws {BadRequestException} When password doesn't meet requirements
      */
-    validatePasswordStrength(password: string): boolean {
-        if (!password || password.length < this.minPasswordLength) {
+    private validatePasswordStrength(password: string): void {
+        if (password.length < this.minPasswordLength) {
             throw new BadRequestException(`Password must be at least ${this.minPasswordLength} characters long`);
         }
         if (!/[A-Z]/.test(password)) {
@@ -127,6 +128,5 @@ export class PasswordService {
         if (!/[^A-Za-z0-9]/.test(password)) {
             throw new BadRequestException('Password must contain at least one special character');
         }
-        return true;
     }
 }

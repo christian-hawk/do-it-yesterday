@@ -1,30 +1,30 @@
-import { forwardRef, Module, Global } from '@nestjs/common';
+import { forwardRef, Global, Module } from '@nestjs/common';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventsModule } from '@qc/modules/events/events.module';
 import { UsersModule } from '@qc/modules/users';
-import { AuthController, MfaMethodsController, DevicesController, ChallengeController } from './controllers';
-import { DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity, AuthLogEntity } from './entities';
+import { AuthController, ChallengeController, DevicesController, MfaMethodsController } from './controllers';
+import { AuthLogEntity, DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity } from './entities';
 import {
+    AuthLogRepository,
     DeviceRepository,
     MfaRepository,
     PasswordHistoryRepository,
     UserAgentRepository,
-    AuthLogRepository,
 } from './repositories';
 import {
+    AuthLogService,
     AuthService,
+    ChallengeService,
     DeviceService,
     MfaService,
-    PasswordService,
     PasswordHistoryService,
-    ChallengeService,
-    AuthLogService,
-    UserAgentService,
+    PasswordService,
     TokenService,
+    UserAgentService,
 } from './services';
 import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
-import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Global()
 @Module({
@@ -55,6 +55,6 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         UserAgentRepository,
         AuthLogRepository,
     ],
-    exports: [PasswordHistoryService],
+    exports: [PasswordHistoryService, TypeOrmModule],
 })
 export class AuthModule {}
