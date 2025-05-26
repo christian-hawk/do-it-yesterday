@@ -66,9 +66,10 @@ export abstract class ApiService {
         });
     }
 
-    protected deleteVoid(endpoint: string): Observable<void> {
+    protected deleteVoid(endpoint: string, options?: any): Observable<void> {
         return this.http
             .delete(this.buildUrl(endpoint), {
+                ...options,
                 withCredentials: true,
             })
             .pipe(map(() => undefined));

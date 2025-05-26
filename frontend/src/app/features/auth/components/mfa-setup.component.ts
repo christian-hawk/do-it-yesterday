@@ -107,7 +107,7 @@ export class MfaSetupComponent implements OnInit {
 
     constructor() {
         this.phoneForm = this.#formBuilder.group({
-            phone: ['', [Validators.required, Validators.pattern(/^\+[1-9]\d{1,14}$/)]],
+            phone: ['', [Validators.required]],
         });
 
         this.otpForm = this.#formBuilder.group({
@@ -166,7 +166,7 @@ export class MfaSetupComponent implements OnInit {
         this.#store.dispatch(
             AuthActions.initiateMfaSetup({
                 mfaType: 'SMS',
-                identifier: this.phoneForm.get('phone')?.value,
+                identifier: this.phoneForm.get('phone')?.value.e164Number,
             }),
         );
 

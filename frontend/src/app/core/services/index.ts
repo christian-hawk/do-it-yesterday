@@ -1,5 +1,5 @@
 export * from './api.service';
-export * from './mfa-service';
+export * from './mfa.service';
 export * from './sse.service';
 export * from './auth.service';
 export * from './user.service';

@@ -4,6 +4,7 @@ import { preset } from '@/app/app.preset';
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { provideAnimations } from '@angular/platform-browser/animations';
+import { Dialog } from '@angular/cdk/dialog';
 import { provideRouter } from '@angular/router';
 import { APP_CONFIG } from '@environments/environment';
 import { provideEffects } from '@ngrx/effects';
@@ -45,5 +46,6 @@ export const appConfig: ApplicationConfig = {
         provideAngularSvgIcon(),
         //{ provide: ErrorHandler, useClass: GlobalErrorHandler },
         MessageService,
+        Dialog,
     ],
 };

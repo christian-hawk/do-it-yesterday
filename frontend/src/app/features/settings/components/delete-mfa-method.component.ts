@@ -1,91 +1,101 @@
-import { Component, EventEmitter, Input, Output, inject, OnInit } from '@angular/core';
+import { DialogBaseComponent } from '@/app/core/components';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { OtpVerificationComponent } from '@/app/shared/components';
 import { MfaMethodResponseDto } from '@qc/shared/dto';
 import { MfaType } from '@qc/shared/enums';
+import { MfaService } from '@/app/core/services';
+import { MessageService } from 'primeng/api';
+import { Message } from 'primeng/message';
+import { finalize } from 'rxjs/operators';
+
+interface DeleteMfaDialogData {
+    methodToDelete: MfaMethodResponseDto;
+    availableMethods: MfaMethodResponseDto[];
+}
 
 @Component({
     selector: 'qc-delete-mfa-method',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ButtonModule, DialogModule, OtpVerificationComponent],
+    imports: [CommonModule, ReactiveFormsModule, ButtonModule, OtpVerificationComponent, Message],
     template: `
-        <p-dialog
-            [(visible)]="visible"
-            [style]="{ width: '500px' }"
-            header="Verify Deletion"
-            [modal]="true"
-            [draggable]="false"
-            [resizable]="false"
-            (onHide)="onDialogHide()"
-        >
-            <div *ngIf="!verificationStep">
-                <p class="mb-4">To delete this MFA method, please verify your identity using an MFA method.</p>
-
-                <div class="flex flex-col gap-4">
-                    <p-button
-                        *ngFor="let method of availableMethods"
-                        type="button"
-                        [label]="method.type + ' - ' + method.identifier"
-                        [icon]="method.type === 'TOTP' ? 'pi pi-key' : 'pi pi-mobile'"
-                        [class.p-button]="selectedVerificationMethod?.id === method.id"
-                        [class.p-button-outlined]="selectedVerificationMethod?.id !== method.id"
-                        class="p-button-secondary text-left justify-start"
-                        (click)="selectVerificationMethod(method)"
-                    />
-                </div>
-
-                <div class="flex justify-content-end mt-4">
-                    <p-button
-                        type="button"
-                        icon="pi pi-check"
-                        label="Continue"
-                        [disabled]="!selectedVerificationMethod"
-                        (click)="onRequestVerificationCode()"
-                        class="p-button-primary"
-                    />
-                </div>
+        <div class="dialog bg-white rounded-lg shadow-xl max-w-xl min-w-lg w-full">
+            <div class="flex justify-between items-center p-6 border-b border-gray-200">
+                <h2 class="text-xl font-bold">Verify Deletion</h2>
+                <button
+                    type="button"
+                    class="flex items-center opacity-30 hover:opacity-50 cursor-pointer"
+                    (click)="close()"
+                >
+                    <i class="pi pi-times"></i>
+                </button>
             </div>
 
-            <div *ngIf="verificationStep">
-                <p class="mb-4">
-                    A verification code has been sent to your device. Please enter it below to confirm deletion.
-                </p>
-
-                <qc-otp-verification
-                    [otpForm]="otpForm"
-                    [otpFormSubmitted]="otpFormSubmitted"
-                    [isLoading]="isLoading"
-                    [error]="error"
-                    (onVerify)="onConfirmDelete()"
+            <div class="p-10">
+                <p-message
+                    *ngIf="error"
+                    severity="error"
+                    size="large"
+                    icon="pi pi-exclamation-circle"
+                    [text]="error"
+                    styleClass="w-full mb-10 w-full place-items-center"
                 />
+                <div *ngIf="!verificationStep">
+                    <p class="mb-10 opacity-50 text-center">
+                        To delete this MFA method, please verify your identity using an MFA method.
+                    </p>
 
-                <div class="flex justify-between mt-4">
-                    <p-button
-                        type="button"
-                        label="Back"
-                        class="p-button-outlined"
-                        (click)="verificationStep = false"
+                    <div class="flex flex-col gap-2">
+                        <p-button
+                            *ngFor="let method of data.availableMethods"
+                            type="button"
+                            [label]="method.type + (method.type === MfaType.SMS ? ' ' + method.identifier : '')"
+                            [icon]="method.type === MfaType.TOTP ? 'pi pi-key' : 'pi pi-mobile'"
+                            styleClass="w-full"
+                            (click)="selectVerificationMethod(method)"
+                            size="large"
+                        />
+                    </div>
+                </div>
+
+                <div *ngIf="verificationStep">
+                    <p class="mb-10 opacity-50 text-center">
+                        A verification code has been sent to your device.<br />Please enter it below to confirm
+                        deletion.
+                    </p>
+
+                    <qc-otp-verification
+                        [otpForm]="otpForm"
+                        [otpFormSubmitted]="otpFormSubmitted"
+                        [isLoading]="isLoading"
+                        (onVerify)="onConfirmDelete()"
+                        [phoneNumber]="
+                            selectedVerificationMethod?.type === MfaType.SMS
+                                ? selectedVerificationMethod?.identifier || ''
+                                : ''
+                        "
                     />
+
+                    <div class="text-center mt-5">
+                        <a (click)="verificationStep = false" class="cursor-pointer hover:underline text-sm">
+                            Use other method
+                        </a>
+                    </div>
                 </div>
             </div>
-        </p-dialog>
+        </div>
     `,
 })
-export class DeleteMfaMethodComponent implements OnInit {
+export class DeleteMfaMethodComponent extends DialogBaseComponent implements OnInit {
     readonly #formBuilder = inject(FormBuilder);
+    readonly #mfaService = inject(MfaService);
+    readonly #messageService = inject(MessageService);
 
-    @Input() visible = false;
-    @Input() methodToDelete: MfaMethodResponseDto | null = null;
-    @Input() availableMethods: MfaMethodResponseDto[] = [];
-    @Input() isLoading = false;
-    @Input() error = '';
-
-    @Output() visibleChange = new EventEmitter<boolean>();
-    @Output() requestVerificationCode = new EventEmitter<string>();
-    @Output() confirmDelete = new EventEmitter<{ methodId: string; code: string; verificationMethodId: string }>();
+    data: DeleteMfaDialogData;
+    isLoading = false;
+    error = '';
 
     verificationStep = false;
     selectedVerificationMethod: MfaMethodResponseDto | null = null;
@@ -93,17 +103,14 @@ export class DeleteMfaMethodComponent implements OnInit {
     otpFormSubmitted = false;
 
     constructor() {
+        super();
+        this.data = this.dialogRef.config.data;
         this.otpForm = this.#formBuilder.group({
             code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
         });
     }
 
     ngOnInit(): void {
-        this.reset();
-    }
-
-    onDialogHide(): void {
-        this.visibleChange.emit(false);
         this.reset();
     }
 
@@ -116,37 +123,75 @@ export class DeleteMfaMethodComponent implements OnInit {
 
     selectVerificationMethod(method: MfaMethodResponseDto): void {
         this.selectedVerificationMethod = method;
+        if (method.type === MfaType.TOTP) {
+            this.verificationStep = true;
+            return;
+        }
+
+        this.requestVerificationCode(method.id);
     }
 
-    onRequestVerificationCode(): void {
-        if (!this.selectedVerificationMethod) {
-            return;
-        }
+    requestVerificationCode(methodId: string): void {
+        this.isLoading = true;
+        this.error = '';
 
-        if (this.selectedVerificationMethod.type === MfaType.TOTP) {
-            this.verificationStep = true;
-            return;
-        }
-
-        this.requestVerificationCode.emit(this.selectedVerificationMethod.id);
-        setTimeout(() => {
-            this.verificationStep = true;
-        }, 1000);
+        this.#mfaService
+            .requestOtp(methodId)
+            .pipe(finalize(() => (this.isLoading = false)))
+            .subscribe({
+                next: () => {
+                    this.#messageService.add({
+                        severity: 'info',
+                        summary: 'Code Sent',
+                        detail: 'Verification code has been sent to your device',
+                    });
+                    this.verificationStep = true;
+                },
+                error: (error: any) => {
+                    this.error = error.error.message || 'Failed to send verification code. Please try again.';
+                    console.error('Error sending verification code:', error);
+                },
+            });
     }
 
     onConfirmDelete(): void {
         this.otpFormSubmitted = true;
 
-        if (this.otpForm.invalid || !this.methodToDelete || !this.selectedVerificationMethod) {
+        if (this.otpForm.invalid || !this.data.methodToDelete || !this.selectedVerificationMethod) {
             return;
         }
 
         const code = this.otpForm.get('code')?.value;
 
-        this.confirmDelete.emit({
-            methodId: this.methodToDelete.id,
+        this.confirmDeleteWithCode({
+            methodId: this.data.methodToDelete.id,
             code,
             verificationMethodId: this.selectedVerificationMethod.id,
         });
     }
+
+    confirmDeleteWithCode(data: { methodId: string; code: string; verificationMethodId: string }): void {
+        this.isLoading = true;
+        this.error = '';
+
+        this.#mfaService
+            .deleteMfaMethod(data.methodId, { code: data.code, mfaMethodId: data.verificationMethodId })
+            .pipe(finalize(() => (this.isLoading = false)))
+            .subscribe({
+                next: () => {
+                    this.#messageService.add({
+                        severity: 'success',
+                        summary: 'Success',
+                        detail: 'MFA method has been deleted successfully',
+                    });
+                    this.dialogRef.close(true);
+                },
+                error: (error: any) => {
+                    this.error = 'Failed to delete MFA method. Please check the code and try again.';
+                    console.error('Error deleting MFA method:', error);
+                },
+            });
+    }
+
+    protected readonly MfaType = MfaType;
 }

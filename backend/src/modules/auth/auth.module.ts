@@ -30,7 +30,7 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
 @Module({
     imports: [
         TypeOrmModule.forFeature([DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity, AuthLogEntity]),
-        forwardRef(() => UsersModule),
+        UsersModule,
         PassportModule.register({ defaultStrategy: 'jwt' }),
         EventEmitterModule,
         EventsModule,

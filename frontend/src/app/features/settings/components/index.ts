@@ -6,3 +6,4 @@ export * from './add-mfa-method.component';
 export * from './password-change.component';
 export * from './mfa-methods-list.component';
 export * from './delete-mfa-method.component';
+export * from './set-default-mfa-method.component';

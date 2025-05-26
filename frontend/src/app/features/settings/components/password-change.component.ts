@@ -36,7 +36,7 @@ import { finalize } from 'rxjs/operators';
                 <form [formGroup]="passwordForm" (ngSubmit)="onSubmit()" class="space-y-6">
                     <div class="space-y-4">
                         <div>
-                            <label for="currentPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                            <label for="currentPassword" class="block mb-2">
                                 Current Password
                             </label>
                             <p-password
@@ -63,7 +63,7 @@ import { finalize } from 'rxjs/operators';
                         </div>
 
                         <div>
-                            <label for="newPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                            <label for="newPassword" class="block mb-2">
                                 New Password
                             </label>
                             <qc-password-form
@@ -73,7 +73,7 @@ import { finalize } from 'rxjs/operators';
                         </div>
 
                         <div>
-                            <label for="confirmPassword" class="block text-sm font-medium text-gray-700 mb-1">
+                            <label for="confirmPassword" class="block mb-2">
                                 Confirm Password
                             </label>
                             <p-password
@@ -114,6 +114,7 @@ import { finalize } from 'rxjs/operators';
                             type="submit"
                             label="Change Password"
                             icon="pi pi-lock"
+                            size="large"
                             [disabled]="passwordForm.invalid || isSubmitting"
                             [loading]="isSubmitting"
                         />

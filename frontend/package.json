@@ -32,6 +32,7 @@
         "chart.js": "^4.4.9",
         "class-transformer": "^0.5.1",
         "ng-qrcode": "^19.0.1",
+        "ngx-intl-tel-input": "^17.0.0",
         "postcss": "^8.5.3",
         "primeicons": "^7.0.0",
         "primeng": "^19.1.2",

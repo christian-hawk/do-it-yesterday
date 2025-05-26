@@ -19,6 +19,8 @@ import { MfaEntity } from '../entities';
 import { MfaSetupPayload, VerifyMFAMethodPayload } from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
 import { AuthLogService } from './auth-log.service';
+import { Request } from 'express';
+import { Not } from 'typeorm';
 
 @Injectable()
 export class MfaService {
@@ -112,9 +114,9 @@ export class MfaService {
         });
         this.checkMfaMethodLimit(existingMethods, type);
 
-        const existingMethod = existingMethods.filter(
-            (mfaMethod) => mfaMethod.type === type && mfaMethod.identifier === identifier,
-        )[0];
+        const existingMethod = existingMethods.filter((mfaMethod) => {
+            return mfaMethod.type === type && mfaMethod.identifier === (identifier || 'totp');
+        })[0];
 
         const shouldBeDefault = isDefault !== undefined ? isDefault : existingMethods.length === 0;
         if (shouldBeDefault && existingMethods.length > 1) {
@@ -170,7 +172,6 @@ export class MfaService {
                 ...existingMethod,
                 identifier: finalIdentifier,
                 secret,
-                otpGeneratedAt: new Date(),
                 updatedAt: new Date(),
             });
             mfaMethod = await this.mfaRepository.findOneExtended({
@@ -365,6 +366,56 @@ export class MfaService {
     }
 
     /**
+     * Deletes an MFA method after verifying with a valid OTP code.
+     * The OTP code is verified against a specific MFA method (not necessarily the one being deleted).
+     *
+     * @param userId - The user's unique identifier
+     * @param mfaMethodId - The ID of the MFA method to delete
+     * @param verificationMethodId - The ID of the MFA method to use for verification
+     * @param code - The verification code entered by the user
+     * @param req - Express request object for logging purposes
+     * @returns Promise that resolves to true if deletion succeeds
+     * @throws {NotFoundException} When MFA method is not found
+     * @throws {ForbiddenException} When method is default or when verification fails
+     */
+    async deleteMfaMethod({
+        userId,
+        mfaMethodId,
+        verificationMethodId,
+        code,
+        req,
+    }: {
+        userId: string;
+        mfaMethodId: string;
+        verificationMethodId: string;
+        code: string;
+        req?: Request;
+    }): Promise<boolean> {
+        const mfaToDelete = await this.mfaRepository.findOneBy({ id: mfaMethodId, userId });
+
+        if (!mfaToDelete) {
+            throw new NotFoundException('MFA method not found');
+        }
+
+        if (mfaToDelete.isDefault) {
+            throw new ForbiddenException('Cannot delete default MFA method');
+        }
+
+        const isVerified = await this.verifyMfaMethod({
+            mfaMethodId: verificationMethodId,
+            code,
+            req,
+        });
+
+        if (isVerified) {
+            await this.mfaRepository.delete(mfaMethodId);
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Generates and sends a new OTP code for SMS-based MFA methods.
      * Used during the login process when a fresh OTP is needed.
      *
@@ -424,5 +475,58 @@ export class MfaService {
      */
     async findById(mfaMethodId: string): Promise<MfaEntity | null> {
         return this.mfaRepository.findOneBy({ id: mfaMethodId });
+    }
+
+    /**
+     * Sets an MFA method as the default method for a user after verifying with OTP code.
+     * Ensures only one method can be the default at a time.
+     *
+     * @param userId - The user's unique identifier
+     * @param mfaMethodId - The ID of the MFA method to set as default
+     * @param code - The verification code entered by the user
+     * @param req - Express request object for logging purposes
+     * @returns Promise that resolves to true if operation succeeds
+     * @throws {NotFoundException} When MFA method is not found
+     * @throws {BadRequestException} When method is not active or verification fails
+     */
+    async setDefaultMfaMethod({
+        userId,
+        mfaMethodId,
+        code,
+        req,
+    }: {
+        userId: string;
+        mfaMethodId: string;
+        code: string;
+        req?: Request;
+    }): Promise<boolean> {
+        const mfaMethod = await this.mfaRepository.findOneBy({ id: mfaMethodId, userId });
+        if (!mfaMethod) {
+            throw new NotFoundException('MFA method not found');
+        }
+        if (mfaMethod.status !== MfaStatus.ACTIVE) {
+            throw new BadRequestException('Cannot set non-active MFA method as default');
+        }
+        if (mfaMethod.isDefault) {
+            return true;
+        }
+        const verified = await this.verifyMfaMethod({
+            mfaMethodId,
+            code,
+            req,
+        });
+        if (!verified) {
+            return false;
+        }
+        return this.mfaRepository.manager.transaction(async (transactionalEntityManager) => {
+            const currentDefault = await transactionalEntityManager.findOne(MfaEntity, {
+                where: { userId, isDefault: true },
+            });
+            if (currentDefault) {
+                await transactionalEntityManager.update(MfaEntity, { id: currentDefault.id }, { isDefault: false });
+            }
+            await transactionalEntityManager.update(MfaEntity, { id: mfaMethodId }, { isDefault: true });
+            return true;
+        });
     }
 }

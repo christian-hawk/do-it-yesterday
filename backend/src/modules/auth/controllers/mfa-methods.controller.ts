@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AcceptsAuthChallengeToken, AuthInfo } from '../decorators';
 import { JWTAuthGuard } from '../guards';
@@ -6,7 +6,13 @@ import { ApiPaginatedResponse, ApiResourceResponse, PaginatedResult } from '@qc/
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
 
-import { MfaSetupRequestDto, MfaSetupResponseDto, MfaVerifyRequestDto, MfaMethodResponseDto } from '@qc/shared/dto';
+import {
+    MfaSetupRequestDto,
+    MfaSetupResponseDto,
+    MfaVerifyRequestDto,
+    MfaMethodResponseDto,
+    MfaDeleteRequestDto,
+} from '@qc/shared/dto';
 import { MfaService } from '../services';
 
 @ApiTags('MFA Methods')
@@ -84,6 +90,55 @@ export class MfaMethodsController {
         const success = await this.mfaService.verifyMfaMethod({
             mfaMethodId,
             code: verifyDto.code,
+            req,
+        });
+
+        return { success };
+    }
+
+    @Post(':mfaMethodId/set-default')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Set an MFA method as default' })
+    @ApiBody({ type: MfaVerifyRequestDto })
+    @ApiResponse({ status: 200, description: 'MFA method set as default successfully.' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid code or method not active).' })
+    @ApiResponse({ status: 403, description: 'Forbidden (too many attempts).' })
+    @ApiResponse({ status: 404, description: 'Not Found (MFA method not found).' })
+    async setDefaultMfaMethod(
+        @AuthInfo('userId') userId: string,
+        @Body() verifyDto: MfaVerifyRequestDto,
+        @Param('mfaMethodId') mfaMethodId: string,
+        @Req() req: Request,
+    ): Promise<{ success: boolean }> {
+        const success = await this.mfaService.setDefaultMfaMethod({
+            userId,
+            mfaMethodId,
+            code: verifyDto.code,
+            req,
+        });
+
+        return { success };
+    }
+
+    @Delete(':mfaMethodId')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Delete an MFA method' })
+    @ApiBody({ type: MfaDeleteRequestDto })
+    @ApiResponse({ status: 200, description: 'MFA method deleted successfully.' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid code).' })
+    @ApiResponse({ status: 403, description: 'Forbidden (cannot delete default method or too many attempts).' })
+    @ApiResponse({ status: 404, description: 'Not Found (MFA method not found).' })
+    async deleteMfaMethod(
+        @AuthInfo('userId') userId: string,
+        @Param('mfaMethodId') mfaMethodId: string,
+        @Body() body: MfaDeleteRequestDto,
+        @Req() req: Request,
+    ): Promise<{ success: boolean }> {
+        const success = await this.mfaService.deleteMfaMethod({
+            userId,
+            mfaMethodId,
+            verificationMethodId: body.mfaMethodId,
+            code: body.code,
             req,
         });
 

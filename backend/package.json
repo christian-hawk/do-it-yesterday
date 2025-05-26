@@ -17,7 +17,8 @@
         "test:watch": "jest --watch",
         "test:cov": "jest --coverage",
         "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-        "test:e2e": "jest --config ./test/jest-e2e.json"
+        "test:e2e": "jest --config ./test/jest-e2e.json",
+        "docs": "npx @compodoc/compodoc -p tsconfig.json -s"
     },
     "dependencies": {
         "@casl/ability": "^6.7.3",
@@ -51,6 +52,7 @@
         "uuid": "^11.1.0"
     },
     "devDependencies": {
+        "@compodoc/compodoc": "^1.1.26",
         "@eslint/eslintrc": "^3.2.0",
         "@eslint/js": "^9.18.0",
         "@nestjs/cli": "^11.0.0",

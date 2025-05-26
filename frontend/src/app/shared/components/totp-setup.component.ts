@@ -71,14 +71,13 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
             </div>
 
             <div *ngIf="error" class="mt-4">
-                <button
-                    pButton
+                <p-button
                     type="button"
                     label="Try Another Method"
                     icon="pi pi-arrow-left"
                     class="w-full"
                     (click)="tryAnotherMethod.emit()"
-                ></button>
+                ></p-button>
             </div>
         </div>
     `,

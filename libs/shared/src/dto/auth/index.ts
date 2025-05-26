@@ -6,6 +6,7 @@ export * from './device-response.dto';
 export * from './mfa-setup-request.dto';
 export * from './mfa-setup-response.dto';
 export * from './mfa-verify-request.dto';
+export * from './mfa-delete-request.dto';
 export * from './mfa-method-response.dto';
 export * from './refresh-token-request.dto';
 export * from './password-reset-request.dto';

@@ -25,12 +25,12 @@ import { ToastModule } from 'primeng/toast';
 
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="p-6">
-                <p class="text-gray-700 mb-6">
+                <p class="opacity-50 mb-5">
                     These are the devices that have been used to access your account. You can remove any devices you
                     don't recognize.
                 </p>
 
-                <p-table [value]="devices" [loading]="loading" styleClass="p-datatable-sm" [rowHover]="true">
+                <p-table [value]="devices" [loading]="loading" styleClass="p-datatable-sm">
                     <ng-template pTemplate="header">
                         <tr>
                             <th>Device Name</th>
@@ -38,7 +38,7 @@ import { ToastModule } from 'primeng/toast';
                             <th>Status</th>
                             <th>Last Login</th>
                             <th>First Seen</th>
-                            <th>Actions</th>
+                            <th></th>
                         </tr>
                     </ng-template>
                     <ng-template pTemplate="body" let-device>
@@ -54,8 +54,10 @@ import { ToastModule } from 'primeng/toast';
                                 <p-button
                                     type="button"
                                     icon="pi pi-trash"
-                                    class="p-button-text p-button-danger p-button-sm"
                                     title="Remove Device"
+                                    variant="text"
+                                    severity="secondary"
+                                    size="small"
                                     (click)="confirmRemoveDevice(device)"
                                 />
                             </td>
@@ -75,9 +77,9 @@ import { ToastModule } from 'primeng/toast';
 
         <div class="mt-8 border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="p-6">
-                <h2 class="text-xl font-semibold text-gray-800 mb-4">About Device Security</h2>
+                <h2 class="text-xl font-bold text-gray-800 mb-4">About Device Security</h2>
 
-                <div class="text-gray-700 space-y-4">
+                <div class="space-y-4">
                     <p>Managing your trusted devices is an important part of keeping your account secure.</p>
                     <p>
                         If you notice a device you don't recognize, remove it immediately and consider changing your

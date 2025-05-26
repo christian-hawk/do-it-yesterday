@@ -94,8 +94,7 @@ export class TokenService {
             });
             await this.updateRefreshTokenHash(user.id, tokens.refreshToken);
             return tokens;
-        } catch (error) {
-            console.error('Refreshing token failed', error);
+        } catch {
             throw new ForbiddenException('Invalid refresh token');
         }
     }

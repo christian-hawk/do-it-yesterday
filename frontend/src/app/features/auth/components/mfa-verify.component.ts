@@ -76,7 +76,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                         </div>
 
                         <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-15 text-center">
-                            <a href="javascript:void(0)" (click)="showMethodSelector()" class="hover:underline text-sm">
+                            <a (click)="showMethodSelector()" class="cursor-pointer hover:underline text-sm">
                                 Use other method
                             </a>
                         </div>

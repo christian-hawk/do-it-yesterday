@@ -26,16 +26,13 @@ export class MfaService extends ApiService {
         return this.postVoid(`${mfaMethodId}/request-otp`);
     }
 
+    setDefault(mfaMethodId: string, request: { code: string }) {
+        return this.postVoid(`${mfaMethodId}/set-default`, request);
+    }
+
     deleteMfaMethod(mfaMethodId: string, request: { code: string; mfaMethodId: string }) {
-        return this.http
-            .request(
-                'DELETE',
-                `${this.apiUrl}/${this.basePath.replace(/^\/|\/$/g, '')}/${mfaMethodId.replace(/^\/|\/$/g, '')}`,
-                {
-                    body: request,
-                    withCredentials: true,
-                },
-            )
-            .pipe(map(() => undefined));
+        return this.deleteVoid(`${mfaMethodId}`, {
+            body: request,
+        });
     }
 }
