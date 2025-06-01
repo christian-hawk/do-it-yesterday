@@ -185,26 +185,26 @@ module "security_groups" {
         },
       ]
     },
-    # "lambda_security_group" = {
-    #   name        = "${var.environment}-lambda-sg"
-    #   description = "Lambda security group"
-    #   ingress_rules = [
-    #     {
-    #       from_port   = 443
-    #       to_port     = 443
-    #       protocol    = "tcp"
-    #       cidr_blocks = ["0.0.0.0/0"]
-    #     }
-    #   ]
-    #   egress_rules = [
-    #     {
-    #       from_port   = 0
-    #       to_port     = 65535
-    #       protocol    = "tcp"
-    #       cidr_blocks = ["0.0.0.0/0"]
-    #     },
-    #   ]
-    # },
+    "lambda_security_group" = {
+      name        = "${var.environment}-lambda-sg"
+      description = "Lambda security group"
+      ingress_rules = [
+        {
+          from_port   = 443
+          to_port     = 443
+          protocol    = "tcp"
+          cidr_blocks = ["0.0.0.0/0"]
+        }
+      ]
+      egress_rules = [
+        {
+          from_port   = 0
+          to_port     = 65535
+          protocol    = "tcp"
+          cidr_blocks = ["0.0.0.0/0"]
+        },
+      ]
+    },
     "vpn_security_group" = {
       name          = "${var.environment}-${var.name}-vpn-sg"
       description   = "Amazon EC2 bastion security group"
