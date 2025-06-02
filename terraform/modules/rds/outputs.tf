@@ -10,6 +10,10 @@ output "arn" {
   value = aws_db_instance.this.arn
 }
 
+output "identifier" {
+  value = aws_db_instance.this.id
+}
+
 output "rds_address" {
   value = split(":", aws_db_instance.this.endpoint)[0]
 }
