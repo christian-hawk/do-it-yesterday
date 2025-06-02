@@ -467,7 +467,7 @@ module "shutdown_lambda" {
     RDS_INSTANCES      = module.rds.identifier
     EC2_INSTANCES      = module.ec2_bastion.bastion_instance_id
     EIP_ALLOCATION_IDS = join(",", concat([module.ec2_bastion.bastion_eip_allocation_id], module.vpc.nat_eip_allocation_ids))
-    NAT_GATEWAY_IDS    = module.vpc.nat_gateway_ids
+    NAT_GATEWAY_IDS    = join(",", module.vpc.nat_gateway_ids)
     VPN_ENDPOINT_IDS   = module.vpn.vpn_endpoint_id
     ALB_ARNs           = module.ecs.alb_arn
   }
