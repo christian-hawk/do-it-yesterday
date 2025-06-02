@@ -10,7 +10,7 @@ output "ecs_task_definition_arns" {
 
 output "ecs_service_arns" {
   description = "The ARN of the ECS services."
-  value       = [for service in aws_ecs_service.this : service.arn]
+  value       = [for service in aws_ecs_service.this : service.id]
 }
 output "ecs_service_names" {
   description = "The names of the ECS services."
