@@ -11,7 +11,7 @@ output "arn" {
 }
 
 output "identifier" {
-  value = aws_db_instance.this.id
+  value = aws_db_instance.this.identifier
 }
 
 output "rds_address" {
