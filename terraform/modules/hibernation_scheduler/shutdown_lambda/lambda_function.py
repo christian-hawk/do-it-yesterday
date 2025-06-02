@@ -1,4 +1,4 @@
-import boto3, os
+import boto3, os, time
 
 def parse_list(env_key):
     val = os.environ.get(env_key, "")
@@ -25,15 +25,8 @@ def lambda_handler(event, context):
         ec2 = boto3.client("ec2")
         instances = parse_list("EC2_INSTANCES")
         if instances:
-            print(f"Stopping EC2 instances: {instances}")
-            ec2.stop_instances(InstanceIds=instances)
-
-    # EIP
-    if os.environ.get("SHUTDOWN_EIPS") == "true":
-        ec2 = boto3.client("ec2")
-        for eip in parse_list("EIP_ALLOCATION_IDS"):
-            print(f"Releasing Elastic IP: {eip}")
-            ec2.release_address(AllocationId=eip)
+            print(f"Terminating EC2 instances: {instances}")
+            ec2.terminate_instances(InstanceIds=instances)
 
     # NAT Gateway
     if os.environ.get("SHUTDOWN_NAT") == "true":
@@ -55,5 +48,33 @@ def lambda_handler(event, context):
         for alb in parse_list("ALB_ARNs"):
             print(f"Deleting ALB: {alb}")
             elb.delete_load_balancer(LoadBalancerArn=alb)
+
+    # EIP
+    if os.environ.get("SHUTDOWN_EIPS") == "true":
+        ec2 = boto3.client("ec2")
+        waiter = ec2.get_waiter('instance_terminated')
+        for instance_id in parse_list("EC2_INSTANCES"):
+            print(f"Waiting for EC2 instance {instance_id} to terminate before releasing EIP.")
+            waiter.wait(InstanceIds=[instance_id])
+
+
+        print(f"Waiting for NAT Gateway to be deleted: {nat}")
+        while True:
+            response = ec2.describe_nat_gateways(NatGatewayIds=[nat])
+            state = response['NatGateways'][0]['State']
+            if state == 'deleted':
+                print(f"NAT Gateway {nat} has been deleted.")
+                break
+            elif state == 'failed':
+                raise Exception(f"Failed to delete NAT Gateway {nat}.")
+            else:
+                print(f"NAT Gateway {nat} is in state: {state}. Waiting...")
+                time.sleep(10)
+
+        for eip in parse_list("EIP_ALLOCATION_IDS"):
+            print(f"Releasing Elastic IP: {eip}")
+            ec2.release_address(AllocationId=eip)
+
+
 
     return {"status": "shutdown completed"}
