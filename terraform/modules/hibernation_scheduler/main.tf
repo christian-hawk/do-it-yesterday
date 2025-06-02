@@ -64,7 +64,7 @@ resource "aws_lambda_function" "this" {
   handler       = "lambda_function.lambda_handler"
   runtime       = "python3.12"
   filename      = data.archive_file.lambda_zip.output_path
-  timeout       = 60
+  timeout       = 300
   environment {
     variables = var.environment_variables
   }
