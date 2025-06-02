@@ -445,3 +445,34 @@ module "ecs" {
 
   additional_tags = var.additional_tags
 }
+
+module "shutdown_lambda" {
+  source = "../../modules/hibernation_scheduler"
+
+  name               = var.name
+  environment        = var.environment
+
+  environment_variables = {
+    SHUTDOWN_ECS       = "true"
+    SHUTDOWN_RDS       = "true"
+    SHUTDOWN_EC2       = "true"
+    SHUTDOWN_EIPS      = "true"
+    SHUTDOWN_NAT       = "true"
+    SHUTDOWN_VPN       = "true"
+    SHUTDOWN_ALB       = "true"
+
+
+    ECS_CLUSTER        = module.ecs.ecs_cluster_arn
+    ECS_SERVICES       = join(",", module.ecs.ecs_service_names)
+    RDS_INSTANCES      = module.rds.identifier
+    EC2_INSTANCES      = module.ec2_bastion.bastion_instance_id
+    EIP_ALLOCATION_IDS = join(",", concat([module.ec2_bastion.bastion_eip_allocation_id], module.vpc.nat_eip_allocation_ids))
+    NAT_GATEWAY_IDS    = module.vpc.nat_gateway_ids
+    VPN_ENDPOINT_IDS   = module.vpn.vpn_endpoint_id
+    ALB_ARNs           = module.ecs.alb_arn
+  }
+
+  schedule_expression = "cron(0 18 * * ? *)" # every day at 6PM UTC
+
+  additional_tags = var.additional_tags
+}

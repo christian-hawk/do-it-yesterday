@@ -1,0 +1,26 @@
+variable "name" {
+  description = "Lambda function name"
+  type        = string
+}
+
+variable "environment" {
+  description = "Environment name (e.g., dev, staging, prod)"
+  type        = string
+}
+
+variable "environment_variables" {
+  description = "Map of environment variables"
+  type        = map(string)
+  default     = {}
+}
+
+variable "schedule_expression" {
+  description = "Optional EventBridge cron expression (e.g., 'cron(0 18 * * ? *)')"
+  type        = string
+  default     = null
+}
+variable "additional_tags" {
+  description = "Additional tags to apply to the resources"
+  type        = map(string)
+  default     = {}
+}
