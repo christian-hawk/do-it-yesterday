@@ -1,5 +1,5 @@
 resource "aws_iam_role" "lambda_exec" {
-  name = "${var.environment}-${var.name}-role"
+  name = "${var.environment}-${var.name}-shutdown-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -11,12 +11,12 @@ resource "aws_iam_role" "lambda_exec" {
   })
 
   tags = merge({
-      "Name" = "${var.environment}-${var.name}-role"
+      "Name" = "${var.environment}-${var.name}-shutdown-role"
   }, var.additional_tags)
 }
 
 resource "aws_iam_policy" "lambda_policy" {
-  name   = "${var.environment}-${var.name}-policy"
+  name   = "${var.environment}-${var.name}-shutdown-policy"
   policy = jsonencode({
     Version = "2012-10-17",
     Statement = [
@@ -53,7 +53,7 @@ resource "aws_iam_role_policy_attachment" "lambda_attach" {
 
 data "archive_file" "lambda_zip" {
   type        = "zip"
-  source_file = "${path.module}/shutdownlambda/lambda_function.py"
+  source_file = "${path.module}/shutdown_lambda/lambda_function.py"
   output_path = "${path.module}/lambda_function.zip"
 }
 
@@ -75,7 +75,7 @@ resource "aws_lambda_function" "this" {
 
 resource "aws_cloudwatch_event_rule" "schedule" {
   count = var.schedule_expression != null ? 1 : 0
-  name  = "${var.environment}-${var.name}-schedule"
+  name  = "${var.environment}-${var.name}-shutdown-schedule"
   schedule_expression = var.schedule_expression
 }
 
