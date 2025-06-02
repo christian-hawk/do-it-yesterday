@@ -1,8 +1,37 @@
 import boto3, os, time
+from botocore.exceptions import ClientError
 
 def parse_list(env_key):
     val = os.environ.get(env_key, "")
     return [v.strip() for v in val.split(",") if v.strip()]
+
+def shutdown_vpn_endpoints(ec2, vpn_ids):
+    for vpn_id in vpn_ids:
+        try:
+            # List associations
+            associations = ec2.describe_client_vpn_target_networks(ClientVpnEndpointId=vpn_id)
+            for assoc in associations.get("ClientVpnTargetNetworks", []):
+                assoc_id = assoc["AssociationId"]
+                print(f"Disassociating subnet {assoc['TargetNetworkId']} from VPN {vpn_id}")
+                ec2.disassociate_client_vpn_target_network(
+                    ClientVpnEndpointId=vpn_id,
+                    AssociationId=assoc_id
+                )
+
+            # Wait for disassociation
+            while True:
+                assoc_check = ec2.describe_client_vpn_target_networks(ClientVpnEndpointId=vpn_id)
+                if not assoc_check["ClientVpnTargetNetworks"]:
+                    break
+                print(f"Waiting for associations to be removed for {vpn_id}...")
+                time.sleep(5)
+
+            # Delete the VPN endpoint
+            print(f"Deleting VPN endpoint: {vpn_id}")
+            ec2.delete_client_vpn_endpoint(ClientVpnEndpointId=vpn_id)
+
+        except Exception as e:
+            print(f"Failed to delete VPN {vpn_id}: {e}")
 
 def lambda_handler(event, context):
     # ECS
@@ -17,9 +46,14 @@ def lambda_handler(event, context):
     if os.environ.get("SHUTDOWN_RDS") == "true":
         rds = boto3.client("rds")
         for db_id in parse_list("RDS_INSTANCES"):
-            print(f"Stopping RDS instance: {db_id}")
-            rds.stop_db_instance(DBInstanceIdentifier=db_id)
-
+            try:
+                print(f"Stopping RDS instance: {db_id}")
+                rds.stop_db_instance(DBInstanceIdentifier=db_id)
+            except ClientError as e:
+                if e.response['Error']['Code'] == "InvalidDBInstanceState":
+                    print(f"RDS instance {db_id} is already stopped or cannot be stopped now.")
+                else:
+                    raise
     # EC2
     if os.environ.get("SHUTDOWN_EC2") == "true":
         ec2 = boto3.client("ec2")
@@ -38,9 +72,8 @@ def lambda_handler(event, context):
     # VPN
     if os.environ.get("SHUTDOWN_VPN") == "true":
         ec2 = boto3.client("ec2")
-        for vpn in parse_list("VPN_ENDPOINT_IDS"):
-            print(f"Deleting VPN endpoint: {vpn}")
-            ec2.delete_client_vpn_endpoint(ClientVpnEndpointId=vpn)
+        vpn_ids = parse_list("VPN_ENDPOINT_IDS")
+        shutdown_vpn_endpoints(ec2, vpn_ids)
 
     # ALB
     if os.environ.get("SHUTDOWN_ALB") == "true":
