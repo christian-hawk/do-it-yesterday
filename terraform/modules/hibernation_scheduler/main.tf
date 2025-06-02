@@ -25,6 +25,10 @@ resource "aws_iam_policy" "lambda_policy" {
         Action   = [
           "ecs:UpdateService",
           "rds:StopDBInstance",
+          "ec2:TerminateInstances",
+          "ec2:DescribeInstances",
+          "ec2:DescribeNatGateways",
+          "ec2:DescribeClientVpnEndpoints",
           "ec2:StopInstances",
           "ec2:ReleaseAddress",
           "ec2:DeleteNatGateway",
