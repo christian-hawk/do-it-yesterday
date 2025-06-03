@@ -24,3 +24,15 @@ variable "additional_tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "apigw_custom_domains" {
+  description = "List of custom domains for API Gateway"
+  type        = list(string)
+  default     = []
+}
+
+variable "certificate_arn" {
+  description = "ARN of the ACM certificate for API Gateway custom domain"
+  type        = string
+  default     = ""
+}

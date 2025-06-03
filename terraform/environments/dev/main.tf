@@ -461,7 +461,7 @@ module "shutdown_lambda" {
     SHUTDOWN_VPN       = "true"
     SHUTDOWN_ALB       = "true"
 
-
+    R53_ZONE_ID        = "Z103878220CSPR27K8YKB"
     ECS_CLUSTER        = module.ecs.ecs_cluster_arn
     ECS_SERVICES       = join(",", module.ecs.ecs_service_names)
     RDS_INSTANCES      = module.rds.identifier
@@ -470,9 +470,17 @@ module "shutdown_lambda" {
     NAT_GATEWAY_IDS    = join(",", module.vpc.nat_gateway_ids)
     VPN_ENDPOINT_IDS   = module.vpn.vpn_endpoint_id
     ALB_ARNs           = module.ecs.alb_arn
+    
   }
 
-  schedule_expression = "cron(0 18 * * ? *)" # every day at 6PM UTC
+  schedule_expression = "cron(0 0 * * ? *)" # every day at midnight UTC
+
+  apigw_custom_domains = [
+    for svc in module.ecs.ecs_service_names :
+    "${var.environment}-${var.name}-${svc}.onteammateai.com"
+  ]
+
+  certificate_arn = module.acm.certificate_arn
 
   additional_tags = var.additional_tags
 }
