@@ -51,7 +51,7 @@ interface LinkItem {
                                     <a
                                         class="flex content-center py-1.5 opacity-60 hover:opacity-100 transition-opacity"
                                         [routerLink]="menuItemChildren.link"
-                                        routerLinkActive="active"
+                                        routerLinkActive="opacity-100"
                                         [routerLinkActiveOptions]="{
                                             exact: menuItemChildren?.exactLink || false,
                                         }"
@@ -117,6 +117,31 @@ export class NavigationComponent {
                 title: 'Clients',
                 link: ['clients'],
                 hasPermission: true,
+                children: [{
+                    title: 'Client Information Records',
+                    link: ['clients/records'],
+                    hasPermission: true,
+                }, {
+                    title: 'Client Profiles',
+                    link: ['clients/profiles'],
+                    hasPermission: true,
+                }, {
+                    title: 'Import & Export',
+                    link: ['clients/import-export'],
+                    hasPermission: true,
+                }, {
+                    title: 'Access Control',
+                    link: ['clients/access-control'],
+                    hasPermission: true,
+                }, {
+                    title: 'Settings & Configuration',
+                    link: ['clients/settings'],
+                    hasPermission: true,
+                }, {
+                    title: 'Analytics & Reports',
+                    link: ['clients/analytics'],
+                    hasPermission: true,
+                }]
             },
             {
                 icon: 'clipboard',

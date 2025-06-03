@@ -54,7 +54,28 @@ const customOverrides: Preset<AuraBaseDesignTokens> = {
     components: {
         inputtext: {
             root: {
-                borderRadius: '10px',
+                borderRadius: '8px',
+                borderColor: 'rgba(0,0,0,.1)',
+                hoverBorderColor: 'rgba(0,0,0,.25)',
+                focusBorderColor: '{lime.500}',
+                placeholderColor: 'rgba(0,0,0,.3)',
+                invalidBorderColor: '{rose.500}',
+                invalidPlaceholderColor: '{rose.500}',
+                lg: {
+                    fontSize: '16px',
+                    paddingX: '17px',
+                    paddingY: '13px',
+                },
+                focusRing: {
+                    width: '4px',
+                    style: 'solid',
+                    color: '{lime.50}',
+                },
+            },
+        },
+        select: {
+            root: {
+                borderRadius: '8px',
                 borderColor: 'rgba(0,0,0,.1)',
                 hoverBorderColor: 'rgba(0,0,0,.25)',
                 focusBorderColor: '{lime.500}',
@@ -75,7 +96,7 @@ const customOverrides: Preset<AuraBaseDesignTokens> = {
         },
         button: {
             root: {
-                borderRadius: '10px',
+                borderRadius: '8px',
                 lg: {
                     fontSize: '16px',
                     paddingX: '18px',
@@ -95,10 +116,10 @@ const customOverrides: Preset<AuraBaseDesignTokens> = {
                             hoverBorderColor: '{neutral.800}',
                             activeBackground: '{neutral.950}',
                             activeBorderColor: '{neutral.950}',
-                        }
-                    }
-                }
-            }
+                        },
+                    },
+                },
+            },
         },
         message: {
             root: {
@@ -111,8 +132,8 @@ const customOverrides: Preset<AuraBaseDesignTokens> = {
                         borderColor: '{rose.500}',
                         color: '{rose.600}',
                     },
-                }
-            }
+                },
+            },
         },
     },
 };

@@ -33,6 +33,7 @@
         "class-transformer": "^0.5.1",
         "google-libphonenumber": "^3.2.41",
         "intl-tel-input": "^19.5.7",
+        "material-symbols": "^0.31.4",
         "ng-qrcode": "^19.0.1",
         "ngx-bootstrap": "^19.0.2",
         "ngx-intl-tel-input": "^17.0.0",

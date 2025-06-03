@@ -34,15 +34,7 @@ import { APP_CONFIG } from '@environments/environment';
                         (click)="closeMobileMenu()"
                     ></div>
                     <aside
-                        class="w-64 bg-lime-500 py-6 flex-shrink-0 flex flex-col transition-transform duration-300 ease-in-out z-50"
-                        [class.fixed]="true"
-                        [class.inset-y-0]="true"
-                        [class.left-0]="true"
-                        [class.-translate-x-full]="!isMobileMenuOpen"
-                        [class.translate-x-0]="isMobileMenuOpen"
-                        [class.lg:translate-x-0]="true"
-                        [class.lg:static]="true"
-                        [class.lg:inset-0]="false"
+                        class="w-64 bg-lime-500 py-6 flex-shrink-0 flex flex-col transition-transform duration-300 ease-in-out z-50 fixed bottom-0 top-0"
                     >
                         <a routerLink="/">
                             <img
@@ -58,7 +50,7 @@ import { APP_CONFIG } from '@environments/environment';
                         <qc-user-menu class="mx-6" />
                     </aside>
 
-                    <main class="flex-grow overflow-auto">
+                    <main class="flex-grow pl-64">
                         <header class="lg:hidden bg-lime-500 px-4 py-3 flex items-center justify-between">
                             <button (click)="toggleMobileMenu()" class="p-2 text-gray-600" aria-label="Open menu">
                                 <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">

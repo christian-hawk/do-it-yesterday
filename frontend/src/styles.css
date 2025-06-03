@@ -76,3 +76,26 @@ body {
     overflow-y: scroll;
     @apply max-h-50;
 }
+
+.p-select-label {
+    align-self: center;
+}
+
+.section-highlight {
+    border: 1px solid var(--color-lime-500) !important;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1) !important;
+    transition: all 0.3s ease-in-out;
+    animation: pulse-green 2s ease-in-out;
+}
+
+@keyframes pulse-green {
+    0% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+    }
+    70% {
+        box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    }
+}

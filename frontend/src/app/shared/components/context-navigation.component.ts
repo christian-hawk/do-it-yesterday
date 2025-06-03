@@ -1,7 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIf } from '@angular/common';
-import { SvgIconComponent } from 'angular-svg-icon';
 
 interface LinkItem {
     icon?: string;
