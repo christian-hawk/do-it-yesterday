@@ -30,6 +30,22 @@ resource "aws_iam_role_policy_attachment" "lambda_basic_exec" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
+resource "aws_iam_role_policy" "lambda_assume_crossaccount" {
+  name = "AllowAssumeCrossAccountRoute53"
+  role = aws_iam_role.lambda_exec.name
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = "sts:AssumeRole",
+        Resource = "arn:aws:iam::346729968912:role/route53-crossaccount-role"
+      }
+    ]
+  })
+}
+
 resource "aws_lambda_function" "env_handler" {
   for_each         = toset(["get_root", "post_root", "get_pending"])
   function_name    = "${var.environment}-${var.name}-${each.key}"

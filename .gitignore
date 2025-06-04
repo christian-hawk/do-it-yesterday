@@ -4,6 +4,7 @@
 .DS_Store
 .idea
 ***.env
+*.zip
 ***pycache***
 /node_modules
 npm-debug.log
