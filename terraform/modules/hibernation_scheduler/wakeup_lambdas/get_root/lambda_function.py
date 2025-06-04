@@ -51,7 +51,7 @@ def lambda_handler(event, context):
     http = urllib3.PoolManager()
 
     # Check latest workflow run
-    runs_url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/{WORKFLOW_FILENAME}/runs?per_page=1"
+    runs_url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/{WORKFLOW_FILENAME}/runs?per_page=1&branch=dev"
     r = http.request("GET", runs_url, headers=headers)
     data = json.loads(r.data.decode("utf-8"))
     if r.status != 200:

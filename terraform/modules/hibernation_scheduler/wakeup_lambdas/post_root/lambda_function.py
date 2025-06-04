@@ -48,7 +48,7 @@ def lambda_handler(event, context):
     }
     http = urllib3.PoolManager()
     url = "https://api.github.com/repos/TeammateAI/tai-quality-and-compliance/actions/workflows/dev-infra.yml/dispatches"
-    data = json.dumps({"ref": "main"})
+    data = json.dumps({"ref": "dev"})
     r = http.request('POST', url, headers=headers, body=data)
     if r.status != 204:
         return {
