@@ -30,8 +30,8 @@ resource "aws_iam_role_policy_attachment" "lambda_basic_exec" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
-resource "aws_iam_role_policy" "lambda_assume_crossaccount" {
-  name = "AllowAssumeCrossAccountRoute53"
+resource "aws_iam_role_policy" "lambda_assume_secrets_role" {
+  name = "AllowAssumeSecretsManagerRole"
   role = aws_iam_role.lambda_exec.name
 
   policy = jsonencode({
@@ -40,7 +40,7 @@ resource "aws_iam_role_policy" "lambda_assume_crossaccount" {
       {
         Effect = "Allow",
         Action = "sts:AssumeRole",
-        Resource = "arn:aws:iam::346729968912:role/route53-crossaccount-role"
+        Resource = "arn:aws:iam::346729968912:role/secrets-manager-ghtoken-crossaccount-role"
       }
     ]
   })
