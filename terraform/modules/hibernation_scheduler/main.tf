@@ -62,7 +62,7 @@ resource "aws_iam_role_policy_attachment" "lambda_attach" {
   policy_arn = aws_iam_policy.lambda_policy.arn
 }
 
-data "archive_file" "lambda_zip" {
+resource "archive_file" "shutdown_lambda_zip" {
   type        = "zip"
   source_file = "${path.module}/shutdown_lambda/lambda_function.py"
   output_path = "${path.module}/lambda_function.zip"
@@ -74,10 +74,23 @@ resource "aws_lambda_function" "this" {
   role          = aws_iam_role.shutdown_lambda_exec.arn
   handler       = "lambda_function.lambda_handler"
   runtime       = "python3.12"
-  filename      = data.archive_file.lambda_zip.output_path
+  filename      = archive_file.shutdown_lambda_zip.output_path
+  source_code_hash   = archive_file.shutdown_lambda_zip.output_base64sha256
   timeout       = 300
   environment {
-    variables = merge(var.environment_variables, {API_GW_ENDPOINT = aws_apigatewayv2_api.api.api_endpoint}, {R53_RECORDS = join(",", var.apigw_custom_domains)})
+    variables = merge(
+      var.environment_variables, 
+      {
+        for i, domain in var.apigw_custom_domains :
+        "Route53_DOMAIN_${i}" => domain
+      },
+      {
+        for i in range(length(var.apigw_custom_domains)) :
+        "ROUTE53_TARGET_${i}" => aws_apigatewayv2_domain_name.custom[i].domain_name_configuration[0].target_domain_name
+      }
+      # {API_GW_ENDPOINT = aws_apigatewayv2_api.api.api_endpoint}, 
+      # {R53_RECORDS = join(",", var.apigw_custom_domains)}
+    )
   }
   tags = merge({
     "Name" = "${var.environment}-${var.name}-hibernation-scheduler"

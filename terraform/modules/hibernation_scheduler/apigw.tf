@@ -37,7 +37,7 @@ resource "aws_lambda_function" "env_handler" {
   runtime          = "python3.11"
   handler          = "lambda_function.lambda_handler"
   filename         = "${path.module}/wakeup_lambdas/${each.key}.zip"
-source_code_hash   = archive_file.lambda_zip[each.key].output_base64sha256
+  source_code_hash   = archive_file.lambda_zip[each.key].output_base64sha256
   timeout          = 60
   environment {
     variables = {

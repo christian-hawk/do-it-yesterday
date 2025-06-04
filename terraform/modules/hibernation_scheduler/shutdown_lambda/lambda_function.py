@@ -5,35 +5,39 @@ def parse_list(env_key):
     val = os.environ.get(env_key, "")
     return [v.strip() for v in val.split(",") if v.strip()]
 
-def update_dns_records():
-    api_gw_endpoint = os.environ.get("API_GW_ENDPOINT")
-    if api_gw_endpoint:
-        if api_gw_endpoint.startswith("https://"):
-            api_gw_endpoint = api_gw_endpoint[len("https://"):]
-        r53 = boto3.client(
-            "route53",
-            aws_access_key_id=None,
-            aws_secret_access_key=None,
-            aws_session_token=None,
-        )
-        # Assume role for cross-account Route53 access
-        sts = boto3.client("sts")
-        assumed = sts.assume_role(
-            RoleArn="arn:aws:iam::346729968912:role/route53-crossaccount-role",
-            RoleSessionName="route53-session"
-        )
-        credentials = assumed["Credentials"]
-        r53 = boto3.client(
-            "route53",
-            aws_access_key_id=credentials["AccessKeyId"],
-            aws_secret_access_key=credentials["SecretAccessKey"],
-            aws_session_token=credentials["SessionToken"],
-        )
+import boto3
+import os
+import re
 
-        for record_name in parse_list("R53_RECORDS"):
-            hosted_zone_id = os.environ.get("R53_ZONE_ID")
-            if hosted_zone_id and record_name:
-                print(f"Updating Route53 record {record_name} in zone {hosted_zone_id} to CNAME {api_gw_endpoint}")
+def update_dns_records():
+    sts = boto3.client("sts")
+    assumed = sts.assume_role(
+        RoleArn="arn:aws:iam::346729968912:role/route53-crossaccount-role",
+        RoleSessionName="route53-session"
+    )
+    credentials = assumed["Credentials"]
+
+    r53 = boto3.client(
+        "route53",
+        aws_access_key_id=credentials["AccessKeyId"],
+        aws_secret_access_key=credentials["SecretAccessKey"],
+        aws_session_token=credentials["SessionToken"],
+    )
+
+    hosted_zone_id = os.environ.get("R53_ZONE_ID")
+    if not hosted_zone_id:
+        raise ValueError("R53_ZONE_ID environment variable is required")
+
+    domain_pattern = re.compile(r"^Route53_DOMAIN_(\d+)$")
+    
+    for key, value in os.environ.items():
+        match = domain_pattern.match(key)
+        if match:
+            index = match.group(1)
+            record_name = value
+            target = os.environ.get(f"ROUTE53_TARGET_{index}")
+            if target:
+                print(f"Updating Route53 record {record_name} to CNAME {target}")
                 r53.change_resource_record_sets(
                     HostedZoneId=hosted_zone_id,
                     ChangeBatch={
@@ -44,12 +48,13 @@ def update_dns_records():
                                     "Name": record_name,
                                     "Type": "CNAME",
                                     "TTL": 60,
-                                    "ResourceRecords": [{"Value": api_gw_endpoint}],
+                                    "ResourceRecords": [{"Value": target}],
                                 },
                             }
                         ]
                     },
                 )
+
 
 
 # def shutdown_vpn_endpoints(ec2, vpn_ids):
