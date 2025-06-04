@@ -37,7 +37,7 @@ def get_secret(secret_name=None):
     return secret_dict['token']
 
 def lambda_handler(event, context):
-    gh_token = get_secret("/dev/wakeup-scheduler/token")
+    gh_token = get_secret("/dev/shutdown-scheduler/token")
     if not gh_token:
         return {
             "statusCode": 500,
