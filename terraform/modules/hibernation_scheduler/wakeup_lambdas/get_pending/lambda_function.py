@@ -53,10 +53,14 @@ def lambda_handler(event, context):
     runs_url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/{WORKFLOW_FILENAME}/runs?per_page=1"
     r = http.request("GET", runs_url, headers=headers)
     data = json.loads(r.data.decode("utf-8"))
-
+    if r.status != 200:
+        return {
+            "statusCode": 500,
+            "body": f"Error fetching workflow runs: {data.get('message', 'Unknown error')}"
+        }
     # Basic status check
     if not data.get("workflow_runs"):
-        status_html = "<h2>⚠️ No workflow runs found. Contact admin.</h2>"
+        status_html = "<h2>No workflow runs found. Contact admin.</h2>"
     else:
         run = data["workflow_runs"][0]
         status = run["status"]           # e.g., 'completed', 'in_progress'
@@ -65,14 +69,14 @@ def lambda_handler(event, context):
         if status == "completed" and conclusion == "success":
             # Refresh to wait for DNS
             status_html = """
-              <h2>✅ Environment started successfully.</h2>
+              <h2>Environment started successfully.</h2>
               <p>Waiting a few minutes for DNS to update. Page will auto-refresh.</p>
               <script>setTimeout(() => location.reload(), 15000);</script>
             """
         elif status == "completed" and conclusion != "success":
-            status_html = "<h2>❌ Failed to start environment. Please contact admin.</h2>"
+            status_html = "<h2>Failed to start environment. Please contact admin.</h2>"
         else:
-            status_html = "<h2>⏳ Environment is still waking up. Please wait...</h2>"
+            status_html = "<h2>Environment is still waking up. Please wait...</h2>"
 
     # Final HTML page
     html = f"""

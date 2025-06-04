@@ -54,6 +54,11 @@ def lambda_handler(event, context):
     runs_url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/{WORKFLOW_FILENAME}/runs?per_page=1"
     r = http.request("GET", runs_url, headers=headers)
     data = json.loads(r.data.decode("utf-8"))
+    if r.status != 200:
+        return {
+            "statusCode": 500,
+            "body": f"Error fetching workflow runs: {data.get('message', 'Unknown error')}"
+        }
 
     if data.get("workflow_runs"):
         run = data["workflow_runs"][0]

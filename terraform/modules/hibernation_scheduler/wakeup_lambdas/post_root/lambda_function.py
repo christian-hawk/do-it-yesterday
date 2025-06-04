@@ -50,6 +50,11 @@ def lambda_handler(event, context):
     url = "https://api.github.com/repos/TeammateAI/tai-quality-and-compliance/actions/workflows/dev-infra.yml/dispatches"
     data = json.dumps({"ref": "main"})
     r = http.request('POST', url, headers=headers, body=data)
+    if r.status != 204:
+        return {
+            "statusCode": 500,
+            "body": f"Error triggering workflow: {r.data.decode('utf-8')}"
+        }
 
     return {
         "statusCode": 302,
