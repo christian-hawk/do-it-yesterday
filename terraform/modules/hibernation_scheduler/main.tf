@@ -98,19 +98,19 @@ resource "aws_lambda_function" "this" {
 }
 
 resource "aws_cloudwatch_event_rule" "schedule" {
-  count = var.schedule_expression != null ? 1 : 0
+  count = var.shutdown_schedule_expression != null ? 1 : 0
   name  = "${var.environment}-${var.name}-shutdown-schedule"
-  schedule_expression = var.schedule_expression
+  schedule_expression = var.shutdown_schedule_expression
 }
 
 resource "aws_cloudwatch_event_target" "target" {
-  count = var.schedule_expression != null ? 1 : 0
+  count = var.shutdown_schedule_expression != null ? 1 : 0
   rule  = aws_cloudwatch_event_rule.schedule[0].name
   arn   = aws_lambda_function.this.arn
 }
 
 resource "aws_lambda_permission" "allow_events" {
-  count         = var.schedule_expression != null ? 1 : 0
+  count         = var.shutdown_schedule_expression != null ? 1 : 0
   statement_id  = "AllowExecutionFromEvents"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.this.function_name

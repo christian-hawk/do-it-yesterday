@@ -119,3 +119,24 @@ resource "aws_apigatewayv2_api_mapping" "custom" {
   stage       = aws_apigatewayv2_stage.default.name
 }
 
+
+resource "aws_cloudwatch_event_rule" "wakeup_schedule" {
+  count = var.wakeup_schedule_expression != null ? 1 : 0
+  name  = "${var.environment}-${var.name}-wakeup-schedule"
+  schedule_expression = var.wakeup_schedule_expression
+}
+
+resource "aws_cloudwatch_event_target" "wakeup_target" {
+  count = var.wakeup_schedule_expression != null ? 1 : 0
+  rule  = aws_cloudwatch_event_rule.wakeup_schedule[0].name
+  arn   = aws_lambda_function.env_handler["post_root"].arn
+}
+
+resource "aws_lambda_permission" "wakeup_allow_events" {
+  count         = var.wakeup_schedule_expression != null ? 1 : 0
+  statement_id  = "AllowExecutionFromEvents"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.env_handler["post_root"].function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.wakeup_schedule[0].arn
+}

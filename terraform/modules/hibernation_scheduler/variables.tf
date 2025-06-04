@@ -14,7 +14,12 @@ variable "environment_variables" {
   default     = {}
 }
 
-variable "schedule_expression" {
+variable "shutdown_schedule_expression" {
+  description = "Optional EventBridge cron expression (e.g., 'cron(0 18 * * ? *)')"
+  type        = string
+  default     = null
+}
+variable "wakeup_schedule_expression" {
   description = "Optional EventBridge cron expression (e.g., 'cron(0 18 * * ? *)')"
   type        = string
   default     = null
