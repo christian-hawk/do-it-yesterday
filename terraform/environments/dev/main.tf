@@ -422,7 +422,7 @@ module "ecs" {
         }
       ]
       log_stream_name      = "api"
-      health_check_path    = "/"
+      health_check_path    = "/health"
       enable_load_balancer = true
       desired_count        = 1
     },
