@@ -27,7 +27,6 @@ export class TwilioService {
     async sendVerificationCode(phoneNumber: string): Promise<boolean> {
         if (!this.client) {
             this.logger.error('Twilio client not initialized. Cannot send verification code.');
-            console.log(`[MOCK SMS] Verification code sent to: ${phoneNumber}`);
             return false;
         }
 
@@ -41,7 +40,6 @@ export class TwilioService {
             return verification.status === 'pending';
         } catch (error) {
             this.logger.error(`Failed to send verification code to ${phoneNumber}:`, error);
-            console.log(`[FALLBACK SMS] Verification code for: ${phoneNumber}`);
             return false;
         }
     }

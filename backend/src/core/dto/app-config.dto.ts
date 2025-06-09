@@ -123,4 +123,24 @@ export class AppConfigDto {
     @IsString()
     @Type(() => String)
     twilioVerifyServiceSid?: string;
+
+    @IsString()
+    @Type(() => String)
+    loopsApiKey?: string;
+
+    @IsString()
+    @Type(() => String)
+    loopsDeviceVerificationTemplateId?: string;
+
+    @IsString()
+    @Type(() => String)
+    loopsEmailVerificationTemplateId?: string;
+
+    @IsString()
+    @Type(() => String)
+    loopsPasswordResetTemplateId?: string;
+
+    @IsString()
+    @Type(() => String)
+    frontendUrl?: string;
 }

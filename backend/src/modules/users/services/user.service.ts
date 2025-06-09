@@ -8,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { ConfigKey } from '@qc/core/enums';
 import { PasswordHistoryService } from '@qc/modules/auth/services/password-history.service';
-import { EventsService } from '@qc/modules/events/events.service';
+import { LoopsService } from '@qc/modules/notifications';
 import { DataSource } from 'typeorm';
 
 import { JWTService } from '@qc/modules/common';
@@ -34,7 +34,7 @@ export class UserService {
         private readonly configService: ConfigService,
         private readonly passwordHistoryService: PasswordHistoryService,
         private readonly dataSource: DataSource,
-        private readonly eventsService: EventsService,
+        private readonly loopsService: LoopsService,
     ) {}
 
     /**
@@ -90,12 +90,12 @@ export class UserService {
                 status: UserStatus.PENDING,
             });
 
-            this.eventsService.sendEvent({
-                data: `Verification link for user ${data.email}: /auth/verify-email/${verificationToken}`,
+            const verificationLink = `${this.configService.get<string>(ConfigKey.FRONTEND_URL)}/auth/verify-email/${verificationToken}`;
+            const templateId = this.configService.get<string>(ConfigKey.LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID) || '';
+            await this.loopsService.sendTransactionalEmail(templateId, data.email, {
+                verificationLink,
             });
-            console.log(
-                `Verification link for user ${data.email}: /auth/verify-email/${verificationToken}`,
-            );
+
             return user;
         } catch (error) {
             console.error('Could not register user', error);
@@ -162,10 +162,12 @@ export class UserService {
         await this.userRepository.update(user.id, {
             verificationToken,
         });
-        this.eventsService.sendEvent({
-            data: `Verification token for user ${email}: ${verificationToken}`,
+
+        const verificationLink = `${this.configService.get<string>(ConfigKey.FRONTEND_URL)}/auth/verify-email/${verificationToken}`;
+        const templateId = this.configService.get<string>(ConfigKey.LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID) || '';
+        await this.loopsService.sendTransactionalEmail(templateId, email, {
+            verificationLink,
         });
-        console.log(`Verification token: ${verificationToken}`);
     }
 
     /**

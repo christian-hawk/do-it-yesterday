@@ -421,6 +421,10 @@ module "ecs" {
         { name = "TWILIO_API_KEY", value = local.secrets["TWILIO_API_KEY"] },
         { name = "TWILIO_API_SECRET", value = local.secrets["TWILIO_API_SECRET"] },
         { name = "TWILIO_VERIFY_SERVICE_SID", value = local.secrets["TWILIO_VERIFY_SERVICE_SID"] },
+        { name = "LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID"] },
+        { name = "LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID"] },
+        { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
+        { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
       ]
       port_mapping = [
         {

@@ -31,4 +31,9 @@ export enum ConfigKey {
     TWILIO_API_KEY = 'twilioApiKey',
     TWILIO_API_SECRET = 'twilioApiSecret',
     TWILIO_VERIFY_SERVICE_SID = 'twilioVerifyServiceSid',
+    LOOPS_API_KEY = 'loopsApiKey',
+    LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID = 'loopsDeviceVerificationTemplateId',
+    LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID = 'loopsEmailVerificationTemplateId',
+    LOOPS_PASSWORD_RESET_TEMPLATE_ID = 'loopsPasswordResetTemplateId',
+    FRONTEND_URL = 'frontendUrl',
 }

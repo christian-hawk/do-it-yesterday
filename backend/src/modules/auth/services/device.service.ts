@@ -1,12 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DeviceEntity } from '@qc/modules/auth/entities';
 import { HelpersService, PaginatedResult } from '@qc/modules/common';
-import { EventsService } from '@qc/modules/events/events.service';
+import { LoopsService } from '@qc/modules/notifications';
+import { UserService } from '@qc/modules/users';
 import { DeviceStatus } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Request } from 'express';
 import { v4 as uuid } from 'uuid';
+import { ConfigKey } from 'src/core/enums';
 import {
     DeviceCreateOutput,
     DeviceCreatePayload,
@@ -22,13 +25,15 @@ export class DeviceService {
         private readonly deviceRepository: DeviceRepository,
         private readonly userAgentService: UserAgentService,
         private readonly helpersService: HelpersService,
-        private readonly eventsService: EventsService,
+        private readonly loopsService: LoopsService,
+        private readonly userService: UserService,
+        private readonly configService: ConfigService,
     ) {}
 
     /**
      * Finds an existing device by user ID and request information.
      * Searches for trusted devices using various identifiers like fingerprint, user agent, or IP.
-     * 
+     *
      * @param params - Device search parameters
      * @param params.userId - The user's unique identifier
      * @param params.deviceStatus - Optional device status filter
@@ -103,7 +108,7 @@ export class DeviceService {
     /**
      * Creates a new device in pending status.
      * Generates a verification code and stores device information for verification.
-     * 
+     *
      * @param payload - Device creation parameters
      * @param payload.userId - The user's unique identifier
      * @param payload.userAgent - The user agent string from the request
@@ -136,14 +141,22 @@ export class DeviceService {
             },
         });
 
+        // Get user email for sending verification code
+        const user = await this.userService.findById(userId);
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
         if (existingPendingDevice) {
             await this.deviceRepository.update(existingPendingDevice.id, {
                 verificationCode: await bcrypt.hash(verificationCode, 10),
             });
-            console.log('verificationCode', verificationCode);
-            this.eventsService.sendEvent({
-                data: `Device verification code for user ${userId}: ${verificationCode}`,
+
+            const templateId = this.configService.get<string>(ConfigKey.LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID) || '';
+            await this.loopsService.sendTransactionalEmail(templateId, user.email, {
+                verificationCode,
             });
+
             return {
                 deviceId: existingPendingDevice.id,
                 verificationCode,
@@ -164,13 +177,11 @@ export class DeviceService {
             createdAt: now,
             updatedAt: now,
         });
-        this.eventsService.sendEvent({
-            data: `New device detected for user ${userId}. Verification required. Verification code: ${verificationCode}`,
+
+        const templateId = this.configService.get<string>(ConfigKey.LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID) || '';
+        await this.loopsService.sendTransactionalEmail(templateId, user.email, {
+            verificationCode,
         });
-        console.log(
-            `New device detected for user ${userId}. Verification required. Verification code: ${verificationCode}`,
-        );
-        console.log(`Using ${deviceSignature.identifierType} as device identifier: ${deviceSignature.value}`);
 
         return {
             deviceId: newDevice.id,
@@ -181,7 +192,7 @@ export class DeviceService {
     /**
      * Marks a device as trusted after successful verification.
      * Updates device status and clears the verification code.
-     * 
+     *
      * @param deviceId - The unique identifier of the device to trust
      * @returns Promise that resolves when the device is marked as trusted
      * @throws {NotFoundException} When device ID is not provided or device not found
@@ -208,7 +219,7 @@ export class DeviceService {
     /**
      * Retrieves a paginated list of user devices.
      * Returns devices ordered by last login date with user agent information.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @param page - Page number for pagination (default: 1)
      * @param limit - Number of items per page (default: 10)
@@ -238,7 +249,7 @@ export class DeviceService {
 
     /**
      * Removes a device from the user's trusted devices list.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @param deviceId - The unique identifier of the device to remove
      * @returns Promise that resolves to true when device is successfully removed
@@ -260,7 +271,7 @@ export class DeviceService {
     /**
      * Handles device verification during the authentication process.
      * Checks for existing trusted devices or creates a new pending device.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @param req - Express request object containing device information
      * @returns Promise containing device detection result or null if request is invalid

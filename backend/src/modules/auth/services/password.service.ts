@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/
 import { ConfigService } from '@nestjs/config';
 import { PasswordChangePayload, PasswordRemindPayload } from '@qc/modules/auth/interfaces';
 import { JWTService } from '@qc/modules/common';
-import { EventsService } from '@qc/modules/events/events.service';
+import { LoopsService } from '@qc/modules/notifications';
 import { UserService } from '@qc/modules/users';
 import { UserStatus } from '@qc/shared/enums';
 import { ConfigKey } from 'src/core/enums';
@@ -17,7 +17,7 @@ export class PasswordService {
         private readonly userService: UserService,
         private readonly passwordHistoryService: PasswordHistoryService,
         private readonly configService: ConfigService,
-        private readonly eventsService: EventsService,
+        private readonly loopsService: LoopsService,
     ) {
         this.minPasswordLength = this.configService.get<number>(ConfigKey.PASSWORD_MIN_LENGTH)!;
     }
@@ -46,10 +46,12 @@ export class PasswordService {
         );
 
         await this.userService.savePasswordResetToken(user.id, passwordResetToken);
-        this.eventsService.sendEvent({
-            data: `Password reset link for user ${email}: /auth/reset-password/${passwordResetToken}`,
+
+        const passwordResetLink = `${this.configService.get<string>(ConfigKey.FRONTEND_URL)}/auth/reset-password/${passwordResetToken}`;
+        const templateId = this.configService.get<string>(ConfigKey.LOOPS_PASSWORD_RESET_TEMPLATE_ID) || '';
+        await this.loopsService.sendTransactionalEmail(templateId, email, {
+            verificationLink: passwordResetLink,
         });
-        console.log(`Password reset token: ${passwordResetToken}`);
     }
 
     /**

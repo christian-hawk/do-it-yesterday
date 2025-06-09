@@ -8,14 +8,12 @@ import { DeviceSignature } from '../interfaces';
 
 @Injectable()
 export class UserAgentService {
-    constructor(
-        private readonly userAgentRepository: UserAgentRepository
-    ) {}
+    constructor(private readonly userAgentRepository: UserAgentRepository) {}
 
     /**
      * Creates a device signature based on request information.
      * Prioritizes fingerprint, then user agent, then IP address as device identifier.
-     * 
+     *
      * @param req - Express request object containing device information
      * @returns Device signature object with identifier type and parsed information
      */
@@ -54,7 +52,7 @@ export class UserAgentService {
     /**
      * Parses a user agent string into a human-readable format.
      * Extracts browser, OS, and device information using UAParser.
-     * 
+     *
      * @param userAgent - The raw user agent string from the request
      * @returns Formatted string describing the browser and device
      */
@@ -89,7 +87,7 @@ export class UserAgentService {
     /**
      * Finds an existing UserAgent entity or creates a new one.
      * Parses the user agent string and stores detailed browser/device information.
-     * 
+     *
      * @param userAgent - The raw user agent string from the request
      * @returns Promise containing the UserAgent entity (existing or newly created)
      */
@@ -138,4 +136,4 @@ export class UserAgentService {
             });
         }
     }
-} 
+}

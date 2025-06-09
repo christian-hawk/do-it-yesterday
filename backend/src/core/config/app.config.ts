@@ -37,6 +37,11 @@ export default async () => {
         [ConfigKey.TWILIO_API_KEY]: env.TWILIO_API_KEY,
         [ConfigKey.TWILIO_API_SECRET]: env.TWILIO_API_SECRET,
         [ConfigKey.TWILIO_VERIFY_SERVICE_SID]: env.TWILIO_VERIFY_SERVICE_SID,
+        [ConfigKey.LOOPS_API_KEY]: env.LOOPS_API_KEY,
+        [ConfigKey.LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID]: env.LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID,
+        [ConfigKey.LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID]: env.LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID,
+        [ConfigKey.LOOPS_PASSWORD_RESET_TEMPLATE_ID]: env.LOOPS_PASSWORD_RESET_TEMPLATE_ID,
+        [ConfigKey.FRONTEND_URL]: env.FRONTEND_URL,
     };
 
     const appConfigInstance = plainToInstance(AppConfigDto, appConfig);
