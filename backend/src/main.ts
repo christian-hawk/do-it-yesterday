@@ -31,7 +31,9 @@ async function bootstrap() {
             },
         }),
     );
-    app.setGlobalPrefix('api/v1');
+    app.setGlobalPrefix('api/v1', {
+        exclude: ['/health'],
+    });
 
     const clsService = app.get(ClsService);
     app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
