@@ -123,6 +123,12 @@ module "security_groups" {
           protocol    = "tcp"
           cidr_blocks = [var.vpc_cidr] # VPC cidr
         },
+        {
+          from_port   = 5432
+          to_port     = 5432
+          protocol    = "tcp"
+          cidr_blocks = ["98.84.212.204/32"]
+        },
       ]
       egress_rules = [
         {
@@ -339,7 +345,7 @@ module "rds" {
   backup_retention_period         = "7"
   cidr_block                      = var.vpc_cidr
   vpc_security_group_ids          = [module.security_groups.security_group_info["rds_security_group"].id]
-  publicly_accessible             = false
+  publicly_accessible             = true
 
   additional_tags = var.additional_tags
 }
@@ -384,6 +390,31 @@ module "ecs" {
         { name = "API_NAME", value = "slightly deranged world" },
         { name = "API_HOST", value = "0.0.0.0" },
         { name = "API_PORT", value = 8000 },
+        { name = "PORT", value = "3000" },
+        { name = "DB_HOST", value = module.rds.rds_address },
+        { name = "DB_PORT", value = "5432" },
+        { name = "DB_USERNAME", value = local.secrets["POSTGRES_USER"] },
+        { name = "DB_PASSWORD", value = local.secrets["POSTGRES_PASSWORD"] },
+        { name = "DB_DATABASE", value = module.rds.db_name },
+        { name = "SECRET", value = local.secrets["JWT_SECRET"] },
+        { name = "SALT_ROUNDS", value = "10" },
+        { name = "JWT_ACCESS_EXPIRATION", value = "5m" },
+        { name = "JWT_REFRESH_SHORT_EXPIRATION", value = "15m" },
+        { name = "JWT_REFRESH_LONG_EXPIRATION", value = "7d" },
+        { name = "VERIFICATION_TOKEN_EXPIRATION_HOURS", value = "24" },
+        { name = "MFA_REQUIRED", value = "true" },
+        { name = "DEVICE_VERIFICATION_REQUIRED", value = "true" },
+        { name = "AUTH_SESSION_TOKEN_EXPIRATION", value = "10m" },
+        { name = "PASSWORD_RESET_EXPIRATION_MINUTES", value = "60" },
+        { name = "USER_MAX_SMS_MFA_METHODS", value = "3" },
+        { name = "SMS_OTP_VALIDITY_MINUTES", value = "10" },
+        { name = "THROTTLER_TTL", value = "60" },
+        { name = "THROTTLER_LIMIT", value = "10" },
+        { name = "PASSWORD_MIN_LENGTH", value = "12" },
+        { name = "PASSWORD_HISTORY_LIMIT", value = "10" },
+        { name = "PASSWORD_EXPIRATION_DAYS", value = "90" },
+        { name = "MAX_FAILED_LOGIN_ATTEMPTS", value = "10" },
+        { name = "DEBUG", value = "true" },
       ]
       port_mapping = [
         {
