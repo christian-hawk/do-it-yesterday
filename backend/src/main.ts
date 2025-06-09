@@ -13,7 +13,10 @@ async function bootstrap() {
     expressApp.set('trust proxy', true);
 
     app.enableCors({
-        origin: process.env.CORS_ORIGIN?.split(',') || ['https://dev-qc-api.onteammateai.com', 'http://localhost:3000'],
+        origin: process.env.CORS_ORIGIN?.split(',') || [
+            'https://dev-qc-frontend.onteammateai.com',
+            'http://localhost:3000',
+        ],
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
         credentials: true,
     });
