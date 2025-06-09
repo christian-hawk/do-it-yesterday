@@ -19,7 +19,7 @@ This documentation covers:
 
 It is crucial for all developers working on this project to familiarize themselves with these guidelines to ensure code consistency and maintainability.
 
-## Project setup
+## Project setup 
 
 ```bash
 $ npm install 

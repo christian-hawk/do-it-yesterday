@@ -21,7 +21,7 @@ To deploy the development environment, follow these steps:
 
 4. Apply the configuration: `terraform apply`
 
-5. Confirm the changes by typing `yes` when prompted.
+5. Confirm the changes by typing `yes` when prompted. 
 
 6. Terraform will provision the specified resources in the development environment.
 
