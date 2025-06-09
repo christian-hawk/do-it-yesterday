@@ -115,8 +115,37 @@ export class AuthEffects {
     initiateMfaSetup$ = createEffect(() =>
         this.#actions$.pipe(
             ofType(AuthActions.initiateMfaSetup),
-            exhaustMap(({ mfaType, identifier }) =>
-                this.#challengeProcessor
+            exhaustMap(({ mfaType, identifier }) => {
+                if (mfaType === 'TOTP') {
+                    return this.#authChallengeService.initMfaMethod({
+                        type: mfaType as MfaType,
+                        identifier,
+                    }).pipe(
+                        map(({ data }) =>
+                            AuthActions.initiateMfaSetupSuccess({
+                                authChallengeToken: data.authChallengeToken!,
+                                challenge: data.challenge!,
+                                otpAuthUri: data.otpAuthUri,
+                                secretKey: data.secretKey,
+                            }),
+                        ),
+                        catchError((error: HttpErrorResponse) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.initiateMfaSetupFailure,
+                                'MFA Setup Failed',
+                                'Could not set up MFA',
+                                (httpError) => {
+                                    if (httpError.status === 401) {
+                                        this.#router.navigate(['/auth/login']);
+                                    }
+                                },
+                            ),
+                        ),
+                    );
+                }
+                
+                return this.#challengeProcessor
                     .submitChallenge(this.#authChallengeService.initMfaMethod.bind(this.#authChallengeService), {
                         type: mfaType as MfaType,
                         identifier,
@@ -143,22 +172,9 @@ export class AuthEffects {
                                 },
                             ),
                         ),
-                    ),
-            ),
+                    );
+            }),
         ),
-    );
-
-    initiateMfaSetupSuccess$ = createEffect(
-        () =>
-            this.#actions$.pipe(
-                ofType(AuthActions.initiateMfaSetupSuccess),
-                tap((result) => {
-                    if (result.challenge && result.authChallengeToken) {
-                        this.#challengeProcessor.processChallenge(result);
-                    }
-                }),
-            ),
-        { dispatch: false },
     );
 
     verifyMfaCode$ = createEffect(() =>

@@ -91,10 +91,10 @@ export class UserService {
             });
 
             this.eventsService.sendEvent({
-                data: `Verification link for user ${data.email}: http://localhost:4200/auth/verify-email/${verificationToken}`,
+                data: `Verification link for user ${data.email}: /auth/verify-email/${verificationToken}`,
             });
             console.log(
-                `Verification link for user ${data.email}: http://localhost:4200/auth/verify-email/${verificationToken}`,
+                `Verification link for user ${data.email}: /auth/verify-email/${verificationToken}`,
             );
             return user;
         } catch (error) {

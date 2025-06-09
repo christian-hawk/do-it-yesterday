@@ -141,6 +141,9 @@ export class DeviceService {
                 verificationCode: await bcrypt.hash(verificationCode, 10),
             });
             console.log('verificationCode', verificationCode);
+            this.eventsService.sendEvent({
+                data: `Device verification code for user ${userId}: ${verificationCode}`,
+            });
             return {
                 deviceId: existingPendingDevice.id,
                 verificationCode,

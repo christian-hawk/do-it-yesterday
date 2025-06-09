@@ -47,7 +47,7 @@ export class PasswordService {
 
         await this.userService.savePasswordResetToken(user.id, passwordResetToken);
         this.eventsService.sendEvent({
-            data: `Password reset link for user ${email}: http://localhost:4200/auth/reset-password/${passwordResetToken}`,
+            data: `Password reset link for user ${email}: /auth/reset-password/${passwordResetToken}`,
         });
         console.log(`Password reset token: ${passwordResetToken}`);
     }

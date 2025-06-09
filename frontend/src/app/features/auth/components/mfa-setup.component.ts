@@ -19,9 +19,10 @@ import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { MessageModule } from 'primeng/message';
 import { StepsModule } from 'primeng/steps';
-import { filter, take } from 'rxjs/operators';
+import { filter, take, map } from 'rxjs/operators';
 import { AuthWrapperComponent } from './auth-wrapper.component';
 import { ChallengeTimerComponent } from './challenge-timer.component';
+import { Observable } from 'rxjs';
 
 @Component({
     selector: 'qc-mfa-setup',
@@ -58,7 +59,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                     ></qc-mfa-method-selector>
                     <qc-totp-setup
                         *ngIf="currentStep === 1 && mfaMethod === 'TOTP'"
-                        [setupData]="totpSetupData"
+                        [setupData]="totpSetupData$ | async"
                         [isLoading]="(isLoading$ | async) || false"
                         [error]="(error$ | async) || ''"
                         (continueToVerification)="goToStep(2)"
@@ -96,12 +97,12 @@ export class MfaSetupComponent implements OnInit {
     public readonly steps: MenuItem[] = [{ label: 'Method' }, { label: 'Setup' }, { label: 'Verify' }];
     public readonly isLoading$ = this.#store.select(AuthSelectors.selectIsLoading);
     public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
+    public readonly totpSetupData$: Observable<MfaSetupResponseDto | null>;
     public readonly phoneForm: FormGroup;
     public readonly otpForm: FormGroup;
 
     public currentStep = 0;
     public mfaMethod = '';
-    public totpSetupData: MfaSetupResponseDto | null = null;
     public otpFormSubmitted = false;
     public phoneFormSubmitted = false;
 
@@ -113,6 +114,22 @@ export class MfaSetupComponent implements OnInit {
         this.otpForm = this.#formBuilder.group({
             code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
         });
+
+        this.totpSetupData$ = this.#store.select(AuthSelectors.selectTotpData).pipe(
+            map(data => {
+                if (data?.otpAuthUri && data?.secretKey) {
+                    const setupData = {
+                        id: 'temp-id',
+                        methodType: MfaType.TOTP,
+                        otpAuthUri: data.otpAuthUri,
+                        secretKey: data.secretKey,
+                    } as MfaSetupResponseDto;
+                    return setupData;
+                } else {
+                    return null;
+                }
+            })
+        );
     }
 
     ngOnInit(): void {
@@ -125,16 +142,6 @@ export class MfaSetupComponent implements OnInit {
         this.#challengeInfo$.subscribe((challengeInfo) => {
             if (!challengeInfo || (challengeInfo.type !== 'MFAConfig' && challengeInfo.type !== 'MFA')) {
                 this.#router.navigate(['/auth/login']);
-            }
-        });
-        this.#store.select(AuthSelectors.selectTotpData).subscribe((data) => {
-            if (data?.otpAuthUri && data?.secretKey) {
-                this.totpSetupData = {
-                    id: 'temp-id',
-                    methodType: MfaType.TOTP,
-                    otpAuthUri: data.otpAuthUri,
-                    secretKey: data.secretKey,
-                } as MfaSetupResponseDto;
             }
         });
     }
