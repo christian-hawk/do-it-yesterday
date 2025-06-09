@@ -54,35 +54,6 @@ COPY --from=build /app/backend/dist ./backend/dist
 # Copy SSL certificate
 COPY --from=build /app/backend/cert ./backend/cert
 
-# Set environment variables for development
-ENV NODE_ENV=development
-ENV PORT=3000
-ENV SECRET=dev-secret-key-change-in-production
-ENV SALT_ROUNDS=10
-ENV JWT_ACCESS_EXPIRATION=15m
-ENV JWT_REFRESH_SHORT_EXPIRATION=1h
-ENV JWT_REFRESH_LONG_EXPIRATION=7d
-ENV AUTH_SESSION_TOKEN_EXPIRATION=10m
-ENV VERIFICATION_TOKEN_EXPIRATION=24h
-ENV PASSWORD_RESET_EXPIRATION_MINUTES=60
-ENV MFA_REQUIRED=false
-ENV DEVICE_VERIFICATION_REQUIRED=false
-ENV USER_MAX_SMS_MFA_METHODS=3
-ENV THROTTLER_TTL=60
-ENV THROTTLER_LIMIT=10
-ENV SMS_OTP_VALIDITY_MINUTES=10
-ENV PASSWORD_MIN_LENGTH=8
-ENV PASSWORD_HISTORY_LIMIT=5
-ENV PASSWORD_EXPIRATION_DAYS=90
-ENV DEBUG=true
-
-# Database configuration (should be overridden in docker-compose or deployment)
-ENV DB_HOST=localhost
-ENV DB_PORT=5432
-ENV DB_USERNAME=postgres
-ENV DB_PASSWORD=postgres
-ENV DB_DATABASE=qc_dev
-
 # Change ownership of the app directory
 RUN chown -R nestjs:nodejs /app
 USER nestjs
