@@ -387,10 +387,9 @@ module "ecs" {
       memory = 1024
       port   = 8000
       environment = [
-        { name = "API_NAME", value = "slightly deranged world" },
+        { name = "API_NAME", value = "Quality and Compliance" },
         { name = "API_HOST", value = "0.0.0.0" },
-        { name = "API_PORT", value = 8000 },
-        { name = "PORT", value = "3000" },
+        { name = "PORT", value = "8000" },
         { name = "DB_HOST", value = module.rds.rds_address },
         { name = "DB_PORT", value = "5432" },
         { name = "DB_USERNAME", value = local.secrets["POSTGRES_USER"] },
