@@ -39,6 +39,11 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
                         break;
                     }
                 }
+
+                const isProduction =
+                    configService.get<string>(ConfigKey.NODE_ENV) === 'production' ||
+                    process.env.NODE_ENV === 'production';
+
                 return {
                     type: 'postgres',
                     host: configService.get<string>(ConfigKey.DB_HOST),
@@ -50,11 +55,13 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
                     synchronize: true,
                     autoLoadEntities: true,
                     namingStrategy: new SnakeNamingStrategy(),
-                    ssl: {
-                        require: true,
-                        rejectUnauthorized: true,
-                        ca: fs.readFileSync(certPath).toString(),
-                    },
+                    ssl: isProduction
+                        ? {
+                              require: true,
+                              rejectUnauthorized: true,
+                              ca: fs.readFileSync(certPath).toString(),
+                          }
+                        : false,
                 };
             },
         }),

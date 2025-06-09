@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HelpersService, PaginatedResult } from '@qc/modules/common';
-import { EventsService } from '@qc/modules/events/events.service';
+import { TwilioService } from '@qc/modules/notifications';
 import { UserService } from '@qc/modules/users';
 import { MfaStatus, MfaType } from '@qc/shared/enums';
 import * as bcrypt from 'bcrypt';
@@ -20,7 +20,6 @@ import { MfaSetupPayload, VerifyMFAMethodPayload } from '../interfaces';
 import { MfaRepository } from '../repositories/mfa.repository';
 import { AuthLogService } from './auth-log.service';
 import { Request } from 'express';
-import { Not } from 'typeorm';
 
 @Injectable()
 export class MfaService {
@@ -32,7 +31,7 @@ export class MfaService {
         private readonly configService: ConfigService,
         private readonly helpersService: HelpersService,
         private readonly authLogService: AuthLogService,
-        private readonly eventsService: EventsService,
+        private readonly twilioService: TwilioService,
     ) {
         this.totpOptions = {
             digits: 6,
@@ -130,7 +129,6 @@ export class MfaService {
         let secret: string;
         let finalIdentifier: string;
         let otpAuthUri: string | undefined;
-        let otp: string | undefined;
 
         switch (type) {
             case MfaType.TOTP:
@@ -153,12 +151,8 @@ export class MfaService {
                 }
 
                 finalIdentifier = identifier;
-                otp = this.helpersService.generateNumericOtp(6);
-                secret = await bcrypt.hash(otp, 10);
-                this.eventsService.sendEvent({
-                    data: `SMS OTP for ${finalIdentifier}: ${otp}`,
-                });
-                console.log(`SMS OTP for ${finalIdentifier}: ${otp}`);
+                secret = 'twilio_verify';
+                await this.twilioService.sendVerificationCode(finalIdentifier);
                 break;
 
             default:
@@ -231,8 +225,8 @@ export class MfaService {
         if (!mfa) {
             throw new NotFoundException('MFA method not found');
         }
-        const { userId, status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts, otpGeneratedAt } = mfa;
-        if (!secret && type !== MfaType.TOTP) {
+        const { userId, status, secret, type, lockedUntil, lastVerifiedAt, failedAttempts } = mfa;
+        if (!secret && type === MfaType.TOTP) {
             throw new ForbiddenException('Please request a code first');
         }
         if (status === MfaStatus.LOCKED) {
@@ -264,22 +258,7 @@ export class MfaService {
                     });
                     break;
                 case MfaType.SMS:
-                    if (!otpGeneratedAt) {
-                        throw new BadRequestException('No active OTP found. Please request a new code.');
-                    }
-                    if (
-                        isAfter(
-                            new Date(),
-                            addMinutes(
-                                otpGeneratedAt,
-                                this.configService.get<number>(ConfigKey.SMS_OTP_VALIDITY_MINUTES, 10),
-                            ),
-                        )
-                    ) {
-                        await this.mfaRepository.update(mfaMethodId, { secret: null, otpGeneratedAt: null });
-                        throw new BadRequestException('OTP code has expired. Please request a new one.');
-                    }
-                    isValid = await bcrypt.compare(code, secret || '');
+                    isValid = await this.twilioService.verifyCode(mfa.identifier, code);
                     break;
                 default:
                     throw new BadRequestException(`Unsupported MFA method: ${String(type)}`);
@@ -449,21 +428,11 @@ export class MfaService {
             }
         }
 
-        let otp: string;
         if (mfaMethod.type === MfaType.SMS) {
-            otp = this.helpersService.generateNumericOtp(6);
+            await this.twilioService.sendVerificationCode(mfaMethod.identifier!);
+            await this.mfaRepository.update(mfaMethodId, { otpGeneratedAt: new Date() });
         } else {
             throw new BadRequestException(`Unsupported MFA method: ${String(mfaMethod.type)}`);
-        }
-
-        const hashedOtp = await bcrypt.hash(otp, 10);
-        await this.mfaRepository.update(mfaMethodId, { secret: hashedOtp, otpGeneratedAt: new Date() });
-
-        if (mfaMethod.type === MfaType.SMS) {
-            this.eventsService.sendEvent({
-                data: `SMS OTP for ${mfaMethod.identifier}: ${otp}`,
-            });
-            console.log(`SMS OTP for ${mfaMethod.identifier}: ${otp}`);
         }
     }
 

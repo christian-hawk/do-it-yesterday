@@ -1,5 +1,6 @@
 export enum ConfigKey {
     APP_NAME = 'appName',
+    NODE_ENV = 'nodeEnv',
     PORT = 'port',
     DB_HOST = 'dbHost',
     DB_PORT = 'dbPort',
@@ -25,4 +26,9 @@ export enum ConfigKey {
     PASSWORD_EXPIRATION_DAYS = 'passwordExpirationDays',
     MAX_FAILED_LOGIN_ATTEMPTS = 'maxFailedLoginAttempts',
     DEBUG = 'debug',
+    TWILIO_ACCOUNT_SID = 'twilioAccountSid',
+    TWILIO_AUTH_TOKEN = 'twilioAuthToken',
+    TWILIO_API_KEY = 'twilioApiKey',
+    TWILIO_API_SECRET = 'twilioApiSecret',
+    TWILIO_VERIFY_SERVICE_SID = 'twilioVerifyServiceSid',
 }

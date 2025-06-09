@@ -3,6 +3,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventsModule } from '@qc/modules/events/events.module';
+import { NotificationsModule } from '@qc/modules/notifications';
 import { UsersModule } from '@qc/modules/users';
 import { AuthController, ChallengeController, DevicesController, MfaMethodsController } from './controllers';
 import { AuthLogEntity, DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity } from './entities';
@@ -34,6 +35,7 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         PassportModule.register({ defaultStrategy: 'jwt' }),
         EventEmitterModule,
         EventsModule,
+        NotificationsModule,
     ],
     controllers: [AuthController, MfaMethodsController, DevicesController, ChallengeController],
     providers: [

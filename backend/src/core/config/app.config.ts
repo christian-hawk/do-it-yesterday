@@ -7,6 +7,7 @@ import { validate } from 'class-validator';
 export default async () => {
     const env = process.env;
     const appConfig = {
+        [ConfigKey.NODE_ENV]: env.NODE_ENV || 'development',
         [ConfigKey.PORT]: env.PORT || 3000,
         [ConfigKey.DB_HOST]: env.DB_HOST,
         [ConfigKey.DB_PORT]: env.DB_PORT,
@@ -31,6 +32,11 @@ export default async () => {
         [ConfigKey.PASSWORD_HISTORY_LIMIT]: env.PASSWORD_HISTORY_LIMIT || 10,
         [ConfigKey.PASSWORD_EXPIRATION_DAYS]: env.PASSWORD_EXPIRATION_DAYS || 90,
         [ConfigKey.DEBUG]: env.DEBUG,
+        [ConfigKey.TWILIO_ACCOUNT_SID]: env.TWILIO_ACCOUNT_SID,
+        [ConfigKey.TWILIO_AUTH_TOKEN]: env.TWILIO_AUTH_TOKEN,
+        [ConfigKey.TWILIO_API_KEY]: env.TWILIO_API_KEY,
+        [ConfigKey.TWILIO_API_SECRET]: env.TWILIO_API_SECRET,
+        [ConfigKey.TWILIO_VERIFY_SERVICE_SID]: env.TWILIO_VERIFY_SERVICE_SID,
     };
 
     const appConfigInstance = plainToInstance(AppConfigDto, appConfig);

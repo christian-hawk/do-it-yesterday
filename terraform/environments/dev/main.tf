@@ -387,6 +387,7 @@ module "ecs" {
       memory = 1024
       port   = 8000
       environment = [
+        { name = "NODE_ENV", value = "production" },
         { name = "API_NAME", value = "Quality and Compliance" },
         { name = "API_HOST", value = "0.0.0.0" },
         { name = "PORT", value = "8000" },
@@ -414,6 +415,12 @@ module "ecs" {
         { name = "PASSWORD_EXPIRATION_DAYS", value = "90" },
         { name = "MAX_FAILED_LOGIN_ATTEMPTS", value = "10" },
         { name = "DEBUG", value = "true" },
+        { name = "LOOPS_API_KEY", value = local.secrets["LOOPS_API_KEY"] },
+        { name = "TWILIO_ACCOUNT_SID", value = local.secrets["TWILIO_ACCOUNT_SID"] },
+        { name = "TWILIO_AUTH_TOKEN", value = local.secrets["TWILIO_AUTH_TOKEN"] },
+        { name = "TWILIO_API_KEY", value = local.secrets["TWILIO_API_KEY"] },
+        { name = "TWILIO_API_SECRET", value = local.secrets["TWILIO_API_SECRET"] },
+        { name = "TWILIO_VERIFY_SERVICE_SID", value = local.secrets["TWILIO_VERIFY_SERVICE_SID"] },
       ]
       port_mapping = [
         {

@@ -1,11 +1,15 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsString } from 'class-validator';
+import { IsBoolean, IsInt, IsString, IsOptional } from 'class-validator';
 import boolString from 'boolstring';
 
 export class AppConfigDto {
     @IsInt()
     @Type(() => Number)
     port: number;
+
+    @IsString()
+    @Type(() => String)
+    nodeEnv: string;
 
     @IsString()
     @Type(() => String)
@@ -94,4 +98,29 @@ export class AppConfigDto {
     @IsBoolean()
     @Transform(({ value }) => boolString(value))
     debug: boolean;
+
+    @IsOptional()
+    @IsString()
+    @Type(() => String)
+    twilioAccountSid?: string;
+
+    @IsOptional()
+    @IsString()
+    @Type(() => String)
+    twilioAuthToken?: string;
+
+    @IsOptional()
+    @IsString()
+    @Type(() => String)
+    twilioApiKey?: string;
+
+    @IsOptional()
+    @IsString()
+    @Type(() => String)
+    twilioApiSecret?: string;
+
+    @IsOptional()
+    @IsString()
+    @Type(() => String)
+    twilioVerifyServiceSid?: string;
 }
