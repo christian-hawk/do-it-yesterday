@@ -13,7 +13,10 @@ async function bootstrap() {
     expressApp.set('trust proxy', true);
 
     app.enableCors({
-        origin: 'http://localhost:4200',
+        origin: process.env.CORS_ORIGIN?.split(',') || [
+            'https://dev-qc-frontend.onteammateai.com',
+            'http://localhost:3000',
+        ],
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
         credentials: true,
     });
@@ -28,7 +31,9 @@ async function bootstrap() {
             },
         }),
     );
-    app.setGlobalPrefix('api/v1');
+    app.setGlobalPrefix('api/v1', {
+        exclude: ['/health'],
+    });
 
     const clsService = app.get(ClsService);
     app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
