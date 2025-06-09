@@ -13,7 +13,7 @@ async function bootstrap() {
     expressApp.set('trust proxy', true);
 
     app.enableCors({
-        origin: 'http://localhost:4200',
+        origin: process.env.CORS_ORIGIN?.split(',') || '*',
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
         credentials: true,
     });
