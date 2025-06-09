@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { ClsModule } from 'nestjs-cls';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import * as fs from 'node:fs';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -29,18 +30,33 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
         TypeOrmModule.forRootAsync({
             imports: [ConfigModule],
             inject: [ConfigService],
-            useFactory: (configService: ConfigService) => ({
-                type: 'postgres',
-                host: configService.get<string>(ConfigKey.DB_HOST),
-                port: configService.get<number>(ConfigKey.DB_PORT),
-                username: configService.get<string>(ConfigKey.DB_USERNAME),
-                password: configService.get<string>(ConfigKey.DB_PASSWORD),
-                database: configService.get<string>(ConfigKey.DB_DATABASE),
-                entities: [UserEntity],
-                synchronize: true,
-                autoLoadEntities: true,
-                namingStrategy: new SnakeNamingStrategy(),
-            }),
+            useFactory: (configService: ConfigService) => {
+                const certPaths = ['./cert/eu-central-1-bundle.pem', './backend/cert/eu-central-1-bundle.pem'];
+                let certPath = '';
+                for (const path of certPaths) {
+                    if (fs.existsSync(path)) {
+                        certPath = path;
+                        break;
+                    }
+                }
+                return {
+                    type: 'postgres',
+                    host: configService.get<string>(ConfigKey.DB_HOST),
+                    port: configService.get<number>(ConfigKey.DB_PORT),
+                    username: configService.get<string>(ConfigKey.DB_USERNAME),
+                    password: configService.get<string>(ConfigKey.DB_PASSWORD),
+                    database: configService.get<string>(ConfigKey.DB_DATABASE),
+                    entities: [UserEntity],
+                    synchronize: true,
+                    autoLoadEntities: true,
+                    namingStrategy: new SnakeNamingStrategy(),
+                    ssl: {
+                        require: true,
+                        rejectUnauthorized: true,
+                        ca: fs.readFileSync(certPath).toString(),
+                    },
+                };
+            },
         }),
         EventEmitterModule.forRoot(),
         AppThrottlerModule,

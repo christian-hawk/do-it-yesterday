@@ -51,6 +51,9 @@ RUN npm ci --only=production --legacy-peer-deps && npm cache clean --force
 # Copy built application
 COPY --from=build /app/backend/dist ./backend/dist
 
+# Copy SSL certificate
+COPY --from=build /app/backend/cert ./backend/cert
+
 # Set environment variables for development
 ENV NODE_ENV=development
 ENV PORT=3000
