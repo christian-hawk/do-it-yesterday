@@ -83,8 +83,7 @@ export class TokenInterceptor implements HttpInterceptor {
         }
         const refreshToken = this.tokenStorage.getRefreshToken();
         if (!refreshToken) {
-            this.store.dispatch(AuthActions.logout());
-            return throwError(() => new Error('No refresh token available'));
+            return throwError(() => '');
         }
         if (!this.isRefreshing) {
             this.isRefreshing = true;
@@ -103,7 +102,6 @@ export class TokenInterceptor implements HttpInterceptor {
                 }),
                 catchError((error) => {
                     console.error('Refresh token request failed', error);
-                    this.store.dispatch(AuthActions.logout());
                     return throwError(() => error);
                 }),
                 finalize(() => {
