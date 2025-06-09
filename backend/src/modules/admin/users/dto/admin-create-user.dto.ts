@@ -11,7 +11,6 @@ export class AdminCreateUserDto {
     })
     @IsNotEmpty()
     @IsEmail()
-    @Transform(({ value }: { value: string }) => value.toLowerCase())
     email?: string;
 
     @ApiProperty({
