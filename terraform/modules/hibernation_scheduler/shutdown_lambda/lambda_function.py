@@ -57,108 +57,108 @@ def update_dns_records():
 
 
 
-# def shutdown_vpn_endpoints(ec2, vpn_ids):
-#     for vpn_id in vpn_ids:
-#         try:
-#             # List associations
-#             associations = ec2.describe_client_vpn_target_networks(ClientVpnEndpointId=vpn_id)
-#             for assoc in associations.get("ClientVpnTargetNetworks", []):
-#                 assoc_id = assoc["AssociationId"]
-#                 print(f"Disassociating subnet {assoc['TargetNetworkId']} from VPN {vpn_id}")
-#                 ec2.disassociate_client_vpn_target_network(
-#                     ClientVpnEndpointId=vpn_id,
-#                     AssociationId=assoc_id
-#                 )
+def shutdown_vpn_endpoints(ec2, vpn_ids):
+    for vpn_id in vpn_ids:
+        try:
+            # List associations
+            associations = ec2.describe_client_vpn_target_networks(ClientVpnEndpointId=vpn_id)
+            for assoc in associations.get("ClientVpnTargetNetworks", []):
+                assoc_id = assoc["AssociationId"]
+                print(f"Disassociating subnet {assoc['TargetNetworkId']} from VPN {vpn_id}")
+                ec2.disassociate_client_vpn_target_network(
+                    ClientVpnEndpointId=vpn_id,
+                    AssociationId=assoc_id
+                )
 
-#             # Wait for disassociation
-#             while True:
-#                 assoc_check = ec2.describe_client_vpn_target_networks(ClientVpnEndpointId=vpn_id)
-#                 if not assoc_check["ClientVpnTargetNetworks"]:
-#                     break
-#                 print(f"Waiting for associations to be removed for {vpn_id}...")
-#                 time.sleep(5)
+            # Wait for disassociation
+            while True:
+                assoc_check = ec2.describe_client_vpn_target_networks(ClientVpnEndpointId=vpn_id)
+                if not assoc_check["ClientVpnTargetNetworks"]:
+                    break
+                print(f"Waiting for associations to be removed for {vpn_id}...")
+                time.sleep(5)
 
-#             # Delete the VPN endpoint
-#             print(f"Deleting VPN endpoint: {vpn_id}")
-#             ec2.delete_client_vpn_endpoint(ClientVpnEndpointId=vpn_id)
+            # Delete the VPN endpoint
+            print(f"Deleting VPN endpoint: {vpn_id}")
+            ec2.delete_client_vpn_endpoint(ClientVpnEndpointId=vpn_id)
 
-#         except Exception as e:
-#             print(f"Failed to delete VPN {vpn_id}: {e}")
+        except Exception as e:
+            print(f"Failed to delete VPN {vpn_id}: {e}")
 
 def lambda_handler(event, context):
-    # # ECS
-    # if os.environ.get("SHUTDOWN_ECS") == "true":
-    #     ecs = boto3.client("ecs")
-    #     for service in parse_list("ECS_SERVICES"):
-    #         cluster = os.environ.get("ECS_CLUSTER", "default")
-    #         print(f"Scaling down ECS service: {cluster}/{service}")
-    #         ecs.update_service(cluster=cluster, service=service, desiredCount=0)
+    # ECS
+    if os.environ.get("SHUTDOWN_ECS") == "true":
+        ecs = boto3.client("ecs")
+        for service in parse_list("ECS_SERVICES"):
+            cluster = os.environ.get("ECS_CLUSTER", "default")
+            print(f"Scaling down ECS service: {cluster}/{service}")
+            ecs.update_service(cluster=cluster, service=service, desiredCount=0)
 
-    # # RDS
-    # if os.environ.get("SHUTDOWN_RDS") == "true":
-    #     rds = boto3.client("rds")
-    #     for db_id in parse_list("RDS_INSTANCES"):
-    #         try:
-    #             print(f"Stopping RDS instance: {db_id}")
-    #             rds.stop_db_instance(DBInstanceIdentifier=db_id)
-    #         except ClientError as e:
-    #             if e.response['Error']['Code'] == "InvalidDBInstanceState":
-    #                 print(f"RDS instance {db_id} is already stopped or cannot be stopped now.")
-    #             else:
-    #                 raise
-    # # EC2
-    # if os.environ.get("SHUTDOWN_EC2") == "true":
-    #     ec2 = boto3.client("ec2")
-    #     instances = parse_list("EC2_INSTANCES")
-    #     if instances:
-    #         print(f"Terminating EC2 instances: {instances}")
-    #         ec2.terminate_instances(InstanceIds=instances)
+    # RDS
+    if os.environ.get("SHUTDOWN_RDS") == "true":
+        rds = boto3.client("rds")
+        for db_id in parse_list("RDS_INSTANCES"):
+            try:
+                print(f"Stopping RDS instance: {db_id}")
+                rds.stop_db_instance(DBInstanceIdentifier=db_id)
+            except ClientError as e:
+                if e.response['Error']['Code'] == "InvalidDBInstanceState":
+                    print(f"RDS instance {db_id} is already stopped or cannot be stopped now.")
+                else:
+                    raise
+    # EC2
+    if os.environ.get("SHUTDOWN_EC2") == "true":
+        ec2 = boto3.client("ec2")
+        instances = parse_list("EC2_INSTANCES")
+        if instances:
+            print(f"Terminating EC2 instances: {instances}")
+            ec2.terminate_instances(InstanceIds=instances)
 
-    # # NAT Gateway
-    # if os.environ.get("SHUTDOWN_NAT") == "true":
-    #     ec2 = boto3.client("ec2")
-    #     for nat in parse_list("NAT_GATEWAY_IDS"):
-    #         print(f"Deleting NAT Gateway: {nat}")
-    #         ec2.delete_nat_gateway(NatGatewayId=nat)
+    # NAT Gateway
+    if os.environ.get("SHUTDOWN_NAT") == "true":
+        ec2 = boto3.client("ec2")
+        for nat in parse_list("NAT_GATEWAY_IDS"):
+            print(f"Deleting NAT Gateway: {nat}")
+            ec2.delete_nat_gateway(NatGatewayId=nat)
 
-    # # VPN
-    # if os.environ.get("SHUTDOWN_VPN") == "true":
-    #     ec2 = boto3.client("ec2")
-    #     vpn_ids = parse_list("VPN_ENDPOINT_IDS")
-    #     shutdown_vpn_endpoints(ec2, vpn_ids)
+    # VPN
+    if os.environ.get("SHUTDOWN_VPN") == "true":
+        ec2 = boto3.client("ec2")
+        vpn_ids = parse_list("VPN_ENDPOINT_IDS")
+        shutdown_vpn_endpoints(ec2, vpn_ids)
 
-    # # ALB
-    # if os.environ.get("SHUTDOWN_ALB") == "true":
-    #     elb = boto3.client("elbv2")
-    #     for alb in parse_list("ALB_ARNs"):
-    #         print(f"Deleting ALB: {alb}")
-    #         elb.delete_load_balancer(LoadBalancerArn=alb)
+    # ALB
+    if os.environ.get("SHUTDOWN_ALB") == "true":
+        elb = boto3.client("elbv2")
+        for alb in parse_list("ALB_ARNs"):
+            print(f"Deleting ALB: {alb}")
+            elb.delete_load_balancer(LoadBalancerArn=alb)
 
-    # # EIP
-    # if os.environ.get("SHUTDOWN_EIPS") == "true":
-    #     ec2 = boto3.client("ec2")
-    #     waiter = ec2.get_waiter('instance_terminated')
-    #     for instance_id in parse_list("EC2_INSTANCES"):
-    #         print(f"Waiting for EC2 instance {instance_id} to terminate before releasing EIP.")
-    #         waiter.wait(InstanceIds=[instance_id])
+    # EIP
+    if os.environ.get("SHUTDOWN_EIPS") == "true":
+        ec2 = boto3.client("ec2")
+        waiter = ec2.get_waiter('instance_terminated')
+        for instance_id in parse_list("EC2_INSTANCES"):
+            print(f"Waiting for EC2 instance {instance_id} to terminate before releasing EIP.")
+            waiter.wait(InstanceIds=[instance_id])
 
 
-    #     print(f"Waiting for NAT Gateway to be deleted: {nat}")
-    #     while True:
-    #         response = ec2.describe_nat_gateways(NatGatewayIds=[nat])
-    #         state = response['NatGateways'][0]['State']
-    #         if state == 'deleted':
-    #             print(f"NAT Gateway {nat} has been deleted.")
-    #             break
-    #         elif state == 'failed':
-    #             raise Exception(f"Failed to delete NAT Gateway {nat}.")
-    #         else:
-    #             print(f"NAT Gateway {nat} is in state: {state}. Waiting...")
-    #             time.sleep(10)
+        print(f"Waiting for NAT Gateway to be deleted: {nat}")
+        while True:
+            response = ec2.describe_nat_gateways(NatGatewayIds=[nat])
+            state = response['NatGateways'][0]['State']
+            if state == 'deleted':
+                print(f"NAT Gateway {nat} has been deleted.")
+                break
+            elif state == 'failed':
+                raise Exception(f"Failed to delete NAT Gateway {nat}.")
+            else:
+                print(f"NAT Gateway {nat} is in state: {state}. Waiting...")
+                time.sleep(10)
 
-    #     for eip in parse_list("EIP_ALLOCATION_IDS"):
-    #         print(f"Releasing Elastic IP: {eip}")
-    #         ec2.release_address(AllocationId=eip)
+        for eip in parse_list("EIP_ALLOCATION_IDS"):
+            print(f"Releasing Elastic IP: {eip}")
+            ec2.release_address(AllocationId=eip)
 
 
     update_dns_records()

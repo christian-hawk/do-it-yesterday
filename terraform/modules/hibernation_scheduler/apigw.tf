@@ -56,9 +56,17 @@ resource "aws_lambda_function" "env_handler" {
   source_code_hash   = archive_file.lambda_zip[each.key].output_base64sha256
   timeout          = 60
   environment {
-    variables = {
-      ENV_NAME = "${var.environment}-${var.name}"
-    }
+    variables = merge(
+      var.environment_variables, 
+      {
+        for i, domain in var.apigw_custom_domains :
+        "Route53_DOMAIN_${i}" => domain
+      },
+      {
+        for i in range(length(var.apigw_custom_domains)) :
+        "ROUTE53_TARGET_${i}" => aws_apigatewayv2_domain_name.custom[i].domain_name_configuration[0].target_domain_name
+      }
+    )
   }
 }
 

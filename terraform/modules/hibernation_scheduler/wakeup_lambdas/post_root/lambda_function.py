@@ -1,7 +1,12 @@
 import json
 import urllib3
 import boto3
+import os
 from botocore.exceptions import ClientError
+
+def parse_list(env_key):
+    val = os.environ.get(env_key, "")
+    return [v.strip() for v in val.split(",") if v.strip()]
 
 def get_secret(secret_name=None):
     role_arn = "arn:aws:iam::346729968912:role/secrets-manager-ghtoken-crossaccount-role"
@@ -55,6 +60,24 @@ def lambda_handler(event, context):
             "statusCode": 500,
             "body": f"Error triggering workflow: {r.data.decode('utf-8')}"
         }
+    
+    if os.environ.get("START_RDS") == "true":
+        rds = boto3.client("rds")
+        for db_id in parse_list("RDS_INSTANCES"):
+            try:
+                # Check current status of the DB instance
+                response = rds.describe_db_instances(DBInstanceIdentifier=db_id)
+                status = response['DBInstances'][0]['DBInstanceStatus']
+                
+                if status == "stopped":
+                    print(f"Starting RDS instance: {db_id}")
+                    rds.start_db_instance(DBInstanceIdentifier=db_id)
+                else:
+                    print(f"RDS instance {db_id} is in state '{status}', skipping start.")
+            
+            except ClientError as e:
+                print(f"Error accessing RDS instance {db_id}: {e}")
+                raise
 
     return {
         "statusCode": 302,

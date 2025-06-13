@@ -514,8 +514,8 @@ module "shutdown_lambda" {
     
   }
 
-  shutdown_schedule_expression = "cron(0 0 * * ? *)" # every day at midnight UTC
-  wakeup_schedule_expression = "cron(0 9 * * ? *)" # every day at midnight UTC
+  shutdown_schedule_expression = "cron(0 0 * * ? *)"         # Every day at 00:00 UTC
+  wakeup_schedule_expression   = "cron(0 9 ? * MON-FRI *)"    # Only Monday to Friday at 09:00 UTC
 
   apigw_custom_domains = [
     for svc in module.ecs.ecs_service_names :
