@@ -61,7 +61,7 @@ def lambda_handler(event, context):
             "body": f"Error triggering workflow: {r.data.decode('utf-8')}"
         }
     
-    if os.environ.get("START_RDS") == "true":
+    if os.environ.get("SHUTDOWN_RDS") == "true":
         rds = boto3.client("rds")
         for db_id in parse_list("RDS_INSTANCES"):
             try:
