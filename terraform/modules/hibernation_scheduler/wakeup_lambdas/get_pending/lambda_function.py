@@ -69,15 +69,51 @@ def lambda_handler(event, context):
         if status == "completed" and conclusion == "success":
             # Refresh to wait for DNS
             status_html = """
-              <h2>Environment started successfully.</h2>
-              <p>Waiting a few minutes for DNS to update. Page will auto-refresh.</p>
-              <script>setTimeout(() => location.reload(), 15000);</script>
+            <h2>Environment started successfully.</h2>
+            <p>Waiting a few minutes for DNS to update. Page will auto-refresh.</p>
+            <p>If the page doesn't update within 10 minutes, try flushing your DNS cache:</p>
+            <div style="text-align: left; display: inline-block; margin-top: 1em; font-size: 14px;">
+                <strong>macOS:</strong><br>
+                Open Terminal and run:<br>
+                <code>sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder</code><br><br>
+                
+                <strong>Windows:</strong><br>
+                Open Command Prompt as Administrator and run:<br>
+                <code>ipconfig /flushdns</code><br><br>
+                
+                <strong>Linux:</strong><br>
+                (May vary by distro; try the following in Terminal)<br>
+                <code>sudo systemd-resolve --flush-caches</code><br>
+                or<br>
+                <code>sudo /etc/init.d/dns-clean restart</code><br>
+            </div>
+            <script>setTimeout(() => location.reload(), 15000);</script>
             """
         elif status == "completed" and conclusion != "success":
             status_html = "<h2>Failed to start environment. Please contact admin.</h2>"
         else:
             status_html = "<h2>Environment is still waking up. Please wait...</h2>"
-
+            status_html = """
+            <h2>h2>Environment is still waking up. Please wait...</h2>
+            <p>Waiting a few minutes for DNS to update. Page will auto-refresh.</p>
+            <p>If the page doesn't update within 10 minutes, try flushing your DNS cache:</p>
+            <div style="text-align: left; display: inline-block; margin-top: 1em; font-size: 14px;">
+                <strong>macOS:</strong><br>
+                Open Terminal and run:<br>
+                <code>sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder</code><br><br>
+                
+                <strong>Windows:</strong><br>
+                Open Command Prompt as Administrator and run:<br>
+                <code>ipconfig /flushdns</code><br><br>
+                
+                <strong>Linux:</strong><br>
+                (May vary by distro; try the following in Terminal)<br>
+                <code>sudo systemd-resolve --flush-caches</code><br>
+                or<br>
+                <code>sudo /etc/init.d/dns-clean restart</code><br>
+            </div>
+            <script>setTimeout(() => location.reload(), 15000);</script>
+            """
     # Final HTML page
     html = f"""
     <html>
