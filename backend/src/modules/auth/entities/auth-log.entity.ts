@@ -1,12 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-    Column,
-    CreateDateColumn,
-    Entity,
-    JoinColumn,
-    ManyToOne,
-    PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, DeleteDateColumn } from 'typeorm';
 import { UserEntity } from '@qc/modules/users';
 import { UserAgentEntity } from './user-agent.entity';
 import { AuthLogType } from '../enums/auth-log-type.enum';
@@ -61,4 +54,8 @@ export class AuthLogEntity {
     @ApiProperty({ description: 'Timestamp when the auth log was created' })
     @CreateDateColumn({ type: 'timestamp' })
     createdAt: Date;
-} 
+
+    @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
+    @DeleteDateColumn({ type: 'timestamp', nullable: true })
+    deletedAt: Date | null;
+}

@@ -4,4 +4,4 @@ export enum CaslAction {
     Read = 'read',
     Update = 'update',
     Delete = 'delete',
-};
+}

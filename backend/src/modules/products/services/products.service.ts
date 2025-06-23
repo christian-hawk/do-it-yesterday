@@ -1,0 +1,117 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PaginationQueryDto } from '@qc/shared/dto';
+import { ProductRepository } from '../repositories';
+import { ProductEntity } from '../entities';
+import { PaginatedResult } from '@qc/modules/common';
+import { OrganizationService } from '@qc/modules/organizations';
+
+@Injectable()
+export class ProductService {
+    constructor(
+        private readonly productRepository: ProductRepository,
+        private readonly organizationService: OrganizationService,
+    ) {}
+
+    /**
+     * Creates a new product record.
+     *
+     * @param data - Partial product entity data to create the product
+     * @returns Promise containing the newly created product entity
+     */
+    async create(data: Partial<ProductEntity>): Promise<ProductEntity> {
+        const product = this.productRepository.create(data);
+        return await this.productRepository.save(product);
+    }
+
+    /**
+     * Retrieves a paginated list of all products.
+     *
+     * @param query - Pagination query parameters including page and limit
+     * @returns Promise containing paginated product results with metadata
+     */
+    async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ProductEntity>> {
+        const { page = 1, limit = 10 } = query;
+        const offset = (page - 1) * limit;
+
+        const [items, totalCount] = await this.productRepository.findAndCountExtended({
+            where: {},
+            orderBy: { field: 'productName', direction: 'ASC' },
+            limit,
+            offset,
+        });
+
+        return {
+            items,
+            meta: {
+                totalCount,
+                totalPages: Math.ceil(totalCount / limit),
+                currentPage: page,
+                limit,
+            },
+        };
+    }
+
+    /**
+     * Retrieves a single product by its ID.
+     *
+     * @param id - The unique identifier of the product to retrieve
+     * @returns Promise containing the product entity
+     * @throws {NotFoundException} When product with the specified ID is not found
+     */
+    async findOne(id: string): Promise<ProductEntity> {
+        const product = await this.productRepository.findOneExtended({
+            where: { id },
+        });
+
+        if (!product) {
+            throw new NotFoundException(`Product with ID "${id}" not found`);
+        }
+
+        return product;
+    }
+
+    /**
+     * Retrieves a single product by its ID along with its MAH organization data.
+     * Demonstrates hierarchical module composition across organizational boundaries.
+     *
+     * @param id - The unique identifier of the product to retrieve
+     * @returns Promise containing the product entity with associated MAH organization data
+     * @throws {NotFoundException} When product with the specified ID is not found
+     */
+    async findOneWithMah(id: string): Promise<ProductEntity & { mahOrganization?: any }> {
+        const product = await this.findOne(id);
+        
+        if (product.mahOrganizationId) {
+            const mahOrganization = await this.organizationService.findOne(product.mahOrganizationId);
+            return { ...product, mahOrganization };
+        }
+        
+        return product;
+    }
+
+    /**
+     * Updates an existing product with new data.
+     *
+     * @param id - The unique identifier of the product to update
+     * @param data - Partial product entity data to update
+     * @returns Promise containing the updated product entity
+     * @throws {NotFoundException} When product with the specified ID is not found
+     */
+    async update(id: string, data: Partial<ProductEntity>): Promise<ProductEntity> {
+        const product = await this.findOne(id);
+        Object.assign(product, data);
+        return await this.productRepository.save(product);
+    }
+
+    /**
+     * Removes a product from the database.
+     *
+     * @param id - The unique identifier of the product to remove
+     * @returns Promise that resolves when the product is removed
+     * @throws {NotFoundException} When product with the specified ID is not found
+     */
+    async remove(id: string): Promise<void> {
+        const product = await this.findOne(id);
+        await this.productRepository.remove(product);
+    }
+} 

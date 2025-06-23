@@ -37,7 +37,7 @@ export class DeviceEntity {
     @Column({ type: 'uuid' })
     userAgentId: string;
 
-    @ManyToOne(() => UserAgentEntity, userAgent => userAgent.devices)
+    @ManyToOne(() => UserAgentEntity, (userAgent) => userAgent.devices)
     @JoinColumn({ name: 'user_agent_id' })
     userAgent: UserAgentEntity;
 

@@ -43,7 +43,7 @@ export class ChallengeService {
 
     /**
      * Validates a challenge token and ensures MFA is required for the session.
-     * 
+     *
      * @param params - Token validation parameters
      * @param params.userId - The user's unique identifier
      * @param params.token - The challenge token to validate
@@ -70,7 +70,7 @@ export class ChallengeService {
     /**
      * Changes the MFA method for an ongoing authentication challenge.
      * Generates new OTP for SMS methods and updates the challenge token.
-     * 
+     *
      * @param params - MFA method change parameters
      * @param params.userId - The user's unique identifier
      * @param params.mfaMethodId - The new MFA method ID to use
@@ -116,7 +116,7 @@ export class ChallengeService {
     /**
      * Verifies an OTP code during the authentication challenge process.
      * Updates the challenge token with MFA verification status on success.
-     * 
+     *
      * @param params - OTP verification parameters
      * @param params.userId - The user's unique identifier
      * @param params.token - Current challenge token
@@ -154,7 +154,7 @@ export class ChallengeService {
 
     /**
      * Resends an OTP code for SMS-based MFA methods during authentication.
-     * 
+     *
      * @param params - OTP resend parameters
      * @param params.userId - The user's unique identifier
      * @param params.token - Current challenge token
@@ -183,7 +183,7 @@ export class ChallengeService {
 
     /**
      * Maps MFA type to the corresponding challenge delivery type.
-     * 
+     *
      * @param mfaType - The MFA method type (SMS or TOTP)
      * @returns The corresponding challenge delivery type
      */
@@ -194,7 +194,7 @@ export class ChallengeService {
     /**
      * Processes password change during the authentication challenge flow.
      * Validates and sets the new password, then continues with remaining challenges.
-     * 
+     *
      * @param params - Password change parameters
      * @param params.userId - The user's unique identifier
      * @param params.token - Current challenge token
@@ -234,7 +234,7 @@ export class ChallengeService {
     /**
      * Determines and processes the next required challenge in the authentication flow.
      * Handles MFA, device verification, and password change requirements.
-     * 
+     *
      * @param params - Challenge processing parameters
      * @param params.userId - The user's unique identifier
      * @param params.token - Current challenge token (optional for initial call)
@@ -369,7 +369,7 @@ export class ChallengeService {
     /**
      * Verifies a device using the provided verification code.
      * Marks the device as trusted and continues with the authentication flow.
-     * 
+     *
      * @param params - Device verification parameters
      * @param params.code - The device verification code
      * @param params.userId - The user's unique identifier

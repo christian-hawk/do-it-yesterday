@@ -1,0 +1,8 @@
+export enum OrganizationType {
+    CLIENT = 'CLIENT',
+    IMPORTER = 'IMPORTER',
+    DISTRIBUTOR = 'DISTRIBUTOR',
+    WHOLESALER = 'WHOLESALER',
+    MAH = 'MAH',
+    THIRD_PARTY_LOGISTICS = 'THIRD_PARTY_LOGISTICS',
+} 

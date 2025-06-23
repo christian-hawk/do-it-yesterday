@@ -1,4 +1,4 @@
-import { ChallengeDelivery, ChallengeReason, ChallengeType, MfaType } from '../../enums/auth';
+import { ChallengeDelivery, ChallengeReason, ChallengeType } from '../../enums/auth';
 import { Expose, Transform, Type } from 'class-transformer';
 import { IsOptional, IsString } from 'class-validator';
 

@@ -12,4 +12,4 @@ export class UserAgentRepository extends BaseRepository<UserAgentEntity> {
     constructor(@InjectRepository(UserAgentEntity) repository: Repository<UserAgentEntity>) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

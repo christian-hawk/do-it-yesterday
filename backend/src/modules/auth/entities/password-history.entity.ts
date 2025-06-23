@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, DeleteDateColumn } from 'typeorm';
 import { UserEntity } from '@qc/modules/users';
 
 @Entity('password_history')
@@ -29,4 +29,8 @@ export class PasswordHistoryEntity {
     @ApiProperty({ description: 'Timestamp when this password was created' })
     @CreateDateColumn({ type: 'timestamp' })
     createdAt: Date;
+
+    @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
+    @DeleteDateColumn({ type: 'timestamp', nullable: true })
+    deletedAt: Date | null;
 }

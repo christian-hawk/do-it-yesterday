@@ -141,7 +141,6 @@ export class DeviceService {
             },
         });
 
-        // Get user email for sending verification code
         const user = await this.userService.findById(userId);
         if (!user) {
             throw new NotFoundException('User not found');

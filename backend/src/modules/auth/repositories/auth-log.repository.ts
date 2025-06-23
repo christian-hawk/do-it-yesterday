@@ -26,4 +26,4 @@ export class AuthLogRepository extends BaseRepository<AuthLogEntity> {
         };
         return this.save(authLog);
     }
-} 
+}

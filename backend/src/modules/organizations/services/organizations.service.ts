@@ -1,0 +1,94 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PaginationQueryDto } from '@qc/shared/dto';
+import { OrganizationRepository } from '../repositories';
+import { OrganizationEntity } from '../entities';
+import { PaginatedResult } from '@qc/modules/common';
+
+@Injectable()
+export class OrganizationService {
+    constructor(private readonly organizationRepository: OrganizationRepository) {}
+
+    /**
+     * Creates a new organization record.
+     *
+     * @param data - Partial organization entity data to create the organization
+     * @returns Promise containing the newly created organization entity
+     */
+    async create(data: Partial<OrganizationEntity>): Promise<OrganizationEntity> {
+        const organization = this.organizationRepository.create(data);
+        return await this.organizationRepository.save(organization);
+    }
+
+    /**
+     * Retrieves a paginated list of all organizations.
+     *
+     * @param query - Pagination query parameters including page and limit
+     * @returns Promise containing paginated organization results with metadata
+     */
+    async findAll(query: PaginationQueryDto): Promise<PaginatedResult<OrganizationEntity>> {
+        const { page = 1, limit = 10 } = query;
+        const offset = (page - 1) * limit;
+
+        const [items, totalCount] = await this.organizationRepository.findAndCountExtended({
+            where: {},
+            orderBy: { field: 'organizationName', direction: 'ASC' },
+            limit,
+            offset,
+        });
+
+        return {
+            items,
+            meta: {
+                totalCount,
+                totalPages: Math.ceil(totalCount / limit),
+                currentPage: page,
+                limit,
+            },
+        };
+    }
+
+    /**
+     * Retrieves a single organization by its ID.
+     *
+     * @param id - The unique identifier of the organization to retrieve
+     * @returns Promise containing the organization entity
+     * @throws {NotFoundException} When organization with the specified ID is not found
+     */
+    async findOne(id: string): Promise<OrganizationEntity> {
+        const organization = await this.organizationRepository.findOneExtended({
+            where: { id },
+        });
+
+        if (!organization) {
+            throw new NotFoundException(`Organization with ID "${id}" not found`);
+        }
+
+        return organization;
+    }
+
+    /**
+     * Updates an existing organization with new data.
+     *
+     * @param id - The unique identifier of the organization to update
+     * @param data - Partial organization entity data to update
+     * @returns Promise containing the updated organization entity
+     * @throws {NotFoundException} When organization with the specified ID is not found
+     */
+    async update(id: string, data: Partial<OrganizationEntity>): Promise<OrganizationEntity> {
+        const organization = await this.findOne(id);
+        Object.assign(organization, data);
+        return await this.organizationRepository.save(organization);
+    }
+
+    /**
+     * Removes an organization from the database.
+     *
+     * @param id - The unique identifier of the organization to remove
+     * @returns Promise that resolves when the organization is removed
+     * @throws {NotFoundException} When organization with the specified ID is not found
+     */
+    async remove(id: string): Promise<void> {
+        const organization = await this.findOne(id);
+        await this.organizationRepository.remove(organization);
+    }
+} 

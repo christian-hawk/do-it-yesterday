@@ -8,6 +8,7 @@
     *   Delegate business logic to services.
     *   Return data (or Promises of data) that will be transformed by the `ResponseTransformInterceptor` and `ClassSerializerInterceptor`.
     *   **Do not contain business logic directly.**
+*   **Naming Convention:** Use plural form with `Controller` suffix (e.g., `UsersController`, `ProductsController`, `OrganizationsController`).
 *   **Decorators:**
     *   `@Controller('path-prefix')`
     *   HTTP method decorators: `@Get()`, `@Post()`, `@Put()`, `@Patch()`, `@Delete()`, `@HttpCode(...)`.

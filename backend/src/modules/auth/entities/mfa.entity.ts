@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
     Column,
-    CreateDateColumn, DeleteDateColumn,
+    CreateDateColumn,
+    DeleteDateColumn,
     Entity,
     JoinColumn,
     ManyToOne,

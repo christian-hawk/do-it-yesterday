@@ -17,7 +17,7 @@ export class TokenService {
 
     /**
      * Updates the hashed refresh token for a user in the database.
-     * 
+     *
      * @param userId - The ID of the user to update
      * @param refreshToken - The refresh token to hash and store
      * @returns Promise that resolves when the token is updated
@@ -30,7 +30,7 @@ export class TokenService {
 
     /**
      * Generates new access and refresh tokens for a user.
-     * 
+     *
      * @param payload - Object containing user information for token generation
      * @param payload.userId - The user's unique identifier
      * @param payload.email - The user's email address
@@ -66,7 +66,7 @@ export class TokenService {
     /**
      * Refreshes access tokens using a valid refresh token.
      * Validates the refresh token, checks user status, and generates new tokens.
-     * 
+     *
      * @param payload - Object containing the refresh token
      * @param payload.refreshToken - The refresh token to validate and use for new token generation
      * @returns Promise containing new access and refresh tokens
@@ -101,7 +101,7 @@ export class TokenService {
 
     /**
      * Updates the refresh token hash for a specific user.
-     * 
+     *
      * @param userId - The ID of the user to update
      * @param refreshToken - The new refresh token to hash and store
      * @returns Promise that resolves when the operation is complete
@@ -112,7 +112,7 @@ export class TokenService {
 
     /**
      * Clears the refresh token for a user (used during logout).
-     * 
+     *
      * @param userId - The ID of the user whose refresh token should be cleared
      * @returns Promise that resolves when the operation is complete
      */

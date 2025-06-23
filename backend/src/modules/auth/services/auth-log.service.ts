@@ -13,7 +13,7 @@ export class AuthLogService {
 
     /**
      * Logs a failed login attempt for security monitoring.
-     * 
+     *
      * @param userId - The user ID (null if user not found)
      * @param req - Express request object containing client information
      * @returns Promise that resolves when the log entry is created
@@ -24,7 +24,7 @@ export class AuthLogService {
 
     /**
      * Logs an invalid MFA code attempt for security monitoring.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @param req - Express request object containing client information
      * @returns Promise that resolves when the log entry is created
@@ -35,7 +35,7 @@ export class AuthLogService {
 
     /**
      * Logs an invalid device verification attempt for security monitoring.
-     * 
+     *
      * @param userId - The user's unique identifier
      * @param req - Express request object containing client information
      * @returns Promise that resolves when the log entry is created
@@ -46,7 +46,7 @@ export class AuthLogService {
 
     /**
      * Creates an authentication log entry with device and request information.
-     * 
+     *
      * @param userId - The user ID (null if user not found)
      * @param req - Express request object containing client information
      * @param type - The type of authentication event being logged
