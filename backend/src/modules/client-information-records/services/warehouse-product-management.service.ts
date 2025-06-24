@@ -30,11 +30,12 @@ export class WarehouseProductManagementService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<WarehouseProductManagementEntity>> {
-        const { data, total } = await this.warehouseProductManagementRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.warehouseProductManagementRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -73,7 +74,10 @@ export class WarehouseProductManagementService {
      * @returns Promise<WarehouseProductManagementEntity> - The updated warehouse product management configuration
      * @throws NotFoundException - When warehouse product management configuration is not found
      */
-    async update(id: string, updateData: Partial<WarehouseProductManagementEntity>): Promise<WarehouseProductManagementEntity> {
+    async update(
+        id: string,
+        updateData: Partial<WarehouseProductManagementEntity>,
+    ): Promise<WarehouseProductManagementEntity> {
         const warehouseProductManagement = await this.findOne(id);
         Object.assign(warehouseProductManagement, updateData);
         return await this.warehouseProductManagementRepository.save(warehouseProductManagement);
@@ -89,4 +93,4 @@ export class WarehouseProductManagementService {
         const warehouseProductManagement = await this.findOne(id);
         await this.warehouseProductManagementRepository.delete(id);
     }
-} 
+}

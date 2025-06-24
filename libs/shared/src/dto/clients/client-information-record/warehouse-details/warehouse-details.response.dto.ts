@@ -1,0 +1,124 @@
+import { Expose, Type } from 'class-transformer';
+
+export class WarehouseDetailsResponseDto {
+    /**
+     * Unique identifier for the warehouse details
+     * @example '123e4567-e89b-12d3-a456-426614174000'
+     */
+    @Expose()
+    id: string;
+
+    /**
+     * Reference to the client information record
+     * @example '123e4567-e89b-12d3-a456-426614174001'
+     */
+    @Expose()
+    clientInformationRecordId: string;
+
+    /**
+     * Reference to the organization that owns the warehouse
+     * @example '123e4567-e89b-12d3-a456-426614174002'
+     */
+    @Expose()
+    organizationId: string;
+
+    /**
+     * Name of the warehouse facility
+     * @example 'Main Distribution Center'
+     */
+    @Expose()
+    warehouseName: string;
+
+    /**
+     * Physical address of the warehouse
+     * @example '123 Industrial Ave, Toronto, ON M1B 2C3'
+     */
+    @Expose()
+    warehouseAddress: string;
+
+    /**
+     * Website URL of the warehouse facility
+     * @example 'www.warehouse-solutions.com'
+     */
+    @Expose()
+    warehouseWebsite: string;
+
+    /**
+     * Contact person ID for the warehouse
+     * @example '123e4567-e89b-12d3-a456-426614174003'
+     */
+    @Expose()
+    warehouseContactId: string;
+
+    /**
+     * Whether the warehouse has temperature control
+     * @example true
+     */
+    @Expose()
+    temperatureControlled: boolean;
+
+    /**
+     * Temperature range maintained in the warehouse
+     * @example '15-25°C'
+     */
+    @Expose()
+    temperatureRange: string;
+
+    /**
+     * Whether the warehouse has GMP certification
+     * @example true
+     */
+    @Expose()
+    gmpCertified: boolean;
+
+    /**
+     * GMP certification number
+     * @example 'GMP-2024-001'
+     */
+    @Expose()
+    gmpCertificationNumber: string;
+
+    /**
+     * Whether the warehouse has GDP certification
+     * @example true
+     */
+    @Expose()
+    gdpCertified: boolean;
+
+    /**
+     * GDP certification number
+     * @example 'GDP-2024-001'
+     */
+    @Expose()
+    gdpCertificationNumber: string;
+
+    /**
+     * Special handling requirements for products
+     * @example 'Cold chain storage for temperature-sensitive products'
+     */
+    @Expose()
+    specialHandlingRequirements: string;
+
+    /**
+     * Additional notes about the warehouse
+     * @example 'Temperature-controlled facility with specialized cold storage area'
+     */
+    @Expose()
+    notes: string;
+
+    /**
+     * Timestamp when the record was created
+     * @example '2024-01-15T10:30:00.000Z'
+     */
+    @Expose()
+    @Type(() => Date)
+    createdAt: Date;
+
+    /**
+     * Timestamp when the record was last updated
+     * @example '2024-01-15T15:45:00.000Z'
+     */
+    @Expose()
+    @Type(() => Date)
+    updatedAt: Date;
+} 

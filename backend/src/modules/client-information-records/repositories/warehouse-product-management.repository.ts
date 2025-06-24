@@ -16,11 +16,13 @@ export class WarehouseProductManagementRepository extends BaseRepository<Warehou
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async findByClientInformationRecordId(clientInformationRecordId: string): Promise<WarehouseProductManagementEntity[]> {
+    async findByClientInformationRecordId(
+        clientInformationRecordId: string,
+    ): Promise<WarehouseProductManagementEntity[]> {
         return await this.find({
             relations: ['warehouse'],
-            where: { 
-                warehouse: { clientInformationRecordId }
+            where: {
+                warehouse: { clientInformationRecordId },
             },
             order: { createdAt: 'DESC' },
         });
@@ -33,8 +35,8 @@ export class WarehouseProductManagementRepository extends BaseRepository<Warehou
     ): Promise<{ data: WarehouseProductManagementEntity[]; total: number }> {
         const [data, total] = await this.findAndCount({
             relations: ['warehouse'],
-            where: { 
-                warehouse: { clientInformationRecordId }
+            where: {
+                warehouse: { clientInformationRecordId },
             },
             order: { createdAt: 'DESC' },
             skip: (page - 1) * limit,
@@ -43,4 +45,4 @@ export class WarehouseProductManagementRepository extends BaseRepository<Warehou
 
         return { data, total };
     }
-} 
+}

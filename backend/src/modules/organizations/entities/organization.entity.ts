@@ -1,12 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-    Column,
-    CreateDateColumn,
-    Entity,
-    PrimaryGeneratedColumn,
-    UpdateDateColumn,
-    DeleteDateColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
 import { OrganizationType } from '@qc/shared/enums';
 
 @Entity('organizations')
@@ -51,10 +44,6 @@ export class OrganizationEntity {
     @Column({ type: 'text', nullable: true })
     notes: string;
 
-    @ApiProperty({ description: 'Links organization to specific client information record' })
-    @Column({ type: 'uuid' })
-    clientInformationRecordId: string;
-
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp' })
     createdAt: Date;
@@ -66,4 +55,4 @@ export class OrganizationEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
-} 
+}

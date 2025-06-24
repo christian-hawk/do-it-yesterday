@@ -11,4 +11,4 @@ import { OrganizationsController } from './controllers';
     providers: [OrganizationService, OrganizationRepository],
     exports: [OrganizationService],
 })
-export class OrganizationsModule {} 
+export class OrganizationsModule {}

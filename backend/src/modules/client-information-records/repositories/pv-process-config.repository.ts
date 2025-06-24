@@ -37,4 +37,4 @@ export class PvProcessConfigRepository extends BaseRepository<PvProcessConfigEnt
 
         return { data, total };
     }
-} 
+}

@@ -4,7 +4,7 @@ import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '../guards';
 import { ApiPaginatedResponse, PaginatedResult } from '@qc/modules/common';
 import { DeviceService } from '../services/device.service';
-import { DeviceResponseDto } from '@qc/shared/dto';
+import { DeviceResponseDto } from '@qc/shared/dto/backend';
 import { CheckAbilities } from '@qc/modules/casl/decorators';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { DeviceSubjects } from '../enums';

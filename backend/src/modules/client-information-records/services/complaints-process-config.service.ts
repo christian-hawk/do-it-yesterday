@@ -95,4 +95,4 @@ export class ComplaintsProcessConfigService {
         const complaintsConfig = await this.findOne(id);
         await this.complaintsProcessConfigRepository.remove(complaintsConfig);
     }
-} 
+}

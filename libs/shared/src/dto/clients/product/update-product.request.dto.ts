@@ -1,0 +1,8 @@
+import { PartialType } from '@nestjs/swagger';
+import { CreateProductRequestDto } from './create-product.request.dto';
+
+/**
+ * DTO for updating product fields
+ * All fields are optional for partial updates
+ */
+export class UpdateProductRequestDto extends PartialType(CreateProductRequestDto) {} 

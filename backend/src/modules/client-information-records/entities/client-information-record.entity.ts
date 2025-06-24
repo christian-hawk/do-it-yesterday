@@ -1,5 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
+import {
+    Column,
+    CreateDateColumn,
+    Entity,
+    OneToMany,
+    ManyToMany,
+    JoinTable,
+    PrimaryGeneratedColumn,
+    UpdateDateColumn,
+    DeleteDateColumn,
+} from 'typeorm';
 import { ClientInformationRecordLicensableActivityEntity } from './client-information-record-licensable-activity.entity';
 import { ClientInformationRecordDocumentApprovalEntity } from './client-information-record-document-approval.entity';
 import { HcLotReleaseConfigEntity } from './hc-lot-release-config.entity';
@@ -15,6 +25,8 @@ import { MedicalDeviceReleaseConfigEntity } from './medical-device-release-confi
 import { MandatoryProblemReportingConfigEntity } from './mandatory-problem-reporting-config.entity';
 import { AnnualActivitiesConfigEntity } from './annual-activities-config.entity';
 import { ShippingProcessConfigEntity } from './shipping-process-config.entity';
+import { ProductEntity } from '@qc/modules/products/entities';
+import { OrganizationEntity } from '@qc/modules/organizations/entities';
 
 @Entity('client_information_records')
 export class ClientInformationRecordEntity {
@@ -81,11 +93,21 @@ export class ClientInformationRecordEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     trainingArrangedBy: string;
 
-    @OneToMany('ProductEntity', 'clientInformationRecordId')
-    products: any[];
+    @ManyToMany(() => ProductEntity)
+    @JoinTable({
+        name: 'client_information_record_products',
+        joinColumn: { name: 'client_information_record_id', referencedColumnName: 'id' },
+        inverseJoinColumn: { name: 'product_id', referencedColumnName: 'id' },
+    })
+    products: ProductEntity[];
 
-    @OneToMany('OrganizationEntity', 'clientInformationRecordId')
-    organizations: any[];
+    @ManyToMany(() => OrganizationEntity)
+    @JoinTable({
+        name: 'client_information_record_organizations',
+        joinColumn: { name: 'client_information_record_id', referencedColumnName: 'id' },
+        inverseJoinColumn: { name: 'organization_id', referencedColumnName: 'id' },
+    })
+    organizations: OrganizationEntity[];
 
     @OneToMany(() => ClientInformationRecordLicensableActivityEntity, (activity) => activity.clientInformationRecord)
     licensableActivities: ClientInformationRecordLicensableActivityEntity[];
@@ -143,4 +165,4 @@ export class ClientInformationRecordEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
-} 
+}

@@ -12,4 +12,4 @@ export * from './hc-lot-release-config.repository';
 export * from './medical-device-release-config.repository';
 export * from './mandatory-problem-reporting-config.repository';
 export * from './annual-activities-config.repository';
-export * from './warehouse-product-management.repository'; 
+export * from './warehouse-product-management.repository';

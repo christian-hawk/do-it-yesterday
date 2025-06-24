@@ -88,4 +88,4 @@ export class RecallProcessConfigService {
         const recallConfig = await this.findOne(id);
         await this.recallProcessConfigRepository.delete(id);
     }
-} 
+}

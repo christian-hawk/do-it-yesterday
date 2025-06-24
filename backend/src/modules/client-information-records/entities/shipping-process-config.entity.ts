@@ -41,7 +41,10 @@ export class ShippingProcessConfigEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     shipmentNotificationEmail: string;
 
-    @ApiProperty({ example: 'Standard advance notification required', description: 'Advance notification requirements' })
+    @ApiProperty({
+        example: 'Standard advance notification required',
+        description: 'Advance notification requirements',
+    })
     @Column({ type: 'varchar', length: 255, nullable: true })
     advanceNotificationReq: string;
 
@@ -49,7 +52,10 @@ export class ShippingProcessConfigEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     deliveryScheduleRestrictions: string;
 
-    @ApiProperty({ example: 'Follow cold chain requirements for temperature-sensitive products', description: 'Special handling instructions' })
+    @ApiProperty({
+        example: 'Follow cold chain requirements for temperature-sensitive products',
+        description: 'Special handling instructions',
+    })
     @Column({ type: 'text', nullable: true })
     specialHandlingInstructions: string;
 

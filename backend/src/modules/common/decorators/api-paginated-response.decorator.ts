@@ -1,6 +1,6 @@
 import { applyDecorators, HttpStatus, Type } from '@nestjs/common';
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
-import { ResponsePaginatedDto, ResponsePaginatedMetaDto } from '@qc/shared/dto';
+import { ResponsePaginatedDto, ResponsePaginatedMetaDto } from '@qc/shared/dto/backend';
 
 export interface ApiPaginatedResponseOptions {
     status?: number;
@@ -14,7 +14,7 @@ export const ApiPaginatedResponse = <TModel extends Type<any>>(
     const { status = HttpStatus.OK, description = 'Successful operation' } = options;
 
     return applyDecorators(
-        ApiExtraModels(ResponsePaginatedDto, ResponsePaginatedMetaDto, model),
+        ApiExtraModels(ResponsePaginatedMetaDto, model),
         ApiResponse({
             status,
             description,

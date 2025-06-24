@@ -9,9 +9,7 @@ export class ShippingProcessConfigRepository extends BaseRepository<ShippingProc
     protected entityAlias = 'shippingProcessConfig';
     protected allowedIncludeKeys: ReadonlyArray<keyof ShippingProcessConfigEntity> = [];
 
-    constructor(
-        @InjectRepository(ShippingProcessConfigEntity) repository: Repository<ShippingProcessConfigEntity>,
-    ) {
+    constructor(@InjectRepository(ShippingProcessConfigEntity) repository: Repository<ShippingProcessConfigEntity>) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
@@ -36,4 +34,4 @@ export class ShippingProcessConfigRepository extends BaseRepository<ShippingProc
 
         return { data, total };
     }
-} 
+}

@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } f
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { ApiResourceResponse } from '@qc/modules/common';
-import { RegisterRequestDto, ResendVerificationRequestDto, UserResponseDto } from '@qc/shared/dto';
+import { RegisterRequestDto, ResendVerificationRequestDto, UserResponseDto } from '@qc/shared/dto/backend';
 import { plainToInstance } from 'class-transformer';
 import { UserBasicInfo } from '../interfaces';
 import { UserService } from '../services';

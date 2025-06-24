@@ -11,7 +11,7 @@ import {
     PasswordResetRequestDto,
     RefreshTokenRequestDto,
     RefreshTokenResponseDto,
-} from '@qc/shared/dto';
+} from '@qc/shared/dto/backend';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';
 import { AcceptsAuthChallengeToken, AuthInfo, Public } from '../decorators';

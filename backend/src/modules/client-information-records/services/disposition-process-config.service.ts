@@ -30,11 +30,12 @@ export class DispositionProcessConfigService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<DispositionProcessConfigEntity>> {
-        const { data, total } = await this.dispositionProcessConfigRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.dispositionProcessConfigRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -72,7 +73,10 @@ export class DispositionProcessConfigService {
      * @returns Promise<DispositionProcessConfigEntity> - The updated disposition process configuration
      * @throws NotFoundException - When disposition process configuration is not found
      */
-    async update(id: string, updateData: Partial<DispositionProcessConfigEntity>): Promise<DispositionProcessConfigEntity> {
+    async update(
+        id: string,
+        updateData: Partial<DispositionProcessConfigEntity>,
+    ): Promise<DispositionProcessConfigEntity> {
         const dispositionConfig = await this.findOne(id);
         Object.assign(dispositionConfig, updateData);
         return await this.dispositionProcessConfigRepository.save(dispositionConfig);
@@ -88,4 +92,4 @@ export class DispositionProcessConfigService {
         const dispositionConfig = await this.findOne(id);
         await this.dispositionProcessConfigRepository.delete(id);
     }
-} 
+}

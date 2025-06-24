@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { RecallProcessConfigService } from '../services/recall-process-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateRecallProcessConfigRequestDto,
+    UpdateRecallProcessConfigRequestDto,
+    RecallProcessConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Recall Process Config')
 @Controller('client-information-records/:clientRecordId/recall-process-config')
@@ -34,7 +40,10 @@ export class RecallProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Recall process configuration created successfully.' })
+    @ApiBody({ type: CreateRecallProcessConfigRequestDto })
+    @ApiResourceResponse(RecallProcessConfigResponseDto, {
+        description: 'Recall process configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class RecallProcessConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateRecallProcessConfigRequestDto,
+    ): Promise<RecallProcessConfigResponseDto> {
         const recallConfig = await this.recallProcessConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return recallConfig;
+        return plainToInstance(RecallProcessConfigResponseDto, recallConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class RecallProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of recall process configurations with pagination' })
+    @ApiPaginatedResponse(RecallProcessConfigResponseDto, {
+        description: 'List of recall process configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class RecallProcessConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.recallProcessConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<RecallProcessConfigResponseDto>> {
+        const result = await this.recallProcessConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(RecallProcessConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class RecallProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Recall process configuration details.' })
+    @ApiResourceResponse(RecallProcessConfigResponseDto, {
+        description: 'Recall process configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Recall process configuration not found.' })
@@ -114,11 +137,14 @@ export class RecallProcessConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.recallProcessConfigService.findOne(id);
+    ): Promise<RecallProcessConfigResponseDto> {
+        const config = await this.recallProcessConfigService.findOne(id);
+        return plainToInstance(RecallProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a recall process configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class RecallProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Recall process configuration updated successfully.' })
+    @ApiBody({ type: UpdateRecallProcessConfigRequestDto })
+    @ApiResourceResponse(RecallProcessConfigResponseDto, {
+        description: 'Recall process configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Recall process configuration not found.' })
@@ -146,9 +175,12 @@ export class RecallProcessConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.recallProcessConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateRecallProcessConfigRequestDto,
+    ): Promise<RecallProcessConfigResponseDto> {
+        const config = await this.recallProcessConfigService.update(id, updateDto);
+        return plainToInstance(RecallProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class RecallProcessConfigController {
     ): Promise<void> {
         await this.recallProcessConfigService.remove(id);
     }
-} 
+}

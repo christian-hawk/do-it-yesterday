@@ -37,7 +37,10 @@ export class MedicalDeviceReleaseConfigEntity {
     @Column({ type: 'boolean', default: false })
     destructionApprovedByQc: boolean;
 
-    @ApiProperty({ example: 'N/A - Not applicable for Jazz products', description: 'Comments on medical device release process' })
+    @ApiProperty({
+        example: 'N/A - Not applicable for Jazz products',
+        description: 'Comments on medical device release process',
+    })
     @Column({ type: 'text', nullable: true })
     comments: string;
 
@@ -52,4 +55,4 @@ export class MedicalDeviceReleaseConfigEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
-} 
+}

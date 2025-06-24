@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsModule } from '@qc/modules/products';
 import { OrganizationsModule } from '@qc/modules/organizations';
-import { 
-    ClientInformationRecordEntity, 
-    ClientInformationRecordLicensableActivityEntity, 
+import {
+    ClientInformationRecordEntity,
+    ClientInformationRecordLicensableActivityEntity,
     ClientInformationRecordDocumentApprovalEntity,
     EntityContactEntity,
     HcLotReleaseConfigEntity,
@@ -20,9 +20,9 @@ import {
     DestructionProcessConfigEntity,
     MedicalDeviceReleaseConfigEntity,
     MandatoryProblemReportingConfigEntity,
-    AnnualActivitiesConfigEntity
+    AnnualActivitiesConfigEntity,
 } from './entities';
-import { 
+import {
     ClientInformationRecordRepository,
     WarehouseDetailsRepository,
     ComplaintsProcessConfigRepository,
@@ -37,9 +37,9 @@ import {
     MedicalDeviceReleaseConfigRepository,
     MandatoryProblemReportingConfigRepository,
     AnnualActivitiesConfigRepository,
-    WarehouseProductManagementRepository
+    WarehouseProductManagementRepository,
 } from './repositories';
-import { 
+import {
     ClientInformationRecordService,
     WarehouseDetailsService,
     ComplaintsProcessConfigService,
@@ -54,9 +54,9 @@ import {
     MedicalDeviceReleaseConfigService,
     MandatoryProblemReportingConfigService,
     AnnualActivitiesConfigService,
-    WarehouseProductManagementService
+    WarehouseProductManagementService,
 } from './services';
-import { 
+import {
     ClientInformationRecordsController,
     WarehouseDetailsController,
     ComplaintsProcessConfigController,
@@ -71,7 +71,7 @@ import {
     MedicalDeviceReleaseConfigController,
     MandatoryProblemReportingConfigController,
     AnnualActivitiesConfigController,
-    WarehouseProductManagementController
+    WarehouseProductManagementController,
 } from './controllers';
 
 @Module({
@@ -94,7 +94,7 @@ import {
             DestructionProcessConfigEntity,
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
-            AnnualActivitiesConfigEntity
+            AnnualActivitiesConfigEntity,
         ]),
         ProductsModule,
         OrganizationsModule,
@@ -114,7 +114,7 @@ import {
         MedicalDeviceReleaseConfigController,
         MandatoryProblemReportingConfigController,
         AnnualActivitiesConfigController,
-        WarehouseProductManagementController
+        WarehouseProductManagementController,
     ],
     providers: [
         ClientInformationRecordRepository,
@@ -146,8 +146,8 @@ import {
         AnnualActivitiesConfigRepository,
         AnnualActivitiesConfigService,
         WarehouseProductManagementRepository,
-        WarehouseProductManagementService
+        WarehouseProductManagementService,
     ],
     exports: [ClientInformationRecordService],
 })
-export class ClientInformationRecordsModule {} 
+export class ClientInformationRecordsModule {}

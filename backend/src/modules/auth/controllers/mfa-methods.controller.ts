@@ -12,7 +12,7 @@ import {
     MfaVerifyRequestDto,
     MfaMethodResponseDto,
     MfaDeleteRequestDto,
-} from '@qc/shared/dto';
+} from '@qc/shared/dto/backend';
 import { MfaService } from '../services';
 
 @ApiTags('MFA Methods')

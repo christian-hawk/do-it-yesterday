@@ -47,4 +47,4 @@ export class EntityContactEntity {
     @ApiProperty({ description: 'Timestamp when the record was last updated' })
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
-} 
+}

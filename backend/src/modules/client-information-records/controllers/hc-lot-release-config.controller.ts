@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { HcLotReleaseConfigService } from '../services/hc-lot-release-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateHcLotReleaseConfigRequestDto,
+    UpdateHcLotReleaseConfigRequestDto,
+    HcLotReleaseConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - HC Lot Release Config')
 @Controller('client-information-records/:clientRecordId/hc-lot-release-config')
@@ -34,7 +40,10 @@ export class HcLotReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'HC lot release configuration created successfully.' })
+    @ApiBody({ type: CreateHcLotReleaseConfigRequestDto })
+    @ApiResourceResponse(HcLotReleaseConfigResponseDto, {
+        description: 'HC lot release configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class HcLotReleaseConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateHcLotReleaseConfigRequestDto,
+    ): Promise<HcLotReleaseConfigResponseDto> {
         const hcLotReleaseConfig = await this.hcLotReleaseConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return hcLotReleaseConfig;
+        return plainToInstance(HcLotReleaseConfigResponseDto, hcLotReleaseConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class HcLotReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of HC lot release configurations with pagination' })
+    @ApiPaginatedResponse(HcLotReleaseConfigResponseDto, {
+        description: 'List of HC lot release configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class HcLotReleaseConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.hcLotReleaseConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<HcLotReleaseConfigResponseDto>> {
+        const result = await this.hcLotReleaseConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(HcLotReleaseConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class HcLotReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'HC lot release configuration details.' })
+    @ApiResourceResponse(HcLotReleaseConfigResponseDto, {
+        description: 'HC lot release configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'HC lot release configuration not found.' })
@@ -114,11 +137,14 @@ export class HcLotReleaseConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.hcLotReleaseConfigService.findOne(id);
+    ): Promise<HcLotReleaseConfigResponseDto> {
+        const config = await this.hcLotReleaseConfigService.findOne(id);
+        return plainToInstance(HcLotReleaseConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a HC lot release configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class HcLotReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'HC lot release configuration updated successfully.' })
+    @ApiBody({ type: UpdateHcLotReleaseConfigRequestDto })
+    @ApiResourceResponse(HcLotReleaseConfigResponseDto, {
+        description: 'HC lot release configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'HC lot release configuration not found.' })
@@ -146,9 +175,12 @@ export class HcLotReleaseConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.hcLotReleaseConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateHcLotReleaseConfigRequestDto,
+    ): Promise<HcLotReleaseConfigResponseDto> {
+        const config = await this.hcLotReleaseConfigService.update(id, updateDto);
+        return plainToInstance(HcLotReleaseConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class HcLotReleaseConfigController {
     ): Promise<void> {
         await this.hcLotReleaseConfigService.remove(id);
     }
-} 
+}

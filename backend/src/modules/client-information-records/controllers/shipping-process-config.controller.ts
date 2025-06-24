@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { ShippingProcessConfigService } from '../services/shipping-process-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateShippingProcessConfigRequestDto,
+    UpdateShippingProcessConfigRequestDto,
+    ShippingProcessConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Shipping Process Config')
 @Controller('client-information-records/:clientRecordId/shipping-process-config')
@@ -34,7 +40,10 @@ export class ShippingProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Shipping process configuration created successfully.' })
+    @ApiBody({ type: CreateShippingProcessConfigRequestDto })
+    @ApiResourceResponse(ShippingProcessConfigResponseDto, {
+        description: 'Shipping process configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class ShippingProcessConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateShippingProcessConfigRequestDto,
+    ): Promise<ShippingProcessConfigResponseDto> {
         const shippingConfig = await this.shippingProcessConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return shippingConfig;
+        return plainToInstance(ShippingProcessConfigResponseDto, shippingConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class ShippingProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of shipping process configurations with pagination' })
+    @ApiPaginatedResponse(ShippingProcessConfigResponseDto, {
+        description: 'List of shipping process configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class ShippingProcessConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.shippingProcessConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<ShippingProcessConfigResponseDto>> {
+        const result = await this.shippingProcessConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(ShippingProcessConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class ShippingProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Shipping process configuration details.' })
+    @ApiResourceResponse(ShippingProcessConfigResponseDto, {
+        description: 'Shipping process configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Shipping process configuration not found.' })
@@ -114,11 +137,14 @@ export class ShippingProcessConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.shippingProcessConfigService.findOne(id);
+    ): Promise<ShippingProcessConfigResponseDto> {
+        const config = await this.shippingProcessConfigService.findOne(id);
+        return plainToInstance(ShippingProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a shipping process configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class ShippingProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Shipping process configuration updated successfully.' })
+    @ApiBody({ type: UpdateShippingProcessConfigRequestDto })
+    @ApiResourceResponse(ShippingProcessConfigResponseDto, {
+        description: 'Shipping process configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Shipping process configuration not found.' })
@@ -146,9 +175,12 @@ export class ShippingProcessConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.shippingProcessConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateShippingProcessConfigRequestDto,
+    ): Promise<ShippingProcessConfigResponseDto> {
+        const config = await this.shippingProcessConfigService.update(id, updateDto);
+        return plainToInstance(ShippingProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class ShippingProcessConfigController {
     ): Promise<void> {
         await this.shippingProcessConfigService.remove(id);
     }
-} 
+}

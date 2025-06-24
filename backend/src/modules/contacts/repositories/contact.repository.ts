@@ -12,4 +12,4 @@ export class ContactRepository extends BaseRepository<ContactEntity> {
     constructor(@InjectRepository(ContactEntity) repository: Repository<ContactEntity>) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

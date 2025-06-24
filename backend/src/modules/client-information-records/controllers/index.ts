@@ -12,4 +12,4 @@ export * from './hc-lot-release-config.controller';
 export * from './medical-device-release-config.controller';
 export * from './mandatory-problem-reporting-config.controller';
 export * from './annual-activities-config.controller';
-export * from './warehouse-product-management.controller'; 
+export * from './warehouse-product-management.controller';

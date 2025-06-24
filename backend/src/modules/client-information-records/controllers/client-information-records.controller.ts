@@ -3,6 +3,7 @@ import {
     Get,
     Post,
     Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -16,11 +17,11 @@ import { JWTAuthGuard } from '@qc/modules/auth';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { ClientInformationRecordService } from '../services';
 import {
-    CreateClientInformationRecordDto,
-    UpdateClientInformationRecordDto,
+    CreateClientInformationRecordRequestDto,
+    UpdateClientInformationRecordRequestDto,
     ClientInformationRecordResponseDto,
     PaginationQueryDto,
-} from '@qc/shared/dto';
+} from '@qc/shared/dto/backend';
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
@@ -34,13 +35,15 @@ export class ClientInformationRecordsController {
     @Post()
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new client record' })
-    @ApiBody({ type: CreateClientInformationRecordDto })
+    @ApiBody({ type: CreateClientInformationRecordRequestDto })
     @ApiResourceResponse(ClientInformationRecordResponseDto, {
         description: 'Client record created successfully.',
     })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
-    async create(@Body() createDto: CreateClientInformationRecordDto): Promise<ClientInformationRecordResponseDto> {
+    async create(
+        @Body() createDto: CreateClientInformationRecordRequestDto,
+    ): Promise<ClientInformationRecordResponseDto> {
         const clientRecord = await this.clientInformationRecordService.create({
             ...createDto,
             asOfDate: new Date(createDto.asOfDate),
@@ -63,8 +66,8 @@ export class ClientInformationRecordsController {
         const result = await this.clientInformationRecordService.findAll(paginationQuery.page, paginationQuery.limit);
         return {
             ...result,
-            items: result.items.map((record) =>
-                plainToInstance(ClientInformationRecordResponseDto, record, {
+            items: result.items.map((clientRecord) =>
+                plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
                     excludeExtraneousValues: true,
                 }),
             ),
@@ -99,20 +102,14 @@ export class ClientInformationRecordsController {
             }),
         )
         id: string,
-        @Query('include') include?: string,
     ): Promise<any> {
-        const clientRecord = await this.clientInformationRecordService.findOne(id, include);
-
-        if (!include) {
-            return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
-                excludeExtraneousValues: true,
-            });
-        }
-
-        return clientRecord;
+        const clientRecord = await this.clientInformationRecordService.findOne(id);
+        return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a client record' })
     @ApiParam({
@@ -121,7 +118,7 @@ export class ClientInformationRecordsController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiBody({ type: UpdateClientInformationRecordDto })
+    @ApiBody({ type: UpdateClientInformationRecordRequestDto })
     @ApiResourceResponse(ClientInformationRecordResponseDto, {
         description: 'Client record updated successfully.',
     })
@@ -137,7 +134,7 @@ export class ClientInformationRecordsController {
             }),
         )
         id: string,
-        @Body() updateDto: UpdateClientInformationRecordDto,
+        @Body() updateDto: UpdateClientInformationRecordRequestDto,
     ): Promise<ClientInformationRecordResponseDto> {
         const updateData: any = { ...updateDto };
         if (updateDto.asOfDate) {
@@ -173,5 +170,101 @@ export class ClientInformationRecordsController {
         id: string,
     ): Promise<void> {
         await this.clientInformationRecordService.remove(id);
+    }
+
+    @Get(':id/products')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all products associated with a client record' })
+    @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'List of associated products.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record not found.' })
+    async getProducts(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+    ): Promise<any[]> {
+        return await this.clientInformationRecordService.getProducts(id);
+    }
+
+    @Put(':id/products/:productId')
+    @HttpCode(HttpStatus.CREATED)
+    @ApiOperation({ summary: 'Associate a product with a client record' })
+    @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'productId', description: 'Product ID to associate', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 201, description: 'Product associated successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record or product not found.' })
+    async addProduct(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('productId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        productId: string,
+    ): Promise<void> {
+        await this.clientInformationRecordService.addProduct(id, productId);
+    }
+
+    @Delete(':id/products/:productId')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Remove a product association from a client record' })
+    @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'productId', description: 'Product ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 204, description: 'Product association removed successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record or product not found.' })
+    async removeProduct(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('productId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        productId: string,
+    ): Promise<void> {
+        await this.clientInformationRecordService.removeProduct(id, productId);
+    }
+
+    @Get(':id/organizations')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all organizations associated with a client record' })
+    @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'List of associated organizations.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record not found.' })
+    async getOrganizations(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+    ): Promise<any[]> {
+        return await this.clientInformationRecordService.getOrganizations(id);
+    }
+
+    @Put(':id/organizations/:organizationId')
+    @HttpCode(HttpStatus.CREATED)
+    @ApiOperation({ summary: 'Associate an organization with a client record' })
+    @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'organizationId', description: 'Organization ID to associate', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 201, description: 'Organization associated successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record or organization not found.' })
+    async addOrganization(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('organizationId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        organizationId: string,
+    ): Promise<void> {
+        await this.clientInformationRecordService.addOrganization(id, organizationId);
+    }
+
+    @Delete(':id/organizations/:organizationId')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Remove an organization association from a client record' })
+    @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'organizationId', description: 'Organization ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 204, description: 'Organization association removed successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record or organization not found.' })
+    async removeOrganization(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('organizationId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        organizationId: string,
+    ): Promise<void> {
+        await this.clientInformationRecordService.removeOrganization(id, organizationId);
     }
 }

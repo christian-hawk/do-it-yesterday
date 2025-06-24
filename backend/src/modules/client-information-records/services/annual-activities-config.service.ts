@@ -30,11 +30,12 @@ export class AnnualActivitiesConfigService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<AnnualActivitiesConfigEntity>> {
-        const { data, total } = await this.annualActivitiesConfigRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.annualActivitiesConfigRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -88,4 +89,4 @@ export class AnnualActivitiesConfigService {
         const annualActivitiesConfig = await this.findOne(id);
         await this.annualActivitiesConfigRepository.delete(id);
     }
-} 
+}

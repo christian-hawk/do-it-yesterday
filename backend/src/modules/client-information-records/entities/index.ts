@@ -15,4 +15,4 @@ export * from './returns-process-config.entity';
 export * from './destruction-process-config.entity';
 export * from './mandatory-problem-reporting-config.entity';
 export * from './medical-device-release-config.entity';
-export * from './annual-activities-config.entity'; 
+export * from './annual-activities-config.entity';

@@ -37,4 +37,4 @@ export class ReturnsProcessConfigRepository extends BaseRepository<ReturnsProces
 
         return { data, total };
     }
-} 
+}

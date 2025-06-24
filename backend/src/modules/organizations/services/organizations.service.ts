@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PaginationQueryDto } from '@qc/shared/dto';
+import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { OrganizationRepository } from '../repositories';
 import { OrganizationEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
@@ -91,4 +91,4 @@ export class OrganizationService {
         const organization = await this.findOne(id);
         await this.organizationRepository.remove(organization);
     }
-} 
+}

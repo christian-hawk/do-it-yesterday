@@ -88,4 +88,4 @@ export class HcLotReleaseConfigService {
         const hcLotReleaseConfig = await this.findOne(id);
         await this.hcLotReleaseConfigRepository.delete(id);
     }
-} 
+}

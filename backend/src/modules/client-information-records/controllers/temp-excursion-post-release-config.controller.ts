@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { TempExcursionPostReleaseConfigService } from '../services/temp-excursion-post-release-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateTempExcursionPostReleaseConfigRequestDto,
+    UpdateTempExcursionPostReleaseConfigRequestDto,
+    TempExcursionPostReleaseConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Temp Excursion Post Release Config')
 @Controller('client-information-records/:clientRecordId/temp-excursion-post-release-config')
@@ -34,7 +40,10 @@ export class TempExcursionPostReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Temp excursion post release configuration created successfully.' })
+    @ApiBody({ type: CreateTempExcursionPostReleaseConfigRequestDto })
+    @ApiResourceResponse(TempExcursionPostReleaseConfigResponseDto, {
+        description: 'Temp excursion post release configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class TempExcursionPostReleaseConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateTempExcursionPostReleaseConfigRequestDto,
+    ): Promise<TempExcursionPostReleaseConfigResponseDto> {
         const tempExcursionConfig = await this.tempExcursionPostReleaseConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return tempExcursionConfig;
+        return plainToInstance(TempExcursionPostReleaseConfigResponseDto, tempExcursionConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class TempExcursionPostReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of temp excursion post release configurations with pagination' })
+    @ApiPaginatedResponse(TempExcursionPostReleaseConfigResponseDto, {
+        description: 'List of temp excursion post release configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class TempExcursionPostReleaseConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.tempExcursionPostReleaseConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<TempExcursionPostReleaseConfigResponseDto>> {
+        const result = await this.tempExcursionPostReleaseConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(TempExcursionPostReleaseConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class TempExcursionPostReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Temp excursion post release configuration details.' })
+    @ApiResourceResponse(TempExcursionPostReleaseConfigResponseDto, {
+        description: 'Temp excursion post release configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Temp excursion post release configuration not found.' })
@@ -114,11 +137,14 @@ export class TempExcursionPostReleaseConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.tempExcursionPostReleaseConfigService.findOne(id);
+    ): Promise<TempExcursionPostReleaseConfigResponseDto> {
+        const config = await this.tempExcursionPostReleaseConfigService.findOne(id);
+        return plainToInstance(TempExcursionPostReleaseConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a temp excursion post release configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class TempExcursionPostReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Temp excursion post release configuration updated successfully.' })
+    @ApiBody({ type: UpdateTempExcursionPostReleaseConfigRequestDto })
+    @ApiResourceResponse(TempExcursionPostReleaseConfigResponseDto, {
+        description: 'Temp excursion post release configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Temp excursion post release configuration not found.' })
@@ -146,9 +175,12 @@ export class TempExcursionPostReleaseConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.tempExcursionPostReleaseConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateTempExcursionPostReleaseConfigRequestDto,
+    ): Promise<TempExcursionPostReleaseConfigResponseDto> {
+        const config = await this.tempExcursionPostReleaseConfigService.update(id, updateDto);
+        return plainToInstance(TempExcursionPostReleaseConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class TempExcursionPostReleaseConfigController {
     ): Promise<void> {
         await this.tempExcursionPostReleaseConfigService.remove(id);
     }
-} 
+}

@@ -30,11 +30,12 @@ export class MedicalDeviceReleaseConfigService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<MedicalDeviceReleaseConfigEntity>> {
-        const { data, total } = await this.medicalDeviceReleaseConfigRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.medicalDeviceReleaseConfigRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -72,7 +73,10 @@ export class MedicalDeviceReleaseConfigService {
      * @returns Promise<MedicalDeviceReleaseConfigEntity> - The updated medical device release configuration
      * @throws NotFoundException - When medical device release configuration is not found
      */
-    async update(id: string, updateData: Partial<MedicalDeviceReleaseConfigEntity>): Promise<MedicalDeviceReleaseConfigEntity> {
+    async update(
+        id: string,
+        updateData: Partial<MedicalDeviceReleaseConfigEntity>,
+    ): Promise<MedicalDeviceReleaseConfigEntity> {
         const medicalDeviceConfig = await this.findOne(id);
         Object.assign(medicalDeviceConfig, updateData);
         return await this.medicalDeviceReleaseConfigRepository.save(medicalDeviceConfig);
@@ -88,4 +92,4 @@ export class MedicalDeviceReleaseConfigService {
         const medicalDeviceConfig = await this.findOne(id);
         await this.medicalDeviceReleaseConfigRepository.delete(id);
     }
-} 
+}

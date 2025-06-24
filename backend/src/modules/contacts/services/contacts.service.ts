@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PaginationQueryDto } from '@qc/shared/dto';
+import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { ContactRepository } from '../repositories';
 import { ContactEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
@@ -91,4 +91,4 @@ export class ContactService {
         const contact = await this.findOne(id);
         await this.contactRepository.remove(contact);
     }
-} 
+}

@@ -69,7 +69,10 @@ export class AnnualActivitiesConfigEntity {
     @Column({ type: 'uuid', nullable: true })
     hcAnnualReportContactId: string;
 
-    @ApiProperty({ example: 'Annual submission to Health Canada as per regulatory requirements', description: 'HC annual report requirements' })
+    @ApiProperty({
+        example: 'Annual submission to Health Canada as per regulatory requirements',
+        description: 'HC annual report requirements',
+    })
     @Column({ type: 'text', nullable: true })
     hcAnnualReportRequirements: string;
 
@@ -88,4 +91,4 @@ export class AnnualActivitiesConfigEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
-} 
+}

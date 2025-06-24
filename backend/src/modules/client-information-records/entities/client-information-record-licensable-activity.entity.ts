@@ -48,4 +48,4 @@ export class ClientInformationRecordLicensableActivityEntity {
     @ApiProperty({ description: 'Timestamp when the record was last updated' })
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
-} 
+}

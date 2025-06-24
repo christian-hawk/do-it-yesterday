@@ -3,6 +3,20 @@
     "collection": "@nestjs/schematics",
     "sourceRoot": "src",
     "compilerOptions": {
-        "deleteOutDir": true
+        "deleteOutDir": true,
+        "plugins": [
+            {
+                "name": "@nestjs/swagger",
+                "options": {
+                    "classValidatorShim": true,
+                    "introspectComments": true,
+                    "controllerFilenameSuffix": ".controller.ts",
+                    "dtoFilenameSuffix": [".dto.ts", ".request.dto.ts", ".response.dto.ts"],
+                    "dtoKeyOfComment": "description",
+                    "controllerKeyOfComment": "description",
+                    "include": ["../libs/shared/src/**/*.dto.ts"]
+                }
+            }
+        ]
     }
 }

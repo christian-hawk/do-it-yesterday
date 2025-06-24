@@ -16,7 +16,9 @@ export class MedicalDeviceReleaseConfigRepository extends BaseRepository<Medical
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async findByClientInformationRecordId(clientInformationRecordId: string): Promise<MedicalDeviceReleaseConfigEntity[]> {
+    async findByClientInformationRecordId(
+        clientInformationRecordId: string,
+    ): Promise<MedicalDeviceReleaseConfigEntity[]> {
         return await this.find({
             where: { clientInformationRecordId },
             order: { createdAt: 'DESC' },
@@ -37,4 +39,4 @@ export class MedicalDeviceReleaseConfigRepository extends BaseRepository<Medical
 
         return { data, total };
     }
-} 
+}

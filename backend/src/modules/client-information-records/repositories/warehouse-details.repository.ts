@@ -9,9 +9,7 @@ export class WarehouseDetailsRepository extends BaseRepository<WarehouseDetailsE
     protected entityAlias = 'warehouseDetails';
     protected allowedIncludeKeys: ReadonlyArray<keyof WarehouseDetailsEntity> = [];
 
-    constructor(
-        @InjectRepository(WarehouseDetailsEntity) repository: Repository<WarehouseDetailsEntity>,
-    ) {
+    constructor(@InjectRepository(WarehouseDetailsEntity) repository: Repository<WarehouseDetailsEntity>) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

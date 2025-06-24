@@ -5,7 +5,9 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class MandatoryProblemReportingConfigService {
-    constructor(private readonly mandatoryProblemReportingConfigRepository: MandatoryProblemReportingConfigRepository) {}
+    constructor(
+        private readonly mandatoryProblemReportingConfigRepository: MandatoryProblemReportingConfigRepository,
+    ) {}
 
     /**
      * Creates a new mandatory problem reporting configuration
@@ -13,7 +15,9 @@ export class MandatoryProblemReportingConfigService {
      * @returns Promise<MandatoryProblemReportingConfigEntity> - The created mandatory problem reporting configuration
      * @throws BadRequestException - When validation fails
      */
-    async create(createData: Partial<MandatoryProblemReportingConfigEntity>): Promise<MandatoryProblemReportingConfigEntity> {
+    async create(
+        createData: Partial<MandatoryProblemReportingConfigEntity>,
+    ): Promise<MandatoryProblemReportingConfigEntity> {
         const mandatoryReportingConfig = this.mandatoryProblemReportingConfigRepository.create(createData);
         return await this.mandatoryProblemReportingConfigRepository.save(mandatoryReportingConfig);
     }
@@ -30,11 +34,12 @@ export class MandatoryProblemReportingConfigService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<MandatoryProblemReportingConfigEntity>> {
-        const { data, total } = await this.mandatoryProblemReportingConfigRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.mandatoryProblemReportingConfigRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -72,7 +77,10 @@ export class MandatoryProblemReportingConfigService {
      * @returns Promise<MandatoryProblemReportingConfigEntity> - The updated mandatory problem reporting configuration
      * @throws NotFoundException - When mandatory problem reporting configuration is not found
      */
-    async update(id: string, updateData: Partial<MandatoryProblemReportingConfigEntity>): Promise<MandatoryProblemReportingConfigEntity> {
+    async update(
+        id: string,
+        updateData: Partial<MandatoryProblemReportingConfigEntity>,
+    ): Promise<MandatoryProblemReportingConfigEntity> {
         const mandatoryReportingConfig = await this.findOne(id);
         Object.assign(mandatoryReportingConfig, updateData);
         return await this.mandatoryProblemReportingConfigRepository.save(mandatoryReportingConfig);
@@ -88,4 +96,4 @@ export class MandatoryProblemReportingConfigService {
         const mandatoryReportingConfig = await this.findOne(id);
         await this.mandatoryProblemReportingConfigRepository.delete(id);
     }
-} 
+}

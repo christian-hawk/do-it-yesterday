@@ -41,7 +41,10 @@ export class ComplaintsProcessConfigEntity {
     @Column({ type: 'varchar', length: 100, nullable: true })
     investigationReportFrom: string;
 
-    @ApiProperty({ example: 'Eversana reports received through iEnvision system', description: 'Notes on complaint process' })
+    @ApiProperty({
+        example: 'Eversana reports received through iEnvision system',
+        description: 'Notes on complaint process',
+    })
     @Column({ type: 'text', nullable: true })
     notes: string;
 

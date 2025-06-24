@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { DestructionProcessConfigService } from '../services/destruction-process-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateDestructionProcessConfigRequestDto,
+    UpdateDestructionProcessConfigRequestDto,
+    DestructionProcessConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Destruction Process Config')
 @Controller('client-information-records/:clientRecordId/destruction-process-config')
@@ -34,7 +40,10 @@ export class DestructionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Destruction process configuration created successfully.' })
+    @ApiBody({ type: CreateDestructionProcessConfigRequestDto })
+    @ApiResourceResponse(DestructionProcessConfigResponseDto, {
+        description: 'Destruction process configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class DestructionProcessConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateDestructionProcessConfigRequestDto,
+    ): Promise<DestructionProcessConfigResponseDto> {
         const destructionConfig = await this.destructionProcessConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return destructionConfig;
+        return plainToInstance(DestructionProcessConfigResponseDto, destructionConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class DestructionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of destruction process configurations with pagination' })
+    @ApiPaginatedResponse(DestructionProcessConfigResponseDto, {
+        description: 'List of destruction process configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class DestructionProcessConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.destructionProcessConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<DestructionProcessConfigResponseDto>> {
+        const result = await this.destructionProcessConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(DestructionProcessConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class DestructionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Destruction process configuration details.' })
+    @ApiResourceResponse(DestructionProcessConfigResponseDto, {
+        description: 'Destruction process configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Destruction process configuration not found.' })
@@ -114,11 +137,14 @@ export class DestructionProcessConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.destructionProcessConfigService.findOne(id);
+    ): Promise<DestructionProcessConfigResponseDto> {
+        const config = await this.destructionProcessConfigService.findOne(id);
+        return plainToInstance(DestructionProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a destruction process configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class DestructionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Destruction process configuration updated successfully.' })
+    @ApiBody({ type: UpdateDestructionProcessConfigRequestDto })
+    @ApiResourceResponse(DestructionProcessConfigResponseDto, {
+        description: 'Destruction process configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Destruction process configuration not found.' })
@@ -146,9 +175,12 @@ export class DestructionProcessConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.destructionProcessConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateDestructionProcessConfigRequestDto,
+    ): Promise<DestructionProcessConfigResponseDto> {
+        const config = await this.destructionProcessConfigService.update(id, updateDto);
+        return plainToInstance(DestructionProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class DestructionProcessConfigController {
     ): Promise<void> {
         await this.destructionProcessConfigService.remove(id);
     }
-} 
+}

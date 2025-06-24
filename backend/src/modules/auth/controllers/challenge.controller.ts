@@ -14,7 +14,7 @@ import {
     ChallengeInitMfaResponseDto,
     ChallengeVerifyOtpRequestDto,
     ChallengeChangePasswordRequestDto,
-} from '@qc/shared/dto';
+} from '@qc/shared/dto/backend';
 import { ChallengeReason, ChallengeType, MfaType } from '@qc/shared/enums';
 import { plainToInstance } from 'class-transformer';
 import { Request } from 'express';

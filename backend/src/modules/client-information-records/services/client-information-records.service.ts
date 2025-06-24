@@ -62,34 +62,19 @@ export class ClientInformationRecordService {
      * @returns Promise containing the client information record entity with relations
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
-    async findOne(id: string, include?: string): Promise<any> {
+    async findOne(id: string): Promise<ClientInformationRecordEntity> {
+        const relations = ['licensableActivities', 'documentApprovals'];
+
         const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
             where: { id },
-            relations: ['licensableActivities', 'documentApprovals'],
+            relations,
         });
 
         if (!clientRecord) {
             throw new NotFoundException(`Client information record with ID "${id}" not found`);
         }
 
-        if (!include) {
-            return clientRecord;
-        }
-
-        const includeFields = include.split(',').map((field) => field.trim());
-        const result: any = { ...clientRecord };
-
-        if (includeFields.includes('products')) {
-            const products = await this.productService.findAll({ page: 1, limit: 100 });
-            result.products = products.items.filter((p) => p.clientInformationRecordId === id);
-        }
-
-        if (includeFields.includes('organizations')) {
-            const organizations = await this.organizationService.findAll({ page: 1, limit: 100 });
-            result.organizations = organizations.items.filter((o) => o.clientInformationRecordId === id);
-        }
-
-        return result;
+        return clientRecord;
     }
 
     /**
@@ -101,7 +86,7 @@ export class ClientInformationRecordService {
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async update(id: string, data: Partial<ClientInformationRecordEntity>): Promise<ClientInformationRecordEntity> {
-        const clientRecord = (await this.findOne(id)) as ClientInformationRecordEntity;
+        const clientRecord = await this.findOne(id);
         Object.assign(clientRecord, data);
         return await this.clientInformationRecordRepository.save(clientRecord);
     }
@@ -114,7 +99,135 @@ export class ClientInformationRecordService {
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async remove(id: string): Promise<void> {
-        const clientRecord = (await this.findOne(id)) as ClientInformationRecordEntity;
+        const clientRecord = await this.findOne(id);
         await this.clientInformationRecordRepository.remove(clientRecord);
+    }
+
+    /**
+     * Associates a product with a client information record.
+     *
+     * @param clientRecordId - The unique identifier of the client information record
+     * @param productId - The unique identifier of the product to associate
+     * @returns Promise that resolves when the association is created
+     * @throws {NotFoundException} When client information record or product is not found
+     */
+    async addProduct(clientRecordId: string, productId: string): Promise<void> {
+        const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
+            where: { id: clientRecordId },
+            relations: ['products'],
+        });
+
+        if (!clientRecord) {
+            throw new NotFoundException(`Client information record with ID "${clientRecordId}" not found`);
+        }
+
+        const product = await this.productService.findOne(productId);
+        if (!product) {
+            throw new NotFoundException(`Product with ID "${productId}" not found`);
+        }
+
+        if (!clientRecord.products.some((p) => p.id === productId)) {
+            clientRecord.products.push(product);
+            await this.clientInformationRecordRepository.save(clientRecord);
+        }
+    }
+
+    /**
+     * Removes a product association from a client information record.
+     *
+     * @param clientRecordId - The unique identifier of the client information record
+     * @param productId - The unique identifier of the product to remove
+     * @returns Promise that resolves when the association is removed
+     * @throws {NotFoundException} When client information record is not found
+     */
+    async removeProduct(clientRecordId: string, productId: string): Promise<void> {
+        const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
+            where: { id: clientRecordId },
+            relations: ['products'],
+        });
+
+        if (!clientRecord) {
+            throw new NotFoundException(`Client information record with ID "${clientRecordId}" not found`);
+        }
+
+        clientRecord.products = clientRecord.products.filter((p) => p.id !== productId);
+        await this.clientInformationRecordRepository.save(clientRecord);
+    }
+
+    /**
+     * Associates an organization with a client information record.
+     *
+     * @param clientRecordId - The unique identifier of the client information record
+     * @param organizationId - The unique identifier of the organization to associate
+     * @returns Promise that resolves when the association is created
+     * @throws {NotFoundException} When client information record or organization is not found
+     */
+    async addOrganization(clientRecordId: string, organizationId: string): Promise<void> {
+        const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
+            where: { id: clientRecordId },
+            relations: ['organizations'],
+        });
+
+        if (!clientRecord) {
+            throw new NotFoundException(`Client information record with ID "${clientRecordId}" not found`);
+        }
+
+        const organization = await this.organizationService.findOne(organizationId);
+        if (!organization) {
+            throw new NotFoundException(`Organization with ID "${organizationId}" not found`);
+        }
+
+        if (!clientRecord.organizations.some((o) => o.id === organizationId)) {
+            clientRecord.organizations.push(organization);
+            await this.clientInformationRecordRepository.save(clientRecord);
+        }
+    }
+
+    /**
+     * Removes an organization association from a client information record.
+     *
+     * @param clientRecordId - The unique identifier of the client information record
+     * @param organizationId - The unique identifier of the organization to remove
+     * @returns Promise that resolves when the association is removed
+     * @throws {NotFoundException} When client information record is not found
+     */
+    async removeOrganization(clientRecordId: string, organizationId: string): Promise<void> {
+        const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
+            where: { id: clientRecordId },
+            relations: ['organizations'],
+        });
+
+        if (!clientRecord) {
+            throw new NotFoundException(`Client information record with ID "${clientRecordId}" not found`);
+        }
+
+        clientRecord.organizations = clientRecord.organizations.filter((o) => o.id !== organizationId);
+        await this.clientInformationRecordRepository.save(clientRecord);
+    }
+
+    async getProducts(clientRecordId: string): Promise<any[]> {
+        const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
+            where: { id: clientRecordId },
+            relations: ['products'],
+        });
+
+        if (!clientRecord) {
+            throw new NotFoundException(`Client information record with ID "${clientRecordId}" not found`);
+        }
+
+        return clientRecord.products || [];
+    }
+
+    async getOrganizations(clientRecordId: string): Promise<any[]> {
+        const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
+            where: { id: clientRecordId },
+            relations: ['organizations'],
+        });
+
+        if (!clientRecord) {
+            throw new NotFoundException(`Client information record with ID "${clientRecordId}" not found`);
+        }
+
+        return clientRecord.organizations || [];
     }
 }

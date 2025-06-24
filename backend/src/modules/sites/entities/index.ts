@@ -1,1 +1,1 @@
-export * from './site.entity'; 
+export * from './site.entity';

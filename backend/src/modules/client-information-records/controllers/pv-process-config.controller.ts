@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { PvProcessConfigService } from '../services/pv-process-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreatePvProcessConfigRequestDto,
+    UpdatePvProcessConfigRequestDto,
+    PvProcessConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - PV Process Config')
 @Controller('client-information-records/:clientRecordId/pv-process-config')
@@ -34,7 +40,10 @@ export class PvProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'PV process configuration created successfully.' })
+    @ApiBody({ type: CreatePvProcessConfigRequestDto })
+    @ApiResourceResponse(PvProcessConfigResponseDto, {
+        description: 'PV process configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class PvProcessConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreatePvProcessConfigRequestDto,
+    ): Promise<PvProcessConfigResponseDto> {
         const pvConfig = await this.pvProcessConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return pvConfig;
+        return plainToInstance(PvProcessConfigResponseDto, pvConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class PvProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of PV process configurations with pagination' })
+    @ApiPaginatedResponse(PvProcessConfigResponseDto, {
+        description: 'List of PV process configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class PvProcessConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.pvProcessConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<PvProcessConfigResponseDto>> {
+        const result = await this.pvProcessConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(PvProcessConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class PvProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'PV process configuration details.' })
+    @ApiResourceResponse(PvProcessConfigResponseDto, {
+        description: 'PV process configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'PV process configuration not found.' })
@@ -114,11 +137,14 @@ export class PvProcessConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.pvProcessConfigService.findOne(id);
+    ): Promise<PvProcessConfigResponseDto> {
+        const config = await this.pvProcessConfigService.findOne(id);
+        return plainToInstance(PvProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a PV process configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class PvProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'PV process configuration updated successfully.' })
+    @ApiBody({ type: UpdatePvProcessConfigRequestDto })
+    @ApiResourceResponse(PvProcessConfigResponseDto, {
+        description: 'PV process configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'PV process configuration not found.' })
@@ -146,9 +175,12 @@ export class PvProcessConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.pvProcessConfigService.update(id, updateDto);
+        @Body() updateDto: UpdatePvProcessConfigRequestDto,
+    ): Promise<PvProcessConfigResponseDto> {
+        const config = await this.pvProcessConfigService.update(id, updateDto);
+        return plainToInstance(PvProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class PvProcessConfigController {
     ): Promise<void> {
         await this.pvProcessConfigService.remove(id);
     }
-} 
+}

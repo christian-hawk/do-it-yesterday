@@ -13,7 +13,7 @@
         "build:frontend:dev": "npm run build:dev --workspace=@qc/frontend",
         "build:frontend:prod": "npm run build:prod --workspace=@qc/frontend",
         "build:backend": "npm run build --workspace=@qc/backend",
-        "build:shared": "npm run build --workspace=@qc/shared",
+        "build:shared": "npm run build:enhanced --workspace=@qc/shared",
         "watch:shared": "npm run watch --workspace=@qc/shared"
     },
     "private": true,

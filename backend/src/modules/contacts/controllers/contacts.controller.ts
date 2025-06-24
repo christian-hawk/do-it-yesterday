@@ -1,9 +1,14 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
-import { PaginationQueryDto, CreateContactDto, UpdateContactDto, ContactResponseDto } from '@qc/shared/dto';
+import {
+    PaginationQueryDto,
+    CreateContactRequestDto,
+    UpdateContactRequestDto,
+    ContactResponseDto,
+} from '@qc/shared/dto/backend';
 import { ContactService } from '../services/contacts.service';
 
 @ApiTags('Contacts')
@@ -15,8 +20,9 @@ export class ContactsController {
 
     @Post()
     @ApiOperation({ summary: 'Create a new contact' })
+    @ApiBody({ type: CreateContactRequestDto })
     @ApiResourceResponse(ContactResponseDto)
-    async create(@Body() createContactDto: CreateContactDto): Promise<ContactResponseDto> {
+    async create(@Body() createContactDto: CreateContactRequestDto): Promise<ContactResponseDto> {
         const contact = await this.contactService.create(createContactDto);
         return plainToInstance(ContactResponseDto, contact, { excludeExtraneousValues: true });
     }
@@ -41,13 +47,14 @@ export class ContactsController {
         return plainToInstance(ContactResponseDto, contact, { excludeExtraneousValues: true });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @ApiOperation({ summary: 'Update a contact' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: UpdateContactRequestDto })
     @ApiResourceResponse(ContactResponseDto)
     async update(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body() updateContactDto: UpdateContactDto,
+        @Body() updateContactDto: UpdateContactRequestDto,
     ): Promise<ContactResponseDto> {
         const contact = await this.contactService.update(id, updateContactDto);
         return plainToInstance(ContactResponseDto, contact, { excludeExtraneousValues: true });
@@ -59,4 +66,4 @@ export class ContactsController {
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.contactService.remove(id);
     }
-} 
+}

@@ -1,6 +1,6 @@
 import { applyDecorators, HttpStatus, Type } from '@nestjs/common';
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
-import { ResponseBaseMetaDto, ResponseSingleResourceDto } from '@qc/shared/dto';
+import { ResponseBaseMetaDto, ResponseSingleResourceDto } from '@qc/shared/dto/backend';
 
 export interface ApiResourceResponseOptions {
     status?: number;
@@ -14,7 +14,7 @@ export const ApiResourceResponse = <TModel extends Type<any>>(
     const { status = HttpStatus.OK, description = 'Successful operation' } = options;
 
     return applyDecorators(
-        ApiExtraModels(ResponseSingleResourceDto, ResponseBaseMetaDto, model),
+        ApiExtraModels(ResponseBaseMetaDto, model),
         ApiResponse({
             status,
             description,

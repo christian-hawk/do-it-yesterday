@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { DispositionProcessConfigService } from '../services/disposition-process-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateDispositionProcessConfigRequestDto,
+    UpdateDispositionProcessConfigRequestDto,
+    DispositionProcessConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Disposition Process Config')
 @Controller('client-information-records/:clientRecordId/disposition-process-config')
@@ -34,7 +40,10 @@ export class DispositionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Disposition process configuration created successfully.' })
+    @ApiBody({ type: CreateDispositionProcessConfigRequestDto })
+    @ApiResourceResponse(DispositionProcessConfigResponseDto, {
+        description: 'Disposition process configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class DispositionProcessConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateDispositionProcessConfigRequestDto,
+    ): Promise<DispositionProcessConfigResponseDto> {
         const dispositionConfig = await this.dispositionProcessConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return dispositionConfig;
+        return plainToInstance(DispositionProcessConfigResponseDto, dispositionConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class DispositionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of disposition process configurations with pagination' })
+    @ApiPaginatedResponse(DispositionProcessConfigResponseDto, {
+        description: 'List of disposition process configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class DispositionProcessConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.dispositionProcessConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<DispositionProcessConfigResponseDto>> {
+        const result = await this.dispositionProcessConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(DispositionProcessConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class DispositionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Disposition process configuration details.' })
+    @ApiResourceResponse(DispositionProcessConfigResponseDto, {
+        description: 'Disposition process configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Disposition process configuration not found.' })
@@ -114,11 +137,14 @@ export class DispositionProcessConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.dispositionProcessConfigService.findOne(id);
+    ): Promise<DispositionProcessConfigResponseDto> {
+        const config = await this.dispositionProcessConfigService.findOne(id);
+        return plainToInstance(DispositionProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a disposition process configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class DispositionProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Disposition process configuration updated successfully.' })
+    @ApiBody({ type: UpdateDispositionProcessConfigRequestDto })
+    @ApiResourceResponse(DispositionProcessConfigResponseDto, {
+        description: 'Disposition process configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Disposition process configuration not found.' })
@@ -146,9 +175,12 @@ export class DispositionProcessConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.dispositionProcessConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateDispositionProcessConfigRequestDto,
+    ): Promise<DispositionProcessConfigResponseDto> {
+        const config = await this.dispositionProcessConfigService.update(id, updateDto);
+        return plainToInstance(DispositionProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class DispositionProcessConfigController {
     ): Promise<void> {
         await this.dispositionProcessConfigService.remove(id);
     }
-} 
+}

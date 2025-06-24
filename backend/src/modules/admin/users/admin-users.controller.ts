@@ -4,7 +4,7 @@ import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { UserSubjects, UserBasicInfo } from '@qc/modules/users';
 import { AdminUsersService } from './admin-users.service';
-import { PaginationQueryDto, UserResponseDto } from '@qc/shared/dto';
+import { PaginationQueryDto, UserResponseDto } from '@qc/shared/dto/backend';
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 

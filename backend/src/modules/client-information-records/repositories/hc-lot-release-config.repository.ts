@@ -37,4 +37,4 @@ export class HcLotReleaseConfigRepository extends BaseRepository<HcLotReleaseCon
 
         return { data, total };
     }
-} 
+}

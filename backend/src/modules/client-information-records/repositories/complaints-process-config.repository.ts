@@ -14,4 +14,4 @@ export class ComplaintsProcessConfigRepository extends BaseRepository<Complaints
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

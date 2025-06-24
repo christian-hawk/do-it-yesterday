@@ -96,4 +96,4 @@ export class WarehouseDetailsService {
         const warehouseDetails = await this.findOne(id);
         await this.warehouseDetailsRepository.remove(warehouseDetails);
     }
-} 
+}

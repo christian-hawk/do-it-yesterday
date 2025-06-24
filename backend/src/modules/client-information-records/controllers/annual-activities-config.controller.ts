@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { AnnualActivitiesConfigService } from '../services/annual-activities-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateAnnualActivitiesConfigRequestDto,
+    UpdateAnnualActivitiesConfigRequestDto,
+    AnnualActivitiesConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Annual Activities Config')
 @Controller('client-information-records/:clientRecordId/annual-activities-config')
@@ -34,7 +40,10 @@ export class AnnualActivitiesConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Annual activities configuration created successfully.' })
+    @ApiBody({ type: CreateAnnualActivitiesConfigRequestDto })
+    @ApiResourceResponse(AnnualActivitiesConfigResponseDto, {
+        description: 'Annual activities configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class AnnualActivitiesConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateAnnualActivitiesConfigRequestDto,
+    ): Promise<AnnualActivitiesConfigResponseDto> {
         const annualActivitiesConfig = await this.annualActivitiesConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return annualActivitiesConfig;
+        return plainToInstance(AnnualActivitiesConfigResponseDto, annualActivitiesConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class AnnualActivitiesConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of annual activities configurations with pagination' })
+    @ApiPaginatedResponse(AnnualActivitiesConfigResponseDto, {
+        description: 'List of annual activities configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,17 +91,25 @@ export class AnnualActivitiesConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.annualActivitiesConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<AnnualActivitiesConfigResponseDto>> {
+        const result = await this.annualActivitiesConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(AnnualActivitiesConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Get a annual activities configuration by ID' })
+    @ApiOperation({ summary: 'Get an annual activities configuration by ID' })
     @ApiParam({
         name: 'clientRecordId',
         description: 'Client Information Record ID',
@@ -101,7 +122,9 @@ export class AnnualActivitiesConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Annual activities configuration details.' })
+    @ApiResourceResponse(AnnualActivitiesConfigResponseDto, {
+        description: 'Annual activities configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Annual activities configuration not found.' })
@@ -114,13 +137,16 @@ export class AnnualActivitiesConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.annualActivitiesConfigService.findOne(id);
+    ): Promise<AnnualActivitiesConfigResponseDto> {
+        const config = await this.annualActivitiesConfigService.findOne(id);
+        return plainToInstance(AnnualActivitiesConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Update a annual activities configuration' })
+    @ApiOperation({ summary: 'Update an annual activities configuration' })
     @ApiParam({
         name: 'clientRecordId',
         description: 'Client Information Record ID',
@@ -133,7 +159,10 @@ export class AnnualActivitiesConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Annual activities configuration updated successfully.' })
+    @ApiBody({ type: UpdateAnnualActivitiesConfigRequestDto })
+    @ApiResourceResponse(AnnualActivitiesConfigResponseDto, {
+        description: 'Annual activities configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Annual activities configuration not found.' })
@@ -146,14 +175,17 @@ export class AnnualActivitiesConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.annualActivitiesConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateAnnualActivitiesConfigRequestDto,
+    ): Promise<AnnualActivitiesConfigResponseDto> {
+        const config = await this.annualActivitiesConfigService.update(id, updateDto);
+        return plainToInstance(AnnualActivitiesConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
     @HttpCode(HttpStatus.NO_CONTENT)
-    @ApiOperation({ summary: 'Delete a annual activities configuration' })
+    @ApiOperation({ summary: 'Delete an annual activities configuration' })
     @ApiParam({
         name: 'clientRecordId',
         description: 'Client Information Record ID',
@@ -182,4 +214,4 @@ export class AnnualActivitiesConfigController {
     ): Promise<void> {
         await this.annualActivitiesConfigService.remove(id);
     }
-} 
+}

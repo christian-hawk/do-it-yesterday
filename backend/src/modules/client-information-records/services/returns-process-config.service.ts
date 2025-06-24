@@ -88,4 +88,4 @@ export class ReturnsProcessConfigService {
         const returnsConfig = await this.findOne(id);
         await this.returnsProcessConfigRepository.delete(id);
     }
-} 
+}

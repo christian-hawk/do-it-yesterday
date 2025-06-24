@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { PaginationQueryDto } from '@qc/shared/dto';
+import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { ProductRepository } from '../repositories';
 import { ProductEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
@@ -80,12 +80,12 @@ export class ProductService {
      */
     async findOneWithMah(id: string): Promise<ProductEntity & { mahOrganization?: any }> {
         const product = await this.findOne(id);
-        
+
         if (product.mahOrganizationId) {
             const mahOrganization = await this.organizationService.findOne(product.mahOrganizationId);
             return { ...product, mahOrganization };
         }
-        
+
         return product;
     }
 
@@ -114,4 +114,4 @@ export class ProductService {
         const product = await this.findOne(id);
         await this.productRepository.remove(product);
     }
-} 
+}

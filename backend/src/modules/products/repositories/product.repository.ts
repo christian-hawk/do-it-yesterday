@@ -12,4 +12,4 @@ export class ProductRepository extends BaseRepository<ProductEntity> {
     constructor(@InjectRepository(ProductEntity) repository: Repository<ProductEntity>) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

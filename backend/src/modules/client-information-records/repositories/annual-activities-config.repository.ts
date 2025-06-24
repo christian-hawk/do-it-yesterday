@@ -37,4 +37,4 @@ export class AnnualActivitiesConfigRepository extends BaseRepository<AnnualActiv
 
         return { data, total };
     }
-} 
+}

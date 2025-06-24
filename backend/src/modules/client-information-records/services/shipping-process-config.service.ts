@@ -30,11 +30,12 @@ export class ShippingProcessConfigService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<ShippingProcessConfigEntity>> {
-        const { data, total } = await this.shippingProcessConfigRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.shippingProcessConfigRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -88,4 +89,4 @@ export class ShippingProcessConfigService {
         const shippingConfig = await this.findOne(id);
         await this.shippingProcessConfigRepository.delete(id);
     }
-} 
+}

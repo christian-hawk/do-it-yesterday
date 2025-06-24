@@ -13,7 +13,9 @@ export class TempExcursionPostReleaseConfigService {
      * @returns Promise<TempExcursionPostReleaseConfigEntity> - The created temp excursion post release configuration
      * @throws BadRequestException - When validation fails
      */
-    async create(createData: Partial<TempExcursionPostReleaseConfigEntity>): Promise<TempExcursionPostReleaseConfigEntity> {
+    async create(
+        createData: Partial<TempExcursionPostReleaseConfigEntity>,
+    ): Promise<TempExcursionPostReleaseConfigEntity> {
         const tempExcursionConfig = this.tempExcursionPostReleaseConfigRepository.create(createData);
         return await this.tempExcursionPostReleaseConfigRepository.save(tempExcursionConfig);
     }
@@ -30,11 +32,12 @@ export class TempExcursionPostReleaseConfigService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<TempExcursionPostReleaseConfigEntity>> {
-        const { data, total } = await this.tempExcursionPostReleaseConfigRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.tempExcursionPostReleaseConfigRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -72,7 +75,10 @@ export class TempExcursionPostReleaseConfigService {
      * @returns Promise<TempExcursionPostReleaseConfigEntity> - The updated temp excursion post release configuration
      * @throws NotFoundException - When temp excursion post release configuration is not found
      */
-    async update(id: string, updateData: Partial<TempExcursionPostReleaseConfigEntity>): Promise<TempExcursionPostReleaseConfigEntity> {
+    async update(
+        id: string,
+        updateData: Partial<TempExcursionPostReleaseConfigEntity>,
+    ): Promise<TempExcursionPostReleaseConfigEntity> {
         const tempExcursionConfig = await this.findOne(id);
         Object.assign(tempExcursionConfig, updateData);
         return await this.tempExcursionPostReleaseConfigRepository.save(tempExcursionConfig);
@@ -88,4 +94,4 @@ export class TempExcursionPostReleaseConfigService {
         const tempExcursionConfig = await this.findOne(id);
         await this.tempExcursionPostReleaseConfigRepository.delete(id);
     }
-} 
+}

@@ -16,7 +16,9 @@ export class DestructionProcessConfigRepository extends BaseRepository<Destructi
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async findByClientInformationRecordId(clientInformationRecordId: string): Promise<DestructionProcessConfigEntity[]> {
+    async findByClientInformationRecordId(
+        clientInformationRecordId: string,
+    ): Promise<DestructionProcessConfigEntity[]> {
         return await this.find({
             where: { clientInformationRecordId },
             order: { createdAt: 'DESC' },
@@ -37,4 +39,4 @@ export class DestructionProcessConfigRepository extends BaseRepository<Destructi
 
         return { data, total };
     }
-} 
+}

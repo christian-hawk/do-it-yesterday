@@ -41,11 +41,17 @@ export class DestructionProcessConfigEntity {
     @Column({ type: 'varchar', length: 100, nullable: true })
     warehouseDamageReportRef: string;
 
-    @ApiProperty({ example: 'Product on Hold by Location report details', description: 'Details about Product on Hold report' })
+    @ApiProperty({
+        example: 'Product on Hold by Location report details',
+        description: 'Details about Product on Hold report',
+    })
     @Column({ type: 'text', nullable: true })
     productOnHoldReportDetails: string;
 
-    @ApiProperty({ example: 'Monthly Short-Dated report process', description: 'Details about monthly Short-Dated report' })
+    @ApiProperty({
+        example: 'Monthly Short-Dated report process',
+        description: 'Details about monthly Short-Dated report',
+    })
     @Column({ type: 'text', nullable: true })
     shortDatedReportDetails: string;
 
@@ -53,7 +59,10 @@ export class DestructionProcessConfigEntity {
     @Column({ type: 'boolean', default: false })
     certificateOfDestructionReq: boolean;
 
-    @ApiProperty({ example: 'Authorizing QA items and destruction procedures', description: 'Notes on destruction process' })
+    @ApiProperty({
+        example: 'Authorizing QA items and destruction procedures',
+        description: 'Notes on destruction process',
+    })
     @Column({ type: 'text', nullable: true })
     notes: string;
 
@@ -68,4 +77,4 @@ export class DestructionProcessConfigEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
-} 
+}

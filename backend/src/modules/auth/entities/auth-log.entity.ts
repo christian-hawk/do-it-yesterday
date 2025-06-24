@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, DeleteDateColumn } from 'typeorm';
+import {
+    Column,
+    CreateDateColumn,
+    Entity,
+    JoinColumn,
+    ManyToOne,
+    PrimaryGeneratedColumn,
+    DeleteDateColumn,
+} from 'typeorm';
 import { UserEntity } from '@qc/modules/users';
 import { UserAgentEntity } from './user-agent.entity';
 import { AuthLogType } from '../enums/auth-log-type.enum';

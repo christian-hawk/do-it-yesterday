@@ -16,7 +16,9 @@ export class MandatoryProblemReportingConfigRepository extends BaseRepository<Ma
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async findByClientInformationRecordId(clientInformationRecordId: string): Promise<MandatoryProblemReportingConfigEntity[]> {
+    async findByClientInformationRecordId(
+        clientInformationRecordId: string,
+    ): Promise<MandatoryProblemReportingConfigEntity[]> {
         return await this.find({
             where: { clientInformationRecordId },
             order: { createdAt: 'DESC' },
@@ -37,4 +39,4 @@ export class MandatoryProblemReportingConfigRepository extends BaseRepository<Ma
 
         return { data, total };
     }
-} 
+}

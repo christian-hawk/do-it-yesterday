@@ -11,4 +11,4 @@ import { ContactsController } from './controllers';
     providers: [ContactService, ContactRepository],
     exports: [ContactService],
 })
-export class ContactsModule {} 
+export class ContactsModule {}

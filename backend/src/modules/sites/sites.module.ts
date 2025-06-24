@@ -11,4 +11,4 @@ import { SitesController } from './controllers';
     providers: [SiteService, SiteRepository],
     exports: [SiteService],
 })
-export class SitesModule {} 
+export class SitesModule {}

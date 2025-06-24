@@ -12,4 +12,4 @@ export class OrganizationRepository extends BaseRepository<OrganizationEntity> {
     constructor(@InjectRepository(OrganizationEntity) repository: Repository<OrganizationEntity>) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { MedicalDeviceReleaseConfigService } from '../services/medical-device-release-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateMedicalDeviceReleaseConfigRequestDto,
+    UpdateMedicalDeviceReleaseConfigRequestDto,
+    MedicalDeviceReleaseConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Medical Device Release Config')
 @Controller('client-information-records/:clientRecordId/medical-device-release-config')
@@ -34,7 +40,10 @@ export class MedicalDeviceReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Medical device release configuration created successfully.' })
+    @ApiBody({ type: CreateMedicalDeviceReleaseConfigRequestDto })
+    @ApiResourceResponse(MedicalDeviceReleaseConfigResponseDto, {
+        description: 'Medical device release configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class MedicalDeviceReleaseConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateMedicalDeviceReleaseConfigRequestDto,
+    ): Promise<MedicalDeviceReleaseConfigResponseDto> {
         const medicalDeviceConfig = await this.medicalDeviceReleaseConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return medicalDeviceConfig;
+        return plainToInstance(MedicalDeviceReleaseConfigResponseDto, medicalDeviceConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class MedicalDeviceReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of medical device release configurations with pagination' })
+    @ApiPaginatedResponse(MedicalDeviceReleaseConfigResponseDto, {
+        description: 'List of medical device release configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class MedicalDeviceReleaseConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.medicalDeviceReleaseConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<MedicalDeviceReleaseConfigResponseDto>> {
+        const result = await this.medicalDeviceReleaseConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(MedicalDeviceReleaseConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class MedicalDeviceReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Medical device release configuration details.' })
+    @ApiResourceResponse(MedicalDeviceReleaseConfigResponseDto, {
+        description: 'Medical device release configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Medical device release configuration not found.' })
@@ -114,11 +137,14 @@ export class MedicalDeviceReleaseConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.medicalDeviceReleaseConfigService.findOne(id);
+    ): Promise<MedicalDeviceReleaseConfigResponseDto> {
+        const config = await this.medicalDeviceReleaseConfigService.findOne(id);
+        return plainToInstance(MedicalDeviceReleaseConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a medical device release configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class MedicalDeviceReleaseConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Medical device release configuration updated successfully.' })
+    @ApiBody({ type: UpdateMedicalDeviceReleaseConfigRequestDto })
+    @ApiResourceResponse(MedicalDeviceReleaseConfigResponseDto, {
+        description: 'Medical device release configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Medical device release configuration not found.' })
@@ -146,9 +175,12 @@ export class MedicalDeviceReleaseConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.medicalDeviceReleaseConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateMedicalDeviceReleaseConfigRequestDto,
+    ): Promise<MedicalDeviceReleaseConfigResponseDto> {
+        const config = await this.medicalDeviceReleaseConfigService.update(id, updateDto);
+        return plainToInstance(MedicalDeviceReleaseConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class MedicalDeviceReleaseConfigController {
     ): Promise<void> {
         await this.medicalDeviceReleaseConfigService.remove(id);
     }
-} 
+}

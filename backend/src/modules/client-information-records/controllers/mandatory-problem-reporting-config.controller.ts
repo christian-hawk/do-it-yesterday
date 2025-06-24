@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { MandatoryProblemReportingConfigService } from '../services/mandatory-problem-reporting-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateMandatoryProblemReportingConfigRequestDto,
+    UpdateMandatoryProblemReportingConfigRequestDto,
+    MandatoryProblemReportingConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Mandatory Problem Reporting Config')
 @Controller('client-information-records/:clientRecordId/mandatory-problem-reporting-config')
@@ -34,7 +40,10 @@ export class MandatoryProblemReportingConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Mandatory problem reporting configuration created successfully.' })
+    @ApiBody({ type: CreateMandatoryProblemReportingConfigRequestDto })
+    @ApiResourceResponse(MandatoryProblemReportingConfigResponseDto, {
+        description: 'Mandatory problem reporting configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class MandatoryProblemReportingConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateMandatoryProblemReportingConfigRequestDto,
+    ): Promise<MandatoryProblemReportingConfigResponseDto> {
         const mandatoryReportingConfig = await this.mandatoryProblemReportingConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return mandatoryReportingConfig;
+        return plainToInstance(MandatoryProblemReportingConfigResponseDto, mandatoryReportingConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class MandatoryProblemReportingConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of mandatory problem reporting configurations with pagination' })
+    @ApiPaginatedResponse(MandatoryProblemReportingConfigResponseDto, {
+        description: 'List of mandatory problem reporting configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class MandatoryProblemReportingConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.mandatoryProblemReportingConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<MandatoryProblemReportingConfigResponseDto>> {
+        const result = await this.mandatoryProblemReportingConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(MandatoryProblemReportingConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class MandatoryProblemReportingConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Mandatory problem reporting configuration details.' })
+    @ApiResourceResponse(MandatoryProblemReportingConfigResponseDto, {
+        description: 'Mandatory problem reporting configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Mandatory problem reporting configuration not found.' })
@@ -114,11 +137,14 @@ export class MandatoryProblemReportingConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.mandatoryProblemReportingConfigService.findOne(id);
+    ): Promise<MandatoryProblemReportingConfigResponseDto> {
+        const config = await this.mandatoryProblemReportingConfigService.findOne(id);
+        return plainToInstance(MandatoryProblemReportingConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a mandatory problem reporting configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class MandatoryProblemReportingConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Mandatory problem reporting configuration updated successfully.' })
+    @ApiBody({ type: UpdateMandatoryProblemReportingConfigRequestDto })
+    @ApiResourceResponse(MandatoryProblemReportingConfigResponseDto, {
+        description: 'Mandatory problem reporting configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Mandatory problem reporting configuration not found.' })
@@ -146,9 +175,12 @@ export class MandatoryProblemReportingConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.mandatoryProblemReportingConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateMandatoryProblemReportingConfigRequestDto,
+    ): Promise<MandatoryProblemReportingConfigResponseDto> {
+        const config = await this.mandatoryProblemReportingConfigService.update(id, updateDto);
+        return plainToInstance(MandatoryProblemReportingConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class MandatoryProblemReportingConfigController {
     ): Promise<void> {
         await this.mandatoryProblemReportingConfigService.remove(id);
     }
-} 
+}

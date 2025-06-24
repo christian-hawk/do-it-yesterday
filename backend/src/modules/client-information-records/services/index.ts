@@ -15,4 +15,4 @@ export * from './annual-activities-config.service';
 export * from './warehouse-product-management.service';
 
 // Re-export with old name for backwards compatibility during transition
-export { ClientInformationRecordService as ClientInformationRecordsService } from './client-information-records.service'; 
+export { ClientInformationRecordService as ClientInformationRecordsService } from './client-information-records.service';

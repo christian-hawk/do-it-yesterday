@@ -43,10 +43,6 @@ export class ProductEntity {
     @Column({ type: 'text', nullable: true })
     approvalLaunchNotes: string;
 
-    @ApiProperty({ description: 'Links product to specific client information record' })
-    @Column({ type: 'uuid' })
-    clientInformationRecordId: string;
-
     @OneToMany(() => ProductSiteRoleEntity, (productSiteRole) => productSiteRole.product)
     productSiteRoles: ProductSiteRoleEntity[];
 
@@ -61,4 +57,4 @@ export class ProductEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
-} 
+}

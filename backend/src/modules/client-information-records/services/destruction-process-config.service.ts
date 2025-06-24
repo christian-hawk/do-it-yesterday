@@ -30,11 +30,12 @@ export class DestructionProcessConfigService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<DestructionProcessConfigEntity>> {
-        const { data, total } = await this.destructionProcessConfigRepository.findByClientInformationRecordIdWithPagination(
-            clientInformationRecordId,
-            page,
-            limit,
-        );
+        const { data, total } =
+            await this.destructionProcessConfigRepository.findByClientInformationRecordIdWithPagination(
+                clientInformationRecordId,
+                page,
+                limit,
+            );
 
         return {
             items: data,
@@ -72,7 +73,10 @@ export class DestructionProcessConfigService {
      * @returns Promise<DestructionProcessConfigEntity> - The updated destruction process configuration
      * @throws NotFoundException - When destruction process configuration is not found
      */
-    async update(id: string, updateData: Partial<DestructionProcessConfigEntity>): Promise<DestructionProcessConfigEntity> {
+    async update(
+        id: string,
+        updateData: Partial<DestructionProcessConfigEntity>,
+    ): Promise<DestructionProcessConfigEntity> {
         const destructionConfig = await this.findOne(id);
         Object.assign(destructionConfig, updateData);
         return await this.destructionProcessConfigRepository.save(destructionConfig);
@@ -88,4 +92,4 @@ export class DestructionProcessConfigService {
         const destructionConfig = await this.findOne(id);
         await this.destructionProcessConfigRepository.delete(id);
     }
-} 
+}

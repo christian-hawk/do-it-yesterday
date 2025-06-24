@@ -16,7 +16,9 @@ export class DispositionProcessConfigRepository extends BaseRepository<Dispositi
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async findByClientInformationRecordId(clientInformationRecordId: string): Promise<DispositionProcessConfigEntity[]> {
+    async findByClientInformationRecordId(
+        clientInformationRecordId: string,
+    ): Promise<DispositionProcessConfigEntity[]> {
         return await this.find({
             where: { clientInformationRecordId },
             order: { createdAt: 'DESC' },
@@ -37,4 +39,4 @@ export class DispositionProcessConfigRepository extends BaseRepository<Dispositi
 
         return { data, total };
     }
-} 
+}

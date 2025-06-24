@@ -3,31 +3,41 @@
     "version": "0.0.1",
     "scripts": {
         "build": "rimraf dist && tsc -p tsconfig.cjs.json && tsc -p tsconfig.esm.json",
+        "build:enhanced": "npm run build && npm run build:backend",
+        "build:backend": "rimraf dist/backend && nest build -p tsconfig.backend.json",
         "watch": "tsc -p tsconfig.cjs.json && tsc -p tsconfig.esm.json --watch"
     },
     "exports": {
         ".": {
-            "types": "./dist/index.d.ts",
+            "types": "./dist/cjs/index.d.ts",
             "import": "./dist/esm/index.js",
             "require": "./dist/cjs/index.js"
         },
         "./dto": {
-            "types": "./dist/dto/index.d.ts",
+            "types": "./dist/cjs/dto/index.d.ts",
             "import": "./dist/esm/dto/index.js",
             "require": "./dist/cjs/dto/index.js"
         },
+        "./dto/backend": {
+            "types": "./dist/backend/dto/index.d.ts",
+            "import": "./dist/backend/dto/index.js",
+            "require": "./dist/backend/dto/index.js"
+        },
         "./enums": {
-            "types": "./dist/enums/index.d.ts",
+            "types": "./dist/cjs/enums/index.d.ts",
             "import": "./dist/esm/enums/index.js",
             "require": "./dist/cjs/enums/index.js"
         }
     },
     "peerDependencies": {
+        "@nestjs/swagger": "^7.0.0",
         "class-transformer": "^0.5.1",
         "class-validator": "^0.14.1",
         "reflect-metadata": "^0.2.2"
     },
     "devDependencies": {
+        "@nestjs/cli": "^11.0.0",
+        "@nestjs/swagger": "^7.0.0",
         "class-transformer": "^0.5.1",
         "class-validator": "^0.14.1",
         "reflect-metadata": "^0.2.2",

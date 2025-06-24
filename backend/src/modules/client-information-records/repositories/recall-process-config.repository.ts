@@ -37,4 +37,4 @@ export class RecallProcessConfigRepository extends BaseRepository<RecallProcessC
 
         return { data, total };
     }
-} 
+}

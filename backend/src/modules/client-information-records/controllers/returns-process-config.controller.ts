@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { ReturnsProcessConfigService } from '../services/returns-process-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateReturnsProcessConfigRequestDto,
+    UpdateReturnsProcessConfigRequestDto,
+    ReturnsProcessConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Returns Process Config')
 @Controller('client-information-records/:clientRecordId/returns-process-config')
@@ -34,7 +40,10 @@ export class ReturnsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Returns process configuration created successfully.' })
+    @ApiBody({ type: CreateReturnsProcessConfigRequestDto })
+    @ApiResourceResponse(ReturnsProcessConfigResponseDto, {
+        description: 'Returns process configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class ReturnsProcessConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateReturnsProcessConfigRequestDto,
+    ): Promise<ReturnsProcessConfigResponseDto> {
         const returnsConfig = await this.returnsProcessConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return returnsConfig;
+        return plainToInstance(ReturnsProcessConfigResponseDto, returnsConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class ReturnsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of returns process configurations with pagination' })
+    @ApiPaginatedResponse(ReturnsProcessConfigResponseDto, {
+        description: 'List of returns process configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class ReturnsProcessConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.returnsProcessConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<ReturnsProcessConfigResponseDto>> {
+        const result = await this.returnsProcessConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(ReturnsProcessConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class ReturnsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Returns process configuration details.' })
+    @ApiResourceResponse(ReturnsProcessConfigResponseDto, {
+        description: 'Returns process configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Returns process configuration not found.' })
@@ -114,11 +137,14 @@ export class ReturnsProcessConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.returnsProcessConfigService.findOne(id);
+    ): Promise<ReturnsProcessConfigResponseDto> {
+        const config = await this.returnsProcessConfigService.findOne(id);
+        return plainToInstance(ReturnsProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a returns process configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class ReturnsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Returns process configuration updated successfully.' })
+    @ApiBody({ type: UpdateReturnsProcessConfigRequestDto })
+    @ApiResourceResponse(ReturnsProcessConfigResponseDto, {
+        description: 'Returns process configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Returns process configuration not found.' })
@@ -146,9 +175,12 @@ export class ReturnsProcessConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.returnsProcessConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateReturnsProcessConfigRequestDto,
+    ): Promise<ReturnsProcessConfigResponseDto> {
+        const config = await this.returnsProcessConfigService.update(id, updateDto);
+        return plainToInstance(ReturnsProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class ReturnsProcessConfigController {
     ): Promise<void> {
         await this.returnsProcessConfigService.remove(id);
     }
-} 
+}

@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { ComplaintsProcessConfigService } from '../services/complaints-process-config.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateComplaintsProcessConfigRequestDto,
+    UpdateComplaintsProcessConfigRequestDto,
+    ComplaintsProcessConfigResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Complaints Process Config')
 @Controller('client-information-records/:clientRecordId/complaints-process-config')
@@ -34,7 +40,10 @@ export class ComplaintsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Complaints process configuration created successfully.' })
+    @ApiBody({ type: CreateComplaintsProcessConfigRequestDto })
+    @ApiResourceResponse(ComplaintsProcessConfigResponseDto, {
+        description: 'Complaints process configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,15 @@ export class ComplaintsProcessConfigController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
+        @Body() createDto: CreateComplaintsProcessConfigRequestDto,
+    ): Promise<ComplaintsProcessConfigResponseDto> {
         const complaintsConfig = await this.complaintsProcessConfigService.create({
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return complaintsConfig;
+        return plainToInstance(ComplaintsProcessConfigResponseDto, complaintsConfig, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Get()
@@ -65,7 +76,9 @@ export class ComplaintsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of complaints process configurations with pagination' })
+    @ApiPaginatedResponse(ComplaintsProcessConfigResponseDto, {
+        description: 'List of complaints process configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +91,20 @@ export class ComplaintsProcessConfigController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.complaintsProcessConfigService.findAllByClientRecord(
+    ): Promise<PaginatedResult<ComplaintsProcessConfigResponseDto>> {
+        const result = await this.complaintsProcessConfigService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(ComplaintsProcessConfigResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +122,9 @@ export class ComplaintsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Complaints process configuration details.' })
+    @ApiResourceResponse(ComplaintsProcessConfigResponseDto, {
+        description: 'Complaints process configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Complaints process configuration not found.' })
@@ -114,11 +137,14 @@ export class ComplaintsProcessConfigController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.complaintsProcessConfigService.findOne(id);
+    ): Promise<ComplaintsProcessConfigResponseDto> {
+        const config = await this.complaintsProcessConfigService.findOne(id);
+        return plainToInstance(ComplaintsProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a complaints process configuration' })
     @ApiParam({
@@ -133,7 +159,10 @@ export class ComplaintsProcessConfigController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Complaints process configuration updated successfully.' })
+    @ApiBody({ type: UpdateComplaintsProcessConfigRequestDto })
+    @ApiResourceResponse(ComplaintsProcessConfigResponseDto, {
+        description: 'Complaints process configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Complaints process configuration not found.' })
@@ -146,9 +175,12 @@ export class ComplaintsProcessConfigController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.complaintsProcessConfigService.update(id, updateDto);
+        @Body() updateDto: UpdateComplaintsProcessConfigRequestDto,
+    ): Promise<ComplaintsProcessConfigResponseDto> {
+        const config = await this.complaintsProcessConfigService.update(id, updateDto);
+        return plainToInstance(ComplaintsProcessConfigResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +214,4 @@ export class ComplaintsProcessConfigController {
     ): Promise<void> {
         await this.complaintsProcessConfigService.remove(id);
     }
-} 
+}

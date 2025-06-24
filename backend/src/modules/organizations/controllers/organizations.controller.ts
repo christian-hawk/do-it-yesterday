@@ -1,14 +1,14 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
 import {
     PaginationQueryDto,
-    CreateOrganizationDto,
-    UpdateOrganizationDto,
+    CreateOrganizationRequestDto,
+    UpdateOrganizationRequestDto,
     OrganizationResponseDto,
-} from '@qc/shared/dto';
+} from '@qc/shared/dto/backend';
 import { OrganizationService } from '../services/organizations.service';
 
 @ApiTags('Organizations')
@@ -20,8 +20,9 @@ export class OrganizationsController {
 
     @Post()
     @ApiOperation({ summary: 'Create a new organization' })
+    @ApiBody({ type: CreateOrganizationRequestDto })
     @ApiResourceResponse(OrganizationResponseDto)
-    async create(@Body() createOrganizationDto: CreateOrganizationDto): Promise<OrganizationResponseDto> {
+    async create(@Body() createOrganizationDto: CreateOrganizationRequestDto): Promise<OrganizationResponseDto> {
         const organization = await this.organizationService.create(createOrganizationDto);
         return plainToInstance(OrganizationResponseDto, organization, { excludeExtraneousValues: true });
     }
@@ -46,13 +47,14 @@ export class OrganizationsController {
         return plainToInstance(OrganizationResponseDto, organization, { excludeExtraneousValues: true });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @ApiOperation({ summary: 'Update an organization' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: UpdateOrganizationRequestDto })
     @ApiResourceResponse(OrganizationResponseDto)
     async update(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body() updateOrganizationDto: UpdateOrganizationDto,
+        @Body() updateOrganizationDto: UpdateOrganizationRequestDto,
     ): Promise<OrganizationResponseDto> {
         const organization = await this.organizationService.update(id, updateOrganizationDto);
         return plainToInstance(OrganizationResponseDto, organization, { excludeExtraneousValues: true });
@@ -64,4 +66,4 @@ export class OrganizationsController {
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.organizationService.remove(id);
     }
-} 
+}

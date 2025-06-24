@@ -2,7 +2,7 @@ import {
     Controller,
     Get,
     Post,
-    Put,
+    Patch,
     Delete,
     Param,
     Query,
@@ -13,10 +13,16 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { WarehouseProductManagementService } from '../services/warehouse-product-management.service';
-import { PaginationQueryDto } from '@qc/shared/dto';
-import { PaginatedResult } from '@qc/modules/common';
+import {
+    PaginationQueryDto,
+    CreateWarehouseProductManagementRequestDto,
+    UpdateWarehouseProductManagementRequestDto,
+    WarehouseProductManagementResponseDto,
+} from '@qc/shared/dto/backend';
+import { plainToInstance } from 'class-transformer';
+import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
 @ApiTags('Client Information Records - Warehouse Product Management')
 @Controller('client-information-records/:clientRecordId/warehouse-product-management')
@@ -34,7 +40,10 @@ export class WarehouseProductManagementController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 201, description: 'Warehouse product management configuration created successfully.' })
+    @ApiBody({ type: CreateWarehouseProductManagementRequestDto })
+    @ApiResourceResponse(WarehouseProductManagementResponseDto, {
+        description: 'Warehouse product management configuration created successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
@@ -47,13 +56,12 @@ export class WarehouseProductManagementController {
             }),
         )
         clientRecordId: string,
-        @Body() createDto: any,
-    ): Promise<any> {
-        const warehouseProductManagement = await this.warehouseProductManagementService.create({
-            ...createDto,
-            clientInformationRecordId: clientRecordId,
+        @Body() createDto: CreateWarehouseProductManagementRequestDto,
+    ): Promise<WarehouseProductManagementResponseDto> {
+        const warehouseProductManagement = await this.warehouseProductManagementService.create(createDto);
+        return plainToInstance(WarehouseProductManagementResponseDto, warehouseProductManagement, {
+            excludeExtraneousValues: true,
         });
-        return warehouseProductManagement;
     }
 
     @Get()
@@ -65,7 +73,9 @@ export class WarehouseProductManagementController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'List of warehouse product management configurations with pagination' })
+    @ApiPaginatedResponse(WarehouseProductManagementResponseDto, {
+        description: 'List of warehouse product management configurations with pagination',
+    })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Client information record not found.' })
     async findAll(
@@ -78,12 +88,20 @@ export class WarehouseProductManagementController {
         )
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
-    ): Promise<PaginatedResult<any>> {
-        return await this.warehouseProductManagementService.findAllByClientRecord(
+    ): Promise<PaginatedResult<WarehouseProductManagementResponseDto>> {
+        const result = await this.warehouseProductManagementService.findAllByClientRecord(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,
         );
+        return {
+            ...result,
+            items: result.items.map((config) =>
+                plainToInstance(WarehouseProductManagementResponseDto, config, {
+                    excludeExtraneousValues: true,
+                }),
+            ),
+        };
     }
 
     @Get(':id')
@@ -101,7 +119,9 @@ export class WarehouseProductManagementController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Warehouse product management configuration details.' })
+    @ApiResourceResponse(WarehouseProductManagementResponseDto, {
+        description: 'Warehouse product management configuration details.',
+    })
     @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Warehouse product management configuration not found.' })
@@ -114,11 +134,14 @@ export class WarehouseProductManagementController {
             }),
         )
         id: string,
-    ): Promise<any> {
-        return await this.warehouseProductManagementService.findOne(id);
+    ): Promise<WarehouseProductManagementResponseDto> {
+        const config = await this.warehouseProductManagementService.findOne(id);
+        return plainToInstance(WarehouseProductManagementResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
-    @Put(':id')
+    @Patch(':id')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a warehouse product management configuration' })
     @ApiParam({
@@ -133,7 +156,10 @@ export class WarehouseProductManagementController {
         type: 'string',
         format: 'uuid',
     })
-    @ApiResponse({ status: 200, description: 'Warehouse product management configuration updated successfully.' })
+    @ApiBody({ type: UpdateWarehouseProductManagementRequestDto })
+    @ApiResourceResponse(WarehouseProductManagementResponseDto, {
+        description: 'Warehouse product management configuration updated successfully.',
+    })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 404, description: 'Warehouse product management configuration not found.' })
@@ -146,9 +172,12 @@ export class WarehouseProductManagementController {
             }),
         )
         id: string,
-        @Body() updateDto: any,
-    ): Promise<any> {
-        return await this.warehouseProductManagementService.update(id, updateDto);
+        @Body() updateDto: UpdateWarehouseProductManagementRequestDto,
+    ): Promise<WarehouseProductManagementResponseDto> {
+        const config = await this.warehouseProductManagementService.update(id, updateDto);
+        return plainToInstance(WarehouseProductManagementResponseDto, config, {
+            excludeExtraneousValues: true,
+        });
     }
 
     @Delete(':id')
@@ -182,4 +211,4 @@ export class WarehouseProductManagementController {
     ): Promise<void> {
         await this.warehouseProductManagementService.remove(id);
     }
-} 
+}

@@ -12,4 +12,4 @@ export class SiteRepository extends BaseRepository<SiteEntity> {
     constructor(@InjectRepository(SiteEntity) repository: Repository<SiteEntity>) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SiteRepository } from '../repositories/site.repository';
 import { SiteEntity } from '../entities/site.entity';
-import { PaginationQueryDto } from '@qc/shared/dto';
+import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
@@ -91,4 +91,4 @@ export class SiteService {
         const site = await this.findOne(id);
         await this.siteRepository.remove(site);
     }
-} 
+}
