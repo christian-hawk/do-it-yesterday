@@ -38,6 +38,7 @@ module "acm_validation" {
 
 
 module "vpn" {
+  count  = var.enable_vpn ? 1 : 0
   source = "../../modules/vpn"
 
   environment        = var.environment
@@ -499,7 +500,7 @@ module "shutdown_lambda" {
     SHUTDOWN_EC2       = "true"
     SHUTDOWN_EIPS      = "true"
     SHUTDOWN_NAT       = "true"
-    SHUTDOWN_VPN       = "true"
+    SHUTDOWN_VPN       = var.enable_vpn ? "true" : "false"
     SHUTDOWN_ALB       = "true"
 
     R53_ZONE_ID        = "Z103878220CSPR27K8YKB"
@@ -509,7 +510,7 @@ module "shutdown_lambda" {
     EC2_INSTANCES      = module.ec2_bastion.bastion_instance_id
     EIP_ALLOCATION_IDS = join(",", concat([module.ec2_bastion.bastion_eip_allocation_id], module.vpc.nat_eip_allocation_ids))
     NAT_GATEWAY_IDS    = join(",", module.vpc.nat_gateway_ids)
-    VPN_ENDPOINT_IDS   = module.vpn.vpn_endpoint_id
+    VPN_ENDPOINT_IDS   = var.enable_vpn ? module.vpn[0].vpn_endpoint_id : ""
     ALB_ARNs           = module.ecs.alb_arn
     
   }

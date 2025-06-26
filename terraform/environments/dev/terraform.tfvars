@@ -17,6 +17,7 @@ nat_ha             = false
 
 
 ### VPN ###
+enable_vpn                                    = false  # Disabled until SSO applications are recreated
 aws_client_vpn_portal_saml_application_arn    = "arn:aws:sso::346729968912:application/ssoins-7223e28fee6e8bca/apl-69ecc0e0ce47a0c1"
 aws_client_vpn_saml_application_arn           = "arn:aws:sso::346729968912:application/ssoins-7223e28fee6e8bca/apl-a68791de9e208239"
 
