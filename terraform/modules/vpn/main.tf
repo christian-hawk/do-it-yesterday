@@ -12,34 +12,24 @@ data "aws_region" "current" {
 
 data "aws_ssoadmin_application" "aws_client_vpn_saml_application" {
   provider = aws.main
-  
-  count = var.aws_client_vpn_saml_application_arn != "" ? 1 : 0
-  application_arn = var.aws_client_vpn_saml_application_arn
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  application_arn = var.aws_client_vpn_saml_application_arn
 }
 
 data "aws_ssoadmin_application" "aws_client_vpn_portal_saml_application" {
   provider = aws.main
-  
-  count = var.aws_client_vpn_portal_saml_application_arn != "" ? 1 : 0
-  application_arn = var.aws_client_vpn_portal_saml_application_arn
 
-  lifecycle {
-    prevent_destroy = true
-  }
+  application_arn = var.aws_client_vpn_portal_saml_application_arn
 }
 
 locals {
-  vpn_internal_app_id = length(data.aws_ssoadmin_application.aws_client_vpn_saml_application) > 0 ? split("apl-", data.aws_ssoadmin_application.aws_client_vpn_saml_application[0].id)[1] : ""
-  vpn_metadata_suffix = local.vpn_internal_app_id != "" ? base64encode("${data.aws_caller_identity.current.account_id}_ins-${local.vpn_internal_app_id}") : ""
-  vpn_saml_metadata_url = local.vpn_metadata_suffix != "" ? "https://portal.sso.${data.aws_region.current.name}.amazonaws.com/saml/metadata/${local.vpn_metadata_suffix}" : ""
+  vpn_internal_app_id = split("apl-", data.aws_ssoadmin_application.aws_client_vpn_saml_application.id)[1]
+  vpn_metadata_suffix = base64encode("${data.aws_caller_identity.current.account_id}_ins-${local.vpn_internal_app_id}")
+  vpn_saml_metadata_url = "https://portal.sso.${data.aws_region.current.name}.amazonaws.com/saml/metadata/${local.vpn_metadata_suffix}"
 
-  portal_internal_app_id = length(data.aws_ssoadmin_application.aws_client_vpn_portal_saml_application) > 0 ? split("apl-", data.aws_ssoadmin_application.aws_client_vpn_portal_saml_application[0].id)[1] : ""
-  portal_metadata_suffix = local.portal_internal_app_id != "" ? base64encode("${data.aws_caller_identity.current.account_id}_ins-${local.portal_internal_app_id}") : ""
-  portal_saml_metadata_url = local.portal_metadata_suffix != "" ? "https://portal.sso.${data.aws_region.current.name}.amazonaws.com/saml/metadata/${local.portal_metadata_suffix}" : ""
+  portal_internal_app_id = split("apl-", data.aws_ssoadmin_application.aws_client_vpn_portal_saml_application.id)[1]
+  portal_metadata_suffix = base64encode("${data.aws_caller_identity.current.account_id}_ins-${local.portal_internal_app_id}")
+  portal_saml_metadata_url = "https://portal.sso.${data.aws_region.current.name}.amazonaws.com/saml/metadata/${local.portal_metadata_suffix}"
 }
 
 data "http" "vpn_saml_metadata" {
