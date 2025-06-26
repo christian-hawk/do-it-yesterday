@@ -37,21 +37,22 @@ module "acm_validation" {
 }
 
 
-module "vpn" {
-  count  = var.enable_vpn ? 1 : 0
-  source = "../../modules/vpn"
-
-  environment        = var.environment
-  name               = var.name
-  vpn_server_acm_certificate_arn = module.acm.certificate_arn
-  vpc_id = module.vpc.vpc_id
-  subnet_id = module.vpc.subnet_ids_private[0]
-  security_group_id = module.security_groups.security_group_info["vpn_security_group"].id
-  target_network_cidr = var.vpc_cidr
-  client_cidr = var.vpn_clients_cidr_block
-  aws_client_vpn_portal_saml_application_arn    = var.aws_client_vpn_portal_saml_application_arn
-  aws_client_vpn_saml_application_arn           = var.aws_client_vpn_saml_application_arn
-}
+# VPN module temporarily disabled - legacy module with provider config cannot use count
+# Will need to manually recreate SSO applications and re-enable later
+# module "vpn" {
+#   source = "../../modules/vpn"
+#
+#   environment        = var.environment
+#   name               = var.name
+#   vpn_server_acm_certificate_arn = module.acm.certificate_arn
+#   vpc_id = module.vpc.vpc_id
+#   subnet_id = module.vpc.subnet_ids_private[0]
+#   security_group_id = module.security_groups.security_group_info["vpn_security_group"].id
+#   target_network_cidr = var.vpc_cidr
+#   client_cidr = var.vpn_clients_cidr_block
+#   aws_client_vpn_portal_saml_application_arn    = var.aws_client_vpn_portal_saml_application_arn
+#   aws_client_vpn_saml_application_arn           = var.aws_client_vpn_saml_application_arn
+# }
 
 module "ecr" {
   source = "../../modules/ecr"
@@ -500,7 +501,7 @@ module "shutdown_lambda" {
     SHUTDOWN_EC2       = "true"
     SHUTDOWN_EIPS      = "true"
     SHUTDOWN_NAT       = "true"
-    SHUTDOWN_VPN       = var.enable_vpn ? "true" : "false"
+    SHUTDOWN_VPN       = "false"
     SHUTDOWN_ALB       = "true"
 
     R53_ZONE_ID        = "Z103878220CSPR27K8YKB"
@@ -510,7 +511,7 @@ module "shutdown_lambda" {
     EC2_INSTANCES      = module.ec2_bastion.bastion_instance_id
     EIP_ALLOCATION_IDS = join(",", concat([module.ec2_bastion.bastion_eip_allocation_id], module.vpc.nat_eip_allocation_ids))
     NAT_GATEWAY_IDS    = join(",", module.vpc.nat_gateway_ids)
-    VPN_ENDPOINT_IDS   = var.enable_vpn ? module.vpn[0].vpn_endpoint_id : ""
+    # VPN_ENDPOINT_IDS   = ""  # VPN disabled
     ALB_ARNs           = module.ecs.alb_arn
     
   }
