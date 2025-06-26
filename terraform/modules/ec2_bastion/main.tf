@@ -9,7 +9,7 @@ resource "aws_instance" "bastion" {
   vpc_security_group_ids      = var.vpc_security_group_ids
   associate_public_ip_address = true
 
-  user_data = base64encode(<<EOT
+  user_data_base64 = base64encode(<<EOT
 #cloud-config
 
 users:
