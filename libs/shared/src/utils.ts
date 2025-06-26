@@ -22,3 +22,11 @@ export function Match(property: string, validationOptions?: ValidationOptions) {
         });
     };
 }
+
+/**
+ * Frontend-specific partial type utility
+ * Returns class as-is for frontend builds (TypeScript handles Partial typing)
+ */
+export const ConditionalPartial = function <T>(BaseClass: new (...args: any[]) => T) {
+    return BaseClass as any;
+};
