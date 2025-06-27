@@ -11,19 +11,19 @@ import {
     DeleteDateColumn,
 } from 'typeorm';
 import { ClientInformationRecordLicensableActivityEntity } from './client-information-record-licensable-activity.entity';
+import { ClientInformationRecordGeneralOverviewEntity } from './client-information-record-general-overview.entity';
 import { ClientInformationRecordDocumentApprovalEntity } from './client-information-record-document-approval.entity';
+
 import { HcLotReleaseConfigEntity } from './hc-lot-release-config.entity';
 import { DispositionProcessConfigEntity } from './disposition-process-config.entity';
 import { ComplaintsProcessConfigEntity } from './complaints-process-config.entity';
 import { PvProcessConfigEntity } from './pv-process-config.entity';
 import { RecallProcessConfigEntity } from './recall-process-config.entity';
 import { TempExcursionPostReleaseConfigEntity } from './temp-excursion-post-release-config.entity';
-import { WarehouseDetailsEntity } from './warehouse-details.entity';
 import { ReturnsProcessConfigEntity } from './returns-process-config.entity';
 import { DestructionProcessConfigEntity } from './destruction-process-config.entity';
 import { MedicalDeviceReleaseConfigEntity } from './medical-device-release-config.entity';
 import { MandatoryProblemReportingConfigEntity } from './mandatory-problem-reporting-config.entity';
-import { AnnualActivitiesConfigEntity } from './annual-activities-config.entity';
 import { ShippingProcessConfigEntity } from './shipping-process-config.entity';
 import { ProductEntity } from '@qc/modules/products/entities';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
@@ -69,29 +69,9 @@ export class ClientInformationRecordEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     qualityManualRef: string;
 
-    @ApiProperty({ example: 'N/A', description: 'Brand Manager information' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    brandManager: string;
-
-    @ApiProperty({ example: 'Yes', description: 'Document Control to send to Client' })
-    @Column({ type: 'boolean', default: false })
-    documentControlToClient: boolean;
-
-    @ApiProperty({ example: 'Hard Copy', description: 'Document delivery method' })
-    @Column({ type: 'varchar', length: 50, nullable: true })
-    documentDeliveryMethod: string;
-
-    @ApiProperty({ example: 'contact@example.com', description: 'Contact for document control' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    documentControlContactEmail: string;
-
-    @ApiProperty({ example: 'Electronically', description: 'How is training being delivered' })
-    @Column({ type: 'varchar', length: 100, nullable: true })
-    trainingDeliveryMethod: string;
-
-    @ApiProperty({ example: 'QCO', description: 'Who sends/arranges the training' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    trainingArrangedBy: string;
+    @ApiProperty({ example: '3PL warehouse', description: 'Product storage type from General Overview' })
+    @Column({ type: 'varchar', length: 50, nullable: true, name: 'product_storage_type' })
+    productStorageType: string;
 
     @ManyToMany(() => ProductEntity)
     @JoinTable({
@@ -111,6 +91,9 @@ export class ClientInformationRecordEntity {
 
     @OneToMany(() => ClientInformationRecordLicensableActivityEntity, (activity) => activity.clientInformationRecord)
     licensableActivities: ClientInformationRecordLicensableActivityEntity[];
+
+    @OneToMany(() => ClientInformationRecordGeneralOverviewEntity, (overview) => overview.clientInformationRecord)
+    generalOverview: ClientInformationRecordGeneralOverviewEntity[];
 
     @OneToMany(() => ClientInformationRecordDocumentApprovalEntity, (approval) => approval.clientInformationRecord)
     documentApprovals: ClientInformationRecordDocumentApprovalEntity[];
@@ -133,12 +116,6 @@ export class ClientInformationRecordEntity {
     @OneToMany(() => TempExcursionPostReleaseConfigEntity, (config) => config.clientInformationRecord)
     tempExcursionPostReleaseConfigs: TempExcursionPostReleaseConfigEntity[];
 
-    @OneToMany(() => WarehouseDetailsEntity, (warehouse) => warehouse.clientInformationRecord)
-    warehouseDetails: WarehouseDetailsEntity[];
-
-    @OneToMany(() => ShippingProcessConfigEntity, (config) => config.clientInformationRecord)
-    shippingProcessConfigs: ShippingProcessConfigEntity[];
-
     @OneToMany(() => ReturnsProcessConfigEntity, (config) => config.clientInformationRecord)
     returnsProcessConfigs: ReturnsProcessConfigEntity[];
 
@@ -150,9 +127,6 @@ export class ClientInformationRecordEntity {
 
     @OneToMany(() => MandatoryProblemReportingConfigEntity, (config) => config.clientInformationRecord)
     mandatoryProblemReportingConfigs: MandatoryProblemReportingConfigEntity[];
-
-    @OneToMany(() => AnnualActivitiesConfigEntity, (config) => config.clientInformationRecord)
-    annualActivitiesConfigs: AnnualActivitiesConfigEntity[];
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp' })

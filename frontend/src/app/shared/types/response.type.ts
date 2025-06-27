@@ -1,4 +1,4 @@
-import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '@/app/shared/dto';
+import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '../../shared/dto';
 import { Observable } from 'rxjs';
 
 export type SingleResponse<T> = Observable<ResponseSingleWrapper<T>>;

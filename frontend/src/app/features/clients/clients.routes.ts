@@ -1,6 +1,6 @@
 import { ClientsComponent } from './components/clients.component';
 import { ClientInformationRecordsComponent } from './components/client-information-records.component';
-import { ClientInformationRecordDetailComponent } from './components/client-information-record-detail.component';
+import { ClientInformationRecordDetailComponent } from './components/cir-details/client-information-record-detail.component';
 import { ClientInformationRecordFormComponent } from './components/client-information-record-form.component';
 import { Routes } from '@angular/router';
 

@@ -18,15 +18,15 @@ export class ReturnsProcessConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.returnsProcessConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ description: 'Warehouse Detail ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'warehouse_detail_id' })
     warehouseDetailId: string;
 
     @ApiProperty({ example: true, description: 'Is there a no-return policy for sterile products?' })

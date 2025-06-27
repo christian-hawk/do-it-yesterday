@@ -19,20 +19,20 @@ export class ShippingProcessConfigService {
     }
 
     /**
-     * Retrieves all shipping process configurations for a specific client record with pagination
-     * @param clientInformationRecordId - The client information record ID
+     * Retrieves all shipping process configurations for a specific warehouse detail with pagination
+     * @param warehouseDetailId - The warehouse detail ID
      * @param page - Page number (default: 1)
      * @param limit - Number of items per page (default: 10)
      * @returns Promise<PaginatedResult<ShippingProcessConfigEntity>> - Paginated list of shipping process configurations
      */
-    async findAllByClientRecord(
-        clientInformationRecordId: string,
+    async findAllByWarehouseDetail(
+        warehouseDetailId: string,
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<ShippingProcessConfigEntity>> {
         const { data, total } =
-            await this.shippingProcessConfigRepository.findByClientInformationRecordIdWithPagination(
-                clientInformationRecordId,
+            await this.shippingProcessConfigRepository.findByWarehouseDetailIdWithPagination(
+                warehouseDetailId,
                 page,
                 limit,
             );

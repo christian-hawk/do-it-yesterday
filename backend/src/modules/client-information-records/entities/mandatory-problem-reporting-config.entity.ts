@@ -18,15 +18,15 @@ export class MandatoryProblemReportingConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.mandatoryProblemReportingConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ description: 'Company Doing Assessment Organization ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'company_doing_assessment_id' })
     companyDoingAssessmentId: string;
 
     @ApiProperty({ example: 'assessment@example.com', description: 'Email for assessment company' })
@@ -34,7 +34,7 @@ export class MandatoryProblemReportingConfigEntity {
     assessmentEmail: string;
 
     @ApiProperty({ description: 'Company Responsible for Reporting Organization ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'company_responsible_for_reporting_id' })
     companyResponsibleForReportingId: string;
 
     @ApiProperty({ example: 'reporting@example.com', description: 'Email for reporting company' })

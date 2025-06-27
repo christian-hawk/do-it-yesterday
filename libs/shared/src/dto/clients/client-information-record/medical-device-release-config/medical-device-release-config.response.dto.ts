@@ -37,11 +37,11 @@ export class MedicalDeviceReleaseConfigResponseDto {
     destructionApprovedByQc: boolean;
 
     /**
-     * Comments on medical device release process
+     * Notes on medical device release process
      * @example 'N/A - Not applicable for Jazz products'
      */
     @Expose()
-    comments?: string;
+    notes?: string;
 
     /**
      * Creation timestamp

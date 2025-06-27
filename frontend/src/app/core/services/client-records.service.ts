@@ -1,0 +1,227 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { EMPTY, Observable } from 'rxjs';
+import { expand, map, reduce } from 'rxjs/operators';
+import { APP_CONFIG } from '@environments/environment';
+
+import { ResponsePaginatedWrapper } from '@/app/shared/dto';
+import {
+    ClientInformationRecordResponseDto,
+    ProductResponseDto,
+    OrganizationResponseDto,
+    ContactResponseDto,
+    SopResponseDto,
+    EntityContactResponseDto,
+    DispositionProcessConfigResponseDto,
+    HcLotReleaseConfigResponseDto,
+    ComplaintsProcessConfigResponseDto,
+    PvProcessConfigResponseDto,
+    RecallProcessConfigResponseDto,
+    TempExcursionPostReleaseConfigResponseDto,
+    WarehouseDetailsResponseDto,
+    WarehouseProductManagementResponseDto,
+    ShippingProcessConfigResponseDto,
+    CreateClientInformationRecordRequestDto,
+    UpdateClientInformationRecordRequestDto,
+    ReturnsProcessConfigResponseDto,
+    DestructionProcessConfigResponseDto,
+    MedicalDeviceReleaseConfigResponseDto,
+    MandatoryProblemReportingConfigResponseDto
+} from '@qc/shared';
+
+type ClientRecord = ClientInformationRecordResponseDto;
+type Product = ProductResponseDto;
+type Organization = OrganizationResponseDto;
+type Contact = ContactResponseDto;
+type SOP = SopResponseDto;
+type EntityContact = EntityContactResponseDto;
+type DispositionProcessConfig = DispositionProcessConfigResponseDto;
+type HCLotReleaseConfig = HcLotReleaseConfigResponseDto;
+type ComplaintsProcessConfig = ComplaintsProcessConfigResponseDto;
+type PVProcessConfig = PvProcessConfigResponseDto;
+type RecallProcessConfig = RecallProcessConfigResponseDto;
+type TempExcursionPostReleaseConfig = TempExcursionPostReleaseConfigResponseDto;
+type WarehouseDetails = WarehouseDetailsResponseDto;
+type WarehouseProductManagement = WarehouseProductManagementResponseDto;
+type ShippingProcessConfig = ShippingProcessConfigResponseDto;
+type ReturnsProcessConfig = ReturnsProcessConfigResponseDto;
+type DestructionProcessConfig = DestructionProcessConfigResponseDto;
+type MedicalDeviceReleaseConfig = MedicalDeviceReleaseConfigResponseDto;
+type MandatoryProblemReportingConfig = MandatoryProblemReportingConfigResponseDto;
+
+interface ClientRecordDetails extends ClientRecord {
+    products: Product[];
+    organizations: Organization[];
+    contacts: Contact[];
+    dispositionConfig?: DispositionProcessConfig;
+    hcLotReleaseConfigs: HCLotReleaseConfig[];
+    complaintsConfig?: ComplaintsProcessConfig;
+    pvConfig?: PVProcessConfig;
+    recallConfig?: RecallProcessConfig;
+    tempExcursionConfig?: TempExcursionPostReleaseConfig;
+    warehouseDetails: WarehouseDetails[];
+    warehouseProductManagement: WarehouseProductManagement[];
+    shippingConfigs: ShippingProcessConfig[];
+    returnsConfig?: ReturnsProcessConfig;
+    destructionConfig?: DestructionProcessConfig;
+    medicalDeviceReleaseConfig?: MedicalDeviceReleaseConfigResponseDto;
+    mandatoryProblemReportingConfig?: MandatoryProblemReportingConfigResponseDto;
+}
+
+type CreateClientInformationRecordRequest = CreateClientInformationRecordRequestDto;
+type UpdateClientInformationRecordRequest = UpdateClientInformationRecordRequestDto;
+
+interface ContactWithRole extends Contact {
+    roleDescription?: string;
+    context?: string;
+}
+
+@Injectable({
+    providedIn: 'root'
+})
+export class ClientRecordsService {
+    private http = inject(HttpClient);
+    private apiUrl = `${APP_CONFIG.apiUrl}/client-information-records`;
+    private organizationsApiUrl = `${APP_CONFIG.apiUrl}/organizations`;
+
+    private fetchAllPages<T>(url: string): Observable<T[]> {
+        const getPage = (pageNumber: number): Observable<ResponsePaginatedWrapper<T>> => {
+            const params = new HttpParams()
+                .set('page', pageNumber.toString())
+                .set('limit', '100');
+            return this.http.get<ResponsePaginatedWrapper<T>>(url, { params });
+        };
+
+        return getPage(1).pipe(
+            expand(response => {
+                if (response.meta.currentPage < response.meta.totalPages) {
+                    return getPage(response.meta.currentPage + 1);
+                }
+                return EMPTY;
+            }),
+            map(response => response.data),
+            reduce((acc, data) => acc.concat(data), [] as T[]),
+        );
+    }
+
+    getClientRecords(page: number = 1, limit: number = 10): Observable<ResponsePaginatedWrapper<ClientRecord>> {
+        const params = new HttpParams()
+            .set('page', page.toString())
+            .set('limit', limit.toString());
+        return this.http.get<ResponsePaginatedWrapper<ClientRecord>>(this.apiUrl, { params });
+    }
+
+    getClientRecord(id: string): Observable<any> {
+        return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
+            map(response => response.data)
+        );
+    }
+
+    createClientRecord(record: CreateClientInformationRecordRequest): Observable<ClientRecord> {
+        return this.http.post<ClientRecord>(this.apiUrl, record);
+    }
+
+    updateClientRecord(id: number, record: UpdateClientInformationRecordRequest): Observable<ClientRecord> {
+        return this.http.patch<ClientRecord>(`${this.apiUrl}/${id}`, record);
+    }
+
+    getProductsForClient(recordId: string): Observable<Product[]> {
+        return this.fetchAllPages<Product>(`${this.apiUrl}/${recordId}/products`);
+    }
+
+    getOrganizationsForClient(recordId: string): Observable<Organization[]> {
+        return this.fetchAllPages<Organization>(`${this.apiUrl}/${recordId}/organizations`);
+    }
+
+    getContactsForClient(recordId: string): Observable<ContactWithRole[]> {
+        return this.fetchAllPages<ContactWithRole>(`${this.apiUrl}/${recordId}/contacts`);
+    }
+
+    getContactsForOrganization(organizationId: string): Observable<any[]> {
+        return this.http.get<any>(`${this.organizationsApiUrl}/${organizationId}/contacts`).pipe(
+            map(response => response.data || [])
+        );
+    }
+
+    getSOPsForClient(recordId: string): Observable<SOP[]> {
+        return this.http.get<SOP[]>(`${APP_CONFIG.apiUrl}/sops`).pipe(
+            map(sops => sops.filter((sop: any) => sop.clientRecordId === recordId))
+        );
+    }
+
+    getDispositionProcessConfig(clientRecordId: string): Observable<DispositionProcessConfig | null> {
+        return this.fetchAllPages<DispositionProcessConfig>(`${this.apiUrl}/${clientRecordId}/disposition-process-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getComplaintsProcessConfig(clientRecordId: string): Observable<ComplaintsProcessConfig | null> {
+        return this.fetchAllPages<ComplaintsProcessConfig>(`${this.apiUrl}/${clientRecordId}/complaints-process-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getPVProcessConfig(clientRecordId: string): Observable<PVProcessConfig | null> {
+        return this.fetchAllPages<PVProcessConfig>(`${this.apiUrl}/${clientRecordId}/pv-process-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getRecallProcessConfig(clientRecordId: string): Observable<RecallProcessConfig | null> {
+        return this.fetchAllPages<RecallProcessConfig>(`${this.apiUrl}/${clientRecordId}/recall-process-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getTempExcursionPostReleaseConfig(clientRecordId: string): Observable<TempExcursionPostReleaseConfig | null> {
+        return this.fetchAllPages<TempExcursionPostReleaseConfig>(`${this.apiUrl}/${clientRecordId}/temp-excursion-post-release-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getReturnsProcessConfig(clientRecordId: string): Observable<ReturnsProcessConfig | null> {
+        return this.fetchAllPages<ReturnsProcessConfig>(`${this.apiUrl}/${clientRecordId}/returns-process-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getDestructionProcessConfig(clientRecordId: string): Observable<DestructionProcessConfig | null> {
+        return this.fetchAllPages<DestructionProcessConfig>(`${this.apiUrl}/${clientRecordId}/destruction-process-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getMedicalDeviceReleaseConfig(clientRecordId: string): Observable<MedicalDeviceReleaseConfig | null> {
+        return this.fetchAllPages<MedicalDeviceReleaseConfig>(`${this.apiUrl}/${clientRecordId}/medical-device-release-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getMandatoryProblemReportingConfig(clientRecordId: string): Observable<MandatoryProblemReportingConfig | null> {
+        return this.fetchAllPages<MandatoryProblemReportingConfig>(`${this.apiUrl}/${clientRecordId}/mandatory-problem-reporting-config`).pipe(
+            map(configs => configs.length > 0 ? configs[0] : null)
+        );
+    }
+
+    getHCLotReleaseConfigs(clientRecordId: string): Observable<HCLotReleaseConfig[]> {
+        return this.fetchAllPages<HCLotReleaseConfig>(`${this.apiUrl}/${clientRecordId}/hc-lot-release-config`);
+    }
+
+    getWarehouseDetails(clientRecordId: string): Observable<WarehouseDetails[]> {
+        return this.fetchAllPages<WarehouseDetails>(`${this.apiUrl}/${clientRecordId}/warehouse-details`);
+    }
+
+    getWarehouseProductManagement(clientRecordId: string): Observable<WarehouseProductManagement[]> {
+        return this.fetchAllPages<WarehouseProductManagement>(`${this.apiUrl}/${clientRecordId}/warehouse-product-management`);
+    }
+
+    getShippingProcessConfigs(clientRecordId: string): Observable<ShippingProcessConfig[]> {
+        return this.fetchAllPages<ShippingProcessConfig>(`${this.apiUrl}/${clientRecordId}/shipping-process-config`);
+    }
+
+    getDocumentApprovals(clientRecordId: string): Observable<any[]> {
+        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/document-approvals`).pipe(
+            map(response => response.data || [])
+        );
+    }
+}

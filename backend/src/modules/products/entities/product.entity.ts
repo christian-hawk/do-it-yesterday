@@ -11,7 +11,7 @@ import {
     DeleteDateColumn,
 } from 'typeorm';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
-import { ProductSiteRoleEntity } from './product-site-role.entity';
+import { ProductOrganizationRoleEntity } from './product-organization-role.entity';
 
 @Entity('products')
 export class ProductEntity {
@@ -20,15 +20,15 @@ export class ProductEntity {
     id: string;
 
     @ApiProperty({ example: 'MediProduct', description: 'Official name of the product' })
-    @Column({ type: 'varchar', length: 255, unique: true })
+    @Column({ type: 'varchar', length: 255, unique: true, name: 'product_name' })
     productName: string;
 
     @ApiProperty({ example: 'MPD-123', description: 'Alternate name or research code' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'alternate_name' })
     alternateName: string;
 
     @ApiProperty({ description: 'Marketing Authorization Holder' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'mah_organization_id' })
     mahOrganizationId: string;
 
     @ManyToOne(() => OrganizationEntity)
@@ -36,25 +36,25 @@ export class ProductEntity {
     mahOrganization: OrganizationEntity;
 
     @ApiProperty({ description: 'Notes on product discontinuation/status' })
-    @Column({ type: 'text', nullable: true })
+    @Column({ type: 'text', nullable: true, name: 'discontinuation_notes' })
     discontinuationNotes: string;
 
     @ApiProperty({ description: 'Notes on HC approval and launch dates' })
-    @Column({ type: 'text', nullable: true })
+    @Column({ type: 'text', nullable: true, name: 'approval_launch_notes' })
     approvalLaunchNotes: string;
 
-    @OneToMany(() => ProductSiteRoleEntity, (productSiteRole) => productSiteRole.product)
-    productSiteRoles: ProductSiteRoleEntity[];
+    @OneToMany(() => ProductOrganizationRoleEntity, (productOrganizationRole) => productOrganizationRole.product)
+    productOrganizationRoles: ProductOrganizationRoleEntity[];
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
-    @CreateDateColumn({ type: 'timestamp' })
+    @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 
     @ApiProperty({ description: 'Timestamp when the record was last updated' })
-    @UpdateDateColumn({ type: 'timestamp' })
+    @UpdateDateColumn({ type: 'timestamp', name: 'updated_at' })
     updatedAt: Date;
 
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
-    @DeleteDateColumn({ type: 'timestamp', nullable: true })
+    @DeleteDateColumn({ type: 'timestamp', nullable: true, name: 'deleted_at' })
     deletedAt: Date | null;
 }

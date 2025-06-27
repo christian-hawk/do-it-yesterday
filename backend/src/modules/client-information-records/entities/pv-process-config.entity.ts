@@ -18,15 +18,15 @@ export class PvProcessConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.pvProcessConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ description: 'AE Assessment Organization ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'ae_assessment_organization_id' })
     aeAssessmentOrganizationId: string;
 
     @ApiProperty({ example: 'ae.reports@example.com', description: 'Email for AE reporting' })
@@ -34,7 +34,7 @@ export class PvProcessConfigEntity {
     aeReportingEmail: string;
 
     @ApiProperty({ description: 'PMS Organization ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'pms_organization_id' })
     pmsOrganizationId: string;
 
     @ApiProperty({ example: 'pms@example.com', description: 'Email for PMS activities' })
@@ -42,7 +42,7 @@ export class PvProcessConfigEntity {
     pmsEmail: string;
 
     @ApiProperty({ description: 'Literature Search Organization ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'literature_search_organization_id' })
     literatureSearchOrganizationId: string;
 
     @ApiProperty({ example: 'Q&C not involved for AE assessment', description: 'Notes on PV process' })

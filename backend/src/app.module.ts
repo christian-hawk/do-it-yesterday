@@ -15,7 +15,6 @@ import { CommonModule } from './modules/common/common.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { EventsModule } from './modules/events/events.module';
 import { ContactsModule } from './modules/contacts';
-import { SitesModule } from './modules/sites';
 import { OrganizationsModule } from './modules/organizations';
 import { ProductsModule } from './modules/products';
 import { CaslModule } from '@qc/modules/casl/casl.module';
@@ -24,6 +23,8 @@ import { AppThrottlerModule } from './core/throttler/throttler.module';
 import { ConfigKey } from '@qc/core/enums';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ClientInformationRecordsModule } from '@qc/modules/client-information-records';
+import { WarehousesModule } from './modules/warehouses/warehouses.module';
+import { SopsModule } from './modules/sops/sops.module';
 import { NotificationsModule } from '@qc/modules/notifications';
 
 @Module({
@@ -87,9 +88,10 @@ import { NotificationsModule } from '@qc/modules/notifications';
         AdminModule,
         EventsModule,
         ContactsModule,
-        SitesModule,
         OrganizationsModule,
         ProductsModule,
+        WarehousesModule,
+        SopsModule,
         ClientInformationRecordsModule,
         NotificationsModule,
     ],

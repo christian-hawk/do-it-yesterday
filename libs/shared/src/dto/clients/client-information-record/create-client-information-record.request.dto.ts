@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength } from 'class-validator';
 
 export class CreateClientInformationRecordRequestDto {
     /**
@@ -55,7 +55,7 @@ export class CreateClientInformationRecordRequestDto {
 
     /**
      * General notes from overview section
-     * @example 'Long-standing client with complex regulatory requirements'
+     * @example 'Q&C SOPs & systems are used for all quality activities including disposition, complaint handling, and pharmacovigilance.'
      */
     @IsOptional()
     @IsString()
@@ -71,55 +71,11 @@ export class CreateClientInformationRecordRequestDto {
     qualityManualRef?: string;
 
     /**
-     * Brand Manager information for the client
-     * @example 'N/A'
-     */
-    @IsOptional()
-    @IsString()
-    @MaxLength(255)
-    brandManager?: string;
-
-    /**
-     * Whether document control should be sent to client
-     * @example true
-     */
-    @IsOptional()
-    @IsBoolean()
-    documentControlToClient?: boolean;
-
-    /**
-     * Method of document delivery to client
-     * @example 'Hard Copy'
+     * Product storage type from General Overview section
+     * @example '3PL warehouse'
      */
     @IsOptional()
     @IsString()
     @MaxLength(50)
-    documentDeliveryMethod?: string;
-
-    /**
-     * Contact email for document control purposes
-     * @example 'contact@example.com'
-     */
-    @IsOptional()
-    @IsString()
-    @MaxLength(255)
-    documentControlContactEmail?: string;
-
-    /**
-     * Method of training delivery to client
-     * @example 'Electronically'
-     */
-    @IsOptional()
-    @IsString()
-    @MaxLength(100)
-    trainingDeliveryMethod?: string;
-
-    /**
-     * Who sends or arranges the training
-     * @example 'QCO'
-     */
-    @IsOptional()
-    @IsString()
-    @MaxLength(255)
-    trainingArrangedBy?: string;
+    productStorageType?: string;
 } 

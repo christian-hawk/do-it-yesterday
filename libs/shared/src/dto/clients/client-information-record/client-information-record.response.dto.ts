@@ -1,5 +1,37 @@
 import { Expose, Type } from 'class-transformer';
 
+export class DocumentApprovalResponseDto {
+    @Expose()
+    id: string;
+
+    @Expose()
+    clientInformationRecordId: string;
+
+    @Expose()
+    signedBy?: string;
+
+    @Expose()
+    signerName?: string;
+
+    @Expose()
+    signingReason?: string;
+
+    @Expose()
+    @Type(() => Date)
+    signingTime?: Date;
+
+    @Expose()
+    signatureHash?: string;
+
+    @Expose()
+    @Type(() => Date)
+    createdAt: Date;
+
+    @Expose()
+    @Type(() => Date)
+    updatedAt: Date;
+}
+
 export class ClientInformationRecordResponseDto {
     /**
      * Unique identifier for the client information record
@@ -53,7 +85,7 @@ export class ClientInformationRecordResponseDto {
 
     /**
      * General notes from overview section
-     * @example 'Long-standing client with complex regulatory requirements'
+     * @example 'Q&C SOPs & systems are used for all quality activities including disposition, complaint handling, and pharmacovigilance.'
      */
     @Expose()
     generalOverviewNotes: string;
@@ -64,6 +96,13 @@ export class ClientInformationRecordResponseDto {
      */
     @Expose()
     qualityManualRef: string;
+
+    /**
+     * Product storage type from General Overview section
+     * @example '3PL warehouse'
+     */
+    @Expose()
+    productStorageType: string;
 
     /**
      * Brand Manager information for the client

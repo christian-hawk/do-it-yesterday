@@ -3,13 +3,10 @@ import {
     Column,
     CreateDateColumn,
     Entity,
-    JoinColumn,
-    ManyToOne,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
 } from 'typeorm';
-import { ClientInformationRecordEntity } from './client-information-record.entity';
 
 @Entity('shipping_process_configs')
 export class ShippingProcessConfigEntity {
@@ -17,49 +14,59 @@ export class ShippingProcessConfigEntity {
     @ApiProperty({ description: 'Unique identifier' })
     id: string;
 
-    @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
-    clientInformationRecordId: string;
+    @ApiProperty({ description: 'Warehouse Detail ID reference' })
+    @Column({ type: 'uuid', name: 'warehouse_detail_id' })
+    warehouseDetailId: string;
 
-    @ManyToOne(() => ClientInformationRecordEntity, (record) => record.shippingProcessConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
-    clientInformationRecord: ClientInformationRecordEntity;
+    @ApiProperty({ description: 'Product ID reference' })
+    @Column({ type: 'uuid', name: 'product_id' })
+    productId: string;
 
-    @ApiProperty({ example: 'INBOUND', description: 'Shipping direction (INBOUND or OUTBOUND)' })
+    @ApiProperty({ example: 'Inbound', description: 'Shipping direction (Inbound or Outbound)' })
     @Column({ type: 'varchar', length: 10 })
-    shippingDirection: string;
+    direction: string;
 
-    @ApiProperty({ example: 'Lynden Logistics', description: 'Shipping couriers used' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    shippingCouriers: string;
+    @ApiProperty({ example: true, description: 'Is controlled temperature shipping used?' })
+    @Column({ type: 'boolean', default: false })
+    controlledTempShippingUsed: boolean;
 
-    @ApiProperty({ description: 'Client Logistics Contact ID' })
-    @Column({ type: 'uuid', nullable: true })
-    clientLogisticsContactId: string;
-
-    @ApiProperty({ example: 'derry.ofarrell@jazzpharma.com', description: 'Shipment notification email' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    shipmentNotificationEmail: string;
-
-    @ApiProperty({
-        example: 'Standard advance notification required',
-        description: 'Advance notification requirements',
-    })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    advanceNotificationReq: string;
-
-    @ApiProperty({ example: 'Monday-Friday business hours', description: 'Delivery schedule restrictions' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    deliveryScheduleRestrictions: string;
-
-    @ApiProperty({
-        example: 'Follow cold chain requirements for temperature-sensitive products',
-        description: 'Special handling instructions',
-    })
+    @ApiProperty({ example: 'Topa Thermal, CSafe RKN, Credo Cubes', description: 'Type of container/vehicle' })
     @Column({ type: 'text', nullable: true })
-    specialHandlingInstructions: string;
+    containerOrVehicleType: string;
 
-    @ApiProperty({ example: 'Jazz logistics managed through Lynden', description: 'Notes' })
+    @ApiProperty({ example: true, description: 'Are temperature data loggers used?' })
+    @Column({ type: 'boolean', default: false })
+    tempDataLoggersUsed: boolean;
+
+    @ApiProperty({ example: 'LIBERO CB, Sensitech', description: 'Type of logger' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    loggerType: string;
+
+    @ApiProperty({ example: 'Internal', description: 'Logger location (Internal, External for inbound)' })
+    @Column({ type: 'varchar', length: 50, nullable: true })
+    loggerLocation: string;
+
+    @ApiProperty({ example: true, description: 'Is heated service required?' })
+    @Column({ type: 'boolean', default: false })
+    heatedServiceRequired: boolean;
+
+    @ApiProperty({ example: 'November-March', description: 'Date range for heated service' })
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    heatedServiceDateRange: string;
+
+    @ApiProperty({ example: true, description: 'Protect from freezing required (for Outbound)' })
+    @Column({ type: 'boolean', default: false })
+    protectFromFreezingRequired: boolean;
+
+    @ApiProperty({ example: 'DHL Global Forwarding, FedEx Custom Critical, ATS', description: 'Transportation provider name' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    transportationProviderName: string;
+
+    @ApiProperty({ description: 'Client logistics contact ID' })
+    @Column({ type: 'uuid', nullable: true, name: 'logistics_contact_id' })
+    logisticsContactId: string;
+
+    @ApiProperty({ example: 'Alternate providers, US-labelled product details', description: 'Notes' })
     @Column({ type: 'text', nullable: true })
     notes: string;
 

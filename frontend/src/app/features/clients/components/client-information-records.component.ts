@@ -1,16 +1,18 @@
 import { HeaderComponent } from '@/app/shared/components';
-import { Component, signal, ViewChild } from '@angular/core';
+import { Component, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
-import { ClientRecord } from '@/app/shared/interfaces';
-import { mockClientRecords } from '../data/mock-client-data';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { ContextMenu, ContextMenuModule } from 'primeng/contextmenu';
 import { MenuItem } from 'primeng/api';
+import { ClientRecordsService } from '../../../core/services/client-records.service';
+import { ClientInformationRecordResponseDto } from '@qc/shared';
+
+type ClientRecord = ClientInformationRecordResponseDto;
 
 @Component({
     selector: 'qc-client-information-records',
@@ -90,52 +92,28 @@ import { MenuItem } from 'primeng/api';
                         <ng-template pTemplate="body" let-record>
                             <tr>
                                 <td>
-                                    <div class="min-h-[48px] flex flex-col justify-center">
-                                        <a
-                                            [routerLink]="[record.recordId]"
-                                            class="text-sm font-bold hover:underline"
-                                            >{{ record.documentNumber }}</a
-                                        >
-                                        <div class="text-sm text-gray-500">{{ record.qualityManualRef }}</div>
-                                    </div>
+                                    <a
+                                        [routerLink]="['/clients/records', record.id]"
+                                        class="text-lime-600 hover:underline font-medium"
+                                    >
+                                        {{ record.documentNumber }}
+                                    </a>
                                 </td>
                                 <td>
-                                    <div class="min-h-[48px] flex flex-col justify-center">
-                                        <div class="text-sm font-medium text-gray-900">{{ record.clientName }}</div>
-                                        <div class="text-sm text-gray-500">
-                                            <span *ngIf="record.clientWebsite; else noWebsite" class="opacity-50">
-                                                {{ record.clientWebsite }}
-                                            </span>
-                                            <ng-template #noWebsite>
-                                                <span class="text-transparent">-</span>
-                                            </ng-template>
-                                        </div>
-                                    </div>
+                                    <div class="font-semibold">{{ record.clientName }}</div>
+                                    <a
+                                        *ngIf="record.clientWebsite"
+                                        [href]="'//' + record.clientWebsite"
+                                        target="_blank"
+                                        class="text-sm text-neutral-500 hover:underline"
+                                    >
+                                        {{ record.clientWebsite }}
+                                    </a>
                                 </td>
-                                <td>
-                                    <div class="min-h-[48px] flex items-center">
-                                        <div class="text-sm text-gray-900">
-                                            {{ record.clientAddress || 'Not specified' }}
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="min-h-[48px] flex items-center">
-                                        <div class="text-sm text-gray-900">
-                                            {{ record.servicesProvidedByQC || 'Not specified' }}
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="min-h-[48px] flex items-center">
-                                        <div class="text-sm text-gray-900">{{ formatDate(record.asOfDate) }}</div>
-                                    </div>
-                                </td>
-                                <td>
-                                    <div class="min-h-[48px] flex items-center">
-                                        <div class="text-sm text-gray-900">{{ formatDate(record.updatedAt) }}</div>
-                                    </div>
-                                </td>
+                                <td>{{ record.clientAddress }}</td>
+                                <td>{{ record.servicesProvidedByQc }}</td>
+                                <td>{{ formatDate(record.asOfDate) }}</td>
+                                <td>{{ formatDate(record.updatedAt) }}</td>
                                 <td>
                                     <div class="min-h-[48px] flex items-center justify-end">
                                         <p-button
@@ -157,9 +135,9 @@ import { MenuItem } from 'primeng/api';
         <p-contextMenu #cm [model]="contextMenuItems" appendTo="body" />
     `,
 })
-export class ClientInformationRecordsComponent {
-    allRecords = signal<ClientRecord[]>(mockClientRecords);
-    filteredRecords = signal<ClientRecord[]>(mockClientRecords);
+export class ClientInformationRecordsComponent implements OnInit {
+    allRecords = signal<ClientRecord[]>([]);
+    filteredRecords = signal<ClientRecord[]>([]);
     filterForm: FormGroup;
 
     @ViewChild('cm') cm!: ContextMenu;
@@ -181,6 +159,7 @@ export class ClientInformationRecordsComponent {
     constructor(
         private router: Router,
         private fb: FormBuilder,
+        private clientRecordsService: ClientRecordsService
     ) {
         this.filterForm = this.fb.group({
             searchTerm: [''],
@@ -189,6 +168,17 @@ export class ClientInformationRecordsComponent {
         });
         this.filterForm.valueChanges.subscribe(() => {
             this.filterRecords();
+        });
+    }
+
+    ngOnInit(): void {
+        this.loadRecords();
+    }
+
+    loadRecords(): void {
+                this.clientRecordsService.getClientRecords().subscribe(response => {
+            this.allRecords.set(response.data);
+            this.filteredRecords.set(response.data);
         });
     }
 
@@ -208,8 +198,8 @@ export class ClientInformationRecordsComponent {
         if (this.filterForm.value.serviceFilter) {
             filtered = filtered.filter(
                 (record) =>
-                    record.servicesProvidedByQC &&
-                    record.servicesProvidedByQC
+                    record.servicesProvidedByQc &&
+                    record.servicesProvidedByQc
                         .toLowerCase()
                         .includes(this.filterForm.value.serviceFilter.toLowerCase()),
             );
@@ -239,14 +229,14 @@ export class ClientInformationRecordsComponent {
                 label: 'View',
                 icon: 'pi pi-eye',
                 command: () => {
-                    this.router.navigate(['/clients/records', record.recordId]);
+                                        this.router.navigate(['/clients/records', record.id]);
                 },
             },
             {
                 label: 'Edit',
                 icon: 'pi pi-pencil',
                 command: () => {
-                    this.router.navigate(['/clients/records', record.recordId, 'edit']);
+                                        this.router.navigate(['/clients/records', record.id, 'edit']);
                 },
             },
             {

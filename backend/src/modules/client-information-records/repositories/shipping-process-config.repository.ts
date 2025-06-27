@@ -13,20 +13,20 @@ export class ShippingProcessConfigRepository extends BaseRepository<ShippingProc
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async findByClientInformationRecordId(clientInformationRecordId: string): Promise<ShippingProcessConfigEntity[]> {
+    async findByWarehouseDetailId(warehouseDetailId: string): Promise<ShippingProcessConfigEntity[]> {
         return await this.find({
-            where: { clientInformationRecordId },
+            where: { warehouseDetailId },
             order: { createdAt: 'DESC' },
         });
     }
 
-    async findByClientInformationRecordIdWithPagination(
-        clientInformationRecordId: string,
+    async findByWarehouseDetailIdWithPagination(
+        warehouseDetailId: string,
         page: number = 1,
         limit: number = 10,
     ): Promise<{ data: ShippingProcessConfigEntity[]; total: number }> {
         const [data, total] = await this.findAndCount({
-            where: { clientInformationRecordId },
+            where: { warehouseDetailId },
             order: { createdAt: 'DESC' },
             skip: (page - 1) * limit,
             take: limit,

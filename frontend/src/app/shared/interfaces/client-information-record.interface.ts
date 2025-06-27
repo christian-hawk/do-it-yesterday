@@ -1,5 +1,8 @@
+import { OrganizationType, SyncStatus, ShippingDirection } from '@qc/shared';
+
+/** @deprecated Use ClientInformationRecordResponseDto from @qc/shared instead */
 export interface ClientRecord {
-    recordId: number;
+    recordId: string;
     documentNumber: string;
     clientName: string;
     clientAddress?: string;
@@ -8,35 +11,44 @@ export interface ClientRecord {
     servicesProvidedByQC?: string;
     generalOverviewNotes?: string;
     qualityManualRef?: string;
+    productStorageType?: string;
     createdAt: string;
     updatedAt: string;
 }
 
+/** @deprecated Use ProductResponseDto from @qc/shared instead */
 export interface Product {
-    productId: number;
+    productId: string;
     productName: string;
     alternateName?: string;
-    mahOrganizationId?: number;
+    mahOrganizationId?: string;
     discontinuationNotes?: string;
     approvalLaunchNotes?: string;
-    clientRecordId: number;
+    clientRecordId: string;
 }
 
+/** @deprecated Use OrganizationResponseDto from @qc/shared instead */
 export interface Organization {
-    organizationId: number;
+    organizationId: string;
     organizationName: string;
     address?: string;
-    organizationType: 'Importer' | 'Distributor' | 'MAH' | '3PL' | 'Client';
+    country?: string;
+    organizationType: OrganizationType;
     delNumber?: string;
+    hasDel?: boolean;
     nhpSiteLicence?: string;
+    hasNhpSiteLicence?: boolean;
     mdelNumber?: string;
+    hasMdel?: boolean;
     dealersLicence?: string;
+    hasDealersLicence?: boolean;
+    isMra?: boolean;
     notes?: string;
-    clientRecordId: number;
+    clientRecordId?: string;
 }
 
 export interface Site {
-    siteId: number;
+    siteId: string;
     siteName: string;
     address?: string;
     country?: string;
@@ -47,16 +59,18 @@ export interface Site {
     notes?: string;
 }
 
+/** @deprecated Use ContactResponseDto from @qc/shared instead */
 export interface Contact {
-    contactId: number;
+    contactId: string;
     fullName: string;
     positionTitle?: string;
     email?: string;
     phone?: string;
 }
 
+/** @deprecated Use SopResponseDto from @qc/shared instead */
 export interface SOP {
-    sopId: number;
+    sopId: string;
     zenQmsId?: string;
     sopNumber: string;
     sopTitle?: string;
@@ -67,38 +81,46 @@ export interface SOP {
     managedBy?: string;
     context?: string;
     lastSyncedAt?: string;
-    syncStatus?: 'Success' | 'Pending' | 'Error';
+    syncStatus?: SyncStatus;
 }
 
 export interface LicensableActivity {
-    recordActivityId: number;
-    recordId: number;
+    recordActivityId: string;
+    recordId: string;
     activityType: string;
     isSelected: boolean;
-    productStorageDetail?: string;
 }
 
 export interface EntityContact {
-    entityContactId: number;
-    contactId: number;
-    entityId: number;
+    entityContactId: string;
+    contactId: string;
+    entityId: string;
     entityType: 'ClientRecord' | 'Organization' | 'Site' | 'ProductProcess';
     roleDescription?: string;
     context?: string;
 }
 
 export interface ProductSiteRole {
-    productSiteRoleId: number;
-    productId: number;
-    siteId: number;
+    productSiteRoleId: string;
+    productId: string;
+    siteId: string;
     roleType: 'Fabricator' | 'PrimaryPackager' | 'SecondaryPackager' | 'Tester';
     isPrimarySiteForRole: boolean;
     notes?: string;
 }
 
+export interface ProductOrganizationRole {
+    productOrganizationRoleId: string;
+    productId: string;
+    organizationId: string;
+    roleType: OrganizationType;
+    isPrimaryForRole: boolean;
+    notes?: string;
+}
+
 export interface ProductTesterDetails {
-    productTesterDetailId: number;
-    productSiteRoleId: number;
+    productTesterDetailId: string;
+    productSiteRoleId: string;
     testingServiceAPI: boolean;
     testingServiceID: boolean;
     testingServiceConfirmatory: boolean;
@@ -108,11 +130,11 @@ export interface ProductTesterDetails {
 }
 
 export interface DispositionProcessConfig {
-    dispositionConfigId: number;
-    clientRecordId: number;
-    productId?: number;
-    qaDocPackageProviderContactId?: number;
-    receivingDocsProviderContactId?: number;
+    dispositionConfigId: string;
+    clientRecordId: string;
+    productId?: string;
+    qaDocPackageProviderContactId?: string;
+    receivingDocsProviderContactId?: string;
     samplingRequired: boolean;
     samplingNotes?: string;
     packagingInspectionByQnC: boolean;
@@ -122,23 +144,24 @@ export interface DispositionProcessConfig {
     releaseNotificationFormat?: string;
     approvalEmailTo?: string;
     approvalEmailCC?: string;
-    tempDataLoggerContactId?: number;
+    tempDataLoggerContactId?: string;
     assessmentNotes?: string;
+    notes?: string;
 }
 
 export interface HCLotReleaseConfig {
-    hcLotReleaseConfigId: number;
-    clientRecordId: number;
-    productId: number;
+    hcLotReleaseConfigId: string;
+    clientRecordId: string;
+    productId: string;
     submittedBy?: string;
     submissionEmailTo?: string;
     notes?: string;
 }
 
 export interface ComplaintsProcessConfig {
-    complaintsConfigId: number;
-    clientRecordId: number;
-    intakeReportOrganizationId?: number;
+    complaintsConfigId: string;
+    clientRecordId: string;
+    intakeReportOrganizationId?: string;
     intakeReportEmail?: string;
     intakeReportPhone?: string;
     firstProvidedToEmail?: string;
@@ -151,38 +174,39 @@ export interface ComplaintsProcessConfig {
 }
 
 export interface PVProcessConfig {
-    pvConfigId: number;
-    clientRecordId: number;
-    aeAssessmentOrganizationId?: number;
+    pvConfigId: string;
+    clientRecordId: string;
+    aeAssessmentOrganizationId?: string;
     aeReportingEmail?: string;
-    pmsOrganizationId?: number;
+    pmsOrganizationId?: string;
     pmsEmail?: string;
-    literatureSearchOrganizationId?: number;
+    literatureSearchOrganizationId?: string;
     notes?: string;
 }
 
 export interface RecallProcessConfig {
-    recallConfigId: number;
-    clientRecordId: number;
-    emergencyContact1Id?: number;
-    emergencyContact2Id?: number;
-    reportingToHCContactId?: number;
-    followUpToHCContactId?: number;
+    recallConfigId: string;
+    clientRecordId: string;
+    emergencyContact1Id?: string;
+    emergencyContact2Id?: string;
+    reportingToHCContactId?: string;
+    followUpToHCContactId?: string;
+    notes?: string;
 }
 
 export interface TempExcursionPostReleaseConfig {
-    tempExcursionConfigId: number;
-    clientRecordId: number;
+    tempExcursionConfigId: string;
+    clientRecordId: string;
     howEventLogged?: string;
-    intakeOrganizationId?: number;
+    intakeOrganizationId?: string;
     clientQAContactEmail?: string;
     clientProcedureRef?: string;
     notes?: string;
 }
 
 export interface WarehouseDetails {
-    warehouseDetailId: number;
-    organizationId: number;
+    warehouseDetailId: string;
+    organizationId: string;
     clientImporterDELAnnex: boolean;
     hasOwnQMS: boolean;
     usesQnCQMS: boolean;
@@ -199,8 +223,8 @@ export interface WarehouseDetails {
 }
 
 export interface WarehouseProductManagement {
-    warehouseProdMgmtId: number;
-    warehouseDetailId: number;
+    warehouseProdMgmtId: string;
+    warehouseDetailId: string;
     statusControlPrimary?: string;
     wmsSystemName?: string;
     placardControlRef?: string;
@@ -217,10 +241,10 @@ export interface WarehouseProductManagement {
 }
 
 export interface ShippingProcessConfig {
-    shippingConfigId: number;
-    warehouseDetailId: number;
-    productId: number;
-    direction: 'Inbound' | 'Outbound';
+    shippingConfigId: string;
+    warehouseDetailId: string;
+    productId: string;
+    direction: ShippingDirection;
     controlledTempShippingUsed: boolean;
     containerOrVehicleType?: string;
     tempDataLoggersUsed: boolean;
@@ -230,14 +254,14 @@ export interface ShippingProcessConfig {
     heatedServiceDateRange?: string;
     protectFromFreezingRequired: boolean;
     transportationProviderName?: string;
-    logisticsContactId?: number;
+    logisticsContactId?: string;
     notes?: string;
 }
 
 export interface ReturnsProcessConfig {
-    returnsConfigId: number;
-    clientRecordId: number;
-    warehouseDetailId?: number;
+    returnsConfigId: string;
+    clientRecordId: string;
+    warehouseDetailId?: string;
     noReturnPolicyForSterile: boolean;
     allowReturnToStock: boolean;
     returnsFormUsedRef?: string;
@@ -245,9 +269,9 @@ export interface ReturnsProcessConfig {
 }
 
 export interface DestructionProcessConfig {
-    destructionConfigId: number;
-    clientRecordId: number;
-    warehouseDetailId?: number;
+    destructionConfigId: string;
+    clientRecordId: string;
+    warehouseDetailId?: string;
     approvedByQnCOnly: boolean;
     approvedByQnCAndClient: boolean;
     warehouseDamageReportRef?: string;
@@ -257,9 +281,60 @@ export interface DestructionProcessConfig {
     notes?: string;
 }
 
+export interface AnnualActivitiesConfig {
+    annualActivitiesConfigId: string;
+    clientRecordId: string;
+    aprRequired: boolean;
+    aprCoordinatorContactId?: string;
+    aprReportingPeriod?: string;
+    selfInspectionRequired: boolean;
+    selfInspectionCoordinatorContactId?: string;
+    selfInspectionFrequency?: string;
+    qaReviewRequired: boolean;
+    qaReviewCoordinatorContactId?: string;
+    qaReviewFrequency?: string;
+    annualReportHcRequired: boolean;
+    hcAnnualReportContactId?: string;
+    hcAnnualReportRequirements?: string;
+    notes?: string;
+}
+
+export interface MedicalDeviceReleaseConfig {
+    medicalDeviceReleaseConfigId: string;
+    clientRecordId: string;
+    receivedIntoQuarantine: boolean;
+    verificationByQcRequired: boolean;
+    destructionApprovedByQc: boolean;
+    notes?: string;
+}
+
+export interface MandatoryProblemReportingConfig {
+    mandatoryProblemReportingConfigId: string;
+    clientRecordId: string;
+    companyDoingAssessmentId?: string;
+    assessmentEmail?: string;
+    companyResponsibleForReportingId?: string;
+    reportingEmail?: string;
+    notes?: string;
+}
+
+export interface CreateClientInformationRecordRequest {
+    documentNumber: string;
+    clientName: string;
+    clientAddress?: string;
+    clientWebsite?: string;
+    asOfDate: string;
+    servicesProvidedByQC?: string;
+    generalOverviewNotes?: string;
+    qualityManualRef?: string;
+    productStorageType?: string;
+}
+
+export interface UpdateClientInformationRecordRequest extends Partial<CreateClientInformationRecordRequest> {}
+
 export interface DocumentApproval {
-    approvalId: number;
-    recordId: number;
+    approvalId: string;
+    recordId: string;
     signedBy?: string;
     signerName?: string;
     signingReason?: string;
@@ -273,6 +348,7 @@ export interface ClientRecordDetails extends ClientRecord {
     sites: Site[];
     contacts: Contact[];
     sops: SOP[];
+    licensableActivities: LicensableActivity[];
     dispositionConfig?: DispositionProcessConfig;
     hcLotReleaseConfigs: HCLotReleaseConfig[];
     complaintsConfig?: ComplaintsProcessConfig;
@@ -280,10 +356,16 @@ export interface ClientRecordDetails extends ClientRecord {
     recallConfig?: RecallProcessConfig;
     tempExcursionConfig?: TempExcursionPostReleaseConfig;
     warehouseDetails: WarehouseDetails[];
+    warehouseProductManagement: WarehouseProductManagement[];
+    shippingConfigs: ShippingProcessConfig[];
     returnsConfig?: ReturnsProcessConfig;
     destructionConfig?: DestructionProcessConfig;
     documentApprovals: DocumentApproval[];
     productSiteRoles: ProductSiteRole[];
+    productOrganizationRoles: ProductOrganizationRole[];
     productTesterDetails: ProductTesterDetails[];
     entityContacts: EntityContact[];
+    annualActivitiesConfig?: AnnualActivitiesConfig;
+    medicalDeviceReleaseConfig?: MedicalDeviceReleaseConfig;
+    mandatoryProblemReportingConfig?: MandatoryProblemReportingConfig;
 } 

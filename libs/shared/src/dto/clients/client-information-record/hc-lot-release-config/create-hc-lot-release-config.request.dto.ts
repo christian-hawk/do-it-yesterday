@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, IsUUID, IsNumber } from 'class-validator';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class CreateHcLotReleaseConfigRequestDto {
     /**
@@ -25,42 +25,10 @@ export class CreateHcLotReleaseConfigRequestDto {
     submissionEmailTo?: string;
 
     /**
-     * Can override lot release
-     * @example true
-     */
-    @IsOptional()
-    @IsBoolean()
-    canOverrideLotRelease?: boolean;
-
-    /**
-     * Product can ship
-     * @example true
-     */
-    @IsOptional()
-    @IsBoolean()
-    productCanShip?: boolean;
-
-    /**
-     * Days lot not shippable
-     * @example 90
-     */
-    @IsOptional()
-    @IsNumber()
-    daysLotNotShippable?: number;
-
-    /**
-     * Notes for disposition
-     * @example 'QC Review Required'
-     */
-    @IsOptional()
-    @IsString()
-    notesForDisposition?: string;
-
-    /**
      * Notes on the process
      * @example 'Additional HC submission notes'
      */
     @IsOptional()
     @IsString()
     notes?: string;
-} 
+}

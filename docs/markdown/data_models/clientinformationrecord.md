@@ -20,6 +20,7 @@ This table stores the top-level information about the client record itself.
 | ServicesProvidedByQC | TEXT          |                   | Type of service provided by Q&C Services      | Quality Control Officer (QCO) services     |
 | GeneralOverviewNotes | TEXT          |                   | General notes from overview (e.g., SAP, Veeva)| Q&C's SOPs & systems are used...           |
 | QualityManualRef     | VARCHAR(255)  |                   | Reference to Client Quality Manual            | QM-DOC-12345                               |
+| ProductStorageType   | VARCHAR(50)   |                   | Product storage type from General Overview    | 3PL warehouse, Direct ship, Own warehouse  |
 | CreatedAt            | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP | Record creation timestamp                     |                                            |
 | UpdatedAt            | TIMESTAMP     | DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | Record last update timestamp                |                                            |
 
@@ -36,38 +37,45 @@ Stores information about each pharmaceutical product managed under this client r
 | ApprovalLaunchNotes  | TEXT          |                   | Notes on HC approval and launch dates     | ProductB received Health Canada approval... |
 | ClientRecordID       | INT           | FK to ClientRecords | Links product to specific client record   | 1                                          |
 
-### 3. Organizations
-A general table for all entities like Importer, Distributor, Wholesaler, MAH, 3PL, etc.
+### 3. Organizations (Consolidated)
+A consolidated table for all entities including Importer, Distributor, Wholesaler, MAH, 3PL, Fabricators, Manufacturers, Suppliers, Packagers, Labellers, Testers, etc. This replaces the previous separate Organizations and Sites tables.
 
 | Column Name         | Data Type     | Constraints       | Description                               | Example                                    |
 |---------------------|---------------|-------------------|-------------------------------------------|--------------------------------------------|
 | OrganizationID      | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for the organization  | 1                                          |
-| OrganizationName    | VARCHAR(255)  | NOT NULL          | Name of the organization                  | ACME Pharmaceuticals Canada Inc. (as Importer) |
+| OrganizationName    | VARCHAR(255)  | NOT NULL          | Name of the organization                  | ACME Pharmaceuticals Canada Inc.           |
 | Address             | VARCHAR(500)  |                   | Address of the organization               | 123 Business Parkway, Suite 400, Toronto     |
-| OrganizationType    | VARCHAR(50)   | NOT NULL          | Type (Importer, Distributor, MAH, 3PL)    | Importer                                   |
+| Country             | VARCHAR(100)  |                   | Country where organization is located     | Canada                                     |
+| OrganizationType    | ENUM          | NOT NULL          | Type of organization (see enum values)   | IMPORTER, FABRICATOR, PRIMARY_PACKAGER     |
 | DEL_Number          | VARCHAR(100)  |                   | Drug Establishment Licence Number         | 3-001234 - B                               |
-| NHP_SiteLicence     | VARCHAR(100)  |                   | NHP Site Licence Number                   |                                            |
-| MDEL_Number         | VARCHAR(100)  |                   | Medical Device Establishment Licence No.  |                                            |
-| DealersLicence      | VARCHAR(100)  |                   | Dealer's Licence Number                   |                                            |
-| Notes               | TEXT          |                   | General notes for the organization        |                                            |
+| HasDEL              | BOOLEAN       | DEFAULT FALSE     | Has Drug Establishment Licence            | TRUE                                       |
+| NHP_SiteLicence     | VARCHAR(100)  |                   | NHP Site Licence Number                   | NHP-12345                                  |
+| HasNHPSiteLicence   | BOOLEAN       | DEFAULT FALSE     | Has NHP Site Licence                      | TRUE                                       |
+| MDEL_Number         | VARCHAR(100)  |                   | Medical Device Establishment Licence No.  | MDEL-67890                                 |
+| HasMDEL             | BOOLEAN       | DEFAULT FALSE     | Has Medical Device Establishment Licence  | TRUE                                       |
+| DealersLicence      | VARCHAR(100)  |                   | Dealer's Licence Number                   | DL-789                                     |
+| HasDealersLicence   | BOOLEAN       | DEFAULT FALSE     | Has Dealers Licence                       | TRUE                                       |
+| IsMRA               | BOOLEAN       | DEFAULT FALSE     | Is organization in an MRA country         | TRUE                                       |
+| Notes               | TEXT          |                   | General notes for the organization        | Primary importer for Canadian operations   |
 | ClientRecordID      | INT           | FK to ClientRecords | Links organization to specific client record | 1                                          |
 
-*Note: For the `ClientRecord`, the client itself (ACME Pharmaceuticals Canada Inc.) can be an entry in `Organizations` with type "Client" and also as "Importer".*
+**Organization Types:**
+- CLIENT: Client organization
+- IMPORTER: Import operations
+- DISTRIBUTOR: Distribution services
+- WHOLESALER: Wholesale operations
+- MAH: Marketing Authorization Holder
+- THIRD_PARTY_LOGISTICS: 3PL warehouse services
+- FABRICATOR: Manufacturing/fabrication
+- PRIMARY_PACKAGER: Primary packaging
+- SECONDARY_PACKAGER: Secondary packaging
+- PACKAGER_LABELER: Packaging and labeling
+- TESTER: Testing services
+- MANUFACTURER: General manufacturing
+- SUPPLIER: Supply services
+- LABELLER: Labeling services
 
-### 4. Sites
-For Fabricators, Manufacturers, Suppliers, Packagers, Labellers, Testers.
-
-| Column Name      | Data Type     | Constraints       | Description                               | Example                       |
-|------------------|---------------|-------------------|-------------------------------------------|-------------------------------|
-| SiteID           | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for the site            | 1                             |
-| SiteName         | VARCHAR(255)  | NOT NULL          | Name of the site                          | MANUFACTURECO EUROPE S.p.A.    |
-| Address          | VARCHAR(500)  |                   | Address of the site                       | 123 Industrial Zone, Milan     |
-| Country          | VARCHAR(100)  |                   | Country of the site                       | Italy                          |
-| DEL              | BOOLEAN       |                   | Has DEL                                   | TRUE                           |
-| NHP_SiteLicence  | BOOLEAN       |                   | Has NHP Site Licence                      | FALSE                          |
-| MDEL             | BOOLEAN       |                   | Has MDEL                                  | FALSE                          |
-| IsMRA            | BOOLEAN       |                   | Is site in an MRA country                 | TRUE (for Product A fabricator) |
-| Notes            | TEXT          |                   | General notes for the site                | For APQR, send a request...    |
+*Note: This consolidated approach eliminates the duplication between Organizations and Sites tables. All entities are now managed in a single Organizations table with appropriate type classification.*
 
 ### 5. Contacts
 Stores contact person details.
@@ -81,22 +89,23 @@ Stores contact person details.
 | Phone          | VARCHAR(50)   |                   | Phone number                        | +1 800 555 1234                |
 
 ### 6. SOPs (Standard Operating Procedures)
-Information about SOPs, referenced from ZenQMS.
+Information about SOPs, referenced from ZenQMS. SOPs are linked to specific warehouse details.
 
-| Column Name      | Data Type     | Constraints       | Description                               | Example                               |
-|------------------|---------------|-------------------|-------------------------------------------|---------------------------------------|
-| SOP_ID           | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for the SOP             | 1                                     |
-| ZenQMS_ID        | VARCHAR(100)  | UNIQUE            | Unique identifier from ZenQMS             | ZEN-5432                              |
-| SOPNumber        | VARCHAR(100)  | NOT NULL          | SOP Number                                | ACME-QA-SOP-042                       |
-| SOPTitle         | VARCHAR(255)  |                   | Title of the SOP                          | Product Complaint                     |
-| SOPRevision      | VARCHAR(50)   |                   | Revision of the SOP                       | Managed by MAH / 4.0                  |
-| RevisionDate     | DATE          |                   | Date of current revision                  | 2025-02-15                            |
-| NextReviewDate   | DATE          |                   | Date when next review is required         | 2026-02-15                            |
-| DocumentURL      | VARCHAR(500)  |                   | URL to document in ZenQMS                 | https://qnc.zenqms.com/docs/ACME-QA-SOP-042 |
-| ManagedBy        | VARCHAR(100)  |                   | Who manages this SOP                      | MAH / 3PL QA                          |
-| Context          | VARCHAR(100)  |                   | Area/Process SOP applies to               | ClientComplaint, PV, 3PL_Receiving    |
-| LastSyncedAt     | TIMESTAMP     |                   | When this record was last synced from ZenQMS | 2025-04-05 14:30:22                  |
-| SyncStatus       | VARCHAR(50)   |                   | Status of synchronization                 | Success, Pending, Error               |
+| Column Name        | Data Type     | Constraints       | Description                               | Example                               |
+|--------------------|---------------|-------------------|-------------------------------------------|---------------------------------------|
+| SOP_ID             | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for the SOP             | 1                                     |
+| WarehouseDetailID  | INT           | FK to WarehouseDetails | Foreign key to WarehouseDetails          | 1                                     |
+| ZenQMS_ID          | VARCHAR(100)  | UNIQUE            | Unique identifier from ZenQMS             | ZEN-5432                              |
+| SOPNumber          | VARCHAR(100)  | NOT NULL          | SOP Number                                | ACME-QA-SOP-042                       |
+| SOPTitle           | VARCHAR(255)  |                   | Title of the SOP                          | Product Complaint                     |
+| SOPRevision        | VARCHAR(50)   |                   | Revision of the SOP                       | Managed by MAH / 4.0                  |
+| RevisionDate       | DATE          |                   | Date of current revision                  | 2025-02-15                            |
+| NextReviewDate     | DATE          |                   | Date when next review is required         | 2026-02-15                            |
+| DocumentURL        | VARCHAR(500)  |                   | URL to document in ZenQMS                 | https://qnc.zenqms.com/docs/ACME-QA-SOP-042 |
+| ManagedBy          | VARCHAR(100)  |                   | Who manages this SOP                      | MAH / 3PL QA                          |
+| Context            | VARCHAR(100)  |                   | Area/Process SOP applies to               | ClientComplaint, PV, 3PL_Receiving    |
+| LastSyncedAt       | TIMESTAMP     |                   | When this record was last synced from ZenQMS | 2025-04-05 14:30:22                  |
+| SyncStatus         | VARCHAR(50)   |                   | Status of synchronization                 | Success, Pending, Error               |
 
 ## Junction / Linking Tables
 
@@ -109,7 +118,6 @@ Links `ClientRecords` to its licensable activities (from checkboxes in 1.1).
 | RecordID                | INT           | FK to ClientRecords | Foreign key to ClientRecords                    |
 | ActivityType            | VARCHAR(100)  | NOT NULL          | Type of activity (e.g., Importer, OTC Drug)        |
 | IsSelected              | BOOLEAN       | NOT NULL          | True if this activity is selected for the client   |
-| ProductStorageDetail    | VARCHAR(50)   |                   | E.g., Direct ship, 3PL warehouse, Own warehouse (if applicable) |
 
 *Alternatively, `ClientRecords` could have many boolean columns for these, but a junction table is more flexible if activity types change.*
 
@@ -125,25 +133,25 @@ Links `Contacts` to various entities (`ClientRecords`, `Organizations`, `Sites`,
 | RoleDescription | VARCHAR(255)  |                   | Role of the contact for that entity/process       |
 | Context         | VARCHAR(255)  |                   | Specific context (e.g., "Main Contact Customer Update", "Defitelio Fabricator QA") |
 
-### 9. ProductSiteRoles
-Defines the role of a `Site` for a specific `Product` (e.g., Fabricator, Packager, Tester).
+### 9. ProductOrganizationRoles
+Defines the role of an `Organization` for a specific `Product` (e.g., Fabricator, Packager, Tester). This replaces the previous ProductSiteRoles table.
 
 | Column Name        | Data Type     | Constraints       | Description                                     |
 |--------------------|---------------|-------------------|-------------------------------------------------|
-| ProductSiteRoleID  | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique ID                                       |
+| ProductOrganizationRoleID | INT    | PRIMARY KEY, AUTO_INCREMENT | Unique ID                                       |
 | ProductID          | INT           | FK to Products    | Foreign key to Products                         |
-| SiteID             | INT           | FK to Sites       | Foreign key to Sites                            |
-| RoleType           | VARCHAR(100)  | NOT NULL          | E.g., 'Fabricator', 'PrimaryPackager', 'SecondaryPackager', 'Tester' |
-| IsPrimarySiteForRole| BOOLEAN      |                   | If multiple sites for same role, indicates primary |
-| Notes              | TEXT          |                   | Specific notes for this product-site-role link  |
+| OrganizationID     | INT           | FK to Organizations | Foreign key to Organizations                  |
+| RoleType           | ENUM          | NOT NULL          | E.g., 'FABRICATOR', 'PRIMARY_PACKAGER', 'SECONDARY_PACKAGER', 'TESTER' |
+| IsPrimaryForRole   | BOOLEAN       |                   | If multiple organizations for same role, indicates primary |
+| Notes              | TEXT          |                   | Specific notes for this product-organization-role link  |
 
 ### 10. ProductTesterDetails
-Specifics for sites that are Testers for a product.
+Specifics for organizations that are Testers for a product.
 
 | Column Name                     | Data Type     | Constraints       | Description                                       |
 |---------------------------------|---------------|-------------------|---------------------------------------------------|
 | ProductTesterDetailID           | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique ID                                       |
-| ProductSiteRoleID               | INT           | FK to ProductSiteRoles (where RoleType='Tester') | Link to the Product-Site-Tester role      |
+| ProductOrganizationRoleID       | INT           | FK to ProductOrganizationRoles (where RoleType='TESTER') | Link to the Product-Organization-Tester role |
 | TestingService_API              | BOOLEAN       |                   | API testing performed                             |
 | TestingService_ID               | BOOLEAN       |                   | ID testing performed                              |
 | TestingService_Confirmatory     | BOOLEAN       |                   | Confirmatory testing performed                    |
@@ -174,6 +182,7 @@ Configuration for the disposition process, potentially per product group or clie
 | ApprovalEmailCC             | VARCHAR(500)  |                   | CC emails for approvals                         |
 | TempDataLoggerContactID     | INT           | FK to Contacts, NULLABLE | Contact for temp data logger issues per product |
 | AssessmentNotes             | TEXT          |                   | General notes on disposition/assessment process |
+| Notes                       | TEXT          |                   | General notes on disposition process            |
 
 *This table can be complex. Some fields are per product (e.g., QA package provider), some are general.*
 
@@ -229,6 +238,7 @@ Configuration for Health Canada Lot Release Process.
 | EmergencyContact2_ID | INT         | FK to Contacts, NULLABLE | Secondary emergency contact                   |
 | ReportingToHC_ContactID| INT       | FK to Contacts    | Contact for reporting to Health Canada (24hr) |
 | FollowUpToHC_ContactID| INT        | FK to Contacts    | Contact for follow-up to Health Canada        |
+| Notes              | TEXT          |                   | Notes on recall process and procedures        |
 
 ### 16. TempExcursionPostReleaseConfig
 
@@ -343,6 +353,31 @@ Stores the approval signature details for the `ClientRecord`.
 | SigningTime     | TIMESTAMP     |                   | Timestamp of signing                |
 | SignatureHash   | VARCHAR(255)  |                   | Hash or ID from DocuSign            |
 
+### 23. MedicalDeviceReleaseConfig
+Configuration for medical device release processes.
+
+| Column Name               | Data Type     | Constraints       | Description                                   |
+|---------------------------|---------------|-------------------|-----------------------------------------------|
+| MedicalDeviceReleaseConfigID | INT        | PRIMARY KEY, AUTO_INCREMENT | Unique ID                                     |
+| ClientRecordID            | INT           | FK to ClientRecords | Link to client record                         |
+| ReceivedIntoQuarantine    | BOOLEAN       |                   | Are medical devices received into quarantine? |
+| VerificationByQcRequired  | BOOLEAN       |                   | Is verification by QC required?               |
+| DestructionApprovedByQc   | BOOLEAN       |                   | Is destruction approved by QC?                |
+| Notes                     | TEXT          |                   | Notes on medical device release process       |
+
+### 24. MandatoryProblemReportingConfig
+Configuration for mandatory problem reporting processes.
+
+| Column Name                        | Data Type     | Constraints       | Description                                   |
+|------------------------------------|---------------|-------------------|-----------------------------------------------|
+| MandatoryProblemReportingConfigID  | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique ID                                     |
+| ClientRecordID                     | INT           | FK to ClientRecords | Link to client record                         |
+| CompanyDoingAssessmentID           | INT           | FK to Organizations | Company doing assessment                      |
+| AssessmentEmail                    | VARCHAR(255)  |                   | Email for assessment company                  |
+| CompanyResponsibleForReportingID   | INT           | FK to Organizations | Company responsible for reporting             |
+| ReportingEmail                     | VARCHAR(255)  |                   | Email for reporting company                   |
+| Notes                              | TEXT          |                   | Notes on the process                          |
+
 ## ERD (ASCII Representation)
 
 ```
@@ -403,10 +438,10 @@ Stores the approval signature details for the `ClientRecord`.
                               |
                               v
 +------------------+    +------------------+    +--------------------+
-| Products         |<---|ProductSiteRoles  |--->| ProductTesterDetails|
-+------------------+    +------------------+    +--------------------+
-| ProductID        |    | ProductSiteRoleID|    | ProductTesterDetailID|
-| ProductName      |    | ProductID        |    | ProductSiteRoleID  |
+| Products         |<---|ProductOrganizationRoles|--->| ProductTesterDetails|
++------------------+    +---------------------+    +--------------------+
+| ProductID        |    | ProductOrgRoleID    |    | ProductTesterDetailID|
+| ProductName      |    | ProductID           |    | ProductOrgRoleID   |
 | ClientRecordID   |    | SiteID           |    | TestingService_API |
 | ...              |    | RoleType         |    | ...                |
 +------------------+    +------------------+    +--------------------+
@@ -439,3 +474,98 @@ This client information record database model integrates with other quality docu
 - **Sample Request Forms (QR-036-1)**: Connected through Products table
 - **Sample Requirements Summary (QR-015-1)**: Linked to Products and ProductTesterDetails
 - **Confirmatory Testing Schedule (QR-049-1)**: Associated with Products and testing timelines
+
+## 22. ClientInformationRecordDocumentApprovalEntity
+
+The `ClientInformationRecordDocumentApprovalEntity` represents document approval process configurations within a client information record.
+
+### Database Table: `client_information_record_document_approvals`
+
+| Field Name | Type | Length | Nullable | Default | Description | Example |
+|------------|------|--------|----------|---------|-------------|---------|
+| `ClientInformationRecordDocumentApprovalID` | uuid | - | No | auto | Primary key | `f47ac10b-58cc-4372-a567-0e02b2c3d479` |
+| `ClientRecordID` | uuid | - | No | - | Foreign key to ClientInformationRecord | `123e4567-e89b-12d3-a456-426614174000` |
+| `QNCDocumentID` | varchar | 50 | Yes | - | Q&C document identifier | `QNC-SOP-001` |
+| `QNCDocumentName` | varchar | 255 | Yes | - | Q&C document name | `Standard Operating Procedure for Cleaning` |
+| `ClientDocumentName` | varchar | 255 | Yes | - | Client's equivalent document name | `Cleaning Protocol v2.1` |
+| `DocumentApprovalRequired` | boolean | - | No | false | Whether document approval is required | `true` |
+| `Notes` | text | - | Yes | - | Additional notes | `Updated annually or as needed` |
+| `CreatedAt` | timestamp | - | No | current | Record creation timestamp | `2024-01-15 10:30:00` |
+| `UpdatedAt` | timestamp | - | No | current | Record last update timestamp | `2024-01-15 14:25:00` |
+| `DeletedAt` | timestamp | - | Yes | null | Soft delete timestamp | `null` |
+
+### TypeScript Entity Field Mapping
+
+| TypeScript Field | Database Field | Description |
+|------------------|----------------|-------------|
+| `id` | `ClientInformationRecordDocumentApprovalID` | Primary key |
+| `clientInformationRecordId` | `ClientRecordID` | Foreign key reference |
+| `qncDocumentId` | `QNCDocumentID` | Q&C document identifier |
+| `qncDocumentName` | `QNCDocumentName` | Q&C document name |
+| `clientDocumentName` | `ClientDocumentName` | Client document name |
+| `documentApprovalRequired` | `DocumentApprovalRequired` | Approval requirement flag |
+| `notes` | `Notes` | Additional notes |
+
+## 23. MedicalDeviceReleaseConfig
+
+The `MedicalDeviceReleaseConfig` represents medical device release process configurations within a client information record.
+
+### Database Table: `medical_device_release_configs`
+
+| Field Name | Type | Length | Nullable | Default | Description | Example |
+|------------|------|--------|----------|---------|-------------|---------|
+| `MedicalDeviceReleaseConfigID` | uuid | - | No | auto | Primary key | `f47ac10b-58cc-4372-a567-0e02b2c3d479` |
+| `ClientRecordID` | uuid | - | No | - | Foreign key to ClientInformationRecord | `123e4567-e89b-12d3-a456-426614174000` |
+| `ReceivedIntoQuarantine` | boolean | - | No | false | Whether medical devices are received into quarantine | `false` |
+| `VerificationByQCRequired` | boolean | - | No | false | Whether verification by QC is required | `false` |
+| `DestructionApprovedByQC` | boolean | - | No | false | Whether destruction must be approved by QC | `false` |
+| `Notes` | text | - | Yes | - | Notes on medical device release process | `N/A - Not applicable for Jazz products` |
+| `CreatedAt` | timestamp | - | No | current | Record creation timestamp | `2024-01-15 10:30:00` |
+| `UpdatedAt` | timestamp | - | No | current | Record last update timestamp | `2024-01-15 14:25:00` |
+| `DeletedAt` | timestamp | - | Yes | null | Soft delete timestamp | `null` |
+
+### TypeScript Entity Field Mapping
+
+| TypeScript Field | Database Field | Description |
+|------------------|----------------|-------------|
+| `id` | `MedicalDeviceReleaseConfigID` | Primary key |
+| `clientInformationRecordId` | `ClientRecordID` | Foreign key reference |
+| `receivedIntoQuarantine` | `ReceivedIntoQuarantine` | Quarantine requirement flag |
+| `verificationByQcRequired` | `VerificationByQCRequired` | QC verification requirement |
+| `destructionApprovedByQc` | `DestructionApprovedByQC` | QC destruction approval requirement |
+| `notes` | `Notes` | Process notes |
+
+## 24. MandatoryProblemReportingConfig
+
+The `MandatoryProblemReportingConfig` represents mandatory problem reporting process configurations within a client information record.
+
+### Database Table: `mandatory_problem_reporting_configs`
+
+| Field Name | Type | Length | Nullable | Default | Description | Example |
+|------------|------|--------|----------|---------|-------------|---------|
+| `MandatoryProblemReportingConfigID` | uuid | - | No | auto | Primary key | `f47ac10b-58cc-4372-a567-0e02b2c3d479` |
+| `ClientRecordID` | uuid | - | No | - | Foreign key to ClientInformationRecord | `123e4567-e89b-12d3-a456-426614174000` |
+| `CompanyDoingAssessmentID` | uuid | - | Yes | - | Organization ID for company doing assessment | `456e7890-e89b-12d3-a456-426614174001` |
+| `AssessmentEmail` | varchar | 255 | Yes | - | Email for assessment company | `assessment@example.com` |
+| `CompanyResponsibleForReportingID` | uuid | - | Yes | - | Organization ID for company responsible for reporting | `789e0123-e89b-12d3-a456-426614174002` |
+| `ReportingEmail` | varchar | 255 | Yes | - | Email for reporting company | `reporting@example.com` |
+| `Notes` | text | - | Yes | - | Notes on the process | `Process notes` |
+| `CreatedAt` | timestamp | - | No | current | Record creation timestamp | `2024-01-15 10:30:00` |
+| `UpdatedAt` | timestamp | - | No | current | Record last update timestamp | `2024-01-15 14:25:00` |
+| `DeletedAt` | timestamp | - | Yes | null | Soft delete timestamp | `null` |
+
+### TypeScript Entity Field Mapping
+
+| TypeScript Field | Database Field | Description |
+|------------------|----------------|-------------|
+| `id` | `MandatoryProblemReportingConfigID` | Primary key |
+| `clientInformationRecordId` | `ClientRecordID` | Foreign key reference |
+| `companyDoingAssessmentId` | `CompanyDoingAssessmentID` | Assessment company organization ID |
+| `assessmentEmail` | `AssessmentEmail` | Assessment company email |
+| `companyResponsibleForReportingId` | `CompanyResponsibleForReportingID` | Reporting company organization ID |
+| `reportingEmail` | `ReportingEmail` | Reporting company email |
+| `notes` | `Notes` | Process notes |
+
+---
+
+*This document serves as the authoritative source for the Client Information Record data model structure. All entity implementations should conform to these specifications.*

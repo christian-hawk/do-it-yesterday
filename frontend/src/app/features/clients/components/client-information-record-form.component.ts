@@ -1,5 +1,5 @@
 import { HeaderComponent } from '@/app/shared/components';
-import { Component, signal, OnInit, OnDestroy } from '@angular/core';
+import { Component, signal, OnInit, OnDestroy, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
@@ -7,12 +7,15 @@ import { ClientRecordDetails, LicensableActivity } from '@/app/shared/interfaces
 import { InputText } from 'primeng/inputtext';
 import { Checkbox, CheckboxChangeEvent } from 'primeng/checkbox';
 import { Select } from 'primeng/select';
-import { mockClientRecordDetails, mockLicensableActivities } from '../data/mock-client-data';
 import { Dialog } from '@angular/cdk/dialog';
-import { AddConfigurationSectionDialogComponent } from './add-configuration-section-dialog.component';
+import { AddConfigurationSectionDialogComponent } from './cir-forms/add-configuration-section-dialog.component';
 import { DragDropModule, CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
-import { FormNavigationComponent, NavigationItem } from './form-navigation.component';
+import { FormNavigationComponent, NavigationItem } from './cir-forms/form-navigation.component';
 import { Subject } from 'rxjs';
+import { ContextMenu, ContextMenuModule } from 'primeng/contextmenu';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { DropdownModule } from 'primeng/dropdown';
 
 interface ConfigurationSection {
     id: string;
@@ -35,7 +38,7 @@ interface DynamicFormSection {
 @Component({
     selector: 'qc-client-information-record-form',
     standalone: true,
-    imports: [HeaderComponent, CommonModule, ReactiveFormsModule, FormsModule, InputText, Checkbox, Select, DragDropModule, FormNavigationComponent],
+    imports: [HeaderComponent, CommonModule, ReactiveFormsModule, FormsModule, InputText, Checkbox, Select, DragDropModule, FormNavigationComponent, ContextMenuModule, ButtonModule, InputTextModule, DropdownModule],
     template: `
         <style>
             .section-highlight {
@@ -349,7 +352,6 @@ interface DynamicFormSection {
                                         </div>
                                         <div *ngIf="activity.isSelected" class="mt-3">
                                             <p-select
-                                                (change)="updateStorageDetail(i, $event)"
                                                 [options]="[{ label: 'Select storage', value: '1' },
                                                             { label: 'Direct ship', value: '2' },
                                                             { label: '3PL warehouse', value: '3' },
@@ -1395,8 +1397,8 @@ interface DynamicFormSection {
                                                 </div>
                                             </div>
                                             <div class="md:col-span-2">
-                                                <label class="block text-sm font-medium text-gray-700 mb-2">Comments</label>
-                                                <textarea formControlName="comments" pInputText pSize="large" class="w-full" rows="3" placeholder="Medical device release comments"></textarea>
+                                                                <label class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+                <textarea formControlName="notes" pInputText pSize="large" class="w-full" rows="3" placeholder="Medical device release notes"></textarea>
                                             </div>
                                         </div>
                                     </div>
@@ -1707,7 +1709,8 @@ export class ClientInformationRecordFormComponent implements OnInit, OnDestroy {
             asOfDate: ['', Validators.required],
             servicesProvidedByQC: [''],
             generalOverviewNotes: [''],
-            qualityManualRef: ['']
+            qualityManualRef: [''],
+            productStorageType: ['']
         });
     }
 
@@ -2043,7 +2046,7 @@ export class ClientInformationRecordFormComponent implements OnInit, OnDestroy {
                     receivedIntoQuarantine: [false],
                     verificationByQnCRequired: [false],
                     destructionApprovedByQnC: [false],
-                    comments: ['']
+                    notes: ['']
                 });
             case 'shipping':
                 return this.formBuilder.group({
@@ -2169,10 +2172,49 @@ export class ClientInformationRecordFormComponent implements OnInit, OnDestroy {
     }
 
     private loadClientRecord(id: number): void {
-        this.clientRecord.set(mockClientRecordDetails);
-        this.licensableActivities.set([...mockLicensableActivities]);
-        this.populateForm(mockClientRecordDetails);
-        this.loadExistingDataAsSections();
+        // TODO: Load real client record from service
+        this.clientRecord.set(null);
+        this.licensableActivities.set([
+            {
+                recordActivityId: '0',
+                recordId: '0',
+                activityType: 'Importer',
+                isSelected: false
+            },
+            {
+                recordActivityId: '0',
+                recordId: '0',
+                activityType: 'OTC Drug',
+                isSelected: false
+            },
+            {
+                recordActivityId: '0',
+                recordId: '0',
+                activityType: 'Prescription Drug',
+                isSelected: false
+            },
+            {
+                recordActivityId: '0',
+                recordId: '0',
+                activityType: 'Controlled Drug',
+                isSelected: false
+            },
+            {
+                recordActivityId: '0',
+                recordId: '0',
+                activityType: 'Medical Device',
+                isSelected: false
+            },
+            {
+                recordActivityId: '0',
+                recordId: '0',
+                activityType: 'Natural Health Product',
+                isSelected: false
+            }
+        ]);
+        // TODO: Implement real data loading
+        // this.populateForm(record);
+        // this.loadExistingDataAsSections();
     }
 
     private loadExistingDataAsSections(): void {
@@ -2181,53 +2223,18 @@ export class ClientInformationRecordFormComponent implements OnInit, OnDestroy {
 
         const sections: DynamicFormSection[] = [];
 
-        record.products.forEach((product, index) => {
-            const form = this.createFormForType('products');
-            form.patchValue(product);
-            sections.push({
-                id: `products_${product.productId}`,
-                type: 'products',
-                title: `Product #${index + 1} - ${product.productName}`,
-                form: form,
-                isExpanded: false
-            });
-        });
-
-        record.organizations.forEach((org, index) => {
-            const form = this.createFormForType('organizations');
-            form.patchValue(org);
-            sections.push({
-                id: `organizations_${org.organizationId}`,
-                type: 'organizations',
-                title: `Organization #${index + 1} - ${org.organizationName}`,
-                form: form,
-                isExpanded: false
-            });
-        });
-
-        record.contacts.forEach((contact, index) => {
-            const form = this.createFormForType('contacts');
-            form.patchValue(contact);
-            sections.push({
-                id: `contacts_${contact.contactId}`,
-                type: 'contacts',
-                title: `Contact #${index + 1} - ${contact.fullName}`,
-                form: form,
-                isExpanded: false
-            });
-        });
-
-        if (record.dispositionConfig) {
-            const form = this.createFormForType('disposition');
-            form.patchValue(record.dispositionConfig);
-            sections.push({
-                id: `disposition_${record.dispositionConfig.dispositionConfigId}`,
-                type: 'disposition',
-                title: 'Disposition Process Configuration',
-                form: form,
-                isExpanded: false
-            });
-        }
+        // TODO: Implement when real data structure is available
+        // record.products.forEach((product, index) => {
+        //     const form = this.createFormForType('products');
+        //     form.patchValue(product);
+        //     sections.push({
+        //         id: `products_${product.productId}`,
+        //         type: 'products',
+        //         title: `Product #${index + 1} - ${product.productName}`,
+        //         form: form,
+        //         isExpanded: false
+        //     });
+        // });
 
         this.dynamicSections.set(sections);
         this.updateConfigurationCounts();
@@ -2238,46 +2245,40 @@ export class ClientInformationRecordFormComponent implements OnInit, OnDestroy {
         this.clientRecord.set(null);
         this.licensableActivities.set([
             {
-                recordActivityId: 0,
-                recordId: 0,
+                recordActivityId: '0',
+                recordId: '0',
                 activityType: 'Importer',
-                isSelected: false,
-                productStorageDetail: ''
+                isSelected: false
             },
             {
-                recordActivityId: 0,
-                recordId: 0,
+                recordActivityId: '0',
+                recordId: '0',
                 activityType: 'OTC Drug',
-                isSelected: false,
-                productStorageDetail: ''
+                isSelected: false
             },
             {
-                recordActivityId: 0,
-                recordId: 0,
+                recordActivityId: '0',
+                recordId: '0',
                 activityType: 'Prescription Drug',
-                isSelected: false,
-                productStorageDetail: ''
+                isSelected: false
             },
             {
-                recordActivityId: 0,
-                recordId: 0,
+                recordActivityId: '0',
+                recordId: '0',
                 activityType: 'Controlled Drug',
-                isSelected: false,
-                productStorageDetail: ''
+                isSelected: false
             },
             {
-                recordActivityId: 0,
-                recordId: 0,
+                recordActivityId: '0',
+                recordId: '0',
                 activityType: 'Medical Device',
-                isSelected: false,
-                productStorageDetail: ''
+                isSelected: false
             },
             {
-                recordActivityId: 0,
-                recordId: 0,
+                recordActivityId: '0',
+                recordId: '0',
                 activityType: 'Natural Health Product',
-                isSelected: false,
-                productStorageDetail: ''
+                isSelected: false
             }
         ]);
     }
@@ -2291,7 +2292,8 @@ export class ClientInformationRecordFormComponent implements OnInit, OnDestroy {
             asOfDate: record.asOfDate,
             servicesProvidedByQC: record.servicesProvidedByQC,
             generalOverviewNotes: record.generalOverviewNotes,
-            qualityManualRef: record.qualityManualRef
+            qualityManualRef: record.qualityManualRef,
+            productStorageType: record.productStorageType
         });
     }
 
@@ -2340,16 +2342,6 @@ export class ClientInformationRecordFormComponent implements OnInit, OnDestroy {
     toggleActivity(index: number, event: CheckboxChangeEvent): void {
         const activities = this.licensableActivities();
         activities[index].isSelected = event.checked;
-        if (!event.checked) {
-            activities[index].productStorageDetail = '';
-        }
-        this.licensableActivities.set([...activities]);
-    }
-
-    updateStorageDetail(index: number, event: Event): void {
-        const target = event.target as HTMLSelectElement;
-        const activities = this.licensableActivities();
-        activities[index].productStorageDetail = target.value;
         this.licensableActivities.set([...activities]);
     }
 

@@ -4,6 +4,8 @@ import { ClientInformationRecordEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
 import { OrganizationService } from '@qc/modules/organizations/services';
+import { EntityContactService } from '@qc/modules/contacts';
+import { EntityType } from '@qc/shared/enums';
 
 @Injectable()
 export class ClientInformationRecordService {
@@ -11,6 +13,7 @@ export class ClientInformationRecordService {
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
         private readonly productService: ProductService,
         private readonly organizationService: OrganizationService,
+        private readonly entityContactService: EntityContactService,
     ) {}
 
     /**
@@ -229,5 +232,10 @@ export class ClientInformationRecordService {
         }
 
         return clientRecord.organizations || [];
+    }
+
+    async getContacts(clientRecordId: string): Promise<any[]> {
+        const clientRecord = await this.findOne(clientRecordId);
+        return await this.entityContactService.getContactsByEntityIdAndType(clientRecordId, EntityType.CLIENT_RECORD);
     }
 }
