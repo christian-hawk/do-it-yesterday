@@ -34,26 +34,26 @@ interface Statistics {
             
             <div *ngIf="!isLoading" class="space-y-4">
                 <div class="flex justify-between">
-                    <span class="text-sm text-gray-600">Products</span>
-                    <span class="text-sm font-medium text-gray-900">{{ statistics.products }}</span>
+                    <span class=" text-gray-600">Products</span>
+                    <span class=" font-medium text-gray-900">{{ statistics.products }}</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-sm text-gray-600">Organizations</span>
-                    <span class="text-sm font-medium text-gray-900">{{ statistics.organizations }}</span>
+                    <span class=" text-gray-600">Organizations</span>
+                    <span class=" font-medium text-gray-900">{{ statistics.organizations }}</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-sm text-gray-600">Contacts</span>
-                    <span class="text-sm font-medium text-gray-900">{{ statistics.contacts }}</span>
+                    <span class=" text-gray-600">Contacts</span>
+                    <span class=" font-medium text-gray-900">{{ statistics.contacts }}</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-sm text-gray-600">SOPs</span>
-                    <span class="text-sm font-medium text-gray-900">{{ statistics.sops }}</span>
+                    <span class=" text-gray-600">SOPs</span>
+                    <span class=" font-medium text-gray-900">{{ statistics.sops }}</span>
                 </div>
                 
                 <div class="border-t border-gray-200 pt-3">
                     <div class="flex justify-between mb-2">
-                        <span class="text-sm font-medium text-gray-700">Process Configurations</span>
-                        <span class="text-sm font-medium text-gray-900">{{ statistics.processConfigs.total }}</span>
+                        <span class=" font-medium text-gray-700">Process Configurations</span>
+                        <span class=" font-medium text-gray-900">{{ statistics.processConfigs.total }}</span>
                     </div>
                     <div class="space-y-1 text-xs text-gray-500">
                         <div class="flex justify-between" *ngIf="statistics.processConfigs.disposition > 0">

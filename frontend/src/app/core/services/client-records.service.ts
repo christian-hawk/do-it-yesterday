@@ -10,6 +10,7 @@ import {
     ProductResponseDto,
     OrganizationResponseDto,
     ContactResponseDto,
+    ContactWithRoleResponseDto,
     SopResponseDto,
     EntityContactResponseDto,
     DispositionProcessConfigResponseDto,
@@ -26,15 +27,23 @@ import {
     ReturnsProcessConfigResponseDto,
     DestructionProcessConfigResponseDto,
     MedicalDeviceReleaseConfigResponseDto,
-    MandatoryProblemReportingConfigResponseDto
+    MandatoryProblemReportingConfigResponseDto,
+    CreateProductRequestDto,
+    UpdateProductRequestDto,
+    CreateOrganizationRequestDto,
+    UpdateOrganizationRequestDto,
+    CreateContactRequestDto,
+    UpdateContactRequestDto,
+    CreateEntityContactRequestDto,
+    UpdateEntityContactRequestDto
 } from '@qc/shared';
 
 type ClientRecord = ClientInformationRecordResponseDto;
 type Product = ProductResponseDto;
 type Organization = OrganizationResponseDto;
 type Contact = ContactResponseDto;
-type SOP = SopResponseDto;
 type EntityContact = EntityContactResponseDto;
+type SOP = SopResponseDto;
 type DispositionProcessConfig = DispositionProcessConfigResponseDto;
 type HCLotReleaseConfig = HcLotReleaseConfigResponseDto;
 type ComplaintsProcessConfig = ComplaintsProcessConfigResponseDto;
@@ -49,32 +58,9 @@ type DestructionProcessConfig = DestructionProcessConfigResponseDto;
 type MedicalDeviceReleaseConfig = MedicalDeviceReleaseConfigResponseDto;
 type MandatoryProblemReportingConfig = MandatoryProblemReportingConfigResponseDto;
 
-interface ClientRecordDetails extends ClientRecord {
-    products: Product[];
-    organizations: Organization[];
-    contacts: Contact[];
-    dispositionConfig?: DispositionProcessConfig;
-    hcLotReleaseConfigs: HCLotReleaseConfig[];
-    complaintsConfig?: ComplaintsProcessConfig;
-    pvConfig?: PVProcessConfig;
-    recallConfig?: RecallProcessConfig;
-    tempExcursionConfig?: TempExcursionPostReleaseConfig;
-    warehouseDetails: WarehouseDetails[];
-    warehouseProductManagement: WarehouseProductManagement[];
-    shippingConfigs: ShippingProcessConfig[];
-    returnsConfig?: ReturnsProcessConfig;
-    destructionConfig?: DestructionProcessConfig;
-    medicalDeviceReleaseConfig?: MedicalDeviceReleaseConfigResponseDto;
-    mandatoryProblemReportingConfig?: MandatoryProblemReportingConfigResponseDto;
-}
-
 type CreateClientInformationRecordRequest = CreateClientInformationRecordRequestDto;
 type UpdateClientInformationRecordRequest = UpdateClientInformationRecordRequestDto;
-
-interface ContactWithRole extends Contact {
-    roleDescription?: string;
-    context?: string;
-}
+type ContactWithRole = ContactWithRoleResponseDto;
 
 @Injectable({
     providedIn: 'root'
@@ -83,6 +69,8 @@ export class ClientRecordsService {
     private http = inject(HttpClient);
     private apiUrl = `${APP_CONFIG.apiUrl}/client-information-records`;
     private organizationsApiUrl = `${APP_CONFIG.apiUrl}/organizations`;
+    private productsApiUrl = `${APP_CONFIG.apiUrl}/products`;
+    private contactsApiUrl = `${APP_CONFIG.apiUrl}/contacts`;
 
     private fetchAllPages<T>(url: string): Observable<T[]> {
         const getPage = (pageNumber: number): Observable<ResponsePaginatedWrapper<T>> => {
@@ -104,7 +92,7 @@ export class ClientRecordsService {
         );
     }
 
-    getClientRecords(page: number = 1, limit: number = 10): Observable<ResponsePaginatedWrapper<ClientRecord>> {
+    getClientRecords(page: number = 1, limit: number = 100): Observable<ResponsePaginatedWrapper<ClientRecord>> {
         const params = new HttpParams()
             .set('page', page.toString())
             .set('limit', limit.toString());
@@ -121,7 +109,7 @@ export class ClientRecordsService {
         return this.http.post<ClientRecord>(this.apiUrl, record);
     }
 
-    updateClientRecord(id: number, record: UpdateClientInformationRecordRequest): Observable<ClientRecord> {
+    updateClientRecord(id: string, record: UpdateClientInformationRecordRequest): Observable<ClientRecord> {
         return this.http.patch<ClientRecord>(`${this.apiUrl}/${id}`, record);
     }
 
@@ -224,4 +212,103 @@ export class ClientRecordsService {
             map(response => response.data || [])
         );
     }
+
+    // Products CRUD
+    createProduct(productData: CreateProductRequestDto): Observable<Product> {
+        return this.http.post<Product>(this.productsApiUrl, productData);
+    }
+
+    updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
+        return this.http.patch<Product>(`${this.productsApiUrl}/${id}`, productData);
+    }
+
+    deleteProduct(id: string): Observable<void> {
+        return this.http.delete<void>(`${this.productsApiUrl}/${id}`);
+    }
+
+    // Organizations CRUD
+    createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
+        return this.http.post<Organization>(this.organizationsApiUrl, organizationData);
+    }
+
+    updateOrganization(id: string, organizationData: UpdateOrganizationRequestDto): Observable<Organization> {
+        return this.http.patch<Organization>(`${this.organizationsApiUrl}/${id}`, organizationData);
+    }
+
+    deleteOrganization(id: string): Observable<void> {
+        return this.http.delete<void>(`${this.organizationsApiUrl}/${id}`);
+    }
+
+    // Contacts CRUD
+    createContact(contactData: CreateContactRequestDto): Observable<Contact> {
+        return this.http.post<Contact>(this.contactsApiUrl, contactData);
+    }
+
+    updateContact(id: string, contactData: UpdateContactRequestDto): Observable<Contact> {
+        return this.http.patch<Contact>(`${this.contactsApiUrl}/${id}`, contactData);
+    }
+
+    deleteContact(id: string): Observable<void> {
+        return this.http.delete<void>(`${this.contactsApiUrl}/${id}`);
+    }
+
+    // Entity Contact associations (for linking contacts to client records with roles)
+    createEntityContact(entityContactData: CreateEntityContactRequestDto): Observable<EntityContact> {
+        return this.http.post<EntityContact>(`${APP_CONFIG.apiUrl}/entity-contacts`, entityContactData);
+    }
+
+    updateEntityContact(id: string, entityContactData: UpdateEntityContactRequestDto): Observable<EntityContact> {
+        return this.http.patch<EntityContact>(`${APP_CONFIG.apiUrl}/entity-contacts/${id}`, entityContactData);
+    }
+
+    deleteEntityContact(id: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/entity-contacts/${id}`);
+    }
+
+    // Client Record associations
+    associateProduct(clientRecordId: string, productId: string): Observable<void> {
+        return this.http.put<void>(`${this.apiUrl}/${clientRecordId}/products/${productId}`, {});
+    }
+
+    disassociateProduct(clientRecordId: string, productId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/products/${productId}`);
+    }
+
+    associateOrganization(clientRecordId: string, organizationId: string): Observable<void> {
+        return this.http.put<void>(`${this.apiUrl}/${clientRecordId}/organizations/${organizationId}`, {});
+    }
+
+    disassociateOrganization(clientRecordId: string, organizationId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/organizations/${organizationId}`);
+    }
+
+    // Process Configs CRUD - these will need to be implemented when the backend endpoints are ready
+    // For now, I'll add placeholders that return empty observables
+    
+    createRecallProcessConfig(clientRecordId: string, configData: any): Observable<RecallProcessConfig> {
+        return this.http.post<RecallProcessConfig>(`${this.apiUrl}/${clientRecordId}/recall-process-config`, configData);
+    }
+
+    updateRecallProcessConfig(configId: string, configData: any): Observable<RecallProcessConfig> {
+        return this.http.patch<RecallProcessConfig>(`${APP_CONFIG.apiUrl}/recall-process-config/${configId}`, configData);
+    }
+
+    deleteRecallProcessConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/recall-process-config/${configId}`);
+    }
+
+    createDispositionProcessConfig(clientRecordId: string, configData: any): Observable<DispositionProcessConfig> {
+        return this.http.post<DispositionProcessConfig>(`${this.apiUrl}/${clientRecordId}/disposition-process-config`, configData);
+    }
+
+    updateDispositionProcessConfig(configId: string, configData: any): Observable<DispositionProcessConfig> {
+        return this.http.patch<DispositionProcessConfig>(`${APP_CONFIG.apiUrl}/disposition-process-config/${configId}`, configData);
+    }
+
+    deleteDispositionProcessConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/disposition-process-config/${configId}`);
+    }
+
+    // Similar methods would be needed for all other process config types...
+    // I'll implement them as the backend endpoints become available
 }

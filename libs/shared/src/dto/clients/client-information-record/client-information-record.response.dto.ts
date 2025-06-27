@@ -1,4 +1,7 @@
 import { Expose, Type } from 'class-transformer';
+import { GeneralOverviewResponseDto } from './general-overview.response.dto';
+import { LicensableActivityResponseDto } from './licensable-activity.response.dto';
+import { ServicesProvidedType, StorageType } from '../../../enums';
 
 export class DocumentApprovalResponseDto {
     @Expose()
@@ -78,10 +81,10 @@ export class ClientInformationRecordResponseDto {
 
     /**
      * Type of service provided by Q&C Services to this client
-     * @example 'Quality Control Officer (QCO) services'
+     * @example 'QCO_SERVICES'
      */
     @Expose()
-    servicesProvidedByQc: string;
+    servicesProvidedByQc: ServicesProvidedType;
 
     /**
      * General notes from overview section
@@ -99,10 +102,10 @@ export class ClientInformationRecordResponseDto {
 
     /**
      * Product storage type from General Overview section
-     * @example '3PL warehouse'
+     * @example 'THIRD_PARTY_WAREHOUSE'
      */
     @Expose()
-    productStorageType: string;
+    productStorageType: StorageType;
 
     /**
      * Brand Manager information for the client
@@ -161,4 +164,18 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
+
+    /**
+     * General overview items selected for this client
+     */
+    @Expose()
+    @Type(() => GeneralOverviewResponseDto)
+    generalOverview?: GeneralOverviewResponseDto[];
+
+    /**
+     * Licensable activities selected for this client
+     */
+    @Expose()
+    @Type(() => LicensableActivityResponseDto)
+    licensableActivities?: LicensableActivityResponseDto[];
 } 

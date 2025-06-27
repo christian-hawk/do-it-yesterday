@@ -11,13 +11,13 @@ import { ClientRecordsService } from '../../../../core/services/client-records.s
             <h3 class="text-xl font-semibold text-gray-800 mb-4">Document Approvals</h3>
             <div class="space-y-3" *ngIf="documentApprovals().length > 0; else noApprovals">
                 <div *ngFor="let approval of documentApprovals()" class="border-l-4 border-lime-500 pl-3">
-                    <div class="text-sm font-medium text-gray-900">{{ approval.signerName || 'Unknown Signer' }}</div>
+                    <div class=" font-medium text-gray-900">{{ approval.signerName || 'Unknown Signer' }}</div>
                     <div class="text-xs text-gray-500">{{ approval.signingReason || 'No reason provided' }}</div>
                     <div class="text-xs text-gray-500">{{ formatDateTime(approval.signingTime) }}</div>
                 </div>
             </div>
             <ng-template #noApprovals>
-                <div class="text-sm text-gray-500">No document approvals found.</div>
+                <div class=" text-gray-500">No document approvals found.</div>
             </ng-template>
         </div>
     `

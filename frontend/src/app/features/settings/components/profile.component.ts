@@ -21,15 +21,15 @@ import { AuthSelectors } from '@/app/+state/auth';
 
                 <dl *ngIf="user$ | async as user" class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-6">
                     <div>
-                        <dt class="text-sm font-medium text-gray-500">Email</dt>
+                        <dt class=" font-medium text-gray-500">Email</dt>
                         <dd class="mt-1 text-gray-900">{{ user.email }}</dd>
                     </div>
                     <div>
-                        <dt class="text-sm font-medium text-gray-500">Role</dt>
+                        <dt class=" font-medium text-gray-500">Role</dt>
                         <dd class="mt-1 text-gray-900">{{ user.role }}</dd>
                     </div>
                     <div>
-                        <dt class="text-sm font-medium text-gray-500">Status</dt>
+                        <dt class=" font-medium text-gray-500">Status</dt>
                         <dd class="mt-1 text-gray-900">{{ user.status }}</dd>
                     </div>
                 </dl>

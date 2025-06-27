@@ -18,7 +18,7 @@ interface ConfigurationSection {
     standalone: true,
     imports: [CommonModule],
     template: `
-        <div class="dialog bg-white rounded-lg shadow-xl max-w-4xl w-full">
+        <div class="dialog bg-white rounded-lg shadow-xl w-full">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
                 <h2 class="text-xl font-bold">Add Configuration Section</h2>
                 <button
@@ -83,7 +83,7 @@ interface ConfigurationSection {
                                 </div>
                             </div>
                             <div
-                                class="text-sm font-medium mb-1"
+                                class=" font-medium mb-1"
                                 [class.text-gray-900]="!isSectionDisabled(section.id)"
                                 [class.text-gray-500]="isSectionDisabled(section.id)"
                             >
@@ -124,6 +124,9 @@ export class AddConfigurationSectionDialogComponent extends DialogBaseComponent 
 
     constructor() {
         super();
+        console.log('AddConfigurationSectionDialogComponent initialized');
+        console.log('Dialog data:', this.data);
+        console.log('Available sections:', this.availableSections);
     }
 
     selectSection(sectionId: string): void {

@@ -1,5 +1,7 @@
 export * from './client-information-record.response.dto';
 export * from './create-client-information-record.request.dto';
+export * from './general-overview.response.dto';
+export * from './licensable-activity.response.dto';
 export * from './document-approval';
 export * from './update-client-information-record.request.dto';
 export * from './warehouse-details';

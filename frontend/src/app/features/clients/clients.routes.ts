@@ -1,7 +1,7 @@
 import { ClientsComponent } from './components/clients.component';
 import { ClientInformationRecordsComponent } from './components/client-information-records.component';
 import { ClientInformationRecordDetailComponent } from './components/cir-details/client-information-record-detail.component';
-import { ClientInformationRecordFormComponent } from './components/client-information-record-form.component';
+import { CreateCirContainerComponent } from './components/cir-forms/containers/create-cir-container.component';
 import { Routes } from '@angular/router';
 
 export const CLIENTS_ROUTES: Routes = [
@@ -15,7 +15,7 @@ export const CLIENTS_ROUTES: Routes = [
     },
     {
         path: 'records/new',
-        component: ClientInformationRecordFormComponent,
+        component: CreateCirContainerComponent,
     },
     {
         path: 'records/:id',
@@ -23,6 +23,6 @@ export const CLIENTS_ROUTES: Routes = [
     },
     {
         path: 'records/:id/edit',
-        component: ClientInformationRecordFormComponent,
+        component: CreateCirContainerComponent,
     },
 ];

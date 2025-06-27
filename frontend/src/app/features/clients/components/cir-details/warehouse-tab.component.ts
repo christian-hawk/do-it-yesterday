@@ -24,49 +24,49 @@ import { forkJoin } from 'rxjs';
                             <div *ngFor="let warehouse of warehouseDetails()" class="border rounded-lg p-4">
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Warehouse Name</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.warehouseName || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">Warehouse Name</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.warehouseName || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Address</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.warehouseAddress || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">Address</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.warehouseAddress || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Website</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.warehouseWebsite || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">Website</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.warehouseWebsite || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Temperature Range</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.temperatureRange || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">Temperature Range</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.temperatureRange || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Temperature Controlled</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.temperatureControlled ? 'Yes' : 'No' }}</p>
+                                        <label class=" font-medium text-gray-700">Temperature Controlled</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.temperatureControlled ? 'Yes' : 'No' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">GMP Certified</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.gmpCertified ? 'Yes' : 'No' }}</p>
+                                        <label class=" font-medium text-gray-700">GMP Certified</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.gmpCertified ? 'Yes' : 'No' }}</p>
                                     </div>
                                     <div *ngIf="warehouse.gmpCertificationNumber">
-                                        <label class="text-sm font-medium text-gray-700">GMP Certification Number</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.gmpCertificationNumber }}</p>
+                                        <label class=" font-medium text-gray-700">GMP Certification Number</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.gmpCertificationNumber }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">GDP Certified</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.gdpCertified ? 'Yes' : 'No' }}</p>
+                                        <label class=" font-medium text-gray-700">GDP Certified</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.gdpCertified ? 'Yes' : 'No' }}</p>
                                     </div>
                                     <div *ngIf="warehouse.gdpCertificationNumber">
-                                        <label class="text-sm font-medium text-gray-700">GDP Certification Number</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ warehouse.gdpCertificationNumber }}</p>
+                                        <label class=" font-medium text-gray-700">GDP Certification Number</label>
+                                        <p class="mt-1  text-gray-900">{{ warehouse.gdpCertificationNumber }}</p>
                                     </div>
                                 </div>
                                 <div *ngIf="warehouse.specialHandlingRequirements" class="mt-4">
-                                    <label class="text-sm font-medium text-gray-700">Special Handling Requirements</label>
-                                    <p class="mt-1 text-sm text-gray-900">{{ warehouse.specialHandlingRequirements }}</p>
+                                    <label class=" font-medium text-gray-700">Special Handling Requirements</label>
+                                    <p class="mt-1  text-gray-900">{{ warehouse.specialHandlingRequirements }}</p>
                                 </div>
                                 <div *ngIf="warehouse.notes" class="mt-4">
-                                    <label class="text-sm font-medium text-gray-700">Notes</label>
-                                    <p class="mt-1 text-sm text-gray-900">{{ warehouse.notes }}</p>
+                                    <label class=" font-medium text-gray-700">Notes</label>
+                                    <p class="mt-1  text-gray-900">{{ warehouse.notes }}</p>
                                 </div>
                             </div>
                         </div>
@@ -82,92 +82,92 @@ import { forkJoin } from 'rxjs';
                             <div *ngFor="let management of warehouseProductManagement()" class="border rounded-lg p-4">
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Status Control Primary</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ management.statusControlPrimary || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">Status Control Primary</label>
+                                        <p class="mt-1  text-gray-900">{{ management.statusControlPrimary || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">WMS System Name</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ management.wmsSystemName || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">WMS System Name</label>
+                                        <p class="mt-1  text-gray-900">{{ management.wmsSystemName || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Placard Control Reference</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ management.placardControlRef || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">Placard Control Reference</label>
+                                        <p class="mt-1  text-gray-900">{{ management.placardControlRef || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="text-sm font-medium text-gray-700">Product Tracking Unit</label>
-                                        <p class="mt-1 text-sm text-gray-900">{{ management.productTrackingUnit || 'N/A' }}</p>
+                                        <label class=" font-medium text-gray-700">Product Tracking Unit</label>
+                                        <p class="mt-1  text-gray-900">{{ management.productTrackingUnit || 'N/A' }}</p>
                                     </div>
                                 </div>
                                 
                                 <div class="mt-4">
-                                    <label class="text-sm font-medium text-gray-700">Storage Capabilities</label>
+                                    <label class=" font-medium text-gray-700">Storage Capabilities</label>
                                     <div class="mt-2 grid grid-cols-2 gap-2">
                                         <div *ngIf="management.storageAmbient15_30C" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Ambient 15-30°C</span>
+                                            <span class="">Ambient 15-30°C</span>
                                         </div>
                                         <div *ngIf="management.storageAmbient15_25C" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Ambient 15-25°C</span>
+                                            <span class="">Ambient 15-25°C</span>
                                         </div>
                                         <div *ngIf="management.storageColdChain2_8C" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Cold Chain 2-8°C</span>
+                                            <span class="">Cold Chain 2-8°C</span>
                                         </div>
                                         <div *ngIf="management.storageAerosolCage" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Aerosol Cage</span>
+                                            <span class="">Aerosol Cage</span>
                                         </div>
                                         <div *ngIf="management.storageControlledDrugCage" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Controlled Drug Cage</span>
+                                            <span class="">Controlled Drug Cage</span>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div class="mt-4">
-                                    <label class="text-sm font-medium text-gray-700">Features</label>
+                                    <label class=" font-medium text-gray-700">Features</label>
                                     <div class="mt-2 grid grid-cols-2 gap-2">
                                         <div *ngIf="management.hasQuarantineArea" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Quarantine Area</span>
+                                            <span class="">Quarantine Area</span>
                                         </div>
                                         <div *ngIf="management.hasColdStorage" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Cold Storage</span>
+                                            <span class="">Cold Storage</span>
                                         </div>
                                         <div *ngIf="management.hasHumidityControl" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Humidity Control</span>
+                                            <span class="">Humidity Control</span>
                                         </div>
                                         <div *ngIf="management.inventoryOnZenQms" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">Inventory on ZenQMS</span>
+                                            <span class="">Inventory on ZenQMS</span>
                                         </div>
                                         <div *ngIf="management.wmsScreenshotOnReceipt" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">WMS Screenshot on Receipt</span>
+                                            <span class="">WMS Screenshot on Receipt</span>
                                         </div>
                                         <div *ngIf="management.wmsScreenshotOnDisposition" class="flex items-center">
                                             <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm">WMS Screenshot on Disposition</span>
+                                            <span class="">WMS Screenshot on Disposition</span>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div *ngIf="management.newProductSetupProcess" class="mt-4">
-                                    <label class="text-sm font-medium text-gray-700">New Product Setup Process</label>
-                                    <p class="mt-1 text-sm text-gray-900">{{ management.newProductSetupProcess }}</p>
+                                    <label class=" font-medium text-gray-700">New Product Setup Process</label>
+                                    <p class="mt-1  text-gray-900">{{ management.newProductSetupProcess }}</p>
                                 </div>
 
                                 <div *ngIf="management.storageOtherDesc" class="mt-4">
-                                    <label class="text-sm font-medium text-gray-700">Other Storage Description</label>
-                                    <p class="mt-1 text-sm text-gray-900">{{ management.storageOtherDesc }}</p>
+                                    <label class=" font-medium text-gray-700">Other Storage Description</label>
+                                    <p class="mt-1  text-gray-900">{{ management.storageOtherDesc }}</p>
                                 </div>
 
                                 <div *ngIf="management.notes" class="mt-4">
-                                    <label class="text-sm font-medium text-gray-700">Notes</label>
-                                    <p class="mt-1 text-sm text-gray-900">{{ management.notes }}</p>
+                                    <label class=" font-medium text-gray-700">Notes</label>
+                                    <p class="mt-1  text-gray-900">{{ management.notes }}</p>
                                 </div>
                             </div>
                         </div>

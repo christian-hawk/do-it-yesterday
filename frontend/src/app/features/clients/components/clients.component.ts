@@ -26,7 +26,7 @@ import { Router } from '@angular/router';
                             </div>
                             <h3 class="text-xl font-bold">Client Information Records</h3>
                         </div>
-                        <p class="opacity-50 text-sm">
+                        <p class="opacity-50 ">
                             Comprehensive client documentation including products, organizations, contacts, and process configurations (QR-043-5).
                         </p>
                     </div>
@@ -44,7 +44,7 @@ import { Router } from '@angular/router';
                             </div>
                             <h3 class="text-xl font-bold">Client Profiles</h3>
                         </div>
-                        <p class="opacity-50 text-sm">
+                        <p class="opacity-50 ">
                             Basic client profile management with company details, branding, and custom fields for industry-specific classification.
                         </p>
                     </div>
@@ -62,7 +62,7 @@ import { Router } from '@angular/router';
                             </div>
                             <h3 class="text-xl font-bold">Import & Export</h3>
                         </div>
-                        <p class="opacity-50 text-sm">
+                        <p class="opacity-50 ">
                             Bulk import client data from CSV/Excel files, export reports, and synchronize data with external systems.
                         </p>
                     </div>
@@ -80,7 +80,7 @@ import { Router } from '@angular/router';
                             </div>
                             <h3 class="text-xl font-bold">Access Control</h3>
                         </div>
-                        <p class="opacity-50 text-sm">
+                        <p class="opacity-50 ">
                             Client-based permissions, user assignments, role definitions, and team assignments with audit logging.
                         </p>
                     </div>
@@ -98,7 +98,7 @@ import { Router } from '@angular/router';
                             </div>
                             <h3 class="text-xl font-bold">Settings & Configuration</h3>
                         </div>
-                        <p class="opacity-50 text-sm">
+                        <p class="opacity-50 ">
                             Client-specific settings, custom workflows, release process variations, and AI template configurations.
                         </p>
                     </div>
@@ -116,7 +116,7 @@ import { Router } from '@angular/router';
                             </div>
                             <h3 class="text-xl font-bold">Analytics & Reports</h3>
                         </div>
-                        <p class="opacity-50 text-sm">
+                        <p class="opacity-50 ">
                             Client activity metrics, performance reports, scheduled reporting options, and export functionality.
                         </p>
                     </div>
@@ -136,7 +136,7 @@ import { Router } from '@angular/router';
                                 <div class="flex items-center gap-2">
                                     <span class="text-2xl font-bold">3</span>
                                 </div>
-                                <div class="text-sm opacity-50">Client Information Records</div>
+                                <div class=" opacity-50">Client Information Records</div>
                             </div>
                         </div>
                         
@@ -148,7 +148,7 @@ import { Router } from '@angular/router';
                                 <div class="flex items-center gap-2">
                                     <span class="text-2xl font-bold">15</span>
                                 </div>
-                                <div class="text-sm opacity-50">Total Products</div>
+                                <div class=" opacity-50">Total Products</div>
                             </div>
                         </div>
                         
@@ -160,7 +160,7 @@ import { Router } from '@angular/router';
                                 <div class="flex items-center gap-2">
                                     <span class="text-2xl font-bold">8</span>
                                 </div>
-                                <div class="text-sm opacity-50">Organizations</div>
+                                <div class=" opacity-50">Organizations</div>
                             </div>
                         </div>
                         
@@ -172,7 +172,7 @@ import { Router } from '@angular/router';
                                 <div class="flex items-center gap-2">
                                     <span class="text-2xl">25</span>
                                 </div>
-                                <div class="text-sm opacity-50">Key Contacts</div>
+                                <div class=" opacity-50">Key Contacts</div>
                             </div>
                         </div>
                     </div>
@@ -187,21 +187,21 @@ import { Router } from '@angular/router';
                         <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
                             <div class="w-2 h-2 bg-lime-500 rounded-full"></div>
                             <div class="flex-1">
-                                <div class="text-sm font-medium text-gray-900">Client Information Record Updated</div>
+                                <div class=" font-medium text-gray-900">Client Information Record Updated</div>
                                 <div class="text-xs text-gray-500">ACME Pharmaceuticals Canada Inc. - 2 hours ago</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
                             <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
                             <div class="flex-1">
-                                <div class="text-sm font-medium text-gray-900">New Contact Added</div>
+                                <div class=" font-medium text-gray-900">New Contact Added</div>
                                 <div class="text-xs text-gray-500">BioTech Solutions Ltd. - 5 hours ago</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
                             <div class="w-2 h-2 bg-purple-500 rounded-full"></div>
                             <div class="flex-1">
-                                <div class="text-sm font-medium text-gray-900">Disposition Config Modified</div>
+                                <div class=" font-medium text-gray-900">Disposition Config Modified</div>
                                 <div class="text-xs text-gray-500">Northern Health Products Inc. - 1 day ago</div>
                             </div>
                         </div>

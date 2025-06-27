@@ -1,4 +1,6 @@
 export * from './client-information-record.repository';
+export * from './client-information-record-general-overview.repository';
+export * from './client-information-record-licensable-activity.repository';
 
 export * from './complaints-process-config.repository';
 export * from './shipping-process-config.repository';

@@ -29,10 +29,10 @@ import { ProductResponseDto } from '@qc/shared';
                     </thead>
                     <tbody class="divide-y divide-gray-200">
                         <tr *ngFor="let product of products()">
-                            <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ product.productName }}</td>
-                            <td class="px-6 py-4 text-sm text-gray-500">{{ product.alternateName || '-' }}</td>
-                            <td class="px-6 py-4 text-sm text-gray-500">{{ product.approvalLaunchNotes || '-' }}</td>
-                            <td class="px-6 py-4 text-sm text-gray-500">{{ product.discontinuationNotes || '-' }}</td>
+                            <td class="px-6 py-4  font-medium text-gray-900">{{ product.productName }}</td>
+                            <td class="px-6 py-4  text-gray-500">{{ product.alternateName || '-' }}</td>
+                            <td class="px-6 py-4  text-gray-500">{{ product.approvalLaunchNotes || '-' }}</td>
+                            <td class="px-6 py-4  text-gray-500">{{ product.discontinuationNotes || '-' }}</td>
                         </tr>
                     </tbody>
                 </table>

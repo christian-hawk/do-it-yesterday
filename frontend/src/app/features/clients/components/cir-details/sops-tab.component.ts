@@ -34,19 +34,19 @@ import { map } from 'rxjs/operators';
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
                                 <tr *ngFor="let sop of sops()">
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                    <td class="px-6 py-4 whitespace-nowrap  font-medium text-gray-900">
                                         <a *ngIf="sop.documentUrl" [href]="sop.documentUrl" target="_blank" class="text-blue-600 hover:text-blue-800">
                                             {{ sop.sopNumber }}
                                         </a>
                                         <span *ngIf="!sop.documentUrl">{{ sop.sopNumber }}</span>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                    <td class="px-6 py-4 whitespace-nowrap  text-gray-900">
                                         {{ sop.sopTitle || 'N/A' }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                    <td class="px-6 py-4 whitespace-nowrap  text-gray-900">
                                         {{ sop.sopRevision || 'N/A' }}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                    <td class="px-6 py-4 whitespace-nowrap  text-gray-900">
                                         {{ sop.nextReviewDate || 'N/A' }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
@@ -54,7 +54,7 @@ import { map } from 'rxjs/operators';
                                             {{ getSyncStatusLabel(sop.syncStatus) }}
                                         </span>
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                    <td class="px-6 py-4 whitespace-nowrap  text-gray-900">
                                         {{ sop.managedBy || 'N/A' }}
                                     </td>
                                 </tr>

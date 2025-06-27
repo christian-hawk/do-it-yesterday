@@ -1,16 +1,31 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { ClientInformationRecordRepository } from '../repositories';
-import { ClientInformationRecordEntity } from '../entities';
+import { 
+    ClientInformationRecordRepository,
+    ClientInformationRecordGeneralOverviewRepository,
+    ClientInformationRecordLicensableActivityRepository
+} from '../repositories';
+import { 
+    ClientInformationRecordEntity,
+    ClientInformationRecordGeneralOverviewEntity,
+    ClientInformationRecordLicensableActivityEntity
+} from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
 import { OrganizationService } from '@qc/modules/organizations/services';
 import { EntityContactService } from '@qc/modules/contacts';
-import { EntityType } from '@qc/shared/enums';
+import { EntityType, GeneralOverviewType, ActivityType } from '@qc/shared/enums';
+
+interface CreateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities'> {
+    generalOverview?: GeneralOverviewType[];
+    licensableActivities?: ActivityType[];
+}
 
 @Injectable()
 export class ClientInformationRecordService {
     constructor(
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
+        private readonly generalOverviewRepository: ClientInformationRecordGeneralOverviewRepository,
+        private readonly licensableActivityRepository: ClientInformationRecordLicensableActivityRepository,
         private readonly productService: ProductService,
         private readonly organizationService: OrganizationService,
         private readonly entityContactService: EntityContactService,
@@ -22,9 +37,21 @@ export class ClientInformationRecordService {
      * @param data - Partial client information record entity data to create the record
      * @returns Promise containing the newly created client information record entity
      */
-    async create(data: Partial<ClientInformationRecordEntity>): Promise<ClientInformationRecordEntity> {
-        const clientRecord = this.clientInformationRecordRepository.create(data);
-        return await this.clientInformationRecordRepository.save(clientRecord);
+    async create(data: CreateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
+        const { generalOverview, licensableActivities, ...clientRecordData } = data;
+        
+        const clientRecord = this.clientInformationRecordRepository.create(clientRecordData);
+        const savedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
+
+        if (generalOverview && generalOverview.length > 0) {
+            await this.saveGeneralOverview(savedClientRecord.id, generalOverview);
+        }
+
+        if (licensableActivities && licensableActivities.length > 0) {
+            await this.saveLicensableActivities(savedClientRecord.id, licensableActivities);
+        }
+
+        return await this.findOne(savedClientRecord.id);
     }
 
     /**
@@ -41,7 +68,7 @@ export class ClientInformationRecordService {
             orderBy: { field: 'createdAt', direction: 'DESC' },
             limit,
             offset,
-            relations: ['licensableActivities', 'documentApprovals'],
+            relations: ['licensableActivities', 'generalOverview', 'documentApprovals'],
         });
 
         return {
@@ -66,7 +93,7 @@ export class ClientInformationRecordService {
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async findOne(id: string): Promise<ClientInformationRecordEntity> {
-        const relations = ['licensableActivities', 'documentApprovals'];
+        const relations = ['licensableActivities', 'generalOverview', 'documentApprovals'];
 
         const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
             where: { id },
@@ -237,5 +264,29 @@ export class ClientInformationRecordService {
     async getContacts(clientRecordId: string): Promise<any[]> {
         const clientRecord = await this.findOne(clientRecordId);
         return await this.entityContactService.getContactsByEntityIdAndType(clientRecordId, EntityType.CLIENT_RECORD);
+    }
+
+    private async saveGeneralOverview(clientRecordId: string, overviewTypes: GeneralOverviewType[]): Promise<void> {
+        const overviewEntities = overviewTypes.map(type => 
+            this.generalOverviewRepository.create({
+                clientInformationRecordId: clientRecordId,
+                overviewType: type,
+                isSelected: true
+            })
+        );
+
+        await this.generalOverviewRepository.save(overviewEntities);
+    }
+
+    private async saveLicensableActivities(clientRecordId: string, activities: ActivityType[]): Promise<void> {
+        const activityEntities = activities.map(activity => 
+            this.licensableActivityRepository.create({
+                clientInformationRecordId: clientRecordId,
+                activityType: activity,
+                isSelected: true
+            })
+        );
+
+        await this.licensableActivityRepository.save(activityEntities);
     }
 }

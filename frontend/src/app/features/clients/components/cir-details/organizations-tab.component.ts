@@ -3,19 +3,9 @@ import { CommonModule } from '@angular/common';
 import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
-import { OrganizationResponseDto } from '@qc/shared';
+import { OrganizationResponseDto, ContactWithRoleResponseDto } from '@qc/shared';
 
-interface ContactWithRole {
-    id: string;
-    fullName: string;
-    positionTitle?: string;
-    email?: string;
-    phoneNumber?: string;
-    roleDescription?: string;
-    context?: string;
-    createdAt: Date;
-    updatedAt: Date;
-}
+type ContactWithRole = ContactWithRoleResponseDto;
 
 @Component({
     selector: 'qc-organizations-tab',
@@ -25,7 +15,7 @@ interface ContactWithRole {
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc overflow-hidden">
             <div class="p-6 border-b border-gray-200">
                 <h3 class="text-xl font-semibold text-gray-800">Organizations</h3>
-                <p class="text-sm text-gray-600 mt-1">Importers, MAH, distributors, 3PL providers and their licensing information</p>
+                <p class=" text-gray-600 mt-1">Importers, MAH, distributors, 3PL providers and their licensing information</p>
             </div>
             <div *ngIf="isLoading()" class="flex justify-center py-8">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
@@ -45,34 +35,34 @@ interface ContactWithRole {
                             
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Address</label>
-                                    <div class="text-sm text-gray-900">{{ org.address || 'Not specified' }}</div>
+                                    <label class="block  font-medium text-gray-700 mb-1">Address</label>
+                                    <div class=" text-gray-900">{{ org.address || 'Not specified' }}</div>
                                 </div>
                             </div>
 
                             <div class="space-y-3">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">Licensing Information</label>
+                                    <label class="block  font-medium text-gray-700 mb-2">Licensing Information</label>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <div *ngIf="org.delNumber">
                                             <span class="text-xs font-medium text-gray-500">DEL Number</span>
-                                            <div class="text-sm font-mono text-gray-900">{{ org.delNumber }}</div>
+                                            <div class=" font-mono text-gray-900">{{ org.delNumber }}</div>
                                         </div>
                                         <div *ngIf="org.nhpSiteLicence">
                                             <span class="text-xs font-medium text-gray-500">NHP Site Licence</span>
-                                            <div class="text-sm font-mono text-gray-900">{{ org.nhpSiteLicence }}</div>
+                                            <div class=" font-mono text-gray-900">{{ org.nhpSiteLicence }}</div>
                                         </div>
                                         <div *ngIf="org.mdelNumber">
                                             <span class="text-xs font-medium text-gray-500">MDEL Number</span>
-                                            <div class="text-sm font-mono text-gray-900">{{ org.mdelNumber }}</div>
+                                            <div class=" font-mono text-gray-900">{{ org.mdelNumber }}</div>
                                         </div>
                                         <div *ngIf="org.dealersLicence">
                                             <span class="text-xs font-medium text-gray-500">Dealer's Licence</span>
-                                            <div class="text-sm font-mono text-gray-900">{{ org.dealersLicence }}</div>
+                                            <div class=" font-mono text-gray-900">{{ org.dealersLicence }}</div>
                                         </div>
                                     </div>
                                     <div *ngIf="!org.delNumber && !org.nhpSiteLicence && !org.mdelNumber && !org.dealersLicence" 
-                                         class="text-sm text-gray-500">
+                                         class=" text-gray-500">
                                         No licensing information available
                                     </div>
                                 </div>
@@ -81,16 +71,16 @@ interface ContactWithRole {
                         
                         <div class="lg:col-span-1">
                             <div class="bg-gray-50 rounded-lg p-4">
-                                <h5 class="text-sm font-medium text-gray-900 mb-3">Key Contacts</h5>
+                                <h5 class=" font-medium text-gray-900 mb-3">Key Contacts</h5>
                                 <div class="space-y-2">
-                                    <div *ngFor="let contact of getOrganizationContacts(org.id)" class="text-sm">
+                                    <div *ngFor="let contact of getOrganizationContacts(org.id)" class="">
                                         <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
                                         <div class="text-gray-600">{{ contact.positionTitle || '-' }}</div>
                                         <div *ngIf="contact.roleDescription" class="text-blue-600 text-xs">{{ contact.roleDescription }}</div>
                                         <div *ngIf="contact.context" class="text-gray-500 text-xs">{{ contact.context }}</div>
                                         <div class="text-gray-500">{{ contact.email || '-' }}</div>
                                     </div>
-                                    <div *ngIf="getOrganizationContacts(org.id).length === 0" class="text-sm text-gray-500">
+                                    <div *ngIf="getOrganizationContacts(org.id).length === 0" class=" text-gray-500">
                                         No contacts assigned
                                     </div>
                                 </div>
@@ -99,8 +89,8 @@ interface ContactWithRole {
                     </div>
                     
                     <div *ngIf="org.notes" class="mt-4 pt-4 border-t border-gray-200">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                        <div class="text-sm text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Notes</label>
+                        <div class=" text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
                     </div>
                 </div>
                 <div *ngIf="organizations().length === 0" class="text-center py-8 text-gray-500">

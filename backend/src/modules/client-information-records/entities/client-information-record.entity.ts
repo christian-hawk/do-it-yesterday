@@ -43,7 +43,7 @@ export class ClientInformationRecordEntity {
     clientName: string;
 
     @ApiProperty({ example: '123 Business Parkway, Suite 400, Toronto', description: 'Address of the client' })
-    @Column({ type: 'varchar', length: 500, nullable: true })
+    @Column({ type: 'text', nullable: true })
     clientAddress: string;
 
     @ApiProperty({ example: 'www.acmepharma.com/canada/', description: 'Website of the client' })
@@ -55,10 +55,11 @@ export class ClientInformationRecordEntity {
     asOfDate: Date;
 
     @ApiProperty({
-        example: 'Quality Control Officer (QCO) services',
+        example: 'QCO_SERVICES',
         description: 'Type of service provided by Q&C Services',
+        enum: ['QCO_SERVICES', 'QA_REGULATORY_SUPPORT', 'FULL_REGULATORY_COMPLIANCE', 'CUSTOM_SERVICES']
     })
-    @Column({ type: 'text', nullable: true })
+    @Column({ type: 'enum', enum: ['QCO_SERVICES', 'QA_REGULATORY_SUPPORT', 'FULL_REGULATORY_COMPLIANCE', 'CUSTOM_SERVICES'], nullable: true })
     servicesProvidedByQc: string;
 
     @ApiProperty({ description: 'General notes from overview' })
@@ -69,8 +70,12 @@ export class ClientInformationRecordEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     qualityManualRef: string;
 
-    @ApiProperty({ example: '3PL warehouse', description: 'Product storage type from General Overview' })
-    @Column({ type: 'varchar', length: 50, nullable: true, name: 'product_storage_type' })
+    @ApiProperty({ 
+        example: 'THIRD_PARTY_WAREHOUSE', 
+        description: 'Product storage type from General Overview',
+        enum: ['DIRECT_SHIP', 'THIRD_PARTY_WAREHOUSE', 'OWN_WAREHOUSE']
+    })
+    @Column({ type: 'enum', enum: ['DIRECT_SHIP', 'THIRD_PARTY_WAREHOUSE', 'OWN_WAREHOUSE'], nullable: true, name: 'product_storage_type' })
     productStorageType: string;
 
     @ManyToMany(() => ProductEntity)

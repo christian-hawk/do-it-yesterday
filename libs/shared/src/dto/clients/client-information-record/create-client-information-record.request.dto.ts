@@ -1,4 +1,5 @@
-import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsEnum } from 'class-validator';
+import { GeneralOverviewType, ActivityType, ServicesProvidedType, StorageType } from '../../../enums';
 
 export class CreateClientInformationRecordRequestDto {
     /**
@@ -25,7 +26,6 @@ export class CreateClientInformationRecordRequestDto {
      */
     @IsOptional()
     @IsString()
-    @MaxLength(500)
     clientAddress?: string;
 
     /**
@@ -47,11 +47,11 @@ export class CreateClientInformationRecordRequestDto {
 
     /**
      * Type of service provided by Q&C Services to this client
-     * @example 'Quality Control Officer (QCO) services'
+     * @example 'QCO_SERVICES'
      */
     @IsOptional()
-    @IsString()
-    servicesProvidedByQc?: string;
+    @IsEnum(ServicesProvidedType)
+    servicesProvidedByQc?: ServicesProvidedType;
 
     /**
      * General notes from overview section
@@ -72,10 +72,27 @@ export class CreateClientInformationRecordRequestDto {
 
     /**
      * Product storage type from General Overview section
-     * @example '3PL warehouse'
+     * @example 'THIRD_PARTY_WAREHOUSE'
      */
     @IsOptional()
-    @IsString()
-    @MaxLength(50)
-    productStorageType?: string;
+    @IsEnum(StorageType)
+    productStorageType?: StorageType;
+
+    /**
+     * Selected general overview types for this client
+     * @example ['OTC_DRUG', 'PRESCRIPTION_DRUG_LIST']
+     */
+    @IsOptional()
+    @IsArray()
+    @IsEnum(GeneralOverviewType, { each: true })
+    generalOverview?: GeneralOverviewType[];
+
+    /**
+     * Selected licensable activities for this client
+     * @example ['IMPORTER', 'DISTRIBUTOR']
+     */
+    @IsOptional()
+    @IsArray()
+    @IsEnum(ActivityType, { each: true })
+    licensableActivities?: ActivityType[];
 } 

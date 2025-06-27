@@ -14,26 +14,26 @@ import { ComplaintsProcessConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Intake Report Organization</label>
-                        <div class="text-sm text-gray-900">{{ config.investigationReportFrom || 'Not specified' }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Intake Report Organization</label>
+                        <div class=" text-gray-900">{{ config.investigationReportFrom || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Intake Report Email</label>
-                        <div class="text-sm text-gray-900">{{ config.intakeReportPhone || 'Not specified' }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Intake Report Email</label>
+                        <div class=" text-gray-900">{{ config.intakeReportPhone || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Intake Report Phone</label>
-                        <div class="text-sm text-gray-900">{{ config.intakeReportPhone || 'Not specified' }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Intake Report Phone</label>
+                        <div class=" text-gray-900">{{ config.intakeReportPhone || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">First Provided To Email</label>
-                        <div class="text-sm text-gray-900">{{ config.investigationReportFrom || 'Not specified' }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">First Provided To Email</label>
+                        <div class=" text-gray-900">{{ config.investigationReportFrom || 'Not specified' }}</div>
                     </div>
                 </div>
                 
                 <div *ngIf="config.notes" class="mt-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
-                    <div class="text-sm text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
+                    <label class="block  font-medium text-gray-700 mb-2">Notes</label>
+                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>

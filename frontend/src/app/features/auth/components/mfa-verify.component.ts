@@ -69,20 +69,20 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                                 [class.cursor-not-allowed]="canResendOtp === false"
                                 [class.hover:underline]="canResendOtp"
                                 (click)="canResendOtp && resendOtp()"
-                                class="text-sm"
+                                class=""
                             >
                                 {{ canResendOtp ? 'Resend code' : 'Resend code (' + resendCountdown + 's)' }}
                             </a>
                         </div>
 
                         <div *ngIf="availableMfaMethods && availableMfaMethods.length > 1" class="mt-15 text-center">
-                            <a (click)="showMethodSelector()" class="cursor-pointer hover:underline text-sm">
+                            <a (click)="showMethodSelector()" class="cursor-pointer hover:underline ">
                                 Use other method
                             </a>
                         </div>
 
                         <div class="mt-15 text-center">
-                            <a routerLink="/auth/login" class="hover:underline opacity-25 text-sm">Back to login</a>
+                            <a routerLink="/auth/login" class="hover:underline opacity-25 ">Back to login</a>
                         </div>
                     </div>
 
@@ -108,7 +108,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                                         ></i>
                                         <div>
                                             <div>{{ method.name }}</div>
-                                            <div class="text-sm text-gray-600">
+                                            <div class=" text-gray-600">
                                                 {{
                                                     method.type === 'TOTP'
                                                         ? 'Authenticator App'

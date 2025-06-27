@@ -84,7 +84,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                         </div>
 
                         <div class="mt-15 text-center">
-                            <a routerLink="/auth/login" class="hover:underline opacity-25 text-sm">Back to login</a>
+                            <a routerLink="/auth/login" class="hover:underline opacity-25 ">Back to login</a>
                         </div>
                     </form>
                 </div>

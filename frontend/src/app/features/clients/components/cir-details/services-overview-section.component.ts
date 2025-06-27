@@ -1,5 +1,6 @@
 import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ServicesProvidedLabels } from '@qc/shared/enums';
 
 @Component({
     selector: 'qc-services-overview-section',
@@ -11,12 +12,12 @@ import { CommonModule } from '@angular/common';
             <div *ngIf="clientRecord; else noData">
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-sm opacity-50 mb-1">Services Provided by Q&C</label>
-                        <div class="text-sm">{{ clientRecord.servicesProvidedByQc || 'Not specified' }}</div>
+                        <label class="block  opacity-50 mb-1">Services Provided by Q&C</label>
+                        <div class="">{{ getServicesProvidedLabel(clientRecord.servicesProvidedByQc) || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm opacity-50 mb-1">General Overview Notes</label>
-                        <p class="text-sm whitespace-pre-wrap">{{ clientRecord.generalOverviewNotes || 'No notes provided.' }}</p>
+                        <label class="block  opacity-50 mb-1">General Overview Notes</label>
+                        <p class=" whitespace-pre-wrap">{{ clientRecord.generalOverviewNotes || 'No notes provided.' }}</p>
                     </div>
                 </div>
             </div>
@@ -30,4 +31,8 @@ import { CommonModule } from '@angular/common';
 })
 export class ServicesOverviewSectionComponent {
     @Input() clientRecord: any;
+
+    getServicesProvidedLabel(type: string): string {
+        return ServicesProvidedLabels[type as keyof typeof ServicesProvidedLabels] || type;
+    }
 } 

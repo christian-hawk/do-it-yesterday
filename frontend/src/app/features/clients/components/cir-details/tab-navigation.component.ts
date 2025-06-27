@@ -16,7 +16,7 @@ interface Tab {
                 <button
                     *ngFor="let tab of tabs"
                     (click)="onTabSelect(tab.id)"
-                    class="cursor-pointer py-2 px-1 border-b-2 font-medium text-sm transition-colors whitespace-nowrap"
+                    class="cursor-pointer py-2 px-1 border-b-2 font-medium  transition-colors whitespace-nowrap"
                     [class.border-lime-500]="activeTab === tab.id"
                     [class.text-lime-600]="activeTab === tab.id"
                     [class.border-transparent]="activeTab !== tab.id"

@@ -14,22 +14,22 @@ import { MedicalDeviceReleaseConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Received Into Quarantine</label>
-                        <div class="text-sm text-gray-900">{{ config.receivedIntoQuarantine ? 'Yes' : 'No' }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Received Into Quarantine</label>
+                        <div class=" text-gray-900">{{ config.receivedIntoQuarantine ? 'Yes' : 'No' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Verification by QC Required</label>
-                        <div class="text-sm text-gray-900">{{ config.verificationByQcRequired ? 'Yes' : 'No' }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Verification by QC Required</label>
+                        <div class=" text-gray-900">{{ config.verificationByQcRequired ? 'Yes' : 'No' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Destruction Approved by QC</label>
-                        <div class="text-sm text-gray-900">{{ config.destructionApprovedByQc ? 'Yes' : 'No' }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Destruction Approved by QC</label>
+                        <div class=" text-gray-900">{{ config.destructionApprovedByQc ? 'Yes' : 'No' }}</div>
                     </div>
                 </div>
                 
                 <div *ngIf="config.notes" class="mt-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
-                    <div class="text-sm text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
+                    <label class="block  font-medium text-gray-700 mb-2">Notes</label>
+                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>

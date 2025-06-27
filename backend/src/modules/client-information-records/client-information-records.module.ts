@@ -24,6 +24,8 @@ import {
 } from './entities';
 import {
     ClientInformationRecordRepository,
+    ClientInformationRecordGeneralOverviewRepository,
+    ClientInformationRecordLicensableActivityRepository,
     ComplaintsProcessConfigRepository,
     ShippingProcessConfigRepository,
     PvProcessConfigRepository,
@@ -109,6 +111,8 @@ import {
     ],
     providers: [
         ClientInformationRecordRepository,
+        ClientInformationRecordGeneralOverviewRepository,
+        ClientInformationRecordLicensableActivityRepository,
         ClientInformationRecordService,
         DocumentApprovalService,
         ComplaintsProcessConfigRepository,

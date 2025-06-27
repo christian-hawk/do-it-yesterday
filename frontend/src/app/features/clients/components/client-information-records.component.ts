@@ -11,6 +11,7 @@ import { ContextMenu, ContextMenuModule } from 'primeng/contextmenu';
 import { MenuItem } from 'primeng/api';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
 import { ClientInformationRecordResponseDto } from '@qc/shared';
+import { ServicesProvidedLabels } from '@qc/shared/enums';
 
 type ClientRecord = ClientInformationRecordResponseDto;
 
@@ -105,13 +106,13 @@ type ClientRecord = ClientInformationRecordResponseDto;
                                         *ngIf="record.clientWebsite"
                                         [href]="'//' + record.clientWebsite"
                                         target="_blank"
-                                        class="text-sm text-neutral-500 hover:underline"
+                                        class=" text-neutral-500 hover:underline"
                                     >
                                         {{ record.clientWebsite }}
                                     </a>
                                 </td>
                                 <td>{{ record.clientAddress }}</td>
-                                <td>{{ record.servicesProvidedByQc }}</td>
+                                <td>{{ getServicesProvidedLabel(record.servicesProvidedByQc) }}</td>
                                 <td>{{ formatDate(record.asOfDate) }}</td>
                                 <td>{{ formatDate(record.updatedAt) }}</td>
                                 <td>
@@ -218,6 +219,10 @@ export class ClientInformationRecordsComponent implements OnInit {
 
     archiveRecord(record: ClientRecord): void {
         console.log('Archiving record:', record.documentNumber);
+    }
+
+    getServicesProvidedLabel(type: string): string {
+        return ServicesProvidedLabels[type as keyof typeof ServicesProvidedLabels] || type || 'Not specified';
     }
 
     onContextMenu(event: Event, record: ClientRecord): void {

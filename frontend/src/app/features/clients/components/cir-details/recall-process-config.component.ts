@@ -14,26 +14,26 @@ import { RecallProcessConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Emergency Contact 1</label>
-                        <div class="text-sm text-gray-900">{{ getContactName(config.emergencyContact1Id || '') }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Emergency Contact 1</label>
+                        <div class=" text-gray-900">{{ getContactName(config.emergencyContact1Id || '') }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Emergency Contact 2</label>
-                        <div class="text-sm text-gray-900">{{ getContactName(config.emergencyContact2Id || '') }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Emergency Contact 2</label>
+                        <div class=" text-gray-900">{{ getContactName(config.emergencyContact2Id || '') }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Reporting to HC Contact</label>
-                        <div class="text-sm text-gray-900">{{ getContactName(config.reportingToHcContactId || '') }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Reporting to HC Contact</label>
+                        <div class=" text-gray-900">{{ getContactName(config.reportingToHcContactId || '') }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Follow-up to HC Contact</label>
-                        <div class="text-sm text-gray-900">{{ getContactName(config.followUpToHcContactId || '') }}</div>
+                        <label class="block  font-medium text-gray-700 mb-1">Follow-up to HC Contact</label>
+                        <div class=" text-gray-900">{{ getContactName(config.followUpToHcContactId || '') }}</div>
                     </div>
                 </div>
                 
                 <div *ngIf="config.notes" class="mt-6">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
-                    <div class="text-sm text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
+                    <label class="block  font-medium text-gray-700 mb-2">Notes</label>
+                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>

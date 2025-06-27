@@ -1,18 +1,9 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
+import { ContactWithRoleResponseDto } from '@qc/shared';
 
-interface ContactWithRole {
-    id: string;
-    fullName: string;
-    positionTitle?: string;
-    email?: string;
-    phoneNumber?: string;
-    roleDescription?: string;
-    context?: string;
-    createdAt: Date;
-    updatedAt: Date;
-}
+type ContactWithRole = ContactWithRoleResponseDto;
 
 @Component({
     selector: 'qc-contacts-tab',
@@ -22,7 +13,7 @@ interface ContactWithRole {
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="p-6 border-b border-gray-200">
                 <h3 class="text-xl font-semibold text-gray-800">Contacts</h3>
-                <p class="text-sm text-gray-600 mt-1">Primary contacts for this client record</p>
+                <p class=" text-gray-600 mt-1">Primary contacts for this client record</p>
             </div>
             <div *ngIf="isLoading()" class="flex justify-center py-8">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
@@ -41,20 +32,20 @@ interface ContactWithRole {
                     <tbody class="bg-white divide-y divide-gray-200">
                         <tr *ngFor="let contact of contacts()">
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm font-medium text-gray-900">{{ contact.fullName }}</div>
+                                <div class=" font-medium text-gray-900">{{ contact.fullName }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm text-gray-900">{{ contact.positionTitle || '-' }}</div>
+                                <div class=" text-gray-900">{{ contact.positionTitle || '-' }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm text-gray-900">{{ contact.roleDescription || '-' }}</div>
+                                <div class=" text-gray-900">{{ contact.roleDescription || '-' }}</div>
                                 <div *ngIf="contact.context" class="text-xs text-gray-500">{{ contact.context }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm text-gray-900">{{ contact.email || '-' }}</div>
+                                <div class=" text-gray-900">{{ contact.email || '-' }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm text-gray-900">{{ contact.phoneNumber || '-' }}</div>
+                                <div class=" text-gray-900">{{ contact.phone || '-' }}</div>
                             </td>
                         </tr>
                     </tbody>

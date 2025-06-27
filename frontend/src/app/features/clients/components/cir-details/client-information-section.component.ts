@@ -11,24 +11,24 @@ import { CommonModule } from '@angular/common';
             <div *ngIf="clientRecord; else noData">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm opacity-50 mb-1">Document Number</label>
-                        <div class="text-sm">{{ clientRecord.documentNumber || 'Not specified' }}</div>
+                        <label class="block  opacity-50 mb-1">Document Number</label>
+                        <div class="">{{ clientRecord.documentNumber || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm opacity-50 mb-1">As of Date</label>
-                        <div class="text-sm">{{ formatDate(clientRecord.asOfDate) }}</div>
+                        <label class="block  opacity-50 mb-1">As of Date</label>
+                        <div class="">{{ formatDate(clientRecord.asOfDate) }}</div>
                     </div>
                     <div class="md:col-span-2">
-                        <label class="block text-sm opacity-50 mb-1">Client Name</label>
-                        <div class="text-sm">{{ clientRecord.clientName || 'Not specified' }}</div>
+                        <label class="block  opacity-50 mb-1">Client Name</label>
+                        <div class="">{{ clientRecord.clientName || 'Not specified' }}</div>
                     </div>
                     <div class="md:col-span-2">
-                        <label class="block text-sm opacity-50 mb-1">Address</label>
-                        <div class="text-sm">{{ clientRecord.clientAddress || 'Not specified' }}</div>
+                        <label class="block  opacity-50 mb-1">Address</label>
+                        <div class="">{{ clientRecord.clientAddress || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm opacity-50 mb-1">Website</label>
-                        <div class="text-sm">
+                        <label class="block  opacity-50 mb-1">Website</label>
+                        <div class="">
                             <a *ngIf="clientRecord.clientWebsite" 
                                [href]="'https://' + clientRecord.clientWebsite" 
                                target="_blank" 
@@ -39,8 +39,8 @@ import { CommonModule } from '@angular/common';
                         </div>
                     </div>
                     <div>
-                        <label class="block text-sm opacity-50 mb-1">Quality Manual Reference</label>
-                        <div class="text-sm text-gray-900">{{ clientRecord.qualityManualRef || 'Not specified' }}</div>
+                        <label class="block  opacity-50 mb-1">Quality Manual Reference</label>
+                        <div class=" text-gray-900">{{ clientRecord.qualityManualRef || 'Not specified' }}</div>
                     </div>
                 </div>
             </div>

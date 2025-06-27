@@ -49,9 +49,13 @@ export class ClientInformationRecordsController {
     async create(
         @Body() createDto: CreateClientInformationRecordRequestDto,
     ): Promise<ClientInformationRecordResponseDto> {
+        const { generalOverview, licensableActivities, ...clientRecordData } = createDto;
+        
         const clientRecord = await this.clientInformationRecordService.create({
-            ...createDto,
+            ...clientRecordData,
             asOfDate: new Date(createDto.asOfDate),
+            generalOverview,
+            licensableActivities
         });
         return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
             excludeExtraneousValues: true,
