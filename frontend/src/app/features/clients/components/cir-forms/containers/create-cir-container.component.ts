@@ -7,7 +7,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Button } from 'primeng/button';
 import { Toast } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
-import { Subject, fromEvent } from 'rxjs';
+import { Subject, fromEvent, Observable } from 'rxjs';
 import { takeUntil, throttleTime, map, distinctUntilChanged } from 'rxjs/operators';
 import { FormManagerService } from '../core/form-manager.service';
 import { FormSection, FormSectionType, NavigationItem } from '../core/form-section.interface';
@@ -43,6 +43,20 @@ export interface DynamicFormSection {
     type: string;
     title: string;
     isExpanded: boolean;
+}
+
+interface RelationConfig {
+    recordProperty: string; // np. 'products', 'organizations', 'contacts'
+    sectionPrefix: string; // np. 'products', 'organizations', 'contacts'
+    disassociateMethod: (clientRecordId: string, resourceId: string) => Observable<void>;
+    getCurrentItems: (formData: any) => any[];
+}
+
+interface AssociationTracker {
+    type: string;
+    originalItems: any[];
+    getCurrentItemIds: () => string[];
+    disassociate: (clientRecordId: string, itemId: string) => Promise<void>;
 }
 
 @Component({
@@ -489,9 +503,27 @@ export interface DynamicFormSection {
     isSaving = signal<boolean>(false);
     isEditMode = signal<boolean>(false);
     editingRecordId = signal<string | null>(null);
-    dynamicSections = signal<DynamicFormSection[]>([]);
+        dynamicSections = signal<DynamicFormSection[]>([]);
     private formValidState = signal<boolean>(false);
+    private originalAssociations = new Map<string, any[]>();
     
+    private relationConfigs: RelationConfig[] = [
+        {
+            recordProperty: 'products',
+            sectionPrefix: 'products',
+            disassociateMethod: (clientRecordId: string, resourceId: string) => 
+                this.clientRecordsService.disassociateProduct(clientRecordId, resourceId),
+            getCurrentItems: (formData: any) => this.collectSectionData(formData, 'products')
+        },
+        {
+            recordProperty: 'organizations',
+            sectionPrefix: 'organizations',
+            disassociateMethod: (clientRecordId: string, resourceId: string) => 
+                this.clientRecordsService.disassociateOrganization(clientRecordId, resourceId),
+            getCurrentItems: (formData: any) => this.collectSectionData(formData, 'organizations')
+        }
+    ];
+
     canSave = computed(() => this.formValidState());
 
     basicInformationData = toSignal(
@@ -614,6 +646,13 @@ shipping: shippingProcessConfigs
             return;
         }
 
+        // Store original associations generically for tracking removals
+        this.relationConfigs.forEach(config => {
+            const originalItems = record[config.recordProperty] || [];
+            this.originalAssociations.set(config.recordProperty, originalItems);
+            console.log(`Original associated ${config.recordProperty}:`, originalItems);
+        });
+
         try {
             this.formManagerService.populateFromRecord(record);
             console.log('Form populated successfully');
@@ -640,7 +679,11 @@ shipping: shippingProcessConfigs
     }
 
     cancel(): void {
-        this.router.navigate(['/clients/records']);
+        if (this.isEditMode() && this.editingRecordId()) {
+            this.router.navigate(['/clients/records', this.editingRecordId()]);
+        } else {
+            this.router.navigate(['/clients/records']);
+        }
     }
 
     openAddSectionDialog(): void {
@@ -777,24 +820,22 @@ shipping: shippingProcessConfigs
                 throw new Error('Basic information is required');
             }
 
-            const requestData = {
-                documentNumber: basicInfo.documentNumber,
-                clientName: basicInfo.clientName,
-                clientAddress: basicInfo.clientAddress,
-                clientWebsite: basicInfo.clientWebsite,
-                asOfDate: this.formatDateForApi(basicInfo.asOfDate),
-                servicesProvidedByQc: basicInfo.servicesProvidedByQc,
-                generalOverviewNotes: basicInfo.generalOverviewNotes,
-                qualityManualRef: basicInfo.qualityManualRef,
-                productStorageType: basicInfo.productStorageType,
-            };
-            console.log('Request data:', requestData);
-
-            let savedRecord: any;
             const isCreating = !this.isEditMode() || !this.editingRecordId();
             console.log('isEditMode():', this.isEditMode());
             console.log('editingRecordId():', this.editingRecordId());
             console.log('isCreating:', isCreating);
+
+            const requestData = this.formManagerService.getFormDataForApi(isCreating);
+            if (!requestData) {
+                throw new Error('Failed to get form data for API');
+            }
+            
+            if (requestData.asOfDate) {
+                requestData.asOfDate = this.formatDateForApi(requestData.asOfDate);
+            }
+            console.log('Request data:', requestData);
+
+            let savedRecord: any;
             
             if (isCreating) {
                 console.log('Making POST request to create record...');
@@ -1047,7 +1088,81 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
 
         console.log(`Executing ${savePromises.length} save operations in parallel...`);
         await Promise.all(savePromises);
+        
+        // Handle removed associations (only in edit mode)
+        if (this.isEditMode()) {
+            await this.handleRemovedAssociations(clientRecordId, formData);
+        }
+        
         console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE ===');
+    }
+
+    private async handleRemovedAssociations(clientRecordId: string, formData: any): Promise<void> {
+        console.log('=== HANDLING REMOVED ASSOCIATIONS (GENERIC) ===');
+        
+        const removalPromises = this.relationConfigs.map(async config => {
+            const currentItems = config.getCurrentItems(formData);
+            const currentItemIds = currentItems.map(item => item.id).filter(id => id);
+            
+            const originalItems = this.originalAssociations.get(config.recordProperty) || [];
+            const originalItemIds = originalItems.map(item => item.id);
+            
+            console.log(`${config.recordProperty}: Current IDs in form:`, currentItemIds);
+            console.log(`${config.recordProperty}: Original associated IDs:`, originalItemIds);
+            
+            // Find removed items
+            const removedItemIds = originalItemIds.filter(id => id && !currentItemIds.includes(id));
+            console.log(`${config.recordProperty}: Removed IDs:`, removedItemIds);
+            
+            // Disassociate removed items
+            for (const itemId of removedItemIds) {
+                try {
+                    console.log(`Disassociating ${config.recordProperty} ${itemId} from client record ${clientRecordId}`);
+                    await config.disassociateMethod(clientRecordId, itemId).toPromise();
+                    console.log(`Successfully disassociated ${config.recordProperty} ${itemId}`);
+                } catch (error) {
+                    console.error(`Error disassociating ${config.recordProperty} ${itemId}:`, error);
+                    throw error;
+                }
+            }
+        });
+        
+        await Promise.all(removalPromises);
+        console.log('=== REMOVED ASSOCIATIONS HANDLED ===');
+    }
+
+    private collectSectionData(formData: any, sectionPrefix: string): any[] {
+        const items: any[] = [];
+        
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (sectionId.startsWith(sectionPrefix) && sectionData && typeof sectionData === 'object') {
+                const data = sectionData as any;
+                // Only include sections with meaningful data
+                // Check for common fields that indicate valid data
+                const hasValidData = this.hasMeaningfulData(data, sectionPrefix);
+                if (hasValidData) {
+                    items.push(data);
+                }
+            }
+        }
+        
+        return items;
+    }
+
+    private hasMeaningfulData(data: any, sectionPrefix: string): boolean {
+        switch (sectionPrefix) {
+            case 'products':
+                return data.productName && data.productName.trim();
+            case 'organizations':
+                return data.organizationName && data.organizationName.trim();
+            case 'contacts':
+                return data.fullName && data.fullName.trim();
+            default:
+                // For other section types, check if object has any non-empty string values
+                return Object.values(data).some(value => 
+                    typeof value === 'string' && value.trim()
+                );
+        }
     }
 
     private async saveOrganizationSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
@@ -1091,6 +1206,7 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
         
         if (sectionData.id) {
             // Update existing product
+            console.log('Updating existing product with ID:', sectionData.id);
             await this.clientRecordsService.updateProduct(sectionData.id, {
                 productName: sectionData.productName,
                 alternateName: sectionData.alternateName,
@@ -1099,16 +1215,29 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
             }).toPromise();
         } else {
             // Create new product
-            const newProduct = await this.clientRecordsService.createProduct({
+            console.log('Creating new product...');
+            const newProduct: any = await this.clientRecordsService.createProduct({
                 productName: sectionData.productName,
                 alternateName: sectionData.alternateName,
                 approvalLaunchNotes: sectionData.approvalLaunchNotes,
                 discontinuationNotes: sectionData.discontinuationNotes
             }).toPromise();
 
+            console.log('New product created:', newProduct);
+            console.log('New product ID:', newProduct?.id);
+            console.log('New product data property:', newProduct?.data);
+            console.log('New product data ID:', newProduct?.data?.id);
+
             // Associate with client record
-            if (newProduct?.id) {
-                await this.clientRecordsService.associateProduct(clientRecordId, newProduct.id).toPromise();
+            const productId = newProduct?.id || newProduct?.data?.id;
+            console.log('Using product ID for association:', productId);
+            
+            if (productId) {
+                console.log(`Associating product ${productId} with client record ${clientRecordId}`);
+                await this.clientRecordsService.associateProduct(clientRecordId, productId).toPromise();
+                console.log('Association completed successfully');
+            } else {
+                console.error('No product ID found in response:', newProduct);
             }
         }
     }

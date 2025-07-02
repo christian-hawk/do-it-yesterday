@@ -275,7 +275,7 @@ export class FormManagerService {
         console.log('FormManagerService.populateFromRecord called with:', record);
         
         // 1. Populate basic information
-        const basicInfoData = {
+        const basicInfoData: any = {
             documentNumber: record.documentNumber || '',
             clientName: record.clientName || '',
             clientAddress: record.clientAddress || '',
@@ -286,6 +286,24 @@ export class FormManagerService {
             qualityManualRef: record.qualityManualRef || '',
             productStorageType: record.productStorageType || null
         };
+
+        if (record.generalOverview && Array.isArray(record.generalOverview)) {
+            console.log('Processing generalOverview:', record.generalOverview);
+            record.generalOverview.forEach((overview: any) => {
+                if (overview.isSelected && overview.overviewType) {
+                    basicInfoData[`generalOverview_${overview.overviewType}`] = true;
+                }
+            });
+        }
+
+        if (record.licensableActivities && Array.isArray(record.licensableActivities)) {
+            console.log('Processing licensableActivities:', record.licensableActivities);
+            record.licensableActivities.forEach((activity: any) => {
+                if (activity.isSelected && activity.activityType) {
+                    basicInfoData[`licensableActivity_${activity.activityType}`] = true;
+                }
+            });
+        }
 
         console.log('Populating basic info with:', basicInfoData);
         this.updateSectionData(FormSectionType.BASIC_INFORMATION, basicInfoData);
@@ -514,7 +532,7 @@ this.updateSectionData('disposition-process', {
         console.log('FormManagerService.populateFromRecord completed');
     }
 
-    getFormDataForApi(): any {
+    getFormDataForApi(includeRelations: boolean = true): any {
         const formData = this.getFormData();
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
         
@@ -522,7 +540,7 @@ this.updateSectionData('disposition-process', {
             return null;
         }
 
-        const apiData = {
+        const apiData: any = {
             documentNumber: basicInfo.documentNumber,
             clientName: basicInfo.clientName,
             clientAddress: basicInfo.clientAddress || null,
@@ -533,11 +551,14 @@ this.updateSectionData('disposition-process', {
             qualityManualRef: basicInfo.qualityManualRef || null,
             productStorageType: basicInfo.productStorageType || null,
             generalOverview: this.extractSelectedItems(basicInfo, 'generalOverview_'),
-            licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_'),
-            products: formData[FormSectionType.PRODUCTS] || [],
-            organizations: formData[FormSectionType.ORGANIZATIONS] || [],
-            contacts: formData[FormSectionType.CONTACTS] || []
+            licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_')
         };
+
+        if (includeRelations) {
+            apiData.products = this.collectSectionData(formData, 'products');
+            apiData.organizations = this.collectSectionData(formData, 'organizations');
+            apiData.contacts = this.collectSectionData(formData, 'contacts');
+        }
 
         return apiData;
     }
@@ -548,6 +569,29 @@ this.updateSectionData('disposition-process', {
         return Object.keys(data)
             .filter(key => key.startsWith(prefix) && data[key] === true)
             .map(key => key.replace(prefix, ''));
+    }
+
+    private collectSectionData(formData: any, sectionPrefix: string): any[] {
+        const sectionData: any[] = [];
+        
+        Object.keys(formData).forEach(sectionId => {
+            if (sectionId.startsWith(sectionPrefix)) {
+                const data = formData[sectionId];
+                if (data && typeof data === 'object') {
+                    // Filter out empty sections (only include if has meaningful data)
+                    const hasData = Object.keys(data).some(key => {
+                        const value = data[key];
+                        return value !== null && value !== undefined && value !== '';
+                    });
+                    
+                    if (hasData) {
+                        sectionData.push(data);
+                    }
+                }
+            }
+        });
+        
+        return sectionData;
     }
 
     private initializeDefaultSections(): void {

@@ -6,6 +6,7 @@ import { Button } from 'primeng/button';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ClientInformationSectionComponent } from './client-information-section.component';
 import { ServicesOverviewSectionComponent } from './services-overview-section.component';
+import { GeneralOverviewSectionComponent } from './general-overview-section.component';
 import { LicensableActivitiesSectionComponent } from './licensable-activities-section.component';
 import { RecordStatisticsSidebarComponent } from './record-statistics-sidebar.component';
 import { RecordTimestampsSidebarComponent } from './record-timestamps-sidebar.component';
@@ -30,6 +31,7 @@ import { map, catchError } from 'rxjs/operators';
         Button,
         ClientInformationSectionComponent,
         ServicesOverviewSectionComponent,
+        GeneralOverviewSectionComponent,
         LicensableActivitiesSectionComponent,
         RecordStatisticsSidebarComponent,
         RecordTimestampsSidebarComponent,
@@ -66,6 +68,7 @@ import { map, catchError } from 'rxjs/operators';
                 <div class="xl:col-span-2">
                     <qc-client-information-section [clientRecord]="record"></qc-client-information-section>
                     <qc-services-overview-section [clientRecord]="record"></qc-services-overview-section>
+                    <qc-general-overview-section [clientRecord]="record"></qc-general-overview-section>
                     <qc-licensable-activities-section [clientRecord]="record"></qc-licensable-activities-section>
                 </div>
 

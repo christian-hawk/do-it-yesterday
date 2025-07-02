@@ -20,6 +20,11 @@ interface CreateClientInformationRecordData extends Omit<Partial<ClientInformati
     licensableActivities?: ActivityType[];
 }
 
+interface UpdateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities'> {
+    generalOverview?: GeneralOverviewType[];
+    licensableActivities?: ActivityType[];
+}
+
 @Injectable()
 export class ClientInformationRecordService {
     constructor(
@@ -115,10 +120,22 @@ export class ClientInformationRecordService {
      * @returns Promise containing the updated client information record entity
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
-    async update(id: string, data: Partial<ClientInformationRecordEntity>): Promise<ClientInformationRecordEntity> {
+    async update(id: string, data: UpdateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
+        const { generalOverview, licensableActivities, ...clientRecordData } = data;
+        
         const clientRecord = await this.findOne(id);
-        Object.assign(clientRecord, data);
-        return await this.clientInformationRecordRepository.save(clientRecord);
+        Object.assign(clientRecord, clientRecordData);
+        const updatedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
+
+        if (generalOverview !== undefined) {
+            await this.updateGeneralOverview(id, generalOverview);
+        }
+
+        if (licensableActivities !== undefined) {
+            await this.updateLicensableActivities(id, licensableActivities);
+        }
+
+        return await this.findOne(id);
     }
 
     /**
@@ -288,5 +305,27 @@ export class ClientInformationRecordService {
         );
 
         await this.licensableActivityRepository.save(activityEntities);
+    }
+
+    private async updateGeneralOverview(clientRecordId: string, overviewTypes: GeneralOverviewType[]): Promise<void> {
+        await this.generalOverviewRepository.createQueryBuilder()
+            .delete()
+            .where('client_information_record_id = :clientRecordId', { clientRecordId })
+            .execute();
+        
+        if (overviewTypes.length > 0) {
+            await this.saveGeneralOverview(clientRecordId, overviewTypes);
+        }
+    }
+
+    private async updateLicensableActivities(clientRecordId: string, activities: ActivityType[]): Promise<void> {
+        await this.licensableActivityRepository.createQueryBuilder()
+            .delete()
+            .where('client_information_record_id = :clientRecordId', { clientRecordId })
+            .execute();
+        
+        if (activities.length > 0) {
+            await this.saveLicensableActivities(clientRecordId, activities);
+        }
     }
 }
