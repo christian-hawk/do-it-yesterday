@@ -16,12 +16,15 @@ import {
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { ClientInformationRecordService } from '../services';
+
 import {
     CreateClientInformationRecordRequestDto,
     UpdateClientInformationRecordRequestDto,
     ClientInformationRecordResponseDto,
     PaginationQueryDto,
+    ContactResponseDto,
 } from '@qc/shared/dto/backend';
+
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
@@ -30,7 +33,9 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class ClientInformationRecordsController {
-    constructor(private readonly clientInformationRecordService: ClientInformationRecordService) {}
+    constructor(
+        private readonly clientInformationRecordService: ClientInformationRecordService,
+    ) {}
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -44,9 +49,13 @@ export class ClientInformationRecordsController {
     async create(
         @Body() createDto: CreateClientInformationRecordRequestDto,
     ): Promise<ClientInformationRecordResponseDto> {
+        const { generalOverview, licensableActivities, ...clientRecordData } = createDto;
+        
         const clientRecord = await this.clientInformationRecordService.create({
-            ...createDto,
+            ...clientRecordData,
             asOfDate: new Date(createDto.asOfDate),
+            generalOverview,
+            licensableActivities
         });
         return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
             excludeExtraneousValues: true,
@@ -266,5 +275,20 @@ export class ClientInformationRecordsController {
         organizationId: string,
     ): Promise<void> {
         await this.clientInformationRecordService.removeOrganization(id, organizationId);
+    }
+
+    @Get(':id/contacts')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all contacts associated with a client record' })
+    @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'List of associated contacts.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record not found.' })
+    async getContacts(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+    ): Promise<any[]> {
+        const contacts = await this.clientInformationRecordService.getContacts(id);
+        return contacts;
     }
 }

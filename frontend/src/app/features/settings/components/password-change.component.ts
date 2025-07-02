@@ -54,7 +54,7 @@ import { finalize } from 'rxjs/operators';
                                     (passwordForm.get('currentPassword')?.dirty ||
                                         passwordForm.get('currentPassword')?.touched)
                                 "
-                                class="mt-1 text-sm text-red-600"
+                                class="mt-1  text-red-600"
                             >
                                 <div *ngIf="passwordForm.get('currentPassword')?.errors?.['required']">
                                     Current password is required
@@ -91,7 +91,7 @@ import { finalize } from 'rxjs/operators';
                                     (passwordForm.get('confirmPassword')?.dirty ||
                                         passwordForm.get('confirmPassword')?.touched)
                                 "
-                                class="mt-1 text-sm text-red-600"
+                                class="mt-1  text-red-600"
                             >
                                 <div *ngIf="passwordForm.get('confirmPassword')?.errors?.['required']">
                                     Please confirm your password
@@ -102,7 +102,7 @@ import { finalize } from 'rxjs/operators';
                                     passwordForm.errors?.['passwordMismatch'] &&
                                     passwordForm.get('confirmPassword')?.touched
                                 "
-                                class="mt-1 text-sm text-red-600"
+                                class="mt-1  text-red-600"
                             >
                                 Passwords do not match
                             </div>

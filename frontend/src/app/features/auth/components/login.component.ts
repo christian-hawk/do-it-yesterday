@@ -98,7 +98,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                                             inputId="rememberMe"
                                             class="flex content-center items-center"
                                         />
-                                        <label for="rememberMe" class="ml-2 cursor-pointer text-sm">Remember me</label>
+                                        <label for="rememberMe" class="ml-2 cursor-pointer ">Remember me</label>
                                     </div>
                                 </div>
                                 <div class="flex content-start items-end justify-end">
@@ -130,7 +130,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                             />
                         </div>
 
-                        <div class="text-center text-sm">
+                        <div class="text-center ">
                             <span class="opacity-50">Don't have an account yet?</span>
                             <a routerLink="/auth/register" class="font-bold hover:underline ml-1">Sign up</a>
                         </div>

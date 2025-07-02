@@ -91,4 +91,18 @@ export class ContactService {
         const contact = await this.findOne(id);
         await this.contactRepository.remove(contact);
     }
+
+    /**
+     * Retrieves multiple contacts by their IDs.
+     *
+     * @param ids - Array of contact IDs to retrieve
+     * @returns Promise containing array of contact entities
+     */
+    async findByIds(ids: string[]): Promise<ContactEntity[]> {
+        if (ids.length === 0) {
+            return [];
+        }
+        
+        return await this.contactRepository.findByIds(ids);
+    }
 }

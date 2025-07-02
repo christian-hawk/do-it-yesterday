@@ -17,7 +17,7 @@ export class ClientInformationRecordDocumentApprovalEntity {
     id: string;
 
     @ApiProperty({ description: 'Foreign key to Client Information Records' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (clientRecord) => clientRecord.documentApprovals)

@@ -8,6 +8,7 @@ import {
     CreateOrganizationRequestDto,
     UpdateOrganizationRequestDto,
     OrganizationResponseDto,
+    ContactResponseDto,
 } from '@qc/shared/dto/backend';
 import { OrganizationService } from '../services/organizations.service';
 
@@ -65,5 +66,13 @@ export class OrganizationsController {
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.organizationService.remove(id);
+    }
+
+    @Get(':id/contacts')
+    @ApiOperation({ summary: 'Get contacts for an organization' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    async getContactsForOrganization(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
+        const contacts = await this.organizationService.getContacts(id);
+        return contacts;
     }
 }

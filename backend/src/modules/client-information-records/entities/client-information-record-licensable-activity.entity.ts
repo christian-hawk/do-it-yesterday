@@ -18,11 +18,11 @@ export class ClientInformationRecordLicensableActivityEntity {
     id: string;
 
     @ApiProperty({ description: 'Foreign key to Client Information Records' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (clientRecord) => clientRecord.licensableActivities)
-    @JoinColumn()
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ enum: ActivityType, description: 'Type of activity' })
@@ -36,10 +36,6 @@ export class ClientInformationRecordLicensableActivityEntity {
     @ApiProperty({ description: 'True if this activity is selected for the client' })
     @Column({ type: 'boolean', default: false })
     isSelected: boolean;
-
-    @ApiProperty({ example: 'Direct ship', description: 'Product storage detail if applicable' })
-    @Column({ type: 'varchar', length: 50, nullable: true })
-    productStorageDetail: string;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp' })

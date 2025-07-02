@@ -26,10 +26,10 @@ export class CreateMedicalDeviceReleaseConfigRequestDto {
     destructionApprovedByQc?: boolean;
 
     /**
-     * Comments on medical device release process
+     * Notes on medical device release process
      * @example 'N/A - Not applicable for Jazz products'
      */
     @IsOptional()
     @IsString()
-    comments?: string;
+    notes?: string;
 }

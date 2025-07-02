@@ -17,10 +17,10 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
             <p-message *ngIf="error" severity="error" [text]="error" styleClass="w-full mb-4 block"></p-message>
 
             <div *ngIf="!error">
-                <ol class="mb-6 space-y-2 opacity-50 text-sm">
+                <ol class="mb-6 space-y-2 opacity-50 ">
                     <li class="flex gap-2 items-center">
                         <span
-                            class="flex items-center justify-center rounded-full bg-neutral-100 w-6 h-6 text-sm flex-shrink-0"
+                            class="flex items-center justify-center rounded-full bg-neutral-100 w-6 h-6  flex-shrink-0"
                             >1</span
                         >
                         <span
@@ -30,14 +30,14 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
                     </li>
                     <li class="flex gap-2 items-center">
                         <span
-                            class="flex items-center justify-center rounded-full bg-neutral-100 w-6 h-6 text-sm flex-shrink-0"
+                            class="flex items-center justify-center rounded-full bg-neutral-100 w-6 h-6  flex-shrink-0"
                             >2</span
                         >
                         <span>Scan the QR code below or enter the secret key manually.</span>
                     </li>
                     <li class="flex gap-2 items-center">
                         <span
-                            class="flex items-center justify-center rounded-full bg-neutral-100 w-6 h-6 text-sm flex-shrink-0"
+                            class="flex items-center justify-center rounded-full bg-neutral-100 w-6 h-6  flex-shrink-0"
                             >3</span
                         >
                         <span>Enter the 6-digit code displayed in your app to verify.</span>
@@ -49,7 +49,7 @@ import { MfaSetupResponseDto } from '@qc/shared/dto';
                         <qr-code [value]="setupData?.otpAuthUri || ''" [size]="200"></qr-code>
                     </div>
 
-                    <div class="text-sm text-gray-600 mt-2">
+                    <div class=" text-gray-600 mt-2">
                         Secret key:
                         <span class="font-mono bg-gray-100 p-1 rounded">{{ setupData?.secretKey || '' }}</span>
                     </div>

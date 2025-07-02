@@ -1,6 +1,5 @@
 export enum EntityType {
     CLIENT_RECORD = 'CLIENT_RECORD',
     ORGANIZATION = 'ORGANIZATION',
-    SITE = 'SITE',
     PRODUCT_PROCESS = 'PRODUCT_PROCESS',
 } 

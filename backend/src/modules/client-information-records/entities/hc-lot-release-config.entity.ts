@@ -18,15 +18,15 @@ export class HcLotReleaseConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.hcLotReleaseConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ description: 'Product ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'product_id' })
     productId: string;
 
     @ApiProperty({ example: 'Q&C', description: 'Who submits (Q&C, MAH, Client, Other)' })
@@ -36,22 +36,6 @@ export class HcLotReleaseConfigEntity {
     @ApiProperty({ example: 'cerb.lot_release@hc-sc.gc.ca', description: 'Email for HC submission' })
     @Column({ type: 'varchar', length: 255, nullable: true })
     submissionEmailTo: string;
-
-    @ApiProperty({ example: true, description: 'Can override lot release' })
-    @Column({ type: 'boolean', default: false })
-    canOverrideLotRelease: boolean;
-
-    @ApiProperty({ example: true, description: 'Product can ship' })
-    @Column({ type: 'boolean', default: true })
-    productCanShip: boolean;
-
-    @ApiProperty({ example: 90, description: 'Days lot not shippable' })
-    @Column({ type: 'integer', nullable: true })
-    daysLotNotShippable: number;
-
-    @ApiProperty({ example: 'QC Review Required', description: 'Notes for disposition' })
-    @Column({ type: 'text', nullable: true })
-    notesForDisposition: string;
 
     @ApiProperty({ example: 'Additional HC submission notes', description: 'Notes on the process' })
     @Column({ type: 'text', nullable: true })

@@ -5,7 +5,6 @@ import {
     Entity,
     JoinColumn,
     ManyToOne,
-    OneToOne,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
@@ -19,40 +18,28 @@ export class DispositionProcessConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.dispositionProcessConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ description: 'Product ID reference' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'product_id' })
     productId: string;
 
     @ApiProperty({ description: 'QA Doc Package Provider Contact ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'qa_doc_package_provider_contact_id' })
     qaDocPackageProviderContactId: string;
 
     @ApiProperty({ description: 'Receiving Docs Provider Contact ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'receiving_docs_provider_contact_id' })
     receivingDocsProviderContactId: string;
 
     @ApiProperty({ description: 'Temp Data Logger Contact ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'temp_data_logger_contact_id' })
     tempDataLoggerContactId: string;
-
-    @ApiProperty({ example: false, description: 'Requires client action plan' })
-    @Column({ type: 'boolean', default: false })
-    requiresClientActionPlan: boolean;
-
-    @ApiProperty({ example: true, description: 'Requires QCO disposition' })
-    @Column({ type: 'boolean', default: true })
-    requiresQcoDisposition: boolean;
-
-    @ApiProperty({ example: false, description: 'Requires client disposition' })
-    @Column({ type: 'boolean', default: false })
-    requiresClientDisposition: boolean;
 
     @ApiProperty({ example: true, description: 'Is sampling required?' })
     @Column({ type: 'boolean', default: false })
@@ -78,7 +65,10 @@ export class DispositionProcessConfigEntity {
     @Column({ type: 'varchar', length: 500, nullable: true })
     sampleRequestEmailCc: string;
 
-    @ApiProperty({ example: 'Release Notification: {ProductName}', description: 'Subject line format' })
+    @ApiProperty({
+        example: 'Release Notification: {ProductName}',
+        description: 'Subject line format for release notifications',
+    })
     @Column({ type: 'varchar', length: 255, nullable: true })
     releaseNotificationFormat: string;
 
@@ -90,11 +80,14 @@ export class DispositionProcessConfigEntity {
     @Column({ type: 'varchar', length: 500, nullable: true })
     approvalEmailCc: string;
 
-    @ApiProperty({ example: 'General assessment notes', description: 'Notes on disposition/assessment process' })
+    @ApiProperty({
+        example: 'General assessment notes',
+        description: 'General notes on disposition/assessment process',
+    })
     @Column({ type: 'text', nullable: true })
     assessmentNotes: string;
 
-    @ApiProperty({ example: 'Follow SOP-123', description: 'Notes' })
+    @ApiProperty({ example: 'General disposition process notes', description: 'General notes on disposition process' })
     @Column({ type: 'text', nullable: true })
     notes: string;
 

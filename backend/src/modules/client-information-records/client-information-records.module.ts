@@ -2,29 +2,30 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsModule } from '@qc/modules/products';
 import { OrganizationsModule } from '@qc/modules/organizations';
+import { WarehousesModule } from '../warehouses/warehouses.module';
+import { SopsModule } from '../sops/sops.module';
+import { ContactsModule } from '../contacts/contacts.module';
 import {
     ClientInformationRecordEntity,
     ClientInformationRecordLicensableActivityEntity,
+    ClientInformationRecordGeneralOverviewEntity,
     ClientInformationRecordDocumentApprovalEntity,
-    EntityContactEntity,
     HcLotReleaseConfigEntity,
     DispositionProcessConfigEntity,
     ComplaintsProcessConfigEntity,
     PvProcessConfigEntity,
     RecallProcessConfigEntity,
     TempExcursionPostReleaseConfigEntity,
-    WarehouseDetailsEntity,
-    WarehouseProductManagementEntity,
     ShippingProcessConfigEntity,
     ReturnsProcessConfigEntity,
     DestructionProcessConfigEntity,
     MedicalDeviceReleaseConfigEntity,
     MandatoryProblemReportingConfigEntity,
-    AnnualActivitiesConfigEntity,
 } from './entities';
 import {
     ClientInformationRecordRepository,
-    WarehouseDetailsRepository,
+    ClientInformationRecordGeneralOverviewRepository,
+    ClientInformationRecordLicensableActivityRepository,
     ComplaintsProcessConfigRepository,
     ShippingProcessConfigRepository,
     PvProcessConfigRepository,
@@ -36,12 +37,10 @@ import {
     HcLotReleaseConfigRepository,
     MedicalDeviceReleaseConfigRepository,
     MandatoryProblemReportingConfigRepository,
-    AnnualActivitiesConfigRepository,
-    WarehouseProductManagementRepository,
 } from './repositories';
 import {
     ClientInformationRecordService,
-    WarehouseDetailsService,
+    DocumentApprovalService,
     ComplaintsProcessConfigService,
     ShippingProcessConfigService,
     PvProcessConfigService,
@@ -53,12 +52,10 @@ import {
     HcLotReleaseConfigService,
     MedicalDeviceReleaseConfigService,
     MandatoryProblemReportingConfigService,
-    AnnualActivitiesConfigService,
-    WarehouseProductManagementService,
 } from './services';
 import {
     ClientInformationRecordsController,
-    WarehouseDetailsController,
+    DocumentApprovalsController,
     ComplaintsProcessConfigController,
     ShippingProcessConfigController,
     PvProcessConfigController,
@@ -70,8 +67,6 @@ import {
     HcLotReleaseConfigController,
     MedicalDeviceReleaseConfigController,
     MandatoryProblemReportingConfigController,
-    AnnualActivitiesConfigController,
-    WarehouseProductManagementController,
 } from './controllers';
 
 @Module({
@@ -79,29 +74,29 @@ import {
         TypeOrmModule.forFeature([
             ClientInformationRecordEntity,
             ClientInformationRecordLicensableActivityEntity,
+            ClientInformationRecordGeneralOverviewEntity,
             ClientInformationRecordDocumentApprovalEntity,
-            EntityContactEntity,
             HcLotReleaseConfigEntity,
             DispositionProcessConfigEntity,
             ComplaintsProcessConfigEntity,
             PvProcessConfigEntity,
             RecallProcessConfigEntity,
             TempExcursionPostReleaseConfigEntity,
-            WarehouseDetailsEntity,
-            WarehouseProductManagementEntity,
             ShippingProcessConfigEntity,
             ReturnsProcessConfigEntity,
             DestructionProcessConfigEntity,
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
-            AnnualActivitiesConfigEntity,
         ]),
         ProductsModule,
         OrganizationsModule,
+        WarehousesModule,
+        SopsModule,
+        ContactsModule,
     ],
     controllers: [
         ClientInformationRecordsController,
-        WarehouseDetailsController,
+        DocumentApprovalsController,
         ComplaintsProcessConfigController,
         ShippingProcessConfigController,
         PvProcessConfigController,
@@ -113,14 +108,13 @@ import {
         HcLotReleaseConfigController,
         MedicalDeviceReleaseConfigController,
         MandatoryProblemReportingConfigController,
-        AnnualActivitiesConfigController,
-        WarehouseProductManagementController,
     ],
     providers: [
         ClientInformationRecordRepository,
+        ClientInformationRecordGeneralOverviewRepository,
+        ClientInformationRecordLicensableActivityRepository,
         ClientInformationRecordService,
-        WarehouseDetailsRepository,
-        WarehouseDetailsService,
+        DocumentApprovalService,
         ComplaintsProcessConfigRepository,
         ComplaintsProcessConfigService,
         ShippingProcessConfigRepository,
@@ -143,10 +137,6 @@ import {
         MedicalDeviceReleaseConfigService,
         MandatoryProblemReportingConfigRepository,
         MandatoryProblemReportingConfigService,
-        AnnualActivitiesConfigRepository,
-        AnnualActivitiesConfigService,
-        WarehouseProductManagementRepository,
-        WarehouseProductManagementService,
     ],
     exports: [ClientInformationRecordService],
 })

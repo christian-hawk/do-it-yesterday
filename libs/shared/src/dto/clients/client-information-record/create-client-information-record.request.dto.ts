@@ -1,4 +1,5 @@
-import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsEnum } from 'class-validator';
+import { GeneralOverviewType, ActivityType, ServicesProvidedType, StorageType } from '../../../enums';
 
 export class CreateClientInformationRecordRequestDto {
     /**
@@ -25,7 +26,6 @@ export class CreateClientInformationRecordRequestDto {
      */
     @IsOptional()
     @IsString()
-    @MaxLength(500)
     clientAddress?: string;
 
     /**
@@ -47,15 +47,15 @@ export class CreateClientInformationRecordRequestDto {
 
     /**
      * Type of service provided by Q&C Services to this client
-     * @example 'Quality Control Officer (QCO) services'
+     * @example 'QCO_SERVICES'
      */
     @IsOptional()
-    @IsString()
-    servicesProvidedByQc?: string;
+    @IsEnum(ServicesProvidedType)
+    servicesProvidedByQc?: ServicesProvidedType;
 
     /**
      * General notes from overview section
-     * @example 'Long-standing client with complex regulatory requirements'
+     * @example 'Q&C SOPs & systems are used for all quality activities including disposition, complaint handling, and pharmacovigilance.'
      */
     @IsOptional()
     @IsString()
@@ -71,55 +71,28 @@ export class CreateClientInformationRecordRequestDto {
     qualityManualRef?: string;
 
     /**
-     * Brand Manager information for the client
-     * @example 'N/A'
+     * Product storage type from General Overview section
+     * @example 'THIRD_PARTY_WAREHOUSE'
      */
     @IsOptional()
-    @IsString()
-    @MaxLength(255)
-    brandManager?: string;
+    @IsEnum(StorageType)
+    productStorageType?: StorageType;
 
     /**
-     * Whether document control should be sent to client
-     * @example true
+     * Selected general overview types for this client
+     * @example ['OTC_DRUG', 'PRESCRIPTION_DRUG_LIST']
      */
     @IsOptional()
-    @IsBoolean()
-    documentControlToClient?: boolean;
+    @IsArray()
+    @IsEnum(GeneralOverviewType, { each: true })
+    generalOverview?: GeneralOverviewType[];
 
     /**
-     * Method of document delivery to client
-     * @example 'Hard Copy'
+     * Selected licensable activities for this client
+     * @example ['IMPORTER', 'DISTRIBUTOR']
      */
     @IsOptional()
-    @IsString()
-    @MaxLength(50)
-    documentDeliveryMethod?: string;
-
-    /**
-     * Contact email for document control purposes
-     * @example 'contact@example.com'
-     */
-    @IsOptional()
-    @IsString()
-    @MaxLength(255)
-    documentControlContactEmail?: string;
-
-    /**
-     * Method of training delivery to client
-     * @example 'Electronically'
-     */
-    @IsOptional()
-    @IsString()
-    @MaxLength(100)
-    trainingDeliveryMethod?: string;
-
-    /**
-     * Who sends or arranges the training
-     * @example 'QCO'
-     */
-    @IsOptional()
-    @IsString()
-    @MaxLength(255)
-    trainingArrangedBy?: string;
+    @IsArray()
+    @IsEnum(ActivityType, { each: true })
+    licensableActivities?: ActivityType[];
 } 

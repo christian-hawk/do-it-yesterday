@@ -8,7 +8,7 @@ import { ChallengeTimerService } from '@/app/core/services/challenge-timer.servi
     standalone: true,
     imports: [CommonModule],
     template: `
-        <div class="mb-12 text-sm text-center">
+        <div class="mb-12  text-center">
             <ng-container *ngIf="remainingTime !== null">
                 <span [class.text-amber-500]="remainingTime <= 120" [class.text-rose-500]="remainingTime <= 60">
                     <span class="opacity-50 mr-1">Session expires in:</span

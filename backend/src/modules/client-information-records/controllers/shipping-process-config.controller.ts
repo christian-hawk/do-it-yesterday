@@ -60,7 +60,6 @@ export class ShippingProcessConfigController {
     ): Promise<ShippingProcessConfigResponseDto> {
         const shippingConfig = await this.shippingProcessConfigService.create({
             ...createDto,
-            clientInformationRecordId: clientRecordId,
         });
         return plainToInstance(ShippingProcessConfigResponseDto, shippingConfig, {
             excludeExtraneousValues: true,
@@ -92,7 +91,7 @@ export class ShippingProcessConfigController {
         clientRecordId: string,
         @Query() paginationQuery: PaginationQueryDto,
     ): Promise<PaginatedResult<ShippingProcessConfigResponseDto>> {
-        const result = await this.shippingProcessConfigService.findAllByClientRecord(
+        const result = await this.shippingProcessConfigService.findAllByWarehouseDetail(
             clientRecordId,
             paginationQuery.page,
             paginationQuery.limit,

@@ -18,30 +18,30 @@ export class RecallProcessConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.recallProcessConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ description: 'Emergency Contact 1 ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'emergency_contact1_id' })
     emergencyContact1Id: string;
 
     @ApiProperty({ description: 'Emergency Contact 2 ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'emergency_contact2_id' })
     emergencyContact2Id: string;
 
     @ApiProperty({ description: 'Reporting to HC Contact ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'reporting_to_hc_contact_id' })
     reportingToHcContactId: string;
 
     @ApiProperty({ description: 'Follow-up to HC Contact ID' })
-    @Column({ type: 'uuid', nullable: true })
+    @Column({ type: 'uuid', nullable: true, name: 'follow_up_to_hc_contact_id' })
     followUpToHcContactId: string;
 
-    @ApiProperty({ example: 'Emergency recall procedures', description: 'Notes' })
+    @ApiProperty({ description: 'Notes on recall process and procedures' })
     @Column({ type: 'text', nullable: true })
     notes: string;
 

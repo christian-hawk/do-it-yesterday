@@ -39,7 +39,7 @@ interface LinkItem {
                             <span>{{ menuItem.title }}</span>
                         </a>
                         <ul
-                            class="ms-18 me-5 mb-4 text-sm"
+                            class="ms-18 me-5 mb-4 "
                             *ngIf="menuItem.children && menuItem.children.length && rla.isActive"
                         >
                             @for (menuItemChildren of menuItem.children; track menuItemChildren) {

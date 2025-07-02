@@ -1,5 +1,7 @@
 export * from './client-information-record.repository';
-export * from './warehouse-details.repository';
+export * from './client-information-record-general-overview.repository';
+export * from './client-information-record-licensable-activity.repository';
+
 export * from './complaints-process-config.repository';
 export * from './shipping-process-config.repository';
 export * from './pv-process-config.repository';
@@ -11,5 +13,6 @@ export * from './temp-excursion-post-release-config.repository';
 export * from './hc-lot-release-config.repository';
 export * from './medical-device-release-config.repository';
 export * from './mandatory-problem-reporting-config.repository';
-export * from './annual-activities-config.repository';
-export * from './warehouse-product-management.repository';
+
+
+

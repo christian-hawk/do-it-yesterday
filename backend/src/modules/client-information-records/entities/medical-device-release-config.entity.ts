@@ -18,11 +18,11 @@ export class MedicalDeviceReleaseConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.medicalDeviceReleaseConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ example: false, description: 'Are medical devices received into quarantine?' })
@@ -39,10 +39,10 @@ export class MedicalDeviceReleaseConfigEntity {
 
     @ApiProperty({
         example: 'N/A - Not applicable for Jazz products',
-        description: 'Comments on medical device release process',
+        description: 'Notes on medical device release process',
     })
     @Column({ type: 'text', nullable: true })
-    comments: string;
+    notes: string;
 
     @ApiProperty({ description: 'Creation date' })
     @CreateDateColumn()

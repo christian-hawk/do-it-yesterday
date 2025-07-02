@@ -79,7 +79,7 @@ import { AuthWrapperComponent } from './auth-wrapper.component';
                         </div>
 
                         <div class="mt-15 text-center">
-                            <a routerLink="/auth/login" class="hover:underline text-sm opacity-25">Back to login</a>
+                            <a routerLink="/auth/login" class="hover:underline  opacity-25">Back to login</a>
                         </div>
                     </form>
 

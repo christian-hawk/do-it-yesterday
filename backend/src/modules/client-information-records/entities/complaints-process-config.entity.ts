@@ -18,24 +18,44 @@ export class ComplaintsProcessConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Client Information Record ID reference' })
-    @Column({ type: 'uuid' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 
     @ManyToOne(() => ClientInformationRecordEntity, (record) => record.complaintsProcessConfigs)
-    @JoinColumn({ name: 'clientInformationRecordId' })
+    @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
-    @ApiProperty({ example: false, description: 'Is QCO the responsible party for complaints?' })
-    @Column({ type: 'boolean', default: false })
-    qcoIsResponsibleParty: boolean;
+    @ApiProperty({ description: 'Intake Report Organization ID' })
+    @Column({ type: 'uuid', nullable: true, name: 'intake_report_organization_id' })
+    intakeReportOrganizationId: string;
+
+    @ApiProperty({ example: 'intake@example.com', description: 'Email for intake report system' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    intakeReportEmail: string;
 
     @ApiProperty({ example: '+1 800 520 5568', description: 'Phone for intake report system' })
     @Column({ type: 'varchar', length: 50, nullable: true })
     intakeReportPhone: string;
 
+    @ApiProperty({ example: 'first@example.com', description: 'Email where intake is first sent' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    firstProvidedToEmail: string;
+
+    @ApiProperty({ example: 'qnc.receives@example.com', description: 'Email Q&C receives from' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    qncReceivesFromEmail: string;
+
+    @ApiProperty({ example: 'qnc.sends@example.com', description: 'Email Q&C sends to' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    qncSendsToEmail: string;
+
     @ApiProperty({ example: false, description: 'Is reconciliation check required?' })
     @Column({ type: 'boolean', default: false })
     reconciliationRequired: boolean;
+
+    @ApiProperty({ example: 'Weekly', description: 'Reconciliation frequency (Weekly, Monthly)' })
+    @Column({ type: 'varchar', length: 50, nullable: true })
+    reconciliationFrequency: string;
 
     @ApiProperty({ example: 'Jazz', description: 'Entity providing investigation report' })
     @Column({ type: 'varchar', length: 100, nullable: true })

@@ -79,7 +79,7 @@ interface DeleteMfaDialogData {
                     />
 
                     <div class="text-center mt-5">
-                        <a (click)="verificationStep = false" class="cursor-pointer hover:underline text-sm">
+                        <a (click)="verificationStep = false" class="cursor-pointer hover:underline ">
                             Use other method
                         </a>
                     </div>

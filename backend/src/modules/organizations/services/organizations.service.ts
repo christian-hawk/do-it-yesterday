@@ -3,10 +3,15 @@ import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { OrganizationRepository } from '../repositories';
 import { OrganizationEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
+import { EntityContactService } from '@qc/modules/contacts';
+import { EntityType } from '@qc/shared/enums';
 
 @Injectable()
 export class OrganizationService {
-    constructor(private readonly organizationRepository: OrganizationRepository) {}
+    constructor(
+        private readonly organizationRepository: OrganizationRepository,
+        private readonly entityContactService: EntityContactService
+    ) {}
 
     /**
      * Creates a new organization record.
@@ -90,5 +95,17 @@ export class OrganizationService {
     async remove(id: string): Promise<void> {
         const organization = await this.findOne(id);
         await this.organizationRepository.remove(organization);
+    }
+
+    /**
+     * Retrieves contacts associated with an organization.
+     *
+     * @param organizationId - The unique identifier of the organization
+     * @returns Promise containing array of contact entities
+     * @throws {NotFoundException} When organization with the specified ID is not found
+     */
+    async getContacts(organizationId: string): Promise<any[]> {
+        const organization = await this.findOne(organizationId);
+        return await this.entityContactService.getContactsByEntityIdAndType(organizationId, EntityType.ORGANIZATION);
     }
 }

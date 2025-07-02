@@ -1,14 +1,14 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ContactEntity } from './entities';
-import { ContactRepository } from './repositories';
-import { ContactService } from './services';
-import { ContactsController } from './controllers';
+import { ContactEntity, EntityContactEntity } from './entities';
+import { ContactRepository, EntityContactRepository } from './repositories';
+import { ContactService, EntityContactService } from './services';
+import { ContactsController, EntityContactController } from './controllers';
 
 @Module({
-    imports: [TypeOrmModule.forFeature([ContactEntity])],
-    controllers: [ContactsController],
-    providers: [ContactService, ContactRepository],
-    exports: [ContactService],
+    imports: [TypeOrmModule.forFeature([ContactEntity, EntityContactEntity])],
+    controllers: [ContactsController, EntityContactController],
+    providers: [ContactService, ContactRepository, EntityContactService, EntityContactRepository],
+    exports: [ContactService, EntityContactService],
 })
 export class ContactsModule {}

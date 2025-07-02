@@ -21,7 +21,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
     template: `
         <form [formGroup]="otpForm" class="mb-6">
             <div class="mb-4">
-                <div *ngIf="phoneNumber" class="opacity-50 mb-5 text-sm text-center">
+                <div *ngIf="phoneNumber" class="opacity-50 mb-5  text-center">
                     Code sent to: <strong>{{ phoneNumber }}</strong>
                 </div>
                 <div class="flex justify-center">

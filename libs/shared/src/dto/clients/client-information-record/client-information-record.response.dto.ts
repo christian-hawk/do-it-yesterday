@@ -1,4 +1,39 @@
 import { Expose, Type } from 'class-transformer';
+import { GeneralOverviewResponseDto } from './general-overview.response.dto';
+import { LicensableActivityResponseDto } from './licensable-activity.response.dto';
+import { ServicesProvidedType, StorageType } from '../../../enums';
+
+export class DocumentApprovalResponseDto {
+    @Expose()
+    id: string;
+
+    @Expose()
+    clientInformationRecordId: string;
+
+    @Expose()
+    signedBy?: string;
+
+    @Expose()
+    signerName?: string;
+
+    @Expose()
+    signingReason?: string;
+
+    @Expose()
+    @Type(() => Date)
+    signingTime?: Date;
+
+    @Expose()
+    signatureHash?: string;
+
+    @Expose()
+    @Type(() => Date)
+    createdAt: Date;
+
+    @Expose()
+    @Type(() => Date)
+    updatedAt: Date;
+}
 
 export class ClientInformationRecordResponseDto {
     /**
@@ -46,14 +81,14 @@ export class ClientInformationRecordResponseDto {
 
     /**
      * Type of service provided by Q&C Services to this client
-     * @example 'Quality Control Officer (QCO) services'
+     * @example 'QCO_SERVICES'
      */
     @Expose()
-    servicesProvidedByQc: string;
+    servicesProvidedByQc: ServicesProvidedType;
 
     /**
      * General notes from overview section
-     * @example 'Long-standing client with complex regulatory requirements'
+     * @example 'Q&C SOPs & systems are used for all quality activities including disposition, complaint handling, and pharmacovigilance.'
      */
     @Expose()
     generalOverviewNotes: string;
@@ -64,6 +99,13 @@ export class ClientInformationRecordResponseDto {
      */
     @Expose()
     qualityManualRef: string;
+
+    /**
+     * Product storage type from General Overview section
+     * @example 'THIRD_PARTY_WAREHOUSE'
+     */
+    @Expose()
+    productStorageType: StorageType;
 
     /**
      * Brand Manager information for the client
@@ -122,4 +164,18 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
+
+    /**
+     * General overview items selected for this client
+     */
+    @Expose()
+    @Type(() => GeneralOverviewResponseDto)
+    generalOverview?: GeneralOverviewResponseDto[];
+
+    /**
+     * Licensable activities selected for this client
+     */
+    @Expose()
+    @Type(() => LicensableActivityResponseDto)
+    licensableActivities?: LicensableActivityResponseDto[];
 } 

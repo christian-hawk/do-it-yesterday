@@ -9,9 +9,8 @@ BEGIN;
 -- =============================================================================
 INSERT INTO client_information_records (
     id, document_number, client_name, client_address, client_website, as_of_date,
-    services_provided_by_qc, general_overview_notes, quality_manual_ref, brand_manager,
-    document_control_to_client, document_delivery_method, document_control_contact_email,
-    training_delivery_method, training_arranged_by, created_at, updated_at
+    services_provided_by_qc, general_overview_notes, quality_manual_ref, product_storage_type,
+    created_at, updated_at
 ) VALUES (
     '550e8400-e29b-41d4-a716-446655440099',
     'QR-043-5',
@@ -22,12 +21,7 @@ INSERT INTO client_information_records (
     'Quality Control Officer (QCO) services',
     'SAP, Q&Cs SOPs & systems are used for dispositions, annual activities, and variable activities related to Jazz Canada products.',
     'N/A',
-    'N/A',
-    false,
-    'eCopy',
-    'N/A',
-    'Electronically',
-    'QCO',
+    '3PL warehouse',
     NOW(),
     NOW()
 );
@@ -67,37 +61,27 @@ INSERT INTO contacts (id, full_name, position_title, email, phone, created_at, u
 -- =============================================================================
 -- 3. ORGANIZATIONS
 -- =============================================================================
-INSERT INTO organizations (id, organization_name, address, organization_type, del_number, nhp_site_licence, mdel_number, dealers_licence, notes, created_at, updated_at) VALUES
-('200e8400-e29b-41d4-a716-446655449901', 'Jazz Pharmaceuticals Canada Inc.', '602-4080 Confederation Parkway, Mississauga, ON L5B 0G1', 'IMPORTER', '3-002453-B', 'NHP Site Licence', NULL, NULL, 'Canadian importer', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449902', 'Jazz Pharmaceuticals Ireland Limited', '5th Floor, Waterloo Exchange, Waterloo Rd., Dublin, Ireland', 'MAH', NULL, NULL, NULL, NULL, 'Marketing Authorization Holder', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449903', 'Lynden International Logistics Co.', '10 Corrine Ct., Vaughan, ON L4K 4T7', 'THIRD_PARTY_LOGISTICS', '3-DEL', 'NHP Site Licence', 'MDEL', 'Dealers License', 'On Jazz Canadas DEL warehouse annex', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449904', 'PATHEON ITALIA S.p.A.', '2 TRAV. SX VIA MOROLENSE 5, 03013 FERENTINO (FR), Italy', 'WHOLESALER', NULL, NULL, 'MDEL', NULL, 'Fabricator for Defitelio', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449905', 'Baxter Oncology GmbH', 'Kantstrasse 2, 33790 Halle/Westfalen Germany', 'WHOLESALER', NULL, NULL, 'MDEL', NULL, 'Primary Packager for Zepzelca', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449906', 'Anderson Brecon Inc.', '1635 New Milford School Road, Rockford, Illinois, USA 61109', 'WHOLESALER', NULL, NULL, 'MDEL', NULL, 'Secondary Packager/Labeler', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449907', 'Patheon Manufacturing Services, LLC', '5900 Martin Luther King Jr. Highway, Greenville, NC 27834 USA', 'WHOLESALER', NULL, NULL, 'MDEL', NULL, 'Fabricator for Rylaze', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449908', 'Pharma Mar SAU', 'Avda. De los Reyes 1, Polígono Industrial La Mina, 28770 Colmenar Viejo, Madrid, Spain', 'WHOLESALER', NULL, NULL, 'Controlled Drug & Narcotic Licence', 'Precursor', 'Tester for Zepzelca', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449909', 'Solvias AG', 'Römerpark 2 Kaiseraugst 4303 Switzerland', 'WHOLESALER', NULL, NULL, 'Controlled Drug & Narcotic Licence', 'Precursor', 'Testing service for Rylaze', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449910', 'Gentium S.r.L', 'Piazza XX Settembre, 2, Villa Guardia, 22079, Italy', 'WHOLESALER', NULL, NULL, 'Controlled Drug & Narcotic Licence', 'Precursor', 'Testing service for Defitelio', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449911', 'Eurofins Biolab SRL', 'Via B. Buozzi, 2 Vimodrone (MI), 20055, Italy', 'WHOLESALER', NULL, NULL, 'Controlled Drug & Narcotic Licence', 'Precursor', 'Testing service', NOW(), NOW()),
-('200e8400-e29b-41d4-a716-446655449912', 'AGC Biologics', 'Vandtaarnsvej 83b, Soeborg, Copenhagen, DK-2860, Denmark', 'WHOLESALER', NULL, NULL, 'Controlled Drug & Narcotic Licence', 'Precursor', 'Testing service', NOW(), NOW());
+INSERT INTO organizations (
+    id, organization_name, address, country, organization_type, 
+    del_number, has_del, nhp_site_licence, has_nhp_site_licence, 
+    mdel_number, has_mdel, dealers_licence, has_dealers_licence, 
+    is_mra, notes, created_at, updated_at
+) VALUES
+('200e8400-e29b-41d4-a716-446655449901', 'Jazz Pharmaceuticals Canada Inc.', '602-4080 Confederation Parkway, Mississauga, ON L5B 0G1', 'Canada', 'IMPORTER', '3-002453-B', true, 'NHP Site Licence', true, NULL, false, NULL, false, false, 'Canadian importer', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449902', 'Jazz Pharmaceuticals Ireland Limited', '5th Floor, Waterloo Exchange, Waterloo Rd., Dublin, Ireland', 'Ireland', 'MAH', NULL, false, NULL, false, NULL, false, NULL, false, true, 'Marketing Authorization Holder', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449903', 'Lynden International Logistics Co.', '10 Corrine Ct., Vaughan, ON L4K 4T7', 'Canada', 'THIRD_PARTY_LOGISTICS', '3-DEL', true, 'NHP Site Licence', true, 'MDEL', true, 'Dealers License', true, false, 'On Jazz Canadas DEL warehouse annex', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449904', 'PATHEON ITALIA S.p.A.', '2 TRAV. SX VIA MOROLENSE 5, 03013 FERENTINO (FR), Italy', 'Italy', 'FABRICATOR', NULL, false, NULL, false, 'MDEL', true, NULL, false, true, 'Fabricator for Defitelio', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449905', 'Baxter Oncology GmbH', 'Kantstrasse 2, 33790 Halle/Westfalen Germany', 'Germany', 'PRIMARY_PACKAGER', NULL, false, NULL, false, 'MDEL', true, NULL, false, true, 'Primary Packager for Zepzelca', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449906', 'Anderson Brecon Inc.', '1635 New Milford School Road, Rockford, Illinois, USA 61109', 'USA', 'SECONDARY_PACKAGER', NULL, false, NULL, false, 'MDEL', true, NULL, false, false, 'Secondary Packager/Labeler', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449907', 'Patheon Manufacturing Services, LLC', '5900 Martin Luther King Jr. Highway, Greenville, NC 27834 USA', 'USA', 'FABRICATOR', NULL, false, NULL, false, 'MDEL', true, NULL, false, false, 'Fabricator for Rylaze', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449908', 'Pharma Mar SAU', 'Avda. De los Reyes 1, Polígono Industrial La Mina, 28770 Colmenar Viejo, Madrid, Spain', 'Spain', 'TESTER', NULL, false, NULL, false, 'Controlled Drug & Narcotic Licence', true, 'Precursor', true, true, 'Tester for Zepzelca', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449909', 'Solvias AG', 'Römerpark 2 Kaiseraugst 4303 Switzerland', 'Switzerland', 'TESTER', NULL, false, NULL, false, 'Controlled Drug & Narcotic Licence', true, 'Precursor', true, true, 'Testing service for Rylaze', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449910', 'Gentium S.r.L', 'Piazza XX Settembre, 2, Villa Guardia, 22079, Italy', 'Italy', 'TESTER', NULL, false, NULL, false, 'Controlled Drug & Narcotic Licence', true, 'Precursor', true, true, 'Testing service for Defitelio', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449911', 'Eurofins Biolab SRL', 'Via B. Buozzi, 2 Vimodrone (MI), 20055, Italy', 'Italy', 'TESTER', NULL, false, NULL, false, 'Controlled Drug & Narcotic Licence', true, 'Precursor', true, true, 'Testing service', NOW(), NOW()),
+('200e8400-e29b-41d4-a716-446655449912', 'AGC Biologics', 'Vandtaarnsvej 83b, Soeborg, Copenhagen, DK-2860, Denmark', 'Denmark', 'TESTER', NULL, false, NULL, false, 'Controlled Drug & Narcotic Licence', true, 'Precursor', true, true, 'Testing service', NOW(), NOW());
 
 -- =============================================================================
--- 4. SITES
--- =============================================================================
-INSERT INTO sites (id, site_name, address, country, has_del, has_nhp_site_licence, has_mdel, is_mra, notes, created_at, updated_at) VALUES
-('300e8400-e29b-41d4-a716-446655449901', 'PATHEON ITALIA S.p.A.', '2 TRAV. SX VIA MOROLENSE 5, 03013 FERENTINO (FR), Italy', 'Italy', false, false, true, true, 'MRA site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449902', 'Baxter Oncology GmbH', 'Kantstrasse 2, 33790 Halle/Westfalen Germany', 'Germany', false, false, true, true, 'MRA site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449903', 'Anderson Brecon Inc.', '1635 New Milford School Road, Rockford, Illinois, USA 61109', 'USA', false, false, true, false, 'Non-MRA site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449904', 'Patheon Manufacturing Services, LLC', '5900 Martin Luther King Jr. Highway, Greenville, NC 27834 USA', 'USA', false, false, true, false, 'Non-MRA site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449905', 'Lynden Warehouse', '10 Corrine Ct., Vaughan, ON L4K 4T7', 'Canada', true, true, true, false, 'On Jazz Canadas DEL warehouse annex', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449906', 'Pharma Mar SAU', 'Avda. De los Reyes 1, Polígono Industrial La Mina, 28770 Colmenar Viejo, Madrid, Spain', 'Spain', false, false, true, false, 'Testing site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449907', 'Solvias AG', 'Römerpark 2 Kaiseraugst 4303 Switzerland', 'Switzerland', false, false, true, false, 'Testing site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449908', 'Gentium S.r.L', 'Piazza XX Settembre, 2, Villa Guardia, 22079, Italy', 'Italy', false, false, true, false, 'Testing site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449909', 'Eurofins Biolab SRL', 'Via B. Buozzi, 2 Vimodrone (MI), 20055, Italy', 'Italy', false, false, true, false, 'Testing site', NOW(), NOW()),
-('300e8400-e29b-41d4-a716-446655449910', 'AGC Biologics', 'Vandtaarnsvej 83b, Soeborg, Copenhagen, DK-2860, Denmark', 'Denmark', false, false, true, false, 'Testing site', NOW(), NOW());
-
--- =============================================================================
--- 5. PRODUCTS
+-- 4. PRODUCTS
 -- =============================================================================
 INSERT INTO products (id, product_name, alternate_name, mah_organization_id, discontinuation_notes, approval_launch_notes, created_at, updated_at) VALUES
 ('400e8400-e29b-41d4-a716-446655449901', 'Defitelio', NULL, '200e8400-e29b-41d4-a716-446655449902', NULL, 'Health Canada approval and launch details', NOW(), NOW()),
@@ -106,20 +90,7 @@ INSERT INTO products (id, product_name, alternate_name, mah_organization_id, dis
 ('400e8400-e29b-41d4-a716-446655449904', 'Rylaze', 'JZP-458', '200e8400-e29b-41d4-a716-446655449902', NULL, 'Health Canada approval on 02 Sep 2022 & launched in Feb 2023', NOW(), NOW());
 
 -- =============================================================================
--- 6. PRODUCT-SITE ROLES
--- =============================================================================
-INSERT INTO product_site_roles (id, product_id, site_id, role_type, is_primary_site_for_role, notes, created_at, updated_at) VALUES
-('500e8400-e29b-41d4-a716-446655449901', '400e8400-e29b-41d4-a716-446655449901', '300e8400-e29b-41d4-a716-446655449901', 'FABRICATOR', true, 'Defitelio fabricator', NOW(), NOW()),
-('500e8400-e29b-41d4-a716-446655449902', '400e8400-e29b-41d4-a716-446655449902', '300e8400-e29b-41d4-a716-446655449902', 'FABRICATOR', true, 'Vyxeos fabricator', NOW(), NOW()),
-('500e8400-e29b-41d4-a716-446655449903', '400e8400-e29b-41d4-a716-446655449903', '300e8400-e29b-41d4-a716-446655449902', 'PRIMARY_PACKAGER', true, 'Zepzelca primary packager', NOW(), NOW()),
-('500e8400-e29b-41d4-a716-446655449904', '400e8400-e29b-41d4-a716-446655449904', '300e8400-e29b-41d4-a716-446655449904', 'FABRICATOR', true, 'Rylaze fabricator', NOW(), NOW()),
-('500e8400-e29b-41d4-a716-446655449905', '400e8400-e29b-41d4-a716-446655449901', '300e8400-e29b-41d4-a716-446655449902', 'SECONDARY_PACKAGER', false, 'Defitelio secondary packager', NOW(), NOW()),
-('500e8400-e29b-41d4-a716-446655449906', '400e8400-e29b-41d4-a716-446655449902', '300e8400-e29b-41d4-a716-446655449903', 'SECONDARY_PACKAGER', false, 'Vyxeos secondary packager', NOW(), NOW()),
-('500e8400-e29b-41d4-a716-446655449907', '400e8400-e29b-41d4-a716-446655449903', '300e8400-e29b-41d4-a716-446655449903', 'SECONDARY_PACKAGER', false, 'Zepzelca secondary packager', NOW(), NOW()),
-('500e8400-e29b-41d4-a716-446655449908', '400e8400-e29b-41d4-a716-446655449904', '300e8400-e29b-41d4-a716-446655449903', 'SECONDARY_PACKAGER', false, 'Rylaze secondary packager', NOW(), NOW());
-
--- =============================================================================
--- 7. CLIENT RECORD - PRODUCT ASSOCIATIONS
+-- 5. CLIENT RECORD - PRODUCT ASSOCIATIONS
 -- =============================================================================
 INSERT INTO client_information_record_products (client_information_record_id, product_id) VALUES
 ('550e8400-e29b-41d4-a716-446655440099', '400e8400-e29b-41d4-a716-446655449901'),
@@ -128,7 +99,7 @@ INSERT INTO client_information_record_products (client_information_record_id, pr
 ('550e8400-e29b-41d4-a716-446655440099', '400e8400-e29b-41d4-a716-446655449904');
 
 -- =============================================================================
--- 8. CLIENT RECORD - ORGANIZATION ASSOCIATIONS
+-- 6. CLIENT RECORD - ORGANIZATION ASSOCIATIONS
 -- =============================================================================
 INSERT INTO client_information_record_organizations (client_information_record_id, organization_id) VALUES
 ('550e8400-e29b-41d4-a716-446655440099', '200e8400-e29b-41d4-a716-446655449901'),
@@ -136,35 +107,48 @@ INSERT INTO client_information_record_organizations (client_information_record_i
 ('550e8400-e29b-41d4-a716-446655440099', '200e8400-e29b-41d4-a716-446655449903');
 
 -- =============================================================================
--- 9. LICENSABLE ACTIVITIES
+-- 7. LICENSABLE ACTIVITIES
 -- =============================================================================
-INSERT INTO client_information_record_licensable_activities (id, client_information_record_id, activity_type, is_selected, product_storage_detail, created_at, updated_at) VALUES
-('600e8400-e29b-41d4-a716-446655449901', '550e8400-e29b-41d4-a716-446655440099', 'IMPORTER', true, '3PL warehouse', NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449902', '550e8400-e29b-41d4-a716-446655440099', 'OTC_DRUG', false, NULL, NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449903', '550e8400-e29b-41d4-a716-446655440099', 'NON_PRESCRIPTION_DRUGS_NOT_SUBJECT_TO_TESTING', false, NULL, NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449904', '550e8400-e29b-41d4-a716-446655440099', 'PRESCRIPTION_DRUG', true, 'Own warehouse', NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449905', '550e8400-e29b-41d4-a716-446655440099', 'ETHICAL_DRUG', false, NULL, NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449906', '550e8400-e29b-41d4-a716-446655440099', 'SCHEDULE_C_RADIOPHARMACEUTICAL', false, NULL, NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449907', '550e8400-e29b-41d4-a716-446655440099', 'SCHEDULE_D_BIOLOGIC_VACCINE', true, NULL, NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449908', '550e8400-e29b-41d4-a716-446655440099', 'DISINFECTANT_DRUG', false, NULL, NOW(), NOW()),
-('600e8400-e29b-41d4-a716-446655449909', '550e8400-e29b-41d4-a716-446655440099', 'SPECIAL_ACCESS_PROGRAM', true, NULL, NOW(), NOW());
+INSERT INTO client_information_record_licensable_activities (id, client_information_record_id, activity_type, is_selected, created_at, updated_at) VALUES
+('600e8400-e29b-41d4-a716-446655449901', '550e8400-e29b-41d4-a716-446655440099', 'IMPORTER', true, NOW(), NOW()),
+('600e8400-e29b-41d4-a716-446655449902', '550e8400-e29b-41d4-a716-446655440099', 'DISTRIBUTOR', false, NOW(), NOW()),
+('600e8400-e29b-41d4-a716-446655449903', '550e8400-e29b-41d4-a716-446655440099', 'WHOLESALER', false, NOW(), NOW()),
+('600e8400-e29b-41d4-a716-446655449904', '550e8400-e29b-41d4-a716-446655440099', 'PACKAGER_LABELLER', false, NOW(), NOW()),
+('600e8400-e29b-41d4-a716-446655449905', '550e8400-e29b-41d4-a716-446655440099', 'NA_MARKETING_COMPANY_ONLY', false, NOW(), NOW());
 
 -- =============================================================================
--- 10. ENTITY CONTACTS
+-- 8. GENERAL OVERVIEW ITEMS
+-- =============================================================================
+INSERT INTO client_information_record_general_overview (id, client_information_record_id, overview_type, is_selected, created_at, updated_at) VALUES
+('650e8400-e29b-41d4-a716-446655449901', '550e8400-e29b-41d4-a716-446655440099', 'OTC_DRUG', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449902', '550e8400-e29b-41d4-a716-446655440099', 'PRESCRIPTION_DRUG_LIST', true, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449903', '550e8400-e29b-41d4-a716-446655440099', 'CONTROLLED_DRUG', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449904', '550e8400-e29b-41d4-a716-446655440099', 'NARCOTICS', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449905', '550e8400-e29b-41d4-a716-446655440099', 'NATURAL_HEALTH_PRODUCT', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449906', '550e8400-e29b-41d4-a716-446655440099', 'MEDICAL_DEVICE', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449907', '550e8400-e29b-41d4-a716-446655440099', 'SCHEDULE_D_BIOLOGIC_VACCINE', true, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449908', '550e8400-e29b-41d4-a716-446655440099', 'SPECIAL_ACCESS_PROGRAM', true, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449909', '550e8400-e29b-41d4-a716-446655440099', 'NON_PRESCRIPTION_DRUGS_NOT_SUBJECT_TO_TESTING', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449910', '550e8400-e29b-41d4-a716-446655440099', 'ETHICAL_DRUG', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449911', '550e8400-e29b-41d4-a716-446655440099', 'SCHEDULE_C_RADIOPHARMACEUTICAL', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449912', '550e8400-e29b-41d4-a716-446655440099', 'DISINFECTANT_DRUG', false, NOW(), NOW()),
+('650e8400-e29b-41d4-a716-446655449913', '550e8400-e29b-41d4-a716-446655440099', 'PRECURSOR', false, NOW(), NOW());
+
+-- =============================================================================
+-- 9. ENTITY CONTACTS
 -- =============================================================================
 INSERT INTO entity_contacts (id, contact_id, entity_id, entity_type, role_description, context, created_at, updated_at) VALUES
 ('700e8400-e29b-41d4-a716-446655449901', '100e8400-e29b-41d4-a716-446655449901', '550e8400-e29b-41d4-a716-446655440099', 'CLIENT_RECORD', 'Main Contact', 'Customer Update', NOW(), NOW()),
 ('700e8400-e29b-41d4-a716-446655449902', '100e8400-e29b-41d4-a716-446655449902', '550e8400-e29b-41d4-a716-446655440099', 'CLIENT_RECORD', 'Customer Update', 'Customer Update', NOW(), NOW()),
 ('700e8400-e29b-41d4-a716-446655449903', '100e8400-e29b-41d4-a716-446655449903', '550e8400-e29b-41d4-a716-446655440099', 'CLIENT_RECORD', 'Customer Service', 'Customer Update', NOW(), NOW()),
-('700e8400-e29b-41d4-a716-446655449904', '100e8400-e29b-41d4-a716-446655449004', '550e8400-e29b-41d4-a716-446655440099', 'CLIENT_RECORD', 'Customer Service', 'Customer Update', NOW(), NOW()),
-('700e8400-e29b-41d4-a716-446655449905', '100e8400-e29b-41d4-a716-446655449005', '550e8400-e29b-41d4-a716-446655440099', 'CLIENT_RECORD', 'Customer Service', 'Customer Update', NOW(), NOW());
+('700e8400-e29b-41d4-a716-446655449904', '100e8400-e29b-41d4-a716-446655449904', '550e8400-e29b-41d4-a716-446655440099', 'CLIENT_RECORD', 'Customer Service', 'Customer Update', NOW(), NOW()),
+('700e8400-e29b-41d4-a716-446655449905', '100e8400-e29b-41d4-a716-446655449905', '550e8400-e29b-41d4-a716-446655440099', 'CLIENT_RECORD', 'Customer Service', 'Customer Update', NOW(), NOW());
 
 -- =============================================================================
--- 11. WAREHOUSE DETAILS
+-- 10. WAREHOUSE DETAILS (Note: This table is now in warehouses module)
 -- =============================================================================
 INSERT INTO warehouse_details (
-    id, client_information_record_id, warehouse_name, warehouse_address, storage_type,
-    has_security, has_cctv, client_importer_del_annex, has_own_qms, uses_qnc_qms,
+    id, organization_id, client_importer_del_annex, has_own_qms, uses_qnc_qms,
     temp_monitoring_vendor, temp_monitoring_report_frequency, temp_monitoring_automated_alerts,
     temp_monitoring_client_downloads, temp_monitoring_self_inspection,
     sanitation_performed_by, sanitation_self_inspection_freq,
@@ -172,11 +156,8 @@ INSERT INTO warehouse_details (
     notes, created_at, updated_at
 ) VALUES (
     '800e8400-e29b-41d4-a716-446655449901',
-    '550e8400-e29b-41d4-a716-446655440099',
-    'Lynden International Logistics Co.',
-    '10 Corrine Ct., Vaughan, ON L4K 4T7',
-    'THIRD_PARTY_WAREHOUSE',
-    true, true, true, true, false,
+    '200e8400-e29b-41d4-a716-446655449903',
+    true, true, false,
     'Amphenol Advanced Sensors',
     'Annually',
     true, false, true,
@@ -189,10 +170,10 @@ INSERT INTO warehouse_details (
 );
 
 -- =============================================================================
--- 12. WAREHOUSE PRODUCT MANAGEMENT
+-- 11. WAREHOUSE PRODUCT MANAGEMENT (Note: This table is now in warehouses module)
 -- =============================================================================
 INSERT INTO warehouse_product_management (
-    id, warehouse_id, status_control_primary, wms_system_name, placard_control_ref,
+    id, warehouse_detail_id, status_control_primary, wms_system_name, placard_control_ref,
     new_product_setup_process, storage_ambient15_30_c, storage_ambient15_25_c,
     storage_cold_chain2_8_c, storage_aerosol_cage, storage_controlled_drug_cage,
     storage_other_desc, product_tracking_unit, wms_screenshot_on_receipt,
@@ -214,22 +195,20 @@ INSERT INTO warehouse_product_management (
 );
 
 -- =============================================================================
--- 13. HC LOT RELEASE CONFIG
+-- 12. HC LOT RELEASE CONFIG
 -- =============================================================================
 INSERT INTO hc_lot_release_configs (
     id, client_information_record_id, product_id, submitted_by, submission_email_to,
-    can_override_lot_release, product_can_ship, days_lot_not_shippable,
-    notes_for_disposition, notes, created_at, updated_at
+    notes, created_at, updated_at
 ) VALUES 
-('a00e8400-e29b-41d4-a716-446655449901', '550e8400-e29b-41d4-a716-446655440099', '400e8400-e29b-41d4-a716-446655449902', 'Q&C', 'cerb.lot_release-liberation_des_lots@hc-sc.gc.ca', true, true, NULL, 'N/A', 'Q&C submits Defitelio documents that are supplied by Gentium QA', NOW(), NOW());
+('a00e8400-e29b-41d4-a716-446655449901', '550e8400-e29b-41d4-a716-446655440099', '400e8400-e29b-41d4-a716-446655449902', 'Q&C', 'cerb.lot_release-liberation_des_lots@hc-sc.gc.ca', 'Q&C submits Defitelio documents that are supplied by Gentium QA', NOW(), NOW());
 
 -- =============================================================================
--- 14. DISPOSITION PROCESS CONFIG
+-- 13. DISPOSITION PROCESS CONFIG
 -- =============================================================================
 INSERT INTO disposition_process_configs (
     id, client_information_record_id, product_id, qa_doc_package_provider_contact_id,
     receiving_docs_provider_contact_id, temp_data_logger_contact_id,
-    requires_client_action_plan, requires_qco_disposition, requires_client_disposition,
     sampling_required, sampling_notes, packaging_inspection_by_qnc,
     test_sample_requires_datalogger, sample_request_email_to, sample_request_email_cc,
     release_notification_format, approval_email_to, approval_email_cc,
@@ -241,36 +220,41 @@ INSERT INTO disposition_process_configs (
     '100e8400-e29b-41d4-a716-446655449911',
     '100e8400-e29b-41d4-a716-446655449909',
     '100e8400-e29b-41d4-a716-446655449911',
-    false, true, false,
     true, 'Refer to QR-015, Sample Requirement Summary',
     true, false,
     'thusyk@Lynden.com', 'mahta@lynden.com',
     'Release Notification - Jazz – Product Name (L) xxx - ASN xxx',
     'thusyk@Lynden.com', 'mahta@lynden.com',
     'Performed by Lynden as specified in Jazz Client Manual',
-    'Performed by Lynden as specified in Jazz Client Manual',
+    'General disposition process notes',
     NOW(), NOW()
 );
 
 -- =============================================================================
--- 15. COMPLAINTS PROCESS CONFIG
+-- 14. COMPLAINTS PROCESS CONFIG
 -- =============================================================================
 INSERT INTO complaints_process_configs (
-    id, client_information_record_id, qco_is_responsible_party, intake_report_phone,
-    reconciliation_required, investigation_report_from, notes, created_at, updated_at
+    id, client_information_record_id, intake_report_organization_id, intake_report_email,
+    intake_report_phone, first_provided_to_email, qnc_receives_from_email, qnc_sends_to_email,
+    reconciliation_required, reconciliation_frequency, investigation_report_from, notes, created_at, updated_at
 ) VALUES (
     'c00e8400-e29b-41d4-a716-446655449901',
     '550e8400-e29b-41d4-a716-446655440099',
-    false,
+    '200e8400-e29b-41d4-a716-446655449902',
+    'complaints@jazzpharma.com',
     '+1 800 520 5568',
+    'quality@jazzpharma.com',
+    'intake@qualityandcompliance.com',
+    'reports@qualityandcompliance.com',
     false,
+    'Monthly',
     'Jazz Pharmaceuticals Quality Systems team',
     'Eversana reports received through a Medical Information system called iEnvision',
     NOW(), NOW()
 );
 
 -- =============================================================================
--- 16. PV PROCESS CONFIG
+-- 15. PV PROCESS CONFIG
 -- =============================================================================
 INSERT INTO pv_process_configs (
     id, client_information_record_id, ae_assessment_organization_id, ae_reporting_email,
@@ -289,7 +273,7 @@ INSERT INTO pv_process_configs (
 );
 
 -- =============================================================================
--- 17. RECALL PROCESS CONFIG
+-- 16. RECALL PROCESS CONFIG
 -- =============================================================================
 INSERT INTO recall_process_configs (
     id, client_information_record_id, emergency_contact1_id, emergency_contact2_id,
@@ -301,12 +285,12 @@ INSERT INTO recall_process_configs (
     '100e8400-e29b-41d4-a716-446655449901',
     '100e8400-e29b-41d4-a716-446655449901',
     '100e8400-e29b-41d4-a716-446655449901',
-    'Emergency recall procedures established',
+    'Emergency recall procedures and contacts',
     NOW(), NOW()
 );
 
 -- =============================================================================
--- 18. TEMP EXCURSION POST RELEASE CONFIG
+-- 17. TEMP EXCURSION POST RELEASE CONFIG
 -- =============================================================================
 INSERT INTO temp_excursion_post_release_configs (
     id, client_information_record_id, how_event_logged, intake_organization_id,
@@ -323,19 +307,19 @@ INSERT INTO temp_excursion_post_release_configs (
 );
 
 -- =============================================================================
--- 19. SHIPPING PROCESS CONFIG
+-- 18. SHIPPING PROCESS CONFIG
 -- =============================================================================
 INSERT INTO shipping_process_configs (
-    id, client_information_record_id, shipping_direction, shipping_couriers,
-    client_logistics_contact_id, shipment_notification_email, advance_notification_req,
-    delivery_schedule_restrictions, special_handling_instructions, notes,
-    created_at, updated_at
+    id, warehouse_detail_id, product_id, direction, controlled_temp_shipping_used,
+    container_or_vehicle_type, temp_data_loggers_used, logger_type, logger_location,
+    heated_service_required, heated_service_date_range, protect_from_freezing_required,
+    transportation_provider_name, logistics_contact_id, notes, created_at, updated_at
 ) VALUES 
-('600e8400-e29b-41d4-a716-446655449901', '550e8400-e29b-41d4-a716-446655440099', 'INBOUND', 'Defitelio: Topa Thermal GTS-15L5D & GTS-30L5D (passive system), Vyxeos: CSafe RKN (active system), Zepzelca: N/A, temperature-controlled vehicle, Rylaze: N/A, temperature-controlled vehicle', '100e8400-e29b-41d4-a716-446655449925', 'Derry.OFarrell@jazzpharma.com', 'N/A', 'N/A', 'Follow cold chain requirements', 'Inbound shipping process', NOW(), NOW()),
-('700e8400-e29b-41d4-a716-446655449902', '550e8400-e29b-41d4-a716-446655440099', 'OUTBOUND', 'ATS', '100e8400-e29b-41d4-a716-446655449922', 'thusyk@Lynden.com', 'N/A', 'N/A', 'Standard shipping procedures', 'Outbound shipping process', NOW(), NOW());
+('600e8400-e29b-41d4-a716-446655449901', '800e8400-e29b-41d4-a716-446655449901', '400e8400-e29b-41d4-a716-446655449901', 'Inbound', true, 'Topa Thermal GTS-15L5D & GTS-30L5D (passive system)', true, 'Topa Thermal', 'Internal', false, NULL, false, 'Topa Thermal', '100e8400-e29b-41d4-a716-446655449925', 'Defitelio inbound shipping', NOW(), NOW()),
+('700e8400-e29b-41d4-a716-446655449902', '800e8400-e29b-41d4-a716-446655449901', '400e8400-e29b-41d4-a716-446655449902', 'Outbound', false, 'Standard vehicle', false, NULL, NULL, false, NULL, false, 'ATS', '100e8400-e29b-41d4-a716-446655449922', 'Standard outbound shipping', NOW(), NOW());
 
 -- =============================================================================
--- 20. RETURNS PROCESS CONFIG
+-- 19. RETURNS PROCESS CONFIG
 -- =============================================================================
 INSERT INTO returns_process_configs (
     id, client_information_record_id, warehouse_detail_id, no_return_policy_for_sterile,
@@ -351,7 +335,7 @@ INSERT INTO returns_process_configs (
 );
 
 -- =============================================================================
--- 21. DESTRUCTION PROCESS CONFIG
+-- 20. DESTRUCTION PROCESS CONFIG
 -- =============================================================================
 INSERT INTO destruction_process_configs (
     id, client_information_record_id, warehouse_detail_id, approved_by_qnc_only,
@@ -372,11 +356,11 @@ INSERT INTO destruction_process_configs (
 );
 
 -- =============================================================================
--- 22. MEDICAL DEVICE RELEASE CONFIG
+-- 21. MEDICAL DEVICE RELEASE CONFIG
 -- =============================================================================
 INSERT INTO medical_device_release_configs (
     id, client_information_record_id, received_into_quarantine, verification_by_qc_required,
-    destruction_approved_by_qc, comments, created_at, updated_at
+    destruction_approved_by_qc, notes, created_at, updated_at
 ) VALUES (
     'a10e8400-e29b-41d4-a716-446655449901',
     '550e8400-e29b-41d4-a716-446655440099',
@@ -386,7 +370,7 @@ INSERT INTO medical_device_release_configs (
 );
 
 -- =============================================================================
--- 23. MANDATORY PROBLEM REPORTING CONFIG
+-- 22. MANDATORY PROBLEM REPORTING CONFIG
 -- =============================================================================
 INSERT INTO mandatory_problem_reporting_configs (
     id, client_information_record_id, company_doing_assessment_id, assessment_email,
@@ -403,7 +387,7 @@ INSERT INTO mandatory_problem_reporting_configs (
 );
 
 -- =============================================================================
--- 24. DOCUMENT APPROVALS (Digital signatures)
+-- 23. DOCUMENT APPROVALS (Digital signatures)
 -- =============================================================================
 INSERT INTO client_information_record_document_approvals (
     id, client_information_record_id, signed_by, signer_name, signing_reason,

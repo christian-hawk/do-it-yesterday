@@ -1,0 +1,163 @@
+import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { forkJoin, of } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
+import { ClientRecordsService } from '../../../../core/services/client-records.service';
+import { OrganizationResponseDto, ContactWithRoleResponseDto } from '@qc/shared';
+
+type ContactWithRole = ContactWithRoleResponseDto;
+
+@Component({
+    selector: 'qc-organizations-tab',
+    standalone: true,
+    imports: [CommonModule],
+    template: `
+        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc overflow-hidden">
+            <div class="p-6 border-b border-gray-200">
+                <h3 class="text-xl font-semibold text-gray-800">Organizations</h3>
+                <p class=" text-gray-600 mt-1">Importers, MAH, distributors, 3PL providers and their licensing information</p>
+            </div>
+            <div *ngIf="isLoading()" class="flex justify-center py-8">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
+            </div>
+            <div *ngIf="!isLoading()" class="divide-y divide-gray-200">
+                <div *ngFor="let org of organizations()" class="p-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2">
+                            <div class="flex items-start justify-between mb-4">
+                                <div>
+                                    <h4 class="text-lg font-medium text-gray-900">{{ org.organizationName }}</h4>
+                                    <span class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800 mt-1">
+                                        {{ org.organizationType }}
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                                <div>
+                                    <label class="block  font-medium text-gray-700 mb-1">Address</label>
+                                    <div class=" text-gray-900">{{ org.address || 'Not specified' }}</div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-3">
+                                <div>
+                                    <label class="block  font-medium text-gray-700 mb-2">Licensing Information</label>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                        <div *ngIf="org.delNumber">
+                                            <span class="text-xs font-medium text-gray-500">DEL Number</span>
+                                            <div class=" font-mono text-gray-900">{{ org.delNumber }}</div>
+                                        </div>
+                                        <div *ngIf="org.nhpSiteLicence">
+                                            <span class="text-xs font-medium text-gray-500">NHP Site Licence</span>
+                                            <div class=" font-mono text-gray-900">{{ org.nhpSiteLicence }}</div>
+                                        </div>
+                                        <div *ngIf="org.mdelNumber">
+                                            <span class="text-xs font-medium text-gray-500">MDEL Number</span>
+                                            <div class=" font-mono text-gray-900">{{ org.mdelNumber }}</div>
+                                        </div>
+                                        <div *ngIf="org.dealersLicence">
+                                            <span class="text-xs font-medium text-gray-500">Dealer's Licence</span>
+                                            <div class=" font-mono text-gray-900">{{ org.dealersLicence }}</div>
+                                        </div>
+                                    </div>
+                                    <div *ngIf="!org.delNumber && !org.nhpSiteLicence && !org.mdelNumber && !org.dealersLicence" 
+                                         class=" text-gray-500">
+                                        No licensing information available
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="lg:col-span-1">
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <h5 class=" font-medium text-gray-900 mb-3">Key Contacts</h5>
+                                <div class="space-y-2">
+                                    <div *ngFor="let contact of getOrganizationContacts(org.id)" class="">
+                                        <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
+                                        <div class="text-gray-600">{{ contact.positionTitle || '-' }}</div>
+                                        <div *ngIf="contact.roleDescription" class="text-blue-600 text-xs">{{ contact.roleDescription }}</div>
+                                        <div *ngIf="contact.context" class="text-gray-500 text-xs">{{ contact.context }}</div>
+                                        <div class="text-gray-500">{{ contact.email || '-' }}</div>
+                                    </div>
+                                    <div *ngIf="getOrganizationContacts(org.id).length === 0" class=" text-gray-500">
+                                        No contacts assigned
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div *ngIf="org.notes" class="mt-4 pt-4 border-t border-gray-200">
+                        <label class="block  font-medium text-gray-700 mb-1">Notes</label>
+                        <div class=" text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
+                    </div>
+                </div>
+                <div *ngIf="organizations().length === 0" class="text-center py-8 text-gray-500">
+                    No organizations found for this client record
+                </div>
+            </div>
+        </div>
+    `
+})
+export class OrganizationsTabComponent implements OnInit {
+    private clientRecordsService = inject(ClientRecordsService);
+    
+    @Input() clientRecordId!: string;
+    
+    isLoading = signal<boolean>(false);
+    organizations = signal<OrganizationResponseDto[]>([]);
+    organizationContacts = signal<Map<string, ContactWithRole[]>>(new Map());
+
+    ngOnInit(): void {
+        this.loadOrganizations();
+    }
+
+    private loadOrganizations() {
+        this.isLoading.set(true);
+        
+        this.clientRecordsService.getOrganizationsForClient(this.clientRecordId)
+            .pipe(
+                switchMap(organizations => {
+                    this.organizations.set(Array.isArray(organizations) ? organizations : []);
+                    
+                    if (organizations.length === 0) {
+                        return of(new Map());
+                    }
+                    
+                    const contactRequests = organizations.map(org => 
+                        this.clientRecordsService.getContactsForOrganization(org.id).pipe(
+                            catchError(() => of([])),
+                            switchMap(contacts => of({ orgId: org.id, contacts }))
+                        )
+                    );
+                    
+                    return forkJoin(contactRequests).pipe(
+                        switchMap(results => {
+                            const contactsMap = new Map<string, ContactWithRole[]>();
+                            results.forEach(result => {
+                                contactsMap.set(result.orgId, result.contacts);
+                            });
+                            return of(contactsMap);
+                        })
+                    );
+                })
+            )
+            .subscribe({
+                next: (contactsMap) => {
+                    this.organizationContacts.set(contactsMap);
+                    this.isLoading.set(false);
+                },
+                error: (error) => {
+                    console.error('Error loading organizations:', error);
+                    this.organizations.set([]);
+                    this.organizationContacts.set(new Map());
+                    this.isLoading.set(false);
+                }
+            });
+    }
+
+    getOrganizationContacts(organizationId: string): ContactWithRole[] {
+        return this.organizationContacts().get(organizationId) || [];
+    }
+} 

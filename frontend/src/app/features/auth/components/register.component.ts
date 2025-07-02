@@ -83,8 +83,8 @@ import { AuthWrapperComponent } from './auth-wrapper.component';
                         </div>
 
                         <div class="mt-6 text-center">
-                            <span class="opacity-50 text-sm">Already have an account?</span>
-                            <a routerLink="/auth/login" class="hover:underline font-bold text-sm ml-1">Sign in</a>
+                            <span class="opacity-50 ">Already have an account?</span>
+                            <a routerLink="/auth/login" class="hover:underline font-bold  ml-1">Sign in</a>
                         </div>
                     </form>
                     <div *ngIf="registrationSuccessful">
