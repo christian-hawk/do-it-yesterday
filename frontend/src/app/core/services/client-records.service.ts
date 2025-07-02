@@ -214,6 +214,10 @@ export class ClientRecordsService {
     }
 
     // Products CRUD
+    getAllProducts(): Observable<Product[]> {
+        return this.fetchAllPages<Product>(this.productsApiUrl);
+    }
+
     createProduct(productData: CreateProductRequestDto): Observable<Product> {
         return this.http.post<Product>(this.productsApiUrl, productData);
     }
@@ -227,6 +231,10 @@ export class ClientRecordsService {
     }
 
     // Organizations CRUD
+    getAllOrganizations(): Observable<Organization[]> {
+        return this.fetchAllPages<Organization>(this.organizationsApiUrl);
+    }
+
     createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
         return this.http.post<Organization>(this.organizationsApiUrl, organizationData);
     }
@@ -240,6 +248,10 @@ export class ClientRecordsService {
     }
 
     // Contacts CRUD
+    getAllContacts(): Observable<Contact[]> {
+        return this.fetchAllPages<Contact>(this.contactsApiUrl);
+    }
+
     createContact(contactData: CreateContactRequestDto): Observable<Contact> {
         return this.http.post<Contact>(this.contactsApiUrl, contactData);
     }

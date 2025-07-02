@@ -1154,11 +1154,10 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
             case 'products':
                 return data.productName && data.productName.trim();
             case 'organizations':
-                return data.organizationName && data.organizationName.trim();
+                return data.organizationName && data.organizationName.trim() && data.organizationType && data.organizationType.trim();
             case 'contacts':
                 return data.fullName && data.fullName.trim();
             default:
-                // For other section types, check if object has any non-empty string values
                 return Object.values(data).some(value => 
                     typeof value === 'string' && value.trim()
                 );
@@ -1168,9 +1167,12 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
     private async saveOrganizationSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving organization section ${sectionId}:`, sectionData);
         
-        // Check if this is an existing organization (has ID) or new one
-        if (sectionData.id) {
-            // Update existing organization
+        if (sectionData.id && this.isExistingOrganizationSelection(sectionData)) {
+            console.log('Associating existing organization with ID:', sectionData.id);
+            await this.clientRecordsService.associateOrganization(clientRecordId, sectionData.id).toPromise();
+            console.log('Association completed successfully');
+        } else if (sectionData.id && !this.isExistingOrganizationSelection(sectionData)) {
+            console.log('Updating existing organization with ID:', sectionData.id);
             await this.clientRecordsService.updateOrganization(sectionData.id, {
                 organizationName: sectionData.organizationName,
                 organizationType: sectionData.organizationType,
@@ -1182,8 +1184,8 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
                 notes: sectionData.notes
             }).toPromise();
         } else {
-            // Create new organization
-            const newOrg = await this.clientRecordsService.createOrganization({
+            console.log('Creating new organization...');
+            const newOrg: any = await this.clientRecordsService.createOrganization({
                 organizationName: sectionData.organizationName,
                 organizationType: sectionData.organizationType,
                 address: sectionData.address,
@@ -1194,18 +1196,33 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
                 notes: sectionData.notes
             }).toPromise();
 
-            // Associate with client record
-            if (newOrg?.id) {
-                await this.clientRecordsService.associateOrganization(clientRecordId, newOrg.id).toPromise();
+            console.log('New organization created:', newOrg);
+            const organizationId = newOrg?.id || newOrg?.data?.id;
+            console.log('Using organization ID for association:', organizationId);
+            
+            if (organizationId) {
+                console.log(`Associating organization ${organizationId} with client record ${clientRecordId}`);
+                await this.clientRecordsService.associateOrganization(clientRecordId, organizationId).toPromise();
+                console.log('Association completed successfully');
+            } else {
+                console.error('No organization ID found in response:', newOrg);
             }
         }
+    }
+
+    private isExistingOrganizationSelection(sectionData: any): boolean {
+        const originalOrganizations = this.originalAssociations.get('organizations') || [];
+        return !originalOrganizations.some(o => o.id === sectionData.id);
     }
 
     private async saveProductSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving product section ${sectionId}:`, sectionData);
         
-        if (sectionData.id) {
-            // Update existing product
+        if (sectionData.id && this.isExistingProductSelection(sectionData)) {
+            console.log('Associating existing product with ID:', sectionData.id);
+            await this.clientRecordsService.associateProduct(clientRecordId, sectionData.id).toPromise();
+            console.log('Association completed successfully');
+        } else if (sectionData.id && !this.isExistingProductSelection(sectionData)) {
             console.log('Updating existing product with ID:', sectionData.id);
             await this.clientRecordsService.updateProduct(sectionData.id, {
                 productName: sectionData.productName,
@@ -1214,7 +1231,6 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
                 discontinuationNotes: sectionData.discontinuationNotes
             }).toPromise();
         } else {
-            // Create new product
             console.log('Creating new product...');
             const newProduct: any = await this.clientRecordsService.createProduct({
                 productName: sectionData.productName,
@@ -1228,7 +1244,6 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
             console.log('New product data property:', newProduct?.data);
             console.log('New product data ID:', newProduct?.data?.id);
 
-            // Associate with client record
             const productId = newProduct?.id || newProduct?.data?.id;
             console.log('Using product ID for association:', productId);
             
@@ -1242,11 +1257,26 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
         }
     }
 
+    private isExistingProductSelection(sectionData: any): boolean {
+        const originalProducts = this.originalAssociations.get('products') || [];
+        return !originalProducts.some(p => p.id === sectionData.id);
+    }
+
     private async saveContactSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving contact section ${sectionId}:`, sectionData);
         
-        if (sectionData.contactId) {
-            // Update existing contact
+        if (sectionData.id && this.isExistingContactSelection(sectionData)) {
+            console.log('Creating entity contact relationship for existing contact with ID:', sectionData.id);
+            await this.clientRecordsService.createEntityContact({
+                entityId: clientRecordId,
+                entityType: EntityType.CLIENT_RECORD,
+                contactId: sectionData.id,
+                context: sectionData.context,
+                roleDescription: sectionData.roleDescription
+            }).toPromise();
+            console.log('Entity contact relationship created successfully');
+        } else if (sectionData.contactId) {
+            console.log('Updating existing contact and entity contact relationship');
             await this.clientRecordsService.updateContact(sectionData.contactId, {
                 fullName: sectionData.fullName,
                 positionTitle: sectionData.positionTitle,
@@ -1254,7 +1284,6 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
                 phone: sectionData.phone
             }).toPromise();
 
-            // Update entity contact relationship
             if (sectionData.entityContactId) {
                 await this.clientRecordsService.updateEntityContact(sectionData.entityContactId, {
                     context: sectionData.context,
@@ -1262,25 +1291,37 @@ const finalRecordId = savedRecord?.data?.id || savedRecord?.id;
                 }).toPromise();
             }
         } else {
-            // Create new contact
-            const newContact = await this.clientRecordsService.createContact({
+            console.log('Creating new contact...');
+            const newContact: any = await this.clientRecordsService.createContact({
                 fullName: sectionData.fullName,
                 positionTitle: sectionData.positionTitle,
                 email: sectionData.email,
                 phone: sectionData.phone
             }).toPromise();
 
-            // Create entity contact relationship
-            if (newContact?.id) {
-await this.clientRecordsService.createEntityContact({
+            console.log('New contact created:', newContact);
+            const contactId = newContact?.id || newContact?.data?.id;
+            console.log('Using contact ID for entity relationship:', contactId);
+
+            if (contactId) {
+                console.log(`Creating entity contact relationship for contact ${contactId} with client record ${clientRecordId}`);
+                await this.clientRecordsService.createEntityContact({
                     entityId: clientRecordId,
                     entityType: EntityType.CLIENT_RECORD,
-                    contactId: newContact.id,
+                    contactId: contactId,
                     context: sectionData.context,
                     roleDescription: sectionData.roleDescription
                 }).toPromise();
+                console.log('Entity contact relationship created successfully');
+            } else {
+                console.error('No contact ID found in response:', newContact);
             }
         }
+    }
+
+    private isExistingContactSelection(sectionData: any): boolean {
+        const originalContacts = this.originalAssociations.get('contacts') || [];
+        return !originalContacts.some(c => c.id === sectionData.id);
     }
 
     private async saveRecallProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
@@ -1351,10 +1392,11 @@ await this.clientRecordsService.createEntityContact({
 
     getSectionTitle(section: DynamicFormSection): string {
         const baseType = this.getSectionTypeFromId(section.id);
-        const sectionCount = this.dynamicSections().filter(s => s.id.startsWith(baseType)).length;
+        const sectionsOfSameType = this.dynamicSections().filter(s => s.id.startsWith(baseType));
         
-        if (sectionCount > 1) {
-            const instanceNumber = section.id.split('-').pop();
+        if (sectionsOfSameType.length > 1) {
+            const currentIndex = sectionsOfSameType.findIndex(s => s.id === section.id);
+            const instanceNumber = currentIndex + 1;
             return `${this.getSectionTitleForType(baseType)} #${instanceNumber}`;
         }
         
