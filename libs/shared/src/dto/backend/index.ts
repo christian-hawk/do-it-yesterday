@@ -12,10 +12,8 @@ import {
     CreateClientInformationRecordRequestDto,
     CreateProductRequestDto,
     CreateOrganizationRequestDto,
-    CreateSiteRequestDto,
     CreateContactRequestDto,
     CreateWarehouseDetailsRequestDto,
-    CreateAnnualActivitiesConfigRequestDto,
     CreateComplaintsProcessConfigRequestDto,
     CreateDestructionProcessConfigRequestDto,
     CreateDispositionProcessConfigRequestDto,
@@ -34,12 +32,10 @@ import {
 export class UpdateClientInformationRecordRequestDto extends PartialType(CreateClientInformationRecordRequestDto) {}
 export class UpdateProductRequestDto extends PartialType(CreateProductRequestDto) {}
 export class UpdateOrganizationRequestDto extends PartialType(CreateOrganizationRequestDto) {}
-export class UpdateSiteRequestDto extends PartialType(CreateSiteRequestDto) {}
 export class UpdateContactRequestDto extends PartialType(CreateContactRequestDto) {}
 
 // Configuration Update DTOs
 export class UpdateWarehouseDetailsRequestDto extends PartialType(CreateWarehouseDetailsRequestDto) {}
-export class UpdateAnnualActivitiesConfigRequestDto extends PartialType(CreateAnnualActivitiesConfigRequestDto) {}
 export class UpdateComplaintsProcessConfigRequestDto extends PartialType(CreateComplaintsProcessConfigRequestDto) {}
 export class UpdateDestructionProcessConfigRequestDto extends PartialType(CreateDestructionProcessConfigRequestDto) {}
 export class UpdateDispositionProcessConfigRequestDto extends PartialType(CreateDispositionProcessConfigRequestDto) {}
