@@ -1,6 +1,9 @@
 # Build stage
 FROM node:22.15.0 as build
 
+# Install build dependencies for native modules
+RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy root package files and install dependencies
@@ -17,8 +20,8 @@ RUN npm ci --legacy-peer-deps
 # Copy frontend source code
 COPY frontend/ ./frontend/
 
-# Rebuild native modules for current platform
-RUN npm rebuild lightningcss --silent
+# Rebuild all native modules for current platform
+RUN npm rebuild --silent
 
 RUN npm run build --workspace=@qc/shared
 
