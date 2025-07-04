@@ -21,7 +21,7 @@ This repository contains the source code and infrastructure configuration for th
 
 ---
 
-## Documentation
+## Documentation 
 
 Detailed technical documentation covering architecture, technology stack, deployment, security, and modules can be found here:
 
