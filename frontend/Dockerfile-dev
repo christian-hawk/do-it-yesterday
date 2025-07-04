@@ -10,7 +10,6 @@ COPY tsconfig.base.json ./
 # Copy workspace packages
 COPY libs/ ./libs/
 COPY frontend/package*.json ./frontend/
-COPY backend/package*.json ./backend/
 
 # Install all dependencies (including workspaces)
 RUN npm ci --legacy-peer-deps
@@ -18,8 +17,7 @@ RUN npm ci --legacy-peer-deps
 # Copy frontend source code
 COPY frontend/ ./frontend/
 
-# Build shared libraries first
-RUN npm run build:shared
+RUN npm run build --workspace=@qc/shared
 
 # Build frontend for development
 RUN npm run build:frontend:dev
