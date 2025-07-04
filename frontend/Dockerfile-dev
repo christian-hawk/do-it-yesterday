@@ -17,6 +17,9 @@ RUN npm ci --legacy-peer-deps
 # Copy frontend source code
 COPY frontend/ ./frontend/
 
+# Rebuild native modules for current platform
+RUN npm rebuild lightningcss --silent
+
 RUN npm run build --workspace=@qc/shared
 
 # Build frontend for development
