@@ -10,6 +10,7 @@ COPY tsconfig.base.json ./
 # Copy workspace packages
 COPY libs/ ./libs/
 COPY frontend/package*.json ./frontend/
+COPY backend/package*.json ./backend/
 
 # Install all dependencies (including workspaces)
 RUN npm ci --legacy-peer-deps
