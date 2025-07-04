@@ -154,7 +154,11 @@ interface PvProcessConfig {
             margin-top: 0.25rem;
         }
         
-        
+        .error-message {
+            color: #f43f5e;
+            font-size: 0.75rem;
+            margin-top: 0.25rem;
+        }
     `]
 })
 export class PvProcessFormComponent extends BaseFormComponent implements OnInit {

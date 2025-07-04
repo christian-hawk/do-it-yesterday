@@ -276,6 +276,7 @@ export class FormManagerService {
         
         // 1. Populate basic information
         const basicInfoData: any = {
+            id: record.id || null,
             documentNumber: record.documentNumber || '',
             clientName: record.clientName || '',
             clientAddress: record.clientAddress || '',
@@ -283,8 +284,10 @@ export class FormManagerService {
             asOfDate: record.asOfDate ? new Date(record.asOfDate) : null,
             servicesProvidedByQc: record.servicesProvidedByQc || null,
             generalOverviewNotes: record.generalOverviewNotes || '',
-            qualityManualRef: record.qualityManualRef || '',
-            productStorageType: record.productStorageType || null
+            documentControlToClient: record.documentControlToClient || null,
+            sopTrainingDeliveryElectronically: record.sopTrainingDeliveryElectronically || false,
+            sopTrainingDeliveryOnsite: record.sopTrainingDeliveryOnsite || false,
+            sopTrainingArrangedBy: record.sopTrainingArrangedBy || '',
         };
 
         if (record.generalOverview && Array.isArray(record.generalOverview)) {
@@ -301,6 +304,15 @@ export class FormManagerService {
             record.licensableActivities.forEach((activity: any) => {
                 if (activity.isSelected && activity.activityType) {
                     basicInfoData[`licensableActivity_${activity.activityType}`] = true;
+                }
+            });
+        }
+
+        if (record.productStorageConfigs && Array.isArray(record.productStorageConfigs)) {
+            console.log('Processing productStorageConfigs:', record.productStorageConfigs);
+            record.productStorageConfigs.forEach((storage: any) => {
+                if (storage.isSelected && storage.storageType) {
+                    basicInfoData[`productStorage_${storage.storageType}`] = true;
                 }
             });
         }
@@ -548,10 +560,13 @@ this.updateSectionData('disposition-process', {
             asOfDate: basicInfo.asOfDate,
             servicesProvidedByQc: basicInfo.servicesProvidedByQc || null,
             generalOverviewNotes: basicInfo.generalOverviewNotes || null,
-            qualityManualRef: basicInfo.qualityManualRef || null,
-            productStorageType: basicInfo.productStorageType || null,
+            documentControlToClient: basicInfo.documentControlToClient || null,
+            sopTrainingDeliveryElectronically: basicInfo.sopTrainingDeliveryElectronically || false,
+            sopTrainingDeliveryOnsite: basicInfo.sopTrainingDeliveryOnsite || false,
+            sopTrainingArrangedBy: basicInfo.sopTrainingArrangedBy || null,
             generalOverview: this.extractSelectedItems(basicInfo, 'generalOverview_'),
-            licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_')
+            licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_'),
+            productStorageConfigs: this.extractSelectedItems(basicInfo, 'productStorage_')
         };
 
         if (includeRelations) {

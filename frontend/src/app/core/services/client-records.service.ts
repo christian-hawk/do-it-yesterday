@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { EMPTY, Observable } from 'rxjs';
-import { expand, map, reduce } from 'rxjs/operators';
+import { EMPTY, Observable, of, forkJoin } from 'rxjs';
+import { expand, map, reduce, switchMap } from 'rxjs/operators';
 import { APP_CONFIG } from '@environments/environment';
 
 import { ResponsePaginatedWrapper } from '@/app/shared/dto';
@@ -113,6 +113,20 @@ export class ClientRecordsService {
         return this.http.patch<ClientRecord>(`${this.apiUrl}/${id}`, record);
     }
 
+    deleteClientRecord(id: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${id}`);
+    }
+
+    checkDocumentNumberExists(documentNumber: string): Observable<boolean> {
+        const params = new HttpParams().set('documentNumber', documentNumber);
+        return this.http.get<any>(this.apiUrl, { params }).pipe(
+            map(response => {
+                const totalCount = response.meta?.totalCount || 0;
+                return totalCount > 0;
+            })
+        );
+    }
+
     getProductsForClient(recordId: string): Observable<Product[]> {
         return this.fetchAllPages<Product>(`${this.apiUrl}/${recordId}/products`);
     }
@@ -219,11 +233,15 @@ export class ClientRecordsService {
     }
 
     createProduct(productData: CreateProductRequestDto): Observable<Product> {
-        return this.http.post<Product>(this.productsApiUrl, productData);
+        return this.http.post<any>(this.productsApiUrl, productData).pipe(
+            map(response => response.data)
+        );
     }
 
     updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
-        return this.http.patch<Product>(`${this.productsApiUrl}/${id}`, productData);
+        return this.http.patch<any>(`${this.productsApiUrl}/${id}`, productData).pipe(
+            map(response => response.data)
+        );
     }
 
     deleteProduct(id: string): Observable<void> {
@@ -236,11 +254,15 @@ export class ClientRecordsService {
     }
 
     createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
-        return this.http.post<Organization>(this.organizationsApiUrl, organizationData);
+        return this.http.post<any>(this.organizationsApiUrl, organizationData).pipe(
+            map(response => response.data)
+        );
     }
 
     updateOrganization(id: string, organizationData: UpdateOrganizationRequestDto): Observable<Organization> {
-        return this.http.patch<Organization>(`${this.organizationsApiUrl}/${id}`, organizationData);
+        return this.http.patch<any>(`${this.organizationsApiUrl}/${id}`, organizationData).pipe(
+            map(response => response.data)
+        );
     }
 
     deleteOrganization(id: string): Observable<void> {
@@ -252,12 +274,31 @@ export class ClientRecordsService {
         return this.fetchAllPages<Contact>(this.contactsApiUrl);
     }
 
+    searchContacts(query: string, limit: number = 10): Observable<Contact[]> {
+        const params = new HttpParams()
+            .set('search', query)
+            .set('limit', limit.toString());
+        return this.http.get<ResponsePaginatedWrapper<Contact>>(this.contactsApiUrl, { params }).pipe(
+            map(response => response.data)
+        );
+    }
+
+    getContact(id: string): Observable<Contact> {
+        return this.http.get<any>(`${this.contactsApiUrl}/${id}`).pipe(
+            map(response => response.data || response)
+        );
+    }
+
     createContact(contactData: CreateContactRequestDto): Observable<Contact> {
-        return this.http.post<Contact>(this.contactsApiUrl, contactData);
+        return this.http.post<any>(this.contactsApiUrl, contactData).pipe(
+            map(response => response.data || response)
+        );
     }
 
     updateContact(id: string, contactData: UpdateContactRequestDto): Observable<Contact> {
-        return this.http.patch<Contact>(`${this.contactsApiUrl}/${id}`, contactData);
+        return this.http.patch<any>(`${this.contactsApiUrl}/${id}`, contactData).pipe(
+            map(response => response.data)
+        );
     }
 
     deleteContact(id: string): Observable<void> {
@@ -277,6 +318,33 @@ export class ClientRecordsService {
         return this.http.delete<void>(`${APP_CONFIG.apiUrl}/entity-contacts/${id}`);
     }
 
+    getEntityContacts(entityId: string, entityType: string): Observable<EntityContact[]> {
+        return this.http.get<any>(`${APP_CONFIG.apiUrl}/entity-contacts?entityId=${entityId}&entityType=${entityType}`).pipe(
+            map(response => response.items || [])
+        );
+    }
+
+    getDocumentControlContacts(clientRecordId: string): Observable<Contact[]> {
+        return this.getEntityContacts(clientRecordId, 'CLIENT_RECORD').pipe(
+            map((entityContacts: EntityContact[]) => entityContacts.filter((ec: EntityContact) => ec.context === 'DOCUMENT_CONTROL')),
+            switchMap((documentControlEntityContacts: EntityContact[]) => {
+                if (documentControlEntityContacts.length === 0) {
+                    return of([]);
+                }
+                const contactIds = documentControlEntityContacts
+                    .map((ec: EntityContact) => ec.contactId)
+                    .filter((id: string) => id && id !== 'undefined');
+                
+                if (contactIds.length === 0) {
+                    return of([]);
+                }
+                
+                const contactRequests = contactIds.map(id => this.getContact(id));
+                return forkJoin(contactRequests);
+            })
+        );
+    }
+
     // Client Record associations
     associateProduct(clientRecordId: string, productId: string): Observable<void> {
         return this.http.put<void>(`${this.apiUrl}/${clientRecordId}/products/${productId}`, {});
@@ -292,6 +360,20 @@ export class ClientRecordsService {
 
     disassociateOrganization(clientRecordId: string, organizationId: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/organizations/${organizationId}`);
+    }
+
+    addContactToOrganization(organizationId: string, contactId: string, roleDescription?: string, context?: string): Observable<void> {
+        const body = { contactId, roleDescription, context };
+        return this.http.post<void>(`${this.organizationsApiUrl}/${organizationId}/contacts`, body);
+    }
+
+    removeContactFromOrganization(organizationId: string, contactId: string): Observable<void> {
+        return this.http.delete<void>(`${this.organizationsApiUrl}/${organizationId}/contacts/${contactId}`);
+    }
+
+    updateOrganizationContactRole(organizationId: string, contactId: string, roleDescription?: string, context?: string): Observable<void> {
+        const body = { roleDescription, context };
+        return this.http.patch<void>(`${this.organizationsApiUrl}/${organizationId}/contacts/${contactId}`, body);
     }
 
     // Process Configs CRUD - these will need to be implemented when the backend endpoints are ready

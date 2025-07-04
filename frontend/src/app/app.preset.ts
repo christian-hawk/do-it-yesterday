@@ -73,6 +73,27 @@ const customOverrides: Preset<AuraBaseDesignTokens> = {
                 },
             },
         },
+        textarea: {
+            root: {
+                borderRadius: '8px',
+                borderColor: 'rgba(0,0,0,.1)',
+                hoverBorderColor: 'rgba(0,0,0,.25)',
+                focusBorderColor: '{lime.500}',
+                placeholderColor: 'rgba(0,0,0,.3)',
+                invalidBorderColor: '{rose.500}',
+                invalidPlaceholderColor: '{rose.500}',
+                lg: {
+                    fontSize: '16px',
+                    paddingX: '17px',
+                    paddingY: '13px',
+                },
+                focusRing: {
+                    width: '4px',
+                    style: 'solid',
+                    color: '{lime.50}',
+                },
+            },
+        },
         select: {
             root: {
                 borderRadius: '8px',

@@ -35,13 +35,13 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
                 </div>
                 <small
                     *ngIf="otpFormSubmitted && otpForm.controls.code.errors?.['required']"
-                    class="text-red-500 mt-2 block text-center"
+                    class="text-rose-500 text-xs mt-2 block text-center"
                 >
                     Verification code is required
                 </small>
                 <small
                     *ngIf="otpFormSubmitted && otpForm.controls.code.errors?.['pattern']"
-                    class="text-red-500 mt-2 block text-center"
+                    class="text-rose-500 text-xs mt-2 block text-center"
                 >
                     Please enter a valid 6-digit code
                 </small>

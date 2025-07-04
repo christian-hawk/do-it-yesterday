@@ -144,7 +144,11 @@ interface TempExcursionPostReleaseConfig {
             margin-top: 0.25rem;
         }
         
-        
+        .error-message {
+            color: #f43f5e;
+            font-size: 0.75rem;
+            margin-top: 0.25rem;
+        }
     `]
 })
 export class TempExcursionPostReleaseFormComponent extends BaseFormComponent implements OnInit {

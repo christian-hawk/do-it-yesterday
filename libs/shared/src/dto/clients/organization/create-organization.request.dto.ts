@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsEnum, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsEnum, MaxLength, IsBoolean } from 'class-validator';
 import { OrganizationType } from '../../../enums/clients';
 
 export class CreateOrganizationRequestDto {
@@ -29,6 +29,14 @@ export class CreateOrganizationRequestDto {
     organizationType: OrganizationType;
 
     /**
+     * Whether organization has a Drug Establishment Licence
+     * @example true
+     */
+    @IsOptional()
+    @IsBoolean()
+    hasDel?: boolean;
+
+    /**
      * Drug Establishment Licence Number
      * @example '3-001234 - B'
      */
@@ -36,6 +44,14 @@ export class CreateOrganizationRequestDto {
     @IsString()
     @MaxLength(100)
     delNumber?: string;
+
+    /**
+     * Whether organization has an NHP Site Licence
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    hasNhpSiteLicence?: boolean;
 
     /**
      * Natural Health Product Site Licence Number
@@ -47,6 +63,14 @@ export class CreateOrganizationRequestDto {
     nhpSiteLicence?: string;
 
     /**
+     * Whether organization has a Medical Device Establishment Licence
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    hasMdel?: boolean;
+
+    /**
      * Medical Device Establishment Licence Number
      * @example 'MDEL-001234'
      */
@@ -54,6 +78,14 @@ export class CreateOrganizationRequestDto {
     @IsString()
     @MaxLength(100)
     mdelNumber?: string;
+
+    /**
+     * Whether organization has a Dealer's Licence
+     * @example true
+     */
+    @IsOptional()
+    @IsBoolean()
+    hasDealersLicence?: boolean;
 
     /**
      * Dealer's Licence Number

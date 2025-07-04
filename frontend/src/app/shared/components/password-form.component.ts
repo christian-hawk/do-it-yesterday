@@ -112,7 +112,7 @@ export function strongPasswordValidator(): ValidationErrors | null {
             </div>
             <small
                 *ngIf="submitted && passwordForm.controls.password.errors?.['required']"
-                class="text-rose-500 mt-1 block"
+                class="text-rose-500 text-xs mt-1 block"
             >
                 Password is required
             </small>

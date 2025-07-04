@@ -46,6 +46,7 @@ export class ClientInformationRecordsController {
     })
     @ApiResponse({ status: 400, description: 'Bad Request (validation failed).' })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 409, description: 'Conflict (document number already exists).' })
     async create(
         @Body() createDto: CreateClientInformationRecordRequestDto,
     ): Promise<ClientInformationRecordResponseDto> {
@@ -64,7 +65,11 @@ export class ClientInformationRecordsController {
 
     @Get()
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Get all client records with pagination' })
+    @ApiOperation({ summary: 'Get all client records with pagination and optional filtering' })
+    @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)', example: 1 })
+    @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 10, max: 100)', example: 10 })
+    @ApiQuery({ name: 'search', required: false, description: 'Search term for general filtering', example: 'ACME' })
+    @ApiQuery({ name: 'documentNumber', required: false, description: 'Filter by exact document number', example: 'QR-043-5' })
     @ApiPaginatedResponse(ClientInformationRecordResponseDto, {
         description: 'List of client records with pagination',
     })
@@ -72,7 +77,11 @@ export class ClientInformationRecordsController {
     async findAll(
         @Query() paginationQuery: PaginationQueryDto,
     ): Promise<PaginatedResult<ClientInformationRecordResponseDto>> {
-        const result = await this.clientInformationRecordService.findAll(paginationQuery.page, paginationQuery.limit);
+        const result = await this.clientInformationRecordService.findAll(
+            paginationQuery.page, 
+            paginationQuery.limit, 
+            paginationQuery.documentNumber
+        );
         return {
             ...result,
             items: result.items.map((clientRecord) =>
@@ -180,6 +189,8 @@ export class ClientInformationRecordsController {
     ): Promise<void> {
         await this.clientInformationRecordService.remove(id);
     }
+
+
 
     @Get(':id/products')
     @HttpCode(HttpStatus.OK)

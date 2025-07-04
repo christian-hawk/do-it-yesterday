@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { 
     ClientInformationRecordRepository,
     ClientInformationRecordGeneralOverviewRepository,
-    ClientInformationRecordLicensableActivityRepository
+    ClientInformationRecordLicensableActivityRepository,
+    ClientInformationRecordProductStorageRepository
 } from '../repositories';
 import { 
     ClientInformationRecordEntity,
@@ -13,16 +14,18 @@ import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
 import { OrganizationService } from '@qc/modules/organizations/services';
 import { EntityContactService } from '@qc/modules/contacts';
-import { EntityType, GeneralOverviewType, ActivityType } from '@qc/shared/enums';
+import { EntityType, GeneralOverviewType, ActivityType, StorageType } from '@qc/shared/enums';
 
-interface CreateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities'> {
+interface CreateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities' | 'productStorageConfigs'> {
     generalOverview?: GeneralOverviewType[];
     licensableActivities?: ActivityType[];
+    productStorageConfigs?: StorageType[];
 }
 
-interface UpdateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities'> {
+interface UpdateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities' | 'productStorageConfigs'> {
     generalOverview?: GeneralOverviewType[];
     licensableActivities?: ActivityType[];
+    productStorageConfigs?: StorageType[];
 }
 
 @Injectable()
@@ -31,6 +34,7 @@ export class ClientInformationRecordService {
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
         private readonly generalOverviewRepository: ClientInformationRecordGeneralOverviewRepository,
         private readonly licensableActivityRepository: ClientInformationRecordLicensableActivityRepository,
+        private readonly productStorageRepository: ClientInformationRecordProductStorageRepository,
         private readonly productService: ProductService,
         private readonly organizationService: OrganizationService,
         private readonly entityContactService: EntityContactService,
@@ -43,20 +47,32 @@ export class ClientInformationRecordService {
      * @returns Promise containing the newly created client information record entity
      */
     async create(data: CreateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
-        const { generalOverview, licensableActivities, ...clientRecordData } = data;
+        const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
         
         const clientRecord = this.clientInformationRecordRepository.create(clientRecordData);
-        const savedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
+        
+        try {
+            const savedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
 
-        if (generalOverview && generalOverview.length > 0) {
-            await this.saveGeneralOverview(savedClientRecord.id, generalOverview);
+            if (generalOverview && generalOverview.length > 0) {
+                await this.saveGeneralOverview(savedClientRecord.id, generalOverview);
+            }
+
+            if (licensableActivities && licensableActivities.length > 0) {
+                await this.saveLicensableActivities(savedClientRecord.id, licensableActivities);
+            }
+
+            if (productStorageConfigs && productStorageConfigs.length > 0) {
+                await this.saveProductStorageConfigs(savedClientRecord.id, productStorageConfigs);
+            }
+
+            return await this.findOne(savedClientRecord.id);
+        } catch (error) {
+            if (error.code === '23505' && error.constraint === 'UQ_863228cdb724ef52834b4593f8a') {
+                throw new ConflictException(`Document number "${clientRecordData.documentNumber}" already exists`);
+            }
+            throw error;
         }
-
-        if (licensableActivities && licensableActivities.length > 0) {
-            await this.saveLicensableActivities(savedClientRecord.id, licensableActivities);
-        }
-
-        return await this.findOne(savedClientRecord.id);
     }
 
     /**
@@ -67,14 +83,21 @@ export class ClientInformationRecordService {
      * @param limit - Number of records per page (defaults to 10)
      * @returns Promise containing paginated client information record results with metadata
      */
-    async findAll(page = 1, limit = 10): Promise<PaginatedResult<ClientInformationRecordEntity>> {
+    async findAll(page = 1, limit = 10, documentNumber?: string): Promise<PaginatedResult<ClientInformationRecordEntity>> {
         const offset = (page - 1) * limit;
-        const [items, totalCount] = await this.clientInformationRecordRepository.findAndCountExtended({
+        
+        const queryOptions: any = {
             orderBy: { field: 'createdAt', direction: 'DESC' },
             limit,
             offset,
-            relations: ['licensableActivities', 'generalOverview', 'documentApprovals'],
-        });
+            relations: ['licensableActivities', 'generalOverview', 'documentApprovals', 'productStorageConfigs'],
+        };
+
+        if (documentNumber) {
+            queryOptions.where = { documentNumber };
+        }
+
+        const [items, totalCount] = await this.clientInformationRecordRepository.findAndCountExtended(queryOptions);
 
         return {
             items,
@@ -98,7 +121,7 @@ export class ClientInformationRecordService {
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async findOne(id: string): Promise<ClientInformationRecordEntity> {
-        const relations = ['licensableActivities', 'generalOverview', 'documentApprovals'];
+        const relations = ['licensableActivities', 'generalOverview', 'documentApprovals', 'productStorageConfigs'];
 
         const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
             where: { id },
@@ -121,7 +144,7 @@ export class ClientInformationRecordService {
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async update(id: string, data: UpdateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
-        const { generalOverview, licensableActivities, ...clientRecordData } = data;
+        const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
         
         const clientRecord = await this.findOne(id);
         Object.assign(clientRecord, clientRecordData);
@@ -135,19 +158,23 @@ export class ClientInformationRecordService {
             await this.updateLicensableActivities(id, licensableActivities);
         }
 
+        if (productStorageConfigs !== undefined) {
+            await this.updateProductStorageConfigs(id, productStorageConfigs);
+        }
+
         return await this.findOne(id);
     }
 
     /**
-     * Removes a client information record from the database.
+     * Removes a client information record from the database using soft deletion.
      *
      * @param id - The unique identifier of the client information record to remove
-     * @returns Promise that resolves when the client information record is removed
+     * @returns Promise that resolves when the client information record is soft deleted
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async remove(id: string): Promise<void> {
         const clientRecord = await this.findOne(id);
-        await this.clientInformationRecordRepository.remove(clientRecord);
+        await this.clientInformationRecordRepository.delete(id);
     }
 
     /**
@@ -283,6 +310,8 @@ export class ClientInformationRecordService {
         return await this.entityContactService.getContactsByEntityIdAndType(clientRecordId, EntityType.CLIENT_RECORD);
     }
 
+
+
     private async saveGeneralOverview(clientRecordId: string, overviewTypes: GeneralOverviewType[]): Promise<void> {
         const overviewEntities = overviewTypes.map(type => 
             this.generalOverviewRepository.create({
@@ -326,6 +355,29 @@ export class ClientInformationRecordService {
         
         if (activities.length > 0) {
             await this.saveLicensableActivities(clientRecordId, activities);
+        }
+    }
+
+    private async saveProductStorageConfigs(clientRecordId: string, storageTypes: StorageType[]): Promise<void> {
+        const storageEntities = storageTypes.map(type => 
+            this.productStorageRepository.create({
+                clientInformationRecordId: clientRecordId,
+                storageType: type,
+                isSelected: true
+            })
+        );
+
+        await this.productStorageRepository.save(storageEntities);
+    }
+
+    private async updateProductStorageConfigs(clientRecordId: string, storageTypes: StorageType[]): Promise<void> {
+        await this.productStorageRepository.createQueryBuilder()
+            .delete()
+            .where('client_information_record_id = :clientRecordId', { clientRecordId })
+            .execute();
+        
+        if (storageTypes.length > 0) {
+            await this.saveProductStorageConfigs(clientRecordId, storageTypes);
         }
     }
 }

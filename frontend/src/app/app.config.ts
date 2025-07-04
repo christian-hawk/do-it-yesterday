@@ -11,7 +11,7 @@ import { provideEffects } from '@ngrx/effects';
 import { provideStore } from '@ngrx/store';
 import { provideStoreDevtools } from '@ngrx/store-devtools';
 import { provideAngularSvgIcon } from 'angular-svg-icon';
-import { MessageService } from 'primeng/api';
+import { MessageService, ConfirmationService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 
 import { routes } from './app.routes';
@@ -46,6 +46,7 @@ export const appConfig: ApplicationConfig = {
         provideAngularSvgIcon(),
         //{ provide: ErrorHandler, useClass: GlobalErrorHandler },
         MessageService,
+        ConfirmationService,
         Dialog,
     ],
 };

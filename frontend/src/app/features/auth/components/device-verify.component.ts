@@ -57,7 +57,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                             </div>
                             <small
                                 *ngIf="submitted && verifyForm.controls.code.errors?.['required']"
-                                class="text-rose-500 block mt-2 text-center"
+                                class="text-rose-500 text-xs block mt-2 text-center"
                             >
                                 Verification code is required
                             </small>

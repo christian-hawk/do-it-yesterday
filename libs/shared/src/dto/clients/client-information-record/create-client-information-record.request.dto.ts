@@ -1,5 +1,5 @@
-import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsEnum } from 'class-validator';
-import { GeneralOverviewType, ActivityType, ServicesProvidedType, StorageType } from '../../../enums';
+import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsEnum, IsBoolean } from 'class-validator';
+import { GeneralOverviewType, ActivityType, ServicesProvidedType, StorageType, DocumentControlType } from '../../../enums';
 
 export class CreateClientInformationRecordRequestDto {
     /**
@@ -61,22 +61,49 @@ export class CreateClientInformationRecordRequestDto {
     @IsString()
     generalOverviewNotes?: string;
 
+
+
     /**
-     * Reference to Client Quality Manual document
-     * @example 'QM-DOC-12345'
+     * Document control delivery preference
+     * @example 'HARD_COPY'
+     */
+    @IsOptional()
+    @IsEnum(DocumentControlType)
+    documentControlToClient?: DocumentControlType;
+
+    /**
+     * SOP training delivered electronically
+     * @example true
+     */
+    @IsOptional()
+    @IsBoolean()
+    sopTrainingDeliveryElectronically?: boolean;
+
+    /**
+     * SOP training delivered onsite
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    sopTrainingDeliveryOnsite?: boolean;
+
+    /**
+     * Who sends/arranges the training
+     * @example 'QCO'
      */
     @IsOptional()
     @IsString()
     @MaxLength(255)
-    qualityManualRef?: string;
+    sopTrainingArrangedBy?: string;
 
     /**
-     * Product storage type from General Overview section
-     * @example 'THIRD_PARTY_WAREHOUSE'
+     * Selected product storage types for this client
+     * @example ['THIRD_PARTY_WAREHOUSE', 'OWN_WAREHOUSE']
      */
     @IsOptional()
-    @IsEnum(StorageType)
-    productStorageType?: StorageType;
+    @IsArray()
+    @IsEnum(StorageType, { each: true })
+    productStorageConfigs?: StorageType[];
 
     /**
      * Selected general overview types for this client

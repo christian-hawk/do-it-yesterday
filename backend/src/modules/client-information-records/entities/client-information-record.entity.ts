@@ -10,9 +10,11 @@ import {
     UpdateDateColumn,
     DeleteDateColumn,
 } from 'typeorm';
+import { ServicesProvidedType, DocumentControlType } from '@qc/shared/enums';
 import { ClientInformationRecordLicensableActivityEntity } from './client-information-record-licensable-activity.entity';
 import { ClientInformationRecordGeneralOverviewEntity } from './client-information-record-general-overview.entity';
 import { ClientInformationRecordDocumentApprovalEntity } from './client-information-record-document-approval.entity';
+import { ClientInformationRecordProductStorageEntity } from './client-information-record-product-storage.entity';
 
 import { HcLotReleaseConfigEntity } from './hc-lot-release-config.entity';
 import { DispositionProcessConfigEntity } from './disposition-process-config.entity';
@@ -55,28 +57,52 @@ export class ClientInformationRecordEntity {
     asOfDate: Date;
 
     @ApiProperty({
-        example: 'QCO_SERVICES',
-        description: 'Type of service provided by Q&C Services',
-        enum: ['QCO_SERVICES', 'QA_REGULATORY_SUPPORT', 'FULL_REGULATORY_COMPLIANCE', 'CUSTOM_SERVICES']
+        enum: ServicesProvidedType,
+        example: ServicesProvidedType.QCO_SERVICES,
+        description: 'Type of service provided by Q&C Services'
     })
-    @Column({ type: 'enum', enum: ['QCO_SERVICES', 'QA_REGULATORY_SUPPORT', 'FULL_REGULATORY_COMPLIANCE', 'CUSTOM_SERVICES'], nullable: true })
-    servicesProvidedByQc: string;
+    @Column({
+        type: 'enum',
+        enum: ServicesProvidedType,
+        enumName: 'services_provided_type_enum',
+        nullable: true,
+        name: 'services_provided_by_qc'
+    })
+    servicesProvidedByQc: ServicesProvidedType;
 
     @ApiProperty({ description: 'General notes from overview' })
     @Column({ type: 'text', nullable: true })
     generalOverviewNotes: string;
 
-    @ApiProperty({ example: 'QM-DOC-12345', description: 'Reference to Client Quality Manual' })
-    @Column({ type: 'varchar', length: 255, nullable: true })
-    qualityManualRef: string;
+
 
     @ApiProperty({ 
-        example: 'THIRD_PARTY_WAREHOUSE', 
-        description: 'Product storage type from General Overview',
-        enum: ['DIRECT_SHIP', 'THIRD_PARTY_WAREHOUSE', 'OWN_WAREHOUSE']
+        enum: DocumentControlType,
+        example: DocumentControlType.HARD_COPY,
+        description: 'Document control delivery preference' 
     })
-    @Column({ type: 'enum', enum: ['DIRECT_SHIP', 'THIRD_PARTY_WAREHOUSE', 'OWN_WAREHOUSE'], nullable: true, name: 'product_storage_type' })
-    productStorageType: string;
+    @Column({ 
+        type: 'enum', 
+        enum: DocumentControlType,
+        enumName: 'document_control_type_enum',
+        nullable: true, 
+        name: 'document_control_to_client' 
+    })
+    documentControlToClient: DocumentControlType;
+
+    @ApiProperty({ description: 'SOP training delivered electronically' })
+    @Column({ type: 'boolean', default: false, name: 'sop_training_delivery_electronically' })
+    sopTrainingDeliveryElectronically: boolean;
+
+    @ApiProperty({ description: 'SOP training delivered onsite' })
+    @Column({ type: 'boolean', default: false, name: 'sop_training_delivery_onsite' })
+    sopTrainingDeliveryOnsite: boolean;
+
+    @ApiProperty({ description: 'Who sends/arranges the training' })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'sop_training_arranged_by' })
+    sopTrainingArrangedBy: string;
+
+
 
     @ManyToMany(() => ProductEntity)
     @JoinTable({
@@ -102,6 +128,9 @@ export class ClientInformationRecordEntity {
 
     @OneToMany(() => ClientInformationRecordDocumentApprovalEntity, (approval) => approval.clientInformationRecord)
     documentApprovals: ClientInformationRecordDocumentApprovalEntity[];
+
+    @OneToMany(() => ClientInformationRecordProductStorageEntity, (storage) => storage.clientInformationRecord)
+    productStorageConfigs: ClientInformationRecordProductStorageEntity[];
 
     @OneToMany(() => HcLotReleaseConfigEntity, (config) => config.clientInformationRecord)
     hcLotReleaseConfigs: HcLotReleaseConfigEntity[];

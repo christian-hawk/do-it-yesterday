@@ -105,4 +105,30 @@ export class ContactService {
         
         return await this.contactRepository.findByIds(ids);
     }
+
+    async search(searchQuery: string, limit: number = 10): Promise<PaginatedResult<ContactEntity>> {
+        const query = this.contactRepository
+            .createQueryBuilder('contact')
+            .orderBy('contact.fullName', 'ASC')
+            .take(limit);
+
+        if (searchQuery && searchQuery.trim().length > 0) {
+            query
+                .where('contact.fullName ILIKE :searchQuery', { searchQuery: `%${searchQuery}%` })
+                .orWhere('contact.email ILIKE :searchQuery', { searchQuery: `%${searchQuery}%` })
+                .orWhere('contact.positionTitle ILIKE :searchQuery', { searchQuery: `%${searchQuery}%` });
+        }
+
+        const [items, totalCount] = await query.getManyAndCount();
+
+        return {
+            items,
+            meta: {
+                totalCount,
+                totalPages: Math.ceil(totalCount / limit),
+                currentPage: 1,
+                limit,
+            },
+        };
+    }
 }

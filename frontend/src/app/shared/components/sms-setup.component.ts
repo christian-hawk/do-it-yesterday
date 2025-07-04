@@ -44,13 +44,13 @@ import { CountryISO, SearchCountryField, PhoneNumberFormat } from 'ngx-intl-tel-
                 />
                 <small
                     *ngIf="phoneFormSubmitted && phoneForm.controls.phone.errors?.['required']"
-                    class="text-red-500 mt-1 block"
+                    class="text-rose-500 text-xs mt-1 block"
                 >
                     Phone number is required
                 </small>
                 <small
                     *ngIf="phoneFormSubmitted && phoneForm.controls.phone.errors?.['validatePhoneNumber']"
-                    class="text-red-500 mt-1 block"
+                    class="text-rose-500 text-xs mt-1 block"
                 >
                     Please enter a valid phone number
                 </small>

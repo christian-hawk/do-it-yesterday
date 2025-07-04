@@ -1,7 +1,29 @@
 import { Expose, Type } from 'class-transformer';
 import { GeneralOverviewResponseDto } from './general-overview.response.dto';
 import { LicensableActivityResponseDto } from './licensable-activity.response.dto';
-import { ServicesProvidedType, StorageType } from '../../../enums';
+import { ServicesProvidedType, StorageType, DocumentControlType } from '../../../enums';
+
+export class ProductStorageResponseDto {
+    @Expose()
+    id: string;
+
+    @Expose()
+    clientInformationRecordId: string;
+
+    @Expose()
+    storageType: StorageType;
+
+    @Expose()
+    isSelected: boolean;
+
+    @Expose()
+    @Type(() => Date)
+    createdAt: Date;
+
+    @Expose()
+    @Type(() => Date)
+    updatedAt: Date;
+}
 
 export class DocumentApprovalResponseDto {
     @Expose()
@@ -93,19 +115,21 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     generalOverviewNotes: string;
 
-    /**
-     * Reference to Client Quality Manual document
-     * @example 'QM-DOC-12345'
-     */
-    @Expose()
-    qualityManualRef: string;
+
 
     /**
-     * Product storage type from General Overview section
-     * @example 'THIRD_PARTY_WAREHOUSE'
+     * Document control delivery preference
+     * @example 'HARD_COPY'
      */
     @Expose()
-    productStorageType: StorageType;
+    documentControlToClient: DocumentControlType;
+
+    /**
+     * Product storage configurations selected for this client
+     */
+    @Expose()
+    @Type(() => ProductStorageResponseDto)
+    productStorageConfigs?: ProductStorageResponseDto[];
 
     /**
      * Brand Manager information for the client
@@ -114,12 +138,7 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     brandManager: string;
 
-    /**
-     * Whether document control should be sent to client
-     * @example true
-     */
-    @Expose()
-    documentControlToClient: boolean;
+
 
     /**
      * Method of document delivery to client
@@ -136,18 +155,25 @@ export class ClientInformationRecordResponseDto {
     documentControlContactEmail: string;
 
     /**
-     * Method of training delivery to client
-     * @example 'Electronically'
+     * SOP training delivered electronically
+     * @example true
      */
     @Expose()
-    trainingDeliveryMethod: string;
+    sopTrainingDeliveryElectronically: boolean;
 
     /**
-     * Who sends or arranges the training
+     * SOP training delivered onsite
+     * @example false
+     */
+    @Expose()
+    sopTrainingDeliveryOnsite: boolean;
+
+    /**
+     * Who sends/arranges the training
      * @example 'QCO'
      */
     @Expose()
-    trainingArrangedBy: string;
+    sopTrainingArrangedBy: string;
 
     /**
      * Timestamp when the record was created

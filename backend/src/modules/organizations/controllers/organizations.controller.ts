@@ -9,6 +9,8 @@ import {
     UpdateOrganizationRequestDto,
     OrganizationResponseDto,
     ContactResponseDto,
+    CreateEntityContactRequestDto,
+    UpdateEntityContactRequestDto,
 } from '@qc/shared/dto/backend';
 import { OrganizationService } from '../services/organizations.service';
 
@@ -74,5 +76,58 @@ export class OrganizationsController {
     async getContactsForOrganization(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
         const contacts = await this.organizationService.getContacts(id);
         return contacts;
+    }
+
+    @Post(':id/contacts')
+    @ApiOperation({ summary: 'Add a contact to an organization' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ 
+        schema: {
+            type: 'object',
+            properties: {
+                contactId: { type: 'string', format: 'uuid' },
+                roleDescription: { type: 'string' },
+                context: { type: 'string' }
+            },
+            required: ['contactId']
+        }
+    })
+    async addContactToOrganization(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: { contactId: string; roleDescription?: string; context?: string }
+    ): Promise<void> {
+        await this.organizationService.addContact(id, body.contactId, body.roleDescription, body.context);
+    }
+
+    @Delete(':id/contacts/:contactId')
+    @ApiOperation({ summary: 'Remove a contact from an organization' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'contactId', type: 'string', format: 'uuid' })
+    async removeContactFromOrganization(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('contactId', ParseUUIDPipe) contactId: string
+    ): Promise<void> {
+        await this.organizationService.removeContact(id, contactId);
+    }
+
+    @Patch(':id/contacts/:contactId')
+    @ApiOperation({ summary: 'Update contact role in an organization' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'contactId', type: 'string', format: 'uuid' })
+    @ApiBody({ 
+        schema: {
+            type: 'object',
+            properties: {
+                roleDescription: { type: 'string' },
+                context: { type: 'string' }
+            }
+        }
+    })
+    async updateContactRole(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('contactId', ParseUUIDPipe) contactId: string,
+        @Body() body: { roleDescription?: string; context?: string }
+    ): Promise<void> {
+        await this.organizationService.updateContactRole(id, contactId, body.roleDescription, body.context);
     }
 }

@@ -37,7 +37,7 @@ export enum ContactMode {
                             [formControl]="searchControl"
                             [suggestions]="filteredContacts()"
                             field="fullName"
-                            placeholder="Type to search for existing contacts..."
+                            placeholder="Select or search for contact..."
                             (completeMethod)="searchContacts($event)"
                             (onSelect)="onContactSelected($event)"
                             [dropdown]="true"
@@ -45,7 +45,7 @@ export enum ContactMode {
                             inputStyleClass="w-full p-3"
                             panelStyleClass="autocomplete-panel"
                             scrollHeight="200px"
-                            [minLength]="2"
+                            [minLength]="0"
                             appendTo="body"
                         >
                             <ng-template let-contact pTemplate="item">
@@ -236,8 +236,8 @@ export enum ContactMode {
             }
 
             .error-message {
-                color: #dc2626;
-                font-size: 0.875rem;
+                color: #f43f5e;
+                font-size: 0.75rem;
                 margin-top: 0.25rem;
             }
 
@@ -304,39 +304,28 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         }
 
         const formData = this.form.value;
-        if (formData.id || (formData.fullName && formData.email)) {
-            if (formData.id) {
-                const contact: ContactResponseDto = {
-                    id: formData.id,
-                    fullName: formData.fullName,
-                    positionTitle: formData.positionTitle,
-                    email: formData.email,
-                    phone: formData.phone,
-                    createdAt: new Date(),
-                    updatedAt: new Date(),
-                };
-                this.selectedContact.set(contact);
-                this.mode.set(ContactMode.DISPLAY);
-            } else {
-                this.mode.set(ContactMode.CREATE);
-            }
+        if (formData.id) {
+            this.clientRecordsService
+                .getContact(formData.id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (contact) => {
+                        this.selectedContact.set(contact);
+                        this.mode.set(ContactMode.DISPLAY);
+                    },
+                    error: (error) => {
+                        console.error('Failed to load contact:', error);
+                        this.mode.set(ContactMode.SEARCH);
+                    },
+                });
+        } else if (formData.fullName && formData.email) {
+            this.mode.set(ContactMode.CREATE);
         }
     }
 
     private loadContacts(): void {
         console.log('Loading contacts...');
-        this.clientRecordsService
-            .getAllContacts()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (contacts) => {
-                    console.log('Contacts loaded:', contacts);
-                    this.allContacts.set(contacts);
-                },
-                error: (error) => {
-                    console.error('Failed to load contacts:', error);
-                },
-            });
+        this.allContacts.set([]);
     }
 
     private setupValidationWatcher(): void {
@@ -345,20 +334,48 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         });
     }
 
+    loadInitialContacts(): void {
+        if (this.filteredContacts().length > 0) {
+            return;
+        }
+
+        this.clientRecordsService
+            .searchContacts('', 20)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (contacts) => {
+                    console.log('Initial contacts loaded:', contacts);
+                    this.filteredContacts.set(contacts);
+                },
+                error: (error) => {
+                    console.error('Failed to load initial contacts:', error);
+                    this.filteredContacts.set([]);
+                },
+            });
+    }
+
     searchContacts(event: any): void {
-        const query = event.query.toLowerCase();
+        const query = event.query;
         console.log('Searching contacts with query:', query);
-        console.log('All contacts available:', this.allContacts().length);
         
-        const filtered = this.allContacts().filter(
-            (contact) =>
-                contact.fullName.toLowerCase().includes(query) ||
-                (contact.email && contact.email.toLowerCase().includes(query)) ||
-                (contact.positionTitle && contact.positionTitle.toLowerCase().includes(query)),
-        );
+        if (!query || query.length === 0) {
+            this.loadInitialContacts();
+            return;
+        }
         
-        console.log('Filtered contacts:', filtered.length);
-        this.filteredContacts.set(filtered);
+        this.clientRecordsService
+            .searchContacts(query, 15)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (contacts) => {
+                    console.log('Search results:', contacts);
+                    this.filteredContacts.set(contacts);
+                },
+                error: (error) => {
+                    console.error('Failed to search contacts:', error);
+                    this.filteredContacts.set([]);
+                },
+            });
     }
 
     onContactSelected(event: any): void {

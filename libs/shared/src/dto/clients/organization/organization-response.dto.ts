@@ -15,13 +15,25 @@ export class OrganizationResponseDto {
     organizationType: OrganizationType;
 
     @Expose()
+    hasDel: boolean;
+
+    @Expose()
     delNumber: string;
+
+    @Expose()
+    hasNhpSiteLicence: boolean;
 
     @Expose()
     nhpSiteLicence: string;
 
     @Expose()
+    hasMdel: boolean;
+
+    @Expose()
     mdelNumber: string;
+
+    @Expose()
+    hasDealersLicence: boolean;
 
     @Expose()
     dealersLicence: string;

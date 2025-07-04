@@ -60,13 +60,13 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                             />
                             <small
                                 *ngIf="submitted && loginForm.controls.email.errors?.['required']"
-                                class="text-rose-500 mt-1 block"
+                                class="text-rose-500 text-xs mt-1 block"
                             >
                                 Email is required
                             </small>
                             <small
                                 *ngIf="submitted && loginForm.controls.email.errors?.['email']"
-                                class="text-rose-500 mt-1 block"
+                                class="text-rose-500 text-xs mt-1 block"
                             >
                                 Please enter a valid email
                             </small>
@@ -85,7 +85,7 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                             />
                             <small
                                 *ngIf="submitted && loginForm.controls.password.errors?.['required']"
-                                class="text-rose-500 mt-1 block"
+                                class="text-rose-500 text-xs mt-1 block"
                             >
                                 Password is required
                             </small>

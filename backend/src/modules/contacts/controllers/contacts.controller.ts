@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
-import { plainToInstance } from 'class-transformer';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
+import { plainToInstance, Transform } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
 import {
@@ -28,10 +28,13 @@ export class ContactsController {
     }
 
     @Get()
-    @ApiOperation({ summary: 'Get all contacts with pagination' })
+    @ApiOperation({ summary: 'Get all contacts with pagination and optional search' })
+    @ApiQuery({ name: 'search', required: false, description: 'Search term for contact name, email, or position' })
     @ApiPaginatedResponse(ContactResponseDto)
     async findAll(@Query() query: PaginationQueryDto) {
-        const result = await this.contactService.findAll(query);
+        const result = query.search !== undefined
+            ? await this.contactService.search(query.search, query.limit || 10)
+            : await this.contactService.findAll(query);
         return {
             items: plainToInstance(ContactResponseDto, result.items, { excludeExtraneousValues: true }),
             meta: result.meta,

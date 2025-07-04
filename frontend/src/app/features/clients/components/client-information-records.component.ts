@@ -1,5 +1,5 @@
 import { HeaderComponent } from '@/app/shared/components';
-import { Component, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, OnInit, signal, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
@@ -8,7 +8,9 @@ import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { ContextMenu, ContextMenuModule } from 'primeng/contextmenu';
-import { MenuItem } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ToastModule } from 'primeng/toast';
+import { MenuItem, ConfirmationService, MessageService } from 'primeng/api';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
 import { ClientInformationRecordResponseDto } from '@qc/shared';
 import { ServicesProvidedLabels } from '@qc/shared/enums';
@@ -28,6 +30,8 @@ type ClientRecord = ClientInformationRecordResponseDto;
         SelectModule,
         ContextMenuModule,
         RouterLink,
+        ConfirmDialogModule,
+        ToastModule,
     ],
     template: `
         <qc-header title="Client Information Records">
@@ -134,6 +138,8 @@ type ClientRecord = ClientInformationRecordResponseDto;
         </div>
 
         <p-contextMenu #cm [model]="contextMenuItems" appendTo="body" />
+        <p-confirmDialog />
+        <p-toast />
     `,
 })
 export class ClientInformationRecordsComponent implements OnInit {
@@ -157,6 +163,9 @@ export class ClientInformationRecordsComponent implements OnInit {
         { label: 'Full Compliance', value: 'Full' },
     ];
 
+    private confirmationService = inject(ConfirmationService);
+    private messageService = inject(MessageService);
+
     constructor(
         private router: Router,
         private fb: FormBuilder,
@@ -177,7 +186,7 @@ export class ClientInformationRecordsComponent implements OnInit {
     }
 
     loadRecords(): void {
-                this.clientRecordsService.getClientRecords().subscribe(response => {
+        this.clientRecordsService.getClientRecords().subscribe(response => {
             this.allRecords.set(response.data);
             this.filteredRecords.set(response.data);
         });
@@ -217,8 +226,33 @@ export class ClientInformationRecordsComponent implements OnInit {
         this.router.navigate(['/clients/records/new']);
     }
 
-    archiveRecord(record: ClientRecord): void {
-        console.log('Archiving record:', record.documentNumber);
+    deleteRecord(record: ClientRecord): void {
+        this.confirmationService.confirm({
+            message: `Are you sure you want to delete the record "${record.documentNumber}" for ${record.clientName}? This action cannot be undone.`,
+            header: 'Confirm Delete',
+            icon: 'pi pi-exclamation-triangle',
+            acceptButtonStyleClass: 'p-button-danger',
+            accept: () => {
+                this.clientRecordsService.deleteClientRecord(record.id).subscribe({
+                    next: () => {
+                        this.messageService.add({
+                            severity: 'success',
+                            summary: 'Record Deleted',
+                            detail: 'The record has been successfully deleted.'
+                        });
+                        this.loadRecords();
+                    },
+                    error: (error) => {
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Delete Error',
+                            detail: 'Failed to delete the record. Please try again.'
+                        });
+                        console.error('Delete error:', error);
+                    }
+                });
+            }
+        });
     }
 
     getServicesProvidedLabel(type: string): string {
@@ -234,21 +268,21 @@ export class ClientInformationRecordsComponent implements OnInit {
                 label: 'View',
                 icon: 'pi pi-eye',
                 command: () => {
-                                        this.router.navigate(['/clients/records', record.id]);
+                    this.router.navigate(['/clients/records', record.id]);
                 },
             },
             {
                 label: 'Edit',
                 icon: 'pi pi-pencil',
                 command: () => {
-                                        this.router.navigate(['/clients/records', record.id, 'edit']);
+                    this.router.navigate(['/clients/records', record.id, 'edit']);
                 },
             },
             {
-                label: 'Archive',
+                label: 'Delete',
                 icon: 'pi pi-trash',
                 command: () => {
-                    this.archiveRecord(record);
+                    this.deleteRecord(record);
                 },
             },
         ];

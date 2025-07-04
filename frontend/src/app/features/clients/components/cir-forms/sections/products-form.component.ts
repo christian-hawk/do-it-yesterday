@@ -197,6 +197,12 @@ interface ProductOption {
             :host ::ng-deep .p-autocomplete-panel {
                 z-index: 9999 !important;
             }
+
+            .error-message {
+                color: #f43f5e;
+                font-size: 0.75rem;
+                margin-top: 0.25rem;
+            }
         `,
     ],
 })

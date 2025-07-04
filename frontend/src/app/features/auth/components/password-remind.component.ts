@@ -47,13 +47,13 @@ import { AuthWrapperComponent } from './auth-wrapper.component';
                             />
                             <small
                                 *ngIf="submitted && forgotPasswordForm.controls.email.errors?.['required']"
-                                class="text-rose-500 mt-1 block"
+                                class="text-rose-500 text-xs mt-1 block"
                             >
                                 Email is required
                             </small>
                             <small
                                 *ngIf="submitted && forgotPasswordForm.controls.email.errors?.['email']"
-                                class="text-rose-500 mt-1 block"
+                                class="text-rose-500 text-xs mt-1 block"
                             >
                                 Please enter a valid email
                             </small>

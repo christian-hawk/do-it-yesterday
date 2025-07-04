@@ -38,10 +38,7 @@ import { CommonModule } from '@angular/common';
                             <span *ngIf="!clientRecord.clientWebsite">Not specified</span>
                         </div>
                     </div>
-                    <div>
-                        <label class="block  opacity-50 mb-1">Quality Manual Reference</label>
-                        <div class=" text-gray-900">{{ clientRecord.qualityManualRef || 'Not specified' }}</div>
-                    </div>
+
                 </div>
             </div>
             <ng-template #noData>

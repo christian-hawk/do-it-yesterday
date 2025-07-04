@@ -71,7 +71,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                             />
                             <div
                                 *ngIf="submitted && passwordForm.get('confirmPassword')?.errors"
-                                class="mt-1  text-red-600"
+                                class="mt-1 text-rose-500 text-xs"
                             >
                                 <div *ngIf="passwordForm.get('confirmPassword')?.errors?.['required']">
                                     Please confirm your password
@@ -79,7 +79,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                             </div>
                             <div
                                 *ngIf="submitted && passwordForm.errors?.['passwordMismatch']"
-                                class="mt-1  text-red-600"
+                                class="mt-1 text-rose-500 text-xs"
                             >
                                 Passwords do not match
                             </div>
