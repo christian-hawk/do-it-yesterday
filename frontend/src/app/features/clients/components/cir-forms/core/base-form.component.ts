@@ -5,7 +5,7 @@ import { takeUntil } from 'rxjs/operators';
 import { FormSectionComponent } from './form-section.interface';
 
 @Component({
-    template: ''
+    template: '',
 })
 export abstract class BaseFormComponent implements FormSectionComponent, OnInit, OnDestroy, OnChanges {
     @Input() initialData: any = null;
@@ -62,17 +62,13 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
     }
 
     protected setupFormSubscriptions(): void {
-        this.form.valueChanges
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(value => {
-                this.formChange.emit(value);
-            });
+        this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((value) => {
+            this.formChange.emit(value);
+        });
 
-        this.form.statusChanges
-            .pipe(takeUntil(this.destroy$))
-            .subscribe(status => {
-                this.validationChange.emit(status === 'VALID');
-            });
+        this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe((status) => {
+            this.validationChange.emit(status === 'VALID');
+        });
     }
 
     protected initializeFormData(): void {
@@ -100,4 +96,4 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
         const field = this.form.get(fieldName);
         return !!(field && field.errors && field.touched);
     }
-} 
+}

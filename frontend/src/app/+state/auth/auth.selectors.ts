@@ -21,16 +21,10 @@ export const selectHasChallenge = createSelector(
     selectAuthState,
     (state: AuthState) => !!state.challenge?.authChallengeToken,
 );
-export const selectTotpData = createSelector(
-    selectAuthState,
-    (state: AuthState) => ({
-        otpAuthUri: state.challenge?.otpAuthUri,
-        secretKey: state.challenge?.secretKey
-    })
-);
+export const selectTotpData = createSelector(selectAuthState, (state: AuthState) => ({
+    otpAuthUri: state.challenge?.otpAuthUri,
+    secretKey: state.challenge?.secretKey,
+}));
 export const selectUserRole = createSelector(selectUser, (user) => user?.role);
 export const selectIsAdmin = createSelector(selectUserRole, (role) => role === UserRole.ADMIN);
-export const selectAuthInitialized = createSelector(
-    selectAuthState,
-    (state: AuthState) => state.initialized
-);
+export const selectAuthInitialized = createSelector(selectAuthState, (state: AuthState) => state.initialized);

@@ -8,4 +8,4 @@ export * from './mfa-verify.component';
 export * from './password-challenge.component';
 export * from './register.component';
 export * from './password-reset.component';
-export * from './verify-email.component'; 
+export * from './verify-email.component';

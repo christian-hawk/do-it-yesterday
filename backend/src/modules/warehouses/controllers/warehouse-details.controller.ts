@@ -60,6 +60,7 @@ export class WarehouseDetailsController {
     ): Promise<WarehouseDetailsResponseDto> {
         const warehouseDetails = await this.warehouseDetailsService.create({
             ...createDto,
+            clientInformationRecordId: clientRecordId,
         });
         return plainToInstance(WarehouseDetailsResponseDto, warehouseDetails, {
             excludeExtraneousValues: true,

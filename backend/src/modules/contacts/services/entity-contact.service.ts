@@ -93,6 +93,7 @@ export class EntityContactService {
             const entityContact = entityContacts.find(ec => ec.contactId === contact.id);
             return {
                 ...contact,
+                entityContactId: entityContact?.id,
                 roleDescription: entityContact?.roleDescription,
                 context: entityContact?.context
             };

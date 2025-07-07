@@ -9,13 +9,11 @@ import { Router } from '@angular/router';
     imports: [HeaderComponent, CommonModule],
     template: `
         <qc-header title="Client Management" />
-        
+
         <div class="p-10">
-
-
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <!-- Client Information Records -->
-                <button 
+                <button
                     (click)="navigateTo('/clients/records')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
@@ -27,13 +25,14 @@ import { Router } from '@angular/router';
                             <h3 class="text-xl font-bold">Client Information Records</h3>
                         </div>
                         <p class="opacity-50 ">
-                            Comprehensive client documentation including products, organizations, contacts, and process configurations (QR-043-5).
+                            Comprehensive client documentation including products, organizations, contacts, and process
+                            configurations (QR-043-5).
                         </p>
                     </div>
                 </button>
 
                 <!-- Client Profiles -->
-                <button 
+                <button
                     (click)="comingSoon('Client Profiles')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
@@ -45,13 +44,14 @@ import { Router } from '@angular/router';
                             <h3 class="text-xl font-bold">Client Profiles</h3>
                         </div>
                         <p class="opacity-50 ">
-                            Basic client profile management with company details, branding, and custom fields for industry-specific classification.
+                            Basic client profile management with company details, branding, and custom fields for
+                            industry-specific classification.
                         </p>
                     </div>
                 </button>
 
                 <!-- Import & Export -->
-                <button 
+                <button
                     (click)="comingSoon('Import & Export')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
@@ -63,13 +63,14 @@ import { Router } from '@angular/router';
                             <h3 class="text-xl font-bold">Import & Export</h3>
                         </div>
                         <p class="opacity-50 ">
-                            Bulk import client data from CSV/Excel files, export reports, and synchronize data with external systems.
+                            Bulk import client data from CSV/Excel files, export reports, and synchronize data with
+                            external systems.
                         </p>
                     </div>
                 </button>
 
                 <!-- Access Control -->
-                <button 
+                <button
                     (click)="comingSoon('Access Control')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
@@ -81,13 +82,14 @@ import { Router } from '@angular/router';
                             <h3 class="text-xl font-bold">Access Control</h3>
                         </div>
                         <p class="opacity-50 ">
-                            Client-based permissions, user assignments, role definitions, and team assignments with audit logging.
+                            Client-based permissions, user assignments, role definitions, and team assignments with
+                            audit logging.
                         </p>
                     </div>
                 </button>
 
                 <!-- Settings & Configuration -->
-                <button 
+                <button
                     (click)="comingSoon('Settings & Configuration')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
@@ -99,13 +101,14 @@ import { Router } from '@angular/router';
                             <h3 class="text-xl font-bold">Settings & Configuration</h3>
                         </div>
                         <p class="opacity-50 ">
-                            Client-specific settings, custom workflows, release process variations, and AI template configurations.
+                            Client-specific settings, custom workflows, release process variations, and AI template
+                            configurations.
                         </p>
                     </div>
                 </button>
 
                 <!-- Analytics & Reports -->
-                <button 
+                <button
                     (click)="comingSoon('Analytics & Reports')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
@@ -117,7 +120,8 @@ import { Router } from '@angular/router';
                             <h3 class="text-xl font-bold">Analytics & Reports</h3>
                         </div>
                         <p class="opacity-50 ">
-                            Client activity metrics, performance reports, scheduled reporting options, and export functionality.
+                            Client activity metrics, performance reports, scheduled reporting options, and export
+                            functionality.
                         </p>
                     </div>
                 </button>
@@ -129,7 +133,9 @@ import { Router } from '@angular/router';
                     <h3 class="text-xl font-bold mb-6">Quick Statistics</h3>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                         <div class="flex items-center gap-4">
-                            <div class="w-18 h-18 bg-lime-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <div
+                                class="w-18 h-18 bg-lime-100 rounded-lg flex items-center justify-center flex-shrink-0"
+                            >
                                 <span class="material-symbols-outlined text-lime-500 text-2xl">description</span>
                             </div>
                             <div>
@@ -139,9 +145,11 @@ import { Router } from '@angular/router';
                                 <div class=" opacity-50">Client Information Records</div>
                             </div>
                         </div>
-                        
+
                         <div class="flex items-center gap-4">
-                            <div class="w-18 h-18 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <div
+                                class="w-18 h-18 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0"
+                            >
                                 <span class="material-symbols-outlined text-blue-500 text-2xl">medication</span>
                             </div>
                             <div>
@@ -151,9 +159,11 @@ import { Router } from '@angular/router';
                                 <div class=" opacity-50">Total Products</div>
                             </div>
                         </div>
-                        
+
                         <div class="flex items-center gap-4">
-                            <div class="w-18 h-18 bg-violet-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <div
+                                class="w-18 h-18 bg-violet-100 rounded-lg flex items-center justify-center flex-shrink-0"
+                            >
                                 <span class="material-symbols-outlined text-violet-500 text-2xl">business</span>
                             </div>
                             <div>
@@ -163,9 +173,11 @@ import { Router } from '@angular/router';
                                 <div class=" opacity-50">Organizations</div>
                             </div>
                         </div>
-                        
+
                         <div class="flex items-center gap-4">
-                            <div class="w-18 h-18 bg-fuchsia-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <div
+                                class="w-18 h-18 bg-fuchsia-100 rounded-lg flex items-center justify-center flex-shrink-0"
+                            >
                                 <span class="material-symbols-outlined text-fuchsia-500 text-2xl">contacts</span>
                             </div>
                             <div>

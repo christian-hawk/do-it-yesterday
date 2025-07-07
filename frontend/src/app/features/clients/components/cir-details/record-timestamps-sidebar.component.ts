@@ -19,7 +19,7 @@ import { CommonModule } from '@angular/common';
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class RecordTimestampsSidebarComponent {
     @Input() clientRecord: any;
@@ -28,4 +28,4 @@ export class RecordTimestampsSidebarComponent {
         if (!dateString) return 'N/A';
         return new Date(dateString).toLocaleString('en-CA');
     }
-} 
+}

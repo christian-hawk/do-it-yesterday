@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -6,6 +6,9 @@ import { TextareaModule } from 'primeng/textarea';
 import { DropdownModule } from 'primeng/dropdown';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
+import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 
 interface TempExcursionPostReleaseConfig {
     howEventLogged: string;
@@ -23,140 +26,131 @@ interface TempExcursionPostReleaseConfig {
         ReactiveFormsModule,
         InputTextModule,
         TextareaModule,
-        DropdownModule
+        DropdownModule,
+        OrganizationSelectorComponent,
     ],
     template: `
         <div class="space-y-6">
+            <form [formGroup]="form" class="space-y-6">
+                <!-- Event Logging -->
+                <div class="border-b pb-6">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Event Logging</h4>
 
-                    <form [formGroup]="form" class="space-y-6">
-                        <!-- Event Logging -->
-                        <div class="border-b pb-6">
-                            <h4 class="text-lg font-medium text-gray-800 mb-4">Event Logging</h4>
-                            
-                            <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1">
-                                    How Event is Logged
-                                    <span class="text-red-500">*</span>
-                                </label>
-                                <p-dropdown
-                                    formControlName="howEventLogged"
-                                    [options]="eventLoggingOptions"
-                                    optionLabel="label"
-                                    optionValue="value"
-                                    placeholder="Select how the event is logged"
-                                    class="w-full"
-                                    [disabled]="isReadOnly">
-                                </p-dropdown>
-                                <div class="text-xs text-gray-500 mt-1">
-                                    Choose whether temperature excursions are logged as complaints or deviations
-                                </div>
-                            </div>
+                    <div class="form-field">
+                        <label class="block  font-medium text-gray-700 mb-1">
+                            How Event is Logged
+                            <span class="text-red-500">*</span>
+                        </label>
+                        <p-dropdown
+                            formControlName="howEventLogged"
+                            [options]="eventLoggingOptions"
+                            optionLabel="label"
+                            optionValue="value"
+                            placeholder="Select how the event is logged"
+                            class="w-full"
+                            [disabled]="isReadOnly"
+                        >
+                        </p-dropdown>
+                        <div class="text-xs text-gray-500 mt-1">
+                            Choose whether temperature excursions are logged as complaints or deviations
                         </div>
+                    </div>
+                </div>
 
-                        <!-- Intake Organization -->
-                        <div class="border-b pb-6">
-                            <h4 class="text-lg font-medium text-gray-800 mb-4">Intake Organization</h4>
-                            
-                            <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1">
-                                    Intake Organization
-                                </label>
-                                <input
-                                    pInputText
-                                    formControlName="intakeOrganizationId"
-                                    placeholder="Organization ID responsible for intake"
-                                    class="w-full"
-                                    [readonly]="isReadOnly"
-                                />
-                                <div class="text-xs text-gray-500 mt-1">
-                                    This will be linked to organizations when they are created
-                                </div>
-                            </div>
+                <!-- Intake Organization -->
+                <div class="border-b pb-6">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Intake Organization</h4>
+
+                    <qc-organization-selector
+                        label="Intake Organization"
+                        [disabled]="isReadOnly"
+                        [initialValue]="getInitialOrganization()"
+                        (organizationSelected)="onOrganizationSelected($event)"
+                        (organizationCleared)="onOrganizationCleared()"
+                    />
+                </div>
+
+                <!-- Client QA Contact -->
+                <div class="border-b pb-6">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Client QA Contact</h4>
+
+                    <div class="form-field">
+                        <label class="block  font-medium text-gray-700 mb-1"> Client QA Contact Email </label>
+                        <input
+                            pInputText
+                            formControlName="clientQaContactEmail"
+                            type="email"
+                            placeholder="client.qa@example.com"
+                            class="w-full"
+                            [class.ng-invalid]="hasFieldError('clientQaContactEmail')"
+                            [readonly]="isReadOnly"
+                        />
+                        <div *ngIf="getFieldError('clientQaContactEmail')" class="error-message">
+                            {{ getFieldError('clientQaContactEmail') }}
                         </div>
-
-                        <!-- Client QA Contact -->
-                        <div class="border-b pb-6">
-                            <h4 class="text-lg font-medium text-gray-800 mb-4">Client QA Contact</h4>
-                            
-                            <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1">
-                                    Client QA Contact Email
-                                </label>
-                                <input
-                                    pInputText
-                                    formControlName="clientQaContactEmail"
-                                    type="email"
-                                    placeholder="client.qa@example.com"
-                                    class="w-full"
-                                    [class.ng-invalid]="hasFieldError('clientQaContactEmail')"
-                                    [readonly]="isReadOnly"
-                                />
-                                <div *ngIf="getFieldError('clientQaContactEmail')" class="error-message">
-                                    {{ getFieldError('clientQaContactEmail') }}
-                                </div>
-                                <div class="text-xs text-gray-500 mt-1">
-                                    Email address for client QA team to receive excursion notifications
-                                </div>
-                            </div>
+                        <div class="text-xs text-gray-500 mt-1">
+                            Email address for client QA team to receive excursion notifications
                         </div>
+                    </div>
+                </div>
 
-                        <!-- Client Procedure -->
-                        <div class="border-b pb-6">
-                            <h4 class="text-lg font-medium text-gray-800 mb-4">Client Procedure</h4>
-                            
-                            <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1">
-                                    Client Procedure Reference
-                                </label>
-                                <input
-                                    pInputText
-                                    formControlName="clientProcedureRef"
-                                    placeholder="e.g., ACME-QA-SOP-123"
-                                    class="w-full"
-                                    [readonly]="isReadOnly"
-                                />
-                                <div class="text-xs text-gray-500 mt-1">
-                                    Reference to client's internal procedure for handling temperature excursions
-                                </div>
-                            </div>
+                <!-- Client Procedure -->
+                <div class="border-b pb-6">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Client Procedure</h4>
+
+                    <div class="form-field">
+                        <label class="block  font-medium text-gray-700 mb-1"> Client Procedure Reference </label>
+                        <input
+                            pInputText
+                            formControlName="clientProcedureRef"
+                            placeholder="e.g., ACME-QA-SOP-123"
+                            class="w-full"
+                            [readonly]="isReadOnly"
+                        />
+                        <div class="text-xs text-gray-500 mt-1">
+                            Reference to client's internal procedure for handling temperature excursions
                         </div>
+                    </div>
+                </div>
 
-                        <!-- Notes -->
-                        <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1">
-                                Process Notes
-                            </label>
-                            <textarea
-                                pTextarea
-                                formControlName="notes"
-                                placeholder="Additional notes about temperature excursion post-release process (e.g., '3PL deviations and CAPA process', specific procedures, or special considerations)"
-                                rows="4"
-                                class="w-full"
-                                [readonly]="isReadOnly">
-                            </textarea>
-                        </div>
-
-                    </form>
+                <!-- Notes -->
+                <div class="form-field">
+                    <label class="block  font-medium text-gray-700 mb-1"> Process Notes </label>
+                    <textarea
+                        pTextarea
+                        formControlName="notes"
+                        placeholder="Additional notes about temperature excursion post-release process (e.g., '3PL deviations and CAPA process', specific procedures, or special considerations)"
+                        rows="4"
+                        class="w-full"
+                        [readonly]="isReadOnly"
+                    >
+                    </textarea>
+                </div>
+            </form>
         </div>
     `,
-    styles: [`
-        .form-field > * + * {
-            margin-top: 0.25rem;
-        }
-        
-        .error-message {
-            color: #f43f5e;
-            font-size: 0.75rem;
-            margin-top: 0.25rem;
-        }
-    `]
+    styles: [
+        `
+            .form-field > * + * {
+                margin-top: 0.25rem;
+            }
+
+            .error-message {
+                color: #f43f5e;
+                font-size: 0.75rem;
+                margin-top: 0.25rem;
+            }
+        `,
+    ],
 })
-export class TempExcursionPostReleaseFormComponent extends BaseFormComponent implements OnInit {
+export class TempExcursionPostReleaseFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.TEMP_EXCURSION_POST_RELEASE;
+
+    protected override destroy$ = new Subject<void>();
 
     eventLoggingOptions = [
         { label: 'Complaint', value: 'Complaint' },
-        { label: 'Deviation', value: 'Deviation' }
+        { label: 'Deviation', value: 'Deviation' },
     ];
 
     createForm(): FormGroup {
@@ -165,11 +159,41 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
             intakeOrganizationId: [''],
             clientQaContactEmail: ['', [Validators.email]],
             clientProcedureRef: [''],
-            notes: ['']
+            notes: [''],
         });
     }
 
     override ngOnInit(): void {
         super.ngOnInit();
     }
-} 
+
+    override ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+    }
+
+    getInitialOrganization(): any {
+        if (this.initialData && this.initialData.intakeOrganizationId) {
+            return { id: this.initialData.intakeOrganizationId };
+        }
+        return null;
+    }
+
+    onOrganizationSelected(organization: any): void {
+        console.log('Organization selected:', organization);
+        this.form.patchValue({
+            intakeOrganizationId: organization.id,
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onOrganizationCleared(): void {
+        console.log('Organization cleared');
+        this.form.patchValue({
+            intakeOrganizationId: '',
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+}

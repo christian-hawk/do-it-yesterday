@@ -117,34 +117,36 @@ export class AuthEffects {
             ofType(AuthActions.initiateMfaSetup),
             exhaustMap(({ mfaType, identifier }) => {
                 if (mfaType === 'TOTP') {
-                    return this.#authChallengeService.initMfaMethod({
-                        type: mfaType as MfaType,
-                        identifier,
-                    }).pipe(
-                        map(({ data }) =>
-                            AuthActions.initiateMfaSetupSuccess({
-                                authChallengeToken: data.authChallengeToken!,
-                                challenge: data.challenge!,
-                                otpAuthUri: data.otpAuthUri,
-                                secretKey: data.secretKey,
-                            }),
-                        ),
-                        catchError((error: HttpErrorResponse) =>
-                            this.handleAuthError(
-                                error,
-                                AuthActions.initiateMfaSetupFailure,
-                                'MFA Setup Failed',
-                                'Could not set up MFA',
-                                (httpError) => {
-                                    if (httpError.status === 401) {
-                                        this.#router.navigate(['/auth/login']);
-                                    }
-                                },
+                    return this.#authChallengeService
+                        .initMfaMethod({
+                            type: mfaType as MfaType,
+                            identifier,
+                        })
+                        .pipe(
+                            map(({ data }) =>
+                                AuthActions.initiateMfaSetupSuccess({
+                                    authChallengeToken: data.authChallengeToken!,
+                                    challenge: data.challenge!,
+                                    otpAuthUri: data.otpAuthUri,
+                                    secretKey: data.secretKey,
+                                }),
                             ),
-                        ),
-                    );
+                            catchError((error: HttpErrorResponse) =>
+                                this.handleAuthError(
+                                    error,
+                                    AuthActions.initiateMfaSetupFailure,
+                                    'MFA Setup Failed',
+                                    'Could not set up MFA',
+                                    (httpError) => {
+                                        if (httpError.status === 401) {
+                                            this.#router.navigate(['/auth/login']);
+                                        }
+                                    },
+                                ),
+                            ),
+                        );
                 }
-                
+
                 return this.#challengeProcessor
                     .submitChallenge(this.#authChallengeService.initMfaMethod.bind(this.#authChallengeService), {
                         type: mfaType as MfaType,
@@ -398,7 +400,7 @@ export class AuthEffects {
                     console.error('No refresh token found in store when attempting token refresh');
                     return of(AuthActions.refreshTokenFailure({ error: 'No refresh token available' }));
                 }
-                
+
                 console.log('Refreshing token with refreshToken');
                 return this.#authService.refreshToken(refreshToken).pipe(
                     map(({ data: { accessToken, refreshToken } }) =>

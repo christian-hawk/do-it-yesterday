@@ -12,6 +12,7 @@ import { DialogModule } from 'primeng/dialog';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
 import { Subject, forkJoin, of } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { OrganizationType } from '@qc/shared/enums';
@@ -60,6 +61,7 @@ interface ContactWithRole extends ContactResponseDto {
         DropdownModule,
         CheckboxModule,
         DialogModule,
+        ContactSelectorComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -104,15 +106,15 @@ interface ContactWithRole extends ContactResponseDto {
             </div>
 
             <div *ngIf="mode() === 'display'" class="space-y-4">
-                <div class="flex justify-between items-start mb-4">
+                <div class="mb-4 flex justify-between items-center">
                     <h3 class="text-lg font-semibold text-gray-800">{{ selectedOrganization()?.organizationName }}</h3>
                     <p-button
-                        severity="danger"
-                        variant="text"
+                        severity="secondary"
+                        variant="outlined"
+                        (click)="openEditModal()"
+                        icon="pi pi-pencil"
+                        label="Edit Organization"
                         size="small"
-                        icon="pi pi-times"
-                        (click)="removeOrganization()"
-                        class="ml-2"
                     />
                 </div>
 
@@ -128,7 +130,15 @@ interface ContactWithRole extends ContactResponseDto {
                     </div>
 
                     <!-- Facility Licences Display -->
-                    <div *ngIf="selectedOrganization()?.delNumber || selectedOrganization()?.nhpSiteLicence || selectedOrganization()?.mdelNumber || selectedOrganization()?.dealersLicence" class="md:col-span-2">
+                    <div
+                        *ngIf="
+                            selectedOrganization()?.delNumber ||
+                            selectedOrganization()?.nhpSiteLicence ||
+                            selectedOrganization()?.mdelNumber ||
+                            selectedOrganization()?.dealersLicence
+                        "
+                        class="md:col-span-2"
+                    >
                         <label class="block font-medium text-gray-700 mb-2">Facility Licences</label>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div *ngIf="selectedOrganization()?.delNumber">
@@ -153,48 +163,18 @@ interface ContactWithRole extends ContactResponseDto {
                         </div>
                     </div>
 
-                    <!-- Contacts Display -->
-                    <div class="md:col-span-2">
-                        <div class="flex justify-between items-center mb-3">
-                            <label class="block font-medium text-gray-700">Contacts</label>
-                            <p-button
-                                severity="secondary"
-                                variant="outlined"
-                                size="small"
-                                icon="pi pi-plus"
-                                label="Add Contact"
-                                (click)="showAddContactDialog()"
-                            />
-                        </div>
-                        
-                        <div *ngIf="organizationContacts().length > 0" class="space-y-2">
-                            <div *ngFor="let contact of organizationContacts()" class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                                <div class="flex-1">
-                                    <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
-                                    <div class="text-sm text-gray-500">{{ contact.email }}</div>
-                                    <div *ngIf="contact.roleDescription" class="text-sm text-blue-600">{{ contact.roleDescription }}</div>
-                                </div>
-                                <div class="flex items-center space-x-2">
-                                    <p-button
-                                        severity="secondary"
-                                        variant="text"
-                                        size="small"
-                                        icon="pi pi-pencil"
-                                        (click)="editContactRole(contact)"
-                                    />
-                                    <p-button
-                                        severity="danger"
-                                        variant="text"
-                                        size="small"
-                                        icon="pi pi-trash"
-                                        (click)="removeContactFromOrganization(contact.id)"
-                                    />
+                    <!-- Contacts Display (Read-only) -->
+                    <div *ngIf="organizationContacts().length > 0" class="md:col-span-2">
+                        <label class="block font-medium text-gray-700 mb-3">Contacts</label>
+
+                        <div class="space-y-2">
+                            <div *ngFor="let contact of organizationContacts()" class="p-3 bg-gray-50 rounded-lg">
+                                <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
+                                <div class="text-sm text-gray-500">{{ contact.email }}</div>
+                                <div *ngIf="contact.roleDescription" class="text-sm text-blue-600">
+                                    {{ contact.roleDescription }}
                                 </div>
                             </div>
-                        </div>
-                        
-                        <div *ngIf="organizationContacts().length === 0" class="text-gray-500 text-center py-4">
-                            No contacts assigned to this organization
                         </div>
                     </div>
 
@@ -263,7 +243,7 @@ interface ContactWithRole extends ContactResponseDto {
 
                         <div class="md:col-span-2">
                             <label class="block font-medium text-gray-700 mb-2">Facility Licence</label>
-                            
+
                             <!-- Licence Type Selection Table -->
                             <div class="border border-gray-300 rounded-lg overflow-hidden mb-4">
                                 <table class="w-full">
@@ -271,25 +251,37 @@ interface ContactWithRole extends ContactResponseDto {
                                         <tr>
                                             <th class="px-4 py-3 text-left font-medium text-gray-700">Licence Type</th>
                                             <th class="px-4 py-3 text-center font-medium text-gray-700">DEL</th>
-                                            <th class="px-4 py-3 text-center font-medium text-gray-700">NHP Site Licence</th>
+                                            <th class="px-4 py-3 text-center font-medium text-gray-700">
+                                                NHP Site Licence
+                                            </th>
                                             <th class="px-4 py-3 text-center font-medium text-gray-700">MDEL</th>
-                                            <th class="px-4 py-3 text-center font-medium text-gray-700">Dealer's Licence</th>
+                                            <th class="px-4 py-3 text-center font-medium text-gray-700">
+                                                Dealer's Licence
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr class="border-t border-gray-200">
-                                            <td class="px-4 py-3 font-medium text-gray-700">Select applicable licences</td>
+                                            <td class="px-4 py-3 font-medium text-gray-700">
+                                                Select applicable licences
+                                            </td>
                                             <td class="px-4 py-3 text-center">
                                                 <p-checkbox formControlName="hasDel" [binary]="true"></p-checkbox>
                                             </td>
                                             <td class="px-4 py-3 text-center">
-                                                <p-checkbox formControlName="hasNhpSiteLicence" [binary]="true"></p-checkbox>
+                                                <p-checkbox
+                                                    formControlName="hasNhpSiteLicence"
+                                                    [binary]="true"
+                                                ></p-checkbox>
                                             </td>
                                             <td class="px-4 py-3 text-center">
                                                 <p-checkbox formControlName="hasMdel" [binary]="true"></p-checkbox>
                                             </td>
                                             <td class="px-4 py-3 text-center">
-                                                <p-checkbox formControlName="hasDealersLicence" [binary]="true"></p-checkbox>
+                                                <p-checkbox
+                                                    formControlName="hasDealersLicence"
+                                                    [binary]="true"
+                                                ></p-checkbox>
                                             </td>
                                         </tr>
                                     </tbody>
@@ -365,13 +357,18 @@ interface ContactWithRole extends ContactResponseDto {
                                     (click)="showAddContactDialog()"
                                 />
                             </div>
-                            
+
                             <div *ngIf="organizationContacts().length > 0" class="space-y-2">
-                                <div *ngFor="let contact of organizationContacts()" class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                <div
+                                    *ngFor="let contact of organizationContacts()"
+                                    class="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                                >
                                     <div class="flex-1">
                                         <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
                                         <div class="text-sm text-gray-500">{{ contact.email }}</div>
-                                        <div *ngIf="contact.roleDescription" class="text-sm text-blue-600">{{ contact.roleDescription }}</div>
+                                        <div *ngIf="contact.roleDescription" class="text-sm text-blue-600">
+                                            {{ contact.roleDescription }}
+                                        </div>
                                     </div>
                                     <div class="flex items-center space-x-2">
                                         <p-button
@@ -391,8 +388,11 @@ interface ContactWithRole extends ContactResponseDto {
                                     </div>
                                 </div>
                             </div>
-                            
-                            <div *ngIf="organizationContacts().length === 0" class="text-gray-500 text-center py-4 border-2 border-dashed border-gray-300 rounded-lg">
+
+                            <div
+                                *ngIf="organizationContacts().length === 0"
+                                class="text-gray-500 text-center py-4 border-2 border-dashed border-gray-300 rounded-lg"
+                            >
                                 No contacts assigned to this organization
                             </div>
                         </div>
@@ -430,37 +430,15 @@ interface ContactWithRole extends ContactResponseDto {
             <div class="space-y-4">
                 <div *ngIf="contactDialogMode === 'search'">
                     <label class="block font-medium text-gray-700 mb-2">Search for existing contact</label>
-                    <p-autoComplete
-                        [formControl]="contactSearchControl"
-                        [suggestions]="filteredContacts()"
-                        field="fullName"
-                        placeholder="Select or search for contact..."
-                        (completeMethod)="searchContacts($event)"
-                        (onSelect)="onContactSelected($event)"
-                        [dropdown]="true"
-                        styleClass="w-full"
-                        inputStyleClass="w-full p-3"
-                        panelStyleClass="autocomplete-panel"
-                        scrollHeight="200px"
-                        [minLength]="0"
-                        appendTo="body"
-                    >
-                        <ng-template let-contact pTemplate="item">
-                            <div class="p-3 hover:bg-gray-50">
-                                <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
-                                <div class="text-sm text-gray-500 mt-1">{{ contact.positionTitle || 'No position' }}</div>
-                                <div class="text-sm text-gray-400">{{ contact.email }}</div>
-                            </div>
-                        </ng-template>
-                    </p-autoComplete>
-                    
+                    <qc-contact-selector (contactSelected)="onContactSelectedFromSelector($event)" />
+
                     <div class="text-center mt-4">
                         <p-button
                             severity="secondary"
                             variant="outlined"
                             (click)="switchToCreateContact()"
                             icon="pi pi-plus"
-                            label="Create New Contact"
+                            label="Create New Contact Instead"
                             size="small"
                         />
                     </div>
@@ -475,7 +453,9 @@ interface ContactWithRole extends ContactResponseDto {
                                 formControlName="fullName"
                                 placeholder="Enter full name"
                                 class="w-full"
-                                [class.ng-invalid]="contactForm.get('fullName')?.invalid && contactForm.get('fullName')?.touched"
+                                [class.ng-invalid]="
+                                    contactForm.get('fullName')?.invalid && contactForm.get('fullName')?.touched
+                                "
                             />
                         </div>
 
@@ -487,7 +467,9 @@ interface ContactWithRole extends ContactResponseDto {
                                 type="email"
                                 placeholder="Enter email"
                                 class="w-full"
-                                [class.ng-invalid]="contactForm.get('email')?.invalid && contactForm.get('email')?.touched"
+                                [class.ng-invalid]="
+                                    contactForm.get('email')?.invalid && contactForm.get('email')?.touched
+                                "
                             />
                         </div>
 
@@ -503,15 +485,10 @@ interface ContactWithRole extends ContactResponseDto {
 
                         <div>
                             <label class="block font-medium text-gray-700 mb-2">Phone</label>
-                            <input
-                                pInputText
-                                formControlName="phone"
-                                placeholder="Enter phone number"
-                                class="w-full"
-                            />
+                            <input pInputText formControlName="phone" placeholder="Enter phone number" class="w-full" />
                         </div>
                     </form>
-                    
+
                     <div class="text-center mt-4">
                         <p-button
                             severity="secondary"
@@ -537,12 +514,7 @@ interface ContactWithRole extends ContactResponseDto {
 
                     <div>
                         <label class="block font-medium text-gray-700 mb-2">Context</label>
-                        <input
-                            pInputText
-                            [(ngModel)]="newContactContext"
-                            placeholder="Enter context"
-                            class="w-full"
-                        />
+                        <input pInputText [(ngModel)]="newContactContext" placeholder="Enter context" class="w-full" />
                     </div>
                 </div>
             </div>
@@ -610,44 +582,289 @@ interface ContactWithRole extends ContactResponseDto {
                     label="Cancel"
                     size="small"
                 />
+                <p-button severity="primary" (click)="updateContactRole()" label="Update Role" size="small" />
+            </div>
+        </p-dialog>
+
+        <!-- Edit Organization Modal -->
+        <p-dialog
+            [(visible)]="showEditModal"
+            [modal]="true"
+            [style]="{ width: '60vw' }"
+            [draggable]="false"
+            [resizable]="false"
+            header="Edit Organization"
+            styleClass="p-dialog-header-minimize"
+        >
+            <div class="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <div class="flex items-start">
+                    <svg class="w-5 h-5 text-yellow-600 mt-0.5 mr-3" fill="currentColor" viewBox="0 0 20 20">
+                        <path
+                            fill-rule="evenodd"
+                            d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                            clip-rule="evenodd"
+                        />
+                    </svg>
+                    <div>
+                        <h4 class="text-sm font-medium text-yellow-800">Global Resource Update</h4>
+                        <p class="text-sm text-yellow-700 mt-1">
+                            Changes to this organization will be visible in all Client Information Records where this
+                            organization is assigned.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <form [formGroup]="editForm" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-2"> Organization Name * </label>
+                        <input
+                            pInputText
+                            formControlName="organizationName"
+                            placeholder="Enter organization name"
+                            class="w-full"
+                            [class.ng-invalid]="hasEditFieldError('organizationName')"
+                        />
+                        <div *ngIf="getEditFieldError('organizationName')" class="error-message">
+                            {{ getEditFieldError('organizationName') }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-2"> Organization Type * </label>
+                        <p-dropdown
+                            formControlName="organizationType"
+                            [options]="organizationTypes"
+                            placeholder="Select type"
+                            optionLabel="label"
+                            optionValue="value"
+                            styleClass="w-full"
+                            [class.ng-invalid]="hasEditFieldError('organizationType')"
+                        >
+                        </p-dropdown>
+                        <div *ngIf="getEditFieldError('organizationType')" class="error-message">
+                            {{ getEditFieldError('organizationType') }}
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block font-medium text-gray-700 mb-2">Address</label>
+                        <textarea
+                            pTextarea
+                            formControlName="address"
+                            placeholder="Complete address"
+                            rows="2"
+                            class="w-full"
+                        >
+                        </textarea>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block font-medium text-gray-700 mb-2">Facility Licence</label>
+
+                        <!-- Licence Type Selection Table -->
+                        <div class="border border-gray-300 rounded-lg overflow-hidden mb-4">
+                            <table class="w-full">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left font-medium text-gray-700">Licence Type</th>
+                                        <th class="px-4 py-3 text-center font-medium text-gray-700">DEL</th>
+                                        <th class="px-4 py-3 text-center font-medium text-gray-700">
+                                            NHP Site Licence
+                                        </th>
+                                        <th class="px-4 py-3 text-center font-medium text-gray-700">MDEL</th>
+                                        <th class="px-4 py-3 text-center font-medium text-gray-700">
+                                            Dealer's Licence
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-t border-gray-200">
+                                        <td class="px-4 py-3 font-medium text-gray-700">Select applicable licences</td>
+                                        <td class="px-4 py-3 text-center">
+                                            <p-checkbox formControlName="hasDel" [binary]="true"></p-checkbox>
+                                        </td>
+                                        <td class="px-4 py-3 text-center">
+                                            <p-checkbox
+                                                formControlName="hasNhpSiteLicence"
+                                                [binary]="true"
+                                            ></p-checkbox>
+                                        </td>
+                                        <td class="px-4 py-3 text-center">
+                                            <p-checkbox formControlName="hasMdel" [binary]="true"></p-checkbox>
+                                        </td>
+                                        <td class="px-4 py-3 text-center">
+                                            <p-checkbox
+                                                formControlName="hasDealersLicence"
+                                                [binary]="true"
+                                            ></p-checkbox>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Licence Number Fields -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div *ngIf="editForm.get('hasDel')?.value">
+                                <label class="block font-medium text-gray-700 mb-2">DEL Number</label>
+                                <input
+                                    pInputText
+                                    formControlName="delNumber"
+                                    placeholder="Drug Establishment Licence Number"
+                                    class="w-full"
+                                />
+                            </div>
+
+                            <div *ngIf="editForm.get('hasNhpSiteLicence')?.value">
+                                <label class="block font-medium text-gray-700 mb-2">NHP Site Licence</label>
+                                <input
+                                    pInputText
+                                    formControlName="nhpSiteLicence"
+                                    placeholder="Natural Health Product Site Licence"
+                                    class="w-full"
+                                />
+                            </div>
+
+                            <div *ngIf="editForm.get('hasMdel')?.value">
+                                <label class="block font-medium text-gray-700 mb-2">MDEL Number</label>
+                                <input
+                                    pInputText
+                                    formControlName="mdelNumber"
+                                    placeholder="Medical Device Establishment Licence"
+                                    class="w-full"
+                                />
+                            </div>
+
+                            <div *ngIf="editForm.get('hasDealersLicence')?.value">
+                                <label class="block font-medium text-gray-700 mb-2">Dealer's Licence</label>
+                                <input
+                                    pInputText
+                                    formControlName="dealersLicence"
+                                    placeholder="Dealer's licence number"
+                                    class="w-full"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block font-medium text-gray-700 mb-2">Notes</label>
+                        <textarea
+                            pTextarea
+                            formControlName="notes"
+                            placeholder="Additional notes"
+                            rows="2"
+                            class="w-full"
+                        >
+                        </textarea>
+                    </div>
+
+                    <!-- Contacts Management Section in Edit Modal -->
+                    <div class="md:col-span-2">
+                        <div class="flex justify-between items-center mb-3">
+                            <label class="block font-medium text-gray-700">Contacts</label>
+                            <p-button
+                                severity="secondary"
+                                variant="outlined"
+                                size="small"
+                                icon="pi pi-plus"
+                                label="Add Contact"
+                                (click)="showAddContactDialog()"
+                            />
+                        </div>
+
+                        <div *ngIf="organizationContacts().length > 0" class="space-y-2 max-h-40 overflow-y-auto">
+                            <div
+                                *ngFor="let contact of organizationContacts()"
+                                class="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                            >
+                                <div class="flex-1">
+                                    <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
+                                    <div class="text-sm text-gray-500">{{ contact.email }}</div>
+                                    <div *ngIf="contact.roleDescription" class="text-sm text-blue-600">
+                                        {{ contact.roleDescription }}
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <p-button
+                                        severity="secondary"
+                                        variant="text"
+                                        size="small"
+                                        icon="pi pi-pencil"
+                                        (click)="editContactRole(contact)"
+                                    />
+                                    <p-button
+                                        severity="danger"
+                                        variant="text"
+                                        size="small"
+                                        icon="pi pi-trash"
+                                        (click)="removeContactFromOrganization(contact.id)"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div
+                            *ngIf="organizationContacts().length === 0"
+                            class="text-gray-500 text-center py-4 border border-dashed border-gray-300 rounded-lg"
+                        >
+                            No contacts assigned to this organization
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <div class="flex justify-end gap-2 mt-6">
+                <p-button
+                    severity="secondary"
+                    variant="outlined"
+                    (click)="closeEditModal()"
+                    label="Cancel"
+                    size="small"
+                />
                 <p-button
                     severity="primary"
-                    (click)="updateContactRole()"
-                    label="Update Role"
+                    (click)="saveOrganizationEdit()"
+                    label="Save Changes"
                     size="small"
+                    [disabled]="!editForm.valid"
                 />
             </div>
         </p-dialog>
     `,
-    styles: [`
-        .error-message {
-            color: #ef4444;
-            font-size: 0.875rem;
-            margin-top: 0.25rem;
-        }
+    styles: [
+        `
+            .error-message {
+                color: #ef4444;
+                font-size: 0.875rem;
+                margin-top: 0.25rem;
+            }
 
-        .border-red-500 {
-            border-color: #ef4444 !important;
-        }
+            .border-red-500 {
+                border-color: #ef4444 !important;
+            }
 
-        .ng-invalid.ng-touched {
-            border-color: #ef4444 !important;
-        }
+            .ng-invalid.ng-touched {
+                border-color: #ef4444 !important;
+            }
 
-        :host ::ng-deep .autocomplete-panel {
-            z-index: 9999 !important;
-            box-shadow:
-                0 4px 6px -1px rgba(0, 0, 0, 0.1),
-                0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            border: 1px solid #e5e7eb;
-            border-radius: 0.375rem;
-            background: white;
-        }
+            :host ::ng-deep .autocomplete-panel {
+                z-index: 9999 !important;
+                box-shadow:
+                    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+                border: 1px solid #e5e7eb;
+                border-radius: 0.375rem;
+                background: white;
+            }
 
-        :host ::ng-deep .p-autocomplete-panel {
-            z-index: 9999 !important;
-        }
-    `]
+            :host ::ng-deep .p-autocomplete-panel {
+                z-index: 9999 !important;
+            }
+        `,
+    ],
 })
 export class OrganizationsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.ORGANIZATIONS;
@@ -659,10 +876,8 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
     allOrganizations = signal<OrganizationOption[]>([]);
     filteredOrganizations = signal<OrganizationOption[]>([]);
     organizationContacts = signal<ContactWithRole[]>([]);
-    filteredContacts = signal<ContactResponseDto[]>([]);
 
     searchControl = new FormControl('');
-    contactSearchControl = new FormControl('');
 
     showContactDialog = false;
     contactDialogMode: 'search' | 'create' = 'search';
@@ -675,6 +890,9 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
     editingContact: ContactWithRole | null = null;
     editContactRoleValue = '';
     editContactContextValue = '';
+
+    showEditModal = signal<boolean>(false);
+    editForm!: FormGroup;
 
     organizationTypes = [
         { label: 'Client', value: OrganizationType.CLIENT },
@@ -695,15 +913,15 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
 
     isFormValid = computed(() => {
         if (!this.form) return false;
-        
+
         if (this.mode() === OrganizationFormMode.SEARCH) {
             return true;
         }
-        
+
         if (this.mode() === OrganizationFormMode.CREATE) {
             return this.form.valid;
         }
-        
+
         return this.form.valid;
     });
 
@@ -727,7 +945,7 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         if (field.errors['email']) {
             return `Invalid email format`;
         }
-        
+
         return 'Invalid field';
     }
 
@@ -749,9 +967,28 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         });
     }
 
+    createEditForm(): FormGroup {
+        return this.fb.group({
+            id: [''],
+            organizationName: ['', [Validators.required, Validators.maxLength(255)]],
+            organizationType: ['', [Validators.required]],
+            address: ['', [Validators.maxLength(500)]],
+            hasDel: [false],
+            delNumber: ['', [Validators.maxLength(100)]],
+            hasNhpSiteLicence: [false],
+            nhpSiteLicence: ['', [Validators.maxLength(100)]],
+            hasMdel: [false],
+            mdelNumber: ['', [Validators.maxLength(100)]],
+            hasDealersLicence: [false],
+            dealersLicence: ['', [Validators.maxLength(100)]],
+            notes: ['', [Validators.maxLength(1000)]],
+        });
+    }
+
     override ngOnInit(): void {
         super.ngOnInit();
         this.setupContactForm();
+        this.editForm = this.createEditForm();
         this.loadAllOrganizations();
         this.setupValidationWatcher();
 
@@ -818,35 +1055,8 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         this.filteredOrganizations.set(filtered);
     }
 
-    searchContacts(event: any): void {
-        const query = event.query;
-        console.log('searchContacts called with query:', query);
-        
-        // Dla dropdown (pusty query) lub wyszukiwania
-        const searchTerm = query || '';
-        const limit = query && query.length > 0 ? 15 : 20;
-        
-        console.log('Making request with searchTerm:', searchTerm, 'limit:', limit);
-        
-        this.clientRecordsService
-            .searchContacts(searchTerm, limit)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (contacts) => {
-                    console.log('Contacts loaded successfully:', contacts);
-                    this.filteredContacts.set(contacts);
-                },
-                error: (error) => {
-                    console.error('Failed to search contacts:', error);
-                    console.error('Error details:', {
-                        status: error.status,
-                        statusText: error.statusText,
-                        message: error.message,
-                        error: error.error
-                    });
-                    this.filteredContacts.set([]);
-                },
-            });
+    onContactSelectedFromSelector(contact: ContactResponseDto): void {
+        this.selectedContactForAdd = contact;
     }
 
     onOrganizationSelected(event: any): void {
@@ -873,11 +1083,6 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         this.validationChange.emit(this.isFormValid());
     }
 
-    onContactSelected(event: any): void {
-        const contact: ContactResponseDto = event.value || event;
-        this.selectedContactForAdd = contact;
-    }
-
     switchToCreateMode(): void {
         this.mode.set(OrganizationFormMode.CREATE);
         this.form.reset({
@@ -892,7 +1097,7 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
             mdelNumber: '',
             hasDealersLicence: false,
             dealersLicence: '',
-            notes: ''
+            notes: '',
         });
         this.selectedOrganization.set(null);
         this.organizationContacts.set([]);
@@ -913,34 +1118,11 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
             mdelNumber: '',
             hasDealersLicence: false,
             dealersLicence: '',
-            notes: ''
+            notes: '',
         });
         this.selectedOrganization.set(null);
         this.organizationContacts.set([]);
         this.searchControl.setValue('');
-        this.validationChange.emit(this.isFormValid());
-    }
-
-    removeOrganization(): void {
-        this.selectedOrganization.set(null);
-        this.mode.set(OrganizationFormMode.SEARCH);
-        this.form.reset({
-            organizationName: '',
-            organizationType: '',
-            address: '',
-            hasDel: false,
-            delNumber: '',
-            hasNhpSiteLicence: false,
-            nhpSiteLicence: '',
-            hasMdel: false,
-            mdelNumber: '',
-            hasDealersLicence: false,
-            dealersLicence: '',
-            notes: ''
-        });
-        this.organizationContacts.set([]);
-        this.searchControl.setValue('');
-        this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isFormValid());
     }
 
@@ -1022,11 +1204,11 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
             const contactWithRole: ContactWithRole = {
                 ...contact,
                 roleDescription: this.newContactRole,
-                context: this.newContactContext
+                context: this.newContactContext,
             };
-            
+
             const currentContacts = this.organizationContacts();
-            if (!currentContacts.find(c => c.id === contactId)) {
+            if (!currentContacts.find((c) => c.id === contactId)) {
                 this.organizationContacts.set([...currentContacts, contactWithRole]);
             }
             this.closeContactDialog();
@@ -1057,7 +1239,7 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
             this.removeContactFromOrganization(contactId);
         } else {
             const currentContacts = this.organizationContacts();
-            const filteredContacts = currentContacts.filter(contact => contact.id !== contactId);
+            const filteredContacts = currentContacts.filter((contact) => contact.id !== contactId);
             this.organizationContacts.set(filteredContacts);
         }
     }
@@ -1086,7 +1268,12 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
             const contactId = this.editingContact.id;
 
             this.clientRecordsService
-                .updateOrganizationContactRole(organizationId, contactId, this.editContactRoleValue, this.editContactContextValue)
+                .updateOrganizationContactRole(
+                    organizationId,
+                    contactId,
+                    this.editContactRoleValue,
+                    this.editContactContextValue,
+                )
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
                     next: () => {
@@ -1099,10 +1286,10 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
                 });
         } else {
             const currentContacts = this.organizationContacts();
-            const updatedContacts = currentContacts.map(contact => 
-                contact.id === this.editingContact!.id 
+            const updatedContacts = currentContacts.map((contact) =>
+                contact.id === this.editingContact!.id
                     ? { ...contact, roleDescription: this.editContactRoleValue, context: this.editContactContextValue }
-                    : contact
+                    : contact,
             );
             this.organizationContacts.set(updatedContacts);
             this.closeEditRoleDialog();
@@ -1112,16 +1299,14 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
     private resetContactDialog(): void {
         this.selectedContactForAdd = null;
         this.contactForm.reset();
-        this.contactSearchControl.setValue('');
         this.newContactRole = '';
         this.newContactContext = '';
-        this.filteredContacts.set([]);
     }
 
     saveOrganizationWithContacts(): void {
         if (!this.form.valid) {
             // Mark all fields as touched to show validation errors
-            Object.keys(this.form.controls).forEach(key => {
+            Object.keys(this.form.controls).forEach((key) => {
                 const control = this.form.get(key);
                 if (control) {
                     control.markAsTouched();
@@ -1129,7 +1314,7 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
             });
 
             console.error('Form is invalid:', this.form.errors);
-            Object.keys(this.form.controls).forEach(key => {
+            Object.keys(this.form.controls).forEach((key) => {
                 const control = this.form.get(key);
                 if (control && control.invalid) {
                     console.error(`Field ${key} is invalid:`, control.errors);
@@ -1140,7 +1325,7 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
 
         const formValue = this.form.value;
         const { id, ...organizationData } = formValue;
-        
+
         // Clean up the data - only remove null/undefined values, keep empty strings for validation
         const cleanedData = Object.entries(organizationData).reduce((acc, [key, value]) => {
             if (value === null || value === undefined) {
@@ -1154,7 +1339,7 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         console.log('Sending organization data:', cleanedData);
         console.log('Form valid:', this.form.valid);
         console.log('Form errors:', this.form.errors);
-        
+
         const contactsToAdd = this.organizationContacts();
 
         this.clientRecordsService
@@ -1177,14 +1362,14 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
 
     private saveContactsForOrganization(organizationId: string, contacts: ContactWithRole[], organization: any): void {
         console.log('saveContactsForOrganization called with:', { organizationId, contacts, organization });
-        
-        const saveContactObservables = contacts.map(contact => {
+
+        const saveContactObservables = contacts.map((contact) => {
             console.log('Creating observable for contact:', contact);
             return this.clientRecordsService.addContactToOrganization(
-                organizationId, 
-                contact.id, 
-                contact.roleDescription, 
-                contact.context
+                organizationId,
+                contact.id,
+                contact.roleDescription,
+                contact.context,
             );
         });
 
@@ -1217,6 +1402,85 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         console.log('Loading organization contacts for ID:', organization.id);
         this.loadOrganizationContacts(organization.id);
         this.formChange.emit(organization);
+    }
+
+    openEditModal(): void {
+        const organization = this.selectedOrganization();
+        if (organization) {
+            this.editForm.patchValue({
+                id: organization.id,
+                organizationName: organization.organizationName,
+                organizationType: organization.organizationType,
+                address: organization.address,
+                hasDel: organization.hasDel,
+                delNumber: organization.delNumber,
+                hasNhpSiteLicence: organization.hasNhpSiteLicence,
+                nhpSiteLicence: organization.nhpSiteLicence,
+                hasMdel: organization.hasMdel,
+                mdelNumber: organization.mdelNumber,
+                hasDealersLicence: organization.hasDealersLicence,
+                dealersLicence: organization.dealersLicence,
+                notes: organization.notes,
+            });
+
+            // Load organization contacts for editing
+            this.loadOrganizationContacts(organization.id);
+            this.showEditModal.set(true);
+        }
+    }
+
+    closeEditModal(): void {
+        this.showEditModal.set(false);
+        this.editForm.reset();
+
+        // Reload organization contacts to reflect any changes in the main view
+        const organization = this.selectedOrganization();
+        if (organization) {
+            this.loadOrganizationContacts(organization.id);
+        }
+    }
+
+    saveOrganizationEdit(): void {
+        if (this.editForm.valid) {
+            const editedOrganization = this.editForm.value;
+
+            this.clientRecordsService
+                .updateOrganization(editedOrganization.id, editedOrganization)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (updatedOrganization) => {
+                        this.selectedOrganization.set(updatedOrganization);
+                        this.form.patchValue(updatedOrganization);
+                        this.formChange.emit(this.form.value);
+                        this.closeEditModal();
+                        console.log('Organization updated successfully');
+                    },
+                    error: (error) => {
+                        console.error('Error updating organization:', error);
+                    },
+                });
+        }
+    }
+
+    hasEditFieldError(fieldName: string): boolean {
+        const field = this.editForm.get(fieldName);
+        return !!(field && field.invalid && (field.dirty || field.touched));
+    }
+
+    getEditFieldError(fieldName: string): string | null {
+        const field = this.editForm.get(fieldName);
+        if (field && field.errors && (field.dirty || field.touched)) {
+            if (field.errors['required']) {
+                return `${fieldName} is required`;
+            }
+            if (field.errors['maxlength']) {
+                return `${fieldName} is too long`;
+            }
+            if (field.errors['email']) {
+                return `Please enter a valid email address`;
+            }
+        }
+        return null;
     }
 
     override ngOnDestroy(): void {

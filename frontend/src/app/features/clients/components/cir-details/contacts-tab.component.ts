@@ -22,11 +22,21 @@ type ContactWithRole = ContactWithRoleResponseDto;
                 <table class="min-w-full">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Name
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Position
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Role
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Email
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Phone
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
@@ -55,13 +65,13 @@ type ContactWithRole = ContactWithRoleResponseDto;
                 No contacts found for this client record
             </div>
         </div>
-    `
+    `,
 })
 export class ContactsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
-    
+
     @Input() clientRecordId!: string;
-    
+
     isLoading = signal<boolean>(false);
     contacts = signal<ContactWithRole[]>([]);
 
@@ -71,18 +81,17 @@ export class ContactsTabComponent implements OnInit {
 
     private loadContacts() {
         this.isLoading.set(true);
-        
-        this.clientRecordsService.getContactsForClient(this.clientRecordId)
-            .subscribe({
-                next: (contacts) => {
-                    this.contacts.set(Array.isArray(contacts) ? contacts : []);
-                    this.isLoading.set(false);
-                },
-                error: (error) => {
-                    console.error('Error loading contacts:', error);
-                    this.contacts.set([]);
-                    this.isLoading.set(false);
-                }
-            });
+
+        this.clientRecordsService.getContactsForClient(this.clientRecordId).subscribe({
+            next: (contacts) => {
+                this.contacts.set(Array.isArray(contacts) ? contacts : []);
+                this.isLoading.set(false);
+            },
+            error: (error) => {
+                console.error('Error loading contacts:', error);
+                this.contacts.set([]);
+                this.isLoading.set(false);
+            },
+        });
     }
-} 
+}

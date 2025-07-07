@@ -33,7 +33,7 @@ export class WarehouseDetailsService {
     ): Promise<PaginatedResult<WarehouseDetailsEntity>> {
         const offset = (page - 1) * limit;
         const [items, totalCount] = await this.warehouseDetailsRepository.findAndCountExtended({
-            where: { organizationId: clientInformationRecordId },
+            where: { clientInformationRecordId: clientInformationRecordId },
             orderBy: { field: 'createdAt', direction: 'DESC' },
             limit,
             offset,

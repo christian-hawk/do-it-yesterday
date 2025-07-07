@@ -15,7 +15,9 @@ type ContactWithRole = ContactWithRoleResponseDto;
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc overflow-hidden">
             <div class="p-6 border-b border-gray-200">
                 <h3 class="text-xl font-semibold text-gray-800">Organizations</h3>
-                <p class=" text-gray-600 mt-1">Importers, MAH, distributors, 3PL providers and their licensing information</p>
+                <p class=" text-gray-600 mt-1">
+                    Importers, MAH, distributors, 3PL providers and their licensing information
+                </p>
             </div>
             <div *ngIf="isLoading()" class="flex justify-center py-8">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
@@ -27,12 +29,14 @@ type ContactWithRole = ContactWithRoleResponseDto;
                             <div class="flex items-start justify-between mb-4">
                                 <div>
                                     <h4 class="text-lg font-medium text-gray-900">{{ org.organizationName }}</h4>
-                                    <span class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800 mt-1">
+                                    <span
+                                        class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800 mt-1"
+                                    >
                                         {{ org.organizationType }}
                                     </span>
                                 </div>
                             </div>
-                            
+
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div>
                                     <label class="block  font-medium text-gray-700 mb-1">Address</label>
@@ -61,14 +65,21 @@ type ContactWithRole = ContactWithRoleResponseDto;
                                             <div class=" font-mono text-gray-900">{{ org.dealersLicence }}</div>
                                         </div>
                                     </div>
-                                    <div *ngIf="!org.delNumber && !org.nhpSiteLicence && !org.mdelNumber && !org.dealersLicence" 
-                                         class=" text-gray-500">
+                                    <div
+                                        *ngIf="
+                                            !org.delNumber &&
+                                            !org.nhpSiteLicence &&
+                                            !org.mdelNumber &&
+                                            !org.dealersLicence
+                                        "
+                                        class=" text-gray-500"
+                                    >
                                         No licensing information available
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        
+
                         <div class="lg:col-span-1">
                             <div class="bg-gray-50 rounded-lg p-4">
                                 <h5 class=" font-medium text-gray-900 mb-3">Key Contacts</h5>
@@ -76,8 +87,12 @@ type ContactWithRole = ContactWithRoleResponseDto;
                                     <div *ngFor="let contact of getOrganizationContacts(org.id)" class="">
                                         <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
                                         <div class="text-gray-600">{{ contact.positionTitle || '-' }}</div>
-                                        <div *ngIf="contact.roleDescription" class="text-blue-600 text-xs">{{ contact.roleDescription }}</div>
-                                        <div *ngIf="contact.context" class="text-gray-500 text-xs">{{ contact.context }}</div>
+                                        <div *ngIf="contact.roleDescription" class="text-blue-600 text-xs">
+                                            {{ contact.roleDescription }}
+                                        </div>
+                                        <div *ngIf="contact.context" class="text-gray-500 text-xs">
+                                            {{ contact.context }}
+                                        </div>
                                         <div class="text-gray-500">{{ contact.email || '-' }}</div>
                                     </div>
                                     <div *ngIf="getOrganizationContacts(org.id).length === 0" class=" text-gray-500">
@@ -87,7 +102,7 @@ type ContactWithRole = ContactWithRoleResponseDto;
                             </div>
                         </div>
                     </div>
-                    
+
                     <div *ngIf="org.notes" class="mt-4 pt-4 border-t border-gray-200">
                         <label class="block  font-medium text-gray-700 mb-1">Notes</label>
                         <div class=" text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
@@ -98,13 +113,13 @@ type ContactWithRole = ContactWithRoleResponseDto;
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class OrganizationsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
-    
+
     @Input() clientRecordId!: string;
-    
+
     isLoading = signal<boolean>(false);
     organizations = signal<OrganizationResponseDto[]>([]);
     organizationContacts = signal<Map<string, ContactWithRole[]>>(new Map());
@@ -115,33 +130,34 @@ export class OrganizationsTabComponent implements OnInit {
 
     private loadOrganizations() {
         this.isLoading.set(true);
-        
-        this.clientRecordsService.getOrganizationsForClient(this.clientRecordId)
+
+        this.clientRecordsService
+            .getOrganizationsForClient(this.clientRecordId)
             .pipe(
-                switchMap(organizations => {
+                switchMap((organizations) => {
                     this.organizations.set(Array.isArray(organizations) ? organizations : []);
-                    
+
                     if (organizations.length === 0) {
                         return of(new Map());
                     }
-                    
-                    const contactRequests = organizations.map(org => 
+
+                    const contactRequests = organizations.map((org) =>
                         this.clientRecordsService.getContactsForOrganization(org.id).pipe(
                             catchError(() => of([])),
-                            switchMap(contacts => of({ orgId: org.id, contacts }))
-                        )
+                            switchMap((contacts) => of({ orgId: org.id, contacts })),
+                        ),
                     );
-                    
+
                     return forkJoin(contactRequests).pipe(
-                        switchMap(results => {
+                        switchMap((results) => {
                             const contactsMap = new Map<string, ContactWithRole[]>();
-                            results.forEach(result => {
+                            results.forEach((result) => {
                                 contactsMap.set(result.orgId, result.contacts);
                             });
                             return of(contactsMap);
-                        })
+                        }),
                     );
-                })
+                }),
             )
             .subscribe({
                 next: (contactsMap) => {
@@ -153,11 +169,11 @@ export class OrganizationsTabComponent implements OnInit {
                     this.organizations.set([]);
                     this.organizationContacts.set(new Map());
                     this.isLoading.set(false);
-                }
+                },
             });
     }
 
     getOrganizationContacts(organizationId: string): ContactWithRole[] {
         return this.organizationContacts().get(organizationId) || [];
     }
-} 
+}

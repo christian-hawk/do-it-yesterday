@@ -30,25 +30,29 @@ import { ShippingProcessConfigResponseDto } from '@qc/shared';
                         <div class=" text-gray-900">{{ config.advanceNotificationReq || 'Not specified' }}</div>
                     </div>
                 </div>
-                
+
                 <div *ngIf="config.deliveryScheduleRestrictions" class="mt-6">
                     <label class="block  font-medium text-gray-700 mb-2">Delivery Schedule Restrictions</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.deliveryScheduleRestrictions }}</div>
+                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">
+                        {{ config.deliveryScheduleRestrictions }}
+                    </div>
                 </div>
-                
+
                 <div *ngIf="config.specialHandlingInstructions" class="mt-4">
                     <label class="block  font-medium text-gray-700 mb-2">Special Handling Instructions</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.specialHandlingInstructions }}</div>
+                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">
+                        {{ config.specialHandlingInstructions }}
+                    </div>
                 </div>
-                
+
                 <div *ngIf="config.notes" class="mt-4">
                     <label class="block  font-medium text-gray-700 mb-2">Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class ShippingProcessConfigComponent {
     @Input() config!: ShippingProcessConfigResponseDto | null;
-} 
+}

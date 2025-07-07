@@ -30,25 +30,27 @@ import { DestructionProcessConfigResponseDto } from '@qc/shared';
                         <div class=" text-gray-900">{{ config.warehouseDamageReportRef || 'Not specified' }}</div>
                     </div>
                 </div>
-                
+
                 <div *ngIf="config.productOnHoldReportDetails" class="mt-6">
                     <label class="block  font-medium text-gray-700 mb-2">Product on Hold Report Details</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.productOnHoldReportDetails }}</div>
+                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">
+                        {{ config.productOnHoldReportDetails }}
+                    </div>
                 </div>
-                
+
                 <div *ngIf="config.shortDatedReportDetails" class="mt-4">
                     <label class="block  font-medium text-gray-700 mb-2">Short-Dated Report Details</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.shortDatedReportDetails }}</div>
                 </div>
-                
+
                 <div *ngIf="config.notes" class="mt-4">
                     <label class="block  font-medium text-gray-700 mb-2">Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class DestructionProcessConfigComponent {
     @Input() config!: DestructionProcessConfigResponseDto | null;
-} 
+}

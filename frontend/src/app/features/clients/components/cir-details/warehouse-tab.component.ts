@@ -13,7 +13,7 @@ import { forkJoin } from 'rxjs';
             <div *ngIf="loading()" class="flex justify-center p-4">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
             </div>
-            
+
             <div *ngIf="!loading()" class="space-y-6">
                 <div *ngIf="warehouseDetails().length > 0" class="bg-white rounded-lg shadow">
                     <div class="px-6 py-4 border-b border-gray-200">
@@ -41,7 +41,9 @@ import { forkJoin } from 'rxjs';
                                     </div>
                                     <div>
                                         <label class=" font-medium text-gray-700">Temperature Controlled</label>
-                                        <p class="mt-1  text-gray-900">{{ warehouse.temperatureControlled ? 'Yes' : 'No' }}</p>
+                                        <p class="mt-1  text-gray-900">
+                                            {{ warehouse.temperatureControlled ? 'Yes' : 'No' }}
+                                        </p>
                                     </div>
                                     <div>
                                         <label class=" font-medium text-gray-700">GMP Certified</label>
@@ -83,7 +85,9 @@ import { forkJoin } from 'rxjs';
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
                                         <label class=" font-medium text-gray-700">Status Control Primary</label>
-                                        <p class="mt-1  text-gray-900">{{ management.statusControlPrimary || 'N/A' }}</p>
+                                        <p class="mt-1  text-gray-900">
+                                            {{ management.statusControlPrimary || 'N/A' }}
+                                        </p>
                                     </div>
                                     <div>
                                         <label class=" font-medium text-gray-700">WMS System Name</label>
@@ -98,7 +102,7 @@ import { forkJoin } from 'rxjs';
                                         <p class="mt-1  text-gray-900">{{ management.productTrackingUnit || 'N/A' }}</p>
                                     </div>
                                 </div>
-                                
+
                                 <div class="mt-4">
                                     <label class=" font-medium text-gray-700">Storage Capabilities</label>
                                     <div class="mt-2 grid grid-cols-2 gap-2">
@@ -174,12 +178,15 @@ import { forkJoin } from 'rxjs';
                     </div>
                 </div>
 
-                <div *ngIf="warehouseDetails().length === 0 && warehouseProductManagement().length === 0" class="text-center py-8">
+                <div
+                    *ngIf="warehouseDetails().length === 0 && warehouseProductManagement().length === 0"
+                    class="text-center py-8"
+                >
                     <p class="text-gray-500">No warehouse information available</p>
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class WarehouseTabComponent implements OnInit {
     @Input() clientRecordId!: string;
@@ -196,10 +203,10 @@ export class WarehouseTabComponent implements OnInit {
 
     private loadWarehouseData() {
         this.loading.set(true);
-        
+
         forkJoin({
             details: this.clientRecordsService.getWarehouseDetails(this.clientRecordId),
-            management: this.clientRecordsService.getWarehouseProductManagement(this.clientRecordId)
+            management: this.clientRecordsService.getWarehouseProductManagement(this.clientRecordId),
         }).subscribe({
             next: (data) => {
                 this.warehouseDetails.set(data.details);
@@ -209,7 +216,7 @@ export class WarehouseTabComponent implements OnInit {
             error: (error) => {
                 console.error('Error loading warehouse data:', error);
                 this.loading.set(false);
-            }
+            },
         });
     }
-} 
+}

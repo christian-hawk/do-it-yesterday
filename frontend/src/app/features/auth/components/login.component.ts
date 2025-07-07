@@ -155,7 +155,6 @@ export class LoginComponent implements OnInit, OnDestroy {
     public readonly error$ = this.#store.select(AuthSelectors.selectAuthError);
     public submitted = false;
 
-
     ngOnInit(): void {
         this.error$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe(() => {
             clearTimeout(this.#errorTimeoutId);

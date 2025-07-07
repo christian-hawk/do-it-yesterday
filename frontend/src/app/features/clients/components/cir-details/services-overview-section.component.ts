@@ -13,21 +13,23 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
                 <div class="space-y-4">
                     <div>
                         <label class="block  opacity-50 mb-1">Services Provided by Q&C</label>
-                        <div class="">{{ getServicesProvidedLabel(clientRecord.servicesProvidedByQc) || 'Not specified' }}</div>
+                        <div class="">
+                            {{ getServicesProvidedLabel(clientRecord.servicesProvidedByQc) || 'Not specified' }}
+                        </div>
                     </div>
                     <div>
                         <label class="block  opacity-50 mb-1">General Overview Notes</label>
-                        <p class=" whitespace-pre-wrap">{{ clientRecord.generalOverviewNotes || 'No notes provided.' }}</p>
+                        <p class=" whitespace-pre-wrap">
+                            {{ clientRecord.generalOverviewNotes || 'No notes provided.' }}
+                        </p>
                     </div>
                 </div>
             </div>
             <ng-template #noData>
-                <div class="text-gray-500 text-center py-4">
-                    Loading services information...
-                </div>
+                <div class="text-gray-500 text-center py-4">Loading services information...</div>
             </ng-template>
         </div>
-    `
+    `,
 })
 export class ServicesOverviewSectionComponent {
     @Input() clientRecord: any;
@@ -35,4 +37,4 @@ export class ServicesOverviewSectionComponent {
     getServicesProvidedLabel(type: string): string {
         return ServicesProvidedLabels[type as keyof typeof ServicesProvidedLabels] || type;
     }
-} 
+}

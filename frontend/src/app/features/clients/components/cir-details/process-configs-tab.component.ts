@@ -13,8 +13,8 @@ import { MedicalDeviceReleaseConfigComponent } from './medical-device-release-co
 import { MandatoryProblemReportingConfigComponent } from './mandatory-problem-reporting-config.component';
 import { ShippingProcessConfigComponent } from './shipping-process-config.component';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
-import { 
-    DispositionProcessConfigResponseDto, 
+import {
+    DispositionProcessConfigResponseDto,
     HcLotReleaseConfigResponseDto,
     ComplaintsProcessConfigResponseDto,
     PvProcessConfigResponseDto,
@@ -23,15 +23,15 @@ import {
     DestructionProcessConfigResponseDto,
     MedicalDeviceReleaseConfigResponseDto,
     MandatoryProblemReportingConfigResponseDto,
-    ShippingProcessConfigResponseDto
+    ShippingProcessConfigResponseDto,
 } from '@qc/shared';
 
 @Component({
     selector: 'qc-process-configs-tab',
     standalone: true,
     imports: [
-        CommonModule, 
-        DispositionProcessConfigComponent, 
+        CommonModule,
+        DispositionProcessConfigComponent,
         HcLotReleaseConfigComponent,
         ComplaintsProcessConfigComponent,
         PvProcessConfigComponent,
@@ -40,7 +40,7 @@ import {
         DestructionProcessConfigComponent,
         MedicalDeviceReleaseConfigComponent,
         MandatoryProblemReportingConfigComponent,
-        ShippingProcessConfigComponent
+        ShippingProcessConfigComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -50,57 +50,39 @@ import {
             </div>
 
             <div *ngIf="!isLoading()">
-                <qc-disposition-process-config 
-                    [config]="dispositionConfig()">
-                </qc-disposition-process-config>
+                <qc-disposition-process-config [config]="dispositionConfig()"> </qc-disposition-process-config>
 
                 <div *ngFor="let config of hcLotReleaseConfigs()">
-                    <qc-hc-lot-release-config 
-                        [config]="config"
-                        [getProductName]="getProductName">
+                    <qc-hc-lot-release-config [config]="config" [getProductName]="getProductName">
                     </qc-hc-lot-release-config>
                 </div>
 
-                <qc-complaints-process-config
-                    [config]="complaintsProcessConfig()">
-                </qc-complaints-process-config>
+                <qc-complaints-process-config [config]="complaintsProcessConfig()"> </qc-complaints-process-config>
 
-                <qc-pv-process-config
-                    [config]="pvProcessConfig()"
-                    [getContactName]="getContactName">
+                <qc-pv-process-config [config]="pvProcessConfig()" [getContactName]="getContactName">
                 </qc-pv-process-config>
 
-                <qc-recall-process-config
-                    [config]="recallProcessConfig()"
-                    [getContactName]="getContactName">
+                <qc-recall-process-config [config]="recallProcessConfig()" [getContactName]="getContactName">
                 </qc-recall-process-config>
 
-                <qc-returns-process-config
-                    [config]="returnsProcessConfig()">
-                </qc-returns-process-config>
+                <qc-returns-process-config [config]="returnsProcessConfig()"> </qc-returns-process-config>
 
-                <qc-destruction-process-config
-                    [config]="destructionProcessConfig()">
-                </qc-destruction-process-config>
+                <qc-destruction-process-config [config]="destructionProcessConfig()"> </qc-destruction-process-config>
 
-                <qc-medical-device-release-config
-                    [config]="medicalDeviceReleaseConfig()">
+                <qc-medical-device-release-config [config]="medicalDeviceReleaseConfig()">
                 </qc-medical-device-release-config>
 
-                <qc-mandatory-problem-reporting-config
-                    [config]="mandatoryProblemReportingConfig()">
+                <qc-mandatory-problem-reporting-config [config]="mandatoryProblemReportingConfig()">
                 </qc-mandatory-problem-reporting-config>
 
-                <qc-shipping-process-config
-                    [config]="shippingProcessConfig()">
-                </qc-shipping-process-config>
+                <qc-shipping-process-config [config]="shippingProcessConfig()"> </qc-shipping-process-config>
             </div>
         </div>
-    `
-  })
+    `,
+})
 export class ProcessConfigsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
-    
+
     @Input() clientRecordId!: string;
     @Input() getProductName: (productId: string) => string = () => 'N/A';
     @Input() getOrganizationName: (orgId: string) => string = () => 'N/A';
@@ -133,36 +115,36 @@ export class ProcessConfigsTabComponent implements OnInit {
         this.isLoading.set(true);
 
         const processConfigs$ = forkJoin({
-            dispositionConfig: this.clientRecordsService.getDispositionProcessConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            hcLotReleaseConfigs: this.clientRecordsService.getHCLotReleaseConfigs(this.clientRecordId).pipe(
-                catchError(() => of([]))
-            ),
-            complaintsProcessConfig: this.clientRecordsService.getComplaintsProcessConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            pvProcessConfig: this.clientRecordsService.getPVProcessConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            recallProcessConfig: this.clientRecordsService.getRecallProcessConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            returnsProcessConfig: this.clientRecordsService.getReturnsProcessConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            destructionProcessConfig: this.clientRecordsService.getDestructionProcessConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            medicalDeviceReleaseConfig: this.clientRecordsService.getMedicalDeviceReleaseConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            mandatoryProblemReportingConfig: this.clientRecordsService.getMandatoryProblemReportingConfig(this.clientRecordId).pipe(
-                catchError(() => of(null))
-            ),
-            shippingProcessConfigs: this.clientRecordsService.getShippingProcessConfigs(this.clientRecordId).pipe(
-                catchError(() => of([]))
-            )
+            dispositionConfig: this.clientRecordsService
+                .getDispositionProcessConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            hcLotReleaseConfigs: this.clientRecordsService
+                .getHCLotReleaseConfigs(this.clientRecordId)
+                .pipe(catchError(() => of([]))),
+            complaintsProcessConfig: this.clientRecordsService
+                .getComplaintsProcessConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            pvProcessConfig: this.clientRecordsService
+                .getPVProcessConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            recallProcessConfig: this.clientRecordsService
+                .getRecallProcessConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            returnsProcessConfig: this.clientRecordsService
+                .getReturnsProcessConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            destructionProcessConfig: this.clientRecordsService
+                .getDestructionProcessConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            medicalDeviceReleaseConfig: this.clientRecordsService
+                .getMedicalDeviceReleaseConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            mandatoryProblemReportingConfig: this.clientRecordsService
+                .getMandatoryProblemReportingConfig(this.clientRecordId)
+                .pipe(catchError(() => of(null))),
+            shippingProcessConfigs: this.clientRecordsService
+                .getShippingProcessConfigs(this.clientRecordId)
+                .pipe(catchError(() => of([]))),
         });
 
         processConfigs$.subscribe({
@@ -192,7 +174,7 @@ export class ProcessConfigsTabComponent implements OnInit {
             },
             error: () => {
                 this.isLoading.set(false);
-            }
+            },
         });
     }
-} 
+}

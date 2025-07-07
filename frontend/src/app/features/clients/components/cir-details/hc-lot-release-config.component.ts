@@ -27,7 +27,7 @@ import { HcLotReleaseConfigResponseDto } from '@qc/shared';
                             <div class=" text-gray-900">{{ config.submissionPortalRef || 'Not specified' }}</div>
                         </div>
                     </div>
-                    
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
                         <div>
                             <label class="block  font-medium text-gray-700 mb-1">Electronic Submission Required</label>
@@ -46,7 +46,7 @@ import { HcLotReleaseConfigResponseDto } from '@qc/shared';
                             <div class=" text-gray-900">{{ config.dpdNumber || 'Not specified' }}</div>
                         </div>
                     </div>
-                    
+
                     <div *ngIf="config.notes" class="mt-4">
                         <label class="block  font-medium text-gray-700 mb-2">Notes</label>
                         <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
@@ -54,9 +54,9 @@ import { HcLotReleaseConfigResponseDto } from '@qc/shared';
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class HcLotReleaseConfigComponent {
     @Input() config!: HcLotReleaseConfigResponseDto | null;
     @Input() getProductName!: (productId: string) => string;
-} 
+}

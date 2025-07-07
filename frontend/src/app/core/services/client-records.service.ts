@@ -35,7 +35,14 @@ import {
     CreateContactRequestDto,
     UpdateContactRequestDto,
     CreateEntityContactRequestDto,
-    UpdateEntityContactRequestDto
+    UpdateEntityContactRequestDto,
+    CreateWarehouseDetailsRequestDto,
+    UpdateWarehouseDetailsRequestDto,
+    CreateWarehouseProductManagementRequestDto,
+    UpdateWarehouseProductManagementRequestDto,
+    DocumentApprovalResponseDto,
+    CreateDocumentApprovalRequestDto,
+    UpdateDocumentApprovalRequestDto,
 } from '@qc/shared';
 
 type ClientRecord = ClientInformationRecordResponseDto;
@@ -57,13 +64,14 @@ type ReturnsProcessConfig = ReturnsProcessConfigResponseDto;
 type DestructionProcessConfig = DestructionProcessConfigResponseDto;
 type MedicalDeviceReleaseConfig = MedicalDeviceReleaseConfigResponseDto;
 type MandatoryProblemReportingConfig = MandatoryProblemReportingConfigResponseDto;
+type DocumentApproval = DocumentApprovalResponseDto;
 
 type CreateClientInformationRecordRequest = CreateClientInformationRecordRequestDto;
 type UpdateClientInformationRecordRequest = UpdateClientInformationRecordRequestDto;
 type ContactWithRole = ContactWithRoleResponseDto;
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class ClientRecordsService {
     private http = inject(HttpClient);
@@ -74,35 +82,29 @@ export class ClientRecordsService {
 
     private fetchAllPages<T>(url: string): Observable<T[]> {
         const getPage = (pageNumber: number): Observable<ResponsePaginatedWrapper<T>> => {
-            const params = new HttpParams()
-                .set('page', pageNumber.toString())
-                .set('limit', '100');
+            const params = new HttpParams().set('page', pageNumber.toString()).set('limit', '100');
             return this.http.get<ResponsePaginatedWrapper<T>>(url, { params });
         };
 
         return getPage(1).pipe(
-            expand(response => {
+            expand((response) => {
                 if (response.meta.currentPage < response.meta.totalPages) {
                     return getPage(response.meta.currentPage + 1);
                 }
                 return EMPTY;
             }),
-            map(response => response.data),
+            map((response) => response.data),
             reduce((acc, data) => acc.concat(data), [] as T[]),
         );
     }
 
     getClientRecords(page: number = 1, limit: number = 100): Observable<ResponsePaginatedWrapper<ClientRecord>> {
-        const params = new HttpParams()
-            .set('page', page.toString())
-            .set('limit', limit.toString());
+        const params = new HttpParams().set('page', page.toString()).set('limit', limit.toString());
         return this.http.get<ResponsePaginatedWrapper<ClientRecord>>(this.apiUrl, { params });
     }
 
     getClientRecord(id: string): Observable<any> {
-        return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(
-            map(response => response.data)
-        );
+        return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(map((response) => response.data));
     }
 
     createClientRecord(record: CreateClientInformationRecordRequest): Observable<ClientRecord> {
@@ -120,10 +122,10 @@ export class ClientRecordsService {
     checkDocumentNumberExists(documentNumber: string): Observable<boolean> {
         const params = new HttpParams().set('documentNumber', documentNumber);
         return this.http.get<any>(this.apiUrl, { params }).pipe(
-            map(response => {
+            map((response) => {
                 const totalCount = response.meta?.totalCount || 0;
                 return totalCount > 0;
-            })
+            }),
         );
     }
 
@@ -140,69 +142,69 @@ export class ClientRecordsService {
     }
 
     getContactsForOrganization(organizationId: string): Observable<any[]> {
-        return this.http.get<any>(`${this.organizationsApiUrl}/${organizationId}/contacts`).pipe(
-            map(response => response.data || [])
-        );
+        return this.http
+            .get<any>(`${this.organizationsApiUrl}/${organizationId}/contacts`)
+            .pipe(map((response) => response.data || []));
     }
 
     getSOPsForClient(recordId: string): Observable<SOP[]> {
-        return this.http.get<SOP[]>(`${APP_CONFIG.apiUrl}/sops`).pipe(
-            map(sops => sops.filter((sop: any) => sop.clientRecordId === recordId))
-        );
+        return this.http
+            .get<SOP[]>(`${APP_CONFIG.apiUrl}/sops`)
+            .pipe(map((sops) => sops.filter((sop: any) => sop.clientRecordId === recordId)));
     }
 
     getDispositionProcessConfig(clientRecordId: string): Observable<DispositionProcessConfig | null> {
-        return this.fetchAllPages<DispositionProcessConfig>(`${this.apiUrl}/${clientRecordId}/disposition-process-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
-        );
+        return this.fetchAllPages<DispositionProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/disposition-process-config`,
+        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
     getComplaintsProcessConfig(clientRecordId: string): Observable<ComplaintsProcessConfig | null> {
-        return this.fetchAllPages<ComplaintsProcessConfig>(`${this.apiUrl}/${clientRecordId}/complaints-process-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
-        );
+        return this.fetchAllPages<ComplaintsProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/complaints-process-config`,
+        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
     getPVProcessConfig(clientRecordId: string): Observable<PVProcessConfig | null> {
         return this.fetchAllPages<PVProcessConfig>(`${this.apiUrl}/${clientRecordId}/pv-process-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
+            map((configs) => (configs.length > 0 ? configs[0] : null)),
         );
     }
 
     getRecallProcessConfig(clientRecordId: string): Observable<RecallProcessConfig | null> {
         return this.fetchAllPages<RecallProcessConfig>(`${this.apiUrl}/${clientRecordId}/recall-process-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
+            map((configs) => (configs.length > 0 ? configs[0] : null)),
         );
     }
 
     getTempExcursionPostReleaseConfig(clientRecordId: string): Observable<TempExcursionPostReleaseConfig | null> {
-        return this.fetchAllPages<TempExcursionPostReleaseConfig>(`${this.apiUrl}/${clientRecordId}/temp-excursion-post-release-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
-        );
+        return this.fetchAllPages<TempExcursionPostReleaseConfig>(
+            `${this.apiUrl}/${clientRecordId}/temp-excursion-post-release-config`,
+        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
     getReturnsProcessConfig(clientRecordId: string): Observable<ReturnsProcessConfig | null> {
         return this.fetchAllPages<ReturnsProcessConfig>(`${this.apiUrl}/${clientRecordId}/returns-process-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
+            map((configs) => (configs.length > 0 ? configs[0] : null)),
         );
     }
 
     getDestructionProcessConfig(clientRecordId: string): Observable<DestructionProcessConfig | null> {
-        return this.fetchAllPages<DestructionProcessConfig>(`${this.apiUrl}/${clientRecordId}/destruction-process-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
-        );
+        return this.fetchAllPages<DestructionProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/destruction-process-config`,
+        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
     getMedicalDeviceReleaseConfig(clientRecordId: string): Observable<MedicalDeviceReleaseConfig | null> {
-        return this.fetchAllPages<MedicalDeviceReleaseConfig>(`${this.apiUrl}/${clientRecordId}/medical-device-release-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
-        );
+        return this.fetchAllPages<MedicalDeviceReleaseConfig>(
+            `${this.apiUrl}/${clientRecordId}/medical-device-release-config`,
+        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
     getMandatoryProblemReportingConfig(clientRecordId: string): Observable<MandatoryProblemReportingConfig | null> {
-        return this.fetchAllPages<MandatoryProblemReportingConfig>(`${this.apiUrl}/${clientRecordId}/mandatory-problem-reporting-config`).pipe(
-            map(configs => configs.length > 0 ? configs[0] : null)
-        );
+        return this.fetchAllPages<MandatoryProblemReportingConfig>(
+            `${this.apiUrl}/${clientRecordId}/mandatory-problem-reporting-config`,
+        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
     getHCLotReleaseConfigs(clientRecordId: string): Observable<HCLotReleaseConfig[]> {
@@ -213,99 +215,132 @@ export class ClientRecordsService {
         return this.fetchAllPages<WarehouseDetails>(`${this.apiUrl}/${clientRecordId}/warehouse-details`);
     }
 
+    createWarehouseDetails(
+        clientRecordId: string,
+        warehouseData: CreateWarehouseDetailsRequestDto,
+    ): Observable<WarehouseDetails> {
+        return this.http
+            .post<any>(`${this.apiUrl}/${clientRecordId}/warehouse-details`, warehouseData)
+            .pipe(map((response) => response.data || response));
+    }
+
+    updateWarehouseDetails(
+        clientRecordId: string,
+        warehouseId: string,
+        warehouseData: UpdateWarehouseDetailsRequestDto,
+    ): Observable<WarehouseDetails> {
+        return this.http
+            .patch<any>(`${this.apiUrl}/${clientRecordId}/warehouse-details/${warehouseId}`, warehouseData)
+            .pipe(map((response) => response.data || response));
+    }
+
+    deleteWarehouseDetails(clientRecordId: string, warehouseId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/warehouse-details/${warehouseId}`);
+    }
+
     getWarehouseProductManagement(clientRecordId: string): Observable<WarehouseProductManagement[]> {
-        return this.fetchAllPages<WarehouseProductManagement>(`${this.apiUrl}/${clientRecordId}/warehouse-product-management`);
+        return this.fetchAllPages<WarehouseProductManagement>(
+            `${this.apiUrl}/${clientRecordId}/warehouse-product-management`,
+        );
+    }
+
+    createWarehouseProductManagement(
+        clientRecordId: string,
+        warehouseProductData: CreateWarehouseProductManagementRequestDto,
+    ): Observable<WarehouseProductManagement> {
+        return this.http
+            .post<any>(`${this.apiUrl}/${clientRecordId}/warehouse-product-management`, warehouseProductData)
+            .pipe(map((response) => response.data || response));
+    }
+
+    updateWarehouseProductManagement(
+        clientRecordId: string,
+        warehouseProductId: string,
+        warehouseProductData: UpdateWarehouseProductManagementRequestDto,
+    ): Observable<WarehouseProductManagement> {
+        return this.http
+            .patch<any>(
+                `${this.apiUrl}/${clientRecordId}/warehouse-product-management/${warehouseProductId}`,
+                warehouseProductData,
+            )
+            .pipe(map((response) => response.data || response));
+    }
+
+    deleteWarehouseProductManagement(clientRecordId: string, warehouseProductId: string): Observable<void> {
+        return this.http.delete<void>(
+            `${this.apiUrl}/${clientRecordId}/warehouse-product-management/${warehouseProductId}`,
+        );
     }
 
     getShippingProcessConfigs(clientRecordId: string): Observable<ShippingProcessConfig[]> {
         return this.fetchAllPages<ShippingProcessConfig>(`${this.apiUrl}/${clientRecordId}/shipping-process-config`);
     }
 
-    getDocumentApprovals(clientRecordId: string): Observable<any[]> {
-        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/document-approvals`).pipe(
-            map(response => response.data || [])
-        );
+    getDocumentApprovals(clientRecordId: string): Observable<DocumentApproval[]> {
+        return this.fetchAllPages<DocumentApproval>(`${this.apiUrl}/${clientRecordId}/document-approvals`);
     }
 
-    // Products CRUD
     getAllProducts(): Observable<Product[]> {
         return this.fetchAllPages<Product>(this.productsApiUrl);
     }
 
     createProduct(productData: CreateProductRequestDto): Observable<Product> {
-        return this.http.post<any>(this.productsApiUrl, productData).pipe(
-            map(response => response.data)
-        );
+        return this.http.post<any>(this.productsApiUrl, productData).pipe(map((response) => response.data));
     }
 
     updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
-        return this.http.patch<any>(`${this.productsApiUrl}/${id}`, productData).pipe(
-            map(response => response.data)
-        );
+        return this.http.patch<any>(`${this.productsApiUrl}/${id}`, productData).pipe(map((response) => response.data));
     }
 
     deleteProduct(id: string): Observable<void> {
         return this.http.delete<void>(`${this.productsApiUrl}/${id}`);
     }
 
-    // Organizations CRUD
     getAllOrganizations(): Observable<Organization[]> {
         return this.fetchAllPages<Organization>(this.organizationsApiUrl);
     }
 
     createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
-        return this.http.post<any>(this.organizationsApiUrl, organizationData).pipe(
-            map(response => response.data)
-        );
+        return this.http.post<any>(this.organizationsApiUrl, organizationData).pipe(map((response) => response.data));
     }
 
     updateOrganization(id: string, organizationData: UpdateOrganizationRequestDto): Observable<Organization> {
-        return this.http.patch<any>(`${this.organizationsApiUrl}/${id}`, organizationData).pipe(
-            map(response => response.data)
-        );
+        return this.http
+            .patch<any>(`${this.organizationsApiUrl}/${id}`, organizationData)
+            .pipe(map((response) => response.data));
     }
 
     deleteOrganization(id: string): Observable<void> {
         return this.http.delete<void>(`${this.organizationsApiUrl}/${id}`);
     }
 
-    // Contacts CRUD
     getAllContacts(): Observable<Contact[]> {
         return this.fetchAllPages<Contact>(this.contactsApiUrl);
     }
 
     searchContacts(query: string, limit: number = 10): Observable<Contact[]> {
-        const params = new HttpParams()
-            .set('search', query)
-            .set('limit', limit.toString());
-        return this.http.get<ResponsePaginatedWrapper<Contact>>(this.contactsApiUrl, { params }).pipe(
-            map(response => response.data)
-        );
+        const params = new HttpParams().set('search', query).set('limit', limit.toString());
+        return this.http
+            .get<ResponsePaginatedWrapper<Contact>>(this.contactsApiUrl, { params })
+            .pipe(map((response) => response.data));
     }
 
     getContact(id: string): Observable<Contact> {
-        return this.http.get<any>(`${this.contactsApiUrl}/${id}`).pipe(
-            map(response => response.data || response)
-        );
+        return this.http.get<any>(`${this.contactsApiUrl}/${id}`).pipe(map((response) => response.data || response));
     }
 
     createContact(contactData: CreateContactRequestDto): Observable<Contact> {
-        return this.http.post<any>(this.contactsApiUrl, contactData).pipe(
-            map(response => response.data || response)
-        );
+        return this.http.post<any>(this.contactsApiUrl, contactData).pipe(map((response) => response.data || response));
     }
 
     updateContact(id: string, contactData: UpdateContactRequestDto): Observable<Contact> {
-        return this.http.patch<any>(`${this.contactsApiUrl}/${id}`, contactData).pipe(
-            map(response => response.data)
-        );
+        return this.http.patch<any>(`${this.contactsApiUrl}/${id}`, contactData).pipe(map((response) => response.data));
     }
 
     deleteContact(id: string): Observable<void> {
         return this.http.delete<void>(`${this.contactsApiUrl}/${id}`);
     }
 
-    // Entity Contact associations (for linking contacts to client records with roles)
     createEntityContact(entityContactData: CreateEntityContactRequestDto): Observable<EntityContact> {
         return this.http.post<EntityContact>(`${APP_CONFIG.apiUrl}/entity-contacts`, entityContactData);
     }
@@ -319,14 +354,16 @@ export class ClientRecordsService {
     }
 
     getEntityContacts(entityId: string, entityType: string): Observable<EntityContact[]> {
-        return this.http.get<any>(`${APP_CONFIG.apiUrl}/entity-contacts?entityId=${entityId}&entityType=${entityType}`).pipe(
-            map(response => response.items || [])
-        );
+        return this.http
+            .get<any>(`${APP_CONFIG.apiUrl}/entity-contacts?entityId=${entityId}&entityType=${entityType}`)
+            .pipe(map((response) => response.items || []));
     }
 
     getDocumentControlContacts(clientRecordId: string): Observable<Contact[]> {
         return this.getEntityContacts(clientRecordId, 'CLIENT_RECORD').pipe(
-            map((entityContacts: EntityContact[]) => entityContacts.filter((ec: EntityContact) => ec.context === 'DOCUMENT_CONTROL')),
+            map((entityContacts: EntityContact[]) =>
+                entityContacts.filter((ec: EntityContact) => ec.context === 'DOCUMENT_CONTROL'),
+            ),
             switchMap((documentControlEntityContacts: EntityContact[]) => {
                 if (documentControlEntityContacts.length === 0) {
                     return of([]);
@@ -334,18 +371,17 @@ export class ClientRecordsService {
                 const contactIds = documentControlEntityContacts
                     .map((ec: EntityContact) => ec.contactId)
                     .filter((id: string) => id && id !== 'undefined');
-                
+
                 if (contactIds.length === 0) {
                     return of([]);
                 }
-                
-                const contactRequests = contactIds.map(id => this.getContact(id));
+
+                const contactRequests = contactIds.map((id) => this.getContact(id));
                 return forkJoin(contactRequests);
-            })
+            }),
         );
     }
 
-    // Client Record associations
     associateProduct(clientRecordId: string, productId: string): Observable<void> {
         return this.http.put<void>(`${this.apiUrl}/${clientRecordId}/products/${productId}`, {});
     }
@@ -362,7 +398,12 @@ export class ClientRecordsService {
         return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/organizations/${organizationId}`);
     }
 
-    addContactToOrganization(organizationId: string, contactId: string, roleDescription?: string, context?: string): Observable<void> {
+    addContactToOrganization(
+        organizationId: string,
+        contactId: string,
+        roleDescription?: string,
+        context?: string,
+    ): Observable<void> {
         const body = { contactId, roleDescription, context };
         return this.http.post<void>(`${this.organizationsApiUrl}/${organizationId}/contacts`, body);
     }
@@ -371,20 +412,28 @@ export class ClientRecordsService {
         return this.http.delete<void>(`${this.organizationsApiUrl}/${organizationId}/contacts/${contactId}`);
     }
 
-    updateOrganizationContactRole(organizationId: string, contactId: string, roleDescription?: string, context?: string): Observable<void> {
+    updateOrganizationContactRole(
+        organizationId: string,
+        contactId: string,
+        roleDescription?: string,
+        context?: string,
+    ): Observable<void> {
         const body = { roleDescription, context };
         return this.http.patch<void>(`${this.organizationsApiUrl}/${organizationId}/contacts/${contactId}`, body);
     }
 
-    // Process Configs CRUD - these will need to be implemented when the backend endpoints are ready
-    // For now, I'll add placeholders that return empty observables
-    
     createRecallProcessConfig(clientRecordId: string, configData: any): Observable<RecallProcessConfig> {
-        return this.http.post<RecallProcessConfig>(`${this.apiUrl}/${clientRecordId}/recall-process-config`, configData);
+        return this.http.post<RecallProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/recall-process-config`,
+            configData,
+        );
     }
 
     updateRecallProcessConfig(configId: string, configData: any): Observable<RecallProcessConfig> {
-        return this.http.patch<RecallProcessConfig>(`${APP_CONFIG.apiUrl}/recall-process-config/${configId}`, configData);
+        return this.http.patch<RecallProcessConfig>(
+            `${APP_CONFIG.apiUrl}/recall-process-config/${configId}`,
+            configData,
+        );
     }
 
     deleteRecallProcessConfig(configId: string): Observable<void> {
@@ -392,17 +441,49 @@ export class ClientRecordsService {
     }
 
     createDispositionProcessConfig(clientRecordId: string, configData: any): Observable<DispositionProcessConfig> {
-        return this.http.post<DispositionProcessConfig>(`${this.apiUrl}/${clientRecordId}/disposition-process-config`, configData);
+        return this.http.post<DispositionProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/disposition-process-config`,
+            configData,
+        );
     }
 
     updateDispositionProcessConfig(configId: string, configData: any): Observable<DispositionProcessConfig> {
-        return this.http.patch<DispositionProcessConfig>(`${APP_CONFIG.apiUrl}/disposition-process-config/${configId}`, configData);
+        return this.http.patch<DispositionProcessConfig>(
+            `${APP_CONFIG.apiUrl}/disposition-process-config/${configId}`,
+            configData,
+        );
     }
 
     deleteDispositionProcessConfig(configId: string): Observable<void> {
         return this.http.delete<void>(`${APP_CONFIG.apiUrl}/disposition-process-config/${configId}`);
     }
 
-    // Similar methods would be needed for all other process config types...
-    // I'll implement them as the backend endpoints become available
+    createDocumentApproval(
+        clientRecordId: string,
+        approvalData: CreateDocumentApprovalRequestDto,
+    ): Observable<DocumentApproval> {
+        return this.http
+            .post<any>(`${this.apiUrl}/${clientRecordId}/document-approvals`, approvalData)
+            .pipe(map((response) => response.data || response));
+    }
+
+    getDocumentApproval(clientRecordId: string, approvalId: string): Observable<DocumentApproval> {
+        return this.http
+            .get<any>(`${this.apiUrl}/${clientRecordId}/document-approvals/${approvalId}`)
+            .pipe(map((response) => response.data || response));
+    }
+
+    updateDocumentApproval(
+        clientRecordId: string,
+        approvalId: string,
+        approvalData: UpdateDocumentApprovalRequestDto,
+    ): Observable<DocumentApproval> {
+        return this.http
+            .patch<any>(`${this.apiUrl}/${clientRecordId}/document-approvals/${approvalId}`, approvalData)
+            .pipe(map((response) => response.data || response));
+    }
+
+    deleteDocumentApproval(clientRecordId: string, approvalId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/document-approvals/${approvalId}`);
+    }
 }

@@ -25,9 +25,9 @@ import { map, catchError } from 'rxjs/operators';
     selector: 'qc-client-information-record-detail',
     standalone: true,
     imports: [
-        HeaderComponent, 
-        CommonModule, 
-        RouterLink, 
+        HeaderComponent,
+        CommonModule,
+        RouterLink,
         Button,
         ClientInformationSectionComponent,
         ServicesOverviewSectionComponent,
@@ -42,22 +42,13 @@ import { map, catchError } from 'rxjs/operators';
         ContactsTabComponent,
         WarehouseTabComponent,
         SopsTabComponent,
-        ProcessConfigsTabComponent
+        ProcessConfigsTabComponent,
     ],
     template: `
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
-                <p-button 
-                    [routerLink]="['/clients/records', recordId(), 'edit']"
-                >
-                    Edit Record
-                </p-button>
-                <p-button 
-                    class="opacity-50"
-                    variant="outlined"
-                    severity="contrast"
-                    (click)="exportToPdf()"
-                >
+                <p-button [routerLink]="['/clients/records', recordId(), 'edit']"> Edit Record </p-button>
+                <p-button class="opacity-50" variant="outlined" severity="contrast" (click)="exportToPdf()">
                     Export PDF
                 </p-button>
             </div>
@@ -73,9 +64,7 @@ import { map, catchError } from 'rxjs/operators';
                 </div>
 
                 <div class="xl:col-span-1">
-                    <qc-record-statistics-sidebar 
-                        [statistics]="statistics()"
-                        [isLoading]="loadingStatistics()">
+                    <qc-record-statistics-sidebar [statistics]="statistics()" [isLoading]="loadingStatistics()">
                     </qc-record-statistics-sidebar>
                     <qc-record-timestamps-sidebar [clientRecord]="record"></qc-record-timestamps-sidebar>
                     <qc-document-approvals-sidebar [clientRecordId]="clientRecordId()"></qc-document-approvals-sidebar>
@@ -83,44 +72,31 @@ import { map, catchError } from 'rxjs/operators';
             </div>
 
             <div class="mt-8">
-                <qc-tab-navigation 
-                    [tabs]="tabs" 
-                    [activeTab]="activeTab()" 
-                    (tabChange)="onTabChange($event)">
+                <qc-tab-navigation [tabs]="tabs" [activeTab]="activeTab()" (tabChange)="onTabChange($event)">
                 </qc-tab-navigation>
 
                 <div class="mt-6">
-                    <qc-products-tab 
-                        *ngIf="activeTab() === 'products'" 
-                        [clientRecordId]="clientRecordId()">
+                    <qc-products-tab *ngIf="activeTab() === 'products'" [clientRecordId]="clientRecordId()">
                     </qc-products-tab>
 
-                    <qc-organizations-tab 
-                        *ngIf="activeTab() === 'organizations'" 
-                        [clientRecordId]="clientRecordId()">
+                    <qc-organizations-tab *ngIf="activeTab() === 'organizations'" [clientRecordId]="clientRecordId()">
                     </qc-organizations-tab>
 
-                    <qc-contacts-tab 
-                        *ngIf="activeTab() === 'contacts'" 
-                        [clientRecordId]="clientRecordId()">
+                    <qc-contacts-tab *ngIf="activeTab() === 'contacts'" [clientRecordId]="clientRecordId()">
                     </qc-contacts-tab>
 
-                    <app-warehouse-tab 
-                        *ngIf="activeTab() === 'warehouse'" 
-                        [clientRecordId]="clientRecordId()">
+                    <app-warehouse-tab *ngIf="activeTab() === 'warehouse'" [clientRecordId]="clientRecordId()">
                     </app-warehouse-tab>
 
-                    <qc-sops-tab 
-                        *ngIf="activeTab() === 'sops'" 
-                        [clientRecordId]="clientRecordId()">
-                    </qc-sops-tab>
+                    <qc-sops-tab *ngIf="activeTab() === 'sops'" [clientRecordId]="clientRecordId()"> </qc-sops-tab>
 
-                    <qc-process-configs-tab 
-                        *ngIf="activeTab() === 'processes'" 
+                    <qc-process-configs-tab
+                        *ngIf="activeTab() === 'processes'"
                         [clientRecordId]="clientRecordId()"
                         [getProductName]="getProductName.bind(this)"
                         [getOrganizationName]="getOrganizationName.bind(this)"
-                        [getContactName]="getContactName.bind(this)">
+                        [getContactName]="getContactName.bind(this)"
+                    >
                     </qc-process-configs-tab>
                 </div>
             </div>
@@ -130,7 +106,7 @@ import { map, catchError } from 'rxjs/operators';
 export class ClientInformationRecordDetailComponent implements OnInit {
     clientRecord = signal<any | null>(null);
     loadingMainRecord = signal<boolean>(false);
-    
+
     tempExcursionConfig = signal<any | null>(null);
     loadingTempExcursionConfig = signal<boolean>(false);
     annualActivitiesConfig = signal<any | null>(null);
@@ -175,7 +151,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
             returns: 0,
             destruction: 0,
             warehouseDetails: 0,
-        }
+        },
     });
     loadingStatistics = signal<boolean>(false);
 
@@ -189,7 +165,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         { id: 'contacts', label: 'Contacts' },
         { id: 'warehouse', label: 'Warehouse' },
         { id: 'sops', label: 'SOPs' },
-        { id: 'processes', label: 'Process Configs' }
+        { id: 'processes', label: 'Process Configs' },
     ];
 
     constructor(
@@ -198,7 +174,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     ) {}
 
     ngOnInit(): void {
-        this.route.paramMap.subscribe(params => {
+        this.route.paramMap.subscribe((params) => {
             const id = params.get('id');
             console.log('ClientInformationRecordDetailComponent: Route param id:', id);
             if (id) {
@@ -224,7 +200,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
             error: (error) => {
                 console.error('Error loading client record:', error);
                 this.loadingMainRecord.set(false);
-            }
+            },
         });
     }
 
@@ -235,75 +211,75 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     private loadStatistics(id: string): void {
         this.loadingStatistics.set(true);
-        
+
         forkJoin({
             products: this.clientRecordsService.getProductsForClient(id).pipe(
-                map(products => Array.isArray(products) ? products.length : 0),
-                catchError(() => of(0))
+                map((products) => (Array.isArray(products) ? products.length : 0)),
+                catchError(() => of(0)),
             ),
             organizations: this.clientRecordsService.getOrganizationsForClient(id).pipe(
-                map(orgs => Array.isArray(orgs) ? orgs.length : 0),
-                catchError(() => of(0))
+                map((orgs) => (Array.isArray(orgs) ? orgs.length : 0)),
+                catchError(() => of(0)),
             ),
             contacts: this.clientRecordsService.getContactsForClient(id).pipe(
-                map(contacts => Array.isArray(contacts) ? contacts.length : 0),
-                catchError(() => of(0))
+                map((contacts) => (Array.isArray(contacts) ? contacts.length : 0)),
+                catchError(() => of(0)),
             ),
             sops: this.clientRecordsService.getSOPsForClient(id).pipe(
-                map(sops => Array.isArray(sops) ? sops.length : 0),
-                catchError(() => of(0))
+                map((sops) => (Array.isArray(sops) ? sops.length : 0)),
+                catchError(() => of(0)),
             ),
             sites: this.clientRecordsService.getWarehouseDetails(id).pipe(
-                map(warehouses => Array.isArray(warehouses) ? warehouses.length : 0),
-                catchError(() => of(0))
+                map((warehouses) => (Array.isArray(warehouses) ? warehouses.length : 0)),
+                catchError(() => of(0)),
             ),
             dispositionConfig: this.clientRecordsService.getDispositionProcessConfig(id).pipe(
-                map(config => config ? 1 : 0),
-                catchError(() => of(0))
+                map((config) => (config ? 1 : 0)),
+                catchError(() => of(0)),
             ),
             hcLotReleaseConfigs: this.clientRecordsService.getHCLotReleaseConfigs(id).pipe(
-                map(configs => Array.isArray(configs) ? configs.length : 0),
-                catchError(() => of(0))
+                map((configs) => (Array.isArray(configs) ? configs.length : 0)),
+                catchError(() => of(0)),
             ),
             complaintsConfig: this.clientRecordsService.getComplaintsProcessConfig(id).pipe(
-                map(config => config ? 1 : 0),
-                catchError(() => of(0))
+                map((config) => (config ? 1 : 0)),
+                catchError(() => of(0)),
             ),
             pvConfig: this.clientRecordsService.getPVProcessConfig(id).pipe(
-                map(config => config ? 1 : 0),
-                catchError(() => of(0))
+                map((config) => (config ? 1 : 0)),
+                catchError(() => of(0)),
             ),
             recallConfig: this.clientRecordsService.getRecallProcessConfig(id).pipe(
-                map(config => config ? 1 : 0),
-                catchError(() => of(0))
+                map((config) => (config ? 1 : 0)),
+                catchError(() => of(0)),
             ),
             tempExcursionConfig: this.clientRecordsService.getTempExcursionPostReleaseConfig(id).pipe(
-                map(config => config ? 1 : 0),
-                catchError(() => of(0))
+                map((config) => (config ? 1 : 0)),
+                catchError(() => of(0)),
             ),
             returnsConfig: this.clientRecordsService.getReturnsProcessConfig(id).pipe(
-                map(config => config ? 1 : 0),
-                catchError(() => of(0))
+                map((config) => (config ? 1 : 0)),
+                catchError(() => of(0)),
             ),
             destructionConfig: this.clientRecordsService.getDestructionProcessConfig(id).pipe(
-                map(config => config ? 1 : 0),
-                catchError(() => of(0))
+                map((config) => (config ? 1 : 0)),
+                catchError(() => of(0)),
             ),
             warehouseDetails: this.clientRecordsService.getWarehouseDetails(id).pipe(
-                map(details => Array.isArray(details) ? details.length : 0),
-                catchError(() => of(0))
-            )
+                map((details) => (Array.isArray(details) ? details.length : 0)),
+                catchError(() => of(0)),
+            ),
         }).subscribe({
             next: (results) => {
-                const processConfigsTotal = 
-                    results.dispositionConfig + 
-                    results.hcLotReleaseConfigs + 
-                    results.complaintsConfig + 
-                    results.pvConfig + 
-                    results.recallConfig + 
-                    results.tempExcursionConfig + 
-                    results.returnsConfig + 
-                    results.destructionConfig + 
+                const processConfigsTotal =
+                    results.dispositionConfig +
+                    results.hcLotReleaseConfigs +
+                    results.complaintsConfig +
+                    results.pvConfig +
+                    results.recallConfig +
+                    results.tempExcursionConfig +
+                    results.returnsConfig +
+                    results.destructionConfig +
                     results.warehouseDetails;
 
                 this.statistics.set({
@@ -323,14 +299,14 @@ export class ClientInformationRecordDetailComponent implements OnInit {
                         returns: results.returnsConfig,
                         destruction: results.destructionConfig,
                         warehouseDetails: results.warehouseDetails,
-                    }
+                    },
                 });
                 this.loadingStatistics.set(false);
             },
             error: (error) => {
                 console.error('Error loading statistics:', error);
                 this.loadingStatistics.set(false);
-            }
+            },
         });
     }
 
@@ -344,7 +320,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
             error: (error) => {
                 console.error('Error loading warehouse details:', error);
                 this.loadingWarehouseDetails.set(false);
-            }
+            },
         });
     }
 
@@ -358,7 +334,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
             error: (error) => {
                 console.error('Error loading warehouse product management:', error);
                 this.loadingWarehouseProductManagement.set(false);
-            }
+            },
         });
     }
 
@@ -370,7 +346,6 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         if (!contactId) return 'N/A';
         return 'Contact Name';
     }
-
 
     getProductName(productId: string): string {
         if (!productId) return 'N/A';

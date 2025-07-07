@@ -46,21 +46,21 @@ import { PvProcessConfigResponseDto } from '@qc/shared';
                         <div class=" text-gray-900">{{ config.asdeRequired ? 'Yes' : 'No' }}</div>
                     </div>
                 </div>
-                
+
                 <div *ngIf="config.psmfReference" class="mt-6">
                     <label class="block  font-medium text-gray-700 mb-2">PSMF Reference</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.psmfReference }}</div>
                 </div>
-                
+
                 <div *ngIf="config.notes" class="mt-4">
                     <label class="block  font-medium text-gray-700 mb-2">Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class PvProcessConfigComponent {
     @Input() config!: PvProcessConfigResponseDto | null;
     @Input() getContactName!: (contactId: string) => string;
-} 
+}

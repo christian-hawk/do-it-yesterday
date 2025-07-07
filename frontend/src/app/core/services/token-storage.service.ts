@@ -12,7 +12,7 @@ export interface AuthTokens {
 export class TokenStorageService {
     private readonly ACCESS_TOKEN_KEY = 'accessToken';
     private readonly REFRESH_TOKEN_KEY = 'refreshToken';
-    
+
     private tokensSubject = new BehaviorSubject<AuthTokens>({
         accessToken: this.getAccessToken(),
         refreshToken: this.getRefreshToken(),
@@ -54,7 +54,7 @@ export class TokenStorageService {
     clearTokens(): void {
         localStorage.removeItem(this.ACCESS_TOKEN_KEY);
         localStorage.removeItem(this.REFRESH_TOKEN_KEY);
-        
+
         this.tokensSubject.next({
             accessToken: null,
             refreshToken: null,
@@ -64,10 +64,10 @@ export class TokenStorageService {
     private loadTokensFromStorage(): void {
         const accessToken = localStorage.getItem(this.ACCESS_TOKEN_KEY);
         const refreshToken = localStorage.getItem(this.REFRESH_TOKEN_KEY);
-        
+
         this.tokensSubject.next({
             accessToken,
             refreshToken,
         });
     }
-} 
+}

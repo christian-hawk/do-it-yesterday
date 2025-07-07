@@ -21,10 +21,18 @@ import { ProductResponseDto } from '@qc/shared';
                 <table class="w-full" *ngIf="products().length > 0; else noProducts">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product Name</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Alternate Name</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Launch Notes</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Discontinuation Notes</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Product Name
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Alternate Name
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Launch Notes
+                            </th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                Discontinuation Notes
+                            </th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200">
@@ -37,19 +45,17 @@ import { ProductResponseDto } from '@qc/shared';
                     </tbody>
                 </table>
                 <ng-template #noProducts>
-                    <div class="text-center py-8 text-gray-500">
-                        No products found for this client record
-                    </div>
+                    <div class="text-center py-8 text-gray-500">No products found for this client record</div>
                 </ng-template>
             </div>
         </div>
-    `
+    `,
 })
 export class ProductsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
-    
+
     @Input() clientRecordId!: string;
-    
+
     isLoading = signal<boolean>(false);
     products = signal<ProductResponseDto[]>([]);
 
@@ -63,7 +69,7 @@ export class ProductsTabComponent implements OnInit {
         }
 
         this.isLoading.set(true);
-        
+
         this.clientRecordsService.getProductsForClient(this.clientRecordId).subscribe({
             next: (products) => {
                 this.products.set(Array.isArray(products) ? products : []);
@@ -73,7 +79,7 @@ export class ProductsTabComponent implements OnInit {
                 console.error('Error loading products:', error);
                 this.products.set([]);
                 this.isLoading.set(false);
-            }
+            },
         });
     }
-} 
+}

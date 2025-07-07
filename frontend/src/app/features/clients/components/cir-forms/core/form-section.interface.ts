@@ -51,5 +51,6 @@ export enum FormSectionType {
     MEDICAL_DEVICE_RELEASE = 'medical-device-release',
     MANDATORY_PROBLEM_REPORTING = 'mandatory-problem-reporting',
     SHIPPING_PROCESS = 'shipping-process',
-    TEMP_EXCURSION_POST_RELEASE = 'temp-excursion-post-release'
-} 
+    TEMP_EXCURSION_POST_RELEASE = 'temp-excursion-post-release',
+    DOCUMENT_APPROVALS = 'document-approvals',
+}

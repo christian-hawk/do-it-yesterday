@@ -17,26 +17,26 @@ export class WarehouseProductManagementRepository extends BaseRepository<Warehou
     }
 
     async findByOrganizationId(
-        organizationId: string,
+        clientInformationRecordId: string,
     ): Promise<WarehouseProductManagementEntity[]> {
         return await this.find({
             relations: ['warehouse'],
             where: {
-                warehouse: { organizationId },
+                warehouse: { clientInformationRecordId },
             },
             order: { createdAt: 'DESC' },
         });
     }
 
     async findByOrganizationIdWithPagination(
-        organizationId: string,
+        clientInformationRecordId: string,
         page: number = 1,
         limit: number = 10,
     ): Promise<{ data: WarehouseProductManagementEntity[]; total: number }> {
         const [data, total] = await this.findAndCount({
             relations: ['warehouse'],
             where: {
-                warehouse: { organizationId },
+                warehouse: { clientInformationRecordId },
             },
             order: { createdAt: 'DESC' },
             skip: (page - 1) * limit,

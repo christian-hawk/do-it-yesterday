@@ -169,7 +169,7 @@ export class ClientInformationRecordsComponent implements OnInit {
     constructor(
         private router: Router,
         private fb: FormBuilder,
-        private clientRecordsService: ClientRecordsService
+        private clientRecordsService: ClientRecordsService,
     ) {
         this.filterForm = this.fb.group({
             searchTerm: [''],
@@ -186,7 +186,7 @@ export class ClientInformationRecordsComponent implements OnInit {
     }
 
     loadRecords(): void {
-        this.clientRecordsService.getClientRecords().subscribe(response => {
+        this.clientRecordsService.getClientRecords().subscribe((response) => {
             this.allRecords.set(response.data);
             this.filteredRecords.set(response.data);
         });
@@ -238,7 +238,7 @@ export class ClientInformationRecordsComponent implements OnInit {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Record Deleted',
-                            detail: 'The record has been successfully deleted.'
+                            detail: 'The record has been successfully deleted.',
                         });
                         this.loadRecords();
                     },
@@ -246,12 +246,12 @@ export class ClientInformationRecordsComponent implements OnInit {
                         this.messageService.add({
                             severity: 'error',
                             summary: 'Delete Error',
-                            detail: 'Failed to delete the record. Please try again.'
+                            detail: 'Failed to delete the record. Please try again.',
                         });
                         console.error('Delete error:', error);
-                    }
+                    },
                 });
-            }
+            },
         });
     }
 

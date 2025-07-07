@@ -11,13 +11,15 @@ interface FormSectionData {
 }
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class FormManagerService {
     private formSections$ = new BehaviorSubject<FormSection[]>([]);
     private _formData$ = new BehaviorSubject<Map<string, any>>(new Map());
     private validationState$ = new BehaviorSubject<Map<string, boolean>>(new Map());
     private activeSection$ = new BehaviorSubject<string>('');
+    private originalData = new Map<string, any>();
+    private changeTracker = new Map<string, boolean>();
 
     constructor() {
         this.initializeDefaultSections();
@@ -28,46 +30,36 @@ export class FormManagerService {
     }
 
     get navigationItems$(): Observable<NavigationItem[]> {
-        return combineLatest([
-            this.formSections$,
-            this.validationState$,
-            this.activeSection$
-        ]).pipe(
+        return combineLatest([this.formSections$, this.validationState$, this.activeSection$]).pipe(
             map(([sections, validationState, activeSection]) =>
-                sections.map(section => ({
+                sections.map((section) => ({
                     id: section.id,
                     title: section.title,
                     isActive: section.id === activeSection,
                     isCompleted: section.isCompleted,
                     isRequired: section.isRequired,
-                    hasErrors: !validationState.get(section.id)
-                }))
-            )
+                    hasErrors: !validationState.get(section.id),
+                })),
+            ),
         );
     }
 
     get formConfiguration$(): Observable<FormConfiguration> {
-        return combineLatest([
-            this.sections$,
-            this.navigationItems$
-        ]).pipe(
+        return combineLatest([this.sections$, this.navigationItems$]).pipe(
             map(([sections, navigationItems]) => ({
                 sections,
                 allowedSections: this.getAvailableSections(sections),
-                navigationItems
-            }))
+                navigationItems,
+            })),
         );
     }
 
     get isFormValid$(): Observable<boolean> {
-        return combineLatest([
-            this.formSections$,
-            this.validationState$
-        ]).pipe(
+        return combineLatest([this.formSections$, this.validationState$]).pipe(
             map(([sections, validationState]) => {
-                const requiredSections = sections.filter(s => s.isRequired);
-                return requiredSections.every(section => validationState.get(section.id) === true);
-            })
+                const requiredSections = sections.filter((s) => s.isRequired);
+                return requiredSections.every((section) => validationState.get(section.id) === true);
+            }),
         );
     }
 
@@ -79,20 +71,20 @@ export class FormManagerService {
         const sections = this.formSections$.value;
         const validationState = this.validationState$.value;
         const activeSection = this.activeSection$.value;
-        
-        const navigationItems: NavigationItem[] = sections.map(section => ({
+
+        const navigationItems: NavigationItem[] = sections.map((section) => ({
             id: section.id,
             title: section.title,
             isActive: section.id === activeSection,
             isCompleted: section.isCompleted,
             isRequired: section.isRequired,
-            hasErrors: !validationState.get(section.id)
+            hasErrors: !validationState.get(section.id),
         }));
-        
+
         return {
             sections,
             allowedSections: this.getAvailableSections(sections),
-            navigationItems
+            navigationItems,
         };
     }
 
@@ -111,19 +103,19 @@ export class FormManagerService {
     addSection(sectionType: FormSectionType): void {
         const currentSections = this.formSections$.value;
         const sectionConfig = this.getSectionConfiguration(sectionType);
-        
-        if (!sectionConfig.allowMultiple && currentSections.some(s => s.id.startsWith(sectionConfig.id))) {
+
+        if (!sectionConfig.allowMultiple && currentSections.some((s) => s.id.startsWith(sectionConfig.id))) {
             return;
         }
 
-        const existingCount = currentSections.filter(s => s.id.startsWith(sectionConfig.id)).length;
+        const existingCount = currentSections.filter((s) => s.id.startsWith(sectionConfig.id)).length;
         const sectionInstanceId = existingCount === 0 ? sectionConfig.id : `${sectionConfig.id}-${existingCount + 1}`;
-        
-        // Generate title with numbering for multiple instances
+
         const sectionNumber = existingCount + 1;
-        const sectionTitle = sectionConfig.allowMultiple && sectionNumber > 1
-            ? `${sectionConfig.title} #${sectionNumber}`
-            : sectionConfig.title;
+        const sectionTitle =
+            sectionConfig.allowMultiple && sectionNumber > 1
+                ? `${sectionConfig.title} #${sectionNumber}`
+                : sectionConfig.title;
 
         const newSection: FormSection = {
             ...sectionConfig,
@@ -131,17 +123,15 @@ export class FormManagerService {
             title: sectionTitle,
             count: existingCount + 1,
             hasData: false,
-            isCompleted: false
+            isCompleted: false,
         };
 
-        // Update titles of existing sections of the same type to include numbering
         if (sectionConfig.allowMultiple && existingCount === 1) {
-            // When adding the second section, update the first one to have "#1"
-            const updatedSections = currentSections.map(section => {
+            const updatedSections = currentSections.map((section) => {
                 if (section.id === sectionConfig.id) {
                     return {
                         ...section,
-                        title: `${sectionConfig.title} #1`
+                        title: `${sectionConfig.title} #1`,
                     };
                 }
                 return section;
@@ -150,72 +140,68 @@ export class FormManagerService {
         } else {
             this.formSections$.next([...currentSections, newSection]);
         }
-        
+
         this.setActiveSection(sectionInstanceId);
     }
 
     hasDataInSection(sectionType: FormSectionType): boolean {
         const data = this._formData$.value.get(sectionType);
         if (!data) return false;
-        
+
         if (Array.isArray(data)) {
             return data.length > 0;
         }
-        
-        return Object.keys(data).some(key => {
+
+        return Object.keys(data).some((key) => {
             const value = data[key];
             return value !== null && value !== undefined && value !== '';
         });
     }
 
     getSectionCount(sectionType: FormSectionType): number {
-        const sections = this.formSections$.value.filter(s => s.id.startsWith(sectionType));
+        const sections = this.formSections$.value.filter((s) => s.id.startsWith(sectionType));
         return sections.length;
     }
 
     removeSection(sectionId: string): void {
         const currentSections = this.formSections$.value;
-        const sectionToRemove = currentSections.find(s => s.id === sectionId);
-        
+        const sectionToRemove = currentSections.find((s) => s.id === sectionId);
+
         if (!sectionToRemove || sectionToRemove.isRequired) {
             return;
         }
 
-        // Remove the section
-        const sectionsAfterRemoval = currentSections.filter(s => s.id !== sectionId);
-        
-        // If it's a multiple-allowed section type, renumber remaining sections of the same type
+        const sectionsAfterRemoval = currentSections.filter((s) => s.id !== sectionId);
+
         if (sectionToRemove.allowMultiple) {
             const baseType = sectionToRemove.id.split('-')[0];
             const sectionConfig = this.getSectionConfiguration(baseType as FormSectionType);
-            
-            const sectionsOfType = sectionsAfterRemoval.filter(s => s.id.startsWith(baseType));
-            
-            const updatedSections = sectionsAfterRemoval.map(section => {
+
+            const sectionsOfType = sectionsAfterRemoval.filter((s) => s.id.startsWith(baseType));
+
+            const updatedSections = sectionsAfterRemoval.map((section) => {
                 if (section.id.startsWith(baseType)) {
                     if (sectionsOfType.length === 1) {
-                        // If only one section remains, remove numbering
                         return {
                             ...section,
-                            title: sectionConfig.title
+                            title: sectionConfig.title,
                         };
                     } else {
-                        // Renumber remaining sections
-                        const index = sectionsOfType.findIndex(s => s.id === section.id) + 1;
+                        const index = sectionsOfType.findIndex((s) => s.id === section.id) + 1;
                         return {
                             ...section,
-                            title: `${sectionConfig.title} #${index}`
+                            title: `${sectionConfig.title} #${index}`,
                         };
                     }
                 }
                 return section;
             });
-            
+
             this.formSections$.next(updatedSections);
         } else {
             this.formSections$.next(sectionsAfterRemoval);
         }
-        
+
         this._formData$.next(new Map([...this._formData$.value].filter(([key]) => key !== sectionId)));
         this.validationState$.next(new Map([...this.validationState$.value].filter(([key]) => key !== sectionId)));
     }
@@ -224,14 +210,14 @@ export class FormManagerService {
         console.log(`FormManagerService.updateSectionData(${sectionId}):`, data);
         const currentData = this._formData$.value;
         const existingData = currentData.get(sectionId);
-        
-        // Only update if data actually changed
+
         if (JSON.stringify(existingData) !== JSON.stringify(data)) {
             currentData.set(sectionId, data);
             this._formData$.next(new Map(currentData));
             console.log('FormData updated, current map:', this._formData$.value);
-            
+
             this.updateSectionCompletion(sectionId, data);
+            this.trackSectionChange(sectionId, data);
         }
     }
 
@@ -244,11 +230,11 @@ export class FormManagerService {
     getFormData(): any {
         const data = this._formData$.value;
         const result: any = {};
-        
+
         data.forEach((value, key) => {
             result[key] = value;
         });
-        
+
         return result;
     }
 
@@ -258,9 +244,9 @@ export class FormManagerService {
 
     isFormValid(): boolean {
         const validationState = this.validationState$.value;
-        const requiredSections = this.formSections$.value.filter(s => s.isRequired);
-        
-        return requiredSections.every(section => validationState.get(section.id) === true);
+        const requiredSections = this.formSections$.value.filter((s) => s.isRequired);
+
+        return requiredSections.every((section) => validationState.get(section.id) === true);
     }
 
     resetForm(): void {
@@ -271,10 +257,9 @@ export class FormManagerService {
 
     populateFromRecord(record: any): void {
         if (!record) return;
-        
+
         console.log('FormManagerService.populateFromRecord called with:', record);
-        
-        // 1. Populate basic information
+
         const basicInfoData: any = {
             id: record.id || null,
             documentNumber: record.documentNumber || '',
@@ -320,14 +305,13 @@ export class FormManagerService {
         console.log('Populating basic info with:', basicInfoData);
         this.updateSectionData(FormSectionType.BASIC_INFORMATION, basicInfoData);
 
-        // 2. Add and populate organization sections
         if (record.organizations && Array.isArray(record.organizations)) {
             console.log('Adding', record.organizations.length, 'organization sections');
             record.organizations.forEach((org: any, index: number) => {
                 const sectionId = index === 0 ? 'organizations' : `organizations-${index + 1}`;
                 this.addSection(FormSectionType.ORGANIZATIONS);
-this.updateSectionData(sectionId, {
-                    id: org.id, // Include ID for existing records
+                this.updateSectionData(sectionId, {
+                    id: org.id,
                     organizationName: org.organizationName || '',
                     organizationType: org.organizationType || '',
                     address: org.address || '',
@@ -335,58 +319,72 @@ this.updateSectionData(sectionId, {
                     nhpSiteLicence: org.nhpSiteLicence || '',
                     mdelNumber: org.mdelNumber || '',
                     dealersLicence: org.dealersLicence || '',
-                    notes: org.notes || ''
+                    notes: org.notes || '',
                 });
                 console.log(`Populated organization section ${sectionId} with:`, org);
             });
         }
 
-        // 3. Add and populate product sections
         if (record.products && Array.isArray(record.products)) {
             console.log('Adding', record.products.length, 'product sections');
             record.products.forEach((product: any, index: number) => {
                 const sectionId = index === 0 ? 'products' : `products-${index + 1}`;
                 this.addSection(FormSectionType.PRODUCTS);
-this.updateSectionData(sectionId, {
-                    id: product.id, // Include ID for existing records
+                this.updateSectionData(sectionId, {
+                    id: product.id,
                     productName: product.productName || '',
                     alternateName: product.alternateName || '',
                     approvalLaunchNotes: product.approvalLaunchNotes || '',
-                    discontinuationNotes: product.discontinuationNotes || ''
+                    discontinuationNotes: product.discontinuationNotes || '',
                 });
                 console.log(`Populated product section ${sectionId} with:`, product);
             });
         }
 
-        // 4. Add and populate contact sections
         if (record.contacts && Array.isArray(record.contacts)) {
             console.log('Adding', record.contacts.length, 'contact sections');
             record.contacts.forEach((contact: any, index: number) => {
                 const sectionId = index === 0 ? 'contacts' : `contacts-${index + 1}`;
                 this.addSection(FormSectionType.CONTACTS);
-this.updateSectionData(sectionId, {
-                    contactId: contact.contactId || contact.id, // Contact ID
-                    entityContactId: contact.entityContactId, // Entity contact relationship ID
+                this.updateSectionData(sectionId, {
+                    id: contact.id,
+                    contactId: contact.id,
+                    entityContactId: contact.entityContactId,
                     fullName: contact.fullName || '',
                     positionTitle: contact.positionTitle || '',
                     email: contact.email || '',
                     phone: contact.phone || '',
                     context: contact.context || '',
-                    roleDescription: contact.roleDescription || ''
+                    roleDescription: contact.roleDescription || '',
                 });
                 console.log(`Populated contact section ${sectionId} with:`, contact);
             });
         }
 
-        // 5. Add and populate process config sections
+        if (record.documentApprovals && Array.isArray(record.documentApprovals)) {
+            console.log('Adding', record.documentApprovals.length, 'document approval sections');
+            record.documentApprovals.forEach((approval: any, index: number) => {
+                const sectionId = index === 0 ? 'document-approvals' : `document-approvals-${index + 1}`;
+                this.addSection(FormSectionType.DOCUMENT_APPROVALS);
+                this.updateSectionData(sectionId, {
+                    id: approval.id,
+                    signerName: approval.signerName || '',
+                    signedBy: approval.signedBy || '',
+                    signingReason: approval.signingReason || '',
+                    signingTime: approval.signingTime ? new Date(approval.signingTime) : null,
+                    signatureHash: approval.signatureHash || '',
+                });
+                console.log(`Populated document approval section ${sectionId} with:`, approval);
+            });
+        }
+
         if (record.processConfigs) {
             const configs = record.processConfigs;
-            
-            // Recall Process Config
+
             if (configs.recall) {
                 console.log('Adding recall process section');
                 this.addSection(FormSectionType.RECALL_PROCESS);
-this.updateSectionData('recall-process', {
+                this.updateSectionData('recall-process', {
                     id: configs.recall.id, // Include ID for existing configs
                     emergencyContact1Name: configs.recall.emergencyContact1Name || '',
                     emergencyContact1Email: configs.recall.emergencyContact1Email || '',
@@ -399,25 +397,33 @@ this.updateSectionData('recall-process', {
                     hasOwnQMS: configs.recall.hasOwnQMS || false,
                     usesQnCQMS: configs.recall.usesQnCQMS || false,
                     sopNumbers: configs.recall.sopNumbers || '',
-                    notes: configs.recall.notes || ''
+                    notes: configs.recall.notes || '',
                 });
             }
 
-            // Disposition Process Config
             if (configs.disposition) {
                 console.log('Adding disposition process section');
                 this.addSection(FormSectionType.DISPOSITION_PROCESS);
-this.updateSectionData('disposition-process', {
+                this.updateSectionData('disposition-process', {
                     id: configs.disposition.id,
-                    dispositionCriteria: configs.disposition.dispositionCriteria || '',
-                    samplingProtocol: configs.disposition.samplingProtocol || '',
-                    testingProtocol: configs.disposition.testingProtocol || '',
-                    releaseProtocol: configs.disposition.releaseProtocol || '',
-                    notes: configs.disposition.notes || ''
+                    productId: configs.disposition.productId || '',
+                    qaDocPackageProviderContactId: configs.disposition.qaDocPackageProviderContactId || '',
+                    receivingDocsProviderContactId: configs.disposition.receivingDocsProviderContactId || '',
+                    tempDataLoggerContactId: configs.disposition.tempDataLoggerContactId || '',
+                    samplingRequired: configs.disposition.samplingRequired || false,
+                    samplingNotes: configs.disposition.samplingNotes || '',
+                    packagingInspectionByQnc: configs.disposition.packagingInspectionByQnc || false,
+                    testSampleRequiresDatalogger: configs.disposition.testSampleRequiresDatalogger || false,
+                    sampleRequestEmailTo: configs.disposition.sampleRequestEmailTo || '',
+                    sampleRequestEmailCc: configs.disposition.sampleRequestEmailCc || '',
+                    releaseNotificationFormat: configs.disposition.releaseNotificationFormat || '',
+                    approvalEmailTo: configs.disposition.approvalEmailTo || '',
+                    approvalEmailCc: configs.disposition.approvalEmailCc || '',
+                    assessmentNotes: configs.disposition.assessmentNotes || '',
+                    notes: configs.disposition.notes || '',
                 });
             }
 
-            // Complaints Process Config
             if (configs.complaints) {
                 console.log('Adding complaints process section');
                 this.addSection(FormSectionType.COMPLAINTS_PROCESS);
@@ -426,11 +432,10 @@ this.updateSectionData('disposition-process', {
                     investigationProcess: configs.complaints.investigationProcess || '',
                     reportingProcess: configs.complaints.reportingProcess || '',
                     correctionProcess: configs.complaints.correctionProcess || '',
-                    notes: configs.complaints.notes || ''
+                    notes: configs.complaints.notes || '',
                 });
             }
 
-            // PV Process Config
             if (configs.pv) {
                 console.log('Adding pv process section');
                 this.addSection(FormSectionType.PV_PROCESS);
@@ -439,11 +444,10 @@ this.updateSectionData('disposition-process', {
                     signalDetection: configs.pv.signalDetection || '',
                     riskAssessment: configs.pv.riskAssessment || '',
                     riskMinimization: configs.pv.riskMinimization || '',
-                    notes: configs.pv.notes || ''
+                    notes: configs.pv.notes || '',
                 });
             }
 
-            // Temperature Excursion Config
             if (configs.tempExcursion) {
                 console.log('Adding temp excursion process section');
                 this.addSection(FormSectionType.TEMP_EXCURSION_POST_RELEASE);
@@ -452,11 +456,10 @@ this.updateSectionData('disposition-process', {
                     escalationProcess: configs.tempExcursion.escalationProcess || '',
                     investigationProcess: configs.tempExcursion.investigationProcess || '',
                     correctionProcess: configs.tempExcursion.correctionProcess || '',
-                    notes: configs.tempExcursion.notes || ''
+                    notes: configs.tempExcursion.notes || '',
                 });
             }
 
-            // Returns Process Config
             if (configs.returns) {
                 console.log('Adding returns process section');
                 this.addSection(FormSectionType.RETURNS_PROCESS);
@@ -465,11 +468,10 @@ this.updateSectionData('disposition-process', {
                     receiptProcess: configs.returns.receiptProcess || '',
                     evaluationProcess: configs.returns.evaluationProcess || '',
                     dispositionProcess: configs.returns.dispositionProcess || '',
-                    notes: configs.returns.notes || ''
+                    notes: configs.returns.notes || '',
                 });
             }
 
-            // Destruction Process Config
             if (configs.destruction) {
                 console.log('Adding destruction process section');
                 this.addSection(FormSectionType.DESTRUCTION_PROCESS);
@@ -478,11 +480,10 @@ this.updateSectionData('disposition-process', {
                     destructionMethod: configs.destruction.destructionMethod || '',
                     witnessRequirements: configs.destruction.witnessRequirements || '',
                     documentationRequirements: configs.destruction.documentationRequirements || '',
-                    notes: configs.destruction.notes || ''
+                    notes: configs.destruction.notes || '',
                 });
             }
 
-            // HC Lot Release Configs (can be multiple)
             if (configs.hcLotRelease && Array.isArray(configs.hcLotRelease)) {
                 console.log('Adding', configs.hcLotRelease.length, 'HC lot release sections');
                 configs.hcLotRelease.forEach((config: any, index: number) => {
@@ -493,12 +494,11 @@ this.updateSectionData('disposition-process', {
                         testingProtocol: config.testingProtocol || '',
                         releaseProtocol: config.releaseProtocol || '',
                         hcSubmissionProtocol: config.hcSubmissionProtocol || '',
-                        notes: config.notes || ''
+                        notes: config.notes || '',
                     });
                 });
             }
 
-            // Medical Device Release Config
             if (configs.medicalDevice) {
                 console.log('Adding medical device release section');
                 this.addSection(FormSectionType.MEDICAL_DEVICE_RELEASE);
@@ -507,11 +507,10 @@ this.updateSectionData('disposition-process', {
                     releaseProtocol: configs.medicalDevice.releaseProtocol || '',
                     testingRequirements: configs.medicalDevice.testingRequirements || '',
                     documentationRequirements: configs.medicalDevice.documentationRequirements || '',
-                    notes: configs.medicalDevice.notes || ''
+                    notes: configs.medicalDevice.notes || '',
                 });
             }
 
-            // Mandatory Problem Reporting Config
             if (configs.mandatoryProblemReporting) {
                 console.log('Adding mandatory problem reporting section');
                 this.addSection(FormSectionType.MANDATORY_PROBLEM_REPORTING);
@@ -520,11 +519,10 @@ this.updateSectionData('disposition-process', {
                     reportingTimeline: configs.mandatoryProblemReporting.reportingTimeline || '',
                     reportingProcess: configs.mandatoryProblemReporting.reportingProcess || '',
                     followUpProcess: configs.mandatoryProblemReporting.followUpProcess || '',
-                    notes: configs.mandatoryProblemReporting.notes || ''
+                    notes: configs.mandatoryProblemReporting.notes || '',
                 });
             }
 
-            // Shipping Process Configs (can be multiple)
             if (configs.shipping && Array.isArray(configs.shipping)) {
                 console.log('Adding', configs.shipping.length, 'shipping process sections');
                 configs.shipping.forEach((config: any, index: number) => {
@@ -535,7 +533,7 @@ this.updateSectionData('disposition-process', {
                         packagingRequirements: config.packagingRequirements || '',
                         temperatureRequirements: config.temperatureRequirements || '',
                         documentationRequirements: config.documentationRequirements || '',
-                        notes: config.notes || ''
+                        notes: config.notes || '',
                     });
                 });
             }
@@ -547,7 +545,7 @@ this.updateSectionData('disposition-process', {
     getFormDataForApi(includeRelations: boolean = true): any {
         const formData = this.getFormData();
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
-        
+
         if (!basicInfo) {
             return null;
         }
@@ -566,7 +564,7 @@ this.updateSectionData('disposition-process', {
             sopTrainingArrangedBy: basicInfo.sopTrainingArrangedBy || null,
             generalOverview: this.extractSelectedItems(basicInfo, 'generalOverview_'),
             licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_'),
-            productStorageConfigs: this.extractSelectedItems(basicInfo, 'productStorage_')
+            productStorageConfigs: this.extractSelectedItems(basicInfo, 'productStorage_'),
         };
 
         if (includeRelations) {
@@ -580,32 +578,31 @@ this.updateSectionData('disposition-process', {
 
     private extractSelectedItems(data: any, prefix: string): string[] {
         if (!data) return [];
-        
+
         return Object.keys(data)
-            .filter(key => key.startsWith(prefix) && data[key] === true)
-            .map(key => key.replace(prefix, ''));
+            .filter((key) => key.startsWith(prefix) && data[key] === true)
+            .map((key) => key.replace(prefix, ''));
     }
 
     private collectSectionData(formData: any, sectionPrefix: string): any[] {
         const sectionData: any[] = [];
-        
-        Object.keys(formData).forEach(sectionId => {
+
+        Object.keys(formData).forEach((sectionId) => {
             if (sectionId.startsWith(sectionPrefix)) {
                 const data = formData[sectionId];
                 if (data && typeof data === 'object') {
-                    // Filter out empty sections (only include if has meaningful data)
-                    const hasData = Object.keys(data).some(key => {
+                    const hasData = Object.keys(data).some((key) => {
                         const value = data[key];
                         return value !== null && value !== undefined && value !== '';
                     });
-                    
+
                     if (hasData) {
                         sectionData.push(data);
                     }
                 }
             }
         });
-        
+
         return sectionData;
     }
 
@@ -621,8 +618,8 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 1
-            }
+                count: 1,
+            },
         ];
 
         this.formSections$.next(defaultSections);
@@ -631,43 +628,43 @@ this.updateSectionData('disposition-process', {
 
     private updateSectionCompletion(sectionId: string, data: any): void {
         const currentSections = this.formSections$.value;
-        const sectionIndex = currentSections.findIndex(s => s.id === sectionId);
-        
+        const sectionIndex = currentSections.findIndex((s) => s.id === sectionId);
+
         if (sectionIndex >= 0) {
-            const hasData = data && Object.keys(data).some(key => data[key] !== null && data[key] !== '');
+            const hasData = data && Object.keys(data).some((key) => data[key] !== null && data[key] !== '');
             currentSections[sectionIndex] = {
                 ...currentSections[sectionIndex],
                 hasData,
-                isCompleted: hasData && this.validationState$.value.get(sectionId) === true
+                isCompleted: hasData && this.validationState$.value.get(sectionId) === true,
             };
-            
+
             this.formSections$.next([...currentSections]);
         }
     }
 
     private getAvailableSections(currentSections: FormSection[]): FormSection[] {
         const allSections = this.getAllSectionConfigurations();
-        
-        return allSections.map(section => {
-            const existingSections = currentSections.filter(current => current.id.startsWith(section.id));
-            const sectionCount = existingSections.length;
-            const hasData = existingSections.some(s => s.hasData);
-            const isCompleted = existingSections.every(s => s.isCompleted) && existingSections.length > 0;
-            
-            return {
-                ...section,
-                count: sectionCount,
-                hasData: hasData,
-                isCompleted: isCompleted
-            };
-        }).filter(section => 
-            section.id !== FormSectionType.BASIC_INFORMATION
-        );
+
+        return allSections
+            .map((section) => {
+                const existingSections = currentSections.filter((current) => current.id.startsWith(section.id));
+                const sectionCount = existingSections.length;
+                const hasData = existingSections.some((s) => s.hasData);
+                const isCompleted = existingSections.every((s) => s.isCompleted) && existingSections.length > 0;
+
+                return {
+                    ...section,
+                    count: sectionCount,
+                    hasData: hasData,
+                    isCompleted: isCompleted,
+                };
+            })
+            .filter((section) => section.id !== FormSectionType.BASIC_INFORMATION);
     }
 
     private getSectionConfiguration(sectionType: FormSectionType): FormSection {
         const configurations = this.getAllSectionConfigurations();
-        return configurations.find(config => config.id === sectionType) || configurations[0];
+        return configurations.find((config) => config.id === sectionType) || configurations[0];
     }
 
     private getAllSectionConfigurations(): FormSection[] {
@@ -682,7 +679,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.PRODUCTS,
@@ -694,7 +691,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: true,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.ORGANIZATIONS,
@@ -706,7 +703,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: true,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.CONTACTS,
@@ -718,7 +715,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: true,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.WAREHOUSE_DETAILS,
@@ -730,7 +727,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: true,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.DISPOSITION_PROCESS,
@@ -742,7 +739,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.HC_LOT_RELEASE,
@@ -754,7 +751,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: true,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.COMPLAINTS_PROCESS,
@@ -766,7 +763,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.PV_PROCESS,
@@ -778,7 +775,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.RECALL_PROCESS,
@@ -790,7 +787,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.RETURNS_PROCESS,
@@ -802,7 +799,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.DESTRUCTION_PROCESS,
@@ -814,7 +811,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.MEDICAL_DEVICE_RELEASE,
@@ -826,7 +823,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.MANDATORY_PROBLEM_REPORTING,
@@ -838,7 +835,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.SHIPPING_PROCESS,
@@ -850,7 +847,7 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: true,
                 hasData: false,
-                count: 0
+                count: 0,
             },
             {
                 id: FormSectionType.TEMP_EXCURSION_POST_RELEASE,
@@ -862,8 +859,110 @@ this.updateSectionData('disposition-process', {
                 isCompleted: false,
                 allowMultiple: false,
                 hasData: false,
-                count: 0
-            }
+                count: 0,
+            },
+            {
+                id: FormSectionType.DOCUMENT_APPROVALS,
+                title: 'Document Approval',
+                description: 'Digital signatures and approval tracking',
+                icon: 'verified_user',
+                order: 17,
+                isRequired: false,
+                isCompleted: false,
+                allowMultiple: true,
+                hasData: false,
+                count: 0,
+            },
         ];
     }
-} 
+
+    setBaselineData(data: Map<string, any>): void {
+        this.originalData.clear();
+        this.changeTracker.clear();
+
+        data.forEach((value, key) => {
+            this.originalData.set(key, this.deepClone(value));
+            this.changeTracker.set(key, false);
+        });
+
+        console.log('Baseline data set for change tracking:', this.originalData);
+    }
+
+    private trackSectionChange(sectionId: string, currentData: any): void {
+        const originalData = this.originalData.get(sectionId);
+        const hasChanged = !this.deepEqual(originalData, currentData);
+
+        this.changeTracker.set(sectionId, hasChanged);
+
+        if (hasChanged) {
+            console.log(`Section ${sectionId} has changes:`, {
+                original: originalData,
+                current: currentData,
+            });
+        }
+    }
+
+    isSectionChanged(sectionId: string): boolean {
+        return this.changeTracker.get(sectionId) || false;
+    }
+
+    getChangedSections(): string[] {
+        const changedSections: string[] = [];
+        this.changeTracker.forEach((hasChanged, sectionId) => {
+            if (hasChanged) {
+                changedSections.push(sectionId);
+            }
+        });
+        return changedSections;
+    }
+
+    hasAnyChanges(): boolean {
+        return Array.from(this.changeTracker.values()).some((changed) => changed);
+    }
+
+    private deepClone(obj: any): any {
+        if (obj === null || typeof obj !== 'object') return obj;
+        if (obj instanceof Date) return new Date(obj.getTime());
+        if (obj instanceof Array) return obj.map((item) => this.deepClone(item));
+        if (typeof obj === 'object') {
+            const cloned: any = {};
+            for (const key in obj) {
+                if (obj.hasOwnProperty(key)) {
+                    cloned[key] = this.deepClone(obj[key]);
+                }
+            }
+            return cloned;
+        }
+        return obj;
+    }
+
+    private deepEqual(obj1: any, obj2: any): boolean {
+        if (obj1 === obj2) return true;
+        if (obj1 == null || obj2 == null) return obj1 === obj2;
+        if (obj1 instanceof Date && obj2 instanceof Date) return obj1.getTime() === obj2.getTime();
+        if (typeof obj1 !== typeof obj2) return false;
+        if (typeof obj1 !== 'object') return obj1 === obj2;
+
+        if (Array.isArray(obj1) !== Array.isArray(obj2)) return false;
+
+        if (Array.isArray(obj1)) {
+            if (obj1.length !== obj2.length) return false;
+            for (let i = 0; i < obj1.length; i++) {
+                if (!this.deepEqual(obj1[i], obj2[i])) return false;
+            }
+            return true;
+        }
+
+        const keys1 = Object.keys(obj1);
+        const keys2 = Object.keys(obj2);
+
+        if (keys1.length !== keys2.length) return false;
+
+        for (const key of keys1) {
+            if (!keys2.includes(key)) return false;
+            if (!this.deepEqual(obj1[key], obj2[key])) return false;
+        }
+
+        return true;
+    }
+}

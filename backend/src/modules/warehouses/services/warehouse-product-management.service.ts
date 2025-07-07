@@ -20,19 +20,19 @@ export class WarehouseProductManagementService {
 
     /**
      * Retrieves all warehouse product management configurations for a specific organization with pagination
-     * @param organizationId - The organization ID
+     * @param clientInformationRecordId - The client information record ID
      * @param page - Page number (default: 1)
      * @param limit - Number of items per page (default: 10)
      * @returns Promise<PaginatedResult<WarehouseProductManagementEntity>> - Paginated list of warehouse product management configurations
      */
     async findAllByOrganization(
-        organizationId: string,
+        clientInformationRecordId: string,
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<WarehouseProductManagementEntity>> {
         const { data, total } =
             await this.warehouseProductManagementRepository.findByOrganizationIdWithPagination(
-                organizationId,
+                clientInformationRecordId,
                 page,
                 limit,
             );

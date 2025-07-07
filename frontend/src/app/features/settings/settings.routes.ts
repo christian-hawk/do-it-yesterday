@@ -1,5 +1,11 @@
 import { Routes } from '@angular/router';
-import { DevicesComponent, MfaMethodsComponent, PasswordChangeComponent, ProfileComponent, SettingsComponent } from './components';
+import {
+    DevicesComponent,
+    MfaMethodsComponent,
+    PasswordChangeComponent,
+    ProfileComponent,
+    SettingsComponent,
+} from './components';
 
 export const SETTINGS_ROUTES: Routes = [
     {

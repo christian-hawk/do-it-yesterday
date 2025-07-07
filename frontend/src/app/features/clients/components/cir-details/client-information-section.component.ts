@@ -29,25 +29,24 @@ import { CommonModule } from '@angular/common';
                     <div>
                         <label class="block  opacity-50 mb-1">Website</label>
                         <div class="">
-                            <a *ngIf="clientRecord.clientWebsite" 
-                               [href]="'https://' + clientRecord.clientWebsite" 
-                               target="_blank" 
-                               class="text-lime-600 hover:text-lime-700">
+                            <a
+                                *ngIf="clientRecord.clientWebsite"
+                                [href]="'https://' + clientRecord.clientWebsite"
+                                target="_blank"
+                                class="text-lime-600 hover:text-lime-700"
+                            >
                                 {{ clientRecord.clientWebsite }}
                             </a>
                             <span *ngIf="!clientRecord.clientWebsite">Not specified</span>
                         </div>
                     </div>
-
                 </div>
             </div>
             <ng-template #noData>
-                <div class="text-gray-500 text-center py-4">
-                    Loading client information...
-                </div>
+                <div class="text-gray-500 text-center py-4">Loading client information...</div>
             </ng-template>
         </div>
-    `
+    `,
 })
 export class ClientInformationSectionComponent {
     @Input() clientRecord: any;
@@ -56,4 +55,4 @@ export class ClientInformationSectionComponent {
         if (!dateString) return 'N/A';
         return new Date(dateString).toLocaleDateString('en-CA');
     }
-} 
+}

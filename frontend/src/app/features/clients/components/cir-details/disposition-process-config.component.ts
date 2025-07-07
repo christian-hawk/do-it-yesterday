@@ -35,7 +35,9 @@ import { DispositionProcessConfigResponseDto } from '@qc/shared';
                     </div>
                     <div *ngIf="config.releaseNotificationFormat">
                         <label class="block  font-medium text-gray-700 mb-1">Release Notification Format</label>
-                        <div class=" text-gray-900 font-mono bg-gray-50 px-2 py-1 rounded">{{ config.releaseNotificationFormat }}</div>
+                        <div class=" text-gray-900 font-mono bg-gray-50 px-2 py-1 rounded">
+                            {{ config.releaseNotificationFormat }}
+                        </div>
                     </div>
                     <div>
                         <label class="block  font-medium text-gray-700 mb-1">Approval Email To</label>
@@ -46,25 +48,25 @@ import { DispositionProcessConfigResponseDto } from '@qc/shared';
                         <div class=" text-gray-900">{{ config.approvalEmailCc }}</div>
                     </div>
                 </div>
-                
+
                 <div *ngIf="config.samplingNotes" class="mt-6">
                     <label class="block  font-medium text-gray-700 mb-2">Sampling Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.samplingNotes }}</div>
                 </div>
-                
+
                 <div *ngIf="config.assessmentNotes" class="mt-4">
                     <label class="block  font-medium text-gray-700 mb-2">Assessment Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.assessmentNotes }}</div>
                 </div>
-                
+
                 <div *ngIf="config.notes" class="mt-4">
                     <label class="block  font-medium text-gray-700 mb-2">Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class DispositionProcessConfigComponent {
     @Input() config!: DispositionProcessConfigResponseDto | null;
-} 
+}

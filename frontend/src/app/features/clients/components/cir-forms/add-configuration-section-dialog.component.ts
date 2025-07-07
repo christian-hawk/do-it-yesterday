@@ -38,9 +38,7 @@ interface ConfigurationSection {
             </div>
 
             <div class="p-6">
-                <p class="opacity-50 mb-6">
-                    Select a configuration section to add to your Client Information Record.
-                </p>
+                <p class="opacity-50 mb-6">Select a configuration section to add to your Client Information Record.</p>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-96 overflow-y-auto min-h-225">
                     <div

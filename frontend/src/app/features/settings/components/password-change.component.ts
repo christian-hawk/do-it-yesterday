@@ -36,9 +36,7 @@ import { finalize } from 'rxjs/operators';
                 <form [formGroup]="passwordForm" (ngSubmit)="onSubmit()" class="space-y-6">
                     <div class="space-y-4">
                         <div>
-                            <label for="currentPassword" class="block mb-2">
-                                Current Password
-                            </label>
+                            <label for="currentPassword" class="block mb-2"> Current Password </label>
                             <p-password
                                 id="currentPassword"
                                 formControlName="currentPassword"
@@ -63,9 +61,7 @@ import { finalize } from 'rxjs/operators';
                         </div>
 
                         <div>
-                            <label for="newPassword" class="block mb-2">
-                                New Password
-                            </label>
+                            <label for="newPassword" class="block mb-2"> New Password </label>
                             <qc-password-form
                                 formControlName="newPassword"
                                 [submitted]="passwordForm.get('newPassword')?.touched || false"
@@ -73,9 +69,7 @@ import { finalize } from 'rxjs/operators';
                         </div>
 
                         <div>
-                            <label for="confirmPassword" class="block mb-2">
-                                Confirm Password
-                            </label>
+                            <label for="confirmPassword" class="block mb-2"> Confirm Password </label>
                             <p-password
                                 id="confirmPassword"
                                 formControlName="confirmPassword"

@@ -11,6 +11,7 @@ import { ButtonModule } from 'primeng/button';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
 import { ContactResponseDto, CreateContactRequestDto, CreateEntityContactRequestDto } from '@qc/shared';
 import { EntityType } from '@qc/shared/enums';
 import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -36,6 +37,7 @@ import {
         SelectModule,
         AutoCompleteModule,
         ButtonModule,
+        ContactSelectorComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -289,91 +291,13 @@ import {
                             </div>
 
                             <div *ngIf="shouldShowDocumentControlContact()" class="mt-4">
-                                <div *ngIf="!isCreatingNewContact">
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div class="form-field">
-                                            <label class="block text-sm mb-1" for="documentControlContact">
-                                                Document Control Contact
-                                            </label>
-                                            <p-autoComplete
-                                                id="documentControlContact"
-                                                [(ngModel)]="selectedContactObject"
-                                                [ngModelOptions]="{ standalone: true }"
-                                                [suggestions]="availableContacts"
-                                                field="fullName"
-                                                placeholder="Select or search for contact..."
-                                                (completeMethod)="searchContacts($event)"
-                                                (onSelect)="onContactSelected($event)"
-                                                [dropdown]="true"
-                                                styleClass="w-full"
-                                                inputStyleClass="w-full"
-                                                [minLength]="0"
-                                                [disabled]="isReadOnly"
-                                                appendTo="body"
-                                            >
-                                                <ng-template let-contact pTemplate="item">
-                                                    <div class="flex flex-col p-2">
-                                                        <span class="font-medium">{{ contact.fullName }}</span>
-                                                        <span class="text-sm text-gray-500">{{ contact.email }}</span>
-                                                    </div>
-                                                </ng-template>
-                                            </p-autoComplete>
-                                        </div>
-
-                                        <div class="flex items-end">
-                                            <p-button
-                                                label="+ Add New Contact"
-                                                severity="secondary"
-                                                variant="outlined"
-                                                [disabled]="isReadOnly"
-                                                (click)="startCreatingNewContact()"
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div *ngIf="isCreatingNewContact" class="space-y-4">
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div class="form-field">
-                                            <label class="block text-sm mb-1" for="newContactName"> Full Name * </label>
-                                            <input
-                                                pInputText
-                                                id="newContactName"
-                                                formControlName="newContactName"
-                                                placeholder="e.g., John Doe"
-                                                class="w-full"
-                                                [readonly]="isReadOnly"
-                                            />
-                                        </div>
-
-                                        <div class="form-field">
-                                            <label class="block text-sm mb-1" for="newContactEmail"> Email * </label>
-                                            <input
-                                                pInputText
-                                                id="newContactEmail"
-                                                formControlName="newContactEmail"
-                                                placeholder="e.g., john.doe@company.com"
-                                                class="w-full"
-                                                [readonly]="isReadOnly"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div class="flex gap-2">
-                                        <p-button
-                                            label="Save Contact"
-                                            [disabled]="isReadOnly"
-                                            (click)="saveNewContact()"
-                                        />
-                                        <p-button
-                                            label="Cancel"
-                                            severity="secondary"
-                                            variant="outlined"
-                                            [disabled]="isReadOnly"
-                                            (click)="cancelCreatingNewContact()"
-                                        />
-                                    </div>
-                                </div>
+                                <qc-contact-selector
+                                    label="Document Control Contact"
+                                    [disabled]="isReadOnly"
+                                    [initialValue]="getInitialDocumentControlContact()"
+                                    (contactSelected)="onDocumentControlContactSelected($event)"
+                                    (contactCleared)="onDocumentControlContactCleared()"
+                                />
                             </div>
                         </div>
 
@@ -453,22 +377,21 @@ import {
             </div>
         </div>
     `,
-    styles: [`
-        .error-message {
-            color: #f43f5e;
-            font-size: 0.75rem;
-            margin-top: 0.25rem;
-        }
-    `]
+    styles: [
+        `
+            .error-message {
+                color: #f43f5e;
+                font-size: 0.75rem;
+                margin-top: 0.25rem;
+            }
+        `,
+    ],
 })
 export class BasicInformationFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.BASIC_INFORMATION;
 
     private clientRecordsService = inject(ClientRecordsService);
 
-    isCreatingNewContact = false;
-    availableContacts: ContactResponseDto[] = [];
-    selectedContactObject: ContactResponseDto | null = null;
     documentNumberCheckInProgress = false;
 
     generalOverviewTypes = [
@@ -593,10 +516,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             sopTrainingDeliveryElectronically: [false],
             sopTrainingDeliveryOnsite: [false],
             sopTrainingArrangedBy: ['', [Validators.maxLength(255)]],
-            newContactName: ['', [Validators.maxLength(255)]],
-            newContactEmail: ['', [Validators.email, Validators.maxLength(255)]],
-            newContactPosition: ['', [Validators.maxLength(255)]],
-            newContactPhone: ['', [Validators.maxLength(50)]],
         };
 
         // Initialize arrays if they don't exist
@@ -849,82 +768,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         );
     }
 
-    startCreatingNewContact(): void {
-        if (this.isReadOnly) {
-            return;
-        }
-
-        this.isCreatingNewContact = true;
-        this.form.patchValue({
-            newContactName: '',
-            newContactEmail: '',
-            newContactPosition: '',
-            newContactPhone: '',
-        });
-
-        // Add required validators when creating new contact
-        this.form.get('newContactName')?.setValidators([Validators.required, Validators.maxLength(255)]);
-        this.form
-            .get('newContactEmail')
-            ?.setValidators([Validators.required, Validators.email, Validators.maxLength(255)]);
-        this.form.get('newContactName')?.updateValueAndValidity();
-        this.form.get('newContactEmail')?.updateValueAndValidity();
-    }
-
-    cancelCreatingNewContact(): void {
-        this.isCreatingNewContact = false;
-        this.form.patchValue({
-            newContactName: '',
-            newContactEmail: '',
-            newContactPosition: '',
-            newContactPhone: '',
-        });
-
-        // Remove required validators when cancelling contact creation
-        this.form.get('newContactName')?.setValidators([Validators.maxLength(255)]);
-        this.form.get('newContactEmail')?.setValidators([Validators.email, Validators.maxLength(255)]);
-        this.form.get('newContactName')?.updateValueAndValidity();
-        this.form.get('newContactEmail')?.updateValueAndValidity();
-    }
-
-    saveNewContact(): void {
-        if (this.isReadOnly) {
-            return;
-        }
-
-        const newContactData: CreateContactRequestDto = {
-            fullName: this.form.get('newContactName')?.value,
-            email: this.form.get('newContactEmail')?.value,
-            positionTitle: this.form.get('newContactPosition')?.value,
-            phone: this.form.get('newContactPhone')?.value,
-        };
-
-        if (!newContactData.fullName || !newContactData.email) {
-            return;
-        }
-
-        this.clientRecordsService
-            .createContact(newContactData)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (newContact) => {
-                    console.log('New contact created:', newContact);
-
-                    // Reload contacts and then select the new one
-                    this.reloadContactsAndSelect(newContact.id);
-
-                    this.cancelCreatingNewContact();
-
-                    if (this.initialData?.id) {
-                        this.createDocumentControlEntityContact(this.initialData.id, newContact.id);
-                    }
-                },
-                error: (error) => {
-                    console.error('Failed to create contact:', error);
-                },
-            });
-    }
-
     private createDocumentControlEntityContact(clientRecordId: string, contactId: string): void {
         const entityContactData: CreateEntityContactRequestDto = {
             entityId: clientRecordId,
@@ -947,88 +790,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             });
     }
 
-    loadInitialContacts(): void {
-        if (this.availableContacts.length > 0) {
-            return;
-        }
-
-        this.clientRecordsService
-            .searchContacts('', 20)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (contacts) => {
-                    console.log('Initial contacts loaded:', contacts);
-                    this.availableContacts = contacts;
-                },
-                error: (error) => {
-                    console.error('Failed to load initial contacts:', error);
-                    this.availableContacts = [];
-                },
-            });
-    }
-
-    searchContacts(event: any): void {
-        const query = event.query;
-
-        if (!query || query.length === 0) {
-            this.loadInitialContacts();
-            return;
-        }
-
-        this.clientRecordsService
-            .searchContacts(query, 15)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (contacts) => {
-                    console.log('Search results:', contacts);
-                    this.availableContacts = contacts;
-                },
-                error: (error) => {
-                    console.error('Failed to search contacts:', error);
-                    this.availableContacts = [];
-                },
-            });
-    }
-
-    onContactSelected(event: any): void {
-        const contact = event.value || event;
-        console.log('Contact selected:', contact);
-
-        if (contact?.id) {
-            this.selectedContactObject = contact;
-            this.form.patchValue({
-                documentControlContact: contact.id,
-            });
-
-            if (this.initialData?.id) {
-                this.handleDocumentControlContactChange(contact.id);
-            }
-        }
-    }
-
-    private reloadContactsAndSelect(contactId: string): void {
-        this.clientRecordsService
-            .getContact(contactId)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (contact) => {
-                    console.log('Loaded contact for selection:', contact);
-                    this.availableContacts = [contact, ...this.availableContacts.filter((c) => c.id !== contact.id)];
-
-                    requestAnimationFrame(() => {
-                        this.selectedContactObject = contact;
-                        this.form.patchValue({
-                            documentControlContact: contact.id,
-                        });
-                        console.log('Set document control contact to:', contact);
-                    });
-                },
-                error: (error) => {
-                    console.error('Failed to load contact:', error);
-                },
-            });
-    }
-
     private loadSelectedDocumentControlContact(): void {
         if (!this.initialData?.id) {
             return;
@@ -1041,8 +802,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
                 next: (documentControlContacts) => {
                     if (documentControlContacts.length > 0) {
                         const contact = documentControlContacts[0];
-                        this.availableContacts = [contact];
-                        this.selectedContactObject = contact;
                         this.form.patchValue({
                             documentControlContact: contact.id,
                         });
@@ -1052,6 +811,36 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
                     console.error('Failed to load document control contacts:', error);
                 },
             });
+    }
+
+    getInitialDocumentControlContact(): any {
+        if (this.initialData && this.form.get('documentControlContact')?.value) {
+            return {
+                id: this.form.get('documentControlContact')?.value,
+                fullName: 'Loading...',
+            };
+        }
+        return null;
+    }
+
+    onDocumentControlContactSelected(contact: any): void {
+        this.form.patchValue({
+            documentControlContact: contact.id,
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+
+        if (this.initialData?.id) {
+            this.handleDocumentControlContactChange(contact.id);
+        }
+    }
+
+    onDocumentControlContactCleared(): void {
+        this.form.patchValue({
+            documentControlContact: '',
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
     }
 
     getDocumentNumberErrorMessage(): string | null {
@@ -1089,7 +878,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
 
         // Skip validation if we're in edit mode and checking the same document number
         const isEditMode = this.initialData && this.initialData.id;
-        
+
         if (isEditMode && this.initialData.documentNumber === documentNumber) {
             const currentErrors = documentNumberControl.errors || {};
             delete currentErrors.documentNumberExists;

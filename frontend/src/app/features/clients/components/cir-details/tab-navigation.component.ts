@@ -28,7 +28,7 @@ interface Tab {
                 </button>
             </nav>
         </div>
-    `
+    `,
 })
 export class TabNavigationComponent {
     @Input() tabs: Tab[] = [];
@@ -38,4 +38,4 @@ export class TabNavigationComponent {
     onTabSelect(tabId: string): void {
         this.tabChange.emit(tabId);
     }
-} 
+}

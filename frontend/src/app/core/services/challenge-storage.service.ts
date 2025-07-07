@@ -29,7 +29,7 @@ export class ChallengeStorageService {
             const challengeData = { ...challenge };
             delete challengeData.authChallengeToken;
             sessionStorage.setItem(this.CHALLENGE_DATA_KEY, JSON.stringify(challengeData));
-            
+
             this.challengeSubject.next(challenge);
         } else {
             this.clearChallenge();
@@ -61,8 +61,8 @@ export class ChallengeStorageService {
             const jsonPayload = decodeURIComponent(
                 atob(base64)
                     .split('')
-                    .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-                    .join('')
+                    .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+                    .join(''),
             );
             return JSON.parse(jsonPayload);
         } catch (e) {
@@ -73,19 +73,19 @@ export class ChallengeStorageService {
     public getChallengeFromStorage(): ChallengeState | null {
         const token = this.getAuthChallengeToken();
         const data = this.getChallengeData();
-        
+
         if (!token || this.isTokenExpired()) {
             this.clearChallenge();
             return null;
         }
-        
+
         if (token && data) {
             return {
                 authChallengeToken: token,
-                ...data
+                ...data,
             };
         }
-        
+
         return null;
     }
 
@@ -93,4 +93,4 @@ export class ChallengeStorageService {
         const challenge = this.getChallengeFromStorage();
         this.challengeSubject.next(challenge);
     }
-} 
+}

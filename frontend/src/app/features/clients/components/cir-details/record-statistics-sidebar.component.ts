@@ -27,11 +27,11 @@ interface Statistics {
     template: `
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6 mb-6">
             <h3 class="text-xl font-bold mb-4">Record Statistics</h3>
-            
+
             <div *ngIf="isLoading" class="flex justify-center py-4">
                 <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-lime-500"></div>
             </div>
-            
+
             <div *ngIf="!isLoading" class="space-y-4">
                 <div class="flex justify-between">
                     <span class=" text-gray-600">Products</span>
@@ -49,7 +49,7 @@ interface Statistics {
                     <span class=" text-gray-600">SOPs</span>
                     <span class=" font-medium text-gray-900">{{ statistics.sops }}</span>
                 </div>
-                
+
                 <div class="border-t border-gray-200 pt-3">
                     <div class="flex justify-between mb-2">
                         <span class=" font-medium text-gray-700">Process Configurations</span>
@@ -96,7 +96,7 @@ interface Statistics {
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class RecordStatisticsSidebarComponent {
     @Input() statistics: Statistics = {
@@ -115,7 +115,7 @@ export class RecordStatisticsSidebarComponent {
             returns: 0,
             destruction: 0,
             warehouseDetails: 0,
-        }
+        },
     };
     @Input() isLoading: boolean = false;
-} 
+}

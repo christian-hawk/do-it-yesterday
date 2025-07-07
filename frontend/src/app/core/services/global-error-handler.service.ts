@@ -11,9 +11,7 @@ export class GlobalErrorHandler implements ErrorHandler {
     readonly #notificationService = inject(NotificationService);
 
     handleError(error: unknown): void {
-
         this.#loggingService.logError(error);
-
 
         if (error instanceof HttpErrorResponse) {
             this.handleHttpError(error);

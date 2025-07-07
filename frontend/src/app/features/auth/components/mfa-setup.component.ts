@@ -116,7 +116,7 @@ export class MfaSetupComponent implements OnInit {
         });
 
         this.totpSetupData$ = this.#store.select(AuthSelectors.selectTotpData).pipe(
-            map(data => {
+            map((data) => {
                 if (data?.otpAuthUri && data?.secretKey) {
                     const setupData = {
                         id: 'temp-id',
@@ -128,7 +128,7 @@ export class MfaSetupComponent implements OnInit {
                 } else {
                     return null;
                 }
-            })
+            }),
         );
     }
 

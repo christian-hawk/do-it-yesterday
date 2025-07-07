@@ -58,7 +58,9 @@ export class WarehouseProductManagementController {
         clientRecordId: string,
         @Body() createDto: CreateWarehouseProductManagementRequestDto,
     ): Promise<WarehouseProductManagementResponseDto> {
-        const warehouseProductManagement = await this.warehouseProductManagementService.create(createDto);
+        const warehouseProductManagement = await this.warehouseProductManagementService.create({
+            ...createDto,
+        });
         return plainToInstance(WarehouseProductManagementResponseDto, warehouseProductManagement, {
             excludeExtraneousValues: true,
         });

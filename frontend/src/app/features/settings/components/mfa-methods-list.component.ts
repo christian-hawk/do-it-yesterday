@@ -36,9 +36,7 @@ import { MenuItem } from 'primeng/api';
                         <span class="inline-flex items-center gap-2">
                             <i class="pi pi-shield"></i>
                             {{ device.type }}
-                            <span
-                                *ngIf="device.isDefault"
-                                class="flex bg-lime-500 rounded-lg px-2 py-1  text-white"
+                            <span *ngIf="device.isDefault" class="flex bg-lime-500 rounded-lg px-2 py-1  text-white"
                                 >Default</span
                             >
                         </span>

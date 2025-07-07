@@ -30,16 +30,16 @@ import { RecallProcessConfigResponseDto } from '@qc/shared';
                         <div class=" text-gray-900">{{ getContactName(config.followUpToHcContactId || '') }}</div>
                     </div>
                 </div>
-                
+
                 <div *ngIf="config.notes" class="mt-6">
                     <label class="block  font-medium text-gray-700 mb-2">Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class RecallProcessConfigComponent {
     @Input() config!: RecallProcessConfigResponseDto | null;
     @Input() getContactName!: (contactId: string) => string;
-} 
+}

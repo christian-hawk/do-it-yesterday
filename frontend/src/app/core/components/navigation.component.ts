@@ -102,46 +102,56 @@ export class NavigationComponent {
                 title: 'Projects',
                 link: ['projects'],
                 hasPermission: true,
-                children: [{
-                    title: 'Active',
-                    link: ['projects'],
-                    hasPermission: true,
-                }, {
-                    title: 'Completed',
-                    link: ['projects'],
-                    hasPermission: true,
-                }]
+                children: [
+                    {
+                        title: 'Active',
+                        link: ['projects'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Completed',
+                        link: ['projects'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'briefcase',
                 title: 'Clients',
                 link: ['clients'],
                 hasPermission: true,
-                children: [{
-                    title: 'Client Information Records',
-                    link: ['clients/records'],
-                    hasPermission: true,
-                }, {
-                    title: 'Client Profiles',
-                    link: ['clients/profiles'],
-                    hasPermission: true,
-                }, {
-                    title: 'Import & Export',
-                    link: ['clients/import-export'],
-                    hasPermission: true,
-                }, {
-                    title: 'Access Control',
-                    link: ['clients/access-control'],
-                    hasPermission: true,
-                }, {
-                    title: 'Settings & Configuration',
-                    link: ['clients/settings'],
-                    hasPermission: true,
-                }, {
-                    title: 'Analytics & Reports',
-                    link: ['clients/analytics'],
-                    hasPermission: true,
-                }]
+                children: [
+                    {
+                        title: 'Client Information Records',
+                        link: ['clients/records'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Client Profiles',
+                        link: ['clients/profiles'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Import & Export',
+                        link: ['clients/import-export'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Access Control',
+                        link: ['clients/access-control'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Settings & Configuration',
+                        link: ['clients/settings'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Analytics & Reports',
+                        link: ['clients/analytics'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'clipboard',

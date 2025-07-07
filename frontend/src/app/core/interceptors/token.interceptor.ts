@@ -30,8 +30,8 @@ export class TokenInterceptor implements HttpInterceptor {
             this.store.dispatch(
                 AuthActions.refreshTokenSuccess({
                     accessToken,
-                    refreshToken
-                })
+                    refreshToken,
+                }),
             );
             this.stateInitialized = true;
         }
@@ -89,7 +89,7 @@ export class TokenInterceptor implements HttpInterceptor {
             this.isRefreshing = true;
             this.refreshTokenSubject.next(null);
             return this.authService.refreshToken(refreshToken).pipe(
-                map(response => response.data),
+                map((response) => response.data),
                 switchMap(({ accessToken, refreshToken }) => {
                     if (accessToken && refreshToken) {
                         this.tokenStorage.saveTokens(accessToken, refreshToken);
@@ -115,10 +115,10 @@ export class TokenInterceptor implements HttpInterceptor {
                 switchMap((token) => {
                     return next.handle(this.addTokenHeader(request, token!));
                 }),
-                catchError(error => {
+                catchError((error) => {
                     console.error('Error waiting for token refresh result', error);
                     return throwError(() => error);
-                })
+                }),
             );
         }
     }

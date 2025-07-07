@@ -10,16 +10,35 @@ import {
 } from 'typeorm';
 import { WarehouseProductManagementEntity } from './warehouse-product-management.entity';
 
-
 @Entity('warehouse_details')
 export class WarehouseDetailsEntity {
     @PrimaryGeneratedColumn('uuid')
     @ApiProperty({ description: 'Unique identifier' })
     id: string;
 
-    @ApiProperty({ description: 'Organization ID reference (3PL)' })
+    @ApiProperty({ description: 'Client Information Record ID reference' })
+    @Column({ type: 'uuid', name: 'client_information_record_id' })
+    clientInformationRecordId: string;
+
+    @ApiProperty({ description: 'Organization ID reference (3PL/warehouse operator)' })
     @Column({ type: 'uuid', name: 'organization_id' })
     organizationId: string;
+
+    @ApiProperty({ example: 'Main Distribution Center', description: 'Name of the warehouse facility' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    warehouseName: string;
+
+    @ApiProperty({ example: '123 Industrial Ave, Toronto, ON M1B 2C3', description: 'Physical address of the warehouse' })
+    @Column({ type: 'varchar', length: 500, nullable: true })
+    warehouseAddress: string;
+
+    @ApiProperty({ example: 'www.warehouse-solutions.com', description: 'Website URL of the warehouse facility' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    warehouseWebsite: string;
+
+    @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174003', description: 'Contact person ID for the warehouse' })
+    @Column({ type: 'uuid', name: 'warehouse_contact_id', nullable: true })
+    warehouseContactId: string;
 
     @ApiProperty({ example: true, description: 'Is warehouse on Client/Importer DEL annex?' })
     @Column({ type: 'boolean', default: false })
@@ -69,6 +88,34 @@ export class WarehouseDetailsEntity {
     @Column({ type: 'varchar', length: 50, nullable: true })
     pestControlSelfInspectionFreq: string;
 
+    @ApiProperty({ example: true, description: 'Whether the warehouse has temperature control' })
+    @Column({ type: 'boolean', default: false })
+    temperatureControlled: boolean;
+
+    @ApiProperty({ example: '15-25°C', description: 'Temperature range maintained in the warehouse' })
+    @Column({ type: 'varchar', length: 50, nullable: true })
+    temperatureRange: string;
+
+    @ApiProperty({ example: true, description: 'Whether the warehouse has GMP certification' })
+    @Column({ type: 'boolean', default: false })
+    gmpCertified: boolean;
+
+    @ApiProperty({ example: 'GMP-2024-001', description: 'GMP certification number' })
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    gmpCertificationNumber: string;
+
+    @ApiProperty({ example: true, description: 'Whether the warehouse has GDP certification' })
+    @Column({ type: 'boolean', default: false })
+    gdpCertified: boolean;
+
+    @ApiProperty({ example: 'GDP-2024-001', description: 'GDP certification number' })
+    @Column({ type: 'varchar', length: 100, nullable: true })
+    gdpCertificationNumber: string;
+
+    @ApiProperty({ example: 'Cold chain storage for temperature-sensitive products', description: 'Special handling requirements for products' })
+    @Column({ type: 'text', nullable: true })
+    specialHandlingRequirements: string;
+
     @ApiProperty({ example: 'Short-dated report details', description: 'Notes' })
     @Column({ type: 'text', nullable: true })
     notes: string;
@@ -79,8 +126,6 @@ export class WarehouseDetailsEntity {
     })
     @OneToMany(() => WarehouseProductManagementEntity, (wpm) => wpm.warehouse)
     productManagement: WarehouseProductManagementEntity[];
-
-
 
     @ApiProperty({ description: 'Creation date' })
     @CreateDateColumn()

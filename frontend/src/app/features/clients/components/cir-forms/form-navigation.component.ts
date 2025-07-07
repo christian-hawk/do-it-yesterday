@@ -2,8 +2,6 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NavigationItem } from './core/form-section.interface';
 
-
-
 @Component({
     selector: 'qc-form-navigation',
     standalone: true,
@@ -15,23 +13,18 @@ import { NavigationItem } from './core/form-section.interface';
         >
             <div class="p-6">
                 <nav>
-                    <div
-                        *ngFor="let item of items"
-                        class="cursor-pointer py-2"
-                        (click)="onItemClick(item.id)"
-                    >
+                    <div *ngFor="let item of items" class="cursor-pointer py-2" (click)="onItemClick(item.id)">
                         <div class="flex items-center justify-between">
-                            <span 
-                                class=""
-                                [class.font-bold]="item.isActive"
-                            >
+                            <span class="" [class.font-bold]="item.isActive">
                                 {{ item.title }}
                             </span>
                         </div>
                     </div>
-                    <div class="mt-6 p-6 border-1 border-dashed border-gray-300 rounded-lg hover:border-lime-400 hover:bg-lime-50 transition-all cursor-pointer"
-                         (click)="onAddSection()"
-                         *ngIf="showAddSection">
+                    <div
+                        class="mt-6 p-6 border-1 border-dashed border-gray-300 rounded-lg hover:border-lime-400 hover:bg-lime-50 transition-all cursor-pointer"
+                        (click)="onAddSection()"
+                        *ngIf="showAddSection"
+                    >
                         <div class="text-center">
                             <div class="w-8 h-8 bg-lime-100 rounded-full flex items-center justify-center mx-auto mb-2">
                                 <span class="material-symbols-outlined  text-lime-600">add</span>

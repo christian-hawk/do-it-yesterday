@@ -14,7 +14,7 @@ import { map } from 'rxjs/operators';
             <div *ngIf="loading()" class="flex justify-center p-4">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
             </div>
-            
+
             <div *ngIf="!loading()" class="bg-white rounded-lg shadow">
                 <div class="px-6 py-4 border-b border-gray-200">
                     <h3 class="text-lg font-medium text-gray-900">Standard Operating Procedures (SOPs)</h3>
@@ -24,18 +24,47 @@ import { map } from 'rxjs/operators';
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SOP Number</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Revision</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Next Review</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sync Status</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Managed By</th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                    >
+                                        SOP Number
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                    >
+                                        Title
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                    >
+                                        Revision
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                    >
+                                        Next Review
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                    >
+                                        Sync Status
+                                    </th>
+                                    <th
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                    >
+                                        Managed By
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
                                 <tr *ngFor="let sop of sops()">
                                     <td class="px-6 py-4 whitespace-nowrap  font-medium text-gray-900">
-                                        <a *ngIf="sop.documentUrl" [href]="sop.documentUrl" target="_blank" class="text-blue-600 hover:text-blue-800">
+                                        <a
+                                            *ngIf="sop.documentUrl"
+                                            [href]="sop.documentUrl"
+                                            target="_blank"
+                                            class="text-blue-600 hover:text-blue-800"
+                                        >
                                             {{ sop.sopNumber }}
                                         </a>
                                         <span *ngIf="!sop.documentUrl">{{ sop.sopNumber }}</span>
@@ -50,7 +79,10 @@ import { map } from 'rxjs/operators';
                                         {{ sop.nextReviewDate || 'N/A' }}
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap">
-                                        <span [class]="getSyncStatusClass(sop.syncStatus)" class="px-2 py-1 text-xs font-medium rounded-full">
+                                        <span
+                                            [class]="getSyncStatusClass(sop.syncStatus)"
+                                            class="px-2 py-1 text-xs font-medium rounded-full"
+                                        >
                                             {{ getSyncStatusLabel(sop.syncStatus) }}
                                         </span>
                                     </td>
@@ -69,7 +101,7 @@ import { map } from 'rxjs/operators';
                 </div>
             </div>
         </div>
-    `
+    `,
 })
 export class SopsTabComponent implements OnInit {
     @Input() clientRecordId!: string;
@@ -85,25 +117,27 @@ export class SopsTabComponent implements OnInit {
 
     private loadSops() {
         this.loading.set(true);
-        
+
         forkJoin({
             warehouseDetails: this.clientRecordsService.getWarehouseDetails(this.clientRecordId),
-            allSops: this.clientRecordsService.getSOPsForClient(this.clientRecordId)
-        }).pipe(
-            map(({ warehouseDetails, allSops }) => {
-                const warehouseDetailIds = warehouseDetails.map(w => w.id);
-                return allSops.filter(sop => warehouseDetailIds.includes(sop.warehouseDetailId));
-            })
-        ).subscribe({
-            next: (filteredSops) => {
-                this.sops.set(filteredSops);
-                this.loading.set(false);
-            },
-            error: (error) => {
-                console.error('Error loading SOPs:', error);
-                this.loading.set(false);
-            }
-        });
+            allSops: this.clientRecordsService.getSOPsForClient(this.clientRecordId),
+        })
+            .pipe(
+                map(({ warehouseDetails, allSops }) => {
+                    const warehouseDetailIds = warehouseDetails.map((w) => w.id);
+                    return allSops.filter((sop) => warehouseDetailIds.includes(sop.warehouseDetailId));
+                }),
+            )
+            .subscribe({
+                next: (filteredSops) => {
+                    this.sops.set(filteredSops);
+                    this.loading.set(false);
+                },
+                error: (error) => {
+                    console.error('Error loading SOPs:', error);
+                    this.loading.set(false);
+                },
+            });
     }
 
     getSyncStatusClass(status: string | undefined): string {
@@ -122,4 +156,4 @@ export class SopsTabComponent implements OnInit {
     getSyncStatusLabel(status: string | undefined): string {
         return status || 'Unknown';
     }
-} 
+}
