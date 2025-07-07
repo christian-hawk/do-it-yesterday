@@ -101,11 +101,11 @@ import { FormSectionType } from '../core/form-section.interface';
                     <label class="block  font-medium text-gray-700 mb-4"> Quality Management System </label>
                     <div class="flex gap-4">
                         <div class="flex items-center gap-2">
-                            <p-checkbox formControlName="hasOwnQMS" [binary]="true" [disabled]="isReadOnly" />
+                            <p-checkbox formControlName="hasOwnQMS" [binary]="true" />
                             <label class="">Has their own Quality Management System</label>
                         </div>
                         <div class="flex items-center gap-2">
-                            <p-checkbox formControlName="usesQnCQMS" [binary]="true" [disabled]="isReadOnly" />
+                            <p-checkbox formControlName="usesQnCQMS" [binary]="true" />
                             <label class="">Uses Q&C's Quality Management System</label>
                         </div>
                     </div>

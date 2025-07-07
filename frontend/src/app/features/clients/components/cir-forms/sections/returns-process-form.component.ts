@@ -21,7 +21,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="noReturnPolicyForSterile"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">No Return Policy for Sterile Products</label>
                             </div>
@@ -29,7 +28,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="allowReturnToStock"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Allow Return to Stock</label>
                             </div>
@@ -37,7 +35,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="tempExcursionAssociated"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Temperature Excursion Associated</label>
                             </div>
@@ -45,7 +42,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="damageExpiredShortDated"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Damage/Expired/Short-Dated</label>
                             </div>

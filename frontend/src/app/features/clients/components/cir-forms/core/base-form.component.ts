@@ -24,11 +24,15 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
     ngOnInit(): void {
         this.setupFormSubscriptions();
         this.initializeFormData();
+        this.updateFormDisabledState();
     }
 
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['initialData'] && !changes['initialData'].firstChange) {
             this.initializeFormData();
+        }
+        if (changes['isReadOnly']) {
+            this.updateFormDisabledState();
         }
     }
 
@@ -59,6 +63,14 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
     resetForm(): void {
         this.form.reset();
         this.initializeFormData();
+    }
+
+    protected updateFormDisabledState(): void {
+        if (this.isReadOnly) {
+            this.form.disable();
+        } else {
+            this.form.enable();
+        }
     }
 
     protected setupFormSubscriptions(): void {

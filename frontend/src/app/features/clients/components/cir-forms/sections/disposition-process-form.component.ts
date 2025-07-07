@@ -90,7 +90,7 @@ interface DispositionProcessConfig {
 
                     <div class="space-y-4">
                         <div class="flex items-center gap-3">
-                            <p-checkbox formControlName="samplingRequired" [binary]="true" [disabled]="isReadOnly" />
+                            <p-checkbox formControlName="samplingRequired" [binary]="true" />
                             <label class=" font-medium text-gray-700"> Sampling Required </label>
                         </div>
 
@@ -111,7 +111,6 @@ interface DispositionProcessConfig {
                             <p-checkbox
                                 formControlName="packagingInspectionByQnc"
                                 [binary]="true"
-                                [disabled]="isReadOnly"
                             />
                             <label class=" font-medium text-gray-700"> Packaging Inspection Performed by Q&C </label>
                         </div>
@@ -120,7 +119,6 @@ interface DispositionProcessConfig {
                             <p-checkbox
                                 formControlName="testSampleRequiresDatalogger"
                                 [binary]="true"
-                                [disabled]="isReadOnly"
                             />
                             <label class=" font-medium text-gray-700"> Test Sample Requires Data Logger </label>
                         </div>

@@ -19,7 +19,6 @@ import { FormSectionType } from '../core/form-section.interface';
                         <select
                             formControlName="deviceClass"
                             class="w-full border border-gray-300 rounded-md px-3 py-2"
-                            [disabled]="isReadOnly"
                         >
                             <option value="">Select device class</option>
                             <option value="Class I">Class I</option>
@@ -35,7 +34,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="receivedIntoQuarantine"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Received into Quarantine</label>
                             </div>
@@ -43,7 +41,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="verificationByQnCRequired"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Verification by Q&C Required</label>
                             </div>
@@ -51,7 +48,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="destructionApprovedByQnC"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Destruction Approved by Q&C</label>
                             </div>

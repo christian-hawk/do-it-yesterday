@@ -148,7 +148,6 @@ interface ComplaintsProcessConfig {
                             <p-checkbox
                                 formControlName="reconciliationRequired"
                                 [binary]="true"
-                                [disabled]="isReadOnly"
                             />
                             <label class=" font-medium text-gray-700"> Reconciliation Check Required </label>
                         </div>
@@ -162,7 +161,6 @@ interface ComplaintsProcessConfig {
                                 optionValue="value"
                                 placeholder="Select frequency"
                                 styleClass="w-full"
-                                [disabled]="isReadOnly"
                             />
                         </div>
                     </div>

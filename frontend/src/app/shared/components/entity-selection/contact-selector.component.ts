@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter, inject, signal, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -35,7 +35,6 @@ import { Subject } from 'rxjs';
                     scrollHeight="200px"
                     [minLength]="2"
                     appendTo="body"
-                    [disabled]="disabled"
                 >
                     <ng-template let-contact pTemplate="item">
                         <div class="p-3 hover:bg-gray-50">
@@ -200,7 +199,7 @@ import { Subject } from 'rxjs';
         `,
     ],
 })
-export class ContactSelectorComponent implements OnInit, OnDestroy {
+export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() label: string = 'Contact';
     @Input() required: boolean = false;
     @Input() disabled: boolean = false;
@@ -223,6 +222,7 @@ export class ContactSelectorComponent implements OnInit, OnDestroy {
     ngOnInit(): void {
         this.setupCreateForm();
         this.loadContacts();
+        this.updateDisabledState();
 
         if (this.initialValue) {
             // If initialValue only has ID, load the full contact
@@ -235,9 +235,23 @@ export class ContactSelectorComponent implements OnInit, OnDestroy {
         }
     }
 
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['disabled']) {
+            this.updateDisabledState();
+        }
+    }
+
     ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
+    }
+
+    private updateDisabledState(): void {
+        if (this.disabled) {
+            this.searchControl.disable();
+        } else {
+            this.searchControl.enable();
+        }
     }
 
     private setupCreateForm(): void {

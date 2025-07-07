@@ -3,6 +3,7 @@ import { ClientInformationRecordsComponent } from './components/client-informati
 import { ClientInformationRecordDetailComponent } from './components/cir-details/client-information-record-detail.component';
 import { CreateCirContainerComponent } from './components/cir-forms/containers/create-cir-container.component';
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '@/app/core/guards';
 
 export const CLIENTS_ROUTES: Routes = [
     {
@@ -16,6 +17,7 @@ export const CLIENTS_ROUTES: Routes = [
     {
         path: 'records/new',
         component: CreateCirContainerComponent,
+        canDeactivate: [unsavedChangesGuard],
     },
     {
         path: 'records/:id',
@@ -24,5 +26,6 @@ export const CLIENTS_ROUTES: Routes = [
     {
         path: 'records/:id/edit',
         component: CreateCirContainerComponent,
+        canDeactivate: [unsavedChangesGuard],
     },
 ];

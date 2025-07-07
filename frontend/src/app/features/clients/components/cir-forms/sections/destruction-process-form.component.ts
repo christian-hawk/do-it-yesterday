@@ -22,7 +22,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="approvedByQnCOnly"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Approved by Q&C Only</label>
                             </div>
@@ -30,7 +29,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="approvedByQnCAndClient"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Approved by Q&C and Client</label>
                             </div>
@@ -38,7 +36,6 @@ import { FormSectionType } from '../core/form-section.interface';
                                 <p-checkbox
                                     formControlName="certificateOfDestructionReq"
                                     [binary]="true"
-                                    [disabled]="isReadOnly"
                                 />
                                 <label class="">Certificate of Destruction Required</label>
                             </div>
