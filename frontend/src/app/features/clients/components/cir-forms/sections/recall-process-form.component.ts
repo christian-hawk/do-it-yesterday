@@ -3,136 +3,93 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
-import { CheckboxModule } from 'primeng/checkbox';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
 
 @Component({
     selector: 'qc-recall-process-form',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, CheckboxModule],
+    imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, ContactSelectorComponent],
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Emergency Contact 1 Name </label>
-                        <input
-                            pInputText
-                            formControlName="emergencyContact1Name"
-                            placeholder="John Smith"
-                            class="w-full"
-                            [readonly]="isReadOnly"
+                        <qc-contact-selector
+                            label="Emergency Contact 1"
+                            [required]="true"
+                            [showCreateButton]="true"
+                            [disabled]="isReadOnly"
+                            [initialValue]="getInitialEmergencyContact1()"
+                            (contactSelected)="onEmergencyContact1Selected($event)"
+                            (contactCleared)="onEmergencyContact1Cleared()"
                         />
-                    </div>
-                    <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Emergency Contact 1 Email </label>
-                        <input
-                            pInputText
-                            formControlName="emergencyContact1Email"
-                            placeholder="john.smith@client.com"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                    </div>
-                    <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Emergency Contact 2 Name </label>
-                        <input
-                            pInputText
-                            formControlName="emergencyContact2Name"
-                            placeholder="Jane Doe"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                    </div>
-                    <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Emergency Contact 2 Email </label>
-                        <input
-                            pInputText
-                            formControlName="emergencyContact2Email"
-                            placeholder="jane.doe@client.com"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                    </div>
-                    <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Reporting to HC Name </label>
-                        <input
-                            pInputText
-                            formControlName="reportingToHCName"
-                            placeholder="Q&C Representative"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                    </div>
-                    <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Reporting to HC Email </label>
-                        <input
-                            pInputText
-                            formControlName="reportingToHCEmail"
-                            placeholder="hc.reports@qccompany.com"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                    </div>
-                    <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Follow-up to HC Name </label>
-                        <input
-                            pInputText
-                            formControlName="followUpToHCName"
-                            placeholder="Follow-up Contact"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                    </div>
-                    <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Follow-up to HC Email </label>
-                        <input
-                            pInputText
-                            formControlName="followUpToHCEmail"
-                            placeholder="followup@qccompany.com"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block  font-medium text-gray-700 mb-4"> Quality Management System </label>
-                    <div class="flex gap-4">
-                        <div class="flex items-center gap-2">
-                            <p-checkbox formControlName="hasOwnQMS" [binary]="true" />
-                            <label class="">Has their own Quality Management System</label>
+                        <div *ngIf="getFieldError('emergencyContact1Id')" class="error-message">
+                            {{ getFieldError('emergencyContact1Id') }}
                         </div>
-                        <div class="flex items-center gap-2">
-                            <p-checkbox formControlName="usesQnCQMS" [binary]="true" />
-                            <label class="">Uses Q&C's Quality Management System</label>
+                    </div>
+
+                    <div>
+                        <qc-contact-selector
+                            label="Emergency Contact 2"
+                            [required]="true"
+                            [showCreateButton]="true"
+                            [disabled]="isReadOnly"
+                            [initialValue]="getInitialEmergencyContact2()"
+                            (contactSelected)="onEmergencyContact2Selected($event)"
+                            (contactCleared)="onEmergencyContact2Cleared()"
+                        />
+                        <div *ngIf="getFieldError('emergencyContact2Id')" class="error-message">
+                            {{ getFieldError('emergencyContact2Id') }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <qc-contact-selector
+                            label="Reporting to HC Contact"
+                            [required]="true"
+                            [showCreateButton]="true"
+                            [disabled]="isReadOnly"
+                            [initialValue]="getInitialReportingToHcContact()"
+                            (contactSelected)="onReportingToHcContactSelected($event)"
+                            (contactCleared)="onReportingToHcContactCleared()"
+                        />
+                        <div *ngIf="getFieldError('reportingToHcContactId')" class="error-message">
+                            {{ getFieldError('reportingToHcContactId') }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <qc-contact-selector
+                            label="Follow-up to HC Contact"
+                            [required]="true"
+                            [showCreateButton]="true"
+                            [disabled]="isReadOnly"
+                            [initialValue]="getInitialFollowUpToHcContact()"
+                            (contactSelected)="onFollowUpToHcContactSelected($event)"
+                            (contactCleared)="onFollowUpToHcContactCleared()"
+                        />
+                        <div *ngIf="getFieldError('followUpToHcContactId')" class="error-message">
+                            {{ getFieldError('followUpToHcContactId') }}
                         </div>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block  font-medium text-gray-700 mb-2"> SOP Numbers </label>
-                    <input
-                        pInputText
-                        formControlName="sopNumbers"
-                        placeholder="JV-QDOC-100123, JV-QDOC-100124"
-                        class="w-full"
-                        [readonly]="isReadOnly"
-                    />
-                </div>
-
-                <div>
-                    <label class="block  font-medium text-gray-700 mb-2"> Notes </label>
+                <div class="form-field">
+                    <label class="block text-sm mb-1"> Notes </label>
                     <textarea
                         pTextarea
                         formControlName="notes"
                         placeholder="Emergency contact procedures and additional notes"
-                        rows="3"
+                        rows="4"
                         class="w-full"
                         [readonly]="isReadOnly"
                     >
                     </textarea>
+                    <div *ngIf="getFieldError('notes')" class="error-message">
+                        {{ getFieldError('notes') }}
+                    </div>
                 </div>
             </form>
         </div>
@@ -140,6 +97,12 @@ import { FormSectionType } from '../core/form-section.interface';
     styles: [
         `
             .form-field > * + * {
+                margin-top: 0.25rem;
+            }
+
+            .error-message {
+                color: #ef4444;
+                font-size: 0.875rem;
                 margin-top: 0.25rem;
             }
         `,
@@ -150,22 +113,95 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
 
     createForm(): FormGroup {
         return this.fb.group({
-            emergencyContact1Name: ['', [Validators.maxLength(255)]],
-            emergencyContact1Email: ['', [Validators.email, Validators.maxLength(255)]],
-            emergencyContact2Name: ['', [Validators.maxLength(255)]],
-            emergencyContact2Email: ['', [Validators.email, Validators.maxLength(255)]],
-            reportingToHCName: ['', [Validators.maxLength(255)]],
-            reportingToHCEmail: ['', [Validators.email, Validators.maxLength(255)]],
-            followUpToHCName: ['', [Validators.maxLength(255)]],
-            followUpToHCEmail: ['', [Validators.email, Validators.maxLength(255)]],
-            hasOwnQMS: [false],
-            usesQnCQMS: [false],
-            sopNumbers: ['', [Validators.maxLength(500)]],
+            emergencyContact1Id: ['', [Validators.required]],
+            emergencyContact2Id: ['', [Validators.required]],
+            reportingToHcContactId: ['', [Validators.required]],
+            followUpToHcContactId: ['', [Validators.required]],
             notes: ['', [Validators.maxLength(1000)]],
         });
     }
 
     override ngOnInit(): void {
         super.ngOnInit();
+    }
+
+    getInitialEmergencyContact1(): any {
+        return this.initialData?.emergencyContact1Id ? { id: this.initialData.emergencyContact1Id } : null;
+    }
+
+    getInitialEmergencyContact2(): any {
+        return this.initialData?.emergencyContact2Id ? { id: this.initialData.emergencyContact2Id } : null;
+    }
+
+    getInitialReportingToHcContact(): any {
+        return this.initialData?.reportingToHcContactId ? { id: this.initialData.reportingToHcContactId } : null;
+    }
+
+    getInitialFollowUpToHcContact(): any {
+        return this.initialData?.followUpToHcContactId ? { id: this.initialData.followUpToHcContactId } : null;
+    }
+
+    onEmergencyContact1Selected(contact: any): void {
+        this.form.patchValue({
+            emergencyContact1Id: contact.id,
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onEmergencyContact1Cleared(): void {
+        this.form.patchValue({
+            emergencyContact1Id: '',
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onEmergencyContact2Selected(contact: any): void {
+        this.form.patchValue({
+            emergencyContact2Id: contact.id,
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onEmergencyContact2Cleared(): void {
+        this.form.patchValue({
+            emergencyContact2Id: '',
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onReportingToHcContactSelected(contact: any): void {
+        this.form.patchValue({
+            reportingToHcContactId: contact.id,
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onReportingToHcContactCleared(): void {
+        this.form.patchValue({
+            reportingToHcContactId: '',
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onFollowUpToHcContactSelected(contact: any): void {
+        this.form.patchValue({
+            followUpToHcContactId: contact.id,
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onFollowUpToHcContactCleared(): void {
+        this.form.patchValue({
+            followUpToHcContactId: '',
+        });
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
     }
 }

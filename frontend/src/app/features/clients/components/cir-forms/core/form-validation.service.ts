@@ -4,7 +4,7 @@ import { map } from 'rxjs/operators';
 import { FormSection } from './form-section.interface';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class FormValidationService {
     private validationState$ = new BehaviorSubject<Map<string, boolean>>(new Map());
@@ -26,21 +26,17 @@ export class FormValidationService {
 
     isFormValid(sections: FormSection[]): boolean {
         const validationState = this.validationState$.value;
-        const requiredSections = sections.filter(s => s.isRequired);
+        const requiredSections = sections.filter((s) => s.isRequired);
 
-        return requiredSections.every(section => 
-            validationState.get(section.id) === true
-        );
+        return requiredSections.every((section) => validationState.get(section.id) === true);
     }
 
     isFormValid$(sections$: Observable<FormSection[]>): Observable<boolean> {
         return combineLatest([sections$, this.validationState$]).pipe(
             map(([sections, validationState]) => {
-                const requiredSections = sections.filter(s => s.isRequired);
-                return requiredSections.every(section => 
-                    validationState.get(section.id) === true
-                );
-            })
+                const requiredSections = sections.filter((s) => s.isRequired);
+                return requiredSections.every((section) => validationState.get(section.id) === true);
+            }),
         );
     }
 
@@ -62,15 +58,11 @@ export class FormValidationService {
 
     hasValidationErrors(sections: FormSection[]): boolean {
         const validationState = this.validationState$.value;
-        return sections.some(section => 
-            validationState.get(section.id) === false
-        );
+        return sections.some((section) => validationState.get(section.id) === false);
     }
 
     getInvalidSections(sections: FormSection[]): string[] {
         const validationState = this.validationState$.value;
-        return sections
-            .filter(section => validationState.get(section.id) === false)
-            .map(section => section.id);
+        return sections.filter((section) => validationState.get(section.id) === false).map((section) => section.id);
     }
-} 
+}

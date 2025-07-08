@@ -37,7 +37,7 @@ export class ClientInformationRecordEntity {
     id: string;
 
     @ApiProperty({ example: 'QR-043-5', description: 'Document identifier' })
-    @Column({ type: 'varchar', length: 50, unique: true })
+    @Column({ type: 'varchar', length: 50 })
     documentNumber: string;
 
     @ApiProperty({ example: 'ACME Pharmaceuticals Canada Inc.', description: 'Name of the client' })

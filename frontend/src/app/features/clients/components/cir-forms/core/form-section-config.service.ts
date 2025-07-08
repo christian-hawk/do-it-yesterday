@@ -2,13 +2,12 @@ import { Injectable } from '@angular/core';
 import { FormSection, FormSectionType } from './form-section.interface';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class FormSectionConfigService {
-
     getSectionConfiguration(sectionType: FormSectionType): FormSection {
         const configurations = this.getAllSectionConfigurations();
-        return configurations.find(config => config.id === sectionType) || configurations[0];
+        return configurations.find((config) => config.id === sectionType) || configurations[0];
     }
 
     getAllSectionConfigurations(): FormSection[] {
@@ -241,13 +240,11 @@ export class FormSectionConfigService {
         const allSections = this.getAllSectionConfigurations();
 
         return allSections
-            .map(section => {
-                const existingSections = currentSections.filter(current => 
-                    current.id.startsWith(section.id)
-                );
+            .map((section) => {
+                const existingSections = currentSections.filter((current) => current.id.startsWith(section.id));
                 const sectionCount = existingSections.length;
-                const hasData = existingSections.some(s => s.hasData);
-                const isCompleted = existingSections.every(s => s.isCompleted) && existingSections.length > 0;
+                const hasData = existingSections.some((s) => s.hasData);
+                const isCompleted = existingSections.every((s) => s.isCompleted) && existingSections.length > 0;
 
                 return {
                     ...section,
@@ -256,6 +253,6 @@ export class FormSectionConfigService {
                     isCompleted: isCompleted,
                 };
             })
-            .filter(section => section.id !== FormSectionType.BASIC_INFORMATION);
+            .filter((section) => section.id !== FormSectionType.BASIC_INFORMATION);
     }
-} 
+}

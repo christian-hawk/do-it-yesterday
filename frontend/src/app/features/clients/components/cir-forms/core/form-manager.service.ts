@@ -28,7 +28,7 @@ export class FormManagerService {
         private navigationService: FormNavigationService,
         private sectionManagerService: FormSectionManagerService,
         private transformService: FormDataTransformService,
-        private changeTrackingService: FormChangeTrackingService
+        private changeTrackingService: FormChangeTrackingService,
     ) {}
 
     get sections$(): Observable<FormSection[]> {
@@ -38,7 +38,7 @@ export class FormManagerService {
     get navigationItems$(): Observable<NavigationItem[]> {
         return this.navigationService.createNavigationItems$(
             this.sectionManagerService.sections$,
-            this.validationService.validationState
+            this.validationService.validationState,
         );
     }
 
@@ -95,10 +95,10 @@ export class FormManagerService {
 
     addSection(sectionType: FormSectionType): void {
         this.sectionManagerService.addSection(sectionType);
-        
+
         // After adding, set the new section as active
         const sections = this.sectionManagerService.getCurrentSections();
-        const newSection = sections.find(s => s.id.startsWith(sectionType));
+        const newSection = sections.find((s) => s.id.startsWith(sectionType));
         if (newSection) {
             this.navigationService.setActiveSection(newSection.id);
         }
@@ -120,18 +120,18 @@ export class FormManagerService {
 
     updateSectionData(sectionId: string, data: any): void {
         this.dataService.updateSectionData(sectionId, data);
-        
+
         // Update section completion status
         const isValid = this.validationService.getSectionValidation(sectionId);
         this.sectionManagerService.updateSectionCompletion(sectionId, data, isValid);
-        
+
         // Track changes
         this.changeTrackingService.trackSectionChange(sectionId, data);
     }
 
     updateSectionValidation(sectionId: string, isValid: boolean): void {
         this.validationService.updateSectionValidation(sectionId, isValid);
-        
+
         // Update section completion status
         const data = this.dataService.getSectionData(sectionId);
         this.sectionManagerService.updateSectionCompletion(sectionId, data, isValid);
@@ -164,46 +164,59 @@ export class FormManagerService {
         // Use transform service to convert record to form data
         const populatedData = this.transformService.populateFormDataFromRecord(record);
 
-        // Add sections and populate data
-        Object.keys(populatedData).forEach(sectionId => {
-            const data = populatedData[sectionId];
-            
-            // Determine section type and add if needed
-            if (sectionId.startsWith('organizations')) {
-                if (!this.sectionManagerService.hasSection(FormSectionType.ORGANIZATIONS)) {
-                    this.addSection(FormSectionType.ORGANIZATIONS);
-                }
-            } else if (sectionId.startsWith('products')) {
-                if (!this.sectionManagerService.hasSection(FormSectionType.PRODUCTS)) {
-                    this.addSection(FormSectionType.PRODUCTS);
-                }
-            } else if (sectionId.startsWith('contacts')) {
-                if (!this.sectionManagerService.hasSection(FormSectionType.CONTACTS)) {
-                    this.addSection(FormSectionType.CONTACTS);
-                }
-            } else if (sectionId.startsWith('document-approvals')) {
-                if (!this.sectionManagerService.hasSection(FormSectionType.DOCUMENT_APPROVALS)) {
-                    this.addSection(FormSectionType.DOCUMENT_APPROVALS);
-                }
-            } else if (sectionId === 'recall-process') {
-                this.addSection(FormSectionType.RECALL_PROCESS);
-            } else if (sectionId === 'disposition-process') {
-                this.addSection(FormSectionType.DISPOSITION_PROCESS);
-            } else if (sectionId === 'complaints-process') {
-                this.addSection(FormSectionType.COMPLAINTS_PROCESS);
-            } else if (sectionId === 'temp-excursion-post-release') {
-                this.addSection(FormSectionType.TEMP_EXCURSION_POST_RELEASE);
-            } else if (sectionId.startsWith('hc-lot-release')) {
-                if (!this.sectionManagerService.hasSection(FormSectionType.HC_LOT_RELEASE)) {
-                    this.addSection(FormSectionType.HC_LOT_RELEASE);
-                }
-            } else if (sectionId.startsWith('shipping-process')) {
-                if (!this.sectionManagerService.hasSection(FormSectionType.SHIPPING_PROCESS)) {
-                    this.addSection(FormSectionType.SHIPPING_PROCESS);
-                }
-            }
+        // Group sections by type to determine how many of each type we need
+        const sectionsByType = new Map<FormSectionType, string[]>();
 
-            // Update section data
+        Object.keys(populatedData).forEach((sectionId) => {
+            if (sectionId.startsWith('organizations')) {
+                const existing = sectionsByType.get(FormSectionType.ORGANIZATIONS) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.ORGANIZATIONS, existing);
+            } else if (sectionId.startsWith('products')) {
+                const existing = sectionsByType.get(FormSectionType.PRODUCTS) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.PRODUCTS, existing);
+            } else if (sectionId.startsWith('contacts')) {
+                const existing = sectionsByType.get(FormSectionType.CONTACTS) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.CONTACTS, existing);
+            } else if (sectionId.startsWith('document-approvals')) {
+                const existing = sectionsByType.get(FormSectionType.DOCUMENT_APPROVALS) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.DOCUMENT_APPROVALS, existing);
+            } else if (sectionId.startsWith('hc-lot-release')) {
+                const existing = sectionsByType.get(FormSectionType.HC_LOT_RELEASE) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.HC_LOT_RELEASE, existing);
+            } else if (sectionId.startsWith('shipping-process')) {
+                const existing = sectionsByType.get(FormSectionType.SHIPPING_PROCESS) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.SHIPPING_PROCESS, existing);
+            } else if (sectionId === 'recall-process') {
+                sectionsByType.set(FormSectionType.RECALL_PROCESS, [sectionId]);
+            } else if (sectionId === 'disposition-process') {
+                sectionsByType.set(FormSectionType.DISPOSITION_PROCESS, [sectionId]);
+            } else if (sectionId === 'complaints-process') {
+                sectionsByType.set(FormSectionType.COMPLAINTS_PROCESS, [sectionId]);
+            } else if (sectionId === 'temp-excursion-post-release') {
+                sectionsByType.set(FormSectionType.TEMP_EXCURSION_POST_RELEASE, [sectionId]);
+            }
+        });
+
+        // Add required sections for each type
+        sectionsByType.forEach((sectionIds, sectionType) => {
+            const currentCount = this.sectionManagerService.getSectionCount(sectionType);
+            const requiredCount = sectionIds.length;
+
+            // Add sections until we have enough
+            for (let i = currentCount; i < requiredCount; i++) {
+                this.addSection(sectionType);
+            }
+        });
+
+        // Now populate data for all sections
+        Object.keys(populatedData).forEach((sectionId) => {
+            const data = populatedData[sectionId];
             this.updateSectionData(sectionId, data);
         });
 
@@ -230,5 +243,9 @@ export class FormManagerService {
 
     hasAnyChanges(): boolean {
         return this.changeTrackingService.hasAnyChanges();
+    }
+
+    resetChangeTracking(): void {
+        this.changeTrackingService.resetChangeTracking();
     }
 }

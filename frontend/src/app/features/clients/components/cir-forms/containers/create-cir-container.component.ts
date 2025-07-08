@@ -9,6 +9,7 @@ import { Toast } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { Subject } from 'rxjs';
 import { takeUntil, map, take } from 'rxjs/operators';
+import { firstValueFrom } from 'rxjs';
 
 import { FormManagerService } from '../core/form-manager.service';
 import { FormSectionType, NavigationItem } from '../core/form-section.interface';
@@ -18,6 +19,7 @@ import { CirSectionOperationsService } from '../core/cir-section-operations.serv
 import { CirSaveService } from '../core/cir-save.service';
 import { CirRecordLoaderService } from '../core/cir-record-loader.service';
 import { CanComponentDeactivate } from '@/app/core/guards';
+import { ClientRecordsService } from '@/app/core/services/client-records.service';
 
 import { FormNavigationComponent } from '../form-navigation.component';
 import { AddConfigurationSectionDialogComponent } from '../add-configuration-section-dialog.component';
@@ -118,19 +120,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                             <div
                                 class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6 group-hover:bg-blue-200 transition-colors"
                             >
-                                <svg
-                                    class="w-8 h-8 text-blue-600"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"
-                                    />
-                                </svg>
+                                <span class="material-symbols-outlined w-8 h-8 text-blue-600"> cloud_download </span>
                             </div>
                             <h3 class="text-xl font-semibold text-gray-800 mb-4">Import CIR from PDF</h3>
                             <p class="text-gray-600 mb-6">
@@ -140,33 +130,15 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                             <div class="bg-gray-50 rounded-lg p-4">
                                 <div class=" text-gray-700">
                                     <div class="flex items-center gap-2 mb-2">
-                                        <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                            <path
-                                                fill-rule="evenodd"
-                                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                clip-rule="evenodd"
-                                            />
-                                        </svg>
+                                        <span class="material-symbols-outlined w-4 h-4 text-green-500"> check </span>
                                         <span>AI-powered data extraction</span>
                                     </div>
                                     <div class="flex items-center gap-2 mb-2">
-                                        <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                            <path
-                                                fill-rule="evenodd"
-                                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                clip-rule="evenodd"
-                                            />
-                                        </svg>
+                                        <span class="material-symbols-outlined w-4 h-4 text-green-500"> check </span>
                                         <span>Supports QR-043-5 format</span>
                                     </div>
                                     <div class="flex items-center gap-2">
-                                        <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                            <path
-                                                fill-rule="evenodd"
-                                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                clip-rule="evenodd"
-                                            />
-                                        </svg>
+                                        <span class="material-symbols-outlined w-4 h-4 text-green-500"> check </span>
                                         <span>Faster setup process</span>
                                     </div>
                                 </div>
@@ -182,19 +154,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                             <div
                                 class="w-16 h-16 bg-lime-100 rounded-full flex items-center justify-center mx-auto mb-6 group-hover:bg-lime-200 transition-colors"
                             >
-                                <svg
-                                    class="w-8 h-8 text-lime-600"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        stroke-width="2"
-                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                                    />
-                                </svg>
+                                <span class="material-symbols-outlined w-8 h-8 text-lime-600"> edit </span>
                             </div>
                             <h3 class="text-xl font-semibold text-gray-800 mb-4">Fill in CIR Manually</h3>
                             <p class="text-gray-600 mb-6">
@@ -204,33 +164,15 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                             <div class="bg-gray-50 rounded-lg p-4">
                                 <div class=" text-gray-700">
                                     <div class="flex items-center gap-2 mb-2">
-                                        <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                            <path
-                                                fill-rule="evenodd"
-                                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                clip-rule="evenodd"
-                                            />
-                                        </svg>
+                                        <span class="material-symbols-outlined w-4 h-4 text-green-500"> check </span>
                                         <span>Step-by-step guidance</span>
                                     </div>
                                     <div class="flex items-center gap-2 mb-2">
-                                        <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                            <path
-                                                fill-rule="evenodd"
-                                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                clip-rule="evenodd"
-                                            />
-                                        </svg>
+                                        <span class="material-symbols-outlined w-4 h-4 text-green-500"> check </span>
                                         <span>Dynamic section building</span>
                                     </div>
                                     <div class="flex items-center gap-2">
-                                        <svg class="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                            <path
-                                                fill-rule="evenodd"
-                                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                                                clip-rule="evenodd"
-                                            />
-                                        </svg>
+                                        <span class="material-symbols-outlined w-4 h-4 text-green-500"> check </span>
                                         <span>Complete control over data</span>
                                     </div>
                                 </div>
@@ -273,20 +215,12 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (click)="toggleSection(i)"
                                         class="opacity-25 hover:opacity-50 cursor-pointer transition-all duration-300"
                                     >
-                                        <svg
-                                            class="w-5 h-5 transition-transform"
+                                        <span
+                                            class="material-symbols-outlined w-5 h-5 transition-transform"
                                             [class.rotate-90]="section.isExpanded"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
                                         >
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M9 5l7 7-7 7"
-                                            />
-                                        </svg>
+                                            chevron_right
+                                        </span>
                                     </button>
                                     <h3 class="text-lg font-bold cursor-pointer" (click)="toggleSection(i)">
                                         {{ getSectionTitle(section) }}
@@ -301,16 +235,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                     <button
                                         type="button"
                                         (click)="removeSection(i)"
-                                        class="w-6 h-6 rounded-full bg-red-100 hover:bg-red-200 flex items-center justify-center text-red-600 transition-colors"
+                                        class="w-8 h-8 cursor-pointer rounded-full bg-red-100 hover:bg-red-200 flex items-center justify-center text-red-600 transition-colors"
                                     >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path
-                                                stroke-linecap="round"
-                                                stroke-linejoin="round"
-                                                stroke-width="2"
-                                                d="M6 18L18 6M6 6l12 12"
-                                            />
-                                        </svg>
+                                        <span class="material-symbols-outlined"> close </span>
                                     </button>
                                 </div>
                             </div>
@@ -470,13 +397,14 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
 
                                     <qc-warehouse-details-form
                                         *ngIf="section.type === 'warehouse-details'"
-                                        [initialData]="getSectionData(section.id)"
+                                        [initialData]="formManagerService.getSectionData(section.id)"
+                                        [isReadOnly]="false"
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
-                                    >
-                                    </qc-warehouse-details-form>
+                                        (deleteRequest)="handleWarehouseDelete($event, section.id)"
+                                    ></qc-warehouse-details-form>
 
                                     <div *ngIf="!isSupportedSection(section.type)">
                                         <p class="text-gray-600">{{ section.type }} form will be implemented here</p>
@@ -560,12 +488,13 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     private sectionOperationsService = inject(CirSectionOperationsService);
     private saveService = inject(CirSaveService);
     private recordLoaderService = inject(CirRecordLoaderService);
+    private clientRecordsService = inject(ClientRecordsService);
     private dialog = inject(Dialog);
     private router = inject(Router);
     private route = inject(ActivatedRoute);
     private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
-    
+
     navigationItems = signal<NavigationItem[]>([]);
     isSaving = signal<boolean>(false);
     isEditMode = signal<boolean>(false);
@@ -638,8 +567,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.formManagerService.isFormValid$.pipe(takeUntil(this.destroy$)).subscribe((isValid) => {
             this.formValidState.set(isValid);
         });
-
-
     }
 
     selectCreationMode(mode: 'ai_assisted' | 'manual'): void {
@@ -649,10 +576,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             if (!this.isEditMode()) {
                 this.initializeManualMode();
                 setTimeout(() => {
-                    this.formManagerService.formData$.pipe(
-                        takeUntil(this.destroy$),
-                        take(1)
-                    ).subscribe(formData => {
+                    this.formManagerService.formData$.pipe(takeUntil(this.destroy$), take(1)).subscribe((formData) => {
                         this.formManagerService.setBaselineData(formData);
                     });
                 }, 100);
@@ -746,8 +670,24 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 this.isEditMode.set(true);
                 this.editingRecordId.set(recordId);
 
+                // Reset change tracking after successful save
+                this.formManagerService.formData$.pipe(take(1)).subscribe((formData) => {
+                    // Reset change tracking completely to prevent unsaved changes warning
+                    this.formManagerService.resetChangeTracking();
+                    // Then set the new baseline data
+                    this.formManagerService.setBaselineData(formData);
+                    console.log('Change tracking reset and baseline data updated after create');
+                });
+
                 navigationPromise.then((result) => {
                     console.log('Navigation completed with result:', result);
+                });
+            } else if (recordId) {
+                // For updates, also reset change tracking
+                this.formManagerService.formData$.pipe(take(1)).subscribe((formData) => {
+                    this.formManagerService.resetChangeTracking();
+                    this.formManagerService.setBaselineData(formData);
+                    console.log('Change tracking reset and baseline data updated after update');
                 });
             }
 
@@ -800,6 +740,58 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     canDeactivate(): boolean {
+        // If we're in the process of saving, allow navigation without warning
+        if (this.isSaving()) {
+            return true;
+        }
+
+        // Otherwise, check if there are any unsaved changes
         return !this.formManagerService.hasAnyChanges();
     }
-} 
+
+    async deleteWarehouseDetail(warehouseId: string): Promise<void> {
+        if (!this.editingRecordId()) {
+            console.error('Cannot delete warehouse detail: no editing record ID');
+            return;
+        }
+
+        try {
+            this.isSaving.set(true);
+            await firstValueFrom(
+                this.clientRecordsService.deleteWarehouseDetails(this.editingRecordId()!, warehouseId),
+            );
+
+            // Reload the record to refresh all data
+            await this.recordLoaderService.loadExistingRecord(this.editingRecordId()!);
+
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Success',
+                detail: 'Warehouse detail deleted successfully',
+            });
+        } catch (error) {
+            console.error('Error deleting warehouse detail:', error);
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: 'Failed to delete warehouse detail',
+            });
+        } finally {
+            this.isSaving.set(false);
+        }
+    }
+
+    handleWarehouseDelete(warehouseId: string, sectionId: string): void {
+        if (!warehouseId || !this.editingRecordId()) {
+            console.error('Cannot delete warehouse detail: missing warehouse ID or editing record ID');
+            return;
+        }
+
+        this.deleteWarehouseDetail(warehouseId).then(() => {
+            // Remove the section from the form
+            this.sectionOperationsService.removeSection(
+                this.navigationItems().findIndex((item) => item.id === sectionId),
+            );
+        });
+    }
+}

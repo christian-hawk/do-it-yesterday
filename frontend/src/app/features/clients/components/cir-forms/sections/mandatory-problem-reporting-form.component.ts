@@ -15,7 +15,7 @@ import { FormSectionType } from '../core/form-section.interface';
             <form [formGroup]="form" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Assessment Organization </label>
+                        <label class="block text-sm mb-1"> Assessment Organization </label>
                         <input
                             pInputText
                             formControlName="assessmentOrganization"
@@ -25,7 +25,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Assessment Email </label>
+                        <label class="block text-sm mb-1"> Assessment Email </label>
                         <input
                             pInputText
                             formControlName="assessmentEmail"
@@ -35,7 +35,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Reporting to HC Organization </label>
+                        <label class="block text-sm mb-1"> Reporting to HC Organization </label>
                         <input
                             pInputText
                             formControlName="reportingToHCOrganization"
@@ -45,7 +45,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Reporting to HC Email </label>
+                        <label class="block text-sm mb-1"> Reporting to HC Email </label>
                         <input
                             pInputText
                             formControlName="reportingToHCEmail"
@@ -55,7 +55,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div class="md:col-span-2">
-                        <label class="block  font-medium text-gray-700 mb-2"> Notes </label>
+                        <label class="block text-sm mb-1"> Notes </label>
                         <textarea
                             pTextarea
                             formControlName="notes"

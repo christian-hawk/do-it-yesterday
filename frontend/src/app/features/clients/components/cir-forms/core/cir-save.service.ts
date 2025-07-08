@@ -7,18 +7,18 @@ import { CirAssociationService } from './cir-association.service';
 import { EntityType } from '@qc/shared';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class CirSaveService {
     constructor(
         private formManagerService: FormManagerService,
         private clientRecordsService: ClientRecordsService,
-        private associationService: CirAssociationService
+        private associationService: CirAssociationService,
     ) {}
 
     async saveRecord(isCreating: boolean, editingRecordId?: string | null): Promise<any> {
         console.log('=== SAVE RECORD START ===');
-        
+
         const formData = this.formManagerService.getFormData();
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
         console.log('Form data:', formData);
@@ -165,28 +165,32 @@ export class CirSaveService {
             await this.clientRecordsService.associateOrganization(clientRecordId, sectionData.id).toPromise();
         } else if (sectionData.id && !this.associationService.isNewAssignment(sectionData, 'organizations')) {
             console.log('Updating existing organization with ID:', sectionData.id);
-            await this.clientRecordsService.updateOrganization(sectionData.id, {
-                organizationName: sectionData.organizationName,
-                organizationType: sectionData.organizationType,
-                address: sectionData.address,
-                delNumber: sectionData.delNumber,
-                nhpSiteLicence: sectionData.nhpSiteLicence,
-                mdelNumber: sectionData.mdelNumber,
-                dealersLicence: sectionData.dealersLicence,
-                notes: sectionData.notes,
-            }).toPromise();
+            await this.clientRecordsService
+                .updateOrganization(sectionData.id, {
+                    organizationName: sectionData.organizationName,
+                    organizationType: sectionData.organizationType,
+                    address: sectionData.address,
+                    delNumber: sectionData.delNumber,
+                    nhpSiteLicence: sectionData.nhpSiteLicence,
+                    mdelNumber: sectionData.mdelNumber,
+                    dealersLicence: sectionData.dealersLicence,
+                    notes: sectionData.notes,
+                })
+                .toPromise();
         } else {
             console.log('Creating new organization...');
-            const newOrg: any = await this.clientRecordsService.createOrganization({
-                organizationName: sectionData.organizationName,
-                organizationType: sectionData.organizationType,
-                address: sectionData.address,
-                delNumber: sectionData.delNumber,
-                nhpSiteLicence: sectionData.nhpSiteLicence,
-                mdelNumber: sectionData.mdelNumber,
-                dealersLicence: sectionData.dealersLicence,
-                notes: sectionData.notes,
-            }).toPromise();
+            const newOrg: any = await this.clientRecordsService
+                .createOrganization({
+                    organizationName: sectionData.organizationName,
+                    organizationType: sectionData.organizationType,
+                    address: sectionData.address,
+                    delNumber: sectionData.delNumber,
+                    nhpSiteLicence: sectionData.nhpSiteLicence,
+                    mdelNumber: sectionData.mdelNumber,
+                    dealersLicence: sectionData.dealersLicence,
+                    notes: sectionData.notes,
+                })
+                .toPromise();
 
             const organizationId = newOrg?.id || newOrg?.data?.id;
             if (organizationId) {
@@ -203,20 +207,24 @@ export class CirSaveService {
             await this.clientRecordsService.associateProduct(clientRecordId, sectionData.id).toPromise();
         } else if (sectionData.id && !this.associationService.isNewAssignment(sectionData, 'products')) {
             console.log('Updating existing product with ID:', sectionData.id);
-            await this.clientRecordsService.updateProduct(sectionData.id, {
-                productName: sectionData.productName,
-                alternateName: sectionData.alternateName,
-                approvalLaunchNotes: sectionData.approvalLaunchNotes,
-                discontinuationNotes: sectionData.discontinuationNotes,
-            }).toPromise();
+            await this.clientRecordsService
+                .updateProduct(sectionData.id, {
+                    productName: sectionData.productName,
+                    alternateName: sectionData.alternateName,
+                    approvalLaunchNotes: sectionData.approvalLaunchNotes,
+                    discontinuationNotes: sectionData.discontinuationNotes,
+                })
+                .toPromise();
         } else {
             console.log('Creating new product...');
-            const newProduct: any = await this.clientRecordsService.createProduct({
-                productName: sectionData.productName,
-                alternateName: sectionData.alternateName,
-                approvalLaunchNotes: sectionData.approvalLaunchNotes,
-                discontinuationNotes: sectionData.discontinuationNotes,
-            }).toPromise();
+            const newProduct: any = await this.clientRecordsService
+                .createProduct({
+                    productName: sectionData.productName,
+                    alternateName: sectionData.alternateName,
+                    approvalLaunchNotes: sectionData.approvalLaunchNotes,
+                    discontinuationNotes: sectionData.discontinuationNotes,
+                })
+                .toPromise();
 
             const productId = newProduct?.id || newProduct?.data?.id;
             if (productId) {
@@ -232,38 +240,46 @@ export class CirSaveService {
 
         if (!sectionData.id) {
             console.log('Creating new contact...');
-            const newContact: any = await this.clientRecordsService.createContact({
-                fullName: sectionData.fullName,
-                positionTitle: sectionData.positionTitle,
-                email: sectionData.email,
-                phone: sectionData.phone,
-            }).toPromise();
+            const newContact: any = await this.clientRecordsService
+                .createContact({
+                    fullName: sectionData.fullName,
+                    positionTitle: sectionData.positionTitle,
+                    email: sectionData.email,
+                    phone: sectionData.phone,
+                })
+                .toPromise();
 
             const contactId = newContact?.id || newContact?.data?.id;
             if (contactId) {
-                await this.clientRecordsService.createEntityContact({
-                    entityId: clientRecordId,
-                    entityType: EntityType.CLIENT_RECORD,
-                    contactId: contactId,
-                    context: sectionData.context,
-                    roleDescription: sectionData.roleDescription,
-                }).toPromise();
+                await this.clientRecordsService
+                    .createEntityContact({
+                        entityId: clientRecordId,
+                        entityType: EntityType.CLIENT_RECORD,
+                        contactId: contactId,
+                        context: sectionData.context,
+                        roleDescription: sectionData.roleDescription,
+                    })
+                    .toPromise();
             }
         } else if (isNewAssignment) {
             console.log('Creating entity contact relationship for existing contact with ID:', sectionData.id);
-            await this.clientRecordsService.createEntityContact({
-                entityId: clientRecordId,
-                entityType: EntityType.CLIENT_RECORD,
-                contactId: sectionData.id,
-                context: sectionData.context,
-                roleDescription: sectionData.roleDescription,
-            }).toPromise();
-        } else {
-            if (sectionData.entityContactId) {
-                await this.clientRecordsService.updateEntityContact(sectionData.entityContactId, {
+            await this.clientRecordsService
+                .createEntityContact({
+                    entityId: clientRecordId,
+                    entityType: EntityType.CLIENT_RECORD,
+                    contactId: sectionData.id,
                     context: sectionData.context,
                     roleDescription: sectionData.roleDescription,
-                }).toPromise();
+                })
+                .toPromise();
+        } else {
+            if (sectionData.entityContactId) {
+                await this.clientRecordsService
+                    .updateEntityContact(sectionData.entityContactId, {
+                        context: sectionData.context,
+                        roleDescription: sectionData.roleDescription,
+                    })
+                    .toPromise();
             }
         }
     }
@@ -276,7 +292,11 @@ export class CirSaveService {
         }
     }
 
-    private async saveDispositionProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveDispositionProcessConfig(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         if (sectionData.id) {
             await this.clientRecordsService.updateDispositionProcessConfig(sectionData.id, sectionData).toPromise();
         } else {
@@ -284,7 +304,11 @@ export class CirSaveService {
         }
     }
 
-    private async saveComplaintsProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveComplaintsProcessConfig(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         console.log(`Saving complaints process config ${sectionId}:`, sectionData);
     }
 
@@ -300,7 +324,11 @@ export class CirSaveService {
         console.log(`Saving returns process config ${sectionId}:`, sectionData);
     }
 
-    private async saveDestructionProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveDestructionProcessConfig(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         console.log(`Saving destruction process config ${sectionId}:`, sectionData);
     }
 
@@ -308,41 +336,67 @@ export class CirSaveService {
         console.log(`Saving HC lot release config ${sectionId}:`, sectionData);
     }
 
-    private async saveMedicalDeviceReleaseConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveMedicalDeviceReleaseConfig(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         console.log(`Saving medical device release config ${sectionId}:`, sectionData);
     }
 
-    private async saveMandatoryProblemReportingConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveMandatoryProblemReportingConfig(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         console.log(`Saving mandatory problem reporting config ${sectionId}:`, sectionData);
     }
 
-    private async saveShippingProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveShippingProcessConfig(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         console.log(`Saving shipping process config ${sectionId}:`, sectionData);
     }
 
-    private async saveDocumentApprovalSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveDocumentApprovalSection(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         if (sectionData.id) {
-            await this.clientRecordsService.updateDocumentApproval(clientRecordId, sectionData.id, {
-                signerName: sectionData.signerName,
-                signedBy: sectionData.signedBy,
-                signingReason: sectionData.signingReason,
-                signingTime: sectionData.signingTime ? sectionData.signingTime.toISOString() : undefined,
-                signatureHash: sectionData.signatureHash,
-            }).toPromise();
+            await this.clientRecordsService
+                .updateDocumentApproval(clientRecordId, sectionData.id, {
+                    signerName: sectionData.signerName,
+                    signedBy: sectionData.signedBy,
+                    signingReason: sectionData.signingReason,
+                    signingTime: sectionData.signingTime ? sectionData.signingTime.toISOString() : undefined,
+                    signatureHash: sectionData.signatureHash,
+                })
+                .toPromise();
         } else {
-            await this.clientRecordsService.createDocumentApproval(clientRecordId, {
-                signerName: sectionData.signerName,
-                signedBy: sectionData.signedBy,
-                signingReason: sectionData.signingReason,
-                signingTime: sectionData.signingTime ? sectionData.signingTime.toISOString() : undefined,
-                signatureHash: sectionData.signatureHash,
-            }).toPromise();
+            await this.clientRecordsService
+                .createDocumentApproval(clientRecordId, {
+                    signerName: sectionData.signerName,
+                    signedBy: sectionData.signedBy,
+                    signingReason: sectionData.signingReason,
+                    signingTime: sectionData.signingTime ? sectionData.signingTime.toISOString() : undefined,
+                    signatureHash: sectionData.signatureHash,
+                })
+                .toPromise();
         }
     }
 
-    private async saveWarehouseDetailsSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+    private async saveWarehouseDetailsSection(
+        clientRecordId: string,
+        sectionId: string,
+        sectionData: any,
+    ): Promise<void> {
         if (sectionData.id) {
-            await this.clientRecordsService.updateWarehouseDetails(clientRecordId, sectionData.id, sectionData).toPromise();
+            await this.clientRecordsService
+                .updateWarehouseDetails(clientRecordId, sectionData.id, sectionData)
+                .toPromise();
         } else {
             await this.clientRecordsService.createWarehouseDetails(clientRecordId, sectionData).toPromise();
         }
@@ -353,4 +407,4 @@ export class CirSaveService {
         const d = new Date(date);
         return d.toISOString().split('T')[0];
     }
-} 
+}

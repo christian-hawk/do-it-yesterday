@@ -24,7 +24,7 @@ interface PvProcessConfig {
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
                 <!-- AE Assessment Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Adverse Event (AE) Assessment</h4>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -37,7 +37,7 @@ interface PvProcessConfig {
                         />
 
                         <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1"> AE Reporting Email </label>
+                            <label class="block text-sm mb-1"> AE Reporting Email </label>
                             <input
                                 pInputText
                                 formControlName="aeReportingEmail"
@@ -55,7 +55,7 @@ interface PvProcessConfig {
                 </div>
 
                 <!-- PMS Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Post-Market Surveillance (PMS)</h4>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -68,7 +68,7 @@ interface PvProcessConfig {
                         />
 
                         <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1"> PMS Email </label>
+                            <label class="block text-sm mb-1"> PMS Email </label>
                             <input
                                 pInputText
                                 formControlName="pmsEmail"
@@ -86,7 +86,7 @@ interface PvProcessConfig {
                 </div>
 
                 <!-- Literature Search Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Literature Search</h4>
 
                     <qc-organization-selector
@@ -100,7 +100,7 @@ interface PvProcessConfig {
 
                 <!-- Notes -->
                 <div class="form-field">
-                    <label class="block  font-medium text-gray-700 mb-1"> Process Notes </label>
+                    <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
                         pTextarea
                         formControlName="notes"

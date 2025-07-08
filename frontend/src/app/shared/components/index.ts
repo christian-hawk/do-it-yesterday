@@ -6,3 +6,5 @@ export * from './password-form.component';
 export * from './sms-setup.component';
 export * from './totp-setup.component';
 export * from './entity-selection';
+export * from './contact-form/contact-form.component';
+export * from './contact-selector-wrapper/contact-selector-wrapper.component';

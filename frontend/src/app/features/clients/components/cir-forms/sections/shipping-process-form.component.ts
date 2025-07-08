@@ -8,7 +8,8 @@ import { DropdownModule } from 'primeng/dropdown';
 import { ButtonModule } from 'primeng/button';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ContactSelectorComponent, ProductSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
 import { takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
@@ -48,12 +49,12 @@ interface ShippingProcessConfig {
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
                 <!-- Basic Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Basic Configuration</h4>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1"> Warehouse Detail </label>
+                            <label class="block text-sm mb-1"> Warehouse Detail </label>
                             <div class="flex gap-2">
                                 <p-dropdown
                                     formControlName="warehouseDetailId"
@@ -102,7 +103,7 @@ interface ShippingProcessConfig {
                         </div>
 
                         <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1">
+                            <label class="block text-sm mb-1">
                                 Direction
                                 <span class="text-red-500">*</span>
                             </label>
@@ -121,7 +122,7 @@ interface ShippingProcessConfig {
                 </div>
 
                 <!-- Temperature Control -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Temperature Control</h4>
 
                     <div class="space-y-4">
@@ -147,7 +148,7 @@ interface ShippingProcessConfig {
                         </div>
 
                         <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1"> Container or Vehicle Type </label>
+                            <label class="block text-sm mb-1"> Container or Vehicle Type </label>
                             <textarea
                                 pTextarea
                                 formControlName="containerOrVehicleType"
@@ -162,7 +163,7 @@ interface ShippingProcessConfig {
                 </div>
 
                 <!-- Data Loggers -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Temperature Data Loggers</h4>
 
                     <div class="space-y-4">
@@ -192,7 +193,7 @@ interface ShippingProcessConfig {
                             *ngIf="form.get('tempDataLoggersUsed')?.value"
                         >
                             <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1"> Logger Type </label>
+                                <label class="block text-sm mb-1"> Logger Type </label>
                                 <input
                                     pInputText
                                     formControlName="loggerType"
@@ -203,7 +204,7 @@ interface ShippingProcessConfig {
                             </div>
 
                             <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1"> Logger Location </label>
+                                <label class="block text-sm mb-1"> Logger Location </label>
                                 <p-dropdown
                                     formControlName="loggerLocation"
                                     [options]="loggerLocationOptions"
@@ -219,9 +220,9 @@ interface ShippingProcessConfig {
                     </div>
                 </div>
 
-                <!-- Special Services -->
-                <div class="border-b pb-6">
-                    <h4 class="text-lg font-medium text-gray-800 mb-4">Special Services</h4>
+                <!-- Heating Services -->
+                <div class="border-b border-b-gray-200 pb-6">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Heating Services</h4>
 
                     <div class="space-y-4">
                         <div class="flex items-start space-x-3">
@@ -239,16 +240,16 @@ interface ShippingProcessConfig {
                                 >
                                     Heated Service Required
                                 </label>
-                                <p class="text-xs text-gray-500 mt-1">Heated service is required during cold months</p>
+                                <p class="text-xs text-gray-500 mt-1">Heated service is required for this product</p>
                             </div>
                         </div>
 
                         <div class="form-field" *ngIf="form.get('heatedServiceRequired')?.value">
-                            <label class="block  font-medium text-gray-700 mb-1"> Heated Service Date Range </label>
+                            <label class="block text-sm mb-1"> Heated Service Date Range </label>
                             <input
                                 pInputText
                                 formControlName="heatedServiceDateRange"
-                                placeholder="e.g., November-March"
+                                placeholder="e.g., October 15 - April 15"
                                 class="w-full"
                                 [readonly]="isReadOnly"
                             />
@@ -267,10 +268,10 @@ interface ShippingProcessConfig {
                                     for="protectFromFreezingRequired"
                                     class="block  font-medium text-gray-700 cursor-pointer"
                                 >
-                                    Protect from Freezing Required (Outbound)
+                                    Protect from Freezing Required
                                 </label>
                                 <p class="text-xs text-gray-500 mt-1">
-                                    Special protection from freezing is required for outbound shipments
+                                    Product must be protected from freezing during transport
                                 </p>
                             </div>
                         </div>
@@ -278,12 +279,12 @@ interface ShippingProcessConfig {
                 </div>
 
                 <!-- Transportation Provider -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Transportation Provider</h4>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1"> Transportation Provider Name </label>
+                            <label class="block text-sm mb-1"> Provider Name </label>
                             <input
                                 pInputText
                                 formControlName="transportationProviderName"
@@ -295,6 +296,7 @@ interface ShippingProcessConfig {
 
                         <qc-contact-selector
                             label="Logistics Contact"
+                            [showCreateButton]="true"
                             [disabled]="isReadOnly"
                             [initialValue]="getInitialLogisticsContact()"
                             (contactSelected)="onLogisticsContactSelected($event)"
@@ -305,7 +307,7 @@ interface ShippingProcessConfig {
 
                 <!-- Notes -->
                 <div class="form-field">
-                    <label class="block  font-medium text-gray-700 mb-1"> Process Notes </label>
+                    <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
                         pTextarea
                         formControlName="notes"
@@ -335,6 +337,10 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
     protected override destroy$ = new Subject<void>();
     warehouseOptions: any[] = [];
     isLoadingWarehouses = false;
+
+    private cachedInitialLogisticsContact: any = null;
+    private cachedInitialProduct: any = null;
+    private lastInitialDataHash: string = '';
 
     directionOptions = [
         { label: 'Inbound', value: 'Inbound' },
@@ -439,6 +445,28 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
     }
 
     getInitialLogisticsContact(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedValues();
+            this.lastInitialDataHash = currentHash;
+        }
+        return this.cachedInitialLogisticsContact;
+    }
+
+    private refreshCachedValues(): void {
+        this.cachedInitialLogisticsContact = this.buildInitialLogisticsContact();
+        this.cachedInitialProduct = this.buildInitialProduct();
+    }
+
+    private getInitialDataHash(): string {
+        if (!this.initialData) return '';
+        return JSON.stringify({
+            logisticsContactId: this.initialData.logisticsContactId,
+            productId: this.initialData.productId,
+        });
+    }
+
+    private buildInitialLogisticsContact(): any {
         if (this.initialData && this.initialData.logisticsContactId) {
             return { id: this.initialData.logisticsContactId };
         }
@@ -462,6 +490,15 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
     }
 
     getInitialProduct(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedValues();
+            this.lastInitialDataHash = currentHash;
+        }
+        return this.cachedInitialProduct;
+    }
+
+    private buildInitialProduct(): any {
         if (this.initialData && this.initialData.productId) {
             return { id: this.initialData.productId };
         }

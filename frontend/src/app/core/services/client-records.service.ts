@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, of, forkJoin } from 'rxjs';
-import { expand, map, reduce, switchMap } from 'rxjs/operators';
+import { expand, map, reduce, switchMap, catchError } from 'rxjs/operators';
 import { APP_CONFIG } from '@environments/environment';
 
 import { ResponsePaginatedWrapper } from '@/app/shared/dto';
@@ -212,7 +212,24 @@ export class ClientRecordsService {
     }
 
     getWarehouseDetails(clientRecordId: string): Observable<WarehouseDetails[]> {
-        return this.fetchAllPages<WarehouseDetails>(`${this.apiUrl}/${clientRecordId}/warehouse-details`);
+        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/warehouse-details`).pipe(
+            map((response) => {
+                // Check if the response has a data property
+                if (response && response.data) {
+                    return response.data;
+                }
+                // If the response is already an array, return it
+                if (Array.isArray(response)) {
+                    return response;
+                }
+                // If the response is not in the expected format, return an empty array
+                return [];
+            }),
+            catchError((error) => {
+                console.error('Error fetching warehouse details:', error);
+                return of([]);
+            }),
+        );
     }
 
     createWarehouseDetails(
@@ -239,8 +256,23 @@ export class ClientRecordsService {
     }
 
     getWarehouseProductManagement(clientRecordId: string): Observable<WarehouseProductManagement[]> {
-        return this.fetchAllPages<WarehouseProductManagement>(
-            `${this.apiUrl}/${clientRecordId}/warehouse-product-management`,
+        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/warehouse-product-management`).pipe(
+            map((response) => {
+                // Check if the response has a data property
+                if (response && response.data) {
+                    return response.data;
+                }
+                // If the response is already an array, return it
+                if (Array.isArray(response)) {
+                    return response;
+                }
+                // If the response is not in the expected format, return an empty array
+                return [];
+            }),
+            catchError((error) => {
+                console.error('Error fetching warehouse product management:', error);
+                return of([]);
+            }),
         );
     }
 
@@ -458,6 +490,171 @@ export class ClientRecordsService {
         return this.http.delete<void>(`${APP_CONFIG.apiUrl}/disposition-process-config/${configId}`);
     }
 
+    createHCLotReleaseConfig(clientRecordId: string, configData: any): Observable<HCLotReleaseConfig> {
+        return this.http.post<HCLotReleaseConfig>(`${this.apiUrl}/${clientRecordId}/hc-lot-release-config`, configData);
+    }
+
+    updateHCLotReleaseConfig(configId: string, configData: any): Observable<HCLotReleaseConfig> {
+        return this.http.patch<HCLotReleaseConfig>(
+            `${APP_CONFIG.apiUrl}/hc-lot-release-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteHCLotReleaseConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/hc-lot-release-config/${configId}`);
+    }
+
+    createComplaintsProcessConfig(clientRecordId: string, configData: any): Observable<ComplaintsProcessConfig> {
+        return this.http.post<ComplaintsProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/complaints-process-config`,
+            configData,
+        );
+    }
+
+    updateComplaintsProcessConfig(configId: string, configData: any): Observable<ComplaintsProcessConfig> {
+        return this.http.patch<ComplaintsProcessConfig>(
+            `${APP_CONFIG.apiUrl}/complaints-process-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteComplaintsProcessConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/complaints-process-config/${configId}`);
+    }
+
+    createPVProcessConfig(clientRecordId: string, configData: any): Observable<PVProcessConfig> {
+        return this.http.post<PVProcessConfig>(`${this.apiUrl}/${clientRecordId}/pv-process-config`, configData);
+    }
+
+    updatePVProcessConfig(configId: string, configData: any): Observable<PVProcessConfig> {
+        return this.http.patch<PVProcessConfig>(`${APP_CONFIG.apiUrl}/pv-process-config/${configId}`, configData);
+    }
+
+    deletePVProcessConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/pv-process-config/${configId}`);
+    }
+
+    createTempExcursionPostReleaseConfig(
+        clientRecordId: string,
+        configData: any,
+    ): Observable<TempExcursionPostReleaseConfig> {
+        return this.http.post<TempExcursionPostReleaseConfig>(
+            `${this.apiUrl}/${clientRecordId}/temp-excursion-post-release-config`,
+            configData,
+        );
+    }
+
+    updateTempExcursionPostReleaseConfig(
+        configId: string,
+        configData: any,
+    ): Observable<TempExcursionPostReleaseConfig> {
+        return this.http.patch<TempExcursionPostReleaseConfig>(
+            `${APP_CONFIG.apiUrl}/temp-excursion-post-release-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteTempExcursionPostReleaseConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/temp-excursion-post-release-config/${configId}`);
+    }
+
+    createReturnsProcessConfig(clientRecordId: string, configData: any): Observable<ReturnsProcessConfig> {
+        return this.http.post<ReturnsProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/returns-process-config`,
+            configData,
+        );
+    }
+
+    updateReturnsProcessConfig(configId: string, configData: any): Observable<ReturnsProcessConfig> {
+        return this.http.patch<ReturnsProcessConfig>(
+            `${APP_CONFIG.apiUrl}/returns-process-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteReturnsProcessConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/returns-process-config/${configId}`);
+    }
+
+    createDestructionProcessConfig(clientRecordId: string, configData: any): Observable<DestructionProcessConfig> {
+        return this.http.post<DestructionProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/destruction-process-config`,
+            configData,
+        );
+    }
+
+    updateDestructionProcessConfig(configId: string, configData: any): Observable<DestructionProcessConfig> {
+        return this.http.patch<DestructionProcessConfig>(
+            `${APP_CONFIG.apiUrl}/destruction-process-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteDestructionProcessConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/destruction-process-config/${configId}`);
+    }
+
+    createMedicalDeviceReleaseConfig(clientRecordId: string, configData: any): Observable<MedicalDeviceReleaseConfig> {
+        return this.http.post<MedicalDeviceReleaseConfig>(
+            `${this.apiUrl}/${clientRecordId}/medical-device-release-config`,
+            configData,
+        );
+    }
+
+    updateMedicalDeviceReleaseConfig(configId: string, configData: any): Observable<MedicalDeviceReleaseConfig> {
+        return this.http.patch<MedicalDeviceReleaseConfig>(
+            `${APP_CONFIG.apiUrl}/medical-device-release-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteMedicalDeviceReleaseConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/medical-device-release-config/${configId}`);
+    }
+
+    createMandatoryProblemReportingConfig(
+        clientRecordId: string,
+        configData: any,
+    ): Observable<MandatoryProblemReportingConfig> {
+        return this.http.post<MandatoryProblemReportingConfig>(
+            `${this.apiUrl}/${clientRecordId}/mandatory-problem-reporting-config`,
+            configData,
+        );
+    }
+
+    updateMandatoryProblemReportingConfig(
+        configId: string,
+        configData: any,
+    ): Observable<MandatoryProblemReportingConfig> {
+        return this.http.patch<MandatoryProblemReportingConfig>(
+            `${APP_CONFIG.apiUrl}/mandatory-problem-reporting-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteMandatoryProblemReportingConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/mandatory-problem-reporting-config/${configId}`);
+    }
+
+    createShippingProcessConfig(clientRecordId: string, configData: any): Observable<ShippingProcessConfig> {
+        return this.http.post<ShippingProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/shipping-process-config`,
+            configData,
+        );
+    }
+
+    updateShippingProcessConfig(configId: string, configData: any): Observable<ShippingProcessConfig> {
+        return this.http.patch<ShippingProcessConfig>(
+            `${APP_CONFIG.apiUrl}/shipping-process-config/${configId}`,
+            configData,
+        );
+    }
+
+    deleteShippingProcessConfig(configId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/shipping-process-config/${configId}`);
+    }
+
     createDocumentApproval(
         clientRecordId: string,
         approvalData: CreateDocumentApprovalRequestDto,
@@ -485,5 +682,13 @@ export class ClientRecordsService {
 
     deleteDocumentApproval(clientRecordId: string, approvalId: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/document-approvals/${approvalId}`);
+    }
+
+    getClientStatistics(): Observable<any> {
+        return this.http.get<any>(`${this.apiUrl}/statistics/overview`).pipe(map((response) => response.data));
+    }
+
+    getProduct(id: string): Observable<Product> {
+        return this.http.get<any>(`${this.productsApiUrl}/${id}`).pipe(map((response) => response.data || response));
     }
 }

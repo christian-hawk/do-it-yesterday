@@ -29,7 +29,6 @@ interface HcLotReleaseConfig {
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
-                <!-- Product Selection -->
                 <qc-product-selector
                     label="Product"
                     [required]="true"
@@ -39,10 +38,9 @@ interface HcLotReleaseConfig {
                     (productCleared)="onProductCleared()"
                 />
 
-                <!-- Submission Configuration -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                     <div class="form-field">
-                        <label class="block  font-medium text-gray-700 mb-1"> Submitted By * </label>
+                        <label class="block text-sm mb-1"> Submitted By * </label>
                         <p-dropdown
                             formControlName="submittedBy"
                             [options]="submittedByOptions"
@@ -59,7 +57,7 @@ interface HcLotReleaseConfig {
                     </div>
 
                     <div class="form-field">
-                        <label class="block  font-medium text-gray-700 mb-1"> Health Canada Submission Email </label>
+                        <label class="block text-sm mb-1"> Health Canada Submission Email </label>
                         <input
                             pInputText
                             formControlName="submissionEmailTo"
@@ -74,9 +72,8 @@ interface HcLotReleaseConfig {
                     </div>
                 </div>
 
-                <!-- Notes -->
                 <div class="form-field">
-                    <label class="block  font-medium text-gray-700 mb-1"> Process Notes </label>
+                    <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
                         pTextarea
                         formControlName="notes"
@@ -119,6 +116,9 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
         { label: 'Other', value: 'OTHER' },
     ];
 
+    private cachedInitialProduct: any = null;
+    private lastInitialDataHash: string = '';
+
     createForm(): FormGroup {
         return this.fb.group({
             productId: [''],
@@ -133,11 +133,38 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
     }
 
     getInitialProduct(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedValues();
+            this.lastInitialDataHash = currentHash;
+        }
+        return this.cachedInitialProduct;
+    }
+
+    private refreshCachedValues(): void {
+        this.cachedInitialProduct = this.buildInitialProduct();
+    }
+
+    private getInitialDataHash(): string {
+        if (!this.initialData) return '';
+        return JSON.stringify({
+            productId: this.initialData.productId,
+            productName: this.initialData.productName,
+        });
+    }
+
+    private buildInitialProduct(): any {
         if (this.initialData && this.initialData.productId) {
-            return {
-                id: this.initialData.productId,
-                productName: this.initialData.productName || 'Unknown Product',
-            };
+            if (this.initialData.productName) {
+                return {
+                    id: this.initialData.productId,
+                    productName: this.initialData.productName,
+                };
+            } else {
+                return {
+                    id: this.initialData.productId,
+                };
+            }
         }
         return null;
     }

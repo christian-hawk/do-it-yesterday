@@ -198,18 +198,45 @@ import {
                                         >
                                             {{ storageType.label }}
                                         </label>
-                                        <p class="text-xs opacity-50 mt-1" *ngIf="storageType.description">
-                                            {{ storageType.description }}
-                                        </p>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <div class="border-t border-t-gray-200 pt-8 mt-10">
-                            <h4 class="text-lg font-bold mb-1">Licensable Activities</h4>
+                            <h4 class="text-lg font-semibold mb-1">General Overview</h4>
                             <p class="opacity-50 mb-6 font-light text-sm">
-                                Select all activities that the client is licensed to perform
+                                Select all product types that apply to this client
+                            </p>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div
+                                    *ngFor="let overviewType of generalOverviewTypes"
+                                    class="flex items-start space-x-3"
+                                >
+                                    <p-checkbox
+                                        [formControlName]="'generalOverview_' + overviewType.value"
+                                        [binary]="true"
+                                        [inputId]="'generalOverview_' + overviewType.value"
+                                        [disabled]="isReadOnly"
+                                    />
+                                    <div class="flex-1">
+                                        <label
+                                            [for]="'generalOverview_' + overviewType.value"
+                                            class="block  font-medium text-gray-700 cursor-pointer"
+                                        >
+                                            {{ overviewType.label }}
+                                        </label>
+                                        <p class="text-sm text-gray-500 mt-1">{{ overviewType.description }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-t-gray-200 pt-8 mt-10">
+                            <h4 class="text-lg font-semibold mb-1">Licensable Activities</h4>
+                            <p class="opacity-50 mb-6 font-light text-sm">
+                                Select all activities that apply to this client
                             </p>
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -222,68 +249,35 @@ import {
                                         [binary]="true"
                                         [inputId]="'licensableActivity_' + activityType.value"
                                         [disabled]="isReadOnly"
-                                    >
-                                    </p-checkbox>
+                                    />
                                     <div class="flex-1">
                                         <label
                                             [for]="'licensableActivity_' + activityType.value"
-                                            class="block font-medium text-gray-700 cursor-pointer"
+                                            class="block  font-medium text-gray-700 cursor-pointer"
                                         >
                                             {{ activityType.label }}
                                         </label>
-                                        <p class="text-xs opacity-50 mt-1" *ngIf="activityType.description">
-                                            {{ activityType.description }}
-                                        </p>
+                                        <p class="text-sm text-gray-500 mt-1">{{ activityType.description }}</p>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <div class="border-t border-t-gray-200 pt-8 mt-10">
-                            <h4 class="text-lg font-semibold mb-1">General Overview</h4>
+                            <h4 class="text-lg font-semibold mb-1">Document Control</h4>
                             <p class="opacity-50 mb-6 font-light text-sm">
-                                Select all product types that apply to this client
+                                Configure document control settings for this client
                             </p>
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                <div
-                                    *ngFor="let overviewType of generalOverviewTypes"
-                                    class="flex items-start space-x-3"
-                                >
-                                    <p-checkbox
-                                        [formControlName]="'generalOverview_' + overviewType.value"
-                                        [binary]="true"
-                                        [inputId]="'generalOverview_' + overviewType.value"
-                                        [disabled]="isReadOnly"
-                                    >
-                                    </p-checkbox>
-                                    <div class="flex-1">
-                                        <label
-                                            [for]="'generalOverview_' + overviewType.value"
-                                            class="block font-medium text-gray-700 cursor-pointer"
-                                        >
-                                            {{ overviewType.label }}
-                                        </label>
-                                        <p class="text-xs opacity-50 mt-1" *ngIf="overviewType.description">
-                                            {{ overviewType.description }}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="border-t border-t-gray-200 pt-8 mt-10">
-                            <h4 class="text-lg font-semibold mb-3">Client Quality Manual</h4>
-
                             <div class="form-field">
-                                <label class="block text-sm mb-1" for="documentControlToClient">
-                                    Document Control to send to Client?
+                                <label class="block text-sm mb-1" for="documentControlType">
+                                    Document Control Type
                                 </label>
                                 <p-select
-                                    id="documentControlToClient"
-                                    formControlName="documentControlToClient"
+                                    id="documentControlType"
+                                    formControlName="documentControlType"
                                     [options]="documentControlOptions"
-                                    placeholder="Select option"
+                                    placeholder="Select document control type"
                                     class="w-full"
                                     [disabled]="isReadOnly"
                                 >
@@ -293,6 +287,7 @@ import {
                             <div *ngIf="shouldShowDocumentControlContact()" class="mt-4">
                                 <qc-contact-selector
                                     label="Document Control Contact"
+                                    [showCreateButton]="true"
                                     [disabled]="isReadOnly"
                                     [initialValue]="getInitialDocumentControlContact()"
                                     (contactSelected)="onDocumentControlContactSelected($event)"
@@ -393,6 +388,9 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     private clientRecordsService = inject(ClientRecordsService);
 
     documentNumberCheckInProgress = false;
+
+    private cachedInitialDocumentControlContact: any = null;
+    private lastFormControlValueHash: string = '';
 
     generalOverviewTypes = [
         { value: GeneralOverviewType.OTC_DRUG, label: 'OTC Drug', description: 'Over-the-counter medications' },
@@ -511,7 +509,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             asOfDate: ['', [Validators.required]],
             servicesProvidedByQc: ['', [Validators.required]],
             generalOverviewNotes: [''],
-            documentControlToClient: [''],
+            documentControlType: [''],
             documentControlContact: [''],
             sopTrainingDeliveryElectronically: [false],
             sopTrainingDeliveryOnsite: [false],
@@ -760,7 +758,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     }
 
     shouldShowDocumentControlContact(): boolean {
-        const documentControlValue = this.form.get('documentControlToClient')?.value;
+        const documentControlValue = this.form.get('documentControlType')?.value;
         return (
             documentControlValue &&
             documentControlValue !== DocumentControlType.NO &&
@@ -814,6 +812,27 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     }
 
     getInitialDocumentControlContact(): any {
+        const currentHash = this.getFormControlValueHash();
+        if (currentHash !== this.lastFormControlValueHash) {
+            this.refreshCachedDocumentControlContact();
+            this.lastFormControlValueHash = currentHash;
+        }
+        return this.cachedInitialDocumentControlContact;
+    }
+
+    private refreshCachedDocumentControlContact(): void {
+        this.cachedInitialDocumentControlContact = this.buildInitialDocumentControlContact();
+    }
+
+    private getFormControlValueHash(): string {
+        const contactId = this.form.get('documentControlContact')?.value;
+        return JSON.stringify({
+            contactId: contactId,
+            hasInitialData: !!this.initialData,
+        });
+    }
+
+    private buildInitialDocumentControlContact(): any {
         if (this.initialData && this.form.get('documentControlContact')?.value) {
             return {
                 id: this.form.get('documentControlContact')?.value,
@@ -827,12 +846,8 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         this.form.patchValue({
             documentControlContact: contact.id,
         });
-        this.formChange.emit(this.form.value);
+        this.handleDocumentControlContactChange(contact.id);
         this.validationChange.emit(this.isValid);
-
-        if (this.initialData?.id) {
-            this.handleDocumentControlContactChange(contact.id);
-        }
     }
 
     onDocumentControlContactCleared(): void {

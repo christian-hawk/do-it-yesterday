@@ -39,14 +39,14 @@ type ContactWithRole = ContactWithRoleResponseDto;
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div>
-                                    <label class="block  font-medium text-gray-700 mb-1">Address</label>
+                                    <label class="block text-sm mb-1">Address</label>
                                     <div class=" text-gray-900">{{ org.address || 'Not specified' }}</div>
                                 </div>
                             </div>
 
                             <div class="space-y-3">
                                 <div>
-                                    <label class="block  font-medium text-gray-700 mb-2">Licensing Information</label>
+                                    <label class="block text-sm mb-1">Licensing Information</label>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                                         <div *ngIf="org.delNumber">
                                             <span class="text-xs font-medium text-gray-500">DEL Number</span>
@@ -104,7 +104,7 @@ type ContactWithRole = ContactWithRoleResponseDto;
                     </div>
 
                     <div *ngIf="org.notes" class="mt-4 pt-4 border-t border-gray-200">
-                        <label class="block  font-medium text-gray-700 mb-1">Notes</label>
+                        <label class="block text-sm mb-1">Notes</label>
                         <div class=" text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
                     </div>
                 </div>

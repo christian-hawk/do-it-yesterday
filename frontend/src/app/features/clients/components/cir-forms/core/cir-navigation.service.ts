@@ -11,7 +11,7 @@ export interface DynamicFormSection {
 }
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class CirNavigationService {
     private destroy$ = new Subject<void>();
@@ -108,4 +108,4 @@ export class CirNavigationService {
         this.destroy$.complete();
         this.scrollSpyEnabled = false;
     }
-} 
+}

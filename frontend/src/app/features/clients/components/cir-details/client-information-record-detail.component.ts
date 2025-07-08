@@ -20,6 +20,7 @@ import { SopsTabComponent } from './sops-tab.component';
 import { ProcessConfigsTabComponent } from './process-configs-tab.component';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
+import { Router } from '@angular/router';
 
 @Component({
     selector: 'qc-client-information-record-detail',
@@ -171,6 +172,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     constructor(
         private route: ActivatedRoute,
         private clientRecordsService: ClientRecordsService,
+        private router: Router,
     ) {}
 
     ngOnInit(): void {
@@ -184,6 +186,15 @@ export class ClientInformationRecordDetailComponent implements OnInit {
                 this.loadClientRecord(id);
                 this.loadAllConfigurations(id);
                 this.loadStatistics(id);
+            }
+        });
+
+        // Check if there's a tab parameter in the URL query params
+        this.route.queryParamMap.subscribe((params) => {
+            const tab = params.get('tab');
+            if (tab && this.tabs.find((t) => t.id === tab)) {
+                console.log('Setting active tab from URL:', tab);
+                this.activeTab.set(tab);
             }
         });
     }
@@ -364,5 +375,12 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     onTabChange(tab: string): void {
         console.log('Tab changed to:', tab);
         this.activeTab.set(tab);
+
+        // Update URL with the current tab
+        this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { tab },
+            queryParamsHandling: 'merge',
+        });
     }
 }

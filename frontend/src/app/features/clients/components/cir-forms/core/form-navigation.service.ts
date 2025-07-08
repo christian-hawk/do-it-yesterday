@@ -4,7 +4,7 @@ import { map } from 'rxjs/operators';
 import { FormSection, NavigationItem } from './form-section.interface';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class FormNavigationService {
     private activeSection$ = new BehaviorSubject<string>('');
@@ -29,24 +29,24 @@ export class FormNavigationService {
 
     createNavigationItems$(
         sections$: Observable<FormSection[]>,
-        validationState$: Observable<Map<string, boolean>>
+        validationState$: Observable<Map<string, boolean>>,
     ): Observable<NavigationItem[]> {
         return combineLatest([sections$, validationState$, this.activeSection$]).pipe(
             map(([sections, validationState, activeSection]) =>
-                sections.map(section => ({
+                sections.map((section) => ({
                     id: section.id,
                     title: section.title,
                     isActive: section.id === activeSection,
                     isCompleted: section.isCompleted,
                     isRequired: section.isRequired,
                     hasErrors: !validationState.get(section.id),
-                }))
-            )
+                })),
+            ),
         );
     }
 
     findSectionIndex(sections: FormSection[], sectionId: string): number {
-        return sections.findIndex(section => section.id === sectionId);
+        return sections.findIndex((section) => section.id === sectionId);
     }
 
     getNextSection(sections: FormSection[], currentSectionId: string): FormSection | null {
@@ -84,10 +84,8 @@ export class FormNavigationService {
     }
 
     navigateToFirstIncompleteSection(sections: FormSection[]): boolean {
-        const incompleteSection = sections.find(section => 
-            section.isRequired && !section.isCompleted
-        );
-        
+        const incompleteSection = sections.find((section) => section.isRequired && !section.isCompleted);
+
         if (incompleteSection) {
             this.setActiveSection(incompleteSection.id);
             return true;
@@ -95,18 +93,13 @@ export class FormNavigationService {
         return false;
     }
 
-    navigateToFirstErrorSection(
-        sections: FormSection[], 
-        validationState: Map<string, boolean>
-    ): boolean {
-        const errorSection = sections.find(section => 
-            validationState.get(section.id) === false
-        );
-        
+    navigateToFirstErrorSection(sections: FormSection[], validationState: Map<string, boolean>): boolean {
+        const errorSection = sections.find((section) => validationState.get(section.id) === false);
+
         if (errorSection) {
             this.setActiveSection(errorSection.id);
             return true;
         }
         return false;
     }
-} 
+}

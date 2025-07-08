@@ -49,6 +49,14 @@ export class ClientInformationRecordService {
     async create(data: CreateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
         const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
         
+        // Check if document number is already in use by a non-deleted record
+        if (clientRecordData.documentNumber) {
+            const exists = await this.isDuplicateDocumentNumber(clientRecordData.documentNumber);
+            if (exists) {
+                throw new ConflictException(`Document number "${clientRecordData.documentNumber}" already exists`);
+            }
+        }
+        
         const clientRecord = this.clientInformationRecordRepository.create(clientRecordData);
         
         try {
@@ -68,9 +76,6 @@ export class ClientInformationRecordService {
 
             return await this.findOne(savedClientRecord.id);
         } catch (error) {
-            if (error.code === '23505' && error.constraint === 'UQ_863228cdb724ef52834b4593f8a') {
-                throw new ConflictException(`Document number "${clientRecordData.documentNumber}" already exists`);
-            }
             throw error;
         }
     }
@@ -91,6 +96,7 @@ export class ClientInformationRecordService {
             limit,
             offset,
             relations: ['licensableActivities', 'generalOverview', 'documentApprovals', 'productStorageConfigs'],
+            withDeleted: false,
         };
 
         if (documentNumber) {
@@ -147,6 +153,15 @@ export class ClientInformationRecordService {
         const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
         
         const clientRecord = await this.findOne(id);
+        
+        // Check if document number is being changed and if it already exists
+        if (clientRecordData.documentNumber && clientRecordData.documentNumber !== clientRecord.documentNumber) {
+            const exists = await this.isDuplicateDocumentNumber(clientRecordData.documentNumber, id);
+            if (exists) {
+                throw new ConflictException(`Document number "${clientRecordData.documentNumber}" already exists`);
+            }
+        }
+        
         Object.assign(clientRecord, clientRecordData);
         const updatedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
 
@@ -310,8 +325,6 @@ export class ClientInformationRecordService {
         return await this.entityContactService.getContactsByEntityIdAndType(clientRecordId, EntityType.CLIENT_RECORD);
     }
 
-
-
     private async saveGeneralOverview(clientRecordId: string, overviewTypes: GeneralOverviewType[]): Promise<void> {
         const overviewEntities = overviewTypes.map(type => 
             this.generalOverviewRepository.create({
@@ -371,13 +384,72 @@ export class ClientInformationRecordService {
     }
 
     private async updateProductStorageConfigs(clientRecordId: string, storageTypes: StorageType[]): Promise<void> {
-        await this.productStorageRepository.createQueryBuilder()
-            .delete()
-            .where('client_information_record_id = :clientRecordId', { clientRecordId })
-            .execute();
+        await this.productStorageRepository.delete({ clientInformationRecordId: clientRecordId });
         
         if (storageTypes.length > 0) {
-            await this.saveProductStorageConfigs(clientRecordId, storageTypes);
+            const storageConfigs = storageTypes.map(type => 
+                this.productStorageRepository.create({
+                    clientInformationRecordId: clientRecordId,
+                    storageType: type
+                })
+            );
+            await this.productStorageRepository.save(storageConfigs);
         }
+    }
+
+    async getStatistics(): Promise<any> {
+        const [totalRecords, totalProducts, totalOrganizations, totalContacts] = await Promise.all([
+            this.clientInformationRecordRepository.count(),
+            this.productService['productRepository'].count(),
+            this.organizationService['organizationRepository'].count(),
+            this.entityContactService['entityContactRepository'].count()
+        ]);
+
+        const recentActivity = await this.getRecentActivity();
+
+        return {
+            overview: {
+                totalRecords,
+                totalProducts,
+                totalOrganizations,
+                totalContacts
+            },
+            recentActivity
+        };
+    }
+
+    private async getRecentActivity(): Promise<any[]> {
+        const recentRecords = await this.clientInformationRecordRepository.find({
+            order: { updatedAt: 'DESC' },
+            take: 5
+        });
+
+        return recentRecords.map(record => ({
+            type: 'Client Information Record Updated',
+            clientName: record.clientName,
+            timestamp: record.updatedAt,
+            documentNumber: record.documentNumber
+        }));
+    }
+
+    /**
+     * Checks if a document number is already in use by a non-deleted record
+     * 
+     * @param documentNumber - The document number to check
+     * @param excludeId - Optional ID to exclude from the check (used during updates)
+     * @returns Promise<boolean> - True if the document number is a duplicate
+     */
+    private async isDuplicateDocumentNumber(documentNumber: string, excludeId?: string): Promise<boolean> {
+        const query = this.clientInformationRecordRepository
+            .createQueryBuilder('record')
+            .where('record.documentNumber = :documentNumber', { documentNumber })
+            .andWhere('record.deletedAt IS NULL');
+            
+        if (excludeId) {
+            query.andWhere('record.id != :excludeId', { excludeId });
+        }
+        
+        const count = await query.getCount();
+        return count > 0;
     }
 }

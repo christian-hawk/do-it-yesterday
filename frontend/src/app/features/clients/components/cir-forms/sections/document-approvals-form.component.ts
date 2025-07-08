@@ -20,7 +20,7 @@ import { takeUntil } from 'rxjs/operators';
             <form [formGroup]="form" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="form-field">
-                        <label class="block font-medium text-gray-700 mb-2"> Signer Name * </label>
+                        <label class="block text-sm mb-1"> Signer Name * </label>
                         <input
                             pInputText
                             formControlName="signerName"
@@ -35,7 +35,7 @@ import { takeUntil } from 'rxjs/operators';
                     </div>
 
                     <div class="form-field">
-                        <label class="block font-medium text-gray-700 mb-2"> Signed By (Digital ID) </label>
+                        <label class="block text-sm mb-1"> Signed By (Digital ID) </label>
                         <input
                             pInputText
                             formControlName="signedBy"
@@ -46,7 +46,7 @@ import { takeUntil } from 'rxjs/operators';
                     </div>
 
                     <div class="form-field">
-                        <label class="block font-medium text-gray-700 mb-2"> Signing Time </label>
+                        <label class="block text-sm mb-1"> Signing Time </label>
                         <p-calendar
                             formControlName="signingTime"
                             [showTime]="true"
@@ -59,7 +59,7 @@ import { takeUntil } from 'rxjs/operators';
                     </div>
 
                     <div class="form-field">
-                        <label class="block font-medium text-gray-700 mb-2"> Signature Hash </label>
+                        <label class="block text-sm mb-1"> Signature Hash </label>
                         <input
                             pInputText
                             formControlName="signatureHash"
@@ -70,7 +70,7 @@ import { takeUntil } from 'rxjs/operators';
                     </div>
 
                     <div class="form-field col-span-full">
-                        <label class="block font-medium text-gray-700 mb-2"> Signing Reason </label>
+                        <label class="block text-sm mb-1"> Signing Reason </label>
                         <textarea
                             pTextarea
                             formControlName="signingReason"
@@ -84,24 +84,9 @@ import { takeUntil } from 'rxjs/operators';
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class DocumentApprovalsFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.DOCUMENT_APPROVALS;
-
-    private clientRecordsService = inject(ClientRecordsService);
 
     isFormValid = computed(() => {
         return this.form.valid && this.form.get('signerName')?.value?.trim();
@@ -126,7 +111,6 @@ export class DocumentApprovalsFormComponent extends BaseFormComponent implements
 
     private checkInitialData(): void {
         if (this.initialData && this.initialData.id) {
-            // We have existing data, populate the form
             this.form.patchValue({
                 id: this.initialData.id,
                 signerName: this.initialData.signerName || '',
@@ -135,10 +119,8 @@ export class DocumentApprovalsFormComponent extends BaseFormComponent implements
                 signingTime: this.initialData.signingTime ? new Date(this.initialData.signingTime) : null,
                 signatureHash: this.initialData.signatureHash || '',
             });
-            // Emit form data with ID
             this.formChange.emit(this.form.value);
         } else {
-            // No existing data, set default signing time to current time
             this.form.patchValue({
                 signingTime: new Date(),
             });

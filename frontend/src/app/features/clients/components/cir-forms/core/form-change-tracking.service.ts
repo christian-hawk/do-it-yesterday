@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class FormChangeTrackingService {
     private originalData = new Map<string, any>();
@@ -16,7 +16,10 @@ export class FormChangeTrackingService {
             this.changeTracker.set(key, false);
         });
 
-        console.log('FormChangeTrackingService.setBaselineData() - baseline data set for change tracking:', this.originalData);
+        console.log(
+            'FormChangeTrackingService.setBaselineData() - baseline data set for change tracking:',
+            this.originalData,
+        );
     }
 
     trackSectionChange(sectionId: string, currentData: any): void {
@@ -48,7 +51,7 @@ export class FormChangeTrackingService {
     }
 
     hasAnyChanges(): boolean {
-        return Array.from(this.changeTracker.values()).some(changed => changed);
+        return Array.from(this.changeTracker.values()).some((changed) => changed);
     }
 
     resetChangeTracking(): void {
@@ -69,23 +72,23 @@ export class FormChangeTrackingService {
         return new Map(this.changeTracker);
     }
 
-    getChangeSummary(): { 
-        totalSections: number, 
-        changedSections: number, 
-        changedSectionIds: string[] 
+    getChangeSummary(): {
+        totalSections: number;
+        changedSections: number;
+        changedSectionIds: string[];
     } {
         const changedSectionIds = this.getChangedSections();
         return {
             totalSections: this.changeTracker.size,
             changedSections: changedSectionIds.length,
-            changedSectionIds
+            changedSectionIds,
         };
     }
 
     private deepClone(obj: any): any {
         if (obj === null || typeof obj !== 'object') return obj;
         if (obj instanceof Date) return new Date(obj.getTime());
-        if (obj instanceof Array) return obj.map(item => this.deepClone(item));
+        if (obj instanceof Array) return obj.map((item) => this.deepClone(item));
         if (typeof obj === 'object') {
             const cloned: any = {};
             for (const key in obj) {
@@ -127,4 +130,4 @@ export class FormChangeTrackingService {
 
         return true;
     }
-} 
+}

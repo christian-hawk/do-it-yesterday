@@ -19,30 +19,21 @@ import { FormSectionType } from '../core/form-section.interface';
                         <label class="block  font-medium text-gray-700 mb-4"> Approval Requirements </label>
                         <div class="flex gap-4 mb-4">
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="approvedByQnCOnly"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="approvedByQnCOnly" [binary]="true" />
                                 <label class="">Approved by Q&C Only</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="approvedByQnCAndClient"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="approvedByQnCAndClient" [binary]="true" />
                                 <label class="">Approved by Q&C and Client</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="certificateOfDestructionReq"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="certificateOfDestructionReq" [binary]="true" />
                                 <label class="">Certificate of Destruction Required</label>
                             </div>
                         </div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Warehouse Damage Report Reference </label>
+                        <label class="block text-sm mb-1"> Warehouse Damage Report Reference </label>
                         <input
                             pInputText
                             formControlName="warehouseDamageReportRef"
@@ -52,7 +43,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Product on Hold Report Details </label>
+                        <label class="block text-sm mb-1"> Product on Hold Report Details </label>
                         <input
                             pInputText
                             formControlName="productOnHoldReportDetails"
@@ -62,7 +53,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Short-Dated Report Details </label>
+                        <label class="block text-sm mb-1"> Short-Dated Report Details </label>
                         <input
                             pInputText
                             formControlName="shortDatedReportDetails"
@@ -72,7 +63,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div class="md:col-span-2">
-                        <label class="block  font-medium text-gray-700 mb-2"> Notes </label>
+                        <label class="block text-sm mb-1"> Notes </label>
                         <textarea
                             pTextarea
                             formControlName="notes"

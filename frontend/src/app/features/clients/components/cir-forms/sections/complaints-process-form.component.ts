@@ -38,7 +38,7 @@ interface ComplaintsProcessConfig {
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
                 <!-- Intake Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Intake Configuration</h4>
 
                     <div class="space-y-4">
@@ -52,7 +52,7 @@ interface ComplaintsProcessConfig {
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1"> Intake Report Email </label>
+                                <label class="block text-sm mb-1"> Intake Report Email </label>
                                 <input
                                     pInputText
                                     formControlName="intakeReportEmail"
@@ -68,7 +68,7 @@ interface ComplaintsProcessConfig {
                             </div>
 
                             <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1"> Intake Report Phone </label>
+                                <label class="block text-sm mb-1"> Intake Report Phone </label>
                                 <input
                                     pInputText
                                     formControlName="intakeReportPhone"
@@ -82,12 +82,12 @@ interface ComplaintsProcessConfig {
                 </div>
 
                 <!-- Email Flow Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Email Flow Configuration</h4>
 
                     <div class="space-y-4">
                         <div class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1"> First Provided To Email </label>
+                            <label class="block text-sm mb-1"> First Provided To Email </label>
                             <input
                                 pInputText
                                 formControlName="firstProvidedToEmail"
@@ -105,7 +105,7 @@ interface ComplaintsProcessConfig {
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1"> Q&C Receives From Email </label>
+                                <label class="block text-sm mb-1"> Q&C Receives From Email </label>
                                 <input
                                     pInputText
                                     formControlName="qncReceivesFromEmail"
@@ -121,7 +121,7 @@ interface ComplaintsProcessConfig {
                             </div>
 
                             <div class="form-field">
-                                <label class="block  font-medium text-gray-700 mb-1"> Q&C Sends To Email </label>
+                                <label class="block text-sm mb-1"> Q&C Sends To Email </label>
                                 <input
                                     pInputText
                                     formControlName="qncSendsToEmail"
@@ -140,20 +140,17 @@ interface ComplaintsProcessConfig {
                 </div>
 
                 <!-- Reconciliation Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Reconciliation Configuration</h4>
 
                     <div class="space-y-4">
                         <div class="flex items-center gap-3">
-                            <p-checkbox
-                                formControlName="reconciliationRequired"
-                                [binary]="true"
-                            />
+                            <p-checkbox formControlName="reconciliationRequired" [binary]="true" />
                             <label class=" font-medium text-gray-700"> Reconciliation Check Required </label>
                         </div>
 
                         <div *ngIf="form.get('reconciliationRequired')?.value" class="form-field">
-                            <label class="block  font-medium text-gray-700 mb-1"> Reconciliation Frequency </label>
+                            <label class="block text-sm mb-1"> Reconciliation Frequency </label>
                             <p-dropdown
                                 formControlName="reconciliationFrequency"
                                 [options]="reconciliationFrequencyOptions"
@@ -167,11 +164,11 @@ interface ComplaintsProcessConfig {
                 </div>
 
                 <!-- Investigation Configuration -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Investigation Configuration</h4>
 
                     <div class="form-field">
-                        <label class="block  font-medium text-gray-700 mb-1"> Investigation Report From </label>
+                        <label class="block text-sm mb-1"> Investigation Report From </label>
                         <input
                             pInputText
                             formControlName="investigationReportFrom"
@@ -185,7 +182,7 @@ interface ComplaintsProcessConfig {
 
                 <!-- Notes -->
                 <div class="form-field">
-                    <label class="block  font-medium text-gray-700 mb-1"> Process Notes </label>
+                    <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
                         pTextarea
                         formControlName="notes"

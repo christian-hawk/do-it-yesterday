@@ -8,6 +8,8 @@ export const unsavedChangesGuard: CanDeactivateFn<CanComponentDeactivate> = (com
     if (component.canDeactivate()) {
         return true;
     }
-    
-    return confirm('You have unsaved changes. Are you sure you want to leave this page? All unsaved changes will be lost.');
-}; 
+
+    return confirm(
+        'You have unsaved changes. Are you sure you want to leave this page? All unsaved changes will be lost.',
+    );
+};

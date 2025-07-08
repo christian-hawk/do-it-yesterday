@@ -14,39 +14,39 @@ import { ShippingProcessConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">Shipping Direction</label>
+                        <label class="block text-sm mb-1">Shipping Direction</label>
                         <div class=" text-gray-900">{{ config.shippingDirection }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">Shipping Couriers</label>
+                        <label class="block text-sm mb-1">Shipping Couriers</label>
                         <div class=" text-gray-900">{{ config.shippingCouriers || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">Shipment Notification Email</label>
+                        <label class="block text-sm mb-1">Shipment Notification Email</label>
                         <div class=" text-gray-900">{{ config.shipmentNotificationEmail || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">Advance Notification Requirements</label>
+                        <label class="block text-sm mb-1">Advance Notification Requirements</label>
                         <div class=" text-gray-900">{{ config.advanceNotificationReq || 'Not specified' }}</div>
                     </div>
                 </div>
 
                 <div *ngIf="config.deliveryScheduleRestrictions" class="mt-6">
-                    <label class="block  font-medium text-gray-700 mb-2">Delivery Schedule Restrictions</label>
+                    <label class="block text-sm mb-1">Delivery Schedule Restrictions</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">
                         {{ config.deliveryScheduleRestrictions }}
                     </div>
                 </div>
 
                 <div *ngIf="config.specialHandlingInstructions" class="mt-4">
-                    <label class="block  font-medium text-gray-700 mb-2">Special Handling Instructions</label>
+                    <label class="block text-sm mb-1">Special Handling Instructions</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">
                         {{ config.specialHandlingInstructions }}
                     </div>
                 </div>
 
                 <div *ngIf="config.notes" class="mt-4">
-                    <label class="block  font-medium text-gray-700 mb-2">Notes</label>
+                    <label class="block text-sm mb-1">Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>

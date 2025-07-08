@@ -15,7 +15,7 @@ import { FormSectionType } from '../core/form-section.interface';
             <form [formGroup]="form" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Device Class </label>
+                        <label class="block text-sm mb-1"> Device Class </label>
                         <select
                             formControlName="deviceClass"
                             class="w-full border border-gray-300 rounded-md px-3 py-2"
@@ -31,31 +31,22 @@ import { FormSectionType } from '../core/form-section.interface';
                     <div class="md:col-span-2">
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="receivedIntoQuarantine"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="receivedIntoQuarantine" [binary]="true" />
                                 <label class="">Received into Quarantine</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="verificationByQnCRequired"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="verificationByQnCRequired" [binary]="true" />
                                 <label class="">Verification by Q&C Required</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="destructionApprovedByQnC"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="destructionApprovedByQnC" [binary]="true" />
                                 <label class="">Destruction Approved by Q&C</label>
                             </div>
                         </div>
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block  font-medium text-gray-700 mb-2"> Comments </label>
+                        <label class="block text-sm mb-1"> Comments </label>
                         <textarea
                             pTextarea
                             formControlName="comments"

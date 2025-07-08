@@ -28,7 +28,10 @@ export class WarehouseDetailsEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     warehouseName: string;
 
-    @ApiProperty({ example: '123 Industrial Ave, Toronto, ON M1B 2C3', description: 'Physical address of the warehouse' })
+    @ApiProperty({
+        example: '123 Industrial Ave, Toronto, ON M1B 2C3',
+        description: 'Physical address of the warehouse',
+    })
     @Column({ type: 'varchar', length: 500, nullable: true })
     warehouseAddress: string;
 
@@ -36,7 +39,10 @@ export class WarehouseDetailsEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     warehouseWebsite: string;
 
-    @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174003', description: 'Contact person ID for the warehouse' })
+    @ApiProperty({
+        example: '123e4567-e89b-12d3-a456-426614174003',
+        description: 'Contact person ID for the warehouse',
+    })
     @Column({ type: 'uuid', name: 'warehouse_contact_id', nullable: true })
     warehouseContactId: string;
 
@@ -112,7 +118,10 @@ export class WarehouseDetailsEntity {
     @Column({ type: 'varchar', length: 100, nullable: true })
     gdpCertificationNumber: string;
 
-    @ApiProperty({ example: 'Cold chain storage for temperature-sensitive products', description: 'Special handling requirements for products' })
+    @ApiProperty({
+        example: 'Cold chain storage for temperature-sensitive products',
+        description: 'Special handling requirements for products',
+    })
     @Column({ type: 'text', nullable: true })
     specialHandlingRequirements: string;
 

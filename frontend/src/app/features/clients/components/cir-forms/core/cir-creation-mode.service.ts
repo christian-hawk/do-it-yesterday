@@ -7,7 +7,7 @@ export enum CreationMode {
 }
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class CirCreationModeService {
     private creationModeSignal = signal<CreationMode>(CreationMode.NOT_SELECTED);
@@ -27,4 +27,4 @@ export class CirCreationModeService {
     isMode(mode: CreationMode): boolean {
         return this.creationModeSignal() === mode;
     }
-} 
+}

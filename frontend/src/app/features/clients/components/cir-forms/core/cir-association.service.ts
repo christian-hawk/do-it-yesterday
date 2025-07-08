@@ -11,7 +11,7 @@ interface RelationConfig {
 }
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class CirAssociationService {
     private originalAssociations = new Map<string, any[]>();
@@ -160,4 +160,4 @@ export class CirAssociationService {
     clearOriginalAssociations(): void {
         this.originalAssociations.clear();
     }
-} 
+}

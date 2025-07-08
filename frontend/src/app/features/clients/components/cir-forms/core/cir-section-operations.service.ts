@@ -4,7 +4,7 @@ import { FormManagerService } from './form-manager.service';
 import { DynamicFormSection } from './cir-navigation.service';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class CirSectionOperationsService {
     private dynamicSections = signal<DynamicFormSection[]>([]);
@@ -18,7 +18,7 @@ export class CirSectionOperationsService {
     updateDynamicSections(sections: any[]): void {
         const nonBasicSections = sections.filter((s) => s.id !== FormSectionType.BASIC_INFORMATION);
         const current = this.dynamicSections();
-        
+
         if (current.length !== nonBasicSections.length) {
             console.log('Updating dynamic sections - section count changed:', {
                 before: current.length,
@@ -137,4 +137,4 @@ export class CirSectionOperationsService {
     resetDynamicSections(): void {
         this.dynamicSections.set([]);
     }
-} 
+}

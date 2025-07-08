@@ -302,4 +302,13 @@ export class ClientInformationRecordsController {
         const contacts = await this.clientInformationRecordService.getContacts(id);
         return contacts;
     }
+
+    @Get('statistics/overview')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get overall client statistics for dashboard' })
+    @ApiResponse({ status: 200, description: 'Overall client statistics.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    async getStatistics(): Promise<any> {
+        return await this.clientInformationRecordService.getStatistics();
+    }
 }

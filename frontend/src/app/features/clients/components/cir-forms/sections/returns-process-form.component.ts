@@ -18,37 +18,25 @@ import { FormSectionType } from '../core/form-section.interface';
                     <div class="md:col-span-2">
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="noReturnPolicyForSterile"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="noReturnPolicyForSterile" [binary]="true" />
                                 <label class="">No Return Policy for Sterile Products</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="allowReturnToStock"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="allowReturnToStock" [binary]="true" />
                                 <label class="">Allow Return to Stock</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="tempExcursionAssociated"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="tempExcursionAssociated" [binary]="true" />
                                 <label class="">Temperature Excursion Associated</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="damageExpiredShortDated"
-                                    [binary]="true"
-                                />
+                                <p-checkbox formControlName="damageExpiredShortDated" [binary]="true" />
                                 <label class="">Damage/Expired/Short-Dated</label>
                             </div>
                         </div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-2"> Returns Form Used Reference </label>
+                        <label class="block text-sm mb-1"> Returns Form Used Reference </label>
                         <input
                             pInputText
                             formControlName="returnsFormUsedRef"
@@ -58,7 +46,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         />
                     </div>
                     <div class="md:col-span-2">
-                        <label class="block  font-medium text-gray-700 mb-2"> Notes </label>
+                        <label class="block text-sm mb-1"> Notes </label>
                         <textarea
                             pTextarea
                             formControlName="notes"

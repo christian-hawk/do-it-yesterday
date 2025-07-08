@@ -21,7 +21,10 @@ import { forkJoin } from 'rxjs';
                     </div>
                     <div class="p-6">
                         <div class="grid grid-cols-1 gap-6">
-                            <div *ngFor="let warehouse of warehouseDetails()" class="border rounded-lg p-4">
+                            <div
+                                *ngFor="let warehouse of warehouseDetails()"
+                                class="border border-gray-200 rounded-lg p-4"
+                            >
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
                                         <label class=" font-medium text-gray-700">Warehouse Name</label>
@@ -201,7 +204,7 @@ export class WarehouseTabComponent implements OnInit {
         this.loadWarehouseData();
     }
 
-    private loadWarehouseData() {
+    loadWarehouseData() {
         this.loading.set(true);
 
         forkJoin({
@@ -209,8 +212,19 @@ export class WarehouseTabComponent implements OnInit {
             management: this.clientRecordsService.getWarehouseProductManagement(this.clientRecordId),
         }).subscribe({
             next: (data) => {
-                this.warehouseDetails.set(data.details);
-                this.warehouseProductManagement.set(data.management);
+                // Check if data is actually an array
+                if (!Array.isArray(data.details)) {
+                    this.warehouseDetails.set([]);
+                } else {
+                    this.warehouseDetails.set(data.details);
+                }
+
+                if (!Array.isArray(data.management)) {
+                    this.warehouseProductManagement.set([]);
+                } else {
+                    this.warehouseProductManagement.set(data.management);
+                }
+
                 this.loading.set(false);
             },
             error: (error) => {

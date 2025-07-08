@@ -14,46 +14,46 @@ import { PvProcessConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">PV Notification Contact</label>
+                        <label class="block text-sm mb-1">PV Notification Contact</label>
                         <div class=" text-gray-900">{{ getContactName(config.pvNotificationContactId || '') }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">PSUR Contact</label>
+                        <label class="block text-sm mb-1">PSUR Contact</label>
                         <div class=" text-gray-900">{{ getContactName(config.psurContactId || '') }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">RMP Contact</label>
+                        <label class="block text-sm mb-1">RMP Contact</label>
                         <div class=" text-gray-900">{{ getContactName(config.rmpContactId || '') }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">Standardized AE Form Required</label>
+                        <label class="block text-sm mb-1">Standardized AE Form Required</label>
                         <div class=" text-gray-900">{{ config.standardizedAeFormRequired ? 'Yes' : 'No' }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">AE Form Reference</label>
+                        <label class="block text-sm mb-1">AE Form Reference</label>
                         <div class=" text-gray-900">{{ config.aeFormReference || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">SAE Reporting Timeline</label>
+                        <label class="block text-sm mb-1">SAE Reporting Timeline</label>
                         <div class=" text-gray-900">{{ config.saeReportingTimeline || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">AE Reporting Timeline</label>
+                        <label class="block text-sm mb-1">AE Reporting Timeline</label>
                         <div class=" text-gray-900">{{ config.aeReportingTimeline || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block  font-medium text-gray-700 mb-1">ASDE Required</label>
+                        <label class="block text-sm mb-1">ASDE Required</label>
                         <div class=" text-gray-900">{{ config.asdeRequired ? 'Yes' : 'No' }}</div>
                     </div>
                 </div>
 
                 <div *ngIf="config.psmfReference" class="mt-6">
-                    <label class="block  font-medium text-gray-700 mb-2">PSMF Reference</label>
+                    <label class="block text-sm mb-1">PSMF Reference</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.psmfReference }}</div>
                 </div>
 
                 <div *ngIf="config.notes" class="mt-4">
-                    <label class="block  font-medium text-gray-700 mb-2">Notes</label>
+                    <label class="block text-sm mb-1">Notes</label>
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>

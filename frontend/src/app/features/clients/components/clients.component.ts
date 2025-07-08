@@ -1,7 +1,23 @@
 import { HeaderComponent } from '@/app/shared/components';
-import { Component } from '@angular/core';
+import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { ClientRecordsService } from '../../../core/services/client-records.service';
+
+interface ClientStatistics {
+    overview: {
+        totalRecords: number;
+        totalProducts: number;
+        totalOrganizations: number;
+        totalContacts: number;
+    };
+    recentActivity: Array<{
+        type: string;
+        clientName: string;
+        timestamp: string;
+        documentNumber: string;
+    }>;
+}
 
 @Component({
     selector: 'qc-clients',
@@ -140,7 +156,9 @@ import { Router } from '@angular/router';
                             </div>
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-2xl font-bold">3</span>
+                                    <span class="text-2xl font-bold">{{
+                                        statistics()?.overview?.totalRecords || 0
+                                    }}</span>
                                 </div>
                                 <div class=" opacity-50">Client Information Records</div>
                             </div>
@@ -154,7 +172,9 @@ import { Router } from '@angular/router';
                             </div>
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-2xl font-bold">15</span>
+                                    <span class="text-2xl font-bold">{{
+                                        statistics()?.overview?.totalProducts || 0
+                                    }}</span>
                                 </div>
                                 <div class=" opacity-50">Total Products</div>
                             </div>
@@ -168,7 +188,9 @@ import { Router } from '@angular/router';
                             </div>
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-2xl font-bold">8</span>
+                                    <span class="text-2xl font-bold">{{
+                                        statistics()?.overview?.totalOrganizations || 0
+                                    }}</span>
                                 </div>
                                 <div class=" opacity-50">Organizations</div>
                             </div>
@@ -182,7 +204,9 @@ import { Router } from '@angular/router';
                             </div>
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-2xl">25</span>
+                                    <span class="text-2xl font-bold">{{
+                                        statistics()?.overview?.totalContacts || 0
+                                    }}</span>
                                 </div>
                                 <div class=" opacity-50">Key Contacts</div>
                             </div>
@@ -196,25 +220,25 @@ import { Router } from '@angular/router';
                 <div class="p-6">
                     <h3 class="text-xl font-semibold text-gray-800 mb-6">Recent Activity</h3>
                     <div class="space-y-4">
-                        <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
+                        <div *ngIf="loadingStatistics()" class="flex justify-center py-4">
+                            <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-lime-500"></div>
+                        </div>
+                        <div
+                            *ngIf="!loadingStatistics() && statistics()?.recentActivity?.length === 0"
+                            class="text-center py-4 text-gray-500"
+                        >
+                            No recent activity
+                        </div>
+                        <div
+                            *ngFor="let activity of statistics()?.recentActivity"
+                            class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg"
+                        >
                             <div class="w-2 h-2 bg-lime-500 rounded-full"></div>
                             <div class="flex-1">
-                                <div class=" font-medium text-gray-900">Client Information Record Updated</div>
-                                <div class="text-xs text-gray-500">ACME Pharmaceuticals Canada Inc. - 2 hours ago</div>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
-                            <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
-                            <div class="flex-1">
-                                <div class=" font-medium text-gray-900">New Contact Added</div>
-                                <div class="text-xs text-gray-500">BioTech Solutions Ltd. - 5 hours ago</div>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
-                            <div class="w-2 h-2 bg-purple-500 rounded-full"></div>
-                            <div class="flex-1">
-                                <div class=" font-medium text-gray-900">Disposition Config Modified</div>
-                                <div class="text-xs text-gray-500">Northern Health Products Inc. - 1 day ago</div>
+                                <div class=" font-medium text-gray-900">{{ activity.type }}</div>
+                                <div class="text-xs text-gray-500">
+                                    {{ activity.clientName }} - {{ formatTimeAgo(activity.timestamp) }}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -241,8 +265,18 @@ import { Router } from '@angular/router';
         </style>
     `,
 })
-export class ClientsComponent {
-    constructor(private router: Router) {}
+export class ClientsComponent implements OnInit {
+    statistics = signal<ClientStatistics | null>(null);
+    loadingStatistics = signal<boolean>(false);
+
+    constructor(
+        private router: Router,
+        private clientRecordsService: ClientRecordsService,
+    ) {}
+
+    ngOnInit(): void {
+        this.loadStatistics();
+    }
 
     navigateTo(route: string): void {
         this.router.navigate([route]);
@@ -250,5 +284,34 @@ export class ClientsComponent {
 
     comingSoon(feature: string): void {
         alert(`${feature} feature is coming soon!`);
+    }
+
+    private loadStatistics(): void {
+        this.loadingStatistics.set(true);
+        this.clientRecordsService.getClientStatistics().subscribe({
+            next: (data) => {
+                this.statistics.set(data);
+                this.loadingStatistics.set(false);
+            },
+            error: (error) => {
+                console.error('Error loading statistics:', error);
+                this.loadingStatistics.set(false);
+            },
+        });
+    }
+
+    formatTimeAgo(timestamp: string): string {
+        const now = new Date();
+        const activityTime = new Date(timestamp);
+        const diffInHours = Math.floor((now.getTime() - activityTime.getTime()) / (1000 * 60 * 60));
+
+        if (diffInHours < 1) {
+            return 'Just now';
+        } else if (diffInHours < 24) {
+            return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
+        } else {
+            const diffInDays = Math.floor(diffInHours / 24);
+            return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
+        }
     }
 }

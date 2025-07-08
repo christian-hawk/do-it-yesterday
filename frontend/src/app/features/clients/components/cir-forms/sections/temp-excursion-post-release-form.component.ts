@@ -33,11 +33,11 @@ interface TempExcursionPostReleaseConfig {
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
                 <!-- Event Logging -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Event Logging</h4>
 
                     <div class="form-field">
-                        <label class="block  font-medium text-gray-700 mb-1">
+                        <label class="block text-sm mb-1">
                             How Event is Logged
                             <span class="text-red-500">*</span>
                         </label>
@@ -58,7 +58,7 @@ interface TempExcursionPostReleaseConfig {
                 </div>
 
                 <!-- Intake Organization -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Intake Organization</h4>
 
                     <qc-organization-selector
@@ -71,11 +71,11 @@ interface TempExcursionPostReleaseConfig {
                 </div>
 
                 <!-- Client QA Contact -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Client QA Contact</h4>
 
                     <div class="form-field">
-                        <label class="block  font-medium text-gray-700 mb-1"> Client QA Contact Email </label>
+                        <label class="block text-sm mb-1"> Client QA Contact Email </label>
                         <input
                             pInputText
                             formControlName="clientQaContactEmail"
@@ -95,11 +95,11 @@ interface TempExcursionPostReleaseConfig {
                 </div>
 
                 <!-- Client Procedure -->
-                <div class="border-b pb-6">
+                <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Client Procedure</h4>
 
                     <div class="form-field">
-                        <label class="block  font-medium text-gray-700 mb-1"> Client Procedure Reference </label>
+                        <label class="block text-sm mb-1"> Client Procedure Reference </label>
                         <input
                             pInputText
                             formControlName="clientProcedureRef"
@@ -115,7 +115,7 @@ interface TempExcursionPostReleaseConfig {
 
                 <!-- Notes -->
                 <div class="form-field">
-                    <label class="block  font-medium text-gray-700 mb-1"> Process Notes </label>
+                    <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
                         pTextarea
                         formControlName="notes"

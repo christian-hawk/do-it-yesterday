@@ -4,14 +4,12 @@ import { FormSection, FormSectionType } from './form-section.interface';
 import { FormSectionConfigService } from './form-section-config.service';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class FormSectionManagerService {
     private formSections$ = new BehaviorSubject<FormSection[]>([]);
 
-    constructor(
-        private configService: FormSectionConfigService
-    ) {
+    constructor(private configService: FormSectionConfigService) {
         this.initializeDefaultSections();
     }
 
@@ -28,24 +26,20 @@ export class FormSectionManagerService {
         const currentSections = this.formSections$.value;
         const sectionConfig = this.configService.getSectionConfiguration(sectionType);
 
-        if (!sectionConfig.allowMultiple && 
-            currentSections.some(s => s.id.startsWith(sectionConfig.id))) {
+        if (!sectionConfig.allowMultiple && currentSections.some((s) => s.id.startsWith(sectionConfig.id))) {
             console.log(`Section ${sectionType} already exists and multiple not allowed`);
             return;
         }
 
-        const existingCount = currentSections.filter(s => 
-            s.id.startsWith(sectionConfig.id)
-        ).length;
-        
-        const sectionInstanceId = existingCount === 0 ? 
-            sectionConfig.id : 
-            `${sectionConfig.id}-${existingCount + 1}`;
+        const existingCount = currentSections.filter((s) => s.id.startsWith(sectionConfig.id)).length;
+
+        const sectionInstanceId = existingCount === 0 ? sectionConfig.id : `${sectionConfig.id}-${existingCount + 1}`;
 
         const sectionNumber = existingCount + 1;
-        const sectionTitle = sectionConfig.allowMultiple && sectionNumber > 1 ?
-            `${sectionConfig.title} #${sectionNumber}` :
-            sectionConfig.title;
+        const sectionTitle =
+            sectionConfig.allowMultiple && sectionNumber > 1
+                ? `${sectionConfig.title} #${sectionNumber}`
+                : sectionConfig.title;
 
         const newSection: FormSection = {
             ...sectionConfig,
@@ -58,7 +52,7 @@ export class FormSectionManagerService {
 
         if (sectionConfig.allowMultiple && existingCount === 1) {
             // Update first section to show numbering
-            const updatedSections = currentSections.map(section => {
+            const updatedSections = currentSections.map((section) => {
                 if (section.id === sectionConfig.id) {
                     return {
                         ...section,
@@ -78,24 +72,22 @@ export class FormSectionManagerService {
     removeSection(sectionId: string): void {
         console.log(`FormSectionManagerService.removeSection(${sectionId})`);
         const currentSections = this.formSections$.value;
-        const sectionToRemove = currentSections.find(s => s.id === sectionId);
+        const sectionToRemove = currentSections.find((s) => s.id === sectionId);
 
         if (!sectionToRemove || sectionToRemove.isRequired) {
             console.log(`Cannot remove section ${sectionId} - not found or required`);
             return;
         }
 
-        const sectionsAfterRemoval = currentSections.filter(s => s.id !== sectionId);
+        const sectionsAfterRemoval = currentSections.filter((s) => s.id !== sectionId);
 
         if (sectionToRemove.allowMultiple) {
             const baseType = sectionToRemove.id.split('-')[0];
             const sectionConfig = this.configService.getSectionConfiguration(baseType as FormSectionType);
 
-            const sectionsOfType = sectionsAfterRemoval.filter(s => 
-                s.id.startsWith(baseType)
-            );
+            const sectionsOfType = sectionsAfterRemoval.filter((s) => s.id.startsWith(baseType));
 
-            const updatedSections = sectionsAfterRemoval.map(section => {
+            const updatedSections = sectionsAfterRemoval.map((section) => {
                 if (section.id.startsWith(baseType)) {
                     if (sectionsOfType.length === 1) {
                         return {
@@ -103,7 +95,7 @@ export class FormSectionManagerService {
                             title: sectionConfig.title,
                         };
                     } else {
-                        const index = sectionsOfType.findIndex(s => s.id === section.id) + 1;
+                        const index = sectionsOfType.findIndex((s) => s.id === section.id) + 1;
                         return {
                             ...section,
                             title: `${sectionConfig.title} #${index}`,
@@ -123,13 +115,11 @@ export class FormSectionManagerService {
 
     updateSectionCompletion(sectionId: string, data: any, isValid: boolean): void {
         const currentSections = this.formSections$.value;
-        const sectionIndex = currentSections.findIndex(s => s.id === sectionId);
+        const sectionIndex = currentSections.findIndex((s) => s.id === sectionId);
 
         if (sectionIndex >= 0) {
-            const hasData = data && Object.keys(data).some(key => 
-                data[key] !== null && data[key] !== ''
-            );
-            
+            const hasData = data && Object.keys(data).some((key) => data[key] !== null && data[key] !== '');
+
             currentSections[sectionIndex] = {
                 ...currentSections[sectionIndex],
                 hasData,
@@ -139,15 +129,13 @@ export class FormSectionManagerService {
             this.formSections$.next([...currentSections]);
             console.log(`Updated section completion for ${sectionId}:`, {
                 hasData,
-                isCompleted: hasData && isValid
+                isCompleted: hasData && isValid,
             });
         }
     }
 
     getSectionCount(sectionType: FormSectionType): number {
-        const sections = this.formSections$.value.filter(s => 
-            s.id.startsWith(sectionType)
-        );
+        const sections = this.formSections$.value.filter((s) => s.id.startsWith(sectionType));
         return sections.length;
     }
 
@@ -162,17 +150,17 @@ export class FormSectionManagerService {
     }
 
     findSection(sectionId: string): FormSection | undefined {
-        return this.formSections$.value.find(s => s.id === sectionId);
+        return this.formSections$.value.find((s) => s.id === sectionId);
     }
 
     updateSection(sectionId: string, updates: Partial<FormSection>): void {
         const currentSections = this.formSections$.value;
-        const sectionIndex = currentSections.findIndex(s => s.id === sectionId);
+        const sectionIndex = currentSections.findIndex((s) => s.id === sectionId);
 
         if (sectionIndex >= 0) {
             currentSections[sectionIndex] = {
                 ...currentSections[sectionIndex],
-                ...updates
+                ...updates,
             };
             this.formSections$.next([...currentSections]);
             console.log(`Updated section ${sectionId}:`, updates);
@@ -180,11 +168,11 @@ export class FormSectionManagerService {
     }
 
     hasSection(sectionType: FormSectionType): boolean {
-        return this.formSections$.value.some(s => s.id.startsWith(sectionType));
+        return this.formSections$.value.some((s) => s.id.startsWith(sectionType));
     }
 
     getSectionsOfType(sectionType: FormSectionType): FormSection[] {
-        return this.formSections$.value.filter(s => s.id.startsWith(sectionType));
+        return this.formSections$.value.filter((s) => s.id.startsWith(sectionType));
     }
 
     private initializeDefaultSections(): void {
@@ -192,4 +180,4 @@ export class FormSectionManagerService {
         const defaultSections = this.configService.getDefaultSections();
         this.formSections$.next(defaultSections);
     }
-} 
+}

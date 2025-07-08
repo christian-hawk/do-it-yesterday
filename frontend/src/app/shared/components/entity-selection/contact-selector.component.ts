@@ -1,4 +1,16 @@
-import { Component, OnInit, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal, OnDestroy } from '@angular/core';
+import {
+    Component,
+    OnInit,
+    OnChanges,
+    SimpleChanges,
+    Input,
+    Output,
+    EventEmitter,
+    inject,
+    signal,
+    OnDestroy,
+    ChangeDetectorRef,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -16,24 +28,26 @@ import { Subject } from 'rxjs';
     imports: [CommonModule, ReactiveFormsModule, InputTextModule, AutoCompleteModule, Button, DialogModule],
     template: `
         <div class="form-field">
-            <label class="block font-medium text-gray-700 mb-1">
+            <label class="block text-sm mb-1">
                 {{ label }}
-                <span class="text-red-500" *ngIf="required">*</span>
+                <span *ngIf="required">*</span>
             </label>
             <div *ngIf="!selectedContact()" class="space-y-3">
                 <p-autoComplete
+                    #autoComplete
                     [formControl]="searchControl"
-                    [suggestions]="filteredContacts()"
-                    field="fullName"
+                    [suggestions]="filteredContacts"
+                    optionLabel="fullName"
                     placeholder="Type to search for existing contacts..."
                     (completeMethod)="searchContacts($event)"
                     (onSelect)="onContactSelected($event)"
+                    (onClear)="onClear()"
                     [dropdown]="true"
                     styleClass="w-full"
                     inputStyleClass="w-full p-3"
                     panelStyleClass="autocomplete-panel"
                     scrollHeight="200px"
-                    [minLength]="2"
+                    [minLength]="0"
                     appendTo="body"
                 >
                     <ng-template let-contact pTemplate="item">
@@ -46,7 +60,7 @@ import { Subject } from 'rxjs';
                         </div>
                     </ng-template>
                 </p-autoComplete>
-                <div class="text-center">
+                <div *ngIf="showCreateButton" class="text-center mt-3">
                     <p-button
                         severity="secondary"
                         variant="outlined"
@@ -58,32 +72,30 @@ import { Subject } from 'rxjs';
                     />
                 </div>
             </div>
-            <div *ngIf="selectedContact()" class="selected-item-container">
-                <div class="selected-item">
-                    <div class="flex justify-between items-start">
-                        <div>
-                            <div class="font-medium text-gray-900">{{ selectedContact()?.fullName }}</div>
-                            <div class="text-sm text-gray-500 mt-1" *ngIf="selectedContact()?.positionTitle">
-                                {{ selectedContact()?.positionTitle }}
-                            </div>
-                            <div class="text-xs text-gray-400 mt-1" *ngIf="selectedContact()?.email">
-                                {{ selectedContact()?.email }}
-                            </div>
-                        </div>
-                        <p-button
-                            severity="secondary"
-                            variant="text"
-                            (click)="clearSelection()"
-                            icon="pi pi-times"
-                            size="small"
-                            [disabled]="disabled"
-                        />
+            <div
+                *ngIf="selectedContact()"
+                class="flex justify-between items-start border border-gray-200 rounded-md p-3"
+            >
+                <div>
+                    <div class="font-medium text-gray-900">{{ selectedContact()?.fullName }}</div>
+                    <div class="text-sm text-gray-500 mt-1" *ngIf="selectedContact()?.positionTitle">
+                        {{ selectedContact()?.positionTitle }}
+                    </div>
+                    <div class="text-xs text-gray-400 mt-1" *ngIf="selectedContact()?.email">
+                        {{ selectedContact()?.email }}
                     </div>
                 </div>
+                <p-button
+                    severity="secondary"
+                    variant="text"
+                    (click)="clearSelection()"
+                    icon="pi pi-times"
+                    size="small"
+                    [disabled]="disabled"
+                />
             </div>
         </div>
 
-        <!-- Create Contact Modal -->
         <p-dialog
             [(visible)]="showCreateModal"
             [modal]="true"
@@ -159,85 +171,44 @@ import { Subject } from 'rxjs';
             </div>
         </p-dialog>
     `,
-    styles: [
-        `
-            :host ::ng-deep .autocomplete-panel {
-                z-index: 9999 !important;
-                box-shadow:
-                    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-                    0 2px 4px -1px rgba(0, 0, 0, 0.06);
-                border: 1px solid #e5e7eb;
-                border-radius: 0.375rem;
-                background: white;
-            }
-
-            :host ::ng-deep .p-autocomplete-panel {
-                z-index: 9999 !important;
-            }
-
-            .selected-item-container {
-                /* Remove extra spacing */
-            }
-
-            .selected-item {
-                padding: 0.75rem;
-                border: 1px solid #d1d5db;
-                border-radius: 0.375rem;
-                background: white;
-                transition: border-color 0.2s ease;
-            }
-
-            .selected-item:hover {
-                border-color: #9ca3af;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() label: string = 'Contact';
     @Input() required: boolean = false;
     @Input() disabled: boolean = false;
+    @Input() showCreateButton: boolean = true;
     @Input() initialValue: Partial<ContactResponseDto> | null = null;
     @Output() contactSelected = new EventEmitter<ContactResponseDto>();
     @Output() contactCleared = new EventEmitter<void>();
 
     private clientRecordsService = inject(ClientRecordsService);
     private fb = inject(FormBuilder);
+    private cdr = inject(ChangeDetectorRef);
     private destroy$ = new Subject<void>();
 
     selectedContact = signal<ContactResponseDto | null>(null);
     allContacts = signal<ContactResponseDto[]>([]);
-    filteredContacts = signal<ContactResponseDto[]>([]);
+    filteredContacts: ContactResponseDto[] = [];
 
     searchControl = new FormControl('');
     createForm!: FormGroup;
     showCreateModal = false;
 
+    private loadedContactId: string | null = null;
+    private allContactsLoaded = false;
+
     ngOnInit(): void {
         this.setupCreateForm();
-        this.loadContacts();
         this.updateDisabledState();
-
-        if (this.initialValue) {
-            // If initialValue only has ID, load the full contact
-            if (this.initialValue.id && !this.initialValue.fullName) {
-                this.loadContactById(this.initialValue.id);
-            } else if (this.initialValue.id && this.initialValue.fullName) {
-                // We have a full contact object
-                this.selectedContact.set(this.initialValue as ContactResponseDto);
-            }
-        }
+        this.handleInitialValue();
     }
 
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['disabled']) {
             this.updateDisabledState();
+        }
+        if (changes['initialValue'] && !changes['initialValue'].firstChange) {
+            this.handleInitialValue();
         }
     }
 
@@ -263,16 +234,21 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
         });
     }
 
-    private loadContacts(): void {
-        this.clientRecordsService
-            .searchContacts('', 50)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe((contacts: ContactResponseDto[]) => {
-                this.allContacts.set(contacts);
-            });
+    private handleInitialValue(): void {
+        if (this.initialValue) {
+            if (this.initialValue.fullName) {
+                this.selectedContact.set(this.initialValue as ContactResponseDto);
+            } else if (this.initialValue.id && this.loadedContactId !== this.initialValue.id) {
+                this.loadContactById(this.initialValue.id);
+            }
+        } else {
+            this.selectedContact.set(null);
+            this.loadedContactId = null;
+        }
     }
 
     private loadContactById(contactId: string): void {
+        this.loadedContactId = contactId;
         this.clientRecordsService
             .getContact(contactId)
             .pipe(takeUntil(this.destroy$))
@@ -285,15 +261,41 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
         const query = event.query || '';
 
         if (query.length === 0) {
-            // For dropdown, show all loaded contacts
-            this.filteredContacts.set(this.allContacts());
+            if (!this.allContactsLoaded) {
+                this.clientRecordsService
+                    .searchContacts('', 50)
+                    .pipe(takeUntil(this.destroy$))
+                    .subscribe({
+                        next: (contacts: ContactResponseDto[]) => {
+                            this.allContacts.set(contacts);
+                            this.filteredContacts = [...contacts];
+                            this.allContactsLoaded = true;
+                            this.cdr.detectChanges();
+                        },
+                        error: (error) => {
+                            console.error('Error loading contacts:', error);
+                            this.filteredContacts = [];
+                            this.cdr.detectChanges();
+                        },
+                    });
+            } else {
+                this.filteredContacts = [...this.allContacts()];
+                this.cdr.detectChanges();
+            }
         } else {
-            // For search, get fresh results from server
             this.clientRecordsService
                 .searchContacts(query, 15)
                 .pipe(takeUntil(this.destroy$))
-                .subscribe((contacts: ContactResponseDto[]) => {
-                    this.filteredContacts.set(contacts);
+                .subscribe({
+                    next: (contacts: ContactResponseDto[]) => {
+                        this.filteredContacts = [...contacts];
+                        this.cdr.detectChanges();
+                    },
+                    error: (error) => {
+                        console.error('Error searching contacts:', error);
+                        this.filteredContacts = [];
+                        this.cdr.detectChanges();
+                    },
                 });
         }
     }
@@ -304,9 +306,14 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
         this.contactSelected.emit(contact);
     }
 
+    onClear(): void {
+        this.filteredContacts = [];
+    }
+
     clearSelection(): void {
         this.selectedContact.set(null);
         this.searchControl.setValue('');
+        this.filteredContacts = [];
         this.contactCleared.emit();
     }
 
@@ -323,21 +330,15 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     saveNewContact(): void {
         if (this.createForm.valid) {
             const contactData = this.createForm.value;
-
             this.clientRecordsService
                 .createContact(contactData)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
                     next: (newContact: ContactResponseDto) => {
-                        // Update contacts list
                         const currentContacts = this.allContacts();
                         this.allContacts.set([...currentContacts, newContact]);
-
-                        // Select the new contact
                         this.selectedContact.set(newContact);
                         this.contactSelected.emit(newContact);
-
-                        // Close modal
                         this.closeCreateModal();
                     },
                     error: (error) => {

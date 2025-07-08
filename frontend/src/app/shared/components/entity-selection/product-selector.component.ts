@@ -1,22 +1,27 @@
-import { Component, OnInit, Input, Output, EventEmitter, inject, signal, computed, OnDestroy } from '@angular/core';
+import {
+    Component,
+    OnInit,
+    OnChanges,
+    SimpleChanges,
+    Input,
+    Output,
+    EventEmitter,
+    inject,
+    signal,
+    OnDestroy,
+    ChangeDetectorRef,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { Button } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
+import { TextareaModule } from 'primeng/textarea';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
+import { ProductResponseDto } from '@qc/shared';
 import { takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
-
-interface ProductOption {
-    id: string;
-    productName?: string;
-    alternateName?: string;
-    approvalLaunchNotes?: string;
-    discontinuationNotes?: string;
-}
 
 @Component({
     selector: 'qc-product-selector',
@@ -25,31 +30,32 @@ interface ProductOption {
         CommonModule,
         ReactiveFormsModule,
         InputTextModule,
-        TextareaModule,
         AutoCompleteModule,
         Button,
         DialogModule,
+        TextareaModule,
     ],
     template: `
         <div class="form-field">
-            <label class="block font-medium text-gray-700 mb-1">
+            <label class="block text-sm mb-1">
                 {{ label }}
-                <span class="text-red-500" *ngIf="required">*</span>
+                <span *ngIf="required">*</span>
             </label>
             <div *ngIf="!selectedProduct()" class="space-y-3">
                 <p-autoComplete
                     [formControl]="searchControl"
-                    [suggestions]="filteredProducts()"
-                    field="productName"
+                    [suggestions]="filteredProducts"
+                    optionLabel="productName"
                     placeholder="Type to search for existing products..."
                     (completeMethod)="searchProducts($event)"
                     (onSelect)="onProductSelected($event)"
+                    (onClear)="onClear()"
                     [dropdown]="true"
                     styleClass="w-full"
                     inputStyleClass="w-full p-3"
                     panelStyleClass="autocomplete-panel"
                     scrollHeight="200px"
-                    [minLength]="2"
+                    [minLength]="0"
                     appendTo="body"
                     [disabled]="disabled"
                 >
@@ -62,7 +68,7 @@ interface ProductOption {
                         </div>
                     </ng-template>
                 </p-autoComplete>
-                <div class="text-center">
+                <div *ngIf="showCreateButton" class="text-center mt-3">
                     <p-button
                         severity="secondary"
                         variant="outlined"
@@ -74,29 +80,27 @@ interface ProductOption {
                     />
                 </div>
             </div>
-            <div *ngIf="selectedProduct()" class="selected-item-container">
-                <div class="selected-item">
-                    <div class="flex justify-between items-start">
-                        <div>
-                            <div class="font-medium text-gray-900">{{ selectedProduct()?.productName }}</div>
-                            <div class="text-sm text-gray-500 mt-1" *ngIf="selectedProduct()?.alternateName">
-                                {{ selectedProduct()?.alternateName }}
-                            </div>
-                        </div>
-                        <p-button
-                            severity="secondary"
-                            variant="text"
-                            (click)="clearSelection()"
-                            icon="pi pi-times"
-                            size="small"
-                            [disabled]="disabled"
-                        />
+            <div
+                *ngIf="selectedProduct()"
+                class="flex justify-between items-start border border-gray-200 rounded-md p-3"
+            >
+                <div>
+                    <div class="font-medium text-gray-900">{{ selectedProduct()?.productName }}</div>
+                    <div class="text-sm text-gray-500 mt-1" *ngIf="selectedProduct()?.alternateName">
+                        {{ selectedProduct()?.alternateName }}
                     </div>
                 </div>
+                <p-button
+                    severity="secondary"
+                    variant="text"
+                    (click)="clearSelection()"
+                    icon="pi pi-times"
+                    size="small"
+                    [disabled]="disabled"
+                />
             </div>
         </div>
 
-        <!-- Create Product Modal -->
         <p-dialog
             [(visible)]="showCreateModal"
             [modal]="true"
@@ -135,25 +139,23 @@ interface ProductOption {
                     <div class="md:col-span-2">
                         <label class="block font-medium text-gray-700 mb-2"> Approval/Launch Notes </label>
                         <textarea
-                            pTextarea
+                            pInputTextarea
                             formControlName="approvalLaunchNotes"
                             placeholder="Health Canada approval and launch information"
-                            rows="3"
+                            rows="2"
                             class="w-full"
-                        >
-                        </textarea>
+                        ></textarea>
                     </div>
 
                     <div class="md:col-span-2">
                         <label class="block font-medium text-gray-700 mb-2"> Discontinuation Notes </label>
                         <textarea
-                            pTextarea
+                            pInputTextarea
                             formControlName="discontinuationNotes"
                             placeholder="Discontinuation details (if applicable)"
                             rows="2"
                             class="w-full"
-                        >
-                        </textarea>
+                        ></textarea>
                     </div>
                 </div>
             </form>
@@ -176,77 +178,43 @@ interface ProductOption {
             </div>
         </p-dialog>
     `,
-    styles: [
-        `
-            :host ::ng-deep .autocomplete-panel {
-                z-index: 9999 !important;
-                box-shadow:
-                    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-                    0 2px 4px -1px rgba(0, 0, 0, 0.06);
-                border: 1px solid #e5e7eb;
-                border-radius: 0.375rem;
-                background: white;
-            }
-
-            :host ::ng-deep .p-autocomplete-panel {
-                z-index: 9999 !important;
-            }
-
-            .selected-item-container {
-                /* Remove extra spacing */
-            }
-
-            .selected-item {
-                padding: 0.75rem;
-                border: 1px solid #d1d5db;
-                border-radius: 0.375rem;
-                background: white;
-                transition: border-color 0.2s ease;
-            }
-
-            .selected-item:hover {
-                border-color: #9ca3af;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
-export class ProductSelectorComponent implements OnInit, OnDestroy {
+export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() label: string = 'Product';
     @Input() required: boolean = false;
     @Input() disabled: boolean = false;
-    @Input() initialValue: ProductOption | null = null;
-    @Output() productSelected = new EventEmitter<ProductOption>();
+    @Input() showCreateButton: boolean = true;
+    @Input() initialValue: Partial<ProductResponseDto> | null = null;
+    @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
 
-    private clientRecordsService = inject(ClientRecordsService);
     private fb = inject(FormBuilder);
+    private clientRecordsService = inject(ClientRecordsService);
+    private cdr = inject(ChangeDetectorRef);
     private destroy$ = new Subject<void>();
 
-    selectedProduct = signal<ProductOption | null>(null);
-    allProducts = signal<ProductOption[]>([]);
-    filteredProducts = signal<ProductOption[]>([]);
-
-    searchControl = new FormControl('');
+    selectedProduct = signal<ProductResponseDto | null>(null);
+    allProducts = signal<ProductResponseDto[]>([]);
+    filteredProducts: ProductResponseDto[] = [];
+    searchControl = new FormControl('', { nonNullable: true });
     createForm!: FormGroup;
     showCreateModal = false;
 
+    private loadedProductId: string | null = null;
+    private allProductsLoaded = false;
+
     ngOnInit(): void {
         this.setupCreateForm();
-        this.loadProducts();
+        this.updateDisabledState();
+        this.handleInitialValue();
+    }
 
-        if (this.initialValue) {
-            // If initialValue only has ID, wait for products to load and find the full product
-            if (this.initialValue.id && !this.initialValue.productName) {
-                this.loadProductById(this.initialValue.id);
-            } else {
-                this.selectedProduct.set(this.initialValue);
-            }
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['initialValue'] && !changes['initialValue'].firstChange) {
+            this.handleInitialValue();
+        }
+        if (changes['disabled']) {
+            this.updateDisabledState();
         }
     }
 
@@ -255,65 +223,103 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
         this.destroy$.complete();
     }
 
+    private updateDisabledState(): void {
+        if (this.disabled) {
+            this.searchControl.disable();
+        } else {
+            this.searchControl.enable();
+        }
+    }
+
     private setupCreateForm(): void {
         this.createForm = this.fb.group({
-            productName: ['', [Validators.required, Validators.maxLength(255)]],
-            alternateName: ['', [Validators.maxLength(255)]],
-            approvalLaunchNotes: ['', [Validators.maxLength(1000)]],
-            discontinuationNotes: ['', [Validators.maxLength(1000)]],
+            productName: ['', [Validators.required]],
+            alternateName: [''],
+            approvalLaunchNotes: [''],
+            discontinuationNotes: [''],
         });
     }
 
-    private loadProducts(): void {
-        this.clientRecordsService
-            .getAllProducts()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe((products: any[]) => {
-                const productOptions = products.map((product: any) => ({
-                    id: product.id,
-                    productName: product.productName,
-                    alternateName: product.alternateName,
-                    approvalLaunchNotes: product.approvalLaunchNotes,
-                    discontinuationNotes: product.discontinuationNotes,
-                }));
-                this.allProducts.set(productOptions);
-
-                // If we have a pending initial value with only ID, find and set the full product
-                if (this.initialValue && this.initialValue.id && !this.initialValue.productName) {
-                    const foundProduct = productOptions.find((p) => p.id === this.initialValue!.id);
-                    if (foundProduct) {
-                        this.selectedProduct.set(foundProduct);
-                    }
-                }
-            });
+    private handleInitialValue(): void {
+        if (this.initialValue) {
+            if (this.initialValue.id && this.initialValue.productName) {
+                this.selectedProduct.set(this.initialValue as ProductResponseDto);
+            } else if (this.initialValue.id && this.initialValue.id !== this.loadedProductId) {
+                this.loadProductById(this.initialValue.id);
+            }
+        } else {
+            this.selectedProduct.set(null);
+        }
     }
 
     private loadProductById(productId: string): void {
-        // This method is called when initialValue only has ID
-        // The actual loading is handled in loadProducts() above
-        // Just keep the initial value for now
-        this.selectedProduct.set(this.initialValue);
+        this.clientRecordsService
+            .getProduct(productId)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (product: ProductResponseDto) => {
+                    this.selectedProduct.set(product);
+                    this.loadedProductId = productId;
+                },
+                error: (error: any) => {
+                    console.error('Error loading product:', error);
+                    this.selectedProduct.set(null);
+                },
+            });
     }
 
     searchProducts(event: any): void {
-        const query = event.query?.toLowerCase() || '';
-        const filtered = this.allProducts().filter(
-            (product) =>
-                (product.productName && product.productName.toLowerCase().includes(query)) ||
-                (product.alternateName && product.alternateName.toLowerCase().includes(query)),
-        );
-        this.filteredProducts.set(filtered);
+        const query = event.query || '';
+
+        if (query.length === 0) {
+            if (!this.allProductsLoaded) {
+                this.clientRecordsService
+                    .getAllProducts()
+                    .pipe(takeUntil(this.destroy$))
+                    .subscribe({
+                        next: (products: ProductResponseDto[]) => {
+                            this.allProducts.set(products);
+                            this.filteredProducts = [...products];
+                            this.allProductsLoaded = true;
+                            this.cdr.detectChanges();
+                        },
+                        error: (error: any) => {
+                            console.error('Error loading products:', error);
+                            this.filteredProducts = [];
+                            this.cdr.detectChanges();
+                        },
+                    });
+            } else {
+                this.filteredProducts = [...this.allProducts()];
+                this.cdr.detectChanges();
+            }
+        } else {
+            // Filter locally for search
+            const filtered = this.allProducts().filter(
+                (product) =>
+                    product.productName?.toLowerCase().includes(query.toLowerCase()) ||
+                    product.alternateName?.toLowerCase().includes(query.toLowerCase()),
+            );
+            this.filteredProducts = [...filtered];
+            this.cdr.detectChanges();
+        }
     }
 
     onProductSelected(event: any): void {
-        const product: ProductOption = event.value || event;
+        const product = event as ProductResponseDto;
         this.selectedProduct.set(product);
+        this.searchControl.setValue('');
         this.productSelected.emit(product);
+    }
+
+    onClear(): void {
+        this.filteredProducts = [];
     }
 
     clearSelection(): void {
         this.selectedProduct.set(null);
         this.searchControl.setValue('');
+        this.filteredProducts = [];
         this.productCleared.emit();
     }
 
@@ -329,33 +335,17 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
 
     saveNewProduct(): void {
         if (this.createForm.valid) {
-            const productData = this.createForm.value;
-
+            const newProduct = this.createForm.value;
             this.clientRecordsService
-                .createProduct(productData)
+                .createProduct(newProduct)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
-                    next: (newProduct: any) => {
-                        const newProductOption: ProductOption = {
-                            id: newProduct.id,
-                            productName: newProduct.productName,
-                            alternateName: newProduct.alternateName,
-                            approvalLaunchNotes: newProduct.approvalLaunchNotes,
-                            discontinuationNotes: newProduct.discontinuationNotes,
-                        };
-
-                        // Update products list
-                        const currentProducts = this.allProducts();
-                        this.allProducts.set([...currentProducts, newProductOption]);
-
-                        // Select the new product
-                        this.selectedProduct.set(newProductOption);
-                        this.productSelected.emit(newProductOption);
-
-                        // Close modal
+                    next: (product: ProductResponseDto) => {
+                        this.selectedProduct.set(product);
+                        this.productSelected.emit(product);
                         this.closeCreateModal();
                     },
-                    error: (error) => {
+                    error: (error: any) => {
                         console.error('Error creating product:', error);
                     },
                 });
@@ -370,12 +360,8 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
     getCreateFieldError(fieldName: string): string | null {
         const field = this.createForm.get(fieldName);
         if (field && field.errors && (field.dirty || field.touched)) {
-            if (field.errors['required']) {
-                return `${fieldName} is required`;
-            }
-            if (field.errors['maxlength']) {
-                return `${fieldName} is too long`;
-            }
+            if (field.errors['required']) return `${fieldName} is required`;
+            if (field.errors['email']) return 'Enter a valid email';
         }
         return null;
     }

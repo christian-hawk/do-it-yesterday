@@ -15,40 +15,40 @@ import { HcLotReleaseConfigResponseDto } from '@qc/shared';
                 <div class="border-l-4 border-blue-500 pl-4 mb-4">
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
-                            <label class="block  font-medium text-gray-700 mb-1">Product</label>
+                            <label class="block text-sm mb-1">Product</label>
                             <div class=" text-gray-900">{{ getProductName(config.productId || '') }}</div>
                         </div>
                         <div>
-                            <label class="block  font-medium text-gray-700 mb-1">Submitted By</label>
+                            <label class="block text-sm mb-1">Submitted By</label>
                             <div class=" text-gray-900">Q&C</div>
                         </div>
                         <div>
-                            <label class="block  font-medium text-gray-700 mb-1">Submission Email</label>
+                            <label class="block text-sm mb-1">Submission Email</label>
                             <div class=" text-gray-900">{{ config.submissionPortalRef || 'Not specified' }}</div>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
                         <div>
-                            <label class="block  font-medium text-gray-700 mb-1">Electronic Submission Required</label>
+                            <label class="block text-sm mb-1">Electronic Submission Required</label>
                             <div class=" text-gray-900">{{ config.electronicSubmissionRequired ? 'Yes' : 'No' }}</div>
                         </div>
                         <div>
-                            <label class="block  font-medium text-gray-700 mb-1">Submission Deadline (Days)</label>
+                            <label class="block text-sm mb-1">Submission Deadline (Days)</label>
                             <div class=" text-gray-900">{{ config.submissionDeadlineDays || 'Not specified' }}</div>
                         </div>
                         <div>
-                            <label class="block  font-medium text-gray-700 mb-1">DIN Number</label>
+                            <label class="block text-sm mb-1">DIN Number</label>
                             <div class=" text-gray-900">{{ config.dinNumber || 'Not specified' }}</div>
                         </div>
                         <div>
-                            <label class="block  font-medium text-gray-700 mb-1">DPD Number</label>
+                            <label class="block text-sm mb-1">DPD Number</label>
                             <div class=" text-gray-900">{{ config.dpdNumber || 'Not specified' }}</div>
                         </div>
                     </div>
 
                     <div *ngIf="config.notes" class="mt-4">
-                        <label class="block  font-medium text-gray-700 mb-2">Notes</label>
+                        <label class="block text-sm mb-1">Notes</label>
                         <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                     </div>
                 </div>

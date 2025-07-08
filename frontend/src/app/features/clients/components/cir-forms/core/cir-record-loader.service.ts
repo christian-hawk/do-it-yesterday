@@ -4,13 +4,13 @@ import { FormManagerService } from './form-manager.service';
 import { CirAssociationService } from './cir-association.service';
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class CirRecordLoaderService {
     constructor(
         private clientRecordsService: ClientRecordsService,
         private formManagerService: FormManagerService,
-        private associationService: CirAssociationService
+        private associationService: CirAssociationService,
     ) {}
 
     async loadExistingRecord(id: string): Promise<void> {
@@ -37,22 +37,70 @@ export class CirRecordLoaderService {
                 documentApprovals,
             ] = await Promise.all([
                 this.clientRecordsService.getClientRecord(id).toPromise(),
-                this.clientRecordsService.getOrganizationsForClient(id).toPromise().catch(() => []),
-                this.clientRecordsService.getProductsForClient(id).toPromise().catch(() => []),
-                this.clientRecordsService.getContactsForClient(id).toPromise().catch(() => []),
-                this.clientRecordsService.getDispositionProcessConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getComplaintsProcessConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getPVProcessConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getRecallProcessConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getTempExcursionPostReleaseConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getReturnsProcessConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getDestructionProcessConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getHCLotReleaseConfigs(id).toPromise().catch(() => []),
-                this.clientRecordsService.getMedicalDeviceReleaseConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getMandatoryProblemReportingConfig(id).toPromise().catch(() => null),
-                this.clientRecordsService.getShippingProcessConfigs(id).toPromise().catch(() => []),
-                this.clientRecordsService.getWarehouseDetails(id).toPromise().catch(() => []),
-                this.clientRecordsService.getDocumentApprovals(id).toPromise().catch(() => []),
+                this.clientRecordsService
+                    .getOrganizationsForClient(id)
+                    .toPromise()
+                    .catch(() => []),
+                this.clientRecordsService
+                    .getProductsForClient(id)
+                    .toPromise()
+                    .catch(() => []),
+                this.clientRecordsService
+                    .getContactsForClient(id)
+                    .toPromise()
+                    .catch(() => []),
+                this.clientRecordsService
+                    .getDispositionProcessConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getComplaintsProcessConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getPVProcessConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getRecallProcessConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getTempExcursionPostReleaseConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getReturnsProcessConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getDestructionProcessConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getHCLotReleaseConfigs(id)
+                    .toPromise()
+                    .catch(() => []),
+                this.clientRecordsService
+                    .getMedicalDeviceReleaseConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getMandatoryProblemReportingConfig(id)
+                    .toPromise()
+                    .catch(() => null),
+                this.clientRecordsService
+                    .getShippingProcessConfigs(id)
+                    .toPromise()
+                    .catch(() => []),
+                this.clientRecordsService
+                    .getWarehouseDetails(id)
+                    .toPromise()
+                    .catch(() => []),
+                this.clientRecordsService
+                    .getDocumentApprovals(id)
+                    .toPromise()
+                    .catch(() => []),
             ]);
 
             console.log('All data loaded:', {
@@ -135,4 +183,4 @@ export class CirRecordLoaderService {
             throw error;
         }
     }
-} 
+}
