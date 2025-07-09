@@ -59,7 +59,7 @@ import {
 
                 <qc-complaints-process-config [config]="complaintsProcessConfig()"> </qc-complaints-process-config>
 
-                <qc-pv-process-config [config]="pvProcessConfig()" [getContactName]="getContactName">
+                <qc-pv-process-config [config]="pvProcessConfig()" [getOrganizationName]="getOrganizationName">
                 </qc-pv-process-config>
 
                 <qc-recall-process-config [config]="recallProcessConfig()" [getContactName]="getContactName">

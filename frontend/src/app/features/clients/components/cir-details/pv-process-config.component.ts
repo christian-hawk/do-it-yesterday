@@ -14,47 +14,30 @@ import { PvProcessConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm mb-1">PV Notification Contact</label>
-                        <div class=" text-gray-900">{{ getContactName(config.pvNotificationContactId || '') }}</div>
+                        <label class="block text-sm mb-1">AE Assessment Organization</label>
+                        <div class="text-gray-900">{{ getOrganizationName(config.aeAssessmentOrganizationId || '') }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">PSUR Contact</label>
-                        <div class=" text-gray-900">{{ getContactName(config.psurContactId || '') }}</div>
+                        <label class="block text-sm mb-1">AE Reporting Email</label>
+                        <div class="text-gray-900">{{ config.aeReportingEmail || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">RMP Contact</label>
-                        <div class=" text-gray-900">{{ getContactName(config.rmpContactId || '') }}</div>
+                        <label class="block text-sm mb-1">PMS Organization</label>
+                        <div class="text-gray-900">{{ getOrganizationName(config.pmsOrganizationId || '') }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">Standardized AE Form Required</label>
-                        <div class=" text-gray-900">{{ config.standardizedAeFormRequired ? 'Yes' : 'No' }}</div>
+                        <label class="block text-sm mb-1">PMS Email</label>
+                        <div class="text-gray-900">{{ config.pmsEmail || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">AE Form Reference</label>
-                        <div class=" text-gray-900">{{ config.aeFormReference || 'Not specified' }}</div>
-                    </div>
-                    <div>
-                        <label class="block text-sm mb-1">SAE Reporting Timeline</label>
-                        <div class=" text-gray-900">{{ config.saeReportingTimeline || 'Not specified' }}</div>
-                    </div>
-                    <div>
-                        <label class="block text-sm mb-1">AE Reporting Timeline</label>
-                        <div class=" text-gray-900">{{ config.aeReportingTimeline || 'Not specified' }}</div>
-                    </div>
-                    <div>
-                        <label class="block text-sm mb-1">ASDE Required</label>
-                        <div class=" text-gray-900">{{ config.asdeRequired ? 'Yes' : 'No' }}</div>
+                        <label class="block text-sm mb-1">Literature Search Organization</label>
+                        <div class="text-gray-900">{{ getOrganizationName(config.literatureSearchOrganizationId || '') }}</div>
                     </div>
                 </div>
 
-                <div *ngIf="config.psmfReference" class="mt-6">
-                    <label class="block text-sm mb-1">PSMF Reference</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.psmfReference }}</div>
-                </div>
-
-                <div *ngIf="config.notes" class="mt-4">
+                <div *ngIf="config.notes" class="mt-6">
                     <label class="block text-sm mb-1">Notes</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
+                    <div class="text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>
@@ -62,5 +45,5 @@ import { PvProcessConfigResponseDto } from '@qc/shared';
 })
 export class PvProcessConfigComponent {
     @Input() config!: PvProcessConfigResponseDto | null;
-    @Input() getContactName!: (contactId: string) => string;
+    @Input() getOrganizationName!: (organizationId: string) => string;
 }
