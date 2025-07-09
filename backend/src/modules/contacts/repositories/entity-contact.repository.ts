@@ -27,4 +27,4 @@ export class EntityContactRepository extends BaseRepository<EntityContactEntity>
             orderBy: { field: 'createdAt', direction: 'DESC' },
         });
     }
-} 
+}

@@ -31,16 +31,34 @@ import { FormSectionType } from '../core/form-section.interface';
                     <div class="md:col-span-2">
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="receivedIntoQuarantine" [binary]="true" />
-                                <label class="">Received into Quarantine</label>
+                                <p-checkbox
+                                    formControlName="receivedIntoQuarantine"
+                                    inputId="receivedIntoQuarantine"
+                                    [binary]="true"
+                                />
+                                <label for="receivedIntoQuarantine" class="cursor-pointer"
+                                    >Received into Quarantine</label
+                                >
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="verificationByQnCRequired" [binary]="true" />
-                                <label class="">Verification by Q&C Required</label>
+                                <p-checkbox
+                                    formControlName="verificationByQnCRequired"
+                                    inputId="verificationByQnCRequired"
+                                    [binary]="true"
+                                />
+                                <label for="verificationByQnCRequired" class="cursor-pointer"
+                                    >Verification by Q&C Required</label
+                                >
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="destructionApprovedByQnC" [binary]="true" />
-                                <label class="">Destruction Approved by Q&C</label>
+                                <p-checkbox
+                                    formControlName="destructionApprovedByQnC"
+                                    inputId="destructionApprovedByQnC"
+                                    [binary]="true"
+                                />
+                                <label for="destructionApprovedByQnC" class="cursor-pointer"
+                                    >Destruction Approved by Q&C</label
+                                >
                             </div>
                         </div>
                     </div>
@@ -61,13 +79,6 @@ import { FormSectionType } from '../core/form-section.interface';
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class MedicalDeviceReleaseFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.MEDICAL_DEVICE_RELEASE;

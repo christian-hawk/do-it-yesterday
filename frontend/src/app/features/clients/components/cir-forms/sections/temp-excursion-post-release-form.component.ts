@@ -129,19 +129,6 @@ interface TempExcursionPostReleaseConfig {
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class TempExcursionPostReleaseFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.TEMP_EXCURSION_POST_RELEASE;
@@ -173,8 +160,20 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
     }
 
     getInitialOrganization(): any {
-        if (this.initialData && this.initialData.intakeOrganizationId) {
-            return { id: this.initialData.intakeOrganizationId };
+        const organizationId = this.initialData?.intakeOrganizationId;
+        if (organizationId) {
+            if (this.initialData?.intakeOrganization) {
+                // Full organization object available
+                return {
+                    id: organizationId,
+                    organizationName: this.initialData.intakeOrganization.organizationName,
+                    organizationType: this.initialData.intakeOrganization.organizationType,
+                    address: this.initialData.intakeOrganization.address,
+                };
+            } else {
+                // Only ID available - organization selector will load it
+                return { id: organizationId };
+            }
         }
         return null;
     }

@@ -241,32 +241,6 @@ interface DispositionProcessConfig {
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-
-            :host ::ng-deep .p-dropdown {
-                width: 100%;
-            }
-
-            :host ::ng-deep .ng-invalid.ng-touched {
-                border-color: #f43f5e;
-            }
-
-            :host ::ng-deep qc-contact-selector.ng-invalid ::ng-deep .p-autocomplete,
-            :host ::ng-deep qc-product-selector.ng-invalid ::ng-deep .p-autocomplete {
-                border-color: #f43f5e;
-            }
-        `,
-    ],
 })
 export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.DISPOSITION_PROCESS;

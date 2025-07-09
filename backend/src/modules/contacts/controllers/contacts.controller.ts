@@ -32,9 +32,10 @@ export class ContactsController {
     @ApiQuery({ name: 'search', required: false, description: 'Search term for contact name, email, or position' })
     @ApiPaginatedResponse(ContactResponseDto)
     async findAll(@Query() query: PaginationQueryDto) {
-        const result = query.search !== undefined
-            ? await this.contactService.search(query.search, query.limit || 10)
-            : await this.contactService.findAll(query);
+        const result =
+            query.search !== undefined
+                ? await this.contactService.search(query.search, query.limit || 10)
+                : await this.contactService.findAll(query);
         return {
             items: plainToInstance(ContactResponseDto, result.items, { excludeExtraneousValues: true }),
             meta: result.meta,

@@ -10,7 +10,7 @@ import { ContactService } from './contacts.service';
 export class EntityContactService {
     constructor(
         private readonly entityContactRepository: EntityContactRepository,
-        private readonly contactService: ContactService
+        private readonly contactService: ContactService,
     ) {}
 
     async create(data: Partial<EntityContactEntity>): Promise<EntityContactEntity> {
@@ -80,23 +80,23 @@ export class EntityContactService {
 
     async getContactsByEntityIdAndType(entityId: string, entityType: EntityType): Promise<any[]> {
         const entityContacts = await this.entityContactRepository.findByEntityIdAndType(entityId, entityType);
-        const contactIds = entityContacts.map(ec => ec.contactId);
-        
+        const contactIds = entityContacts.map((ec) => ec.contactId);
+
         if (contactIds.length === 0) {
             return [];
         }
-        
+
         const contacts = await this.contactService.findByIds(contactIds);
-        
+
         // Combine contact data with role information from entity_contacts
-        return contacts.map(contact => {
-            const entityContact = entityContacts.find(ec => ec.contactId === contact.id);
+        return contacts.map((contact) => {
+            const entityContact = entityContacts.find((ec) => ec.contactId === contact.id);
             return {
                 ...contact,
                 entityContactId: entityContact?.id,
                 roleDescription: entityContact?.roleDescription,
-                context: entityContact?.context
+                context: entityContact?.context,
             };
         });
     }
-} 
+}

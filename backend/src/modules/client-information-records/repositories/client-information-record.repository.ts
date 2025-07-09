@@ -5,13 +5,16 @@ import { BaseRepository } from '@qc/core/base-repository';
 import { ClientInformationRecordEntity } from '../entities';
 
 @Injectable()
-export class ClientInformationRecordRepository extends BaseRepository<ClientInformationRecordEntity> implements OnModuleInit {
+export class ClientInformationRecordRepository
+    extends BaseRepository<ClientInformationRecordEntity>
+    implements OnModuleInit
+{
     protected entityAlias = 'clientInformationRecord';
     protected allowedIncludeKeys: ReadonlyArray<keyof ClientInformationRecordEntity> = [];
 
     constructor(
         @InjectRepository(ClientInformationRecordEntity) repository: Repository<ClientInformationRecordEntity>,
-        private dataSource: DataSource
+        private dataSource: DataSource,
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }

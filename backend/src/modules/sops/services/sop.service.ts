@@ -112,4 +112,4 @@ export class SopService {
         const sop = await this.findOne(id);
         await this.sopRepository.softDelete(id);
     }
-} 
+}

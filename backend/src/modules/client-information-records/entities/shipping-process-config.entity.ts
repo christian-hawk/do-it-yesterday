@@ -1,12 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-    Column,
-    CreateDateColumn,
-    Entity,
-    PrimaryGeneratedColumn,
-    UpdateDateColumn,
-    DeleteDateColumn,
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
 
 @Entity('shipping_process_configs')
 export class ShippingProcessConfigEntity {
@@ -58,7 +51,10 @@ export class ShippingProcessConfigEntity {
     @Column({ type: 'boolean', default: false })
     protectFromFreezingRequired: boolean;
 
-    @ApiProperty({ example: 'DHL Global Forwarding, FedEx Custom Critical, ATS', description: 'Transportation provider name' })
+    @ApiProperty({
+        example: 'DHL Global Forwarding, FedEx Custom Critical, ATS',
+        description: 'Transportation provider name',
+    })
     @Column({ type: 'varchar', length: 255, nullable: true })
     transportationProviderName: string;
 

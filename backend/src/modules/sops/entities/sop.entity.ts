@@ -10,7 +10,6 @@ import {
     DeleteDateColumn,
 } from 'typeorm';
 
-
 @Entity('sops')
 export class SopEntity {
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef', description: 'Unique identifier' })
@@ -80,4 +79,4 @@ export class SopEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
-} 
+}

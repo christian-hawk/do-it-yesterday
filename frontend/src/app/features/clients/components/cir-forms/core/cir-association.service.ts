@@ -15,6 +15,7 @@ interface RelationConfig {
 })
 export class CirAssociationService {
     private originalAssociations = new Map<string, any[]>();
+    private originalConfigurations = new Map<string, any>();
     private relationConfigs: RelationConfig[];
 
     constructor(private clientRecordsService: ClientRecordsService) {
@@ -46,6 +47,65 @@ export class CirAssociationService {
         const originalContacts = record.contacts || [];
         this.originalAssociations.set('contacts', originalContacts);
         console.log('Original associated contacts:', originalContacts);
+
+        this.storeOriginalConfigurations(record);
+    }
+
+    private storeOriginalConfigurations(record: any): void {
+        const processConfigs = record.processConfigs || {};
+
+        if (processConfigs.complaints) {
+            this.originalConfigurations.set('complaints-process', processConfigs.complaints);
+            console.log('Original complaints process config:', processConfigs.complaints);
+        }
+
+        if (processConfigs.recall) {
+            this.originalConfigurations.set('recall-process', processConfigs.recall);
+            console.log('Original recall process config:', processConfigs.recall);
+        }
+
+        if (processConfigs.disposition) {
+            this.originalConfigurations.set('disposition-process', processConfigs.disposition);
+            console.log('Original disposition process config:', processConfigs.disposition);
+        }
+
+        if (processConfigs.pv) {
+            this.originalConfigurations.set('pv-process', processConfigs.pv);
+            console.log('Original PV process config:', processConfigs.pv);
+        }
+
+        if (processConfigs.tempExcursion) {
+            this.originalConfigurations.set('temp-excursion-post-release', processConfigs.tempExcursion);
+            console.log('Original temp excursion config:', processConfigs.tempExcursion);
+        }
+
+        if (processConfigs.returns) {
+            this.originalConfigurations.set('returns-process', processConfigs.returns);
+            console.log('Original returns process config:', processConfigs.returns);
+        }
+
+        if (processConfigs.destruction) {
+            this.originalConfigurations.set('destruction-process', processConfigs.destruction);
+            console.log('Original destruction process config:', processConfigs.destruction);
+        }
+
+        if (processConfigs.medicalDevice) {
+            this.originalConfigurations.set('medical-device-release', processConfigs.medicalDevice);
+            console.log('Original medical device release config:', processConfigs.medicalDevice);
+        }
+
+        if (processConfigs.mandatoryProblemReporting) {
+            this.originalConfigurations.set('mandatory-problem-reporting', processConfigs.mandatoryProblemReporting);
+            console.log('Original mandatory problem reporting config:', processConfigs.mandatoryProblemReporting);
+        }
+
+        if (record.warehouseDetails && Array.isArray(record.warehouseDetails)) {
+            record.warehouseDetails.forEach((warehouse: any, index: number) => {
+                const configKey = index === 0 ? 'warehouse-details' : `warehouse-details-${index + 1}`;
+                this.originalConfigurations.set(configKey, warehouse);
+                console.log(`Original warehouse details config ${configKey}:`, warehouse);
+            });
+        }
     }
 
     async handleRemovedAssociations(clientRecordId: string, formData: any): Promise<void> {
@@ -80,6 +140,7 @@ export class CirAssociationService {
 
         await Promise.all(removalPromises);
         await this.handleRemovedContacts(clientRecordId, formData);
+        await this.handleRemovedConfigurations(clientRecordId, formData);
         console.log('=== REMOVED ASSOCIATIONS HANDLED ===');
     }
 
@@ -157,7 +218,65 @@ export class CirAssociationService {
         return !originalItems.some((item) => item.id === sectionData.id);
     }
 
+    private async handleRemovedConfigurations(clientRecordId: string, formData: any): Promise<void> {
+        console.log('=== HANDLING REMOVED CONFIGURATIONS ===');
+
+        const configurationTypes = [
+            'complaints-process',
+            'recall-process',
+            'disposition-process',
+            'pv-process',
+            'temp-excursion-post-release',
+            'returns-process',
+            'destruction-process',
+            'medical-device-release',
+            'mandatory-problem-reporting',
+        ];
+
+        const removalPromises = configurationTypes.map(async (configType) => {
+            const originalConfig = this.originalConfigurations.get(configType);
+            const currentConfigExists = Object.keys(formData).some((key) => key.startsWith(configType));
+
+            if (originalConfig && originalConfig.id && !currentConfigExists) {
+                console.log(`Configuration ${configType} was removed from form, deleting ID: ${originalConfig.id}`);
+                try {
+                    await this.deleteConfigurationById(configType, originalConfig.id);
+                    console.log(`Successfully deleted ${configType} configuration with ID: ${originalConfig.id}`);
+                } catch (error) {
+                    console.error(`Error deleting ${configType} configuration:`, error);
+                    throw error;
+                }
+            }
+        });
+
+        await Promise.all(removalPromises);
+        console.log('=== REMOVED CONFIGURATIONS HANDLED ===');
+    }
+
+    private async deleteConfigurationById(configType: string, configId: string): Promise<void> {
+        switch (configType) {
+            case 'complaints-process':
+                await this.clientRecordsService.deleteComplaintsProcessConfig(configId).toPromise();
+                break;
+            case 'recall-process':
+                await this.clientRecordsService.deleteRecallProcessConfig(configId).toPromise();
+                break;
+            case 'disposition-process':
+                await this.clientRecordsService.deleteDispositionProcessConfig(configId).toPromise();
+                break;
+            case 'pv-process':
+                await this.clientRecordsService.deletePVProcessConfig(configId).toPromise();
+                break;
+            case 'destruction-process':
+                await this.clientRecordsService.deleteDestructionProcessConfig(configId).toPromise();
+                break;
+            default:
+                console.warn(`No delete method implemented for configuration type: ${configType}`);
+        }
+    }
+
     clearOriginalAssociations(): void {
         this.originalAssociations.clear();
+        this.originalConfigurations.clear();
     }
 }

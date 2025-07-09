@@ -18,20 +18,42 @@ import { FormSectionType } from '../core/form-section.interface';
                     <div class="md:col-span-2">
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="noReturnPolicyForSterile" [binary]="true" />
-                                <label class="">No Return Policy for Sterile Products</label>
+                                <p-checkbox
+                                    formControlName="noReturnPolicyForSterile"
+                                    inputId="noReturnPolicyForSterile"
+                                    [binary]="true"
+                                />
+                                <label for="noReturnPolicyForSterile" class="cursor-pointer"
+                                    >No Return Policy for Sterile Products</label
+                                >
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="allowReturnToStock" [binary]="true" />
-                                <label class="">Allow Return to Stock</label>
+                                <p-checkbox
+                                    formControlName="allowReturnToStock"
+                                    inputId="allowReturnToStock"
+                                    [binary]="true"
+                                />
+                                <label for="allowReturnToStock" class="cursor-pointer">Allow Return to Stock</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="tempExcursionAssociated" [binary]="true" />
-                                <label class="">Temperature Excursion Associated</label>
+                                <p-checkbox
+                                    formControlName="tempExcursionAssociated"
+                                    inputId="tempExcursionAssociated"
+                                    [binary]="true"
+                                />
+                                <label for="tempExcursionAssociated" class="cursor-pointer"
+                                    >Temperature Excursion Associated</label
+                                >
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="damageExpiredShortDated" [binary]="true" />
-                                <label class="">Damage/Expired/Short-Dated</label>
+                                <p-checkbox
+                                    formControlName="damageExpiredShortDated"
+                                    inputId="damageExpiredShortDated"
+                                    [binary]="true"
+                                />
+                                <label for="damageExpiredShortDated" class="cursor-pointer"
+                                    >Damage/Expired/Short-Dated</label
+                                >
                             </div>
                         </div>
                     </div>
@@ -61,13 +83,6 @@ import { FormSectionType } from '../core/form-section.interface';
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class ReturnsProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.RETURNS_PROCESS;

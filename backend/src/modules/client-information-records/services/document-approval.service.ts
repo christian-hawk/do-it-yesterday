@@ -79,4 +79,4 @@ export class DocumentApprovalService {
         const approval = await this.findOne(id);
         await this.documentApprovalRepository.remove(approval);
     }
-} 
+}

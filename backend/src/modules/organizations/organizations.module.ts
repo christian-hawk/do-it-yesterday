@@ -7,10 +7,7 @@ import { OrganizationsController } from './controllers';
 import { ContactsModule } from '@qc/modules/contacts';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([OrganizationEntity]),
-        ContactsModule
-    ],
+    imports: [TypeOrmModule.forFeature([OrganizationEntity]), ContactsModule],
     controllers: [OrganizationsController],
     providers: [OrganizationService, OrganizationRepository],
     exports: [OrganizationService],

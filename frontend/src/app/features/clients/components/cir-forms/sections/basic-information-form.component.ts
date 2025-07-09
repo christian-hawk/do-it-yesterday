@@ -609,17 +609,14 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             ];
         }
 
-        // Add general overview checkboxes
         this.generalOverviewTypes.forEach((type) => {
             formControls[`generalOverview_${type.value}`] = [false];
         });
 
-        // Add licensable activity checkboxes
         this.licensableActivityTypes.forEach((type) => {
             formControls[`licensableActivity_${type.value}`] = [false];
         });
 
-        // Add product storage checkboxes
         if (!this.productStorageTypes) {
             this.productStorageTypes = [
                 {

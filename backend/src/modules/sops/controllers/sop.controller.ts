@@ -1,14 +1,4 @@
-import {
-    Controller,
-    Get,
-    Post,
-    Body,
-    Patch,
-    Param,
-    Delete,
-    HttpCode,
-    HttpStatus,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { SopService, CreateSopRequestDto, UpdateSopRequestDto } from '../services';
 
@@ -49,7 +39,7 @@ export class SopController {
     @ApiResponse({ status: 200, description: 'List of all SOPs' })
     async findAll(): Promise<SopResponseDto[]> {
         const sops = await this.sopService.findAll();
-        return sops.map(sop => this.mapToResponseDto(sop));
+        return sops.map((sop) => this.mapToResponseDto(sop));
     }
 
     @Get(':id')
@@ -102,4 +92,4 @@ export class SopController {
             updatedAt: sop.updatedAt?.toISOString(),
         };
     }
-} 
+}

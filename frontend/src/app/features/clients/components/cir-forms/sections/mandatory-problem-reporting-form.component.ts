@@ -70,13 +70,6 @@ import { FormSectionType } from '../core/form-section.interface';
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class MandatoryProblemReportingFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.MANDATORY_PROBLEM_REPORTING;

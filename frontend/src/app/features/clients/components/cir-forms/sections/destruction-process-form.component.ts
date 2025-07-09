@@ -19,16 +19,32 @@ import { FormSectionType } from '../core/form-section.interface';
                         <label class="block  font-medium text-gray-700 mb-4"> Approval Requirements </label>
                         <div class="flex gap-4 mb-4">
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="approvedByQnCOnly" [binary]="true" />
-                                <label class="">Approved by Q&C Only</label>
+                                <p-checkbox
+                                    formControlName="approvedByQnCOnly"
+                                    [binary]="true"
+                                    inputId="approvedByQnCOnly"
+                                />
+                                <label for="approvedByQnCOnly" class="cursor-pointer">Approved by Q&C Only</label>
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="approvedByQnCAndClient" [binary]="true" />
-                                <label class="">Approved by Q&C and Client</label>
+                                <p-checkbox
+                                    formControlName="approvedByQnCAndClient"
+                                    [binary]="true"
+                                    inputId="approvedByQnCAndClient"
+                                />
+                                <label for="approvedByQnCAndClient" class="cursor-pointer"
+                                    >Approved by Q&C and Client</label
+                                >
                             </div>
                             <div class="flex items-center gap-2">
-                                <p-checkbox formControlName="certificateOfDestructionReq" [binary]="true" />
-                                <label class="">Certificate of Destruction Required</label>
+                                <p-checkbox
+                                    formControlName="certificateOfDestructionReq"
+                                    [binary]="true"
+                                    inputId="certificateOfDestructionReq"
+                                />
+                                <label for="certificateOfDestructionReq" class="cursor-pointer"
+                                    >Certificate of Destruction Required</label
+                                >
                             </div>
                         </div>
                     </div>
@@ -78,13 +94,6 @@ import { FormSectionType } from '../core/form-section.interface';
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class DestructionProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.DESTRUCTION_PROCESS;

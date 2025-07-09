@@ -51,7 +51,7 @@ import { Subject } from 'rxjs';
                     appendTo="body"
                 >
                     <ng-template let-contact pTemplate="item">
-                        <div class="p-3 hover:bg-gray-50">
+                        <div class="p-3">
                             <div class="font-medium text-gray-900">{{ contact.fullName }}</div>
                             <div class="text-sm text-gray-500 mt-1" *ngIf="contact.positionTitle">
                                 {{ contact.positionTitle }}

@@ -6,14 +6,9 @@ import { SopService } from './services';
 import { SopController } from './controllers';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([SopEntity]),
-    ],
+    imports: [TypeOrmModule.forFeature([SopEntity])],
     controllers: [SopController],
-    providers: [
-        SopRepository,
-        SopService,
-    ],
+    providers: [SopRepository, SopService],
     exports: [SopService],
 })
-export class SopsModule {} 
+export class SopsModule {}

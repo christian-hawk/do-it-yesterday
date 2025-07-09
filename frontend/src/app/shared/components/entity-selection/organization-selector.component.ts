@@ -51,7 +51,7 @@ import { Subject } from 'rxjs';
                     [disabled]="disabled"
                 >
                     <ng-template let-organization pTemplate="item">
-                        <div class="p-3 hover:bg-gray-50">
+                        <div class="p-3">
                             <div class="font-medium text-gray-900">{{ organization.organizationName }}</div>
                             <div class="text-sm text-gray-500 mt-1" *ngIf="organization.address">
                                 {{ organization.address }}
@@ -147,45 +147,6 @@ import { Subject } from 'rxjs';
             </div>
         </p-dialog>
     `,
-    styles: [
-        `
-            :host ::ng-deep .autocomplete-panel {
-                z-index: 9999 !important;
-                box-shadow:
-                    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-                    0 2px 4px -1px rgba(0, 0, 0, 0.06);
-                border: 1px solid #e5e7eb;
-                border-radius: 0.375rem;
-                background: white;
-            }
-
-            :host ::ng-deep .p-autocomplete-panel {
-                z-index: 9999 !important;
-            }
-
-            .selected-item-container {
-                /* Remove extra spacing */
-            }
-
-            .selected-item {
-                padding: 0.75rem;
-                border: 1px solid #d1d5db;
-                border-radius: 0.375rem;
-                background: white;
-                transition: border-color 0.2s ease;
-            }
-
-            .selected-item:hover {
-                border-color: #9ca3af;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() label: string = 'Organization';
@@ -248,28 +209,25 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
 
     private handleInitialValue(): void {
         if (this.initialValue) {
-            if (this.initialValue.id && this.initialValue.organizationName) {
+            if (this.initialValue.organizationName) {
                 this.selectedOrganization.set(this.initialValue as OrganizationResponseDto);
-            } else if (this.initialValue.id && this.initialValue.id !== this.loadedOrganizationId) {
+            } else if (this.initialValue.id && this.loadedOrganizationId !== this.initialValue.id) {
                 this.loadOrganizationById(this.initialValue.id);
             }
         } else {
             this.selectedOrganization.set(null);
+            this.loadedOrganizationId = null;
         }
     }
 
     private loadOrganizationById(organizationId: string): void {
-        // Using getAllOrganizations and filtering by id since there's no getOrganization method
+        this.loadedOrganizationId = organizationId;
         this.clientRecordsService
-            .getAllOrganizations()
+            .getOrganization(organizationId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (organizations: OrganizationResponseDto[]) => {
-                    const organization = organizations.find((org) => org.id === organizationId);
-                    if (organization) {
-                        this.selectedOrganization.set(organization);
-                        this.loadedOrganizationId = organizationId;
-                    }
+                next: (organization: OrganizationResponseDto) => {
+                    this.selectedOrganization.set(organization);
                 },
                 error: (error: any) => {
                     console.error('Error loading organization:', error);
@@ -304,19 +262,45 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 this.cdr.detectChanges();
             }
         } else {
-            // Filter locally for search
-            const filtered = this.allOrganizations().filter(
-                (org) =>
-                    org.organizationName?.toLowerCase().includes(query.toLowerCase()) ||
-                    org.address?.toLowerCase().includes(query.toLowerCase()),
-            );
-            this.filteredOrganizations = [...filtered];
-            this.cdr.detectChanges();
+            // For search with query, use cached data if available
+            if (this.allOrganizationsLoaded) {
+                const filtered = this.allOrganizations().filter(
+                    (org) =>
+                        org.organizationName?.toLowerCase().includes(query.toLowerCase()) ||
+                        org.address?.toLowerCase().includes(query.toLowerCase()),
+                );
+                this.filteredOrganizations = [...filtered];
+                this.cdr.detectChanges();
+            } else {
+                // Load all organizations first, then filter
+                this.clientRecordsService
+                    .getAllOrganizations()
+                    .pipe(takeUntil(this.destroy$))
+                    .subscribe({
+                        next: (organizations: OrganizationResponseDto[]) => {
+                            this.allOrganizations.set(organizations);
+                            this.allOrganizationsLoaded = true;
+
+                            const filtered = organizations.filter(
+                                (org) =>
+                                    org.organizationName?.toLowerCase().includes(query.toLowerCase()) ||
+                                    org.address?.toLowerCase().includes(query.toLowerCase()),
+                            );
+                            this.filteredOrganizations = [...filtered];
+                            this.cdr.detectChanges();
+                        },
+                        error: (error: any) => {
+                            console.error('Error loading organizations:', error);
+                            this.filteredOrganizations = [];
+                            this.cdr.detectChanges();
+                        },
+                    });
+            }
         }
     }
 
     onOrganizationSelected(event: any): void {
-        const organization = event as OrganizationResponseDto;
+        const organization = event.value as OrganizationResponseDto;
         this.selectedOrganization.set(organization);
         this.searchControl.setValue('');
         this.organizationSelected.emit(organization);

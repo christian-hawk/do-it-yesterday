@@ -1,14 +1,14 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
-import { 
+import {
     ClientInformationRecordRepository,
     ClientInformationRecordGeneralOverviewRepository,
     ClientInformationRecordLicensableActivityRepository,
-    ClientInformationRecordProductStorageRepository
+    ClientInformationRecordProductStorageRepository,
 } from '../repositories';
-import { 
+import {
     ClientInformationRecordEntity,
     ClientInformationRecordGeneralOverviewEntity,
-    ClientInformationRecordLicensableActivityEntity
+    ClientInformationRecordLicensableActivityEntity,
 } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
@@ -16,13 +16,21 @@ import { OrganizationService } from '@qc/modules/organizations/services';
 import { EntityContactService } from '@qc/modules/contacts';
 import { EntityType, GeneralOverviewType, ActivityType, StorageType } from '@qc/shared/enums';
 
-interface CreateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities' | 'productStorageConfigs'> {
+interface CreateClientInformationRecordData
+    extends Omit<
+        Partial<ClientInformationRecordEntity>,
+        'generalOverview' | 'licensableActivities' | 'productStorageConfigs'
+    > {
     generalOverview?: GeneralOverviewType[];
     licensableActivities?: ActivityType[];
     productStorageConfigs?: StorageType[];
 }
 
-interface UpdateClientInformationRecordData extends Omit<Partial<ClientInformationRecordEntity>, 'generalOverview' | 'licensableActivities' | 'productStorageConfigs'> {
+interface UpdateClientInformationRecordData
+    extends Omit<
+        Partial<ClientInformationRecordEntity>,
+        'generalOverview' | 'licensableActivities' | 'productStorageConfigs'
+    > {
     generalOverview?: GeneralOverviewType[];
     licensableActivities?: ActivityType[];
     productStorageConfigs?: StorageType[];
@@ -48,7 +56,7 @@ export class ClientInformationRecordService {
      */
     async create(data: CreateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
         const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
-        
+
         // Check if document number is already in use by a non-deleted record
         if (clientRecordData.documentNumber) {
             const exists = await this.isDuplicateDocumentNumber(clientRecordData.documentNumber);
@@ -56,9 +64,9 @@ export class ClientInformationRecordService {
                 throw new ConflictException(`Document number "${clientRecordData.documentNumber}" already exists`);
             }
         }
-        
+
         const clientRecord = this.clientInformationRecordRepository.create(clientRecordData);
-        
+
         try {
             const savedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
 
@@ -88,9 +96,13 @@ export class ClientInformationRecordService {
      * @param limit - Number of records per page (defaults to 10)
      * @returns Promise containing paginated client information record results with metadata
      */
-    async findAll(page = 1, limit = 10, documentNumber?: string): Promise<PaginatedResult<ClientInformationRecordEntity>> {
+    async findAll(
+        page = 1,
+        limit = 10,
+        documentNumber?: string,
+    ): Promise<PaginatedResult<ClientInformationRecordEntity>> {
         const offset = (page - 1) * limit;
-        
+
         const queryOptions: any = {
             orderBy: { field: 'createdAt', direction: 'DESC' },
             limit,
@@ -151,9 +163,9 @@ export class ClientInformationRecordService {
      */
     async update(id: string, data: UpdateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
         const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
-        
+
         const clientRecord = await this.findOne(id);
-        
+
         // Check if document number is being changed and if it already exists
         if (clientRecordData.documentNumber && clientRecordData.documentNumber !== clientRecord.documentNumber) {
             const exists = await this.isDuplicateDocumentNumber(clientRecordData.documentNumber, id);
@@ -161,7 +173,7 @@ export class ClientInformationRecordService {
                 throw new ConflictException(`Document number "${clientRecordData.documentNumber}" already exists`);
             }
         }
-        
+
         Object.assign(clientRecord, clientRecordData);
         const updatedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
 
@@ -326,58 +338,60 @@ export class ClientInformationRecordService {
     }
 
     private async saveGeneralOverview(clientRecordId: string, overviewTypes: GeneralOverviewType[]): Promise<void> {
-        const overviewEntities = overviewTypes.map(type => 
+        const overviewEntities = overviewTypes.map((type) =>
             this.generalOverviewRepository.create({
                 clientInformationRecordId: clientRecordId,
                 overviewType: type,
-                isSelected: true
-            })
+                isSelected: true,
+            }),
         );
 
         await this.generalOverviewRepository.save(overviewEntities);
     }
 
     private async saveLicensableActivities(clientRecordId: string, activities: ActivityType[]): Promise<void> {
-        const activityEntities = activities.map(activity => 
+        const activityEntities = activities.map((activity) =>
             this.licensableActivityRepository.create({
                 clientInformationRecordId: clientRecordId,
                 activityType: activity,
-                isSelected: true
-            })
+                isSelected: true,
+            }),
         );
 
         await this.licensableActivityRepository.save(activityEntities);
     }
 
     private async updateGeneralOverview(clientRecordId: string, overviewTypes: GeneralOverviewType[]): Promise<void> {
-        await this.generalOverviewRepository.createQueryBuilder()
+        await this.generalOverviewRepository
+            .createQueryBuilder()
             .delete()
             .where('client_information_record_id = :clientRecordId', { clientRecordId })
             .execute();
-        
+
         if (overviewTypes.length > 0) {
             await this.saveGeneralOverview(clientRecordId, overviewTypes);
         }
     }
 
     private async updateLicensableActivities(clientRecordId: string, activities: ActivityType[]): Promise<void> {
-        await this.licensableActivityRepository.createQueryBuilder()
+        await this.licensableActivityRepository
+            .createQueryBuilder()
             .delete()
             .where('client_information_record_id = :clientRecordId', { clientRecordId })
             .execute();
-        
+
         if (activities.length > 0) {
             await this.saveLicensableActivities(clientRecordId, activities);
         }
     }
 
     private async saveProductStorageConfigs(clientRecordId: string, storageTypes: StorageType[]): Promise<void> {
-        const storageEntities = storageTypes.map(type => 
+        const storageEntities = storageTypes.map((type) =>
             this.productStorageRepository.create({
                 clientInformationRecordId: clientRecordId,
                 storageType: type,
-                isSelected: true
-            })
+                isSelected: true,
+            }),
         );
 
         await this.productStorageRepository.save(storageEntities);
@@ -385,13 +399,13 @@ export class ClientInformationRecordService {
 
     private async updateProductStorageConfigs(clientRecordId: string, storageTypes: StorageType[]): Promise<void> {
         await this.productStorageRepository.delete({ clientInformationRecordId: clientRecordId });
-        
+
         if (storageTypes.length > 0) {
-            const storageConfigs = storageTypes.map(type => 
+            const storageConfigs = storageTypes.map((type) =>
                 this.productStorageRepository.create({
                     clientInformationRecordId: clientRecordId,
-                    storageType: type
-                })
+                    storageType: type,
+                }),
             );
             await this.productStorageRepository.save(storageConfigs);
         }
@@ -402,7 +416,7 @@ export class ClientInformationRecordService {
             this.clientInformationRecordRepository.count(),
             this.productService['productRepository'].count(),
             this.organizationService['organizationRepository'].count(),
-            this.entityContactService['entityContactRepository'].count()
+            this.entityContactService['entityContactRepository'].count(),
         ]);
 
         const recentActivity = await this.getRecentActivity();
@@ -412,29 +426,29 @@ export class ClientInformationRecordService {
                 totalRecords,
                 totalProducts,
                 totalOrganizations,
-                totalContacts
+                totalContacts,
             },
-            recentActivity
+            recentActivity,
         };
     }
 
     private async getRecentActivity(): Promise<any[]> {
         const recentRecords = await this.clientInformationRecordRepository.find({
             order: { updatedAt: 'DESC' },
-            take: 5
+            take: 5,
         });
 
-        return recentRecords.map(record => ({
+        return recentRecords.map((record) => ({
             type: 'Client Information Record Updated',
             clientName: record.clientName,
             timestamp: record.updatedAt,
-            documentNumber: record.documentNumber
+            documentNumber: record.documentNumber,
         }));
     }
 
     /**
      * Checks if a document number is already in use by a non-deleted record
-     * 
+     *
      * @param documentNumber - The document number to check
      * @param excludeId - Optional ID to exclude from the check (used during updates)
      * @returns Promise<boolean> - True if the document number is a duplicate
@@ -444,11 +458,11 @@ export class ClientInformationRecordService {
             .createQueryBuilder('record')
             .where('record.documentNumber = :documentNumber', { documentNumber })
             .andWhere('record.deletedAt IS NULL');
-            
+
         if (excludeId) {
             query.andWhere('record.id != :excludeId', { excludeId });
         }
-        
+
         const count = await query.getCount();
         return count > 0;
     }

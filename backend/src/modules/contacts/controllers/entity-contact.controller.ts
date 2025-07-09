@@ -101,4 +101,4 @@ export class EntityContactController {
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.entityContactService.remove(id);
     }
-} 
+}

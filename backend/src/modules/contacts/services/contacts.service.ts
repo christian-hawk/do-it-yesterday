@@ -102,7 +102,7 @@ export class ContactService {
         if (ids.length === 0) {
             return [];
         }
-        
+
         return await this.contactRepository.findByIds(ids);
     }
 

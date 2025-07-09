@@ -114,25 +114,13 @@ interface PvProcessConfig {
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class PvProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.PV_PROCESS;
 
     createForm(): FormGroup {
         return this.fb.group({
+            id: [''],
             aeAssessmentOrganizationId: [''],
             aeReportingEmail: ['', [Validators.email]],
             pmsOrganizationId: [''],
@@ -144,17 +132,29 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
 
     override ngOnInit(): void {
         super.ngOnInit();
+
+        if (this.initialData) {
+            console.log('PV process form initializing with data:', this.initialData);
+            this.form.patchValue(this.initialData);
+        }
     }
 
     // AE Assessment Organization methods
     getInitialAeOrganization(): any {
         const organizationId = this.initialData?.aeAssessmentOrganizationId;
-        if (organizationId && this.initialData?.aeAssessmentOrganization) {
-            return {
-                id: organizationId,
-                organizationName: this.initialData.aeAssessmentOrganization.organizationName,
-                organizationType: this.initialData.aeAssessmentOrganization.organizationType,
-            };
+        if (organizationId) {
+            if (this.initialData?.aeAssessmentOrganization) {
+                // Full organization object available
+                return {
+                    id: organizationId,
+                    organizationName: this.initialData.aeAssessmentOrganization.organizationName,
+                    organizationType: this.initialData.aeAssessmentOrganization.organizationType,
+                    address: this.initialData.aeAssessmentOrganization.address,
+                };
+            } else {
+                // Only ID available - organization selector will load it
+                return { id: organizationId };
+            }
         }
         return null;
     }
@@ -176,12 +176,19 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
     // PMS Organization methods
     getInitialPmsOrganization(): any {
         const organizationId = this.initialData?.pmsOrganizationId;
-        if (organizationId && this.initialData?.pmsOrganization) {
-            return {
-                id: organizationId,
-                organizationName: this.initialData.pmsOrganization.organizationName,
-                organizationType: this.initialData.pmsOrganization.organizationType,
-            };
+        if (organizationId) {
+            if (this.initialData?.pmsOrganization) {
+                // Full organization object available
+                return {
+                    id: organizationId,
+                    organizationName: this.initialData.pmsOrganization.organizationName,
+                    organizationType: this.initialData.pmsOrganization.organizationType,
+                    address: this.initialData.pmsOrganization.address,
+                };
+            } else {
+                // Only ID available - organization selector will load it
+                return { id: organizationId };
+            }
         }
         return null;
     }
@@ -203,12 +210,19 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
     // Literature Search Organization methods
     getInitialLiteratureOrganization(): any {
         const organizationId = this.initialData?.literatureSearchOrganizationId;
-        if (organizationId && this.initialData?.literatureSearchOrganization) {
-            return {
-                id: organizationId,
-                organizationName: this.initialData.literatureSearchOrganization.organizationName,
-                organizationType: this.initialData.literatureSearchOrganization.organizationType,
-            };
+        if (organizationId) {
+            if (this.initialData?.literatureSearchOrganization) {
+                // Full organization object available
+                return {
+                    id: organizationId,
+                    organizationName: this.initialData.literatureSearchOrganization.organizationName,
+                    organizationType: this.initialData.literatureSearchOrganization.organizationType,
+                    address: this.initialData.literatureSearchOrganization.address,
+                };
+            } else {
+                // Only ID available - organization selector will load it
+                return { id: organizationId };
+            }
         }
         return null;
     }

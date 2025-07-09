@@ -9,7 +9,6 @@ import { Toast } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { Subject } from 'rxjs';
 import { takeUntil, map, take } from 'rxjs/operators';
-import { firstValueFrom } from 'rxjs';
 
 import { FormManagerService } from '../core/form-manager.service';
 import { FormSectionType, NavigationItem } from '../core/form-section.interface';
@@ -403,7 +402,6 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
-                                        (deleteRequest)="handleWarehouseDelete($event, section.id)"
                                     ></qc-warehouse-details-form>
 
                                     <div *ngIf="!isSupportedSection(section.type)">
@@ -747,51 +745,5 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
         // Otherwise, check if there are any unsaved changes
         return !this.formManagerService.hasAnyChanges();
-    }
-
-    async deleteWarehouseDetail(warehouseId: string): Promise<void> {
-        if (!this.editingRecordId()) {
-            console.error('Cannot delete warehouse detail: no editing record ID');
-            return;
-        }
-
-        try {
-            this.isSaving.set(true);
-            await firstValueFrom(
-                this.clientRecordsService.deleteWarehouseDetails(this.editingRecordId()!, warehouseId),
-            );
-
-            // Reload the record to refresh all data
-            await this.recordLoaderService.loadExistingRecord(this.editingRecordId()!);
-
-            this.messageService.add({
-                severity: 'success',
-                summary: 'Success',
-                detail: 'Warehouse detail deleted successfully',
-            });
-        } catch (error) {
-            console.error('Error deleting warehouse detail:', error);
-            this.messageService.add({
-                severity: 'error',
-                summary: 'Error',
-                detail: 'Failed to delete warehouse detail',
-            });
-        } finally {
-            this.isSaving.set(false);
-        }
-    }
-
-    handleWarehouseDelete(warehouseId: string, sectionId: string): void {
-        if (!warehouseId || !this.editingRecordId()) {
-            console.error('Cannot delete warehouse detail: missing warehouse ID or editing record ID');
-            return;
-        }
-
-        this.deleteWarehouseDetail(warehouseId).then(() => {
-            // Remove the section from the form
-            this.sectionOperationsService.removeSection(
-                this.navigationItems().findIndex((item) => item.id === sectionId),
-            );
-        });
     }
 }

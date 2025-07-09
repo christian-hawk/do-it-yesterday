@@ -94,19 +94,6 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-
-            .error-message {
-                color: #ef4444;
-                font-size: 0.875rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class RecallProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.RECALL_PROCESS;

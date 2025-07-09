@@ -33,9 +33,7 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class ClientInformationRecordsController {
-    constructor(
-        private readonly clientInformationRecordService: ClientInformationRecordService,
-    ) {}
+    constructor(private readonly clientInformationRecordService: ClientInformationRecordService) {}
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -51,12 +49,12 @@ export class ClientInformationRecordsController {
         @Body() createDto: CreateClientInformationRecordRequestDto,
     ): Promise<ClientInformationRecordResponseDto> {
         const { generalOverview, licensableActivities, ...clientRecordData } = createDto;
-        
+
         const clientRecord = await this.clientInformationRecordService.create({
             ...clientRecordData,
             asOfDate: new Date(createDto.asOfDate),
             generalOverview,
-            licensableActivities
+            licensableActivities,
         });
         return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
             excludeExtraneousValues: true,
@@ -69,7 +67,12 @@ export class ClientInformationRecordsController {
     @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)', example: 1 })
     @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 10, max: 100)', example: 10 })
     @ApiQuery({ name: 'search', required: false, description: 'Search term for general filtering', example: 'ACME' })
-    @ApiQuery({ name: 'documentNumber', required: false, description: 'Filter by exact document number', example: 'QR-043-5' })
+    @ApiQuery({
+        name: 'documentNumber',
+        required: false,
+        description: 'Filter by exact document number',
+        example: 'QR-043-5',
+    })
     @ApiPaginatedResponse(ClientInformationRecordResponseDto, {
         description: 'List of client records with pagination',
     })
@@ -78,9 +81,9 @@ export class ClientInformationRecordsController {
         @Query() paginationQuery: PaginationQueryDto,
     ): Promise<PaginatedResult<ClientInformationRecordResponseDto>> {
         const result = await this.clientInformationRecordService.findAll(
-            paginationQuery.page, 
-            paginationQuery.limit, 
-            paginationQuery.documentNumber
+            paginationQuery.page,
+            paginationQuery.limit,
+            paginationQuery.documentNumber,
         );
         return {
             ...result,
@@ -189,8 +192,6 @@ export class ClientInformationRecordsController {
     ): Promise<void> {
         await this.clientInformationRecordService.remove(id);
     }
-
-
 
     @Get(':id/products')
     @HttpCode(HttpStatus.OK)

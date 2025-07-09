@@ -26,4 +26,4 @@ export class SopRepository extends Repository<SopEntity> {
             where: { zenqmsId },
         });
     }
-} 
+}

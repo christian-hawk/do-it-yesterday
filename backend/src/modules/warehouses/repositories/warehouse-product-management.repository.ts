@@ -16,9 +16,7 @@ export class WarehouseProductManagementRepository extends BaseRepository<Warehou
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async findByOrganizationId(
-        clientInformationRecordId: string,
-    ): Promise<WarehouseProductManagementEntity[]> {
+    async findByOrganizationId(clientInformationRecordId: string): Promise<WarehouseProductManagementEntity[]> {
         return await this.find({
             relations: ['warehouse'],
             where: {

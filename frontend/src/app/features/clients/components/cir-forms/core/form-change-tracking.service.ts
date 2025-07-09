@@ -6,6 +6,7 @@ import { Injectable } from '@angular/core';
 export class FormChangeTrackingService {
     private originalData = new Map<string, any>();
     private changeTracker = new Map<string, boolean>();
+    private removedSections = new Map<string, any>();
 
     setBaselineData(data: Map<string, any>): void {
         this.originalData.clear();
@@ -36,6 +37,11 @@ export class FormChangeTrackingService {
         }
     }
 
+    trackSectionRemoval(sectionId: string, sectionData: any): void {
+        console.log(`FormChangeTrackingService.trackSectionRemoval() - Section ${sectionId} removed:`, sectionData);
+        this.removedSections.set(sectionId, sectionData);
+    }
+
     isSectionChanged(sectionId: string): boolean {
         return this.changeTracker.get(sectionId) || false;
     }
@@ -50,6 +56,10 @@ export class FormChangeTrackingService {
         return changedSections;
     }
 
+    getRemovedSections(): Map<string, any> {
+        return new Map(this.removedSections);
+    }
+
     hasAnyChanges(): boolean {
         return Array.from(this.changeTracker.values()).some((changed) => changed);
     }
@@ -58,6 +68,7 @@ export class FormChangeTrackingService {
         console.log('FormChangeTrackingService.resetChangeTracking() - clearing change tracking');
         this.originalData.clear();
         this.changeTracker.clear();
+        this.removedSections.clear();
     }
 
     getOriginalData(sectionId: string): any {

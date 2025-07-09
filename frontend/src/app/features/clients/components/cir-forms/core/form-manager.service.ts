@@ -113,6 +113,13 @@ export class FormManagerService {
     }
 
     removeSection(sectionId: string): void {
+        const sectionData = this.dataService.getSectionData(sectionId);
+        console.log(`FormManagerService.removeSection(${sectionId}) - section data:`, sectionData);
+
+        if (sectionData?.id) {
+            this.changeTrackingService.trackSectionRemoval(sectionId, sectionData);
+        }
+
         this.sectionManagerService.removeSection(sectionId);
         this.dataService.removeSectionData(sectionId);
         this.validationService.removeSectionValidation(sectionId);
@@ -192,12 +199,18 @@ export class FormManagerService {
                 const existing = sectionsByType.get(FormSectionType.SHIPPING_PROCESS) || [];
                 existing.push(sectionId);
                 sectionsByType.set(FormSectionType.SHIPPING_PROCESS, existing);
+            } else if (sectionId.startsWith('warehouse-details')) {
+                const existing = sectionsByType.get(FormSectionType.WAREHOUSE_DETAILS) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.WAREHOUSE_DETAILS, existing);
             } else if (sectionId === 'recall-process') {
                 sectionsByType.set(FormSectionType.RECALL_PROCESS, [sectionId]);
             } else if (sectionId === 'disposition-process') {
                 sectionsByType.set(FormSectionType.DISPOSITION_PROCESS, [sectionId]);
             } else if (sectionId === 'complaints-process') {
                 sectionsByType.set(FormSectionType.COMPLAINTS_PROCESS, [sectionId]);
+            } else if (sectionId === 'pv-process') {
+                sectionsByType.set(FormSectionType.PV_PROCESS, [sectionId]);
             } else if (sectionId === 'temp-excursion-post-release') {
                 sectionsByType.set(FormSectionType.TEMP_EXCURSION_POST_RELEASE, [sectionId]);
             }
@@ -239,6 +252,10 @@ export class FormManagerService {
 
     getChangedSections(): string[] {
         return this.changeTrackingService.getChangedSections();
+    }
+
+    getRemovedSections(): Map<string, any> {
+        return this.changeTrackingService.getRemovedSections();
     }
 
     hasAnyChanges(): boolean {

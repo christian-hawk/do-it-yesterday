@@ -321,13 +321,6 @@ interface ShippingProcessConfig {
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class ShippingProcessFormComponent extends BaseFormComponent implements OnInit {
     @Input() clientRecordId: string | null = null;

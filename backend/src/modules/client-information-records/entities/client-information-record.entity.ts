@@ -59,14 +59,14 @@ export class ClientInformationRecordEntity {
     @ApiProperty({
         enum: ServicesProvidedType,
         example: ServicesProvidedType.QCO_SERVICES,
-        description: 'Type of service provided by Q&C Services'
+        description: 'Type of service provided by Q&C Services',
     })
     @Column({
         type: 'enum',
         enum: ServicesProvidedType,
         enumName: 'services_provided_type_enum',
         nullable: true,
-        name: 'services_provided_by_qc'
+        name: 'services_provided_by_qc',
     })
     servicesProvidedByQc: ServicesProvidedType;
 
@@ -74,19 +74,17 @@ export class ClientInformationRecordEntity {
     @Column({ type: 'text', nullable: true })
     generalOverviewNotes: string;
 
-
-
-    @ApiProperty({ 
+    @ApiProperty({
         enum: DocumentControlType,
         example: DocumentControlType.HARD_COPY,
-        description: 'Document control delivery preference' 
+        description: 'Document control delivery preference',
     })
-    @Column({ 
-        type: 'enum', 
+    @Column({
+        type: 'enum',
         enum: DocumentControlType,
         enumName: 'document_control_type_enum',
-        nullable: true, 
-        name: 'document_control_to_client' 
+        nullable: true,
+        name: 'document_control_to_client',
     })
     documentControlToClient: DocumentControlType;
 
@@ -101,8 +99,6 @@ export class ClientInformationRecordEntity {
     @ApiProperty({ description: 'Who sends/arranges the training' })
     @Column({ type: 'varchar', length: 255, nullable: true, name: 'sop_training_arranged_by' })
     sopTrainingArrangedBy: string;
-
-
 
     @ManyToMany(() => ProductEntity)
     @JoinTable({

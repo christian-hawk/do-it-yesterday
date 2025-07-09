@@ -271,33 +271,6 @@ interface ProductOption {
             </p-dialog>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-
-            :host ::ng-deep .autocomplete-panel {
-                z-index: 9999 !important;
-                box-shadow:
-                    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-                    0 2px 4px -1px rgba(0, 0, 0, 0.06);
-                border: 1px solid #e5e7eb;
-                border-radius: 0.375rem;
-                background: white;
-            }
-
-            :host ::ng-deep .p-autocomplete-panel {
-                z-index: 9999 !important;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
 })
 export class ProductsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.PRODUCTS;

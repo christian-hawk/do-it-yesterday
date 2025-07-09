@@ -38,7 +38,10 @@ export class WarehouseProductManagementEntity {
     @Column({ type: 'varchar', length: 100, nullable: true })
     placardControlRef: string;
 
-    @ApiProperty({ example: 'Item setup process description', description: 'Description of new product item set-up process' })
+    @ApiProperty({
+        example: 'Item setup process description',
+        description: 'Description of new product item set-up process',
+    })
     @Column({ type: 'text', nullable: true })
     newProductSetupProcess: string;
 

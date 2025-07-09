@@ -60,7 +60,7 @@ import { Subject } from 'rxjs';
                     [disabled]="disabled"
                 >
                     <ng-template let-product pTemplate="item">
-                        <div class="p-3 hover:bg-gray-50">
+                        <div class="p-2">
                             <div class="font-medium text-gray-900">{{ product.productName }}</div>
                             <div class="text-sm text-gray-500 mt-1" *ngIf="product.alternateName">
                                 {{ product.alternateName }}
@@ -84,7 +84,7 @@ import { Subject } from 'rxjs';
                 *ngIf="selectedProduct()"
                 class="flex justify-between items-start border border-gray-200 rounded-md p-3"
             >
-                <div>
+                <div class="flex self-center">
                     <div class="font-medium text-gray-900">{{ selectedProduct()?.productName }}</div>
                     <div class="text-sm text-gray-500 mt-1" *ngIf="selectedProduct()?.alternateName">
                         {{ selectedProduct()?.alternateName }}
@@ -306,8 +306,9 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     onProductSelected(event: any): void {
-        const product = event as ProductResponseDto;
+        const product = event.value as ProductResponseDto;
         this.selectedProduct.set(product);
+        console.log('product', product);
         this.searchControl.setValue('');
         this.productSelected.emit(product);
     }

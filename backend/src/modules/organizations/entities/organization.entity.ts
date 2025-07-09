@@ -25,7 +25,7 @@ export class OrganizationEntity {
         type: 'enum',
         enum: OrganizationType,
         enumName: 'organization_type_enum',
-        name: 'organization_type'
+        name: 'organization_type',
     })
     organizationType: OrganizationType;
 

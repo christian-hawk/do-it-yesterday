@@ -15,4 +15,3 @@ export { ClientInformationRecordLicensableActivityEntity } from './client-inform
 export { ClientInformationRecordGeneralOverviewEntity } from './client-information-record-general-overview.entity';
 export { ClientInformationRecordDocumentApprovalEntity } from './client-information-record-document-approval.entity';
 export { ClientInformationRecordProductStorageEntity } from './client-information-record-product-storage.entity';
-

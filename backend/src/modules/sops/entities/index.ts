@@ -1,1 +1,1 @@
-export { SopEntity } from './sop.entity'; 
+export { SopEntity } from './sop.entity';

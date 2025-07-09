@@ -1,1 +1,1 @@
-export { SopRepository } from './sop.repository'; 
+export { SopRepository } from './sop.repository';

@@ -10,7 +10,7 @@ import { EntityType } from '@qc/shared/enums';
 export class OrganizationService {
     constructor(
         private readonly organizationRepository: OrganizationRepository,
-        private readonly entityContactService: EntityContactService
+        private readonly entityContactService: EntityContactService,
     ) {}
 
     /**
@@ -109,7 +109,12 @@ export class OrganizationService {
         return await this.entityContactService.getContactsByEntityIdAndType(organizationId, EntityType.ORGANIZATION);
     }
 
-    async addContact(organizationId: string, contactId: string, roleDescription?: string, context?: string): Promise<void> {
+    async addContact(
+        organizationId: string,
+        contactId: string,
+        roleDescription?: string,
+        context?: string,
+    ): Promise<void> {
         const organization = await this.findOne(organizationId);
         await this.entityContactService.create({
             entityId: organizationId,
@@ -122,19 +127,30 @@ export class OrganizationService {
 
     async removeContact(organizationId: string, contactId: string): Promise<void> {
         const organization = await this.findOne(organizationId);
-        const entityContacts = await this.entityContactService.findByEntityIdAndType(organizationId, EntityType.ORGANIZATION);
-        const entityContact = entityContacts.find(ec => ec.contactId === contactId);
-        
+        const entityContacts = await this.entityContactService.findByEntityIdAndType(
+            organizationId,
+            EntityType.ORGANIZATION,
+        );
+        const entityContact = entityContacts.find((ec) => ec.contactId === contactId);
+
         if (entityContact) {
             await this.entityContactService.remove(entityContact.id);
         }
     }
 
-    async updateContactRole(organizationId: string, contactId: string, roleDescription?: string, context?: string): Promise<void> {
+    async updateContactRole(
+        organizationId: string,
+        contactId: string,
+        roleDescription?: string,
+        context?: string,
+    ): Promise<void> {
         const organization = await this.findOne(organizationId);
-        const entityContacts = await this.entityContactService.findByEntityIdAndType(organizationId, EntityType.ORGANIZATION);
-        const entityContact = entityContacts.find(ec => ec.contactId === contactId);
-        
+        const entityContacts = await this.entityContactService.findByEntityIdAndType(
+            organizationId,
+            EntityType.ORGANIZATION,
+        );
+        const entityContact = entityContacts.find((ec) => ec.contactId === contactId);
+
         if (entityContact) {
             await this.entityContactService.update(entityContact.id, {
                 roleDescription,

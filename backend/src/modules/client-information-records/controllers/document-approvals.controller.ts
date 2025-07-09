@@ -15,11 +15,11 @@ import {
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { DocumentApprovalService } from '../services/document-approval.service';
-import { 
+import {
     DocumentApprovalResponseDto,
     CreateDocumentApprovalRequestDto,
     UpdateDocumentApprovalRequestDto,
-    PaginationQueryDto 
+    PaginationQueryDto,
 } from '@qc/shared/dto/backend';
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
@@ -29,9 +29,7 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class DocumentApprovalsController {
-    constructor(
-        private readonly documentApprovalService: DocumentApprovalService,
-    ) {}
+    constructor(private readonly documentApprovalService: DocumentApprovalService) {}
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -213,4 +211,4 @@ export class DocumentApprovalsController {
     ): Promise<void> {
         await this.documentApprovalService.remove(id);
     }
-} 
+}

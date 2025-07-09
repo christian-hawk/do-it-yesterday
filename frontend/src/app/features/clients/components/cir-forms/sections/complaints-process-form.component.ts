@@ -37,10 +37,7 @@ interface ComplaintsProcessConfig {
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
-                <!-- Intake Configuration -->
                 <div class="border-b border-b-gray-200 pb-6">
-                    <h4 class="text-lg font-medium text-gray-800 mb-4">Intake Configuration</h4>
-
                     <div class="space-y-4">
                         <qc-organization-selector
                             label="Intake Report Organization"
@@ -50,7 +47,7 @@ interface ComplaintsProcessConfig {
                             (organizationCleared)="onOrganizationCleared()"
                         />
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-3">
                             <div class="form-field">
                                 <label class="block text-sm mb-1"> Intake Report Email </label>
                                 <input
@@ -81,10 +78,7 @@ interface ComplaintsProcessConfig {
                     </div>
                 </div>
 
-                <!-- Email Flow Configuration -->
                 <div class="border-b border-b-gray-200 pb-6">
-                    <h4 class="text-lg font-medium text-gray-800 mb-4">Email Flow Configuration</h4>
-
                     <div class="space-y-4">
                         <div class="form-field">
                             <label class="block text-sm mb-1"> First Provided To Email </label>
@@ -139,10 +133,7 @@ interface ComplaintsProcessConfig {
                     </div>
                 </div>
 
-                <!-- Reconciliation Configuration -->
                 <div class="border-b border-b-gray-200 pb-6">
-                    <h4 class="text-lg font-medium text-gray-800 mb-4">Reconciliation Configuration</h4>
-
                     <div class="space-y-4">
                         <div class="flex items-center gap-3">
                             <p-checkbox formControlName="reconciliationRequired" [binary]="true" />
@@ -163,10 +154,7 @@ interface ComplaintsProcessConfig {
                     </div>
                 </div>
 
-                <!-- Investigation Configuration -->
                 <div class="border-b border-b-gray-200 pb-6">
-                    <h4 class="text-lg font-medium text-gray-800 mb-4">Investigation Configuration</h4>
-
                     <div class="form-field">
                         <label class="block text-sm mb-1"> Investigation Report From </label>
                         <input
@@ -196,23 +184,6 @@ interface ComplaintsProcessConfig {
             </form>
         </div>
     `,
-    styles: [
-        `
-            .form-field > * + * {
-                margin-top: 0.25rem;
-            }
-
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-
-            :host ::ng-deep .p-dropdown {
-                width: 100%;
-            }
-        `,
-    ],
 })
 export class ComplaintsProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.COMPLAINTS_PROCESS;
@@ -227,6 +198,7 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
     createForm(): FormGroup {
         return this.fb.group({
             intakeReportOrganizationId: [''],
+            id: [''],
             intakeReportEmail: ['', [Validators.email]],
             intakeReportPhone: [''],
             firstProvidedToEmail: ['', [Validators.email]],
@@ -241,16 +213,28 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
 
     override ngOnInit(): void {
         super.ngOnInit();
+
+        if (this.initialData) {
+            console.log('Complaints process form initializing with data:', this.initialData);
+            this.form.patchValue(this.initialData);
+        }
     }
 
     getInitialOrganization(): any {
         const organizationId = this.initialData?.intakeReportOrganizationId;
-        if (organizationId && this.initialData?.intakeReportOrganization) {
-            return {
-                id: organizationId,
-                organizationName: this.initialData.intakeReportOrganization.organizationName,
-                organizationType: this.initialData.intakeReportOrganization.organizationType,
-            };
+        if (organizationId) {
+            if (this.initialData?.intakeReportOrganization) {
+                // Full organization object available
+                return {
+                    id: organizationId,
+                    organizationName: this.initialData.intakeReportOrganization.organizationName,
+                    organizationType: this.initialData.intakeReportOrganization.organizationType,
+                    address: this.initialData.intakeReportOrganization.address,
+                };
+            } else {
+                // Only ID available - organization selector will load it
+                return { id: organizationId };
+            }
         }
         return null;
     }

@@ -30,12 +30,11 @@ export class WarehouseProductManagementService {
         page: number = 1,
         limit: number = 10,
     ): Promise<PaginatedResult<WarehouseProductManagementEntity>> {
-        const { data, total } =
-            await this.warehouseProductManagementRepository.findByOrganizationIdWithPagination(
-                clientInformationRecordId,
-                page,
-                limit,
-            );
+        const { data, total } = await this.warehouseProductManagementRepository.findByOrganizationIdWithPagination(
+            clientInformationRecordId,
+            page,
+            limit,
+        );
 
         return {
             items: data,

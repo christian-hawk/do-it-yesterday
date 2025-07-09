@@ -1,4 +1,4 @@
-import { Component, OnInit, EventEmitter, Output } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -6,8 +6,6 @@ import { TextareaModule } from 'primeng/textarea';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DropdownModule } from 'primeng/dropdown';
 import { AutoCompleteModule } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
-
 import { DialogModule } from 'primeng/dialog';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
@@ -28,30 +26,9 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
         DialogModule,
         OrganizationSelectorComponent,
         ContactSelectorComponent,
-        ButtonModule,
     ],
     template: `
         <div class="space-y-6">
-            <div *ngIf="initialData?.id" class="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <div class="flex items-start justify-between">
-                    <div class="flex items-start">
-                        <span class="material-symbols-outlined w-5 h-5 text-yellow-600 mt-0.5 mr-3"> info </span>
-                        <div>
-                            <h4 class="text-sm font-medium text-yellow-800">Warehouse ID: {{ initialData?.id }}</h4>
-                            <p class="text-sm text-yellow-700 mt-1">This warehouse is already saved in the database.</p>
-                        </div>
-                    </div>
-                    <p-button
-                        severity="danger"
-                        variant="outlined"
-                        icon="pi pi-trash"
-                        (click)="deleteWarehouse()"
-                        [disabled]="isDeleting"
-                        [loading]="isDeleting"
-                    ></p-button>
-                </div>
-            </div>
-
             <form [formGroup]="form" class="space-y-6">
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Basic Information</h4>
@@ -461,9 +438,6 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
 })
 export class WarehouseDetailsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.WAREHOUSE_DETAILS;
-    isDeleting = false;
-
-    @Output() deleteRequest = new EventEmitter<string>();
 
     private cachedInitialOrganization: any = null;
     private cachedInitialWarehouseContact: any = null;
@@ -487,6 +461,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
 
     createForm(): FormGroup {
         return this.fb.group({
+            id: [''],
             organizationId: ['', Validators.required],
             warehouseName: ['', Validators.required],
             warehouseAddress: [''],
@@ -732,12 +707,5 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
 
     override get isValid(): boolean {
         return this.validateFormBeforeSubmission();
-    }
-
-    deleteWarehouse(): void {
-        // Implement the logic to delete the warehouse
-        console.log('Deleting warehouse');
-        this.isDeleting = true;
-        this.deleteRequest.emit(this.initialData.id);
     }
 }

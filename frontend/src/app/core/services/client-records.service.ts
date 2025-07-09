@@ -332,6 +332,12 @@ export class ClientRecordsService {
         return this.fetchAllPages<Organization>(this.organizationsApiUrl);
     }
 
+    getOrganization(id: string): Observable<Organization> {
+        return this.http
+            .get<any>(`${this.organizationsApiUrl}/${id}`)
+            .pipe(map((response) => response.data || response));
+    }
+
     createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
         return this.http.post<any>(this.organizationsApiUrl, organizationData).pipe(map((response) => response.data));
     }

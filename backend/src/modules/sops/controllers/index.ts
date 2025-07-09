@@ -1,1 +1,1 @@
-export { SopController } from './sop.controller'; 
+export { SopController } from './sop.controller';

@@ -7,11 +7,14 @@ import { ClientInformationRecordGeneralOverviewEntity } from '../entities';
 @Injectable()
 export class ClientInformationRecordGeneralOverviewRepository extends BaseRepository<ClientInformationRecordGeneralOverviewEntity> {
     protected entityAlias = 'clientInformationRecordGeneralOverview';
-    protected allowedIncludeKeys: ReadonlyArray<keyof ClientInformationRecordGeneralOverviewEntity> = ['clientInformationRecord'];
+    protected allowedIncludeKeys: ReadonlyArray<keyof ClientInformationRecordGeneralOverviewEntity> = [
+        'clientInformationRecord',
+    ];
 
     constructor(
-        @InjectRepository(ClientInformationRecordGeneralOverviewEntity) repository: Repository<ClientInformationRecordGeneralOverviewEntity>,
+        @InjectRepository(ClientInformationRecordGeneralOverviewEntity)
+        repository: Repository<ClientInformationRecordGeneralOverviewEntity>,
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

@@ -6,25 +6,14 @@ import { WarehouseDetailsService, WarehouseProductManagementService } from './se
 import { WarehouseDetailsController, WarehouseProductManagementController } from './controllers';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([
-            WarehouseDetailsEntity,
-            WarehouseProductManagementEntity,
-        ]),
-    ],
-    controllers: [
-        WarehouseDetailsController,
-        WarehouseProductManagementController,
-    ],
+    imports: [TypeOrmModule.forFeature([WarehouseDetailsEntity, WarehouseProductManagementEntity])],
+    controllers: [WarehouseDetailsController, WarehouseProductManagementController],
     providers: [
         WarehouseDetailsRepository,
         WarehouseDetailsService,
         WarehouseProductManagementRepository,
         WarehouseProductManagementService,
     ],
-    exports: [
-        WarehouseDetailsService,
-        WarehouseProductManagementService,
-    ],
+    exports: [WarehouseDetailsService, WarehouseProductManagementService],
 })
-export class WarehousesModule {} 
+export class WarehousesModule {}
