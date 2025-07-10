@@ -46,6 +46,25 @@ resource "aws_iam_role_policy" "lambda_assume_secrets_role" {
   })
 }
 
+resource "aws_iam_role_policy" "lambda_manage_rds" {
+  name = "AllowDescribeAndStartRDS"
+  role = aws_iam_role.lambda_exec.name
+
+  policy = jsonencode({
+    Version = "2012-10-17",
+    Statement = [
+      {
+        Effect = "Allow",
+        Action = [
+          "rds:DescribeDBInstances",
+          "rds:StartDBInstance"
+        ],
+        Resource = "*"
+      }
+    ]
+  })
+}
+
 resource "aws_lambda_function" "env_handler" {
   for_each         = toset(["get_root", "post_root", "get_pending"])
   function_name    = "${var.environment}-${var.name}-${each.key}"
