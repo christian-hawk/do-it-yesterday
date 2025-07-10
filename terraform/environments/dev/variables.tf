@@ -59,9 +59,3 @@ variable vpn_clients_cidr_block {
   description = "The CIDR used for the VPN clients"
   type        = string
 }
-
-variable "enable_vpn" {
-  description = "Enable VPN module (disable if SSO applications don't exist)"
-  type        = bool
-  default     = false
-}

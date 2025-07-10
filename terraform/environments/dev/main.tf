@@ -37,22 +37,20 @@ module "acm_validation" {
 }
 
 
-# VPN module temporarily disabled - legacy module with provider config cannot use count
-# Will need to manually recreate SSO applications and re-enable later
-# module "vpn" {
-#   source = "../../modules/vpn"
-#
-#   environment        = var.environment
-#   name               = var.name
-#   vpn_server_acm_certificate_arn = module.acm.certificate_arn
-#   vpc_id = module.vpc.vpc_id
-#   subnet_id = module.vpc.subnet_ids_private[0]
-#   security_group_id = module.security_groups.security_group_info["vpn_security_group"].id
-#   target_network_cidr = var.vpc_cidr
-#   client_cidr = var.vpn_clients_cidr_block
-#   aws_client_vpn_portal_saml_application_arn    = var.aws_client_vpn_portal_saml_application_arn
-#   aws_client_vpn_saml_application_arn           = var.aws_client_vpn_saml_application_arn
-# }
+module "vpn" {
+  source = "../../modules/vpn"
+
+  environment        = var.environment
+  name               = var.name
+  vpn_server_acm_certificate_arn = module.acm.certificate_arn
+  vpc_id = module.vpc.vpc_id
+  subnet_id = module.vpc.subnet_ids_private[0]
+  security_group_id = module.security_groups.security_group_info["vpn_security_group"].id
+  target_network_cidr = var.vpc_cidr
+  client_cidr = var.vpn_clients_cidr_block
+  aws_client_vpn_portal_saml_application_arn    = var.aws_client_vpn_portal_saml_application_arn
+  aws_client_vpn_saml_application_arn           = var.aws_client_vpn_saml_application_arn
+}
 
 module "ecr" {
   source = "../../modules/ecr"
