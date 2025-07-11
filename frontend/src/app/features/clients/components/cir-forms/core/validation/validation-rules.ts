@@ -4,11 +4,12 @@ export class RequiredRule implements ValidationRule {
     readonly type = 'required';
 
     validate(value: any): ValidationResult {
-        const isValid = value !== null && value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0);
-        
+        const isValid =
+            value !== null && value !== undefined && value !== '' && (!Array.isArray(value) || value.length > 0);
+
         return {
             isValid,
-            errors: isValid ? [] : [{ code: 'required', message: 'This field is required' }]
+            errors: isValid ? [] : [{ code: 'required', message: 'This field is required' }],
         };
     }
 }
@@ -21,14 +22,18 @@ export class MinLengthRule implements ValidationRule {
     validate(value: any): ValidationResult {
         const strValue = String(value || '');
         const isValid = strValue.length >= this.minLength;
-        
+
         return {
             isValid,
-            errors: isValid ? [] : [{ 
-                code: 'minLength', 
-                message: `Must be at least ${this.minLength} characters`,
-                params: { minLength: this.minLength, actualLength: strValue.length }
-            }]
+            errors: isValid
+                ? []
+                : [
+                      {
+                          code: 'minLength',
+                          message: `Must be at least ${this.minLength} characters`,
+                          params: { minLength: this.minLength, actualLength: strValue.length },
+                      },
+                  ],
         };
     }
 }
@@ -41,14 +46,18 @@ export class MaxLengthRule implements ValidationRule {
     validate(value: any): ValidationResult {
         const strValue = String(value || '');
         const isValid = strValue.length <= this.maxLength;
-        
+
         return {
             isValid,
-            errors: isValid ? [] : [{ 
-                code: 'maxLength', 
-                message: `Must be no more than ${this.maxLength} characters`,
-                params: { maxLength: this.maxLength, actualLength: strValue.length }
-            }]
+            errors: isValid
+                ? []
+                : [
+                      {
+                          code: 'maxLength',
+                          message: `Must be no more than ${this.maxLength} characters`,
+                          params: { maxLength: this.maxLength, actualLength: strValue.length },
+                      },
+                  ],
         };
     }
 }
@@ -64,10 +73,10 @@ export class EmailRule implements ValidationRule {
 
         const strValue = String(value);
         const isValid = this.emailPattern.test(strValue);
-        
+
         return {
             isValid,
-            errors: isValid ? [] : [{ code: 'email', message: 'Please enter a valid email address' }]
+            errors: isValid ? [] : [{ code: 'email', message: 'Please enter a valid email address' }],
         };
     }
 }
@@ -75,7 +84,10 @@ export class EmailRule implements ValidationRule {
 export class PatternRule implements ValidationRule {
     readonly type = 'pattern';
 
-    constructor(private pattern: RegExp, private message: string = 'Invalid format') {}
+    constructor(
+        private pattern: RegExp,
+        private message: string = 'Invalid format',
+    ) {}
 
     validate(value: any): ValidationResult {
         if (!value) {
@@ -84,14 +96,18 @@ export class PatternRule implements ValidationRule {
 
         const strValue = String(value);
         const isValid = this.pattern.test(strValue);
-        
+
         return {
             isValid,
-            errors: isValid ? [] : [{ 
-                code: 'pattern', 
-                message: this.message,
-                params: { pattern: this.pattern.source }
-            }]
+            errors: isValid
+                ? []
+                : [
+                      {
+                          code: 'pattern',
+                          message: this.message,
+                          params: { pattern: this.pattern.source },
+                      },
+                  ],
         };
     }
 }
@@ -99,7 +115,10 @@ export class PatternRule implements ValidationRule {
 export class NumericRangeRule implements ValidationRule {
     readonly type = 'numericRange';
 
-    constructor(private min?: number, private max?: number) {}
+    constructor(
+        private min?: number,
+        private max?: number,
+    ) {}
 
     validate(value: any): ValidationResult {
         if (!value && value !== 0) {
@@ -110,31 +129,31 @@ export class NumericRangeRule implements ValidationRule {
         if (isNaN(numValue)) {
             return {
                 isValid: false,
-                errors: [{ code: 'numericRange', message: 'Must be a valid number' }]
+                errors: [{ code: 'numericRange', message: 'Must be a valid number' }],
             };
         }
 
         const errors = [];
-        
+
         if (this.min !== undefined && numValue < this.min) {
-            errors.push({ 
-                code: 'numericRange', 
+            errors.push({
+                code: 'numericRange',
                 message: `Must be at least ${this.min}`,
-                params: { min: this.min, value: numValue }
+                params: { min: this.min, value: numValue },
             });
         }
-        
+
         if (this.max !== undefined && numValue > this.max) {
-            errors.push({ 
-                code: 'numericRange', 
+            errors.push({
+                code: 'numericRange',
                 message: `Must be no more than ${this.max}`,
-                params: { max: this.max, value: numValue }
+                params: { max: this.max, value: numValue },
             });
         }
 
         return {
             isValid: errors.length === 0,
-            errors
+            errors,
         };
     }
 }
@@ -142,7 +161,10 @@ export class NumericRangeRule implements ValidationRule {
 export class DateRangeRule implements ValidationRule {
     readonly type = 'dateRange';
 
-    constructor(private minDate?: Date, private maxDate?: Date) {}
+    constructor(
+        private minDate?: Date,
+        private maxDate?: Date,
+    ) {}
 
     validate(value: any): ValidationResult {
         if (!value) {
@@ -153,31 +175,31 @@ export class DateRangeRule implements ValidationRule {
         if (isNaN(date.getTime())) {
             return {
                 isValid: false,
-                errors: [{ code: 'dateRange', message: 'Must be a valid date' }]
+                errors: [{ code: 'dateRange', message: 'Must be a valid date' }],
             };
         }
 
         const errors = [];
-        
+
         if (this.minDate && date < this.minDate) {
-            errors.push({ 
-                code: 'dateRange', 
+            errors.push({
+                code: 'dateRange',
                 message: `Date must be after ${this.minDate.toLocaleDateString()}`,
-                params: { minDate: this.minDate, value: date }
+                params: { minDate: this.minDate, value: date },
             });
         }
-        
+
         if (this.maxDate && date > this.maxDate) {
-            errors.push({ 
-                code: 'dateRange', 
+            errors.push({
+                code: 'dateRange',
                 message: `Date must be before ${this.maxDate.toLocaleDateString()}`,
-                params: { maxDate: this.maxDate, value: date }
+                params: { maxDate: this.maxDate, value: date },
             });
         }
 
         return {
             isValid: errors.length === 0,
-            errors
+            errors,
         };
     }
 }
@@ -187,7 +209,7 @@ export class ConditionalRule implements ValidationRule {
 
     constructor(
         private condition: (context: ValidationContext) => boolean,
-        private rule: ValidationRule
+        private rule: ValidationRule,
     ) {}
 
     validate(value: any, context?: ValidationContext): ValidationResult {
@@ -204,7 +226,7 @@ export class UniqueAsyncRule implements AsyncValidationRule {
 
     constructor(
         private checkUnique: (value: any, context?: ValidationContext) => Promise<boolean>,
-        private message: string = 'This value already exists'
+        private message: string = 'This value already exists',
     ) {}
 
     validate(value: any): ValidationResult {
@@ -220,13 +242,13 @@ export class UniqueAsyncRule implements AsyncValidationRule {
             const isUnique = await this.checkUnique(value, context);
             return {
                 isValid: isUnique,
-                errors: isUnique ? [] : [{ code: 'uniqueAsync', message: this.message }]
+                errors: isUnique ? [] : [{ code: 'uniqueAsync', message: this.message }],
             };
         } catch (error) {
             return {
                 isValid: false,
-                errors: [{ code: 'uniqueAsync', message: 'Unable to verify uniqueness' }]
+                errors: [{ code: 'uniqueAsync', message: 'Unable to verify uniqueness' }],
             };
         }
     }
-} 
+}

@@ -249,8 +249,6 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         });
     }
 
-
-
     private populateFormFromContact(contact: ContactWithRoleResponseDto): void {
         this.form.patchValue({
             id: contact.id,
@@ -329,12 +327,12 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
 
     validateAndShowErrors(): void {
         console.log('Form validation - Status:', this.form.status);
-        
+
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
-        
+
         this.contactSelectorWrapper?.markAsTouched();
-        
+
         if (this.form.invalid) {
             console.log('Form contains errors');
             const firstErrorField = document.querySelector('.border-rose-500');

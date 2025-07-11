@@ -86,4 +86,4 @@ export class DestructionProcessConfigResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
-} 
+}

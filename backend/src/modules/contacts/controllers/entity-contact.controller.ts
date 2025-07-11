@@ -1,4 +1,16 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Post,
+    Patch,
+    Delete,
+    Body,
+    Param,
+    Query,
+    ParseUUIDPipe,
+    UseGuards,
+    BadRequestException,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
@@ -11,6 +23,21 @@ import {
 } from '@qc/shared/dto/backend';
 import { EntityContactService } from '../services';
 import { EntityType } from '@qc/shared/enums';
+import { IsOptional, IsString } from 'class-validator';
+
+class EntityContactQueryDto extends PaginationQueryDto {
+    @IsOptional()
+    @IsString()
+    entityId?: string;
+
+    @IsOptional()
+    @IsString()
+    entityType?: string;
+
+    @IsOptional()
+    @IsString()
+    contactId?: string;
+}
 
 @ApiTags('Entity Contacts')
 @Controller('entity-contacts')
@@ -34,14 +61,16 @@ export class EntityContactController {
     @ApiQuery({ name: 'entityId', required: false, description: 'Filter by entity ID' })
     @ApiQuery({ name: 'entityType', required: false, description: 'Filter by entity type' })
     @ApiQuery({ name: 'contactId', required: false, description: 'Filter by contact ID' })
-    async findAll(
-        @Query() query: PaginationQueryDto,
-        @Query('entityId') entityId?: string,
-        @Query('entityType') entityType?: EntityType,
-        @Query('contactId') contactId?: string,
-    ) {
-        if (entityId && entityType) {
-            const items = await this.entityContactService.findByEntityIdAndType(entityId, entityType);
+    async findAll(@Query() query: EntityContactQueryDto) {
+        if (query.entityId && query.entityType) {
+            const entityType = query.entityType as EntityType;
+            if (!Object.values(EntityType).includes(entityType)) {
+                throw new BadRequestException(
+                    `Invalid entity type: ${query.entityType}. Valid values are: ${Object.values(EntityType).join(', ')}`,
+                );
+            }
+
+            const items = await this.entityContactService.findByEntityIdAndType(query.entityId, entityType);
             return {
                 items: plainToInstance(EntityContactResponseDto, items, { excludeExtraneousValues: true }),
                 meta: {
@@ -53,8 +82,8 @@ export class EntityContactController {
             };
         }
 
-        if (contactId) {
-            const items = await this.entityContactService.findByContactId(contactId);
+        if (query.contactId) {
+            const items = await this.entityContactService.findByContactId(query.contactId);
             return {
                 items: plainToInstance(EntityContactResponseDto, items, { excludeExtraneousValues: true }),
                 meta: {

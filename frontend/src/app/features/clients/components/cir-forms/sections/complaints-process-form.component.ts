@@ -184,7 +184,6 @@ interface ComplaintsProcessConfig {
             </form>
         </div>
     `,
-
 })
 export class ComplaintsProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.COMPLAINTS_PROCESS;

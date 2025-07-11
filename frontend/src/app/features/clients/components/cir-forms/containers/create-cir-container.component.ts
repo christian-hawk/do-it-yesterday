@@ -576,7 +576,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             if (!this.isEditMode()) {
                 this.initializeManualMode();
                 setTimeout(() => {
-                    this.formManagerService.formData$.pipe(take(1)).subscribe(formData => {
+                    this.formManagerService.formData$.pipe(take(1)).subscribe((formData) => {
                         this.formManagerService.setBaselineData(formData);
                     });
                 }, 100);
@@ -642,7 +642,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     onValidationChange(validation: { sectionId: string; isValid: boolean }): void {
-        console.log('Container: onValidationChange received for section', validation.sectionId, '=', validation.isValid);
+        console.log(
+            'Container: onValidationChange received for section',
+            validation.sectionId,
+            '=',
+            validation.isValid,
+        );
         this.formManagerService.updateSectionValidation(validation.sectionId, validation.isValid);
     }
 
@@ -654,13 +659,13 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         // ALWAYS trigger validation on all forms to show errors
         console.log('Triggering global validation before save...');
         this.triggerGlobalValidation();
-        
+
         // Wait a bit for validation to complete
-        await new Promise(resolve => setTimeout(resolve, 200));
-        
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
         console.log('After validation - canSave():', this.canSave());
         console.log('After validation - formValidState:', this.formValidState());
-        
+
         // Check if required sections are valid
         if (!this.canSave()) {
             console.log('Required sections validation failed - showing error message');
@@ -670,10 +675,10 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 detail: 'Please correct the errors in required sections before saving.',
                 life: 5000,
             });
-            
+
             return;
         }
-        
+
         // Also check if any sections with data have validation errors
         const hasDataValidationErrors = this.checkSectionsWithDataForErrors();
         console.log('Sections with data have validation errors:', hasDataValidationErrors);
@@ -685,7 +690,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 detail: 'Please correct the errors in all sections with data before saving.',
                 life: 5000,
             });
-            
+
             return;
         }
 
@@ -717,7 +722,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 life: 3000,
             });
 
-            this.formManagerService.formData$.pipe(take(1)).subscribe(formData => {
+            this.formManagerService.formData$.pipe(take(1)).subscribe((formData) => {
                 this.formManagerService.setBaselineData(formData);
             });
         } catch (error) {
@@ -762,13 +767,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
     checkSectionsWithDataForErrors(): boolean {
         console.log('Checking sections with data for errors...');
-        
+
         const formData = this.formManagerService.getFormData();
         const validationState = this.validationService.getValidationMap();
-        
+
         console.log('Form data:', formData);
         console.log('Validation state:', validationState);
-        
 
         for (const [sectionId, data] of Object.entries(formData)) {
             if (sectionId === 'basic-information') {
@@ -780,18 +784,18 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
                 const isValid = validationState.get(sectionId);
                 console.log(`Section ${sectionId} validation state:`, isValid);
-                
+
                 if (isValid === false) {
                     console.log(`Section ${sectionId} has validation errors`);
                     return true;
                 }
             }
         }
-        
+
         console.log('No sections with data have validation errors');
         return false;
     }
-    
+
     private sectionHasMeaningfulData(sectionId: string, data: any): boolean {
         if (!data || typeof data !== 'object') return false;
 
@@ -803,26 +807,24 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             return data.fullName && data.fullName.trim().length > 0;
         }
 
-        return Object.values(data).some(value => 
-            typeof value === 'string' && value.trim().length > 0
-        );
+        return Object.values(data).some((value) => typeof value === 'string' && value.trim().length > 0);
     }
 
     triggerGlobalValidation(): void {
         console.log('Triggering global validation');
-        const validateEvent = new CustomEvent('validateAllForms', { 
+        const validateEvent = new CustomEvent('validateAllForms', {
             bubbles: true,
-            detail: { source: 'globalSave' }
+            detail: { source: 'globalSave' },
         });
-        
+
         document.dispatchEvent(validateEvent);
-        
+
         setTimeout(() => {
             const firstErrorElement = document.querySelector('.border-red-500, .bg-red-50');
             if (firstErrorElement) {
-                firstErrorElement.scrollIntoView({ 
-                    behavior: 'smooth', 
-                    block: 'center' 
+                firstErrorElement.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
                 });
             }
         }, 100);

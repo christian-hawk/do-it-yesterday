@@ -69,4 +69,4 @@ export class CreateSopRequestDto {
      * Foreign key to Warehouse Details
      */
     warehouseDetailId: string;
-} 
+}

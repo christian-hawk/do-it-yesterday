@@ -23,4 +23,4 @@ export class UpdateEntityContactRequestDto {
     @IsString()
     @MaxLength(255)
     context?: string;
-} 
+}

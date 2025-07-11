@@ -115,14 +115,19 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     generalOverviewNotes: string;
 
-
-
     /**
      * Document control delivery preference
      * @example 'HARD_COPY'
      */
     @Expose()
     documentControlToClient: DocumentControlType;
+
+    /**
+     * Document Control Contact ID
+     * @example 'a1b2c3d4-e5f6-7890-1234-567890abcdef'
+     */
+    @Expose()
+    documentControlToClientContactId: string;
 
     /**
      * Product storage configurations selected for this client
@@ -137,8 +142,6 @@ export class ClientInformationRecordResponseDto {
      */
     @Expose()
     brandManager: string;
-
-
 
     /**
      * Method of document delivery to client
@@ -204,4 +207,4 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     @Type(() => LicensableActivityResponseDto)
     licensableActivities?: LicensableActivityResponseDto[];
-} 
+}

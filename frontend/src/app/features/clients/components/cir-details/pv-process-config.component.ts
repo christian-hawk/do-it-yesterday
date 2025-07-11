@@ -15,7 +15,9 @@ import { PvProcessConfigResponseDto } from '@qc/shared';
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label class="block text-sm mb-1">AE Assessment Organization</label>
-                        <div class="text-gray-900">{{ getOrganizationName(config.aeAssessmentOrganizationId || '') }}</div>
+                        <div class="text-gray-900">
+                            {{ getOrganizationName(config.aeAssessmentOrganizationId || '') }}
+                        </div>
                     </div>
                     <div>
                         <label class="block text-sm mb-1">AE Reporting Email</label>
@@ -31,7 +33,9 @@ import { PvProcessConfigResponseDto } from '@qc/shared';
                     </div>
                     <div>
                         <label class="block text-sm mb-1">Literature Search Organization</label>
-                        <div class="text-gray-900">{{ getOrganizationName(config.literatureSearchOrganizationId || '') }}</div>
+                        <div class="text-gray-900">
+                            {{ getOrganizationName(config.literatureSearchOrganizationId || '') }}
+                        </div>
                     </div>
                 </div>
 

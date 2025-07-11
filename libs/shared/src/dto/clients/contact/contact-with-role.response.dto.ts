@@ -22,4 +22,4 @@ export class ContactWithRoleResponseDto extends ContactResponseDto {
      */
     @Expose()
     context?: string;
-} 
+}

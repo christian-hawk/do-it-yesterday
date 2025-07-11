@@ -11,8 +11,8 @@ import { FieldValidationConfig } from './validation-rule.interface';
     template: `
         <div class="validation-container">
             <div class="field-label-container flex items-center gap-1">
-                <label 
-                    [for]="fieldId" 
+                <label
+                    [for]="fieldId"
                     class="block text-sm font-medium text-gray-700 mb-1"
                     [class.required]="isRequired"
                 >
@@ -20,42 +20,33 @@ import { FieldValidationConfig } from './validation-rule.interface';
                     <span *ngIf="isRequired" class="text-red-500 ml-1">*</span>
                 </label>
             </div>
-            
+
             <ng-content></ng-content>
-            
-            <div 
-                *ngIf="hasError" 
-                class="text-rose-500 text-sm mt-1"
-                [attr.id]="fieldId + '-error'"
-                role="alert"
-            >
+
+            <div *ngIf="hasError" class="text-rose-500 text-sm mt-1" [attr.id]="fieldId + '-error'" role="alert">
                 {{ errorMessage }}
             </div>
-            
-            <div 
-                *ngIf="showHint && hint" 
-                class="hint-message text-gray-500 text-sm mt-1"
-                [attr.id]="fieldId + '-hint'"
-            >
+
+            <div *ngIf="showHint && hint" class="hint-message text-gray-500 text-sm mt-1" [attr.id]="fieldId + '-hint'">
                 {{ hint }}
             </div>
         </div>
     `,
-    styles: [`
-        .validation-container {
-            @apply space-y-1;
-        }
-        
-        .field-label-container label.required {
-            @apply font-medium;
-        }
-        
+    styles: [
+        `
+            .validation-container {
+                @apply space-y-1;
+            }
 
-        
-        .hint-message {
-            @apply text-gray-500 text-sm;
-        }
-    `]
+            .field-label-container label.required {
+                @apply font-medium;
+            }
+
+            .hint-message {
+                @apply text-gray-500 text-sm;
+            }
+        `,
+    ],
 })
 export class ValidationDisplayComponent {
     @Input() fieldControl!: FormControl;
@@ -103,7 +94,7 @@ export class ValidationDisplayComponent {
         if (errors['min']) return `${fieldName} value is too low`;
         if (errors['max']) return `${fieldName} value is too high`;
         if (errors['async_error']) return errors['async_error'].message || 'Validation failed';
-        
+
         return `${fieldName} has an error`;
     }
-} 
+}

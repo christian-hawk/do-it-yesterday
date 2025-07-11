@@ -91,7 +91,6 @@ interface HcLotReleaseConfig {
             </form>
         </div>
     `,
-
 })
 export class HcLotReleaseFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.HC_LOT_RELEASE;
@@ -189,13 +188,13 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
 
     validateAndShowErrors(): void {
         console.log('Form validation - Status:', this.form.status);
-        
+
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
 
         // Mark selector components as touched to trigger validation
         this.productSelector?.markAsTouched();
-        
+
         if (this.form.invalid) {
             console.log('Form contains errors');
             // Scroll to first error field

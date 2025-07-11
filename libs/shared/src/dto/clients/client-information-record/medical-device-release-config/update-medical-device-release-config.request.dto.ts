@@ -1,4 +1,4 @@
-import { ConditionalPartial } from "../../../../utils";
+import { ConditionalPartial } from '../../../../utils';
 
 import { CreateMedicalDeviceReleaseConfigRequestDto } from './create-medical-device-release-config.request.dto';
 
@@ -6,4 +6,6 @@ import { CreateMedicalDeviceReleaseConfigRequestDto } from './create-medical-dev
  * DTO for updating medical device release configuration
  * All fields are optional for partial updates
  */
-export class UpdateMedicalDeviceReleaseConfigRequestDto extends ConditionalPartial(CreateMedicalDeviceReleaseConfigRequestDto) {} 
+export class UpdateMedicalDeviceReleaseConfigRequestDto extends ConditionalPartial(
+    CreateMedicalDeviceReleaseConfigRequestDto,
+) {}

@@ -65,4 +65,4 @@ export class CreateDestructionProcessConfigRequestDto {
     @IsOptional()
     @IsString()
     notes?: string;
-} 
+}

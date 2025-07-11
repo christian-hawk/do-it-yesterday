@@ -84,7 +84,6 @@ import { takeUntil } from 'rxjs/operators';
             </form>
         </div>
     `,
-
 })
 export class DocumentApprovalsFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.DOCUMENT_APPROVALS;

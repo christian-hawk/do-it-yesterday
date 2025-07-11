@@ -6,4 +6,4 @@ export * from './sync-status.enum';
 export * from './storage-type.enum';
 export * from './services-provided.enum';
 export * from './shipping-direction.enum';
-export * from './document-control-type.enum'; 
+export * from './document-control-type.enum';

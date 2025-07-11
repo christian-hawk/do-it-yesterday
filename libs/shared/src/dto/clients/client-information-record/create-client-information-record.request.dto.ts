@@ -1,5 +1,11 @@
 import { IsNotEmpty, IsString, IsOptional, IsDateString, MaxLength, IsArray, IsEnum, IsBoolean } from 'class-validator';
-import { GeneralOverviewType, ActivityType, ServicesProvidedType, StorageType, DocumentControlType } from '../../../enums';
+import {
+    GeneralOverviewType,
+    ActivityType,
+    ServicesProvidedType,
+    StorageType,
+    DocumentControlType,
+} from '../../../enums';
 
 export class CreateClientInformationRecordRequestDto {
     /**
@@ -61,8 +67,6 @@ export class CreateClientInformationRecordRequestDto {
     @IsString()
     generalOverviewNotes?: string;
 
-
-
     /**
      * Document control delivery preference
      * @example 'HARD_COPY'
@@ -70,6 +74,14 @@ export class CreateClientInformationRecordRequestDto {
     @IsOptional()
     @IsEnum(DocumentControlType)
     documentControlToClient?: DocumentControlType;
+
+    /**
+     * Document Control Contact ID
+     * @example 'a1b2c3d4-e5f6-7890-1234-567890abcdef'
+     */
+    @IsOptional()
+    @IsString()
+    documentControlToClientContactId?: string;
 
     /**
      * SOP training delivered electronically
@@ -122,4 +134,4 @@ export class CreateClientInformationRecordRequestDto {
     @IsArray()
     @IsEnum(ActivityType, { each: true })
     licensableActivities?: ActivityType[];
-} 
+}

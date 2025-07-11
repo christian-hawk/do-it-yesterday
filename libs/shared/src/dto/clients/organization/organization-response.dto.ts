@@ -51,4 +51,4 @@ export class OrganizationResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
-} 
+}

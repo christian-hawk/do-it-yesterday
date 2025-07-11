@@ -65,4 +65,4 @@ export class ComplaintsProcessConfigResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
-} 
+}

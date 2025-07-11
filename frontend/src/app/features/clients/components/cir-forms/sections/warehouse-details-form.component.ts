@@ -437,7 +437,6 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
             </form>
         </div>
     `,
-
 })
 export class WarehouseDetailsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.WAREHOUSE_DETAILS;

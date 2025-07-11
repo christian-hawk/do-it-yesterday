@@ -43,4 +43,4 @@ export class CreateDocumentApprovalRequestDto {
     @IsString()
     @MaxLength(255)
     signatureHash?: string;
-} 
+}

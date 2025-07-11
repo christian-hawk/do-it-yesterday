@@ -238,7 +238,6 @@ interface ContactWithRole extends ContactResponseDto {
             </form>
         </div>
     `,
-
 })
 export class OrganizationFormComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
@@ -286,7 +285,7 @@ export class OrganizationFormComponent implements OnInit {
     private setupGlobalValidationListener(): void {
         const validateAllHandler = (event: CustomEvent) => {
             console.log('Organization form received validateAllForms event:', event.detail);
-            
+
             // Trigger validation like in handleSave()
             console.log('Triggering validation for organization form');
             if (!this.form.valid) {
@@ -301,14 +300,12 @@ export class OrganizationFormComponent implements OnInit {
 
         // Listen for global validation events
         document.addEventListener('validateAllForms', validateAllHandler as EventListener);
-        
+
         // Clean up listener on destroy
         this.destroy$.subscribe(() => {
             document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
         });
     }
-
-
 
     private createForm(): void {
         this.form = this.fb.group({
@@ -466,7 +463,7 @@ export class OrganizationFormComponent implements OnInit {
             acc[key] = value;
             return acc;
         }, {} as any);
-        
+
         console.log('🔍 Cleaned data to be sent:', cleanedData);
         console.log('🔍 Mode:', this.mode());
 

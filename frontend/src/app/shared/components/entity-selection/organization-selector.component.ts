@@ -228,7 +228,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
 
     private emitValidationChange(): void {
         const isValidResult = this.isValid();
-        
+
         if (this.lastEmittedValidation !== isValidResult) {
             console.log('Organization selector: validation changed to', isValidResult);
             this.lastEmittedValidation = isValidResult;
@@ -323,7 +323,6 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 this.filteredOrganizations = [...filtered];
                 this.cdr.detectChanges();
             } else {
-
                 this.clientRecordsService
                     .getAllOrganizations()
                     .pipe(takeUntil(this.destroy$))
@@ -426,13 +425,13 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             required: this.requiredSignal(),
             selectedOrganization: !!this.selectedOrganization(),
             isValid: this.isValid(),
-            hasValidationError: this.hasValidationError()
+            hasValidationError: this.hasValidationError(),
         });
         this.touched.set(true);
         console.log('Organization selector: state after setting touched to true:', {
             touched: this.touched(),
             isValid: this.isValid(),
-            hasValidationError: this.hasValidationError()
+            hasValidationError: this.hasValidationError(),
         });
         this.emitValidationChange();
     }

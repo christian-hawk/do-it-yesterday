@@ -42,4 +42,4 @@ export class CreateProductRequestDto {
     @IsOptional()
     @IsString()
     approvalLaunchNotes?: string;
-} 
+}

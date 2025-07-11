@@ -1,4 +1,4 @@
-import { ConditionalPartial } from "../../../../utils";
+import { ConditionalPartial } from '../../../../utils';
 
 import { CreateWarehouseProductManagementRequestDto } from './create-warehouse-product-management.request.dto';
 
@@ -6,4 +6,6 @@ import { CreateWarehouseProductManagementRequestDto } from './create-warehouse-p
  * DTO for updating warehouse product management configuration
  * All fields are optional for partial updates
  */
-export class UpdateWarehouseProductManagementRequestDto extends ConditionalPartial(CreateWarehouseProductManagementRequestDto) {} 
+export class UpdateWarehouseProductManagementRequestDto extends ConditionalPartial(
+    CreateWarehouseProductManagementRequestDto,
+) {}

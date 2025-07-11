@@ -1,4 +1,4 @@
-import { ConditionalPartial } from "../../../../utils";
+import { ConditionalPartial } from '../../../../utils';
 
 import { CreateHcLotReleaseConfigRequestDto } from './create-hc-lot-release-config.request.dto';
 
@@ -6,4 +6,4 @@ import { CreateHcLotReleaseConfigRequestDto } from './create-hc-lot-release-conf
  * DTO for updating HC lot release configuration
  * All fields are optional for partial updates
  */
-export class UpdateHcLotReleaseConfigRequestDto extends ConditionalPartial(CreateHcLotReleaseConfigRequestDto) {} 
+export class UpdateHcLotReleaseConfigRequestDto extends ConditionalPartial(CreateHcLotReleaseConfigRequestDto) {}

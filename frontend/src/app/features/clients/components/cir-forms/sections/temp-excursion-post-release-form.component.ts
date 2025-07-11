@@ -129,7 +129,6 @@ interface TempExcursionPostReleaseConfig {
             </form>
         </div>
     `,
-
 })
 export class TempExcursionPostReleaseFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.TEMP_EXCURSION_POST_RELEASE;

@@ -114,7 +114,6 @@ interface PvProcessConfig {
             </form>
         </div>
     `,
-
 })
 export class PvProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.PV_PROCESS;

@@ -13,4 +13,4 @@ export class LicensableActivityResponseDto {
 
     @Expose()
     isSelected: boolean;
-} 
+}

@@ -84,4 +84,4 @@ export class ShippingProcessConfigResponseDto {
      */
     @Expose()
     updatedAt: Date;
-} 
+}

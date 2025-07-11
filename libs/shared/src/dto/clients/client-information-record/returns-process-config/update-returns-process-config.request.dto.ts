@@ -1,4 +1,4 @@
-import { ConditionalPartial } from "../../../../utils";
+import { ConditionalPartial } from '../../../../utils';
 
 import { CreateReturnsProcessConfigRequestDto } from './create-returns-process-config.request.dto';
 
@@ -6,4 +6,4 @@ import { CreateReturnsProcessConfigRequestDto } from './create-returns-process-c
  * DTO for updating returns process configuration
  * All fields are optional for partial updates
  */
-export class UpdateReturnsProcessConfigRequestDto extends ConditionalPartial(CreateReturnsProcessConfigRequestDto) {} 
+export class UpdateReturnsProcessConfigRequestDto extends ConditionalPartial(CreateReturnsProcessConfigRequestDto) {}

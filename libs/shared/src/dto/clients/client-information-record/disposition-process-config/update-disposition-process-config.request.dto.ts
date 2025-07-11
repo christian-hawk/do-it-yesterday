@@ -1,4 +1,4 @@
-import { ConditionalPartial } from "../../../../utils";
+import { ConditionalPartial } from '../../../../utils';
 
 import { CreateDispositionProcessConfigRequestDto } from './create-disposition-process-config.request.dto';
 
@@ -6,4 +6,6 @@ import { CreateDispositionProcessConfigRequestDto } from './create-disposition-p
  * DTO for updating disposition process configuration
  * All fields are optional for partial updates
  */
-export class UpdateDispositionProcessConfigRequestDto extends ConditionalPartial(CreateDispositionProcessConfigRequestDto) {} 
+export class UpdateDispositionProcessConfigRequestDto extends ConditionalPartial(
+    CreateDispositionProcessConfigRequestDto,
+) {}

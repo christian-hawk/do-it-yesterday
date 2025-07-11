@@ -23,4 +23,4 @@ export class ContactResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
-} 
+}

@@ -341,7 +341,7 @@ export class ClientRecordsService {
         console.log('🚀 ID:', id);
         console.log('🚀 URL:', `${this.organizationsApiUrl}/${id}`);
         console.log('🚀 Data to be sent in body:', organizationData);
-        
+
         return this.http
             .patch<any>(`${this.organizationsApiUrl}/${id}`, organizationData)
             .pipe(map((response) => response.data));
@@ -379,7 +379,21 @@ export class ClientRecordsService {
     }
 
     createEntityContact(entityContactData: CreateEntityContactRequestDto): Observable<EntityContact> {
-        return this.http.post<EntityContact>(`${APP_CONFIG.apiUrl}/entity-contacts`, entityContactData);
+        const url = `${APP_CONFIG.apiUrl}/entity-contacts`;
+        console.log('🚀 createEntityContact HTTP request:', url);
+        console.log('🚀 createEntityContact payload:', entityContactData);
+
+        return this.http.post<EntityContact>(url, entityContactData).pipe(
+            map((response) => {
+                console.log('🚀 createEntityContact HTTP response:', response);
+                return response;
+            }),
+            catchError((error) => {
+                console.error('🚀 createEntityContact HTTP error:', error);
+                console.error('🚀 createEntityContact error details:', error.error);
+                throw error;
+            }),
+        );
     }
 
     updateEntityContact(id: string, entityContactData: UpdateEntityContactRequestDto): Observable<EntityContact> {
@@ -391,20 +405,31 @@ export class ClientRecordsService {
     }
 
     getEntityContacts(entityId: string, entityType: string): Observable<EntityContact[]> {
-        return this.http
-            .get<any>(`${APP_CONFIG.apiUrl}/entity-contacts?entityId=${entityId}&entityType=${entityType}`)
-            .pipe(map((response) => response.items || []));
+        const url = `${APP_CONFIG.apiUrl}/entity-contacts?entityId=${entityId}&entityType=${entityType}`;
+
+        return this.http.get<any>(url).pipe(
+            map((response) => {
+                const items = response.data || response.items || [];
+                return items;
+            }),
+            catchError((error) => {
+                console.error('Failed to get entity contacts:', error);
+                return of([]);
+            }),
+        );
     }
 
     getDocumentControlContacts(clientRecordId: string): Observable<Contact[]> {
         return this.getEntityContacts(clientRecordId, 'CLIENT_RECORD').pipe(
-            map((entityContacts: EntityContact[]) =>
-                entityContacts.filter((ec: EntityContact) => ec.context === 'DOCUMENT_CONTROL'),
-            ),
+            map((entityContacts: EntityContact[]) => {
+                const filtered = entityContacts.filter((ec: EntityContact) => ec.context === 'DOCUMENT_CONTROL');
+                return filtered;
+            }),
             switchMap((documentControlEntityContacts: EntityContact[]) => {
                 if (documentControlEntityContacts.length === 0) {
                     return of([]);
                 }
+
                 const contactIds = documentControlEntityContacts
                     .map((ec: EntityContact) => ec.contactId)
                     .filter((id: string) => id && id !== 'undefined');
@@ -415,6 +440,10 @@ export class ClientRecordsService {
 
                 const contactRequests = contactIds.map((id) => this.getContact(id));
                 return forkJoin(contactRequests);
+            }),
+            catchError((error) => {
+                console.error('Error in getDocumentControlContacts:', error);
+                return of([]);
             }),
         );
     }
@@ -466,7 +495,11 @@ export class ClientRecordsService {
         );
     }
 
-    updateRecallProcessConfig(clientRecordId: string, configId: string, configData: any): Observable<RecallProcessConfig> {
+    updateRecallProcessConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<RecallProcessConfig> {
         return this.http.patch<RecallProcessConfig>(
             `${this.apiUrl}/${clientRecordId}/recall-process-config/${configId}`,
             configData,
@@ -484,7 +517,11 @@ export class ClientRecordsService {
         );
     }
 
-    updateDispositionProcessConfig(clientRecordId: string, configId: string, configData: any): Observable<DispositionProcessConfig> {
+    updateDispositionProcessConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<DispositionProcessConfig> {
         return this.http.patch<DispositionProcessConfig>(
             `${this.apiUrl}/${clientRecordId}/disposition-process-config/${configId}`,
             configData,
@@ -499,7 +536,11 @@ export class ClientRecordsService {
         return this.http.post<HCLotReleaseConfig>(`${this.apiUrl}/${clientRecordId}/hc-lot-release-config`, configData);
     }
 
-    updateHCLotReleaseConfig(clientRecordId: string, configId: string, configData: any): Observable<HCLotReleaseConfig> {
+    updateHCLotReleaseConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<HCLotReleaseConfig> {
         return this.http.patch<HCLotReleaseConfig>(
             `${this.apiUrl}/${clientRecordId}/hc-lot-release-config/${configId}`,
             configData,
@@ -517,7 +558,11 @@ export class ClientRecordsService {
         );
     }
 
-    updateComplaintsProcessConfig(clientRecordId: string, configId: string, configData: any): Observable<ComplaintsProcessConfig> {
+    updateComplaintsProcessConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<ComplaintsProcessConfig> {
         return this.http.patch<ComplaintsProcessConfig>(
             `${this.apiUrl}/${clientRecordId}/complaints-process-config/${configId}`,
             configData,
@@ -533,7 +578,10 @@ export class ClientRecordsService {
     }
 
     updatePVProcessConfig(clientRecordId: string, configId: string, configData: any): Observable<PVProcessConfig> {
-        return this.http.patch<PVProcessConfig>(`${this.apiUrl}/${clientRecordId}/pv-process-config/${configId}`, configData);
+        return this.http.patch<PVProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/pv-process-config/${configId}`,
+            configData,
+        );
     }
 
     deletePVProcessConfig(clientRecordId: string, configId: string): Observable<void> {
@@ -562,7 +610,9 @@ export class ClientRecordsService {
     }
 
     deleteTempExcursionPostReleaseConfig(clientRecordId: string, configId: string): Observable<void> {
-        return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/temp-excursion-post-release-config/${configId}`);
+        return this.http.delete<void>(
+            `${this.apiUrl}/${clientRecordId}/temp-excursion-post-release-config/${configId}`,
+        );
     }
 
     createReturnsProcessConfig(clientRecordId: string, configData: any): Observable<ReturnsProcessConfig> {
@@ -572,7 +622,11 @@ export class ClientRecordsService {
         );
     }
 
-    updateReturnsProcessConfig(clientRecordId: string, configId: string, configData: any): Observable<ReturnsProcessConfig> {
+    updateReturnsProcessConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<ReturnsProcessConfig> {
         return this.http.patch<ReturnsProcessConfig>(
             `${this.apiUrl}/${clientRecordId}/returns-process-config/${configId}`,
             configData,
@@ -590,7 +644,11 @@ export class ClientRecordsService {
         );
     }
 
-    updateDestructionProcessConfig(clientRecordId: string, configId: string, configData: any): Observable<DestructionProcessConfig> {
+    updateDestructionProcessConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<DestructionProcessConfig> {
         return this.http.patch<DestructionProcessConfig>(
             `${this.apiUrl}/${clientRecordId}/destruction-process-config/${configId}`,
             configData,
@@ -608,7 +666,11 @@ export class ClientRecordsService {
         );
     }
 
-    updateMedicalDeviceReleaseConfig(clientRecordId: string, configId: string, configData: any): Observable<MedicalDeviceReleaseConfig> {
+    updateMedicalDeviceReleaseConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<MedicalDeviceReleaseConfig> {
         return this.http.patch<MedicalDeviceReleaseConfig>(
             `${this.apiUrl}/${clientRecordId}/medical-device-release-config/${configId}`,
             configData,
@@ -641,7 +703,9 @@ export class ClientRecordsService {
     }
 
     deleteMandatoryProblemReportingConfig(clientRecordId: string, configId: string): Observable<void> {
-        return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/mandatory-problem-reporting-config/${configId}`);
+        return this.http.delete<void>(
+            `${this.apiUrl}/${clientRecordId}/mandatory-problem-reporting-config/${configId}`,
+        );
     }
 
     createShippingProcessConfig(clientRecordId: string, configData: any): Observable<ShippingProcessConfig> {
@@ -651,7 +715,11 @@ export class ClientRecordsService {
         );
     }
 
-    updateShippingProcessConfig(clientRecordId: string, configId: string, configData: any): Observable<ShippingProcessConfig> {
+    updateShippingProcessConfig(
+        clientRecordId: string,
+        configId: string,
+        configData: any,
+    ): Observable<ShippingProcessConfig> {
         return this.http.patch<ShippingProcessConfig>(
             `${this.apiUrl}/${clientRecordId}/shipping-process-config/${configId}`,
             configData,

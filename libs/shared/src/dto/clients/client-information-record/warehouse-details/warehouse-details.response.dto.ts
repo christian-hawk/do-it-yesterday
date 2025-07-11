@@ -213,4 +213,4 @@ export class WarehouseDetailsResponseDto {
     @Expose()
     @Type(() => Date)
     deletedAt: Date | null;
-} 
+}

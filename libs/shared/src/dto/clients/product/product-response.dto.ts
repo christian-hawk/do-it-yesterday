@@ -58,4 +58,4 @@ export class ProductResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
-} 
+}

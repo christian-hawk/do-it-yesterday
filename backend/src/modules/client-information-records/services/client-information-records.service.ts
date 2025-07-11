@@ -398,13 +398,19 @@ export class ClientInformationRecordService {
     }
 
     private async updateProductStorageConfigs(clientRecordId: string, storageTypes: StorageType[]): Promise<void> {
-        await this.productStorageRepository.delete({ clientInformationRecordId: clientRecordId });
+        // Use createQueryBuilder to avoid soft delete issues (ProductStorage entity doesn't have deletedAt)
+        await this.productStorageRepository
+            .createQueryBuilder()
+            .delete()
+            .where('client_information_record_id = :clientRecordId', { clientRecordId })
+            .execute();
 
         if (storageTypes.length > 0) {
             const storageConfigs = storageTypes.map((type) =>
                 this.productStorageRepository.create({
                     clientInformationRecordId: clientRecordId,
                     storageType: type,
+                    isSelected: true, // Add isSelected field
                 }),
             );
             await this.productStorageRepository.save(storageConfigs);

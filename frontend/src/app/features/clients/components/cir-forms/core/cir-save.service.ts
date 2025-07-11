@@ -45,14 +45,18 @@ export class CirSaveService {
             savedRecord = await this.clientRecordsService.createClientRecord(requestData).toPromise();
         } else {
             const basicInfoChanged = this.formManagerService.isSectionChanged(FormSectionType.BASIC_INFORMATION);
+            console.log('🔍 DEBUG: basicInfoChanged =', basicInfoChanged);
+            console.log('🔍 DEBUG: All changed sections =', this.formManagerService.getChangedSections());
 
             if (basicInfoChanged) {
-                console.log('Basic information has changes - updating record...');
+                console.log('✅ Basic information has changes - updating record...');
                 savedRecord = await this.clientRecordsService
                     .updateClientRecord(editingRecordId!, requestData)
                     .toPromise();
             } else {
-                console.log('Basic information unchanged - skipping update');
+                console.log('❌ Basic information unchanged - skipping update');
+                console.log('🔍 DEBUG: Current form data:', formData);
+                console.log('🔍 DEBUG: Request data that would be sent:', requestData);
                 savedRecord = { data: { id: editingRecordId } };
             }
         }
@@ -86,7 +90,8 @@ export class CirSaveService {
         // If no sections have changes, skip all save operations
         if (changedSections.length === 0) {
             console.log('No changes detected in any section, skipping all save operations');
-            await this.associationService.handleRemovedAssociations(clientRecordId, formData);
+            const removedSections = this.formManagerService.getRemovedSections();
+            await this.associationService.handleRemovedAssociations(clientRecordId, formData, removedSections);
             await this.handleRemovedSections(clientRecordId);
             console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE (No Changes) ===');
             return;
@@ -118,8 +123,8 @@ export class CirSaveService {
             await Promise.all(savePromises);
             console.log(`Successfully saved ${savePromises.length} sections`);
         }
-
-        await this.associationService.handleRemovedAssociations(clientRecordId, formData);
+        const removedSections = this.formManagerService.getRemovedSections();
+        await this.associationService.handleRemovedAssociations(clientRecordId, formData, removedSections);
         await this.handleRemovedSections(clientRecordId);
         console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE ===');
     }
@@ -316,7 +321,9 @@ export class CirSaveService {
     private async saveRecallProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         if (sectionData.id) {
             const { id, ...dataWithoutId } = sectionData;
-            await this.clientRecordsService.updateRecallProcessConfig(clientRecordId, sectionData.id, dataWithoutId).toPromise();
+            await this.clientRecordsService
+                .updateRecallProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .toPromise();
         } else {
             const { id, ...dataWithoutId } = sectionData;
             const newConfig = await this.clientRecordsService
@@ -333,7 +340,9 @@ export class CirSaveService {
     ): Promise<void> {
         if (sectionData.id) {
             const { id, ...dataWithoutId } = sectionData;
-            await this.clientRecordsService.updateDispositionProcessConfig(clientRecordId, sectionData.id, dataWithoutId).toPromise();
+            await this.clientRecordsService
+                .updateDispositionProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .toPromise();
         } else {
             const { id, ...dataWithoutId } = sectionData;
             const newConfig = await this.clientRecordsService
@@ -521,7 +530,8 @@ export class CirSaveService {
 
         removedSections.forEach((sectionData: any, sectionId: string) => {
             if (sectionData?.id) {
-                console.log(`Handling removal of section ${sectionId} with ID: ${sectionData.id}`);
+                console.log(`Handling removal of section ${sectionId} with data:`, sectionData);
+
                 const promise = this.deleteSectionById(sectionId, sectionData.id, clientRecordId);
                 if (promise) {
                     removalPromises.push(promise);
@@ -543,7 +553,10 @@ export class CirSaveService {
                 throw new Error('Client record ID is required for config deletion');
             }
 
-            if (sectionId.startsWith('complaints-process')) {
+            if (sectionId.startsWith('contacts')) {
+                // Contacts are deleted by CirAssociationService.handleRemovedContacts()
+                return;
+            } else if (sectionId.startsWith('complaints-process')) {
                 console.log(`Deleting complaints process config with ID: ${configId}`);
                 await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('recall-process')) {
@@ -557,7 +570,9 @@ export class CirSaveService {
                 await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('temp-excursion-post-release')) {
                 console.log(`Deleting temp excursion config with ID: ${configId}`);
-                await this.clientRecordsService.deleteTempExcursionPostReleaseConfig(clientRecordId, configId).toPromise();
+                await this.clientRecordsService
+                    .deleteTempExcursionPostReleaseConfig(clientRecordId, configId)
+                    .toPromise();
             } else if (sectionId.startsWith('destruction-process')) {
                 console.log(`Deleting destruction process config with ID: ${configId}`);
                 await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
@@ -572,6 +587,9 @@ export class CirSaveService {
             throw error;
         }
     }
+
+    // USUNIĘTE: saveDocumentControlContactFromBasicInfo()
+    // Document Control Contact jest teraz zapisywany jako pole dokumentControlToClientContactId w client_information_records
 
     private formatDateForApi(date: Date | string): string {
         if (!date) return '';

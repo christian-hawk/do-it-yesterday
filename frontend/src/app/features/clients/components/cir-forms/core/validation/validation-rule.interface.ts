@@ -36,4 +36,4 @@ export interface FormValidationConfig {
     formId: string;
     fields: FieldValidationConfig[];
     crossFieldRules?: ValidationRule[];
-} 
+}

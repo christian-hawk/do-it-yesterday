@@ -240,7 +240,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
 
     validateAndShowErrors(): void {
         console.log('Form validation - Status:', this.form.status);
-        
+
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
 
@@ -249,7 +249,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.emergencyContact2Selector?.markAsTouched();
         this.reportingToHcContactSelector?.markAsTouched();
         this.followUpToHcContactSelector?.markAsTouched();
-        
+
         if (this.form.invalid) {
             console.log('Form contains errors');
             // Scroll to first error field

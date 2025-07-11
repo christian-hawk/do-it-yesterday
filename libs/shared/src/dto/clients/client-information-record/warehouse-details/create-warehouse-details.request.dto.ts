@@ -236,4 +236,4 @@ export class CreateWarehouseDetailsRequestDto {
     @IsOptional()
     @IsString()
     notes?: string;
-} 
+}

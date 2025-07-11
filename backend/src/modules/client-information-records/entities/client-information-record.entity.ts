@@ -100,6 +100,10 @@ export class ClientInformationRecordEntity {
     @Column({ type: 'varchar', length: 255, nullable: true, name: 'sop_training_arranged_by' })
     sopTrainingArrangedBy: string;
 
+    @ApiProperty({ description: 'Document Control Contact ID' })
+    @Column({ type: 'uuid', nullable: true, name: 'document_control_to_client_contact_id' })
+    documentControlToClientContactId: string;
+
     @ManyToMany(() => ProductEntity)
     @JoinTable({
         name: 'client_information_record_products',

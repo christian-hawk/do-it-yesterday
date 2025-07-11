@@ -63,4 +63,4 @@ export class RecallProcessConfigResponseDto {
      */
     @Expose()
     updatedAt: Date;
-} 
+}

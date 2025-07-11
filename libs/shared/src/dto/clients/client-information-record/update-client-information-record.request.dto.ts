@@ -6,4 +6,6 @@ import { ConditionalPartial } from '../../../utils';
  * All fields are optional for partial updates
  * Uses PartialType on backend, class-as-is on frontend
  */
-export class UpdateClientInformationRecordRequestDto extends ConditionalPartial(CreateClientInformationRecordRequestDto) {}
+export class UpdateClientInformationRecordRequestDto extends ConditionalPartial(
+    CreateClientInformationRecordRequestDto,
+) {}

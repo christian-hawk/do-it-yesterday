@@ -12,7 +12,7 @@ Pre-built validation rules that can be composed together:
 
 - **RequiredRule**: Validates required fields
 - **MinLengthRule**: Validates minimum string length
-- **MaxLengthRule**: Validates maximum string length  
+- **MaxLengthRule**: Validates maximum string length
 - **EmailRule**: Validates email format
 - **PatternRule**: Validates against regex patterns
 - **NumericRangeRule**: Validates numeric ranges
@@ -27,12 +27,12 @@ Fluent API for building validation configurations:
 ```typescript
 const config = createFormValidation('basic-information')
     .field('legalName', 'Legal Name')
-        .required()
-        .maxLength(255)
-        .build()
+    .required()
+    .maxLength(255)
+    .build()
     .field('email', 'Email Address')
-        .email()
-        .build()
+    .email()
+    .build()
     .build();
 ```
 
@@ -43,14 +43,14 @@ Base class that integrates validation with Angular reactive forms:
 ```typescript
 export class MyFormComponent extends EnhancedBaseFormComponent {
     sectionId = 'my-form';
-    
+
     override createForm(): FormGroup {
         return this.fb.group({
             legalName: [''],
-            email: ['']
+            email: [''],
         });
     }
-    
+
     protected override createValidationConfiguration(): FormValidationConfig {
         return this.cirValidationConfigs.getBasicInformationValidationConfig();
     }
@@ -107,26 +107,26 @@ import { FormValidationConfig } from '../core/validation/validation-rule.interfa
 
 @Component({
     selector: 'qc-my-form',
-    template: `...`
+    template: `...`,
 })
 export class MyFormComponent extends EnhancedBaseFormComponent implements OnInit {
     sectionId = 'my-form';
-    
+
     private cirValidationConfigs = inject(CirValidationConfigsService);
-    
+
     override createForm(): FormGroup {
         return this.fb.group({
             // Define your form controls
             legalName: [''],
-            email: ['']
+            email: [''],
         });
     }
-    
+
     protected override createValidationConfiguration(): FormValidationConfig {
         // Return a pre-built configuration or create a custom one
         return this.cirValidationConfigs.getBasicInformationValidationConfig();
     }
-    
+
     getFieldConfig(fieldName: string) {
         return this.fieldValidationConfigs.get(fieldName);
     }
@@ -156,7 +156,7 @@ Use the `qc-validation-display` component for consistent error display:
             [readonly]="isReadOnly"
         />
     </qc-validation-display>
-    
+
     <!-- Repeat for other fields -->
 </form>
 ```
@@ -183,17 +183,21 @@ import { ValidationDisplayComponent } from '../core/validation/validation-displa
 ```typescript
 export class CustomRule implements ValidationRule {
     readonly type = 'custom';
-    
+
     constructor(private customLogic: (value: any) => boolean) {}
-    
+
     validate(value: any): ValidationResult {
         const isValid = this.customLogic(value);
         return {
             isValid,
-            errors: isValid ? [] : [{ 
-                code: 'custom', 
-                message: 'Custom validation failed' 
-            }]
+            errors: isValid
+                ? []
+                : [
+                      {
+                          code: 'custom',
+                          message: 'Custom validation failed',
+                      },
+                  ],
         };
     }
 }
@@ -204,21 +208,25 @@ export class CustomRule implements ValidationRule {
 ```typescript
 export class AsyncCustomRule implements AsyncValidationRule {
     readonly type = 'asyncCustom';
-    
+
     constructor(private asyncCheck: (value: any) => Promise<boolean>) {}
-    
+
     validate(value: any): ValidationResult {
         return { isValid: true, errors: [] };
     }
-    
+
     async validateAsync(value: any): Promise<ValidationResult> {
         const isValid = await this.asyncCheck(value);
         return {
             isValid,
-            errors: isValid ? [] : [{ 
-                code: 'asyncCustom', 
-                message: 'Async validation failed' 
-            }]
+            errors: isValid
+                ? []
+                : [
+                      {
+                          code: 'asyncCustom',
+                          message: 'Async validation failed',
+                      },
+                  ],
         };
     }
 }
@@ -231,15 +239,15 @@ export class AsyncCustomRule implements AsyncValidationRule {
 ```typescript
 const customConfig = createFormValidation('custom-form')
     .field('customField', 'Custom Field')
-        .required()
-        .custom(new CustomRule(value => value !== 'forbidden'))
-        .build()
+    .required()
+    .custom(new CustomRule((value) => value !== 'forbidden'))
+    .build()
     .field('asyncField', 'Async Field')
-        .uniqueAsync(async (value) => {
-            // Check uniqueness via API
-            return await this.checkUniqueness(value);
-        })
-        .build()
+    .uniqueAsync(async (value) => {
+        // Check uniqueness via API
+        return await this.checkUniqueness(value);
+    })
+    .build()
     .build();
 ```
 
@@ -253,12 +261,9 @@ const customConfig: FormValidationConfig = {
             fieldName: 'customField',
             label: 'Custom Field',
             isRequired: true,
-            rules: [
-                new RequiredRule(),
-                new CustomRule(value => value !== 'forbidden')
-            ]
-        }
-    ]
+            rules: [new RequiredRule(), new CustomRule((value) => value !== 'forbidden')],
+        },
+    ],
 };
 ```
 
@@ -311,10 +316,7 @@ The `ValidationDisplayComponent` automatically shows required field indicators:
 Use consistent CSS classes for field error states:
 
 ```html
-<input
-    [class.border-red-500]="hasFieldError('fieldName')"
-    formControlName="fieldName"
-/>
+<input [class.border-red-500]="hasFieldError('fieldName')" formControlName="fieldName" />
 ```
 
 ### 5. Accessibility
@@ -330,6 +332,7 @@ The validation components include proper ARIA attributes:
 ### From BaseFormComponent to EnhancedBaseFormComponent
 
 1. **Change the import:**
+
 ```typescript
 // Before
 import { BaseFormComponent } from '../core/base-form.component';
@@ -339,6 +342,7 @@ import { EnhancedBaseFormComponent } from '../core/enhanced-base-form.component'
 ```
 
 2. **Update the class extension:**
+
 ```typescript
 // Before
 export class MyFormComponent extends BaseFormComponent {
@@ -348,6 +352,7 @@ export class MyFormComponent extends EnhancedBaseFormComponent {
 ```
 
 3. **Add validation configuration:**
+
 ```typescript
 protected override createValidationConfiguration(): FormValidationConfig {
     return this.cirValidationConfigs.getAppropriateValidationConfig();
@@ -355,14 +360,13 @@ protected override createValidationConfiguration(): FormValidationConfig {
 ```
 
 4. **Update templates to use ValidationDisplayComponent:**
+
 ```html
 <!-- Before -->
 <div class="form-field">
     <label for="field">Field Name *</label>
     <input formControlName="field" />
-    <div *ngIf="getFieldError('field')" class="error-message">
-        {{ getFieldError('field') }}
-    </div>
+    <div *ngIf="getFieldError('field')" class="error-message">{{ getFieldError('field') }}</div>
 </div>
 
 <!-- After -->
@@ -381,23 +385,24 @@ protected override createValidationConfiguration(): FormValidationConfig {
 ### Common Issues
 
 1. **ValidationDisplayComponent not showing errors**
-   - Ensure `fieldControl` is properly passed
-   - Check that `fieldConfig` is available
-   - Verify form control is touched/dirty
+    - Ensure `fieldControl` is properly passed
+    - Check that `fieldConfig` is available
+    - Verify form control is touched/dirty
 
 2. **Custom rules not working**
-   - Ensure the rule implements the correct interface
-   - Check that the rule is properly added to the field configuration
-   - Verify the validation logic is correct
+    - Ensure the rule implements the correct interface
+    - Check that the rule is properly added to the field configuration
+    - Verify the validation logic is correct
 
 3. **TypeScript errors**
-   - Ensure all required imports are included
-   - Check that interfaces are properly implemented
-   - Verify generic types are correctly specified
+    - Ensure all required imports are included
+    - Check that interfaces are properly implemented
+    - Verify generic types are correctly specified
 
 ### Debugging Tips
 
 1. **Check validation configuration:**
+
 ```typescript
 ngOnInit(): void {
     super.ngOnInit();
@@ -406,6 +411,7 @@ ngOnInit(): void {
 ```
 
 2. **Monitor form state:**
+
 ```typescript
 setupFormSubscriptions(): void {
     super.setupFormSubscriptions();
@@ -417,15 +423,16 @@ setupFormSubscriptions(): void {
 ```
 
 3. **Test individual field validation:**
+
 ```typescript
 testFieldValidation(fieldName: string): void {
     const fieldConfig = this.fieldValidationConfigs.get(fieldName);
     const fieldValue = this.form.get(fieldName)?.value;
-    
+
     if (fieldConfig) {
         const result = this.validationEngine.validateField(
-            fieldConfig, 
-            fieldValue, 
+            fieldConfig,
+            fieldValue,
             this.form.value
         );
         console.log(`${fieldName} validation result:`, result);
@@ -444,4 +451,4 @@ The CIR Forms validation system provides:
 - **Improved user experience** with proper error handling
 - **Extensible architecture** for custom validation needs
 
-By following this guide, you can implement robust, maintainable form validation that enhances the user experience while maintaining code consistency across the application. 
+By following this guide, you can implement robust, maintainable form validation that enhances the user experience while maintaining code consistency across the application.

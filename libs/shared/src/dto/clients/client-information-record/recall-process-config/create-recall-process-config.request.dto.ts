@@ -40,4 +40,4 @@ export class CreateRecallProcessConfigRequestDto {
     @IsOptional()
     @IsString()
     notes?: string;
-} 
+}

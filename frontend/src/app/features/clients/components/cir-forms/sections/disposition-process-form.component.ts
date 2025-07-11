@@ -242,7 +242,6 @@ interface DispositionProcessConfig {
             </form>
         </div>
     `,
-
 })
 export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.DISPOSITION_PROCESS;
@@ -536,7 +535,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
 
     validateAndShowErrors(): void {
         console.log('Form validation - Status:', this.form.status);
-        
+
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
 
@@ -545,7 +544,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         this.qaDocContactSelector?.markAsTouched();
         this.receivingDocsContactSelector?.markAsTouched();
         this.tempDataLoggerContactSelector?.markAsTouched();
-        
+
         if (this.form.invalid) {
             console.log('Form contains errors');
             // Scroll to first error field

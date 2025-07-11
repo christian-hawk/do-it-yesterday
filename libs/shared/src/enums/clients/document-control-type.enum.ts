@@ -3,5 +3,5 @@ export enum DocumentControlType {
     HARD_COPY = 'HARD_COPY',
     ECOPY = 'ECOPY',
     NO = 'NO',
-    NA = 'NA'
-} 
+    NA = 'NA',
+}

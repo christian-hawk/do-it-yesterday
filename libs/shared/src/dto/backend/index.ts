@@ -8,7 +8,7 @@ export * from '../clients';
 
 // Backend-specific Update DTOs that use PartialType from @nestjs/swagger
 import { PartialType } from '@nestjs/swagger';
-import { 
+import {
     CreateClientInformationRecordRequestDto,
     CreateProductRequestDto,
     CreateOrganizationRequestDto,
@@ -25,7 +25,7 @@ import {
     CreateReturnsProcessConfigRequestDto,
     CreateShippingProcessConfigRequestDto,
     CreateTempExcursionPostReleaseConfigRequestDto,
-    CreateWarehouseProductManagementRequestDto
+    CreateWarehouseProductManagementRequestDto,
 } from '../clients';
 
 // Main entity Update DTOs
@@ -40,11 +40,19 @@ export class UpdateComplaintsProcessConfigRequestDto extends PartialType(CreateC
 export class UpdateDestructionProcessConfigRequestDto extends PartialType(CreateDestructionProcessConfigRequestDto) {}
 export class UpdateDispositionProcessConfigRequestDto extends PartialType(CreateDispositionProcessConfigRequestDto) {}
 export class UpdateHcLotReleaseConfigRequestDto extends PartialType(CreateHcLotReleaseConfigRequestDto) {}
-export class UpdateMandatoryProblemReportingConfigRequestDto extends PartialType(CreateMandatoryProblemReportingConfigRequestDto) {}
-export class UpdateMedicalDeviceReleaseConfigRequestDto extends PartialType(CreateMedicalDeviceReleaseConfigRequestDto) {}
+export class UpdateMandatoryProblemReportingConfigRequestDto extends PartialType(
+    CreateMandatoryProblemReportingConfigRequestDto,
+) {}
+export class UpdateMedicalDeviceReleaseConfigRequestDto extends PartialType(
+    CreateMedicalDeviceReleaseConfigRequestDto,
+) {}
 export class UpdatePvProcessConfigRequestDto extends PartialType(CreatePvProcessConfigRequestDto) {}
 export class UpdateRecallProcessConfigRequestDto extends PartialType(CreateRecallProcessConfigRequestDto) {}
 export class UpdateReturnsProcessConfigRequestDto extends PartialType(CreateReturnsProcessConfigRequestDto) {}
 export class UpdateShippingProcessConfigRequestDto extends PartialType(CreateShippingProcessConfigRequestDto) {}
-export class UpdateTempExcursionPostReleaseConfigRequestDto extends PartialType(CreateTempExcursionPostReleaseConfigRequestDto) {}
-export class UpdateWarehouseProductManagementRequestDto extends PartialType(CreateWarehouseProductManagementRequestDto) {} 
+export class UpdateTempExcursionPostReleaseConfigRequestDto extends PartialType(
+    CreateTempExcursionPostReleaseConfigRequestDto,
+) {}
+export class UpdateWarehouseProductManagementRequestDto extends PartialType(
+    CreateWarehouseProductManagementRequestDto,
+) {}

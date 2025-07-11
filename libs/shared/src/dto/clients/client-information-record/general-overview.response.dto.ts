@@ -13,4 +13,4 @@ export class GeneralOverviewResponseDto {
 
     @Expose()
     isSelected: boolean;
-} 
+}

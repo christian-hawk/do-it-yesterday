@@ -13,4 +13,4 @@ export enum OrganizationType {
     MANUFACTURER = 'MANUFACTURER',
     SUPPLIER = 'SUPPLIER',
     LABELLER = 'LABELLER',
-} 
+}

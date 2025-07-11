@@ -134,17 +134,31 @@ interface ProductOption {
                 />
 
                 <!-- Validation Summary -->
-                <div *ngIf="form.invalid && (form.dirty || form.touched)" 
-                     class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+                <div
+                    *ngIf="form.invalid && (form.dirty || form.touched)"
+                    class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6"
+                >
                     <div class="flex items-start">
                         <i class="pi pi-exclamation-triangle text-red-500 mt-0.5 mr-3"></i>
                         <div>
                             <h4 class="text-sm font-medium text-red-800">Please correct the following errors:</h4>
                             <ul class="text-sm text-red-700 mt-1 list-disc list-inside">
                                 <li *ngIf="hasFieldError('productName')">Product name is required</li>
-                                <li *ngIf="hasFieldError('alternateName') && getFieldError('alternateName')">{{ getFieldError('alternateName') }}</li>
-                                <li *ngIf="hasFieldError('approvalLaunchNotes') && getFieldError('approvalLaunchNotes')">{{ getFieldError('approvalLaunchNotes') }}</li>
-                                <li *ngIf="hasFieldError('discontinuationNotes') && getFieldError('discontinuationNotes')">{{ getFieldError('discontinuationNotes') }}</li>
+                                <li *ngIf="hasFieldError('alternateName') && getFieldError('alternateName')">
+                                    {{ getFieldError('alternateName') }}
+                                </li>
+                                <li
+                                    *ngIf="hasFieldError('approvalLaunchNotes') && getFieldError('approvalLaunchNotes')"
+                                >
+                                    {{ getFieldError('approvalLaunchNotes') }}
+                                </li>
+                                <li
+                                    *ngIf="
+                                        hasFieldError('discontinuationNotes') && getFieldError('discontinuationNotes')
+                                    "
+                                >
+                                    {{ getFieldError('discontinuationNotes') }}
+                                </li>
                             </ul>
                         </div>
                     </div>
@@ -153,8 +167,8 @@ interface ProductOption {
                 <form [formGroup]="form" class="space-y-6">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label class="block font-medium text-gray-700 mb-2"> 
-                                Product Name 
+                            <label class="block font-medium text-gray-700 mb-2">
+                                Product Name
                                 <span class="text-red-500">*</span>
                             </label>
                             <input
@@ -216,7 +230,7 @@ interface ProductOption {
                         </div>
                     </div>
                 </form>
-                
+
                 <div class="flex justify-end gap-2 mt-6">
                     <p-button
                         severity="secondary"
@@ -234,7 +248,7 @@ interface ProductOption {
                     />
                 </div>
             </div>
-            
+
             <p-dialog
                 [(visible)]="showEditModal"
                 [modal]="true"
@@ -327,7 +341,6 @@ interface ProductOption {
             </p-dialog>
         </div>
     `,
-
 })
 export class ProductsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.PRODUCTS;
@@ -378,13 +391,12 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
         console.log('Form validation - Status:', this.form.status);
         console.log('Form validation - Mode:', this.mode());
         console.log('Form validation - Selected product:', this.selectedProduct());
-        
+
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
-        
 
         this.markSearchAsTouched();
-        
+
         if (this.form.invalid) {
             console.log('Form contains errors');
             const firstErrorField = document.querySelector('.border-rose-500');
@@ -417,17 +429,15 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
         console.log('Products form validate() called');
         console.log('Products form validate() - Mode:', this.mode());
         console.log('Products form validate() - Selected product:', this.selectedProduct());
-        
+
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
         this.markSearchAsTouched();
-        
+
         this.validationChange.emit(this.isFormValid());
-        
+
         return this.isFormValid();
     }
-
-
 
     override ngOnInit(): void {
         super.ngOnInit();
@@ -478,8 +488,6 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
             }
         });
     }
-
-
 
     searchProducts(event: any): void {
         const query = event.query?.toLowerCase() || '';
@@ -674,10 +682,10 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
 
     private getFieldName(fieldName: string): string {
         const fieldNames: { [key: string]: string } = {
-            'productName': 'Product name',
-            'alternateName': 'Alternate name',
-            'approvalLaunchNotes': 'Approval/Launch notes',
-            'discontinuationNotes': 'Discontinuation notes'
+            productName: 'Product name',
+            alternateName: 'Alternate name',
+            approvalLaunchNotes: 'Approval/Launch notes',
+            discontinuationNotes: 'Discontinuation notes',
         };
         return fieldNames[fieldName] || fieldName;
     }

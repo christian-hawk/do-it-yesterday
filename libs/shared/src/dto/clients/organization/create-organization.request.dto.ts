@@ -103,4 +103,4 @@ export class CreateOrganizationRequestDto {
     @IsOptional()
     @IsString()
     notes?: string;
-} 
+}

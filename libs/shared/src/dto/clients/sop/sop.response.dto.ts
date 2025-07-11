@@ -14,4 +14,4 @@ export class SopResponseDto {
     warehouseDetailId: string;
     createdAt: string;
     updatedAt: string;
-} 
+}

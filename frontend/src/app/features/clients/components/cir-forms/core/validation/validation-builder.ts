@@ -1,9 +1,9 @@
-import { 
-    FieldValidationConfig, 
-    FormValidationConfig, 
-    ValidationRule, 
-    AsyncValidationRule, 
-    ValidationContext 
+import {
+    FieldValidationConfig,
+    FormValidationConfig,
+    ValidationRule,
+    AsyncValidationRule,
+    ValidationContext,
 } from './validation-rule.interface';
 import {
     RequiredRule,
@@ -14,14 +14,14 @@ import {
     NumericRangeRule,
     DateRangeRule,
     ConditionalRule,
-    UniqueAsyncRule
+    UniqueAsyncRule,
 } from './validation-rules';
 
 export class FieldValidationBuilder {
     private config: Partial<FieldValidationConfig> = {
         rules: [],
         asyncRules: [],
-        isRequired: false
+        isRequired: false,
     };
     private formBuilder: FormValidationBuilder | null = null;
 
@@ -72,10 +72,7 @@ export class FieldValidationBuilder {
         return this;
     }
 
-    uniqueAsync(
-        checkUnique: (value: any, context?: ValidationContext) => Promise<boolean>,
-        message?: string
-    ): this {
+    uniqueAsync(checkUnique: (value: any, context?: ValidationContext) => Promise<boolean>, message?: string): this {
         this.config.asyncRules!.push(new UniqueAsyncRule(checkUnique, message));
         return this;
     }
@@ -107,7 +104,7 @@ export class FieldValidationBuilder {
 export class FormValidationBuilder {
     public config: Partial<FormValidationConfig> = {
         fields: [],
-        crossFieldRules: []
+        crossFieldRules: [],
     };
 
     constructor(formId: string) {
@@ -134,4 +131,4 @@ export function createFieldValidation(fieldName: string, label: string): FieldVa
 
 export function createFormValidation(formId: string): FormValidationBuilder {
     return new FormValidationBuilder(formId);
-} 
+}
