@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
@@ -55,6 +55,8 @@ interface ContactWithRole extends ContactResponseDto {
                     [showCreateButton]="false"
                     (organizationSelected)="onOrganizationSelected($event)"
                     (organizationCleared)="switchToSearchMode()"
+                    (validationChange)="onOrganizationValidationChange($event)"
+                    #organizationSelector
                 />
                 <div class="mt-4 flex justify-end">
                     <p-button
@@ -87,11 +89,17 @@ interface ContactWithRole extends ContactResponseDto {
 export class OrganizationsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.ORGANIZATIONS;
 
+    @ViewChild('organizationSelector') organizationSelector!: OrganizationSelectorComponent;
+
     mode = signal<OrganizationFormMode>(OrganizationFormMode.SEARCH);
     selectedOrganization = signal<OrganizationOption | null>(null);
 
     isFormValid = computed(() => {
-        if (this.mode() === OrganizationFormMode.SEARCH || this.mode() === OrganizationFormMode.DISPLAY) {
+        if (this.mode() === OrganizationFormMode.SEARCH) {
+            // In search mode, we need an organization to be selected
+            return !!this.selectedOrganization();
+        }
+        if (this.mode() === OrganizationFormMode.DISPLAY) {
             return true;
         }
         return this.form?.valid ?? false;
@@ -216,6 +224,37 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         } else {
             this.switchToSearchMode();
         }
+    }
+
+    onOrganizationValidationChange(isValid: boolean): void {
+        // This helps with form validation in search mode
+        this.validationChange.emit(this.isFormValid());
+    }
+
+    validateAndShowErrors(): void {
+        console.log('Organizations form: validateAndShowErrors() called for section', this.sectionId);
+        console.log('Organizations form: mode =', this.mode(), 'organizationSelector =', !!this.organizationSelector);
+        if (this.mode() === OrganizationFormMode.SEARCH && this.organizationSelector) {
+            console.log('Organizations form: calling markAsTouched on organization selector');
+            this.organizationSelector.markAsTouched();
+        } else {
+            console.log('Organizations form: not calling markAsTouched - not in search mode or no selector');
+        }
+    }
+
+    override validate(): boolean {
+        console.log('Organizations form: validate() called for section', this.sectionId);
+        console.log('Organizations form: mode =', this.mode());
+        console.log('Organizations form: selectedOrganization =', this.selectedOrganization());
+        const isValid = this.isFormValid();
+        console.log('Organizations form: isValid =', isValid);
+        if (!isValid) {
+            console.log('Organizations form: form is invalid, calling validateAndShowErrors');
+            this.validateAndShowErrors();
+        }
+        console.log('Organizations form: emitting validation change', isValid);
+        this.validationChange.emit(isValid);
+        return isValid;
     }
 
     override ngOnDestroy(): void {

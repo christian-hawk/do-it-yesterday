@@ -1,4 +1,4 @@
-import { Component, OnInit, Output, EventEmitter, inject } from '@angular/core';
+import { Component, OnInit, Output, EventEmitter, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -8,13 +8,14 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
+import { Subject } from 'rxjs';
+import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
-import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
 import { ContactResponseDto, CreateContactRequestDto, CreateEntityContactRequestDto } from '@qc/shared';
 import { EntityType } from '@qc/shared/enums';
-import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import {
     ActivityType,
     GeneralOverviewType,
@@ -57,10 +58,10 @@ import {
                                 formControlName="clientName"
                                 placeholder="e.g., ACME Pharmaceuticals Canada Inc."
                                 class="w-full"
-                                [class.ng-invalid]="hasFieldError('clientName')"
+                                [class.border-red-500]="hasFieldError('clientName')"
                                 [readonly]="isReadOnly"
                             />
-                            <div *ngIf="getFieldError('clientName')" class="error-message">
+                            <div *ngIf="getFieldError('clientName')" class="text-rose-500 text-sm mt-1">
                                 {{ getFieldError('clientName') }}
                             </div>
                         </div>
@@ -75,7 +76,7 @@ import {
                                         formControlName="documentNumber"
                                         placeholder="e.g., QR-043-5"
                                         class="w-full"
-                                        [class.ng-invalid]="
+                                        [class.border-red-500]="
                                             (hasFieldError('documentNumber') ||
                                                 form.get('documentNumber')?.hasError('documentNumberExists')) &&
                                             !documentNumberCheckInProgress
@@ -123,11 +124,11 @@ import {
                                     [options]="servicesProvidedOptions"
                                     placeholder="Select service type"
                                     class="w-full"
-                                    [class.ng-invalid]="hasFieldError('servicesProvidedByQc')"
+                                    [class.border-red-500]="hasFieldError('servicesProvidedByQc')"
                                     [disabled]="isReadOnly"
                                 >
                                 </p-select>
-                                <div *ngIf="getFieldError('servicesProvidedByQc')" class="error-message">
+                                <div *ngIf="getFieldError('servicesProvidedByQc')" class="text-rose-500 text-sm mt-1">
                                     {{ getFieldError('servicesProvidedByQc') }}
                                 </div>
                             </div>
@@ -141,11 +142,11 @@ import {
                                     placeholder="Select date"
                                     [showIcon]="true"
                                     styleClass="w-full"
-                                    [class.ng-invalid]="hasFieldError('asOfDate')"
+                                    [class.border-red-500]="hasFieldError('asOfDate')"
                                     [readonlyInput]="isReadOnly"
                                 >
                                 </p-calendar>
-                                <div *ngIf="getFieldError('asOfDate')" class="error-message">
+                                <div *ngIf="getFieldError('asOfDate')" class="text-rose-500 text-sm mt-1">
                                     {{ getFieldError('asOfDate') }}
                                 </div>
                             </div>
@@ -292,6 +293,8 @@ import {
                                     [initialValue]="getInitialDocumentControlContact()"
                                     (contactSelected)="onDocumentControlContactSelected($event)"
                                     (contactCleared)="onDocumentControlContactCleared()"
+                                    (validationChange)="onDocumentControlContactValidationChange($event)"
+                                    #documentControlContactSelector
                                 />
                             </div>
                         </div>
@@ -372,18 +375,12 @@ import {
             </div>
         </div>
     `,
-    styles: [
-        `
-            .error-message {
-                color: #f43f5e;
-                font-size: 0.75rem;
-                margin-top: 0.25rem;
-            }
-        `,
-    ],
+
 })
 export class BasicInformationFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.BASIC_INFORMATION;
+
+    @ViewChild('documentControlContactSelector') documentControlContactSelector!: ContactSelectorComponent;
 
     private clientRecordsService = inject(ClientRecordsService);
 
@@ -707,6 +704,8 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             });
     }
 
+
+
     private handleDocumentControlContactChange(contactId: string): void {
         console.log('handleDocumentControlContactChange called with:', contactId);
         if (!this.initialData?.id) {
@@ -852,6 +851,11 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             documentControlContact: '',
         });
         this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onDocumentControlContactValidationChange(isValid: boolean): void {
+        // Document control contact is not required in this form, but we track validation state for potential future use
         this.validationChange.emit(this.isValid);
     }
 

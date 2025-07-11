@@ -12,6 +12,7 @@ import { takeUntil, map, take } from 'rxjs/operators';
 
 import { FormManagerService } from '../core/form-manager.service';
 import { FormSectionType, NavigationItem } from '../core/form-section.interface';
+import { FormValidationService } from '../core/form-validation.service';
 import { CirCreationModeService, CreationMode } from '../core/cir-creation-mode.service';
 import { CirNavigationService, DynamicFormSection } from '../core/cir-navigation.service';
 import { CirSectionOperationsService } from '../core/cir-section-operations.service';
@@ -487,6 +488,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     private saveService = inject(CirSaveService);
     private recordLoaderService = inject(CirRecordLoaderService);
     private clientRecordsService = inject(ClientRecordsService);
+    private validationService = inject(FormValidationService);
     private dialog = inject(Dialog);
     private router = inject(Router);
     private route = inject(ActivatedRoute);
@@ -574,7 +576,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             if (!this.isEditMode()) {
                 this.initializeManualMode();
                 setTimeout(() => {
-                    this.formManagerService.formData$.pipe(takeUntil(this.destroy$), take(1)).subscribe((formData) => {
+                    this.formManagerService.formData$.pipe(take(1)).subscribe(formData => {
                         this.formManagerService.setBaselineData(formData);
                     });
                 }, 100);
@@ -640,18 +642,56 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     onValidationChange(validation: { sectionId: string; isValid: boolean }): void {
+        console.log('Container: onValidationChange received for section', validation.sectionId, '=', validation.isValid);
         this.formManagerService.updateSectionValidation(validation.sectionId, validation.isValid);
     }
 
     async saveRecord(): Promise<void> {
         console.log('=== SAVE RECORD START ===');
         console.log('canSave():', this.canSave());
+        console.log('formValidState:', this.formValidState());
 
+        // ALWAYS trigger validation on all forms to show errors
+        console.log('Triggering global validation before save...');
+        this.triggerGlobalValidation();
+        
+        // Wait a bit for validation to complete
+        await new Promise(resolve => setTimeout(resolve, 200));
+        
+        console.log('After validation - canSave():', this.canSave());
+        console.log('After validation - formValidState:', this.formValidState());
+        
+        // Check if required sections are valid
         if (!this.canSave()) {
-            console.log('Cannot save, returning early');
+            console.log('Required sections validation failed - showing error message');
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Validation Error',
+                detail: 'Please correct the errors in required sections before saving.',
+                life: 5000,
+            });
+            
+            return;
+        }
+        
+        // Also check if any sections with data have validation errors
+        const hasDataValidationErrors = this.checkSectionsWithDataForErrors();
+        console.log('Sections with data have validation errors:', hasDataValidationErrors);
+        if (hasDataValidationErrors) {
+            console.log('Sections with data have validation errors - showing error message');
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Validation Error',
+                detail: 'Please correct the errors in all sections with data before saving.',
+                life: 5000,
+            });
+            
             return;
         }
 
+        console.log('All validation passed - proceeding with save');
+
+        // Continue with save logic...
         this.isSaving.set(true);
 
         try {
@@ -660,7 +700,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
             const recordId = savedRecord?.data?.id || savedRecord?.id;
             if (recordId && isCreating) {
-                console.log('Record created with ID:', recordId);
                 const navigationPromise = this.router.navigate(['/clients/records', recordId, 'edit'], {
                     replaceUrl: true,
                 });
@@ -668,34 +707,18 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 this.isEditMode.set(true);
                 this.editingRecordId.set(recordId);
 
-                // Reset change tracking after successful save
-                this.formManagerService.formData$.pipe(take(1)).subscribe((formData) => {
-                    // Reset change tracking completely to prevent unsaved changes warning
-                    this.formManagerService.resetChangeTracking();
-                    // Then set the new baseline data
-                    this.formManagerService.setBaselineData(formData);
-                    console.log('Change tracking reset and baseline data updated after create');
-                });
-
-                navigationPromise.then((result) => {
-                    console.log('Navigation completed with result:', result);
-                });
-            } else if (recordId) {
-                // For updates, also reset change tracking
-                this.formManagerService.formData$.pipe(take(1)).subscribe((formData) => {
-                    this.formManagerService.resetChangeTracking();
-                    this.formManagerService.setBaselineData(formData);
-                    console.log('Change tracking reset and baseline data updated after update');
-                });
+                await navigationPromise;
             }
 
             this.messageService.add({
                 severity: 'success',
                 summary: 'Success',
-                detail: isCreating
-                    ? 'Client record created successfully! You can now add additional sections like Products, Organizations, and Contacts.'
-                    : 'Client record updated successfully',
-                life: isCreating ? 5000 : 3000,
+                detail: isCreating ? 'Client record created successfully!' : 'Client record updated successfully!',
+                life: 3000,
+            });
+
+            this.formManagerService.formData$.pipe(take(1)).subscribe(formData => {
+                this.formManagerService.setBaselineData(formData);
             });
         } catch (error) {
             console.error('Error saving client record:', error);
@@ -737,13 +760,79 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.formManagerService.setActiveSection(FormSectionType.BASIC_INFORMATION);
     }
 
+    checkSectionsWithDataForErrors(): boolean {
+        console.log('Checking sections with data for errors...');
+        
+        const formData = this.formManagerService.getFormData();
+        const validationState = this.validationService.getValidationMap();
+        
+        console.log('Form data:', formData);
+        console.log('Validation state:', validationState);
+        
+
+        for (const [sectionId, data] of Object.entries(formData)) {
+            if (sectionId === 'basic-information') {
+                continue;
+            }
+
+            if (this.sectionHasMeaningfulData(sectionId, data)) {
+                console.log(`Section ${sectionId} has data:`, data);
+
+                const isValid = validationState.get(sectionId);
+                console.log(`Section ${sectionId} validation state:`, isValid);
+                
+                if (isValid === false) {
+                    console.log(`Section ${sectionId} has validation errors`);
+                    return true;
+                }
+            }
+        }
+        
+        console.log('No sections with data have validation errors');
+        return false;
+    }
+    
+    private sectionHasMeaningfulData(sectionId: string, data: any): boolean {
+        if (!data || typeof data !== 'object') return false;
+
+        if (sectionId.startsWith('products')) {
+            return data.productName && data.productName.trim().length > 0;
+        } else if (sectionId.startsWith('organizations')) {
+            return data.organizationName && data.organizationName.trim().length > 0;
+        } else if (sectionId.startsWith('contacts')) {
+            return data.fullName && data.fullName.trim().length > 0;
+        }
+
+        return Object.values(data).some(value => 
+            typeof value === 'string' && value.trim().length > 0
+        );
+    }
+
+    triggerGlobalValidation(): void {
+        console.log('Triggering global validation');
+        const validateEvent = new CustomEvent('validateAllForms', { 
+            bubbles: true,
+            detail: { source: 'globalSave' }
+        });
+        
+        document.dispatchEvent(validateEvent);
+        
+        setTimeout(() => {
+            const firstErrorElement = document.querySelector('.border-red-500, .bg-red-50');
+            if (firstErrorElement) {
+                firstErrorElement.scrollIntoView({ 
+                    behavior: 'smooth', 
+                    block: 'center' 
+                });
+            }
+        }, 100);
+    }
+
     canDeactivate(): boolean {
-        // If we're in the process of saving, allow navigation without warning
         if (this.isSaving()) {
             return true;
         }
 
-        // Otherwise, check if there are any unsaved changes
         return !this.formManagerService.hasAnyChanges();
     }
 }

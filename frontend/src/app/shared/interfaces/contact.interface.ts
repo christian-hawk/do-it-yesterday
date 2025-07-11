@@ -34,6 +34,7 @@ export interface ContactSelectorConfig {
     label?: string;
     placeholder?: string;
     disabled?: boolean;
+    required?: boolean;
 }
 
 export interface ContactOperationResult {

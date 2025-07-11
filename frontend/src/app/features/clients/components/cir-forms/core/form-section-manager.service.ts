@@ -119,18 +119,23 @@ export class FormSectionManagerService {
 
         if (sectionIndex >= 0) {
             const hasData = data && Object.keys(data).some((key) => data[key] !== null && data[key] !== '');
+            const isCompleted = hasData && isValid;
 
-            currentSections[sectionIndex] = {
-                ...currentSections[sectionIndex],
-                hasData,
-                isCompleted: hasData && isValid,
-            };
+            // Only emit if the completion status actually changed
+            const currentSection = currentSections[sectionIndex];
+            if (currentSection.hasData !== hasData || currentSection.isCompleted !== isCompleted) {
+                currentSections[sectionIndex] = {
+                    ...currentSections[sectionIndex],
+                    hasData,
+                    isCompleted,
+                };
 
-            this.formSections$.next([...currentSections]);
-            console.log(`Updated section completion for ${sectionId}:`, {
-                hasData,
-                isCompleted: hasData && isValid,
-            });
+                this.formSections$.next([...currentSections]);
+                console.log(`Updated section completion for ${sectionId}:`, {
+                    hasData,
+                    isCompleted: hasData && isValid,
+                });
+            }
         }
     }
 

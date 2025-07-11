@@ -20,7 +20,7 @@ export class ContactFormService {
     private readonly defaultConfig: ContactFormConfig = {
         showRoleFields: true,
         showContextField: true,
-        requiredFields: ['fullName'],
+        requiredFields: ['fullName', 'email'],
         maxLengths: {
             fullName: 255,
             positionTitle: 255,

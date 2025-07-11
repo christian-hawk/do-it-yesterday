@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -9,7 +9,7 @@ import { AutoCompleteModule } from 'primeng/autocomplete';
 import { DialogModule } from 'primeng/dialog';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection/organization-selector.component';
 import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
 
 @Component({
@@ -41,6 +41,8 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [initialValue]="getInitialOrganization()"
                             (organizationSelected)="onOrganizationSelected($event)"
                             (organizationCleared)="onOrganizationCleared()"
+                            (validationChange)="onOrganizationValidationChange($event)"
+                            #organizationSelector
                         />
 
                         <div class="form-field">
@@ -55,10 +57,10 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                                 optionValue="value"
                                 placeholder="Select storage type"
                                 class="w-full"
-                                [class.ng-invalid]="hasFieldError('storageType')"
+                                [class.border-red-500]="hasFieldError('storageType')"
                             >
                             </p-dropdown>
-                            <div *ngIf="getFieldError('storageType')" class="error-message">
+                            <div *ngIf="getFieldError('storageType')" class="text-rose-500 text-sm mt-1">
                                 {{ getFieldError('storageType') }}
                             </div>
                         </div>
@@ -73,10 +75,10 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                                 formControlName="warehouseName"
                                 placeholder="Enter warehouse name"
                                 class="w-full"
-                                [class.ng-invalid]="hasFieldError('warehouseName')"
+                                [class.border-red-500]="hasFieldError('warehouseName')"
                                 [readonly]="isReadOnly"
                             />
-                            <div *ngIf="getFieldError('warehouseName')" class="error-message">
+                            <div *ngIf="getFieldError('warehouseName')" class="text-rose-500 text-sm mt-1">
                                 {{ getFieldError('warehouseName') }}
                             </div>
                         </div>
@@ -435,9 +437,12 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
             </form>
         </div>
     `,
+
 })
 export class WarehouseDetailsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.WAREHOUSE_DETAILS;
+
+    @ViewChild('organizationSelector') organizationSelector!: OrganizationSelectorComponent;
 
     private cachedInitialOrganization: any = null;
     private cachedInitialWarehouseContact: any = null;
@@ -602,6 +607,11 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         this.validationChange.emit(this.isValid);
     }
 
+    onOrganizationValidationChange(isValid: boolean): void {
+        // Update form validation when organization selector validation changes
+        this.validationChange.emit(this.isValid);
+    }
+
     getInitialWarehouseContact(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
@@ -707,5 +717,26 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
 
     override get isValid(): boolean {
         return this.validateFormBeforeSubmission();
+    }
+
+    validateAndShowErrors(): void {
+        // Mark all form fields as touched
+        Object.keys(this.form.controls).forEach((key) => {
+            const control = this.form.get(key);
+            control?.markAsTouched();
+        });
+
+        // Mark organization selector as touched
+        if (this.organizationSelector) {
+            this.organizationSelector.markAsTouched();
+        }
+    }
+
+    override validate(): boolean {
+        const isValid = this.isValid;
+        if (!isValid) {
+            this.validateAndShowErrors();
+        }
+        return isValid;
     }
 }

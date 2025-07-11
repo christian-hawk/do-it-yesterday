@@ -44,10 +44,10 @@ interface PvProcessConfig {
                                 type="email"
                                 placeholder="ae.reports@example.com"
                                 class="w-full"
-                                [class.ng-invalid]="hasFieldError('aeReportingEmail')"
+                                [class.border-red-500]="hasFieldError('aeReportingEmail')"
                                 [readonly]="isReadOnly"
                             />
-                            <div *ngIf="getFieldError('aeReportingEmail')" class="error-message">
+                            <div *ngIf="getFieldError('aeReportingEmail')" class="text-rose-500 text-sm mt-1">
                                 {{ getFieldError('aeReportingEmail') }}
                             </div>
                         </div>
@@ -75,10 +75,10 @@ interface PvProcessConfig {
                                 type="email"
                                 placeholder="pms@example.com"
                                 class="w-full"
-                                [class.ng-invalid]="hasFieldError('pmsEmail')"
+                                [class.border-red-500]="hasFieldError('pmsEmail')"
                                 [readonly]="isReadOnly"
                             />
-                            <div *ngIf="getFieldError('pmsEmail')" class="error-message">
+                            <div *ngIf="getFieldError('pmsEmail')" class="text-rose-500 text-sm mt-1">
                                 {{ getFieldError('pmsEmail') }}
                             </div>
                         </div>
@@ -114,6 +114,7 @@ interface PvProcessConfig {
             </form>
         </div>
     `,
+
 })
 export class PvProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.PV_PROCESS;

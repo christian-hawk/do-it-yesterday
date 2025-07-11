@@ -1,14 +1,14 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection';
-import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection/product-selector.component';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
 
 interface DispositionProcessConfig {
     productId: string;
@@ -52,51 +52,52 @@ interface DispositionProcessConfig {
                         [initialValue]="getInitialProduct()"
                         (productSelected)="onProductSelected($event)"
                         (productCleared)="onProductCleared()"
-                        [class.ng-invalid]="hasFieldError('productId')"
+                        (validationChange)="onProductValidationChange($event)"
+                        #productSelector
                     />
-                    <div *ngIf="getFieldError('productId')" class="error-message">This field is required</div>
                 </div>
 
                 <div class="pt-6">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="form-field">
                             <qc-contact-selector
-                                label="QA Doc Package Provider Contact *"
+                                label="QA Doc Package Provider Contact"
+                                [required]="true"
                                 [showCreateButton]="true"
                                 [disabled]="isReadOnly"
                                 [initialValue]="getInitialQaDocContact()"
                                 (contactSelected)="onQaDocContactSelected($event)"
                                 (contactCleared)="onQaDocContactCleared()"
-                                [class.ng-invalid]="hasFieldError('qaDocPackageProviderContactId')"
+                                (validationChange)="onQaDocContactValidationChange($event)"
+                                #qaDocContactSelector
                             />
-                            <div *ngIf="getFieldError('qaDocPackageProviderContactId')" class="error-message">
-                                This field is required
-                            </div>
                         </div>
 
                         <div class="form-field">
                             <qc-contact-selector
-                                label="Receiving Docs Provider Contact *"
+                                label="Receiving Docs Provider Contact"
+                                [required]="true"
                                 [showCreateButton]="true"
                                 [disabled]="isReadOnly"
                                 [initialValue]="getInitialReceivingDocsContact()"
                                 (contactSelected)="onReceivingDocsContactSelected($event)"
                                 (contactCleared)="onReceivingDocsContactCleared()"
-                                [class.ng-invalid]="hasFieldError('receivingDocsProviderContactId')"
+                                (validationChange)="onReceivingDocsContactValidationChange($event)"
+                                #receivingDocsContactSelector
                             />
-                            <div *ngIf="getFieldError('receivingDocsProviderContactId')" class="error-message">
-                                This field is required
-                            </div>
                         </div>
 
                         <div class="form-field">
                             <qc-contact-selector
-                                label="Temperature Data Logger Contact *"
+                                label="Temperature Data Logger Contact"
+                                [required]="true"
                                 [showCreateButton]="true"
                                 [disabled]="isReadOnly"
                                 [initialValue]="getInitialTempDataLoggerContact()"
                                 (contactSelected)="onTempDataLoggerContactSelected($event)"
                                 (contactCleared)="onTempDataLoggerContactCleared()"
+                                (validationChange)="onTempDataLoggerContactValidationChange($event)"
+                                #tempDataLoggerContactSelector
                             />
                         </div>
                     </div>
@@ -241,9 +242,15 @@ interface DispositionProcessConfig {
             </form>
         </div>
     `,
+
 })
 export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.DISPOSITION_PROCESS;
+
+    @ViewChild('productSelector') productSelector!: ProductSelectorComponent;
+    @ViewChild('qaDocContactSelector') qaDocContactSelector!: ContactSelectorComponent;
+    @ViewChild('receivingDocsContactSelector') receivingDocsContactSelector!: ContactSelectorComponent;
+    @ViewChild('tempDataLoggerContactSelector') tempDataLoggerContactSelector!: ContactSelectorComponent;
 
     private cachedInitialProduct: any = null;
     private cachedInitialQaDocContact: any = null;
@@ -343,6 +350,18 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         this.validationChange.emit(this.isValid);
     }
 
+    onProductValidationChange(isValid: boolean): void {
+        const control = this.form.get('productId');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
     getInitialQaDocContact(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
@@ -381,6 +400,18 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             qaDocPackageProviderContactId: '',
         });
         this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onQaDocContactValidationChange(isValid: boolean): void {
+        const control = this.form.get('qaDocPackageProviderContactId');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
         this.validationChange.emit(this.isValid);
     }
 
@@ -425,6 +456,18 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         this.validationChange.emit(this.isValid);
     }
 
+    onReceivingDocsContactValidationChange(isValid: boolean): void {
+        const control = this.form.get('receivingDocsProviderContactId');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
     getInitialTempDataLoggerContact(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
@@ -466,6 +509,18 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         this.validationChange.emit(this.isValid);
     }
 
+    onTempDataLoggerContactValidationChange(isValid: boolean): void {
+        const control = this.form.get('tempDataLoggerContactId');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
     getInitialContact(label: string): any {
         switch (label) {
             case 'QA Doc Package Provider Contact':
@@ -477,5 +532,36 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             default:
                 return null;
         }
+    }
+
+    validateAndShowErrors(): void {
+        console.log('Form validation - Status:', this.form.status);
+        
+        this.form.markAllAsTouched();
+        this.form.updateValueAndValidity();
+
+        // Mark selector components as touched to trigger validation
+        this.productSelector?.markAsTouched();
+        this.qaDocContactSelector?.markAsTouched();
+        this.receivingDocsContactSelector?.markAsTouched();
+        this.tempDataLoggerContactSelector?.markAsTouched();
+        
+        if (this.form.invalid) {
+            console.log('Form contains errors');
+            // Scroll to first error field
+            const firstErrorField = document.querySelector('.border-red-500');
+            if (firstErrorField) {
+                firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } else {
+            console.log('Form is valid!');
+        }
+    }
+
+    // BaseFormComponent interface method
+    override validate(): boolean {
+        console.log('Disposition process form validate() called');
+        this.validateAndShowErrors();
+        return this.form.valid;
     }
 }

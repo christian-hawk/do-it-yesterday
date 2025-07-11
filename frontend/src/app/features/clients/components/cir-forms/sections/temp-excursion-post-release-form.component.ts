@@ -82,10 +82,10 @@ interface TempExcursionPostReleaseConfig {
                             type="email"
                             placeholder="client.qa@example.com"
                             class="w-full"
-                            [class.ng-invalid]="hasFieldError('clientQaContactEmail')"
+                            [class.border-red-500]="hasFieldError('clientQaContactEmail')"
                             [readonly]="isReadOnly"
                         />
-                        <div *ngIf="getFieldError('clientQaContactEmail')" class="error-message">
+                        <div *ngIf="getFieldError('clientQaContactEmail')" class="text-rose-500 text-sm mt-1">
                             {{ getFieldError('clientQaContactEmail') }}
                         </div>
                         <div class="text-xs text-gray-500 mt-1">
@@ -129,6 +129,7 @@ interface TempExcursionPostReleaseConfig {
             </form>
         </div>
     `,
+
 })
 export class TempExcursionPostReleaseFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.TEMP_EXCURSION_POST_RELEASE;

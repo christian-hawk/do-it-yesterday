@@ -10,6 +10,7 @@ import {
     signal,
     OnDestroy,
     ChangeDetectorRef,
+    computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
@@ -41,6 +42,7 @@ import { Subject } from 'rxjs';
                     (completeMethod)="searchOrganizations($event)"
                     (onSelect)="onOrganizationSelected($event)"
                     (onClear)="onClear()"
+                    (onFocus)="onFocus()"
                     [dropdown]="true"
                     styleClass="w-full"
                     inputStyleClass="w-full p-3"
@@ -48,7 +50,7 @@ import { Subject } from 'rxjs';
                     scrollHeight="200px"
                     [minLength]="0"
                     appendTo="body"
-                    [disabled]="disabled"
+                    [class.border-rose-500]="hasValidationError()"
                 >
                     <ng-template let-organization pTemplate="item">
                         <div class="p-3">
@@ -67,7 +69,7 @@ import { Subject } from 'rxjs';
                         icon="pi pi-plus"
                         label="Add New Organization"
                         size="small"
-                        [disabled]="disabled"
+                        [disabled]="disabled || searchControl.disabled"
                     />
                 </div>
             </div>
@@ -87,8 +89,11 @@ import { Subject } from 'rxjs';
                     (click)="clearSelection()"
                     icon="pi pi-times"
                     size="small"
-                    [disabled]="disabled"
+                    [disabled]="disabled || searchControl.disabled"
                 />
+            </div>
+            <div *ngIf="hasValidationError()" class="text-rose-500 text-sm mt-1">
+                {{ getValidationError() }}
             </div>
         </div>
 
@@ -110,9 +115,9 @@ import { Subject } from 'rxjs';
                             formControlName="organizationName"
                             placeholder="Enter organization name"
                             class="w-full"
-                            [class.ng-invalid]="hasCreateFieldError('organizationName')"
+                            [class.border-rose-500]="hasCreateFieldError('organizationName')"
                         />
-                        <div *ngIf="getCreateFieldError('organizationName')" class="error-message">
+                        <div *ngIf="getCreateFieldError('organizationName')" class="text-rose-500 text-sm mt-1">
                             {{ getCreateFieldError('organizationName') }}
                         </div>
                     </div>
@@ -150,12 +155,18 @@ import { Subject } from 'rxjs';
 })
 export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() label: string = 'Organization';
-    @Input() required: boolean = false;
+    @Input() set required(value: boolean) {
+        this.requiredSignal.set(value);
+    }
+    get required(): boolean {
+        return this.requiredSignal();
+    }
     @Input() disabled: boolean = false;
     @Input() showCreateButton: boolean = true;
     @Input() initialValue: Partial<OrganizationResponseDto> | null = null;
     @Output() organizationSelected = new EventEmitter<OrganizationResponseDto>();
     @Output() organizationCleared = new EventEmitter<void>();
+    @Output() validationChange = new EventEmitter<boolean>();
 
     private fb = inject(FormBuilder);
     private clientRecordsService = inject(ClientRecordsService);
@@ -168,14 +179,34 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     searchControl = new FormControl('', { nonNullable: true });
     createForm!: FormGroup;
     showCreateModal = false;
+    touched = signal<boolean>(false);
+    requiredSignal = signal<boolean>(false);
 
     private loadedOrganizationId: string | null = null;
     private allOrganizationsLoaded = false;
+    private lastEmittedValidation: boolean | null = null;
+
+    isValid = computed(() => {
+        if (!this.requiredSignal()) return true;
+        const result = !!this.selectedOrganization();
+        return result;
+    });
+
+    hasValidationError = computed(() => {
+        const result = this.requiredSignal() && this.touched() && !this.selectedOrganization();
+        return result;
+    });
+
+    getValidationError(): string {
+        if (!this.hasValidationError()) return '';
+        return 'Please select an organization from the list or create a new one';
+    }
 
     ngOnInit(): void {
         this.setupCreateForm();
         this.updateDisabledState();
         this.handleInitialValue();
+        this.emitValidationChange();
     }
 
     ngOnChanges(changes: SimpleChanges): void {
@@ -185,11 +216,24 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         if (changes['disabled']) {
             this.updateDisabledState();
         }
+        if (changes['required'] && !changes['required'].firstChange) {
+            this.emitValidationChange();
+        }
     }
 
     ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
+    }
+
+    private emitValidationChange(): void {
+        const isValidResult = this.isValid();
+        
+        if (this.lastEmittedValidation !== isValidResult) {
+            console.log('Organization selector: validation changed to', isValidResult);
+            this.lastEmittedValidation = isValidResult;
+            this.validationChange.emit(isValidResult);
+        }
     }
 
     private updateDisabledState(): void {
@@ -218,6 +262,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             this.selectedOrganization.set(null);
             this.loadedOrganizationId = null;
         }
+        this.emitValidationChange();
     }
 
     private loadOrganizationById(organizationId: string): void {
@@ -228,15 +273,22 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             .subscribe({
                 next: (organization: OrganizationResponseDto) => {
                     this.selectedOrganization.set(organization);
+                    this.emitValidationChange();
                 },
                 error: (error: any) => {
                     console.error('Error loading organization:', error);
                     this.selectedOrganization.set(null);
+                    this.emitValidationChange();
                 },
             });
     }
 
+    onFocus(): void {
+        this.touched.set(true);
+    }
+
     searchOrganizations(event: any): void {
+        this.touched.set(true);
         const query = event.query || '';
 
         if (query.length === 0) {
@@ -262,7 +314,6 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 this.cdr.detectChanges();
             }
         } else {
-            // For search with query, use cached data if available
             if (this.allOrganizationsLoaded) {
                 const filtered = this.allOrganizations().filter(
                     (org) =>
@@ -272,7 +323,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 this.filteredOrganizations = [...filtered];
                 this.cdr.detectChanges();
             } else {
-                // Load all organizations first, then filter
+
                 this.clientRecordsService
                     .getAllOrganizations()
                     .pipe(takeUntil(this.destroy$))
@@ -304,22 +355,24 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         this.selectedOrganization.set(organization);
         this.searchControl.setValue('');
         this.organizationSelected.emit(organization);
+        this.emitValidationChange();
     }
 
     onClear(): void {
-        this.filteredOrganizations = [];
+        this.organizationCleared.emit();
+        this.emitValidationChange();
     }
 
     clearSelection(): void {
         this.selectedOrganization.set(null);
         this.searchControl.setValue('');
-        this.filteredOrganizations = [];
         this.organizationCleared.emit();
+        this.emitValidationChange();
     }
 
     openCreateModal(): void {
         this.showCreateModal = true;
-        this.createForm.reset();
+        this.touched.set(true);
     }
 
     closeCreateModal(): void {
@@ -329,15 +382,17 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
 
     saveNewOrganization(): void {
         if (this.createForm.valid) {
-            const newOrganization = this.createForm.value;
+            const formValue = this.createForm.value;
             this.clientRecordsService
-                .createOrganization(newOrganization)
+                .createOrganization(formValue)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
                     next: (organization: OrganizationResponseDto) => {
                         this.selectedOrganization.set(organization);
                         this.organizationSelected.emit(organization);
                         this.closeCreateModal();
+                        this.allOrganizationsLoaded = false;
+                        this.emitValidationChange();
                     },
                     error: (error: any) => {
                         console.error('Error creating organization:', error);
@@ -353,10 +408,32 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
 
     getCreateFieldError(fieldName: string): string | null {
         const field = this.createForm.get(fieldName);
-        if (field && field.errors && (field.dirty || field.touched)) {
-            if (field.errors['required']) return `${fieldName} is required`;
-            if (field.errors['email']) return 'Enter a valid email';
+        if (!field || !field.errors || !field.touched) {
+            return null;
         }
-        return null;
+
+        if (field.errors['required']) {
+            return `${fieldName} is required`;
+        }
+
+        return 'Invalid field';
+    }
+
+    markAsTouched(): void {
+        console.log('Organization selector: markAsTouched() called');
+        console.log('Organization selector: current state before markAsTouched:', {
+            touched: this.touched(),
+            required: this.requiredSignal(),
+            selectedOrganization: !!this.selectedOrganization(),
+            isValid: this.isValid(),
+            hasValidationError: this.hasValidationError()
+        });
+        this.touched.set(true);
+        console.log('Organization selector: state after setting touched to true:', {
+            touched: this.touched(),
+            isValid: this.isValid(),
+            hasValidationError: this.hasValidationError()
+        });
+        this.emitValidationChange();
     }
 }

@@ -21,10 +21,10 @@ import { ContactWithRole, ContactFormData, ContactFormConfig } from '../../inter
                         formControlName="fullName"
                         placeholder="Enter full name"
                         class="w-full"
-                        [class.border-red-500]="hasFieldError('fullName')"
+                        [class.border-rose-500]="hasFieldError('fullName')"
                         [readonly]="readonly()"
                     />
-                    <div *ngIf="getFieldError('fullName')" class="error-message">
+                    <div *ngIf="getFieldError('fullName')" class="text-rose-500 text-sm mt-1">
                         {{ getFieldError('fullName') }}
                     </div>
                 </div>
@@ -41,17 +41,17 @@ import { ContactWithRole, ContactFormData, ContactFormConfig } from '../../inter
                 </div>
 
                 <div class="form-field">
-                    <label class="block text-sm mb-1">Email</label>
+                    <label class="block text-sm mb-1">Email *</label>
                     <input
                         pInputText
                         type="email"
                         formControlName="email"
                         placeholder="email@domain.com"
                         class="w-full"
-                        [class.border-red-500]="hasFieldError('email')"
+                        [class.border-rose-500]="hasFieldError('email')"
                         [readonly]="readonly()"
                     />
-                    <div *ngIf="getFieldError('email')" class="error-message">
+                    <div *ngIf="getFieldError('email')" class="text-rose-500 text-sm mt-1">
                         {{ getFieldError('email') }}
                     </div>
                 </div>

@@ -240,7 +240,7 @@ export class CirAssociationService {
             if (originalConfig && originalConfig.id && !currentConfigExists) {
                 console.log(`Configuration ${configType} was removed from form, deleting ID: ${originalConfig.id}`);
                 try {
-                    await this.deleteConfigurationById(configType, originalConfig.id);
+                    await this.deleteConfigurationById(configType, originalConfig.id, clientRecordId);
                     console.log(`Successfully deleted ${configType} configuration with ID: ${originalConfig.id}`);
                 } catch (error) {
                     console.error(`Error deleting ${configType} configuration:`, error);
@@ -253,22 +253,22 @@ export class CirAssociationService {
         console.log('=== REMOVED CONFIGURATIONS HANDLED ===');
     }
 
-    private async deleteConfigurationById(configType: string, configId: string): Promise<void> {
+    private async deleteConfigurationById(configType: string, configId: string, clientRecordId: string): Promise<void> {
         switch (configType) {
             case 'complaints-process':
-                await this.clientRecordsService.deleteComplaintsProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
                 break;
             case 'recall-process':
-                await this.clientRecordsService.deleteRecallProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteRecallProcessConfig(clientRecordId, configId).toPromise();
                 break;
             case 'disposition-process':
-                await this.clientRecordsService.deleteDispositionProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
                 break;
             case 'pv-process':
-                await this.clientRecordsService.deletePVProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
                 break;
             case 'destruction-process':
-                await this.clientRecordsService.deleteDestructionProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
                 break;
             default:
                 console.warn(`No delete method implemented for configuration type: ${configType}`);

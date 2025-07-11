@@ -10,6 +10,7 @@ import {
     signal,
     OnDestroy,
     ChangeDetectorRef,
+    computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
@@ -50,6 +51,7 @@ import { Subject } from 'rxjs';
                     (completeMethod)="searchProducts($event)"
                     (onSelect)="onProductSelected($event)"
                     (onClear)="onClear()"
+                    (onFocus)="onFocus()"
                     [dropdown]="true"
                     styleClass="w-full"
                     inputStyleClass="w-full p-3"
@@ -57,7 +59,7 @@ import { Subject } from 'rxjs';
                     scrollHeight="200px"
                     [minLength]="0"
                     appendTo="body"
-                    [disabled]="disabled"
+                    [class.border-rose-500]="hasValidationError()"
                 >
                     <ng-template let-product pTemplate="item">
                         <div class="p-2">
@@ -76,7 +78,7 @@ import { Subject } from 'rxjs';
                         icon="pi pi-plus"
                         label="Add New Product"
                         size="small"
-                        [disabled]="disabled"
+                        [disabled]="disabled || searchControl.disabled"
                     />
                 </div>
             </div>
@@ -96,8 +98,11 @@ import { Subject } from 'rxjs';
                     (click)="clearSelection()"
                     icon="pi pi-times"
                     size="small"
-                    [disabled]="disabled"
+                    [disabled]="disabled || searchControl.disabled"
                 />
+            </div>
+            <div *ngIf="hasValidationError()" class="text-rose-500 text-sm mt-1">
+                {{ getValidationError() }}
             </div>
         </div>
 
@@ -119,9 +124,9 @@ import { Subject } from 'rxjs';
                             formControlName="productName"
                             placeholder="Enter product name"
                             class="w-full"
-                            [class.ng-invalid]="hasCreateFieldError('productName')"
+                            [class.border-rose-500]="hasCreateFieldError('productName')"
                         />
-                        <div *ngIf="getCreateFieldError('productName')" class="error-message">
+                        <div *ngIf="getCreateFieldError('productName')" class="text-rose-500 text-sm mt-1">
                             {{ getCreateFieldError('productName') }}
                         </div>
                     </div>
@@ -187,6 +192,7 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() initialValue: Partial<ProductResponseDto> | null = null;
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
+    @Output() validationChange = new EventEmitter<boolean>();
 
     private fb = inject(FormBuilder);
     private clientRecordsService = inject(ClientRecordsService);
@@ -199,14 +205,30 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
     searchControl = new FormControl('', { nonNullable: true });
     createForm!: FormGroup;
     showCreateModal = false;
+    touched = signal<boolean>(false);
 
     private loadedProductId: string | null = null;
     private allProductsLoaded = false;
+
+    isValid = computed(() => {
+        if (!this.required) return true;
+        return !!this.selectedProduct();
+    });
+
+    hasValidationError = computed(() => {
+        return this.required && this.touched() && !this.selectedProduct();
+    });
+
+    getValidationError(): string {
+        if (!this.hasValidationError()) return '';
+        return 'Please select a product from the list or create a new one';
+    }
 
     ngOnInit(): void {
         this.setupCreateForm();
         this.updateDisabledState();
         this.handleInitialValue();
+        this.emitValidationChange();
     }
 
     ngOnChanges(changes: SimpleChanges): void {
@@ -216,11 +238,18 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
         if (changes['disabled']) {
             this.updateDisabledState();
         }
+        if (changes['required']) {
+            this.emitValidationChange();
+        }
     }
 
     ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
+    }
+
+    private emitValidationChange(): void {
+        this.validationChange.emit(this.isValid());
     }
 
     private updateDisabledState(): void {
@@ -242,33 +271,42 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
 
     private handleInitialValue(): void {
         if (this.initialValue) {
-            if (this.initialValue.id && this.initialValue.productName) {
+            if (this.initialValue.productName) {
                 this.selectedProduct.set(this.initialValue as ProductResponseDto);
-            } else if (this.initialValue.id && this.initialValue.id !== this.loadedProductId) {
+            } else if (this.initialValue.id && this.loadedProductId !== this.initialValue.id) {
                 this.loadProductById(this.initialValue.id);
             }
         } else {
             this.selectedProduct.set(null);
+            this.loadedProductId = null;
         }
+        this.emitValidationChange();
     }
 
     private loadProductById(productId: string): void {
+        this.loadedProductId = productId;
         this.clientRecordsService
             .getProduct(productId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (product: ProductResponseDto) => {
                     this.selectedProduct.set(product);
-                    this.loadedProductId = productId;
+                    this.emitValidationChange();
                 },
                 error: (error: any) => {
                     console.error('Error loading product:', error);
                     this.selectedProduct.set(null);
+                    this.emitValidationChange();
                 },
             });
     }
 
+    onFocus(): void {
+        this.touched.set(true);
+    }
+
     searchProducts(event: any): void {
+        this.touched.set(true);
         const query = event.query || '';
 
         if (query.length === 0) {
@@ -294,39 +332,64 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
                 this.cdr.detectChanges();
             }
         } else {
-            // Filter locally for search
-            const filtered = this.allProducts().filter(
-                (product) =>
-                    product.productName?.toLowerCase().includes(query.toLowerCase()) ||
-                    product.alternateName?.toLowerCase().includes(query.toLowerCase()),
-            );
-            this.filteredProducts = [...filtered];
-            this.cdr.detectChanges();
+            if (this.allProductsLoaded) {
+                const filtered = this.allProducts().filter(
+                    (product) =>
+                        product.productName?.toLowerCase().includes(query.toLowerCase()) ||
+                        product.alternateName?.toLowerCase().includes(query.toLowerCase()),
+                );
+                this.filteredProducts = [...filtered];
+                this.cdr.detectChanges();
+            } else {
+                this.clientRecordsService
+                    .getAllProducts()
+                    .pipe(takeUntil(this.destroy$))
+                    .subscribe({
+                        next: (products: ProductResponseDto[]) => {
+                            this.allProducts.set(products);
+                            this.allProductsLoaded = true;
+
+                            const filtered = products.filter(
+                                (product) =>
+                                    product.productName?.toLowerCase().includes(query.toLowerCase()) ||
+                                    product.alternateName?.toLowerCase().includes(query.toLowerCase()),
+                            );
+                            this.filteredProducts = [...filtered];
+                            this.cdr.detectChanges();
+                        },
+                        error: (error: any) => {
+                            console.error('Error loading products:', error);
+                            this.filteredProducts = [];
+                            this.cdr.detectChanges();
+                        },
+                    });
+            }
         }
     }
 
     onProductSelected(event: any): void {
         const product = event.value as ProductResponseDto;
         this.selectedProduct.set(product);
-        console.log('product', product);
         this.searchControl.setValue('');
         this.productSelected.emit(product);
+        this.emitValidationChange();
     }
 
     onClear(): void {
-        this.filteredProducts = [];
+        this.productCleared.emit();
+        this.emitValidationChange();
     }
 
     clearSelection(): void {
         this.selectedProduct.set(null);
         this.searchControl.setValue('');
-        this.filteredProducts = [];
         this.productCleared.emit();
+        this.emitValidationChange();
     }
 
     openCreateModal(): void {
         this.showCreateModal = true;
-        this.createForm.reset();
+        this.touched.set(true);
     }
 
     closeCreateModal(): void {
@@ -336,15 +399,17 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
 
     saveNewProduct(): void {
         if (this.createForm.valid) {
-            const newProduct = this.createForm.value;
+            const formValue = this.createForm.value;
             this.clientRecordsService
-                .createProduct(newProduct)
+                .createProduct(formValue)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
                     next: (product: ProductResponseDto) => {
                         this.selectedProduct.set(product);
                         this.productSelected.emit(product);
                         this.closeCreateModal();
+                        this.allProductsLoaded = false; // Reset to reload products
+                        this.emitValidationChange();
                     },
                     error: (error: any) => {
                         console.error('Error creating product:', error);
@@ -360,10 +425,19 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
 
     getCreateFieldError(fieldName: string): string | null {
         const field = this.createForm.get(fieldName);
-        if (field && field.errors && (field.dirty || field.touched)) {
-            if (field.errors['required']) return `${fieldName} is required`;
-            if (field.errors['email']) return 'Enter a valid email';
+        if (!field || !field.errors || !field.touched) {
+            return null;
         }
-        return null;
+
+        if (field.errors['required']) {
+            return `${fieldName} is required`;
+        }
+
+        return 'Invalid field';
+    }
+
+    // Public method to manually trigger validation (for external validation)
+    markAsTouched(): void {
+        this.touched.set(true);
     }
 }

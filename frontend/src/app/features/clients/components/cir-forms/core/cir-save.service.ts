@@ -83,6 +83,15 @@ export class CirSaveService {
         const changedSections = this.formManagerService.getChangedSections();
         console.log('Changed sections detected:', changedSections);
 
+        // If no sections have changes, skip all save operations
+        if (changedSections.length === 0) {
+            console.log('No changes detected in any section, skipping all save operations');
+            await this.associationService.handleRemovedAssociations(clientRecordId, formData);
+            await this.handleRemovedSections(clientRecordId);
+            console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE (No Changes) ===');
+            return;
+        }
+
         const savePromises: Promise<any>[] = [];
 
         for (const [sectionId, sectionData] of Object.entries(formData)) {
@@ -90,7 +99,8 @@ export class CirSaveService {
                 continue;
             }
 
-            if (changedSections.length > 0 && !changedSections.includes(sectionId)) {
+            // Check if this specific section has changes
+            if (!changedSections.includes(sectionId)) {
                 console.log(`Skipping section ${sectionId} - no changes detected`);
                 continue;
             }
@@ -161,6 +171,12 @@ export class CirSaveService {
     private async saveOrganizationSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving organization section ${sectionId}:`, sectionData);
 
+        // Skip saving if organization data is empty/invalid
+        if (!sectionData.organizationName || sectionData.organizationName.trim() === '') {
+            console.log(`Skipping save for section ${sectionId} - organizationName is empty`);
+            return;
+        }
+
         if (sectionData.id && this.associationService.isNewAssignment(sectionData, 'organizations')) {
             console.log('Associating existing organization with ID:', sectionData.id);
             await this.clientRecordsService.associateOrganization(clientRecordId, sectionData.id).toPromise();
@@ -203,6 +219,12 @@ export class CirSaveService {
     private async saveProductSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving product section ${sectionId}:`, sectionData);
 
+        // Skip saving if product data is empty/invalid
+        if (!sectionData.productName || sectionData.productName.trim() === '') {
+            console.log(`Skipping save for section ${sectionId} - productName is empty`);
+            return;
+        }
+
         if (sectionData.id && this.associationService.isNewAssignment(sectionData, 'products')) {
             console.log('Associating existing product with ID:', sectionData.id);
             await this.clientRecordsService.associateProduct(clientRecordId, sectionData.id).toPromise();
@@ -236,6 +258,12 @@ export class CirSaveService {
 
     private async saveContactSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving contact section ${sectionId}:`, sectionData);
+
+        // Skip saving if contact data is empty/invalid
+        if (!sectionData.fullName || sectionData.fullName.trim() === '') {
+            console.log(`Skipping save for section ${sectionId} - fullName is empty`);
+            return;
+        }
 
         const isNewAssignment = this.associationService.isNewAssignment(sectionData, 'contacts');
 
@@ -287,7 +315,8 @@ export class CirSaveService {
 
     private async saveRecallProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         if (sectionData.id) {
-            await this.clientRecordsService.updateRecallProcessConfig(sectionData.id, sectionData).toPromise();
+            const { id, ...dataWithoutId } = sectionData;
+            await this.clientRecordsService.updateRecallProcessConfig(clientRecordId, sectionData.id, dataWithoutId).toPromise();
         } else {
             const { id, ...dataWithoutId } = sectionData;
             const newConfig = await this.clientRecordsService
@@ -303,7 +332,8 @@ export class CirSaveService {
         sectionData: any,
     ): Promise<void> {
         if (sectionData.id) {
-            await this.clientRecordsService.updateDispositionProcessConfig(sectionData.id, sectionData).toPromise();
+            const { id, ...dataWithoutId } = sectionData;
+            await this.clientRecordsService.updateDispositionProcessConfig(clientRecordId, sectionData.id, dataWithoutId).toPromise();
         } else {
             const { id, ...dataWithoutId } = sectionData;
             const newConfig = await this.clientRecordsService
@@ -323,8 +353,9 @@ export class CirSaveService {
         let savedConfig: any;
         if (sectionData.id) {
             console.log(`Updating existing complaints process config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
-                .updateComplaintsProcessConfig(sectionData.id, sectionData)
+                .updateComplaintsProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
             console.log(`Creating new complaints process config for client: ${clientRecordId}`);
@@ -346,8 +377,9 @@ export class CirSaveService {
         let savedConfig: any;
         if (sectionData.id) {
             console.log(`Updating existing PV process config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
-                .updatePVProcessConfig(sectionData.id, sectionData)
+                .updatePVProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
             console.log(`Creating new PV process config for client: ${clientRecordId}`);
@@ -369,8 +401,9 @@ export class CirSaveService {
         let savedConfig: any;
         if (sectionData.id) {
             console.log(`Updating existing temp excursion config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
-                .updateTempExcursionPostReleaseConfig(sectionData.id, sectionData)
+                .updateTempExcursionPostReleaseConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
             console.log(`Creating new temp excursion config for client: ${clientRecordId}`);
@@ -460,8 +493,9 @@ export class CirSaveService {
         sectionData: any,
     ): Promise<void> {
         if (sectionData.id) {
+            const { id, ...dataWithoutId } = sectionData;
             await this.clientRecordsService
-                .updateWarehouseDetails(clientRecordId, sectionData.id, sectionData)
+                .updateWarehouseDetails(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
             const { id, ...dataWithoutId } = sectionData;
@@ -505,29 +539,30 @@ export class CirSaveService {
 
     private async deleteSectionById(sectionId: string, configId: string, clientRecordId?: string): Promise<void> {
         try {
+            if (!clientRecordId) {
+                throw new Error('Client record ID is required for config deletion');
+            }
+
             if (sectionId.startsWith('complaints-process')) {
                 console.log(`Deleting complaints process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteComplaintsProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('recall-process')) {
                 console.log(`Deleting recall process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteRecallProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteRecallProcessConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('disposition-process')) {
                 console.log(`Deleting disposition process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteDispositionProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('pv-process')) {
                 console.log(`Deleting PV process config with ID: ${configId}`);
-                await this.clientRecordsService.deletePVProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('temp-excursion-post-release')) {
                 console.log(`Deleting temp excursion config with ID: ${configId}`);
-                await this.clientRecordsService.deleteTempExcursionPostReleaseConfig(configId).toPromise();
+                await this.clientRecordsService.deleteTempExcursionPostReleaseConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('destruction-process')) {
                 console.log(`Deleting destruction process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteDestructionProcessConfig(configId).toPromise();
+                await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
             } else if (sectionId.startsWith('warehouse-details')) {
                 console.log(`Deleting warehouse details with ID: ${configId}`);
-                if (!clientRecordId) {
-                    throw new Error('Client record ID is required for warehouse details deletion');
-                }
                 await this.clientRecordsService.deleteWarehouseDetails(clientRecordId, configId).toPromise();
             } else {
                 console.warn(`No delete method implemented for section type: ${sectionId}`);

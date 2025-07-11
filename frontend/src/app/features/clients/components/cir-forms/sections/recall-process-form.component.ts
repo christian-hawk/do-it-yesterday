@@ -1,11 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
 
 @Component({
     selector: 'qc-recall-process-form',
@@ -24,10 +24,9 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [initialValue]="getInitialEmergencyContact1()"
                             (contactSelected)="onEmergencyContact1Selected($event)"
                             (contactCleared)="onEmergencyContact1Cleared()"
+                            (validationChange)="onEmergencyContact1ValidationChange($event)"
+                            #emergencyContact1Selector
                         />
-                        <div *ngIf="getFieldError('emergencyContact1Id')" class="error-message">
-                            {{ getFieldError('emergencyContact1Id') }}
-                        </div>
                     </div>
 
                     <div>
@@ -39,10 +38,9 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [initialValue]="getInitialEmergencyContact2()"
                             (contactSelected)="onEmergencyContact2Selected($event)"
                             (contactCleared)="onEmergencyContact2Cleared()"
+                            (validationChange)="onEmergencyContact2ValidationChange($event)"
+                            #emergencyContact2Selector
                         />
-                        <div *ngIf="getFieldError('emergencyContact2Id')" class="error-message">
-                            {{ getFieldError('emergencyContact2Id') }}
-                        </div>
                     </div>
 
                     <div>
@@ -54,10 +52,9 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [initialValue]="getInitialReportingToHcContact()"
                             (contactSelected)="onReportingToHcContactSelected($event)"
                             (contactCleared)="onReportingToHcContactCleared()"
+                            (validationChange)="onReportingToHcContactValidationChange($event)"
+                            #reportingToHcContactSelector
                         />
-                        <div *ngIf="getFieldError('reportingToHcContactId')" class="error-message">
-                            {{ getFieldError('reportingToHcContactId') }}
-                        </div>
                     </div>
 
                     <div>
@@ -69,10 +66,9 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [initialValue]="getInitialFollowUpToHcContact()"
                             (contactSelected)="onFollowUpToHcContactSelected($event)"
                             (contactCleared)="onFollowUpToHcContactCleared()"
+                            (validationChange)="onFollowUpToHcContactValidationChange($event)"
+                            #followUpToHcContactSelector
                         />
-                        <div *ngIf="getFieldError('followUpToHcContactId')" class="error-message">
-                            {{ getFieldError('followUpToHcContactId') }}
-                        </div>
                     </div>
                 </div>
 
@@ -87,9 +83,6 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                         [readonly]="isReadOnly"
                     >
                     </textarea>
-                    <div *ngIf="getFieldError('notes')" class="error-message">
-                        {{ getFieldError('notes') }}
-                    </div>
                 </div>
             </form>
         </div>
@@ -97,6 +90,11 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
 })
 export class RecallProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.RECALL_PROCESS;
+
+    @ViewChild('emergencyContact1Selector') emergencyContact1Selector!: ContactSelectorComponent;
+    @ViewChild('emergencyContact2Selector') emergencyContact2Selector!: ContactSelectorComponent;
+    @ViewChild('reportingToHcContactSelector') reportingToHcContactSelector!: ContactSelectorComponent;
+    @ViewChild('followUpToHcContactSelector') followUpToHcContactSelector!: ContactSelectorComponent;
 
     createForm(): FormGroup {
         return this.fb.group({
@@ -190,5 +188,84 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         });
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
+    }
+
+    onEmergencyContact1ValidationChange(isValid: boolean): void {
+        const control = this.form.get('emergencyContact1Id');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
+    onEmergencyContact2ValidationChange(isValid: boolean): void {
+        const control = this.form.get('emergencyContact2Id');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
+    onReportingToHcContactValidationChange(isValid: boolean): void {
+        const control = this.form.get('reportingToHcContactId');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
+    onFollowUpToHcContactValidationChange(isValid: boolean): void {
+        const control = this.form.get('followUpToHcContactId');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
+    validateAndShowErrors(): void {
+        console.log('Form validation - Status:', this.form.status);
+        
+        this.form.markAllAsTouched();
+        this.form.updateValueAndValidity();
+
+        // Mark selector components as touched to trigger validation
+        this.emergencyContact1Selector?.markAsTouched();
+        this.emergencyContact2Selector?.markAsTouched();
+        this.reportingToHcContactSelector?.markAsTouched();
+        this.followUpToHcContactSelector?.markAsTouched();
+        
+        if (this.form.invalid) {
+            console.log('Form contains errors');
+            // Scroll to first error field
+            const firstErrorField = document.querySelector('.border-red-500');
+            if (firstErrorField) {
+                firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } else {
+            console.log('Form is valid!');
+        }
+    }
+
+    // BaseFormComponent interface method
+    override validate(): boolean {
+        console.log('Recall process form validate() called');
+        this.validateAndShowErrors();
+        return this.form.valid;
     }
 }

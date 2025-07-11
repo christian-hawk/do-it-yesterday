@@ -26,10 +26,10 @@ import { takeUntil } from 'rxjs/operators';
                             formControlName="signerName"
                             placeholder="Enter signer name"
                             class="w-full"
-                            [class.ng-invalid]="hasFieldError('signerName')"
+                            [class.border-red-500]="hasFieldError('signerName')"
                             [readonly]="isReadOnly"
                         />
-                        <div *ngIf="getFieldError('signerName')" class="error-message">
+                        <div *ngIf="getFieldError('signerName')" class="text-rose-500 text-sm mt-1">
                             {{ getFieldError('signerName') }}
                         </div>
                     </div>
@@ -84,6 +84,7 @@ import { takeUntil } from 'rxjs/operators';
             </form>
         </div>
     `,
+
 })
 export class DocumentApprovalsFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.DOCUMENT_APPROVALS;

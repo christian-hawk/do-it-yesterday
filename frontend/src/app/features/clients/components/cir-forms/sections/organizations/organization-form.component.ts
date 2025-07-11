@@ -73,7 +73,7 @@ interface ContactWithRole extends ContactResponseDto {
                             class="w-full"
                             [class.border-red-500]="hasFieldError('organizationName')"
                         />
-                        <div *ngIf="hasFieldError('organizationName')" class="error-message">
+                        <div *ngIf="hasFieldError('organizationName')" class="text-rose-500 text-sm mt-1">
                             {{ getFieldError('organizationName') }}
                         </div>
                     </div>
@@ -90,7 +90,7 @@ interface ContactWithRole extends ContactResponseDto {
                             [class.border-red-500]="hasFieldError('organizationType')"
                         >
                         </p-dropdown>
-                        <div *ngIf="hasFieldError('organizationType')" class="error-message">
+                        <div *ngIf="hasFieldError('organizationType')" class="text-rose-500 text-sm mt-1">
                             {{ getFieldError('organizationType') }}
                         </div>
                     </div>
@@ -238,19 +238,7 @@ interface ContactWithRole extends ContactResponseDto {
             </form>
         </div>
     `,
-    styles: [
-        `
-            .error-message {
-                color: #ef4444;
-                font-size: 0.875rem;
-                margin-top: 0.25rem;
-            }
 
-            .border-red-500 {
-                border-color: #ef4444 !important;
-            }
-        `,
-    ],
 })
 export class OrganizationFormComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
@@ -286,6 +274,7 @@ export class OrganizationFormComponent implements OnInit {
 
     ngOnInit(): void {
         this.createForm();
+        this.setupGlobalValidationListener();
         this.loadFormData();
     }
 
@@ -293,6 +282,33 @@ export class OrganizationFormComponent implements OnInit {
         this.destroy$.next();
         this.destroy$.complete();
     }
+
+    private setupGlobalValidationListener(): void {
+        const validateAllHandler = (event: CustomEvent) => {
+            console.log('Organization form received validateAllForms event:', event.detail);
+            
+            // Trigger validation like in handleSave()
+            console.log('Triggering validation for organization form');
+            if (!this.form.valid) {
+                Object.keys(this.form.controls).forEach((key) => {
+                    const control = this.form.get(key);
+                    if (control) {
+                        control.markAsTouched();
+                    }
+                });
+            }
+        };
+
+        // Listen for global validation events
+        document.addEventListener('validateAllForms', validateAllHandler as EventListener);
+        
+        // Clean up listener on destroy
+        this.destroy$.subscribe(() => {
+            document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
+        });
+    }
+
+
 
     private createForm(): void {
         this.form = this.fb.group({
@@ -438,7 +454,10 @@ export class OrganizationFormComponent implements OnInit {
         }
 
         const formValue = this.form.value;
+        console.log('🔍 Form value before destructuring:', formValue);
         const { id, ...organizationData } = formValue;
+        console.log('🔍 ID extracted:', id);
+        console.log('🔍 Organization data after destructuring:', organizationData);
 
         const cleanedData = Object.entries(organizationData).reduce((acc, [key, value]) => {
             if (value === null || value === undefined) {
@@ -447,6 +466,9 @@ export class OrganizationFormComponent implements OnInit {
             acc[key] = value;
             return acc;
         }, {} as any);
+        
+        console.log('🔍 Cleaned data to be sent:', cleanedData);
+        console.log('🔍 Mode:', this.mode());
 
         if (this.mode() === 'edit' && id) {
             this.updateOrganization(id, cleanedData);

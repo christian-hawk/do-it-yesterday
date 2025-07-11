@@ -23,6 +23,7 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
 
     ngOnInit(): void {
         this.setupFormSubscriptions();
+        this.setupGlobalValidationListener();
         this.initializeFormData();
         this.updateFormDisabledState();
     }
@@ -83,6 +84,24 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
         });
     }
 
+    protected setupGlobalValidationListener(): void {
+        const validateAllHandler = (event: CustomEvent) => {
+            console.log(`${this.sectionId} form received validateAllForms event:`, event.detail);
+            
+            // Trigger validation for this form
+            console.log(`Triggering validation for ${this.sectionId} form`);
+            this.validate();
+        };
+
+        // Listen for global validation events
+        document.addEventListener('validateAllForms', validateAllHandler as EventListener);
+        
+        // Clean up listener on destroy
+        this.destroy$.subscribe(() => {
+            document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
+        });
+    }
+
     protected initializeFormData(): void {
         if (this.initialData) {
             console.log(`[${this.sectionId}] Initializing form with data:`, this.initialData);
@@ -92,7 +111,7 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
         }
     }
 
-    protected getFieldError(fieldName: string): string | null {
+    getFieldError(fieldName: string): string | null {
         const field = this.form.get(fieldName);
         if (field && field.errors && field.touched) {
             const errors = field.errors;
@@ -104,7 +123,7 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
         return null;
     }
 
-    protected hasFieldError(fieldName: string): boolean {
+    hasFieldError(fieldName: string): boolean {
         const field = this.form.get(fieldName);
         return !!(field && field.errors && field.touched);
     }

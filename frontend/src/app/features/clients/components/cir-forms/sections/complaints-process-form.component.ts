@@ -56,10 +56,10 @@ interface ComplaintsProcessConfig {
                                     type="email"
                                     placeholder="intake@example.com"
                                     class="w-full"
-                                    [class.ng-invalid]="hasFieldError('intakeReportEmail')"
+                                    [class.border-red-500]="hasFieldError('intakeReportEmail')"
                                     [readonly]="isReadOnly"
                                 />
-                                <div *ngIf="getFieldError('intakeReportEmail')" class="error-message">
+                                <div *ngIf="getFieldError('intakeReportEmail')" class="text-rose-500 text-sm mt-1">
                                     {{ getFieldError('intakeReportEmail') }}
                                 </div>
                             </div>
@@ -88,10 +88,10 @@ interface ComplaintsProcessConfig {
                                 type="email"
                                 placeholder="first@example.com"
                                 class="w-full"
-                                [class.ng-invalid]="hasFieldError('firstProvidedToEmail')"
+                                [class.border-red-500]="hasFieldError('firstProvidedToEmail')"
                                 [readonly]="isReadOnly"
                             />
-                            <div *ngIf="getFieldError('firstProvidedToEmail')" class="error-message">
+                            <div *ngIf="getFieldError('firstProvidedToEmail')" class="text-rose-500 text-sm mt-1">
                                 {{ getFieldError('firstProvidedToEmail') }}
                             </div>
                             <div class="text-xs text-gray-500 mt-1">Email where intake is first sent</div>
@@ -106,10 +106,10 @@ interface ComplaintsProcessConfig {
                                     type="email"
                                     placeholder="qnc.receives@example.com"
                                     class="w-full"
-                                    [class.ng-invalid]="hasFieldError('qncReceivesFromEmail')"
+                                    [class.border-red-500]="hasFieldError('qncReceivesFromEmail')"
                                     [readonly]="isReadOnly"
                                 />
-                                <div *ngIf="getFieldError('qncReceivesFromEmail')" class="error-message">
+                                <div *ngIf="getFieldError('qncReceivesFromEmail')" class="text-rose-500 text-sm mt-1">
                                     {{ getFieldError('qncReceivesFromEmail') }}
                                 </div>
                             </div>
@@ -122,10 +122,10 @@ interface ComplaintsProcessConfig {
                                     type="email"
                                     placeholder="qnc.sends@example.com"
                                     class="w-full"
-                                    [class.ng-invalid]="hasFieldError('qncSendsToEmail')"
+                                    [class.border-red-500]="hasFieldError('qncSendsToEmail')"
                                     [readonly]="isReadOnly"
                                 />
-                                <div *ngIf="getFieldError('qncSendsToEmail')" class="error-message">
+                                <div *ngIf="getFieldError('qncSendsToEmail')" class="text-rose-500 text-sm mt-1">
                                     {{ getFieldError('qncSendsToEmail') }}
                                 </div>
                             </div>
@@ -184,6 +184,7 @@ interface ComplaintsProcessConfig {
             </form>
         </div>
     `,
+
 })
 export class ComplaintsProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.COMPLAINTS_PROCESS;

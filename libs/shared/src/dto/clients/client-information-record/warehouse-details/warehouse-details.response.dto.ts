@@ -51,6 +51,90 @@ export class WarehouseDetailsResponseDto {
     warehouseContactId: string;
 
     /**
+     * Is warehouse on Client/Importer DEL annex?
+     * @example true
+     */
+    @Expose()
+    clientImporterDelAnnex: boolean;
+
+    /**
+     * Does 3PL have its own QMS?
+     * @example true
+     */
+    @Expose()
+    hasOwnQms: boolean;
+
+    /**
+     * Does 3PL use Q&C QMS?
+     * @example false
+     */
+    @Expose()
+    usesQncQms: boolean;
+
+    /**
+     * Vendor for temperature monitoring
+     * @example 'TempTracker Inc'
+     */
+    @Expose()
+    tempMonitoringVendor: string;
+
+    /**
+     * Temperature monitoring report frequency
+     * @example 'Monthly'
+     */
+    @Expose()
+    tempMonitoringReportFrequency: string;
+
+    /**
+     * Automated reports with alerts & alarms emailed?
+     * @example true
+     */
+    @Expose()
+    tempMonitoringAutomatedAlerts: boolean;
+
+    /**
+     * Client downloads and sends reports?
+     * @example false
+     */
+    @Expose()
+    tempMonitoringClientDownloads: boolean;
+
+    /**
+     * Reviewed during Self Inspection?
+     * @example true
+     */
+    @Expose()
+    tempMonitoringSelfInspection: boolean;
+
+    /**
+     * Who performs sanitation
+     * @example 'Warehouse staff'
+     */
+    @Expose()
+    sanitationPerformedBy: string;
+
+    /**
+     * Sanitation self-inspection frequency
+     * @example 'Quarterly'
+     */
+    @Expose()
+    sanitationSelfInspectionFreq: string;
+
+    /**
+     * Vendor for pest control
+     * @example 'Orkin'
+     */
+    @Expose()
+    pestControlVendor: string;
+
+    /**
+     * Pest control self-inspection frequency
+     * @example 'Monthly'
+     */
+    @Expose()
+    pestControlSelfInspectionFreq: string;
+
+    /**
      * Whether the warehouse has temperature control
      * @example true
      */
@@ -121,4 +205,12 @@ export class WarehouseDetailsResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
+
+    /**
+     * Timestamp when the record was deleted (soft delete)
+     * @example null
+     */
+    @Expose()
+    @Type(() => Date)
+    deletedAt: Date | null;
 } 

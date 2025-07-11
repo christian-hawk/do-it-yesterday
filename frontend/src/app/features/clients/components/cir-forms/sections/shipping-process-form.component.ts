@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, OnInit, Input, OnChanges, SimpleChanges, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -99,6 +99,8 @@ interface ShippingProcessConfig {
                                 [initialValue]="getInitialProduct()"
                                 (productSelected)="onProductSelected($event)"
                                 (productCleared)="onProductCleared()"
+                                (validationChange)="onProductValidationChange($event)"
+                                #productSelector
                             />
                         </div>
 
@@ -301,6 +303,8 @@ interface ShippingProcessConfig {
                             [initialValue]="getInitialLogisticsContact()"
                             (contactSelected)="onLogisticsContactSelected($event)"
                             (contactCleared)="onLogisticsContactCleared()"
+                            (validationChange)="onLogisticsContactValidationChange($event)"
+                            #logisticsContactSelector
                         />
                     </div>
                 </div>
@@ -324,6 +328,9 @@ interface ShippingProcessConfig {
 })
 export class ShippingProcessFormComponent extends BaseFormComponent implements OnInit {
     @Input() clientRecordId: string | null = null;
+
+    @ViewChild('productSelector') productSelector!: ProductSelectorComponent;
+    @ViewChild('logisticsContactSelector') logisticsContactSelector!: ContactSelectorComponent;
 
     sectionId = FormSectionType.SHIPPING_PROCESS;
 
@@ -511,6 +518,16 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
             productId: '',
         });
         this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onProductValidationChange(isValid: boolean): void {
+        // Product is not required in this form, but we track validation state for potential future use
+        this.validationChange.emit(this.isValid);
+    }
+
+    onLogisticsContactValidationChange(isValid: boolean): void {
+        // Logistics contact is not required in this form, but we track validation state for potential future use
         this.validationChange.emit(this.isValid);
     }
 }

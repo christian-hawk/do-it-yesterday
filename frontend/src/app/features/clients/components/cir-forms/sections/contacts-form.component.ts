@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, computed, signal } from '@angular/core';
+import { Component, OnInit, inject, computed, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
 import { takeUntil } from 'rxjs/operators';
@@ -41,10 +41,13 @@ enum ContactMode {
         <div class="space-y-6">
             <div *ngIf="mode() === 'search'" class="space-y-6">
                 <qc-contact-selector-wrapper
+                    #contactSelectorWrapper
                     [selectorConfig]="selectorConfig()"
                     [showCreateButton]="true"
                     [showRoleContextFields]="true"
+                    [useInlineMode]="true"
                     (contactSelected)="onContactSelected($event)"
+                    (validationChange)="onContactValidationChange($event)"
                 />
             </div>
 
@@ -139,12 +142,16 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
     private contactFormService = inject(ContactFormService);
 
+    @ViewChild('contactSelectorWrapper') contactSelectorWrapper!: ContactSelectorWrapperComponent;
+
     mode = signal<ContactMode>(ContactMode.SEARCH);
     selectedContact = signal<ContactWithRoleResponseDto | null>(null);
+    selectorIsValid = signal<boolean>(true);
 
     selectorConfig = signal<ContactSelectorConfig>({
         showCreateButton: false,
         label: 'Contact',
+        required: true,
     });
 
     contactFormConfig = signal<Partial<ContactFormConfig>>({
@@ -171,6 +178,8 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         const currentMode = this.mode();
         if (currentMode === ContactMode.DISPLAY) {
             return !!this.selectedContact();
+        } else if (currentMode === ContactMode.SEARCH) {
+            return !!this.selectedContact() && this.selectorIsValid();
         }
         return this.form.valid;
     });
@@ -224,6 +233,7 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         } else {
             this.mode.set(ContactMode.SEARCH);
             this.selectedContact.set(null);
+            this.selectorIsValid.set(false);
             this.form.reset();
         }
         this.validationChange.emit(this.isFormValid());
@@ -238,6 +248,8 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
             this.formChange.emit(this.form.value);
         });
     }
+
+
 
     private populateFormFromContact(contact: ContactWithRoleResponseDto): void {
         this.form.patchValue({
@@ -262,6 +274,7 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
             roleDescription,
         };
         this.selectedContact.set(contactWithRole);
+        this.selectorIsValid.set(true);
         this.mode.set(ContactMode.DISPLAY);
         this.populateFormFromContact(contactWithRole);
         this.validationChange.emit(this.isFormValid());
@@ -293,6 +306,11 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.validationChange.emit(isValid);
     }
 
+    onContactValidationChange(isValid: boolean): void {
+        this.selectorIsValid.set(isValid);
+        this.validationChange.emit(this.isFormValid());
+    }
+
     switchToEditMode(): void {
         this.mode.set(ContactMode.EDIT);
     }
@@ -305,7 +323,33 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.mode.set(ContactMode.SEARCH);
         this.form.reset();
         this.selectedContact.set(null);
+        this.selectorIsValid.set(false);
         this.validationChange.emit(this.isFormValid());
+    }
+
+    validateAndShowErrors(): void {
+        console.log('Form validation - Status:', this.form.status);
+        
+        this.form.markAllAsTouched();
+        this.form.updateValueAndValidity();
+        
+        this.contactSelectorWrapper?.markAsTouched();
+        
+        if (this.form.invalid) {
+            console.log('Form contains errors');
+            const firstErrorField = document.querySelector('.border-rose-500');
+            if (firstErrorField) {
+                firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } else {
+            console.log('Form is valid!');
+        }
+    }
+
+    override validate(): boolean {
+        console.log('Contacts form validate() called');
+        this.validateAndShowErrors();
+        return this.isFormValid();
     }
 
     override ngOnDestroy(): void {

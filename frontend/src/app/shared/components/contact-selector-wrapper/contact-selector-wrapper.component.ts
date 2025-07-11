@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, input, output, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, input, output, signal, computed, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -38,10 +38,13 @@ interface ContactSelectionResult {
         <div class="space-y-4">
             <div *ngIf="!useInlineMode() || inlineMode() === 'selector'">
                 <qc-contact-selector
+                    #contactSelector
                     [label]="selectorConfig().label || 'Contact'"
                     [disabled]="selectorConfig().disabled || false"
+                    [required]="selectorConfig().required || false"
                     [showCreateButton]="selectorConfig().showCreateButton"
                     (contactSelected)="onContactSelected($event)"
+                    (validationChange)="onValidationChange($event)"
                 />
 
                 <div *ngIf="showCreateButton()" class="text-center mt-3">
@@ -176,6 +179,8 @@ interface ContactSelectionResult {
 export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
     private destroy$ = new Subject<void>();
 
+    @ViewChild('contactSelector') contactSelector!: ContactSelectorComponent;
+
     selectorConfig = input<ContactSelectorConfig>({ showCreateButton: false });
     showCreateButton = input<boolean>(true);
     showRoleContextFields = input<boolean>(true);
@@ -183,6 +188,7 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
     contactFormConfig = input<Partial<ContactFormConfig>>({});
 
     contactSelected = output<ContactSelectionResult>();
+    validationChange = output<boolean>();
 
     showDialog = signal<boolean>(false);
     dialogMode = signal<ContactDialogMode>(ContactDialogMode.SEARCH);
@@ -203,17 +209,17 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
     }
 
     onContactSelected(contact: ContactResponseDto): void {
-        if (this.showRoleContextFields()) {
+        if (this.showRoleContextFields() && !this.useInlineMode()) {
             this.selectedContactForDialog.set(contact);
-            if (this.useInlineMode()) {
-                this.inlineMode.set('confirm');
-            } else {
-                this.dialogMode.set(ContactDialogMode.SEARCH);
-                this.showDialog.set(true);
-            }
+            this.dialogMode.set(ContactDialogMode.SEARCH);
+            this.showDialog.set(true);
         } else {
             this.emitContactSelection(contact, '', '');
         }
+    }
+
+    onValidationChange(isValid: boolean): void {
+        this.validationChange.emit(isValid);
     }
 
     openCreateDialog(): void {
@@ -238,13 +244,8 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
 
     onContactCreated(contact: ContactWithRole): void {
         if (this.useInlineMode()) {
-            if (this.showRoleContextFields()) {
-                this.selectedContactForDialog.set(contact);
-                this.inlineMode.set('confirm');
-            } else {
-                this.emitContactSelection(contact, contact.roleDescription || '', contact.context || '');
-                this.inlineMode.set('selector');
-            }
+            this.emitContactSelection(contact, contact.roleDescription || '', contact.context || '');
+            this.inlineMode.set('selector');
         } else {
             this.closeDialog();
             if (this.showRoleContextFields()) {
@@ -291,5 +292,9 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
         this.selectedContactForDialog.set(null);
         this.roleDescription = '';
         this.context = '';
+    }
+
+    markAsTouched(): void {
+        this.contactSelector?.markAsTouched();
     }
 }

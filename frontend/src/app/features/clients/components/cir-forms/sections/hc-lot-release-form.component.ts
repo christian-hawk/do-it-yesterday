@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -6,7 +6,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection/product-selector.component';
 
 interface HcLotReleaseConfig {
     productId: string;
@@ -29,14 +29,18 @@ interface HcLotReleaseConfig {
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
-                <qc-product-selector
-                    label="Product"
-                    [required]="true"
-                    [disabled]="isReadOnly"
-                    [initialValue]="getInitialProduct()"
-                    (productSelected)="onProductSelected($event)"
-                    (productCleared)="onProductCleared()"
-                />
+                <div class="form-field">
+                    <qc-product-selector
+                        label="Product"
+                        [required]="true"
+                        [disabled]="isReadOnly"
+                        [initialValue]="getInitialProduct()"
+                        (productSelected)="onProductSelected($event)"
+                        (productCleared)="onProductCleared()"
+                        (validationChange)="onProductValidationChange($event)"
+                        #productSelector
+                    />
+                </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                     <div class="form-field">
@@ -48,10 +52,10 @@ interface HcLotReleaseConfig {
                             optionValue="value"
                             placeholder="Select who submits to Health Canada"
                             styleClass="w-full"
-                            [class.ng-invalid]="hasFieldError('submittedBy')"
+                            [class.border-red-500]="hasFieldError('submittedBy')"
                             [disabled]="isReadOnly"
                         />
-                        <div *ngIf="getFieldError('submittedBy')" class="error-message">
+                        <div *ngIf="getFieldError('submittedBy')" class="text-rose-500 text-sm mt-1">
                             {{ getFieldError('submittedBy') }}
                         </div>
                     </div>
@@ -63,10 +67,10 @@ interface HcLotReleaseConfig {
                             formControlName="submissionEmailTo"
                             type="email"
                             class="w-full"
-                            [class.ng-invalid]="hasFieldError('submissionEmailTo')"
+                            [class.border-red-500]="hasFieldError('submissionEmailTo')"
                             [readonly]="isReadOnly"
                         />
-                        <div *ngIf="getFieldError('submissionEmailTo')" class="error-message">
+                        <div *ngIf="getFieldError('submissionEmailTo')" class="text-rose-500 text-sm mt-1">
                             {{ getFieldError('submissionEmailTo') }}
                         </div>
                     </div>
@@ -87,6 +91,7 @@ interface HcLotReleaseConfig {
             </form>
         </div>
     `,
+
 })
 export class HcLotReleaseFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.HC_LOT_RELEASE;
@@ -99,12 +104,14 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
         { label: 'Other', value: 'OTHER' },
     ];
 
+    @ViewChild('productSelector') productSelector!: ProductSelectorComponent;
+
     private cachedInitialProduct: any = null;
     private lastInitialDataHash: string = '';
 
     createForm(): FormGroup {
         return this.fb.group({
-            productId: [''],
+            productId: ['', [Validators.required]],
             submittedBy: ['', [Validators.required]],
             submissionEmailTo: ['', [Validators.email]],
             notes: [''],
@@ -166,5 +173,45 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
         });
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
+    }
+
+    onProductValidationChange(isValid: boolean): void {
+        const control = this.form.get('productId');
+        if (control) {
+            if (isValid) {
+                control.setErrors(null);
+            } else {
+                control.setErrors({ required: true });
+            }
+        }
+        this.validationChange.emit(this.isValid);
+    }
+
+    validateAndShowErrors(): void {
+        console.log('Form validation - Status:', this.form.status);
+        
+        this.form.markAllAsTouched();
+        this.form.updateValueAndValidity();
+
+        // Mark selector components as touched to trigger validation
+        this.productSelector?.markAsTouched();
+        
+        if (this.form.invalid) {
+            console.log('Form contains errors');
+            // Scroll to first error field
+            const firstErrorField = document.querySelector('.border-red-500');
+            if (firstErrorField) {
+                firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } else {
+            console.log('Form is valid!');
+        }
+    }
+
+    // BaseFormComponent interface method
+    override validate(): boolean {
+        console.log('HC Lot Release form validate() called');
+        this.validateAndShowErrors();
+        return this.form.valid;
     }
 }
