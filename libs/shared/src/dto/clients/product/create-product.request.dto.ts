@@ -1,4 +1,5 @@
 import { IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsInt, IsBoolean, IsEnum, Min } from 'class-validator';
+import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '../../../enums';
 
 export class CreateProductRequestDto {
     /**
@@ -42,16 +43,16 @@ export class CreateProductRequestDto {
      * @example 'ML'
      */
     @IsOptional()
-    @IsString()
-    sizeUnit?: string;
+    @IsEnum(SizeUnit)
+    sizeUnit?: SizeUnit;
 
     /**
      * Product dosage form
      * @example 'LIQUID'
      */
     @IsOptional()
-    @IsString()
-    dosageForm?: string;
+    @IsEnum(DosageForm)
+    dosageForm?: DosageForm;
 
     /**
      * Drug Identification Number
@@ -93,8 +94,8 @@ export class CreateProductRequestDto {
      * @example 'OTC'
      */
     @IsOptional()
-    @IsString()
-    schedule?: string;
+    @IsEnum(Schedule)
+    schedule?: Schedule;
 
     /**
      * Storage conditions as per label
@@ -126,8 +127,8 @@ export class CreateProductRequestDto {
      * @example 'DISCONTINUED'
      */
     @IsOptional()
-    @IsString()
-    discontinuationStatus?: string;
+    @IsEnum(DiscontinuationStatus)
+    discontinuationStatus?: DiscontinuationStatus;
 
     /**
      * Notes on product discontinuation or status

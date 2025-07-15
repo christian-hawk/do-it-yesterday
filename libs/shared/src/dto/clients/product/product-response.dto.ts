@@ -1,4 +1,5 @@
 import { Expose, Type } from 'class-transformer';
+import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '../../../enums';
 
 export class ProductResponseDto {
     /**
@@ -41,14 +42,14 @@ export class ProductResponseDto {
      * @example 'ML'
      */
     @Expose()
-    sizeUnit: string;
+    sizeUnit: SizeUnit;
 
     /**
      * Product dosage form
      * @example 'LIQUID'
      */
     @Expose()
-    dosageForm: string;
+    dosageForm: DosageForm;
 
     /**
      * Drug Identification Number
@@ -83,7 +84,7 @@ export class ProductResponseDto {
      * @example 'OTC'
      */
     @Expose()
-    schedule: string;
+    schedule: Schedule;
 
     /**
      * Storage conditions as per label
@@ -111,7 +112,7 @@ export class ProductResponseDto {
      * @example 'DISCONTINUED'
      */
     @Expose()
-    discontinuationStatus: string;
+    discontinuationStatus: DiscontinuationStatus;
 
     /**
      * Notes on product discontinuation or status
