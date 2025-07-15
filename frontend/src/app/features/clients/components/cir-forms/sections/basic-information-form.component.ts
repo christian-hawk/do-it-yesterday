@@ -830,23 +830,15 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     }
 
     onDocumentControlContactSelected(contact: any): void {
-        console.log('🔍 [onDocumentControlContactSelected] Contact selected:', contact);
-        console.log('🔍 [onDocumentControlContactSelected] Form value before:', this.form.value);
-
         this.form.patchValue({
             documentControlContact: contact.id,
         });
 
-        console.log('🔍 [onDocumentControlContactSelected] Form value after patchValue:', this.form.value);
-
         const transformedData = this.getFormData();
-        console.log('🔍 [onDocumentControlContactSelected] Transformed data to emit:', transformedData);
 
         // NAPRAWIONE: Dodano formChange.emit() żeby change tracking wykrył zmianę
         this.formChange.emit(transformedData);
         this.validationChange.emit(this.isValid);
-
-        console.log('🔍 [onDocumentControlContactSelected] formChange.emit() called');
     }
 
     onDocumentControlContactCleared(): void {

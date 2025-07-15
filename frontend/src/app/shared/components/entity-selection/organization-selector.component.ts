@@ -230,7 +230,6 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         const isValidResult = this.isValid();
 
         if (this.lastEmittedValidation !== isValidResult) {
-            console.log('Organization selector: validation changed to', isValidResult);
             this.lastEmittedValidation = isValidResult;
             this.validationChange.emit(isValidResult);
         }
@@ -419,20 +418,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     markAsTouched(): void {
-        console.log('Organization selector: markAsTouched() called');
-        console.log('Organization selector: current state before markAsTouched:', {
-            touched: this.touched(),
-            required: this.requiredSignal(),
-            selectedOrganization: !!this.selectedOrganization(),
-            isValid: this.isValid(),
-            hasValidationError: this.hasValidationError(),
-        });
         this.touched.set(true);
-        console.log('Organization selector: state after setting touched to true:', {
-            touched: this.touched(),
-            isValid: this.isValid(),
-            hasValidationError: this.hasValidationError(),
-        });
         this.emitValidationChange();
     }
 }

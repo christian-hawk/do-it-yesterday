@@ -232,27 +232,16 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
     }
 
     validateAndShowErrors(): void {
-        console.log('Organizations form: validateAndShowErrors() called for section', this.sectionId);
-        console.log('Organizations form: mode =', this.mode(), 'organizationSelector =', !!this.organizationSelector);
         if (this.mode() === OrganizationFormMode.SEARCH && this.organizationSelector) {
-            console.log('Organizations form: calling markAsTouched on organization selector');
             this.organizationSelector.markAsTouched();
-        } else {
-            console.log('Organizations form: not calling markAsTouched - not in search mode or no selector');
         }
     }
 
     override validate(): boolean {
-        console.log('Organizations form: validate() called for section', this.sectionId);
-        console.log('Organizations form: mode =', this.mode());
-        console.log('Organizations form: selectedOrganization =', this.selectedOrganization());
         const isValid = this.isFormValid();
-        console.log('Organizations form: isValid =', isValid);
         if (!isValid) {
-            console.log('Organizations form: form is invalid, calling validateAndShowErrors');
             this.validateAndShowErrors();
         }
-        console.log('Organizations form: emitting validation change', isValid);
         this.validationChange.emit(isValid);
         return isValid;
     }

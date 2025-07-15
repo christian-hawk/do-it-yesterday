@@ -451,10 +451,7 @@ export class OrganizationFormComponent implements OnInit {
         }
 
         const formValue = this.form.value;
-        console.log('🔍 Form value before destructuring:', formValue);
         const { id, ...organizationData } = formValue;
-        console.log('🔍 ID extracted:', id);
-        console.log('🔍 Organization data after destructuring:', organizationData);
 
         const cleanedData = Object.entries(organizationData).reduce((acc, [key, value]) => {
             if (value === null || value === undefined) {
@@ -463,9 +460,6 @@ export class OrganizationFormComponent implements OnInit {
             acc[key] = value;
             return acc;
         }, {} as any);
-
-        console.log('🔍 Cleaned data to be sent:', cleanedData);
-        console.log('🔍 Mode:', this.mode());
 
         if (this.mode() === 'edit' && id) {
             this.updateOrganization(id, cleanedData);

@@ -29,17 +29,17 @@ export class FormChangeTrackingService {
 
         this.changeTracker.set(sectionId, hasChanged);
 
-        console.log(`🔍 FormChangeTrackingService.trackSectionChange() - Section ${sectionId}:`, {
-            hasChanged: hasChanged,
-            original: originalData,
-            current: currentData,
-        });
+        // console.log(`🔍 FormChangeTrackingService.trackSectionChange() - Section ${sectionId}:`, {
+        //     hasChanged: hasChanged,
+        //     original: originalData,
+        //     current: currentData,
+        // });
 
-        if (hasChanged) {
-            console.log(`✅ FormChangeTrackingService.trackSectionChange() - Section ${sectionId} has changes`);
-        } else {
-            console.log(`❌ FormChangeTrackingService.trackSectionChange() - Section ${sectionId} has NO changes`);
-        }
+        // if (hasChanged) {
+        //     console.log(`✅ FormChangeTrackingService.trackSectionChange() - Section ${sectionId} has changes`);
+        // } else {
+        //     console.log(`❌ FormChangeTrackingService.trackSectionChange() - Section ${sectionId} has NO changes`);
+        // }
     }
 
     trackSectionRemoval(sectionId: string, sectionData: any): void {

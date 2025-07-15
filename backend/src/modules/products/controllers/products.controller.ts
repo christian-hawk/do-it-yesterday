@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
@@ -8,15 +8,21 @@ import {
     CreateProductRequestDto,
     UpdateProductRequestDto,
     ProductResponseDto,
+    ProductOrganizationRoleResponseDto,
 } from '@qc/shared/dto/backend';
 import { ProductService } from '../services/products.service';
+import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
+import { OrganizationType } from '@qc/shared/enums';
 
 @ApiTags('Products')
 @Controller('products')
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class ProductController {
-    constructor(private readonly productService: ProductService) {}
+    constructor(
+        private readonly productService: ProductService,
+        private readonly productOrganizationRoleService: ProductOrganizationRoleService,
+    ) {}
 
     @Post()
     @ApiOperation({ summary: 'Create a new product' })
@@ -54,6 +60,87 @@ export class ProductController {
     async findOneWithMah(@Param('id', ParseUUIDPipe) id: string) {
         const product = await this.productService.findOneWithMah(id);
         return plainToInstance(ProductResponseDto, product, { excludeExtraneousValues: true });
+    }
+
+    @Get(':id/organization-roles')
+    @ApiOperation({ summary: 'Get organization roles for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Organization roles retrieved successfully',
+        type: [ProductOrganizationRoleResponseDto]
+    })
+    async getOrganizationRoles(@Param('id', ParseUUIDPipe) id: string): Promise<ProductOrganizationRoleResponseDto[]> {
+        // Verify product exists first
+        await this.productService.findOne(id);
+        
+        const roles = await this.productOrganizationRoleService.findByProductId(id);
+        return plainToInstance(ProductOrganizationRoleResponseDto, roles);
+    }
+
+    @Post(':id/organization-roles')
+    @ApiOperation({ summary: 'Add organization role to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                organizationId: { type: 'string', format: 'uuid' },
+                roleType: { enum: Object.values(OrganizationType) },
+                isPrimaryForRole: { type: 'boolean' },
+                notes: { type: 'string' },
+            },
+            required: ['organizationId', 'roleType'],
+        },
+    })
+    @ApiResourceResponse(ProductOrganizationRoleResponseDto, { status: 201 })
+    async addOrganizationRole(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: { organizationId: string; roleType: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
+    ): Promise<ProductOrganizationRoleResponseDto> {
+        const role = await this.productOrganizationRoleService.create({
+            productId: id,
+            organizationId: body.organizationId,
+            roleType: body.roleType,
+            isPrimaryForRole: body.isPrimaryForRole || false,
+            notes: body.notes,
+        });
+        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+    }
+
+    @Patch(':id/organization-roles/:roleId')
+    @ApiOperation({ summary: 'Update organization role for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'roleId', type: 'string', format: 'uuid' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                roleType: { enum: Object.values(OrganizationType) },
+                isPrimaryForRole: { type: 'boolean' },
+                notes: { type: 'string' },
+            },
+        },
+    })
+    @ApiResourceResponse(ProductOrganizationRoleResponseDto)
+    async updateOrganizationRole(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('roleId', ParseUUIDPipe) roleId: string,
+        @Body() body: { roleType?: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
+    ): Promise<ProductOrganizationRoleResponseDto> {
+        const role = await this.productOrganizationRoleService.update(roleId, body);
+        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+    }
+
+    @Delete(':id/organization-roles/:roleId')
+    @ApiOperation({ summary: 'Remove organization role from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'roleId', type: 'string', format: 'uuid' })
+    async removeOrganizationRole(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('roleId', ParseUUIDPipe) roleId: string,
+    ): Promise<void> {
+        await this.productOrganizationRoleService.remove(roleId);
     }
 
     @Patch(':id')

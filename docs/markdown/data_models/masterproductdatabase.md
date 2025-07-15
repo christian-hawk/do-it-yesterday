@@ -3,33 +3,53 @@
 ## Core Tables
 
 ### 1. Products
-Stores the primary information about each product.
+Stores the primary information about each product. This table combines data from both Master Product Database and Client Information Records.
 
 | Column Name                | Data Type     | Constraints       | Description                                       | Example                       |
 |----------------------------|---------------|-------------------|---------------------------------------------------|-------------------------------|
-| ProductID                  | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique identifier for the product entry       | 1                             |
-| ProductNumber_Client       | VARCHAR(100)  | UNIQUE, NULLABLE  | Client's internal product number (e.g., ALV-00009)| ALV-00009                     |
-| ProductBrandName           | VARCHAR(255)  | NOT NULL          | Brand and/or Name of the product                  | EMTRIX                        |
-| Size                       | VARCHAR(50)   |                   | Product size (e.g., 10 mL, 16 CT)               | 10 mL                         |
-| DosageForm                 | VARCHAR(100)  |                   | E.g., Liquid, Tablet, Caplets, Gel, Pill        | Liquid                        |
-| DIN                        | VARCHAR(50)   | NULLABLE          | Drug Identification Number                      | 02242893                      |
-| NPN                        | VARCHAR(50)   | NULLABLE          | Natural Product Number                          | 80025550                      |
-| ActiveIngredients          | TEXT          |                   | List of active ingredients and strengths        | "Lactic acid 10%, Urea 20%"    |
-| ShelfLife_Months           | INT           | NULLABLE          | Shelf life in months                            | 30                            |
-| Schedule                   | VARCHAR(50)   |                   | E.g., OTC, N/A                                  | OTC                           |
-| LabelledStorageConditions  | VARCHAR(255)  |                   | Storage conditions as per label                   | 2 to 25°C. Product can be refrigerated |
-| MAH_OrganizationID         | INT           | FK to Organizations | Marketing Authorization Holder                    | (ID of Advantice)             |
-| CurrentStatusNotes         | TEXT          |                   | Notes on current status (e.g., "DO NOT RELEASE")| DO NOT RELEASE CCF-73...      |
-| DiscontinuationStatus      | VARCHAR(100)  | NULLABLE          | E.g., "DISCONTINUED", "DISCONTINUED (RECALL)" | DISCONTINUED                  |
-| UPC_GTIN                   | VARCHAR(50)   | NULLABLE          | Universal Product Code or GTIN                  | 735005284376                  |
-| BatchSizes                 | TEXT          |                   | Common batch sizes for this product             | "550 kg, 800 kg, 1600 kg"     |
-| OnHoldDetails              | TEXT          |                   | Details if product is on hold                   | "ON HOLD OCT 7, 2015 at warehouse" |
-| IsReworked                 | BOOLEAN       | DEFAULT FALSE     | Flag if product entry refers to reworked material | TRUE (for AHS-84613)          |
-| ReworkDetails              | TEXT          |                   | Details if reworked (e.g., Reworked at Promag)  | Reworked at Promag...         |
-| OriginalProductID          | INT           | FK to Products, NULLABLE | Reference to original product if this is a rework | (ID of AHS-28437)  |
-| GeneralComments            | TEXT          |                   | General comments field from the spreadsheet       | Product needs to be shipped...|
-| LastUpdatedDate            | DATETIME      |                   | When this product record was last updated       | 2024-05-01 14:30:00           |
-| LastUpdatedBy              | VARCHAR(100)  |                   | User who last updated this record               | "John Smith"                  |
+| id                         | UUID          | PRIMARY KEY       | Unique identifier for the product                 | a1b2c3d4-e5f6-7890-1234-567890abcdef |
+| product_name               | VARCHAR(255)  | NOT NULL, UNIQUE  | Official name of the product                      | MediProduct                   |
+| alternate_name             | VARCHAR(255)  | NULLABLE          | Alternate name or research code                   | MPD-123                       |
+| client_product_number      | VARCHAR(100)  | NULLABLE          | Client's internal product number                  | ALV-00009                     |
+| size                       | INT           | NULLABLE          | Product size value                                | 10                            |
+| size_unit                  | ENUM          | NULLABLE          | Product size unit (SizeUnit enum)                | ML                            |
+| dosage_form                | ENUM          | NULLABLE          | Product dosage form (DosageForm enum)            | LIQUID                        |
+| din                        | VARCHAR(50)   | NULLABLE          | Drug Identification Number                        | 02242893                      |
+| npn                        | VARCHAR(50)   | NULLABLE          | Natural Product Number                            | 80025550                      |
+| active_ingredients         | TEXT          | NULLABLE          | List of active ingredients and strengths          | Lactic acid 10%, Urea 20%     |
+| shelf_life_months          | INT           | NULLABLE          | Shelf life in months                              | 30                            |
+| schedule                   | ENUM          | NULLABLE          | Product schedule (Schedule enum)                  | OTC                           |
+| labelled_storage_conditions| VARCHAR(255)  | NULLABLE          | Storage conditions as per label                   | 2 to 25°C. Product can be refrigerated |
+| mah_organization_id        | UUID          | FK to Organizations, NULLABLE | Marketing Authorization Holder           | a1b2c3d4-e5f6-7890-1234-567890abcdef |
+| current_status_notes       | TEXT          | NULLABLE          | Notes on current status                           | DO NOT RELEASE CCF-73...      |
+| discontinuation_status     | ENUM          | NULLABLE          | Discontinuation status (DiscontinuationStatus enum) | DISCONTINUED               |
+| discontinuation_notes      | TEXT          | NULLABLE          | Notes on product discontinuation/status           | Product discontinued as of Q2 2024... |
+| upc_gtin                   | VARCHAR(50)   | NULLABLE          | Universal Product Code or GTIN                    | 735005284376                  |
+| batch_sizes                | TEXT          | NULLABLE          | Common batch sizes for this product               | 550 kg, 800 kg, 1600 kg       |
+| on_hold_details            | TEXT          | NULLABLE          | Details if product is on hold                     | ON HOLD OCT 7, 2015 at warehouse |
+| is_reworked                | BOOLEAN       | DEFAULT FALSE     | Flag if product entry refers to reworked material | FALSE                         |
+| rework_details             | TEXT          | NULLABLE          | Details if reworked                               | Reworked at Promag...         |
+| original_product_id        | UUID          | FK to Products, NULLABLE | Reference to original product if this is a rework | a1b2c3d4-e5f6-7890-1234-567890abcdef |
+| approval_launch_notes      | TEXT          | NULLABLE          | Notes on HC approval and launch dates             | HC approval received March 2023... |
+| general_comments           | TEXT          | NULLABLE          | General comments field                            | Product needs to be shipped under controlled conditions |
+| last_updated_by            | VARCHAR(100)  | NULLABLE          | User who last updated this record                 | John Smith                    |
+| created_at                 | TIMESTAMP     | NOT NULL          | Timestamp when the record was created             | 2024-01-15 10:30:00           |
+| updated_at                 | TIMESTAMP     | NOT NULL          | Timestamp when the record was last updated        | 2024-01-15 15:45:00           |
+| deleted_at                 | TIMESTAMP     | NULLABLE          | Timestamp when the record was deleted (soft delete) | NULL                       |
+
+#### Enum Definitions
+
+**DosageForm Enum:**
+- LIQUID, TABLET, CAPLETS, GEL, PILL, CAPSULE, CREAM, OINTMENT, LOTION, SOLUTION, SUSPENSION, POWDER, SPRAY, DROPS, PATCH, INHALER, INJECTION, SUPPOSITORY, OTHER
+
+**SizeUnit Enum:**
+- ML, L, G, KG, MG, CT, UNITS, PIECES, TABLETS, CAPSULES, BOTTLES, VIALS, AMPOULES, SACHETS, TUBES, BOXES, PACKS, OTHER
+
+**Schedule Enum:**
+- OTC, PRESCRIPTION, CONTROLLED, NARCOTIC, SCHEDULE_I, SCHEDULE_II, SCHEDULE_III, SCHEDULE_IV, SCHEDULE_V, NA, OTHER
+
+**DiscontinuationStatus Enum:**
+- DISCONTINUED, DISCONTINUED_RECALL, ACTIVE, ON_HOLD, UNDER_REVIEW, PENDING_DISCONTINUATION, TEMPORARILY_UNAVAILABLE, OTHER
 
 ### 2. Organizations
 Stores information about MAH, Fabricators, Packagers, Labellers, Testers.

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, computed, signal } from '@angular/core';
+import { Component, OnInit, inject, computed, signal, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -12,6 +12,7 @@ import { BaseFormComponent } from '../core/base-form.component';
 import { ValidationEngineService } from '../core/validation/validation-engine.service';
 import { FormSectionType } from '../core/form-section.interface';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
+import { ProductOrganizationRoleManagerComponent } from '../../cir-details/product-organization-role-manager.component';
 import { takeUntil } from 'rxjs/operators';
 
 enum ProductFormMode {
@@ -40,6 +41,7 @@ interface ProductOption {
         Button,
         CardModule,
         DialogModule,
+        ProductOrganizationRoleManagerComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -119,6 +121,15 @@ interface ProductOption {
                         <label class="block text-sm mb-1"> Discontinuation Notes </label>
                         <div>{{ selectedProduct()?.discontinuationNotes }}</div>
                     </div>
+                </div>
+
+                <!-- Add Organization Assignment Section -->
+                <div *ngIf="selectedProduct()?.id && clientRecordId" class="mt-6">
+                    <qc-product-organization-role-manager
+                        [productId]="selectedProduct()!.id"
+                        [clientRecordId]="clientRecordId"
+                    >
+                    </qc-product-organization-role-manager>
                 </div>
             </div>
 
@@ -343,6 +354,8 @@ interface ProductOption {
     `,
 })
 export class ProductsFormComponent extends BaseFormComponent implements OnInit {
+    @Input() clientRecordId: string | null = null;
+
     sectionId = FormSectionType.PRODUCTS;
 
     private clientRecordsService = inject(ClientRecordsService);
@@ -388,29 +401,21 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
     }
 
     validateAndShowErrors(): void {
-        console.log('Form validation - Status:', this.form.status);
-        console.log('Form validation - Mode:', this.mode());
-        console.log('Form validation - Selected product:', this.selectedProduct());
-
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
 
         this.markSearchAsTouched();
 
         if (this.form.invalid) {
-            console.log('Form contains errors');
             const firstErrorField = document.querySelector('.border-rose-500');
             if (firstErrorField) {
                 firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         } else if (!this.selectedProduct()) {
-            console.log('No product selected - form invalid');
             const searchField = document.querySelector('p-autoComplete input');
             if (searchField) {
                 searchField.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-        } else {
-            console.log('Form is valid!');
         }
     }
 
@@ -426,10 +431,6 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
 
     // BaseFormComponent interface method
     override validate(): boolean {
-        console.log('Products form validate() called');
-        console.log('Products form validate() - Mode:', this.mode());
-        console.log('Products form validate() - Selected product:', this.selectedProduct());
-
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
         this.markSearchAsTouched();
@@ -585,8 +586,6 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
                         this.mode.set(ProductFormMode.DISPLAY);
                         this.formChange.emit(this.form.value);
                         this.validationChange.emit(this.isFormValid());
-
-                        console.log('Product created successfully');
                     },
                     error: (error) => {
                         console.error('Error creating product:', error);
@@ -623,8 +622,6 @@ export class ProductsFormComponent extends BaseFormComponent implements OnInit {
 
                         this.formChange.emit(this.form.value);
                         this.closeEditModal();
-
-                        console.log('Product updated successfully');
                     },
                     error: (error) => {
                         console.error('Error updating product:', error);

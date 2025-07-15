@@ -14,7 +14,7 @@ export class FormValidationService {
     }
 
     updateSectionValidation(sectionId: string, isValid: boolean): void {
-        console.log(`FormValidationService.updateSectionValidation(${sectionId}):`, isValid);
+        // console.log(`FormValidationService.updateSectionValidation(${sectionId}):`, isValid);
         const currentValidation = this.validationState$.value;
         currentValidation.set(sectionId, isValid);
         this.validationState$.next(new Map(currentValidation));
@@ -41,12 +41,12 @@ export class FormValidationService {
     }
 
     resetValidation(): void {
-        console.log('FormValidationService.resetValidation() - clearing all validation state');
+        // console.log('FormValidationService.resetValidation() - clearing all validation state');
         this.validationState$.next(new Map());
     }
 
     removeSectionValidation(sectionId: string): void {
-        console.log(`FormValidationService.removeSectionValidation(${sectionId})`);
+        // console.log(`FormValidationService.removeSectionValidation(${sectionId})`);
         const currentValidation = this.validationState$.value;
         currentValidation.delete(sectionId);
         this.validationState$.next(new Map(currentValidation));

@@ -265,19 +265,13 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     private handleInitialValue(): void {
-        console.log('[ContactSelector] handleInitialValue called with:', this.initialValue);
         if (this.initialValue) {
             if (this.initialValue.fullName) {
-                console.log('[ContactSelector] Setting contact directly (has fullName):', this.initialValue);
                 this.selectedContact.set(this.initialValue as ContactResponseDto);
             } else if (this.initialValue.id && this.loadedContactId !== this.initialValue.id) {
-                console.log('[ContactSelector] Loading contact by ID:', this.initialValue.id);
                 this.loadContactById(this.initialValue.id);
-            } else {
-                console.log('[ContactSelector] Initial value has no fullName and no new ID to load');
             }
         } else {
-            console.log('[ContactSelector] No initial value, clearing selection');
             this.selectedContact.set(null);
             this.loadedContactId = null;
         }
@@ -285,20 +279,18 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     private loadContactById(contactId: string): void {
-        console.log('[ContactSelector] loadContactById called with ID:', contactId);
         this.loadedContactId = contactId;
         this.clientRecordsService
             .getContact(contactId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (contact: ContactResponseDto) => {
-                    console.log('[ContactSelector] Contact loaded successfully:', contact);
                     this.selectedContact.set(contact);
                     this.contactSelected.emit(contact);
                     this.emitValidationChange();
                 },
                 error: (error: any) => {
-                    console.error('[ContactSelector] Error loading contact:', error);
+                    console.error('Error loading contact:', error);
                     this.selectedContact.set(null);
                     this.emitValidationChange();
                 },

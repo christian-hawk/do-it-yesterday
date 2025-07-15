@@ -26,6 +26,7 @@ import {
     CreateShippingProcessConfigRequestDto,
     CreateTempExcursionPostReleaseConfigRequestDto,
     CreateWarehouseProductManagementRequestDto,
+    CreateProductOrganizationRoleRequestDto,
 } from '../clients';
 
 // Main entity Update DTOs
@@ -33,6 +34,7 @@ export class UpdateClientInformationRecordRequestDto extends PartialType(CreateC
 export class UpdateProductRequestDto extends PartialType(CreateProductRequestDto) {}
 export class UpdateOrganizationRequestDto extends PartialType(CreateOrganizationRequestDto) {}
 export class UpdateContactRequestDto extends PartialType(CreateContactRequestDto) {}
+export class UpdateProductOrganizationRoleRequestDto extends PartialType(CreateProductOrganizationRoleRequestDto) {}
 
 // Configuration Update DTOs
 export class UpdateWarehouseDetailsRequestDto extends PartialType(CreateWarehouseDetailsRequestDto) {}

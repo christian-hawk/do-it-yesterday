@@ -12,14 +12,14 @@ export class FormDataService {
     }
 
     updateSectionData(sectionId: string, data: any): void {
-        console.log(`FormDataService.updateSectionData(${sectionId}):`, data);
+        // console.log(`FormDataService.updateSectionData(${sectionId}):`, data);
         const currentData = this._formData$.value;
         const existingData = currentData.get(sectionId);
 
         if (JSON.stringify(existingData) !== JSON.stringify(data)) {
             currentData.set(sectionId, data);
             this._formData$.next(new Map(currentData));
-            console.log('FormData updated, current map:', this._formData$.value);
+            // console.log('FormData updated, current map:', this._formData$.value);
         }
     }
 
@@ -39,12 +39,12 @@ export class FormDataService {
     }
 
     resetForm(): void {
-        console.log('FormDataService.resetForm() - clearing all form data');
+        // console.log('FormDataService.resetForm() - clearing all form data');
         this._formData$.next(new Map());
     }
 
     removeSectionData(sectionId: string): void {
-        console.log(`FormDataService.removeSectionData(${sectionId})`);
+        // console.log(`FormDataService.removeSectionData(${sectionId})`);
         const currentData = this._formData$.value;
         currentData.delete(sectionId);
         this._formData$.next(new Map(currentData));

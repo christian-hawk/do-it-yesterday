@@ -257,6 +257,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                     <qc-products-form
                                         *ngIf="section.type === 'products'"
                                         [initialData]="getSectionData(section.id)"
+                                        [clientRecordId]="editingRecordId()"
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
@@ -559,7 +560,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
     private setupSubscriptions(): void {
         this.formManagerService.formConfiguration$.pipe(takeUntil(this.destroy$)).subscribe((config) => {
-            console.log('Form configuration updated:', config);
+            //console.log('Form configuration updated:', config);
             this.navigationItems.set(config.navigationItems);
             this.sectionOperationsService.updateDynamicSections(config.sections);
         });
@@ -642,12 +643,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     onValidationChange(validation: { sectionId: string; isValid: boolean }): void {
-        console.log(
-            'Container: onValidationChange received for section',
-            validation.sectionId,
-            '=',
-            validation.isValid,
-        );
+        // console.log(
+        //     'Container: onValidationChange received for section',
+        //     validation.sectionId,
+        //     '=',
+        //     validation.isValid,
+        // );
         this.formManagerService.updateSectionValidation(validation.sectionId, validation.isValid);
     }
 

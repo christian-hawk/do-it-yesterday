@@ -23,11 +23,95 @@ export class ProductResponseDto {
     alternateName: string;
 
     /**
+     * Client internal product number
+     * @example 'ALV-00009'
+     */
+    @Expose()
+    clientProductNumber: string;
+
+    /**
+     * Product size value
+     * @example 10
+     */
+    @Expose()
+    size: number;
+
+    /**
+     * Product size unit
+     * @example 'ML'
+     */
+    @Expose()
+    sizeUnit: string;
+
+    /**
+     * Product dosage form
+     * @example 'LIQUID'
+     */
+    @Expose()
+    dosageForm: string;
+
+    /**
+     * Drug Identification Number
+     * @example '02242893'
+     */
+    @Expose()
+    din: string;
+
+    /**
+     * Natural Product Number
+     * @example '80025550'
+     */
+    @Expose()
+    npn: string;
+
+    /**
+     * List of active ingredients and strengths
+     * @example 'Lactic acid 10%, Urea 20%'
+     */
+    @Expose()
+    activeIngredients: string;
+
+    /**
+     * Shelf life in months
+     * @example 30
+     */
+    @Expose()
+    shelfLifeMonths: number;
+
+    /**
+     * Product schedule
+     * @example 'OTC'
+     */
+    @Expose()
+    schedule: string;
+
+    /**
+     * Storage conditions as per label
+     * @example '2 to 25°C. Product can be refrigerated'
+     */
+    @Expose()
+    labelledStorageConditions: string;
+
+    /**
      * Marketing Authorization Holder organization ID
      * @example 'a1b2c3d4-e5f6-7890-1234-567890abcdef'
      */
     @Expose()
     mahOrganizationId: string;
+
+    /**
+     * Notes on current status
+     * @example 'DO NOT RELEASE CCF-73'
+     */
+    @Expose()
+    currentStatusNotes: string;
+
+    /**
+     * Discontinuation status
+     * @example 'DISCONTINUED'
+     */
+    @Expose()
+    discontinuationStatus: string;
 
     /**
      * Notes on product discontinuation or status
@@ -37,11 +121,67 @@ export class ProductResponseDto {
     discontinuationNotes: string;
 
     /**
+     * Universal Product Code or GTIN
+     * @example '735005284376'
+     */
+    @Expose()
+    upcGtin: string;
+
+    /**
+     * Common batch sizes for this product
+     * @example '550 kg, 800 kg, 1600 kg'
+     */
+    @Expose()
+    batchSizes: string;
+
+    /**
+     * Details if product is on hold
+     * @example 'ON HOLD OCT 7, 2015 at warehouse'
+     */
+    @Expose()
+    onHoldDetails: string;
+
+    /**
+     * Flag if product entry refers to reworked material
+     * @example false
+     */
+    @Expose()
+    isReworked: boolean;
+
+    /**
+     * Details if reworked
+     * @example 'Reworked at Promag'
+     */
+    @Expose()
+    reworkDetails: string;
+
+    /**
+     * Reference to original product if this is a rework
+     * @example 'a1b2c3d4-e5f6-7890-1234-567890abcdef'
+     */
+    @Expose()
+    originalProductId: string;
+
+    /**
      * Notes on Health Canada approval and launch dates
      * @example 'HC approval received March 2023, launched May 2023'
      */
     @Expose()
     approvalLaunchNotes: string;
+
+    /**
+     * General comments field
+     * @example 'Product needs to be shipped under controlled conditions'
+     */
+    @Expose()
+    generalComments: string;
+
+    /**
+     * User who last updated this record
+     * @example 'John Smith'
+     */
+    @Expose()
+    lastUpdatedBy: string;
 
     /**
      * Timestamp when the record was created

@@ -45,18 +45,12 @@ export class CirSaveService {
             savedRecord = await this.clientRecordsService.createClientRecord(requestData).toPromise();
         } else {
             const basicInfoChanged = this.formManagerService.isSectionChanged(FormSectionType.BASIC_INFORMATION);
-            console.log('🔍 DEBUG: basicInfoChanged =', basicInfoChanged);
-            console.log('🔍 DEBUG: All changed sections =', this.formManagerService.getChangedSections());
 
             if (basicInfoChanged) {
-                console.log('✅ Basic information has changes - updating record...');
                 savedRecord = await this.clientRecordsService
                     .updateClientRecord(editingRecordId!, requestData)
                     .toPromise();
             } else {
-                console.log('❌ Basic information unchanged - skipping update');
-                console.log('🔍 DEBUG: Current form data:', formData);
-                console.log('🔍 DEBUG: Request data that would be sent:', requestData);
                 savedRecord = { data: { id: editingRecordId } };
             }
         }

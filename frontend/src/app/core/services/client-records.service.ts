@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { EMPTY, Observable, of, forkJoin } from 'rxjs';
-import { expand, map, reduce, switchMap, catchError } from 'rxjs/operators';
+import { expand, map, reduce, catchError, switchMap, shareReplay } from 'rxjs/operators';
 import { APP_CONFIG } from '@environments/environment';
 
 import { ResponsePaginatedWrapper } from '@/app/shared/dto';
@@ -79,6 +79,11 @@ export class ClientRecordsService {
     private organizationsApiUrl = `${APP_CONFIG.apiUrl}/organizations`;
     private productsApiUrl = `${APP_CONFIG.apiUrl}/products`;
     private contactsApiUrl = `${APP_CONFIG.apiUrl}/contacts`;
+
+    // Cache for individual resources
+    private contactsCache = new Map<string, Observable<Contact>>();
+    private organizationsCache = new Map<string, Observable<Organization>>();
+    private productsCache = new Map<string, Observable<Product>>();
 
     private fetchAllPages<T>(url: string): Observable<T[]> {
         const getPage = (pageNumber: number): Observable<ResponsePaginatedWrapper<T>> => {
@@ -306,6 +311,40 @@ export class ClientRecordsService {
         return this.fetchAllPages<DocumentApproval>(`${this.apiUrl}/${clientRecordId}/document-approvals`);
     }
 
+    getProductOrganizationRoles(productId: string): Observable<any[]> {
+        return this.http
+            .get<any>(`${this.productsApiUrl}/${productId}/organization-roles`)
+            .pipe(map((response) => response.data || []));
+    }
+
+    addProductOrganizationRole(productId: string, roleData: any): Observable<any> {
+        return this.http.post<any>(`${this.productsApiUrl}/${productId}/organization-roles`, roleData);
+    }
+
+    updateProductOrganizationRole(productId: string, roleId: string, roleData: any): Observable<any> {
+        return this.http.patch<any>(`${this.productsApiUrl}/${productId}/organization-roles/${roleId}`, roleData);
+    }
+
+    removeProductOrganizationRole(productId: string, roleId: string): Observable<void> {
+        return this.http.delete<void>(`${this.productsApiUrl}/${productId}/organization-roles/${roleId}`);
+    }
+
+    getOrganizationRoles(organizationId: string): Observable<any[]> {
+        return this.http.get<any[]>(`${APP_CONFIG.apiUrl}/product-organization-roles?organizationId=${organizationId}`);
+    }
+
+    createProductOrganizationRole(roleData: any): Observable<any> {
+        return this.http.post<any>(`${APP_CONFIG.apiUrl}/product-organization-roles`, roleData);
+    }
+
+    updateProductOrganizationRoleById(roleId: string, roleData: any): Observable<any> {
+        return this.http.patch<any>(`${APP_CONFIG.apiUrl}/product-organization-roles/${roleId}`, roleData);
+    }
+
+    deleteProductOrganizationRole(roleId: string): Observable<void> {
+        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/product-organization-roles/${roleId}`);
+    }
+
     getAllProducts(): Observable<Product[]> {
         return this.fetchAllPages<Product>(this.productsApiUrl);
     }
@@ -315,11 +354,24 @@ export class ClientRecordsService {
     }
 
     updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
-        return this.http.patch<any>(`${this.productsApiUrl}/${id}`, productData).pipe(map((response) => response.data));
+        return this.http.patch<any>(`${this.productsApiUrl}/${id}`, productData).pipe(
+            map((response) => response.data),
+            switchMap((updatedProduct) => {
+                // Clear cache for this product after update
+                this.clearProductCache(id);
+                return of(updatedProduct);
+            }),
+        );
     }
 
     deleteProduct(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.productsApiUrl}/${id}`);
+        return this.http.delete<void>(`${this.productsApiUrl}/${id}`).pipe(
+            switchMap((result) => {
+                // Clear cache for this product after deletion
+                this.clearProductCache(id);
+                return of(result);
+            }),
+        );
     }
 
     getAllOrganizations(): Observable<Organization[]> {
@@ -327,9 +379,19 @@ export class ClientRecordsService {
     }
 
     getOrganization(id: string): Observable<Organization> {
-        return this.http
-            .get<any>(`${this.organizationsApiUrl}/${id}`)
-            .pipe(map((response) => response.data || response));
+        // Check if already cached
+        if (this.organizationsCache.has(id)) {
+            return this.organizationsCache.get(id)!;
+        }
+
+        const request$ = this.http.get<any>(`${this.organizationsApiUrl}/${id}`).pipe(
+            map((response) => response.data || response),
+            shareReplay(1),
+        );
+
+        // Cache the observable
+        this.organizationsCache.set(id, request$);
+        return request$;
     }
 
     createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
@@ -337,18 +399,24 @@ export class ClientRecordsService {
     }
 
     updateOrganization(id: string, organizationData: UpdateOrganizationRequestDto): Observable<Organization> {
-        console.log('🚀 ClientRecordsService.updateOrganization called with:');
-        console.log('🚀 ID:', id);
-        console.log('🚀 URL:', `${this.organizationsApiUrl}/${id}`);
-        console.log('🚀 Data to be sent in body:', organizationData);
-
-        return this.http
-            .patch<any>(`${this.organizationsApiUrl}/${id}`, organizationData)
-            .pipe(map((response) => response.data));
+        return this.http.patch<any>(`${this.organizationsApiUrl}/${id}`, organizationData).pipe(
+            map((response) => response.data),
+            switchMap((updatedOrganization) => {
+                // Clear cache for this organization after update
+                this.clearOrganizationCache(id);
+                return of(updatedOrganization);
+            }),
+        );
     }
 
     deleteOrganization(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.organizationsApiUrl}/${id}`);
+        return this.http.delete<void>(`${this.organizationsApiUrl}/${id}`).pipe(
+            switchMap((result) => {
+                // Clear cache for this organization after deletion
+                this.clearOrganizationCache(id);
+                return of(result);
+            }),
+        );
     }
 
     getAllContacts(): Observable<Contact[]> {
@@ -363,34 +431,52 @@ export class ClientRecordsService {
     }
 
     getContact(id: string): Observable<Contact> {
-        return this.http.get<any>(`${this.contactsApiUrl}/${id}`).pipe(map((response) => response.data || response));
+        // Check if already cached
+        if (this.contactsCache.has(id)) {
+            return this.contactsCache.get(id)!;
+        }
+
+        const request$ = this.http.get<any>(`${this.contactsApiUrl}/${id}`).pipe(
+            map((response) => response.data || response),
+            shareReplay(1),
+        );
+
+        // Cache the observable
+        this.contactsCache.set(id, request$);
+        return request$;
     }
 
     createContact(contactData: CreateContactRequestDto): Observable<Contact> {
-        return this.http.post<any>(this.contactsApiUrl, contactData).pipe(map((response) => response.data || response));
+        return this.http.post<any>(this.contactsApiUrl, contactData).pipe(map((response) => response.data));
     }
 
     updateContact(id: string, contactData: UpdateContactRequestDto): Observable<Contact> {
-        return this.http.patch<any>(`${this.contactsApiUrl}/${id}`, contactData).pipe(map((response) => response.data));
+        return this.http.patch<any>(`${this.contactsApiUrl}/${id}`, contactData).pipe(
+            map((response) => response.data),
+            switchMap((updatedContact) => {
+                // Clear cache for this contact after update
+                this.clearContactCache(id);
+                return of(updatedContact);
+            }),
+        );
     }
 
     deleteContact(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.contactsApiUrl}/${id}`);
+        return this.http.delete<void>(`${this.contactsApiUrl}/${id}`).pipe(
+            switchMap((result) => {
+                // Clear cache for this contact after deletion
+                this.clearContactCache(id);
+                return of(result);
+            }),
+        );
     }
 
     createEntityContact(entityContactData: CreateEntityContactRequestDto): Observable<EntityContact> {
         const url = `${APP_CONFIG.apiUrl}/entity-contacts`;
-        console.log('🚀 createEntityContact HTTP request:', url);
-        console.log('🚀 createEntityContact payload:', entityContactData);
-
         return this.http.post<EntityContact>(url, entityContactData).pipe(
-            map((response) => {
-                console.log('🚀 createEntityContact HTTP response:', response);
-                return response;
-            }),
+            map((response) => response),
             catchError((error) => {
-                console.error('🚀 createEntityContact HTTP error:', error);
-                console.error('🚀 createEntityContact error details:', error.error);
+                console.error('createEntityContact error:', error);
                 throw error;
             }),
         );
@@ -764,6 +850,38 @@ export class ClientRecordsService {
     }
 
     getProduct(id: string): Observable<Product> {
-        return this.http.get<any>(`${this.productsApiUrl}/${id}`).pipe(map((response) => response.data || response));
+        // Check if already cached
+        if (this.productsCache.has(id)) {
+            return this.productsCache.get(id)!;
+        }
+
+        const request$ = this.http.get<any>(`${this.productsApiUrl}/${id}`).pipe(
+            map((response) => response.data || response),
+            shareReplay(1),
+        );
+
+        // Cache the observable
+        this.productsCache.set(id, request$);
+        return request$;
+    }
+
+    // Methods to clear individual resource cache
+    clearContactCache(id: string): void {
+        this.contactsCache.delete(id);
+    }
+
+    clearOrganizationCache(id: string): void {
+        this.organizationsCache.delete(id);
+    }
+
+    clearProductCache(id: string): void {
+        this.productsCache.delete(id);
+    }
+
+    // Clear all individual resource caches
+    clearAllResourceCaches(): void {
+        this.contactsCache.clear();
+        this.organizationsCache.clear();
+        this.productsCache.clear();
     }
 }
