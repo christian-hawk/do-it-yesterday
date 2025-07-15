@@ -1,0 +1,86 @@
+import { ApiProperty } from '@nestjs/swagger';
+import {
+    Column,
+    CreateDateColumn,
+    Entity,
+    JoinColumn,
+    ManyToOne,
+    PrimaryGeneratedColumn,
+    UpdateDateColumn,
+    DeleteDateColumn,
+} from 'typeorm';
+import { ProductEntity } from './product.entity';
+import { OrganizationEntity } from '@qc/modules/organizations/entities';
+
+@Entity('product_testing_requirements')
+export class ProductTestingRequirementsEntity {
+    @ApiProperty({ description: 'Unique ID for the testing requirement' })
+    @PrimaryGeneratedColumn('uuid')
+    id: string;
+
+    @ApiProperty({ description: 'Foreign key to Products' })
+    @Column({ type: 'uuid', name: 'product_id' })
+    productId: string;
+
+    @ApiProperty({ description: 'Product reference', type: () => ProductEntity })
+    @ManyToOne(() => ProductEntity)
+    @JoinColumn({ name: 'product_id' })
+    product: ProductEntity;
+
+    @ApiProperty({ example: 'Heavy Metals', description: 'Type of test' })
+    @Column({ type: 'varchar', length: 100, name: 'test_type' })
+    testType: string;
+
+    @ApiProperty({ example: true, description: 'Is this test generally required?' })
+    @Column({ type: 'boolean', default: true, name: 'is_required' })
+    isRequired: boolean;
+
+    @ApiProperty({ example: 'Annually for first lot', description: 'Test frequency' })
+    @Column({ type: 'varchar', length: 100, nullable: true, name: 'frequency' })
+    frequency: string;
+
+    @ApiProperty({ description: 'Testing organization ID' })
+    @Column({ type: 'uuid', nullable: true, name: 'testing_organization_id' })
+    testingOrganizationId: string;
+
+    @ApiProperty({ description: 'Testing organization reference', type: () => OrganizationEntity })
+    @ManyToOne(() => OrganizationEntity)
+    @JoinColumn({ name: 'testing_organization_id' })
+    testingOrganization: OrganizationEntity;
+
+    @ApiProperty({ example: false, description: 'Is UI Certification required?' })
+    @Column({ type: 'boolean', default: false, name: 'uic_required' })
+    uicRequired: boolean;
+
+    @ApiProperty({ example: 'Not required for NPNs', description: 'Reason for UIC exemption' })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'uic_exempt_reason' })
+    uicExemptReason: string;
+
+    @ApiProperty({ example: '2024-06-07', description: 'Expiry date of UI Certificate' })
+    @Column({ type: 'date', nullable: true, name: 'ui_cert_expiry_date' })
+    uiCertExpiryDate: Date;
+
+    @ApiProperty({ example: '2023-11-15', description: 'Date of Certificate of Validation' })
+    @Column({ type: 'date', nullable: true, name: 'certificate_validation_date' })
+    certificateValidationDate: Date;
+
+    @ApiProperty({ example: 'Temporarily exempted from confirmatory', description: 'Notes on exemptions' })
+    @Column({ type: 'text', nullable: true, name: 'exemption_notes' })
+    exemptionNotes: string;
+
+    @ApiProperty({ example: 'Send lots for Heavy metal to CAL', description: 'Additional comments specific to testing' })
+    @Column({ type: 'text', nullable: true, name: 'comments' })
+    comments: string;
+
+    @ApiProperty({ description: 'Timestamp when the record was created' })
+    @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
+    createdAt: Date;
+
+    @ApiProperty({ description: 'Timestamp when the record was last updated' })
+    @UpdateDateColumn({ type: 'timestamp', name: 'updated_at' })
+    updatedAt: Date;
+
+    @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
+    @DeleteDateColumn({ type: 'timestamp', nullable: true, name: 'deleted_at' })
+    deletedAt: Date | null;
+} 

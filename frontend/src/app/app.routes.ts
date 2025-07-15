@@ -20,6 +20,12 @@ export const routes: Routes = [
         canMatch: [authGuard],
     },
     {
+        path: 'mpd',
+        loadChildren: () => import('./features/mpd/mpd.routes').then((r) => r.MPD_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
         path: 'reports',
         loadChildren: () => import('./features/reports/reports.routes').then((r) => r.REPORTS_ROUTES),
         canActivate: [authGuard],

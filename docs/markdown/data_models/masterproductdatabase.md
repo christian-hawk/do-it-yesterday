@@ -188,17 +188,3 @@ To track specific batches/lots produced and their status.
 | ReleasedDate     | DATE          | NULLABLE          | Date when batch was released (if applicable)  | 2023-12-01                        |
 | ReleaseNotes     | TEXT          | NULLABLE          | Any specific notes about release              | "Released with special conditions" |
 | QCOfficerID      | INT           | FK to Users, NULLABLE | QC Officer responsible for this batch    | (ID of John Smith)                |
-
-### 10. Users
-To track system users responsible for CCFs, deviations, batch releases, etc.
-
-| Column Name    | Data Type     | Constraints       | Description                                   | Example                           |
-|----------------|---------------|-------------------|-----------------------------------------------|------------------------------------|
-| UserID         | INT           | PRIMARY KEY, AUTO_INCREMENT | Unique ID for the user record               | 1                                 |
-| Username       | VARCHAR(100)  | NOT NULL, UNIQUE  | System username                               | "jsmith"                          |
-| FullName       | VARCHAR(255)  | NOT NULL          | Full name of the user                         | "John Smith"                      |
-| Email          | VARCHAR(255)  | NOT NULL, UNIQUE  | Email address                                | "jsmith@example.com"              |
-| Role           | VARCHAR(100)  | NOT NULL          | User role (Admin, QCO, DC, etc.)             | "QCO"                             |
-| OrganizationID | INT           | FK to Organizations | Organization this user belongs to           | (ID of QC Services)                |
-| IsActive       | BOOLEAN       | DEFAULT TRUE      | Whether this user account is active          | TRUE                              |
-

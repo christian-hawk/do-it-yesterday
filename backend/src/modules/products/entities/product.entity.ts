@@ -12,6 +12,12 @@ import {
 } from 'typeorm';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ProductOrganizationRoleEntity } from './product-organization-role.entity';
+import { ProductTestingRequirementsEntity } from './product-testing-requirements.entity';
+import { SpecificationsEntity } from './specifications.entity';
+import { PackagingComponentsEntity } from './packaging-components.entity';
+import { ChangeControlFormsEntity } from './change-control-forms.entity';
+import { DeviationsEntity } from './deviations.entity';
+import { BatchRecordsEntity } from './batch-records.entity';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 
 @Entity('products')
@@ -130,6 +136,24 @@ export class ProductEntity {
 
     @OneToMany(() => ProductOrganizationRoleEntity, (productOrganizationRole) => productOrganizationRole.product)
     productOrganizationRoles: ProductOrganizationRoleEntity[];
+
+    @OneToMany(() => ProductTestingRequirementsEntity, (testingRequirement) => testingRequirement.product)
+    testingRequirements: ProductTestingRequirementsEntity[];
+
+    @OneToMany(() => SpecificationsEntity, (specification) => specification.product)
+    specifications: SpecificationsEntity[];
+
+    @OneToMany(() => PackagingComponentsEntity, (packagingComponent) => packagingComponent.product)
+    packagingComponents: PackagingComponentsEntity[];
+
+    @OneToMany(() => ChangeControlFormsEntity, (changeControlForm) => changeControlForm.product)
+    changeControlForms: ChangeControlFormsEntity[];
+
+    @OneToMany(() => DeviationsEntity, (deviation) => deviation.product)
+    deviations: DeviationsEntity[];
+
+    @OneToMany(() => BatchRecordsEntity, (batchRecord) => batchRecord.product)
+    batchRecords: BatchRecordsEntity[];
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })

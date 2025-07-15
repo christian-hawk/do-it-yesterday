@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ChallengeTimerService } from '@/app/core/services/challenge-timer.service';
+import { ChallengeTimerService, ChallengeTime } from '@/app/core/services/challenge-timer.service';
 
 @Component({
     selector: 'qc-challenge-timer',
@@ -29,7 +29,7 @@ export class ChallengeTimerComponent implements OnInit {
         this.#timerService
             .startTimer()
             .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe((time) => {
+            .subscribe((time: ChallengeTime | null) => {
                 this.remainingTime = time?.timeRemaining || null;
                 this.formattedTime = this.#timerService.formatTimeRemaining(this.remainingTime);
             });

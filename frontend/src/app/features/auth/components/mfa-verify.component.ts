@@ -1,5 +1,6 @@
 import { AuthActions, AuthSelectors } from '@/app/+state/auth';
 import { AuthChallengeService, ChallengeTimerService, MfaService } from '@/app/core/services';
+import { ChallengeTime } from '@/app/core/services/challenge-timer.service';
 import { OtpVerificationComponent } from '@/app/shared/components';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
@@ -230,7 +231,7 @@ export class MfaVerifyComponent implements OnInit {
                 this.#timerService
                     .startTimer()
                     .pipe(takeUntilDestroyed(this.#destroyRef))
-                    .subscribe((time) => {
+                    .subscribe((time: ChallengeTime | null) => {
                         this.resendCountdown = this.#resendCooldown - (time?.timeElapsed || 0);
                         if ((time?.timeElapsed || 0) >= this.#resendCooldown) {
                             this.canResendOtp = true;

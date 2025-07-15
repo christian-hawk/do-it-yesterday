@@ -3,8 +3,10 @@ import { CommonModule } from '@angular/common';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { FormGroup } from '@angular/forms';
-import { OrganizationDisplayComponent, OrganizationFormComponent } from './organizations';
-import { ContactResponseDto } from '@qc/shared';
+import { OrganizationDisplayComponent } from './organizations';
+import { OrganizationFormComponent } from '../../../../../shared/components/entity-selection/organization-form.component';
+import { ContactResponseDto, CreateOrganizationRequestDto, OrganizationResponseDto } from '@qc/shared';
+import { OrganizationType } from '@qc/shared/enums';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection/organization-selector.component';
 import { ButtonModule } from 'primeng/button';
 
@@ -18,7 +20,7 @@ enum OrganizationFormMode {
 interface OrganizationOption {
     id: string;
     organizationName: string;
-    organizationType: string;
+    organizationType: OrganizationType;
     address?: string;
     hasDel?: boolean;
     delNumber?: string;
@@ -47,28 +49,20 @@ interface ContactWithRole extends ContactResponseDto {
         ButtonModule,
     ],
     template: `
-        <div class="space-y-6">
-            <ng-container *ngIf="mode() === 'search'">
+        <div class="organizations-form">
+            <div *ngIf="mode() === 'search'">
                 <qc-organization-selector
+                    #organizationSelector
                     [label]="'Organization'"
                     [required]="true"
-                    [showCreateButton]="false"
+                    [disabled]="isReadOnly"
+                    [showCreateButton]="true"
+                    [initialValue]="selectedOrganization()"
                     (organizationSelected)="onOrganizationSelected($event)"
-                    (organizationCleared)="switchToSearchMode()"
+                    (organizationCleared)="onOrganizationCleared()"
                     (validationChange)="onOrganizationValidationChange($event)"
-                    #organizationSelector
                 />
-                <div class="mt-4 flex justify-end">
-                    <p-button
-                        severity="secondary"
-                        variant="outlined"
-                        (click)="switchToCreateMode()"
-                        icon="pi pi-plus"
-                        label="Add New Organization"
-                        size="small"
-                    />
-                </div>
-            </ng-container>
+            </div>
 
             <qc-organization-display
                 *ngIf="mode() === 'display'"
@@ -79,7 +73,7 @@ interface ContactWithRole extends ContactResponseDto {
             <qc-organization-form
                 *ngIf="mode() === 'create' || mode() === 'edit'"
                 [mode]="mode() === 'edit' ? 'edit' : 'create'"
-                [organization]="selectedOrganization()"
+                [organization]="selectedOrganizationForForm()"
                 (save)="onOrganizationSaved($event)"
                 (cancel)="onFormCancel()"
             />
@@ -163,6 +157,11 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         this.validationChange.emit(this.isFormValid());
     }
 
+    onOrganizationCleared(): void {
+        this.selectedOrganization.set(null);
+        this.switchToSearchMode();
+    }
+
     switchToCreateMode(): void {
         this.mode.set(OrganizationFormMode.CREATE);
         this.selectedOrganization.set(null);
@@ -211,10 +210,56 @@ export class OrganizationsFormComponent extends BaseFormComponent implements OnI
         this.validationChange.emit(this.isFormValid());
     }
 
-    onOrganizationSaved(organization: OrganizationOption): void {
-        this.selectedOrganization.set(organization);
-        this.form.patchValue(organization);
-        this.formChange.emit(organization);
+    // Helper method to convert OrganizationOption to OrganizationResponseDto
+    private convertToResponseDto(organization: OrganizationOption | null): OrganizationResponseDto | null {
+        if (!organization) return null;
+        
+        return {
+            id: organization.id,
+            organizationName: organization.organizationName,
+            organizationType: organization.organizationType,
+            address: organization.address || '',
+            hasDel: organization.hasDel || false,
+            delNumber: organization.delNumber || '',
+            hasNhpSiteLicence: organization.hasNhpSiteLicence || false,
+            nhpSiteLicence: organization.nhpSiteLicence || '',
+            hasMdel: organization.hasMdel || false,
+            mdelNumber: organization.mdelNumber || '',
+            hasDealersLicence: organization.hasDealersLicence || false,
+            dealersLicence: organization.dealersLicence || '',
+            notes: organization.notes || '',
+            clientRecordId: '', // Will be set by backend
+            createdAt: new Date(), // Will be set by backend
+            updatedAt: new Date(), // Will be set by backend
+        };
+    }
+
+    // Computed property for organization form input
+    selectedOrganizationForForm = computed(() => {
+        return this.convertToResponseDto(this.selectedOrganization());
+    });
+
+    onOrganizationSaved(organizationData: CreateOrganizationRequestDto): void {
+        // Convert CreateOrganizationRequestDto to OrganizationOption
+        const organizationOption: OrganizationOption = {
+            id: '', // Will be generated by backend
+            organizationName: organizationData.organizationName,
+            organizationType: organizationData.organizationType,
+            address: organizationData.address,
+            hasDel: organizationData.hasDel,
+            delNumber: organizationData.delNumber,
+            hasNhpSiteLicence: organizationData.hasNhpSiteLicence,
+            nhpSiteLicence: organizationData.nhpSiteLicence,
+            hasMdel: organizationData.hasMdel,
+            mdelNumber: organizationData.mdelNumber,
+            hasDealersLicence: organizationData.hasDealersLicence,
+            dealersLicence: organizationData.dealersLicence,
+            notes: organizationData.notes,
+        };
+
+        this.selectedOrganization.set(organizationOption);
+        this.form.patchValue(organizationOption);
+        this.formChange.emit(organizationOption);
         this.switchToDisplayMode();
     }
 

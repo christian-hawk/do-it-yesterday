@@ -102,18 +102,6 @@ export class NavigationComponent {
                 title: 'Projects',
                 link: ['projects'],
                 hasPermission: true,
-                children: [
-                    {
-                        title: 'Active',
-                        link: ['projects'],
-                        hasPermission: true,
-                    },
-                    {
-                        title: 'Completed',
-                        link: ['projects'],
-                        hasPermission: true,
-                    },
-                ],
             },
             {
                 icon: 'briefcase',
@@ -149,6 +137,24 @@ export class NavigationComponent {
                     {
                         title: 'Analytics & Reports',
                         link: ['clients/analytics'],
+                        hasPermission: true,
+                    },
+                ],
+            },
+            {
+                icon: 'mpd',
+                title: 'MPD',
+                link: ['mpd'],
+                hasPermission: true,
+                children: [
+                    {
+                        title: 'Products',
+                        link: ['mpd/products'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Organizations',
+                        link: ['mpd/organizations'],
                         hasPermission: true,
                     },
                 ],

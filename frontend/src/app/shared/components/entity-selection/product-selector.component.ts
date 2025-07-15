@@ -19,7 +19,7 @@ import { AutoCompleteModule } from 'primeng/autocomplete';
 import { Button } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { TextareaModule } from 'primeng/textarea';
-import { ClientRecordsService } from '../../../core/services/client-records.service';
+import { ProductService } from '../../../core/services/product.service';
 import { ProductResponseDto } from '@qc/shared';
 import { takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
@@ -195,7 +195,7 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Output() validationChange = new EventEmitter<boolean>();
 
     private fb = inject(FormBuilder);
-    private clientRecordsService = inject(ClientRecordsService);
+    private productService = inject(ProductService);
     private cdr = inject(ChangeDetectorRef);
     private destroy$ = new Subject<void>();
 
@@ -285,7 +285,7 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
 
     private loadProductById(productId: string): void {
         this.loadedProductId = productId;
-        this.clientRecordsService
+        this.productService
             .getProduct(productId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
@@ -311,7 +311,7 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
 
         if (query.length === 0) {
             if (!this.allProductsLoaded) {
-                this.clientRecordsService
+                this.productService
                     .getAllProducts()
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
@@ -341,7 +341,7 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
                 this.filteredProducts = [...filtered];
                 this.cdr.detectChanges();
             } else {
-                this.clientRecordsService
+                this.productService
                     .getAllProducts()
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
@@ -400,7 +400,7 @@ export class ProductSelectorComponent implements OnInit, OnDestroy, OnChanges {
     saveNewProduct(): void {
         if (this.createForm.valid) {
             const formValue = this.createForm.value;
-            this.clientRecordsService
+            this.productService
                 .createProduct(formValue)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({

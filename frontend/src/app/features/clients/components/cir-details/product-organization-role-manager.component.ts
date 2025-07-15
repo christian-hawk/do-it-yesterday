@@ -13,7 +13,7 @@ import { Subject, forkJoin } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { OrganizationSelectorComponent } from '../../../../shared/components/entity-selection/organization-selector.component';
-import { OrganizationFormComponent } from '../cir-forms/sections/organizations/organization-form.component';
+import { OrganizationFormComponent } from '../../../../shared/components/entity-selection/organization-form.component';
 
 interface OrganizationRole {
     id: string;
