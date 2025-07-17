@@ -14,7 +14,7 @@ import { DialogModule } from 'primeng/dialog';
 import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { OrganizationService } from '@/app/core/services/organization.service';
 import { OrganizationResponseDto } from '@qc/shared/dto';
-import { OrganizationFormComponent } from '../../../shared/components/entity-selection/organization-form.component';
+import { OrganizationFormComponent } from '../../../shared/components/entity-selection';
 
 @Component({
     selector: 'qc-organizations-list',

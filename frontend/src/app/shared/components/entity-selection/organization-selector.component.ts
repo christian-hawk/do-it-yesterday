@@ -13,13 +13,12 @@ import {
     computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
+import { ReactiveFormsModule, FormControl, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { Button } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { OrganizationService } from '../../../core/services/organization.service';
-import { OrganizationResponseDto, CreateOrganizationRequestDto } from '@qc/shared';
+import { OrganizationResponseDto } from '@qc/shared';
 import { OrganizationFormComponent } from './organization-form.component';
 import { takeUntil } from 'rxjs/operators';
 import { Subject } from 'rxjs';
@@ -27,14 +26,21 @@ import { Subject } from 'rxjs';
 @Component({
     selector: 'qc-organization-selector',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, AutoCompleteModule, Button, DialogModule, OrganizationFormComponent],
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        InputTextModule,
+        AutoCompleteModule,
+        Button,
+        OrganizationFormComponent,
+    ],
     template: `
         <div class="form-field">
-            <label class="block text-sm mb-1">
-                {{ label }}
-                <span *ngIf="required">*</span>
-            </label>
-            <div *ngIf="!selectedOrganization()" class="space-y-3">
+            <div *ngIf="!selectedOrganization() && !showInlineForm() && !showInlineEditForm()" class="space-y-3">
+                <label class="block text-sm mb-1">
+                    {{ label }}
+                    <span *ngIf="required">*</span>
+                </label>
                 <p-autoComplete
                     [formControl]="searchControl"
                     [suggestions]="filteredOrganizations"
@@ -74,67 +80,179 @@ import { Subject } from 'rxjs';
                     />
                 </div>
             </div>
-            <div
-                *ngIf="selectedOrganization()"
-                class="flex justify-between items-start border border-gray-200 rounded-md p-3"
-            >
-                <div>
-                    <div class="font-medium text-gray-900">{{ selectedOrganization()?.organizationName }}</div>
-                    <div class="text-sm text-gray-500 mt-1" *ngIf="selectedOrganization()?.address">
-                        {{ selectedOrganization()?.address }}
+
+            <div *ngIf="selectedOrganization() && !showInlineEditForm()">
+                <div class="flex justify-between items-start">
+                    <div class="flex-1">
+                        <div class="mb-4">
+                            <div class="block text-sm mb-1 opacity-50">Organization Name</div>
+                            {{ selectedOrganization()?.organizationName }}
+                        </div>
+                        <div class="mb-4">
+                            <div class="block text-sm mb-1 opacity-50">Organization Type</div>
+                            {{ selectedOrganization()?.organizationType }}
+                        </div>
+                        <div class="mb-4" *ngIf="selectedOrganization()?.address">
+                            <div class="block text-sm mb-1 opacity-50">Address</div>
+                            {{ selectedOrganization()?.address }}
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <p-button
+                            severity="secondary"
+                            variant="outlined"
+                            (click)="openInlineEdit()"
+                            icon="pi pi-pencil"
+                            label="Edit"
+                            size="small"
+                            [disabled]="disabled"
+                        />
                     </div>
                 </div>
-                <p-button
-                    severity="secondary"
-                    variant="text"
-                    (click)="clearSelection()"
-                    icon="pi pi-times"
-                    size="small"
-                    [disabled]="disabled || searchControl.disabled"
-                />
+
+                <div
+                    *ngIf="
+                        selectedOrganization()?.delNumber ||
+                        selectedOrganization()?.nhpSiteLicence ||
+                        selectedOrganization()?.mdelNumber ||
+                        selectedOrganization()?.dealersLicence
+                    "
+                    class="border-t border-t-gray-200 pt-6 mt-3"
+                >
+                    <h4 class="text-lg font-semibold mb-3">Licenses</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                        <div *ngIf="selectedOrganization()?.delNumber">
+                            <span class="opacity-50">DEL:</span> {{ selectedOrganization()?.delNumber }}
+                        </div>
+                        <div *ngIf="selectedOrganization()?.nhpSiteLicence">
+                            <span class="opacity-50">NHP Site:</span> {{ selectedOrganization()?.nhpSiteLicence }}
+                        </div>
+                        <div *ngIf="selectedOrganization()?.mdelNumber">
+                            <span class="opacity-50">MDEL:</span> {{ selectedOrganization()?.mdelNumber }}
+                        </div>
+                        <div *ngIf="selectedOrganization()?.dealersLicence">
+                            <span class="opacity-50">Dealer's:</span> {{ selectedOrganization()?.dealersLicence }}
+                        </div>
+                    </div>
+                </div>
+
+                <div *ngIf="selectedOrganization()?.sampleRetentionAnnex" class="border-t border-t-gray-200 mt-6 pt-6">
+                    <h4 class="text-lg font-semibold mb-3">Sample Retention</h4>
+                    <div class="mb-4">
+                        <div class="text-sm mb-1 opacity-50">Annex</div>
+                        {{ selectedOrganization()?.sampleRetentionAnnex }}
+                    </div>
+                    <div class="text-sm mb-1 opacity-50">Comments</div>
+                    <div *ngIf="selectedOrganization()?.sampleRetentionComments" class="mt-1">
+                        {{ selectedOrganization()?.sampleRetentionComments }}
+                    </div>
+                </div>
+
+                <div
+                    *ngIf="
+                        selectedOrganization()?.organizationType === 'TESTER' &&
+                        (selectedOrganization()?.testingServiceApi ||
+                            selectedOrganization()?.testingServiceId ||
+                            selectedOrganization()?.testingServiceConfirmatory ||
+                            selectedOrganization()?.specialLabNotes ||
+                            selectedOrganization()?.lotReleaseBlockedUntilConfirmatory !== undefined ||
+                            selectedOrganization()?.lotReleaseComments)
+                    "
+                    class="border-t border-t-gray-200 mt-6 pt-6"
+                >
+                    <h4 class="text-lg font-semibold mb-3">Testing Service Information</h4>
+                    <div
+                        *ngIf="
+                            selectedOrganization()?.testingServiceApi ||
+                            selectedOrganization()?.testingServiceId ||
+                            selectedOrganization()?.testingServiceConfirmatory
+                        "
+                        class="mb-3"
+                    >
+                        <div class="text-sm mb-1 opacity-50">Testing Service Types</div>
+                        <div class="flex gap-2">
+                            <div
+                                class="flex items-center p-3 border border-gray-200 rounded-lg"
+                                *ngIf="selectedOrganization()?.testingServiceApi"
+                            >
+                                <div
+                                    class="w-4 h-4 rounded border border-gray-300 flex items-center justify-center bg-lime-500 border-lime-500"
+                                >
+                                    <span class="material-symbols-outlined text-white text-sm"> check_small </span>
+                                </div>
+                                <span class=" ms-2"> API</span>
+                            </div>
+                            <div
+                                class="flex items-center p-3 border border-gray-200 rounded-lg"
+                                *ngIf="selectedOrganization()?.testingServiceId"
+                            >
+                                <div
+                                    class="w-4 h-4 rounded border border-gray-300 flex items-center justify-center bg-lime-500 border-lime-500"
+                                >
+                                    <span class="material-symbols-outlined text-white text-sm"> check_small </span>
+                                </div>
+                                <span class=" ms-2">ID</span>
+                            </div>
+                            <div
+                                class="flex items-center p-3 border border-gray-200 rounded-lg"
+                                *ngIf="selectedOrganization()?.testingServiceConfirmatory"
+                            >
+                                <div
+                                    class="w-4 h-4 rounded border border-gray-300 flex items-center justify-center bg-lime-500 border-lime-500"
+                                >
+                                    <span class="material-symbols-outlined text-white text-sm"> check_small </span>
+                                </div>
+                                <span class=" ms-2">Confirmatory</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div *ngIf="selectedOrganization()?.specialLabNotes" class="mb-3">
+                        <div class="text-sm font-medium text-gray-600 mb-1">Special Laboratory Notes</div>
+                        <div class="text-sm text-gray-900">{{ selectedOrganization()?.specialLabNotes }}</div>
+                    </div>
+
+                    <div *ngIf="selectedOrganization()?.lotReleaseBlockedUntilConfirmatory !== undefined" class="mb-3">
+                        <div class="text-sm font-medium text-gray-600 mb-1">Lot Release Blocked Until Confirmatory</div>
+                        <div class="text-sm text-gray-900">
+                            {{ selectedOrganization()?.lotReleaseBlockedUntilConfirmatory ? 'Yes' : 'No' }}
+                        </div>
+                    </div>
+
+                    <div *ngIf="selectedOrganization()?.lotReleaseComments" class="mb-3">
+                        <div class="text-sm font-medium text-gray-600 mb-1">Lot Release Comments</div>
+                        <div class="text-sm text-gray-900">{{ selectedOrganization()?.lotReleaseComments }}</div>
+                    </div>
+                </div>
+
+                <!-- Notes -->
+                <div *ngIf="selectedOrganization()?.notes" class="border-t pt-3">
+                    <div class="text-sm font-medium text-gray-700 mb-1">Notes</div>
+                    <div class="text-sm text-gray-900">{{ selectedOrganization()?.notes }}</div>
+                </div>
             </div>
+
             <div *ngIf="hasValidationError()" class="text-rose-500 text-sm mt-1">
                 {{ getValidationError() }}
             </div>
         </div>
 
-        <!-- Inline Form Section -->
-        <div *ngIf="showInlineForm()" class="mt-6 p-4 border border-gray-200 rounded-lg">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-medium text-gray-900">Create New Organization</h3>
-                <p-button
-                    severity="secondary"
-                    variant="text"
-                    (click)="onOrganizationCreateCancel()"
-                    icon="pi pi-times"
-                    size="small"
-                />
-            </div>
-            <qc-organization-form
-                mode="create"
-                [organization]="null"
-                (save)="onOrganizationCreated($event)"
-                (cancel)="onOrganizationCreateCancel()"
-            />
-        </div>
+        <qc-organization-form
+            *ngIf="showInlineForm()"
+            mode="create"
+            [organization]="null"
+            (save)="onOrganizationCreated($event)"
+            (cancel)="onOrganizationCreateCancel()"
+        />
 
-        <!-- Modal Form Section -->
-        <p-dialog
-            [(visible)]="showCreateModal"
-            [modal]="true"
-            [style]="{ width: '70vw' }"
-            [draggable]="false"
-            [resizable]="false"
-            header="Create New Organization"
-            styleClass="p-dialog-header-minimize"
-        >
-            <qc-organization-form
-                mode="create"
-                [organization]="null"
-                (save)="onOrganizationCreated($event)"
-                (cancel)="onOrganizationCreateCancel()"
-            />
-        </p-dialog>
+        <qc-organization-form
+            *ngIf="showInlineEditForm()"
+            mode="edit"
+            [organization]="selectedOrganization()"
+            [organizationId]="selectedOrganization()?.id || null"
+            (save)="onOrganizationUpdated($event)"
+            (cancel)="onOrganizationEditCancel()"
+        />
     `,
 })
 export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChanges {
@@ -151,6 +269,8 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     @Input() initialValue: Partial<OrganizationResponseDto> | null = null;
     @Output() organizationSelected = new EventEmitter<OrganizationResponseDto>();
     @Output() organizationCleared = new EventEmitter<void>();
+    @Output() organizationCreated = new EventEmitter<OrganizationResponseDto>();
+    @Output() organizationUpdated = new EventEmitter<OrganizationResponseDto>();
     @Output() validationChange = new EventEmitter<boolean>();
 
     private fb = inject(FormBuilder);
@@ -161,8 +281,8 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     selectedOrganization = signal<OrganizationResponseDto | null>(null);
     allOrganizations = signal<OrganizationResponseDto[]>([]);
     filteredOrganizations: OrganizationResponseDto[] = [];
-    showCreateModal = false;
     showInlineForm = signal<boolean>(false);
+    showInlineEditForm = signal<boolean>(false);
     requiredSignal = signal<boolean>(false);
     touched = signal<boolean>(false);
     searchControl = new FormControl('');
@@ -189,24 +309,27 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     loadOrganizations(): void {
-        this.organizationService.getAllOrganizations().pipe(
-            takeUntil(this.destroy$)
-        ).subscribe({
-            next: (organizations) => {
-                this.allOrganizations.set(organizations);
-            },
-            error: (error) => {
-                console.error('Error loading organizations:', error);
-            }
-        });
+        this.organizationService
+            .getAllOrganizations()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (organizations) => {
+                    this.allOrganizations.set(organizations);
+                },
+                error: (error) => {
+                    console.error('Error loading organizations:', error);
+                },
+            });
     }
 
     searchOrganizations(event: any): void {
+        this.touched.set(true);
         const query = event.query;
         if (query) {
-            this.filteredOrganizations = this.allOrganizations().filter(org =>
-                org.organizationName.toLowerCase().includes(query.toLowerCase()) ||
-                (org.address && org.address.toLowerCase().includes(query.toLowerCase()))
+            this.filteredOrganizations = this.allOrganizations().filter(
+                (org) =>
+                    org.organizationName.toLowerCase().includes(query.toLowerCase()) ||
+                    (org.address && org.address.toLowerCase().includes(query.toLowerCase())),
             );
         } else {
             this.filteredOrganizations = this.allOrganizations();
@@ -214,6 +337,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     onOrganizationSelected(event: any): void {
+        this.touched.set(true);
         const organization = event.value || event;
         this.selectedOrganization.set(organization);
         this.organizationSelected.emit(organization);
@@ -221,16 +345,19 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     onClear(): void {
+        this.touched.set(true);
         this.selectedOrganization.set(null);
         this.organizationCleared.emit();
         this.validationChange.emit(this.isValid());
     }
 
     onFocus(): void {
+        this.touched.set(true);
         this.filteredOrganizations = this.allOrganizations();
     }
 
     clearSelection(): void {
+        this.touched.set(true);
         this.selectedOrganization.set(null);
         this.searchControl.setValue('');
         this.organizationCleared.emit();
@@ -241,29 +368,43 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         if (this.useInlineForm) {
             this.showInlineForm.set(true);
         } else {
-            this.showCreateModal = true;
+            // For compatibility, default to inline form
+            this.showInlineForm.set(true);
         }
     }
 
-    onOrganizationCreated(organizationData: CreateOrganizationRequestDto): void {
-        this.organizationService.createOrganization(organizationData).subscribe({
-            next: (newOrganization: OrganizationResponseDto) => {
-                this.allOrganizations.update(orgs => [...orgs, newOrganization]);
-                this.selectedOrganization.set(newOrganization);
-                this.organizationSelected.emit(newOrganization);
-                this.showCreateModal = false;
-                this.showInlineForm.set(false);
-                this.emitValidationChange();
-            },
-            error: (error) => {
-                console.error('Error creating organization:', error);
-            }
-        });
+    openInlineEdit(): void {
+        this.showInlineEditForm.set(true);
+    }
+
+    onOrganizationCreated(newOrganization: OrganizationResponseDto): void {
+        // Organization was already created by OrganizationFormComponent, just update the state
+        this.allOrganizations.update((orgs) => [...orgs, newOrganization]);
+        this.selectedOrganization.set(newOrganization);
+        this.organizationSelected.emit(newOrganization);
+        this.organizationCreated.emit(newOrganization);
+        this.showInlineForm.set(false);
+        this.emitValidationChange();
+    }
+
+    onOrganizationUpdated(updatedOrganization: OrganizationResponseDto): void {
+        // Organization was already updated by OrganizationFormComponent, just update the state
+        this.allOrganizations.update((orgs) =>
+            orgs.map((org) => (org.id === updatedOrganization.id ? updatedOrganization : org)),
+        );
+        this.selectedOrganization.set(updatedOrganization);
+        this.organizationSelected.emit(updatedOrganization);
+        this.organizationUpdated.emit(updatedOrganization);
+        this.showInlineEditForm.set(false);
+        this.emitValidationChange();
     }
 
     onOrganizationCreateCancel(): void {
-        this.showCreateModal = false;
         this.showInlineForm.set(false);
+    }
+
+    onOrganizationEditCancel(): void {
+        this.showInlineEditForm.set(false);
     }
 
     private updateDisabledState(): void {
@@ -275,7 +416,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     hasValidationError(): boolean {
-        return this.required && !this.selectedOrganization();
+        return this.required && !this.selectedOrganization() && this.touched();
     }
 
     getValidationError(): string {

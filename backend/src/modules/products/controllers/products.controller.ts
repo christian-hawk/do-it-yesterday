@@ -28,6 +28,7 @@ export class ProductController {
     @ApiOperation({ summary: 'Create a new product' })
     @ApiBody({ type: CreateProductRequestDto })
     @ApiResourceResponse(ProductResponseDto, { status: 201, description: 'Product created successfully' })
+    @ApiResponse({ status: 409, description: 'Product name already exists' })
     async create(@Body() createProductDto: CreateProductRequestDto): Promise<ProductResponseDto> {
         const product = await this.productService.create(createProductDto);
         return plainToInstance(ProductResponseDto, product);

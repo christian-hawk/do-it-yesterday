@@ -13,12 +13,15 @@ import { NavigationItem } from './core/form-section.interface';
         >
             <div class="p-6">
                 <nav>
-                    <div *ngFor="let item of items" class="cursor-pointer py-2" (click)="onItemClick(item.id)">
-                        <div class="flex items-center justify-between">
-                            <span class="" [class.font-bold]="item.isActive">
-                                {{ item.title }}
-                            </span>
-                        </div>
+                    <div 
+                        *ngFor="let item of items" 
+                        class="cursor-pointer py-3 px-4 rounded-lg"
+                        [class.bg-lime-500]="item.isActive"
+                        [class.text-white]="item.isActive"
+                        (click)="onItemClick(item.id)"
+                    >
+                        <div class="font-bold text-sm">{{ item.title }}</div>
+                        <div *ngIf="item.subtitle" class="text-xs opacity-50">{{ item.subtitle }}</div>
                     </div>
                     <div
                         class="mt-6 p-6 border-1 border-dashed border-gray-300 rounded-lg hover:border-lime-400 hover:bg-lime-50 transition-all cursor-pointer"
@@ -26,10 +29,7 @@ import { NavigationItem } from './core/form-section.interface';
                         *ngIf="showAddSection"
                     >
                         <div class="text-center">
-                            <div class="w-8 h-8 bg-lime-100 rounded-full flex items-center justify-center mx-auto mb-2">
-                                <span class="material-symbols-outlined  text-lime-600">add</span>
-                            </div>
-                            <span class=" font-medium text-gray-700">Add Section</span>
+                            <span class="font-medium text-gray-700">Add Section</span>
                         </div>
                     </div>
                 </nav>

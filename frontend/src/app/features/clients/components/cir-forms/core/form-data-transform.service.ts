@@ -130,6 +130,22 @@ export class FormDataTransformService {
                     mdelNumber: org.mdelNumber || '',
                     dealersLicence: org.dealersLicence || '',
                     notes: org.notes || '',
+                    // License flags
+                    hasDel: org.hasDel || false,
+                    hasNhpSiteLicence: org.hasNhpSiteLicence || false,
+                    hasMdel: org.hasMdel || false,
+                    hasDealersLicence: org.hasDealersLicence || false,
+                    isLicenseAvailable: org.isLicenseAvailable !== undefined ? org.isLicenseAvailable : true,
+                    // Sample retention fields
+                    sampleRetentionAnnex: org.sampleRetentionAnnex,
+                    sampleRetentionComments: org.sampleRetentionComments || '',
+                    // Tester-specific fields
+                    testingServiceApi: org.testingServiceApi || false,
+                    testingServiceId: org.testingServiceId || false,
+                    testingServiceConfirmatory: org.testingServiceConfirmatory || false,
+                    specialLabNotes: org.specialLabNotes || '',
+                    lotReleaseBlockedUntilConfirmatory: org.lotReleaseBlockedUntilConfirmatory || false,
+                    lotReleaseComments: org.lotReleaseComments || '',
                 };
                 console.log(`Populated organization section ${sectionId} with:`, org);
             });

@@ -1,5 +1,6 @@
 import { Expose, Type } from 'class-transformer';
 import { OrganizationType } from '../../../enums/clients';
+import { SampleRetentionAnnex } from '../../../enums/sample-retention-annex.enum';
 
 export class OrganizationResponseDto {
     @Expose()
@@ -39,7 +40,34 @@ export class OrganizationResponseDto {
     dealersLicence: string;
 
     @Expose()
+    isLicenseAvailable: boolean;
+
+    @Expose()
+    testingServiceApi: boolean;
+
+    @Expose()
+    testingServiceId: boolean;
+
+    @Expose()
+    testingServiceConfirmatory: boolean;
+
+    @Expose()
+    specialLabNotes: string;
+
+    @Expose()
+    lotReleaseBlockedUntilConfirmatory: boolean;
+
+    @Expose()
+    lotReleaseComments: string;
+
+    @Expose()
     notes: string;
+
+    @Expose()
+    sampleRetentionAnnex?: SampleRetentionAnnex;
+
+    @Expose()
+    sampleRetentionComments?: string;
 
     @Expose()
     clientRecordId: string;

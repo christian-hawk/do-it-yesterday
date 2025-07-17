@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { ProductRepository } from '../repositories';
 import { ProductEntity } from '../entities';
@@ -17,10 +17,19 @@ export class ProductService {
      *
      * @param data - Partial product entity data to create the product
      * @returns Promise containing the newly created product entity
+     * @throws {ConflictException} When product name already exists
      */
     async create(data: Partial<ProductEntity>): Promise<ProductEntity> {
-        const product = this.productRepository.create(data);
-        return await this.productRepository.save(product);
+        try {
+            const product = this.productRepository.create(data);
+            return await this.productRepository.save(product);
+        } catch (error) {
+            // Handle unique constraint violation for product name
+            if (error.code === '23505' && error.detail?.includes('product_name')) {
+                throw new ConflictException(`Product with name "${data.productName}" already exists`);
+            }
+            throw error;
+        }
     }
 
     /**

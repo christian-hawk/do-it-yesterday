@@ -1,5 +1,4 @@
 import { NavigationComponent, UserMenuComponent } from '@/app/core/components';
-import { SseService } from '@/app/core/services/sse.service';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -89,7 +88,6 @@ export class AppComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #tokenStorage = inject(TokenStorageService);
     readonly #destroyRef = inject(DestroyRef);
-    readonly #sseService = inject(SseService);
     user$ = this.#store.select(AuthSelectors.selectUser);
     appInitialized$ = this.#store.select(AuthSelectors.selectAuthInitialized);
 
@@ -108,6 +106,19 @@ export class AppComponent implements OnInit {
                 }),
             );
         }
+
+        // Global error handler to catch ɵcmp errors
+        window.addEventListener('error', (event) => {
+            console.error('GLOBAL ERROR CAUGHT - ɵcmp error:', event.error);
+            console.error('Stack trace:', event.error.stack);
+            console.error('Event:', event);
+        });
+
+        window.addEventListener('unhandledrejection', (event) => {
+            console.error('GLOBAL PROMISE REJECTION - ɵcmp error:', event.reason);
+            console.error('Stack trace:', event.reason.stack);
+            console.error('Event:', event);
+        });
 
         this.#store.dispatch(AuthActions.initAuthFromStorage());
 
@@ -132,10 +143,6 @@ export class AppComponent implements OnInit {
                     }
                 });
             });
-
-        if (APP_CONFIG.debug) {
-            this.#sseService.connect();
-        }
     }
 
     toggleMobileMenu(): void {

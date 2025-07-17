@@ -5,7 +5,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Button } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { Subject, takeUntil } from 'rxjs';
-import { ContactSelectorComponent } from '../entity-selection';
+import { ContactSelectorComponent } from '../entity-selection/contact-selector.component';
 import { ContactFormComponent } from '../contact-form/contact-form.component';
 import { ContactFormService } from '../../services/contact-form.service';
 import { ContactResponseDto } from '@qc/shared';

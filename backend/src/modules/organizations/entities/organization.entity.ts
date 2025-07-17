@@ -2,6 +2,12 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
 import { OrganizationType } from '@qc/shared/enums';
 
+export enum SampleRetentionAnnex {
+    YES = 'Yes',
+    NO = 'No',
+    NA = 'N/A'
+}
+
 @Entity('organizations')
 export class OrganizationEntity {
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef', description: 'Unique identifier' })
@@ -61,6 +67,34 @@ export class OrganizationEntity {
     @Column({ type: 'boolean', default: false, name: 'has_dealers_licence' })
     hasDealersLicence: boolean;
 
+    @ApiProperty({ description: 'Is license available for this organization' })
+    @Column({ type: 'boolean', default: true, name: 'is_license_available' })
+    isLicenseAvailable: boolean;
+
+    @ApiProperty({ description: 'Testing Service - API (TESTER type only)' })
+    @Column({ type: 'boolean', default: false, name: 'testing_service_api' })
+    testingServiceApi: boolean;
+
+    @ApiProperty({ description: 'Testing Service - ID (TESTER type only)' })
+    @Column({ type: 'boolean', default: false, name: 'testing_service_id' })
+    testingServiceId: boolean;
+
+    @ApiProperty({ description: 'Testing Service - Confirmatory (TESTER type only)' })
+    @Column({ type: 'boolean', default: false, name: 'testing_service_confirmatory' })
+    testingServiceConfirmatory: boolean;
+
+    @ApiProperty({ description: 'Special Laboratory Notes (TESTER type only)' })
+    @Column({ type: 'text', nullable: true, name: 'special_lab_notes' })
+    specialLabNotes: string;
+
+    @ApiProperty({ description: 'Lot release blocked until confirmatory testing complete (TESTER type only)' })
+    @Column({ type: 'boolean', nullable: true, name: 'lot_release_blocked_until_confirmatory' })
+    lotReleaseBlockedUntilConfirmatory: boolean;
+
+    @ApiProperty({ description: 'Lot release comments (TESTER type only)' })
+    @Column({ type: 'text', nullable: true, name: 'lot_release_comments' })
+    lotReleaseComments: string;
+
     @ApiProperty({ description: 'Is organization in an MRA country' })
     @Column({ type: 'boolean', default: false, name: 'is_mra' })
     isMra: boolean;
@@ -68,6 +102,18 @@ export class OrganizationEntity {
     @ApiProperty({ description: 'General notes for the organization' })
     @Column({ type: 'text', nullable: true })
     notes: string;
+
+    @ApiProperty({ description: 'Sample Retention Annex' })
+    @Column({
+        type: 'enum',
+        enum: SampleRetentionAnnex,
+        nullable: true,
+    })
+    sampleRetentionAnnex: SampleRetentionAnnex;
+
+    @ApiProperty({ description: 'Sample Retention Comments' })
+    @Column({ nullable: true })
+    sampleRetentionComments: string;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })

@@ -186,13 +186,30 @@ export class CirSaveService {
                     organizationName: sectionData.organizationName,
                     organizationType: sectionData.organizationType,
                     address: sectionData.address,
+                    hasDel: sectionData.hasDel,
                     delNumber: sectionData.delNumber,
+                    hasNhpSiteLicence: sectionData.hasNhpSiteLicence,
                     nhpSiteLicence: sectionData.nhpSiteLicence,
+                    hasMdel: sectionData.hasMdel,
                     mdelNumber: sectionData.mdelNumber,
+                    hasDealersLicence: sectionData.hasDealersLicence,
                     dealersLicence: sectionData.dealersLicence,
+                    isLicenseAvailable: sectionData.isLicenseAvailable,
                     notes: sectionData.notes,
+                    sampleRetentionAnnex: sectionData.sampleRetentionAnnex,
+                    sampleRetentionComments: sectionData.sampleRetentionComments,
+                    testingServiceApi: sectionData.testingServiceApi,
+                    testingServiceId: sectionData.testingServiceId,
+                    testingServiceConfirmatory: sectionData.testingServiceConfirmatory,
+                    specialLabNotes: sectionData.specialLabNotes,
+                    lotReleaseBlockedUntilConfirmatory: sectionData.lotReleaseBlockedUntilConfirmatory,
+                    lotReleaseComments: sectionData.lotReleaseComments,
                 })
                 .toPromise();
+        } else if (sectionData.id && sectionData.isAlreadyAssociated) {
+            console.log('Organization already exists and is associated with CIR, skipping creation:', sectionData.id);
+            // Organization was already created and associated by the organization form component
+            return;
         } else {
             console.log('Creating new organization...');
             const newOrg: any = await this.clientRecordsService
@@ -200,11 +217,24 @@ export class CirSaveService {
                     organizationName: sectionData.organizationName,
                     organizationType: sectionData.organizationType,
                     address: sectionData.address,
+                    hasDel: sectionData.hasDel,
                     delNumber: sectionData.delNumber,
+                    hasNhpSiteLicence: sectionData.hasNhpSiteLicence,
                     nhpSiteLicence: sectionData.nhpSiteLicence,
+                    hasMdel: sectionData.hasMdel,
                     mdelNumber: sectionData.mdelNumber,
+                    hasDealersLicence: sectionData.hasDealersLicence,
                     dealersLicence: sectionData.dealersLicence,
+                    isLicenseAvailable: sectionData.isLicenseAvailable,
                     notes: sectionData.notes,
+                    sampleRetentionAnnex: sectionData.sampleRetentionAnnex,
+                    sampleRetentionComments: sectionData.sampleRetentionComments,
+                    testingServiceApi: sectionData.testingServiceApi,
+                    testingServiceId: sectionData.testingServiceId,
+                    testingServiceConfirmatory: sectionData.testingServiceConfirmatory,
+                    specialLabNotes: sectionData.specialLabNotes,
+                    lotReleaseBlockedUntilConfirmatory: sectionData.lotReleaseBlockedUntilConfirmatory,
+                    lotReleaseComments: sectionData.lotReleaseComments,
                 })
                 .toPromise();
 

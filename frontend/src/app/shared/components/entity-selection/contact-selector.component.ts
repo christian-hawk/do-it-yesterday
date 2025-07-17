@@ -16,7 +16,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { AutoCompleteModule } from 'primeng/autocomplete';
-import { Button } from 'primeng/button';
+import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
 import { ContactResponseDto } from '@qc/shared';
@@ -26,7 +26,7 @@ import { Subject } from 'rxjs';
 @Component({
     selector: 'qc-contact-selector',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, AutoCompleteModule, Button, DialogModule],
+    imports: [CommonModule, ReactiveFormsModule, InputTextModule, AutoCompleteModule, ButtonModule, DialogModule],
     template: `
         <div class="form-field">
             <label class="block text-sm mb-1">

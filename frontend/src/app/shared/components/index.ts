@@ -8,3 +8,4 @@ export * from './totp-setup.component';
 export * from './entity-selection';
 export * from './contact-form/contact-form.component';
 export * from './contact-selector-wrapper/contact-selector-wrapper.component';
+export * from './forms/product-form.component';

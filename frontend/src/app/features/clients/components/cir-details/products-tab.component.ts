@@ -1,15 +1,23 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { catchError } from 'rxjs/operators';
+import { catchError, forkJoin } from 'rxjs';
 import { of } from 'rxjs';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ProductResponseDto } from '@qc/shared';
-import { ProductOrganizationRoleManagerComponent } from './product-organization-role-manager.component';
+
+interface ProductWithOrganizations extends ProductResponseDto {
+    organizationRoles?: Array<{
+        id: string;
+        organizationName: string;
+        roleType: string;
+        isPrimaryForRole: boolean;
+    }>;
+}
 
 @Component({
     selector: 'qc-products-tab',
     standalone: true,
-    imports: [CommonModule, ProductOrganizationRoleManagerComponent],
+    imports: [CommonModule],
     template: `
         <div class="space-y-6">
             <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc overflow-hidden">
@@ -23,30 +31,20 @@ import { ProductOrganizationRoleManagerComponent } from './product-organization-
                     <table class="w-full" *ngIf="products().length > 0; else noProducts">
                         <thead class="bg-gray-50">
                             <tr>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                >
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Product Name
                                 </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                >
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Alternate Name
                                 </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                >
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Organizations
+                                </th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Launch Notes
                                 </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                >
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Discontinuation Notes
-                                </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                >
-                                    Actions
                                 </th>
                             </tr>
                         </thead>
@@ -54,26 +52,24 @@ import { ProductOrganizationRoleManagerComponent } from './product-organization-
                             <tr *ngFor="let product of products()">
                                 <td class="px-6 py-4 font-medium text-gray-900">{{ product.productName }}</td>
                                 <td class="px-6 py-4 text-gray-500">{{ product.alternateName || '-' }}</td>
+                                <td class="px-6 py-4">
+                                    <div class="space-y-1" *ngIf="product.organizationRoles && product.organizationRoles.length > 0; else noOrganizations">
+                                        <div *ngFor="let role of product.organizationRoles" class="flex items-center gap-2">
+                                            <span class="text-sm text-gray-900">{{ role.organizationName }}</span>
+                                            <span class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
+                                                {{ role.roleType }}
+                                            </span>
+                                            <span *ngIf="role.isPrimaryForRole" class="inline-flex px-1 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-800">
+                                                Primary
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <ng-template #noOrganizations>
+                                        <span class="text-gray-400 text-sm">No organizations</span>
+                                    </ng-template>
+                                </td>
                                 <td class="px-6 py-4 text-gray-500">{{ product.approvalLaunchNotes || '-' }}</td>
                                 <td class="px-6 py-4 text-gray-500">{{ product.discontinuationNotes || '-' }}</td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        type="button"
-                                        (click)="toggleProductDetails(product.id)"
-                                        class="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                                    >
-                                        {{ expandedProducts().has(product.id) ? 'Hide' : 'Show' }} Organizations
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr *ngFor="let product of products()" [class.hidden]="!expandedProducts().has(product.id)">
-                                <td colspan="5" class="px-6 py-4 bg-gray-50">
-                                    <qc-product-organization-role-manager
-                                        [productId]="product.id"
-                                        [clientRecordId]="clientRecordId"
-                                    >
-                                    </qc-product-organization-role-manager>
-                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -91,8 +87,7 @@ export class ProductsTabComponent implements OnInit {
     @Input() clientRecordId!: string;
 
     isLoading = signal<boolean>(false);
-    products = signal<ProductResponseDto[]>([]);
-    expandedProducts = signal<Set<string>>(new Set());
+    products = signal<ProductWithOrganizations[]>([]);
 
     ngOnInit(): void {
         this.loadProducts();
@@ -107,8 +102,8 @@ export class ProductsTabComponent implements OnInit {
 
         this.clientRecordsService.getProductsForClient(this.clientRecordId).subscribe({
             next: (products) => {
-                this.products.set(Array.isArray(products) ? products : []);
-                this.isLoading.set(false);
+                const productArray = Array.isArray(products) ? products : [];
+                this.loadOrganizationRoles(productArray);
             },
             error: (error) => {
                 console.error('Error loading products:', error);
@@ -118,16 +113,33 @@ export class ProductsTabComponent implements OnInit {
         });
     }
 
-    toggleProductDetails(productId: string): void {
-        const expanded = this.expandedProducts();
-        const newExpanded = new Set(expanded);
-
-        if (newExpanded.has(productId)) {
-            newExpanded.delete(productId);
-        } else {
-            newExpanded.add(productId);
+    private loadOrganizationRoles(products: ProductResponseDto[]): void {
+        if (products.length === 0) {
+            this.products.set([]);
+            this.isLoading.set(false);
+            return;
         }
 
-        this.expandedProducts.set(newExpanded);
+        const organizationRequests = products.map(product =>
+            this.clientRecordsService.getProductOrganizationRoles(product.id).pipe(
+                catchError(() => of([]))
+            )
+        );
+
+        forkJoin(organizationRequests).subscribe({
+            next: (organizationRolesArray) => {
+                const productsWithOrganizations = products.map((product, index) => ({
+                    ...product,
+                    organizationRoles: organizationRolesArray[index] || []
+                }));
+                this.products.set(productsWithOrganizations);
+                this.isLoading.set(false);
+            },
+            error: (error) => {
+                console.error('Error loading organization roles:', error);
+                this.products.set(products);
+                this.isLoading.set(false);
+            }
+        });
     }
 }

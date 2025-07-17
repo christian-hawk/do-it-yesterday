@@ -52,6 +52,10 @@ export class FormManagerService {
         );
     }
 
+    get activeSection$(): Observable<string> {
+        return this.navigationService.activeSection;
+    }
+
     get isFormValid$(): Observable<boolean> {
         return this.validationService.isFormValid$(this.sectionManagerService.sections$);
     }

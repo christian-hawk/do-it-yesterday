@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { FormSectionType } from './form-section.interface';
 import { FormManagerService } from './form-manager.service';
-import { DynamicFormSection } from './cir-navigation.service';
+import { DynamicFormSection } from './form-navigation.service';
 
 @Injectable({
     providedIn: 'root',
@@ -80,6 +80,16 @@ export class CirSectionOperationsService {
 
     getSectionTitle(section: DynamicFormSection): string {
         const baseType = this.getSectionTypeFromId(section.id);
+        const sectionData = this.formManagerService.getSectionData(section.id);
+        
+        // Try to get entity name from section data
+        const entityName = this.getEntityNameFromData(baseType, sectionData);
+        
+        if (entityName) {
+            return entityName;
+        }
+        
+        // Fallback to original logic if no entity name found
         const sectionsOfSameType = this.dynamicSections().filter((s) => s.id.startsWith(baseType));
 
         if (sectionsOfSameType.length > 1) {
@@ -89,6 +99,51 @@ export class CirSectionOperationsService {
         }
 
         return this.getSectionTitleForType(baseType);
+    }
+
+    private getEntityNameFromData(sectionType: string, sectionData: any): string | null {
+        if (!sectionData) return null;
+
+        switch (sectionType) {
+            case 'organizations':
+                return sectionData.organizationName || null;
+            case 'products':
+                return sectionData.productName || null;
+            case 'contacts':
+                return sectionData.fullName || `${sectionData.firstName || ''} ${sectionData.lastName || ''}`.trim() || null;
+            default:
+                return null;
+        }
+    }
+
+    getSectionDisplayInfo(section: DynamicFormSection): { title: string; subtitle: string | null } {
+        const baseType = this.getSectionTypeFromId(section.id);
+        const sectionData = this.formManagerService.getSectionData(section.id);
+        const entityName = this.getEntityNameFromData(baseType, sectionData);
+        
+        if (entityName) {
+            return {
+                title: entityName,
+                subtitle: this.getSectionTitleForType(baseType)
+            };
+        }
+        
+        // Fallback to original logic
+        const sectionsOfSameType = this.dynamicSections().filter((s) => s.id.startsWith(baseType));
+        
+        if (sectionsOfSameType.length > 1) {
+            const currentIndex = sectionsOfSameType.findIndex((s) => s.id === section.id);
+            const instanceNumber = currentIndex + 1;
+            return {
+                title: `${this.getSectionTitleForType(baseType)} #${instanceNumber}`,
+                subtitle: null
+            };
+        }
+        
+        return {
+            title: this.getSectionTitleForType(baseType),
+            subtitle: null
+        };
     }
 
     toggleSection(index: number): void {

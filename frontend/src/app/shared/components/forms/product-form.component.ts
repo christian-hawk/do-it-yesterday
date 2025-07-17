@@ -1,6 +1,6 @@
 import { Component, OnInit, Input, Output, EventEmitter, inject, signal, computed, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormControl } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -9,16 +9,24 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
+import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 import { OrganizationType } from '@qc/shared/enums';
 import { ProductTestingRequirementsService, ProductTestingRequirementsResponseDto } from '../../../core/services/product-testing-requirements.service';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
-import { OrganizationSelectorComponent } from '../../../shared/components/entity-selection/organization-selector.component';
+import { ProductService } from '../../../core/services/product.service';
+import { OrganizationSelectorComponent } from '../entity-selection';
 import { OrganizationResponseDto } from '@qc/shared';
+import { ProductOrganizationRoleManagerComponent } from '@/app/features/clients/components/cir-details/product-organization-role-manager.component';
 import { Subject, takeUntil, forkJoin, Observable } from 'rxjs';
 
-// Add local interface for organization roles with organization name
+export enum ProductFormMode {
+    SELECTOR = 'selector',
+    BASIC_FORM = 'basic_form',
+    FULL_FORM = 'full_form'
+}
+
 interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDto {
     organizationName?: string;
 }
@@ -37,10 +45,270 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
         TableModule,
         ButtonModule,
         DialogModule,
-        OrganizationSelectorComponent
+        AutoCompleteModule,
+        OrganizationSelectorComponent,
+        ProductOrganizationRoleManagerComponent
     ],
     template: `
-        <form [formGroup]="productForm" class="space-y-8">
+        <div *ngIf="mode === ProductFormMode.SELECTOR" class="form-field">
+            <label class="block text-sm mb-1">
+                {{ label }}
+                <span *ngIf="required">*</span>
+            </label>
+            
+            <div *ngIf="!selectedProduct()" class="space-y-3">
+                <p-autoComplete
+                    [formControl]="searchControl"
+                    [suggestions]="filteredProducts"
+                    optionLabel="productName"
+                    placeholder="Type to search for existing products..."
+                    (completeMethod)="searchProducts($event)"
+                    (onSelect)="onProductSelected($event)"
+                    [dropdown]="true"
+                    styleClass="w-full"
+                    inputStyleClass="w-full p-3"
+                    scrollHeight="200px"
+                    [minLength]="0"
+                    appendTo="body"
+                    [class.border-rose-500]="hasValidationError()"
+                    [disabled]="disabled"
+                >
+                    <ng-template let-product pTemplate="item">
+                        <div class="p-2">
+                            <div class="font-medium text-gray-900">{{ product.productName }}</div>
+                            <div class="text-sm text-gray-500 mt-1" *ngIf="product.alternateName">
+                                {{ product.alternateName }}
+                            </div>
+                        </div>
+                    </ng-template>
+                </p-autoComplete>
+                
+                <div *ngIf="showCreateButton" class="text-center">
+                    <p-button
+                        severity="secondary"
+                        variant="outlined"
+                        (click)="showCreateModal = true"
+                        icon="pi pi-plus"
+                        label="Add New Product"
+                        size="small"
+                        [disabled]="disabled"
+                    />
+                </div>
+            </div>
+            
+            <div *ngIf="selectedProduct()" class="flex justify-between items-start border border-gray-200 rounded-md p-3">
+                <div>
+                    <div class="font-medium text-gray-900">{{ selectedProduct()?.productName }}</div>
+                    <div class="text-sm text-gray-500 mt-1" *ngIf="selectedProduct()?.alternateName">
+                        {{ selectedProduct()?.alternateName }}
+                    </div>
+                </div>
+                <p-button
+                    severity="secondary"
+                    variant="text"
+                    (click)="clearSelection()"
+                    icon="pi pi-times"
+                    size="small"
+                    [disabled]="disabled"
+                />
+            </div>
+            
+            <div *ngIf="hasValidationError()" class="text-rose-500 text-sm mt-1">
+                {{ getValidationError() }}
+            </div>
+        </div>
+
+        <!-- BASIC_FORM MODE: CIR style with search/create/display/edit -->
+        <div *ngIf="mode === ProductFormMode.BASIC_FORM" class="space-y-6">
+            <!-- Search Mode -->
+            <div *ngIf="currentMode() === 'search'" class="space-y-6">
+                <p-autoComplete
+                    [formControl]="searchControl"
+                    [suggestions]="filteredProducts"
+                    field="productName"
+                    placeholder="Type to search for existing products..."
+                    (completeMethod)="searchProducts($event)"
+                    (onSelect)="onProductSelected($event)"
+                    [dropdown]="true"
+                    styleClass="w-full"
+                    inputStyleClass="w-full p-3"
+                    scrollHeight="200px"
+                    [minLength]="2"
+                    appendTo="body"
+                />
+                
+                <div class="text-center">
+                    <p-button
+                        severity="secondary"
+                        variant="outlined"
+                        (click)="switchToCreateMode()"
+                        icon="pi pi-plus"
+                        label="Add New Product"
+                        size="small"
+                    />
+                </div>
+            </div>
+
+            <!-- Display Mode -->
+            <div *ngIf="currentMode() === 'display'" class="space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-lg font-semibold">{{ selectedProduct()?.productName }}</h3>
+                    <p-button
+                        severity="secondary"
+                        variant="outlined"
+                        (click)="switchToEditMode()"
+                        icon="pi pi-pencil"
+                        label="Edit Product"
+                        size="small"
+                    />
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div *ngIf="selectedProduct()?.alternateName">
+                        <label class="block text-sm mb-1">Alternate Name</label>
+                        <div>{{ selectedProduct()?.alternateName }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.approvalLaunchNotes" class="md:col-span-2">
+                        <label class="block text-sm mb-1">Approval/Launch Notes</label>
+                        <div>{{ selectedProduct()?.approvalLaunchNotes }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.discontinuationNotes" class="md:col-span-2">
+                        <label class="block text-sm mb-1">Discontinuation Notes</label>
+                        <div>{{ selectedProduct()?.discontinuationNotes }}</div>
+                    </div>
+                </div>
+
+                <!-- Product Organization Role Manager for CIR -->
+                <div *ngIf="selectedProduct()?.id && clientRecordId" class="mt-6">
+                    <qc-product-organization-role-manager
+                        [productId]="selectedProduct()!.id"
+                        [clientRecordId]="clientRecordId"
+                    >
+                    </qc-product-organization-role-manager>
+                </div>
+            </div>
+
+            <!-- Create/Edit Mode -->
+            <div *ngIf="currentMode() === 'create' || currentMode() === 'edit'" class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-medium">
+                        {{ currentMode() === 'create' ? 'Create Product' : 'Edit Product' }}
+                    </h3>
+                    <p-button
+                        severity="secondary"
+                        variant="text"
+                        (click)="currentMode() === 'create' ? cancelCreate() : cancelEdit()"
+                        icon="pi pi-times"
+                        size="small"
+                    />
+                </div>
+                
+                <ng-container *ngTemplateOutlet="basicProductForm"></ng-container>
+            </div>
+        </div>
+
+        <!-- FULL_FORM MODE: Original MPD style with all sections -->
+        <div *ngIf="mode === ProductFormMode.FULL_FORM">
+            <ng-container *ngTemplateOutlet="fullProductForm"></ng-container>
+        </div>
+
+        <!-- Create Modal (for SELECTOR mode) -->
+        <p-dialog
+            [(visible)]="showCreateModal"
+            [modal]="true"
+            [style]="{ width: '50vw' }"
+            header="Create New Product"
+        >
+            <ng-container *ngTemplateOutlet="basicProductForm"></ng-container>
+        </p-dialog>
+
+        <!-- Reusable Templates -->
+        
+        <!-- Basic Product Form Template (used in SELECTOR and BASIC_FORM modes) -->
+        <ng-template #basicProductForm>
+            <form [formGroup]="productForm" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-2">
+                            Product Name
+                            <span class="text-red-500">*</span>
+                        </label>
+                        <input
+                            pInputText
+                            formControlName="productName"
+                            placeholder="Enter product name"
+                            class="w-full"
+                            [class.border-rose-500]="hasFieldError('productName')"
+                        />
+                        <div *ngIf="hasFieldError('productName')" class="text-rose-500 text-sm mt-1">
+                            {{ getFieldError('productName') }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-2">Alternate Name</label>
+                        <input
+                            pInputText
+                            formControlName="alternateName"
+                            placeholder="Research code or alternate name"
+                            class="w-full"
+                        />
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block font-medium text-gray-700 mb-2">Approval/Launch Notes</label>
+                        <textarea
+                            pInputTextarea
+                            formControlName="approvalLaunchNotes"
+                            placeholder="Health Canada approval and launch information"
+                            rows="2"
+                            class="w-full"
+                        ></textarea>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block font-medium text-gray-700 mb-2">Discontinuation Notes</label>
+                        <textarea
+                            pInputTextarea
+                            formControlName="discontinuationNotes"
+                            placeholder="Discontinuation details (if applicable)"
+                            rows="2"
+                            class="w-full"
+                        ></textarea>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 mt-6">
+                    <p-button
+                        *ngIf="mode === ProductFormMode.BASIC_FORM"
+                        severity="secondary"
+                        variant="outlined"
+                        (click)="currentMode() === 'create' ? cancelCreate() : cancelEdit()"
+                        label="Cancel"
+                        size="small"
+                    />
+                    <p-button
+                        *ngIf="mode === ProductFormMode.SELECTOR"
+                        severity="secondary"
+                        variant="outlined"
+                        (click)="showCreateModal = false; productForm.reset()"
+                        label="Cancel"
+                        size="small"
+                    />
+                    <p-button
+                        severity="primary"
+                        (click)="saveProduct()"
+                        [label]="currentMode() === 'create' || mode === ProductFormMode.SELECTOR ? 'Create Product' : 'Save Changes'"
+                        size="small"
+                        [disabled]="!productForm.valid"
+                    />
+                </div>
+            </form>
+        </ng-template>
+
+        <!-- Full Product Form Template (original MPD form) -->
+        <ng-template #fullProductForm>
+            <form [formGroup]="productForm" class="space-y-8">
             <!-- Basic Information Section -->
             <div class="bg-white p-6 rounded-lg border border-gray-200">
                 <h3 class="text-lg font-semibold text-gray-800 mb-4">Basic Information</h3>
@@ -259,7 +527,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                                     icon="pi pi-trash"
                                     size="small"
                                     class="p-button-text p-button-danger"
-                                    (onClick)="deleteOrganizationRole(item.id)"
+                                    (onClick)="removeOrganizationRole(item.id)"
                                 />
                             </td>
                         </tr>
@@ -318,7 +586,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                                     icon="pi pi-trash"
                                     size="small"
                                     class="p-button-text p-button-danger"
-                                    (onClick)="deleteTestingRequirement(item.id)"
+                                    (onClick)="removeTestingRequirement(item.id)"
                                 />
                             </td>
                         </tr>
@@ -332,7 +600,8 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     </ng-template>
                 </p-table>
             </div>
-        </form>
+            </form>
+        </ng-template>
 
         <!-- Organization Role Dialog -->
         <p-dialog
@@ -531,16 +800,39 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
 export class ProductFormComponent implements OnInit, OnDestroy {
     @Input() initialProduct: ProductResponseDto | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() mode: ProductFormMode = ProductFormMode.FULL_FORM;
+    @Input() label: string = 'Product';
+    @Input() required: boolean = false;
+    @Input() disabled: boolean = false;
+    @Input() showCreateButton: boolean = true;
+    @Input() clientRecordId: string | null = null;
+    
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() productSelected = new EventEmitter<ProductResponseDto>();
+    @Output() productCleared = new EventEmitter<void>();
+    @Output() productUpdated = new EventEmitter<ProductResponseDto>();
 
     private fb = inject(FormBuilder);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private clientRecordsService = inject(ClientRecordsService);
+    private productService = inject(ProductService);
     private destroy$ = new Subject<void>();
 
     productForm!: FormGroup;
     loading = false;
+
+    // Properties for SELECTOR and BASIC_FORM modes
+    selectedProduct = signal<ProductResponseDto | null>(null);
+    currentMode = signal<'search' | 'create' | 'display' | 'edit'>('search');
+    allProducts = signal<ProductResponseDto[]>([]);
+    filteredProducts: ProductResponseDto[] = [];
+    searchControl = new FormControl('');
+    showCreateModal = false;
+    touched = signal<boolean>(false);
+
+    // Constants
+    readonly ProductFormMode = ProductFormMode;
 
     localTestingRequirements = signal<ProductTestingRequirementsResponseDto[]>([]);
     localOrganizationRoles = signal<LocalProductOrganizationRole[]>([]);
@@ -555,6 +847,19 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         this.isCreateMode ? this.localOrganizationRoles() : this.serverOrganizationRoles()
     );
 
+    // Computed properties for validation
+    isValid = computed(() => {
+        if (this.mode === ProductFormMode.SELECTOR) {
+            if (!this.required) return true;
+            return !!this.selectedProduct();
+        }
+        return this.productForm?.valid || false;
+    });
+
+    hasValidationError = computed(() => {
+        return this.mode === ProductFormMode.SELECTOR && this.required && this.touched() && !this.selectedProduct();
+    });
+
     dosageFormOptions = Object.values(DosageForm).map(value => ({ label: value, value }));
     sizeUnitOptions = Object.values(SizeUnit).map(value => ({ label: value, value }));
     scheduleOptions = Object.values(Schedule).map(value => ({ label: value, value }));
@@ -568,11 +873,116 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     showTestingRequirementDialog = false;
     testingRequirementForm!: FormGroup;
 
+    // Methods for SELECTOR mode
+    getValidationError(): string {
+        if (!this.hasValidationError()) return '';
+        return 'Please select a product from the list or create a new one';
+    }
+
+    searchProducts(event: any): void {
+        this.touched.set(true);
+        const query = event.query?.toLowerCase() || '';
+        
+        if (query.length === 0) {
+            this.loadAllProducts();
+        } else {
+            const filtered = this.allProducts().filter(
+                (product) =>
+                    product.productName?.toLowerCase().includes(query) ||
+                    product.alternateName?.toLowerCase().includes(query)
+            );
+            this.filteredProducts = [...filtered];
+        }
+    }
+
+    onProductSelected(event: any): void {
+        const product = event.value as ProductResponseDto;
+        this.selectedProduct.set(product);
+        this.searchControl.setValue('');
+        
+        if (this.mode === ProductFormMode.BASIC_FORM) {
+            this.currentMode.set('display');
+            this.productForm.patchValue(product);
+        }
+        
+        this.productSelected.emit(product);
+        this.validationChange.emit(this.isValid());
+    }
+
+    clearSelection(): void {
+        this.selectedProduct.set(null);
+        this.searchControl.setValue('');
+        
+        if (this.mode === ProductFormMode.BASIC_FORM) {
+            this.currentMode.set('search');
+        }
+        
+        this.productCleared.emit();
+        this.validationChange.emit(this.isValid());
+    }
+
+    // Methods for BASIC_FORM mode
+    switchToCreateMode(): void {
+        this.currentMode.set('create');
+        this.productForm.reset();
+    }
+
+    switchToEditMode(): void {
+        this.currentMode.set('edit');
+        if (this.selectedProduct()) {
+            this.productForm.patchValue(this.selectedProduct()!);
+        }
+    }
+
+    switchToSearchMode(): void {
+        this.currentMode.set('search');
+        this.productForm.reset();
+        this.selectedProduct.set(null);
+    }
+
+    cancelCreate(): void {
+        this.currentMode.set('search');
+        this.productForm.reset();
+    }
+
+    cancelEdit(): void {
+        this.currentMode.set('display');
+        this.productForm.patchValue(this.selectedProduct()!);
+    }
+
+    private loadAllProducts(): void {
+        this.productService.getAllProducts().pipe(takeUntil(this.destroy$)).subscribe({
+            next: (products) => {
+                this.allProducts.set(products);
+                this.filteredProducts = [...products];
+            },
+            error: (error) => console.error('Error loading products:', error)
+        });
+    }
+
     ngOnInit() {
         this.initializeForm();
         
-        if (this.initialProduct && !this.isCreateMode) {
+        // Handle initial values based on mode
+        if (this.mode === ProductFormMode.SELECTOR && this.initialProduct) {
+            this.selectedProduct.set(this.initialProduct);
+        } else if (this.mode === ProductFormMode.BASIC_FORM) {
+            if (this.initialProduct) {
+                this.selectedProduct.set(this.initialProduct);
+                this.currentMode.set('display');
+                this.productForm.patchValue(this.initialProduct);
+            } else {
+                this.currentMode.set('search');
+            }
+        }
+        
+        if (this.initialProduct && !this.isCreateMode && this.mode === ProductFormMode.FULL_FORM) {
             this.loadServerData();
+        }
+        
+        // Load products for selector modes
+        if (this.mode === ProductFormMode.SELECTOR || this.mode === ProductFormMode.BASIC_FORM) {
+            this.loadAllProducts();
         }
     }
 
@@ -646,6 +1056,94 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         });
     }
 
+    saveProduct(): void {
+        if (this.productForm.valid) {
+            const formValue = this.productForm.value;
+            const isCreate = this.currentMode() === 'create' || this.isCreateMode;
+            
+            if (this.mode === ProductFormMode.FULL_FORM) {
+                // Original MPD behavior
+                this.formSubmit.emit(formValue);
+                return;
+            }
+            
+            // For SELECTOR and BASIC_FORM modes
+            const saveOperation = isCreate 
+                ? this.productService.createProduct(formValue)
+                : this.productService.updateProduct(this.selectedProduct()!.id, formValue);
+            
+            saveOperation.pipe(takeUntil(this.destroy$)).subscribe({
+                next: (product) => {
+                    this.selectedProduct.set(product);
+                    
+                    if (this.mode === ProductFormMode.BASIC_FORM) {
+                        this.currentMode.set('display');
+                    }
+                    
+                    if (this.mode === ProductFormMode.SELECTOR) {
+                        this.showCreateModal = false;
+                    }
+                    
+                    // Add to products list
+                    if (isCreate) {
+                        this.allProducts.update(products => [...products, product]);
+                    } else {
+                        this.allProducts.update(products => {
+                            const index = products.findIndex(p => p.id === product.id);
+                            if (index !== -1) {
+                                products[index] = product;
+                            }
+                            return [...products];
+                        });
+                    }
+                    
+                    // Emit appropriate events
+                    if (isCreate) {
+                        this.productSelected.emit(product);
+                    } else {
+                        this.productUpdated.emit(product);
+                    }
+                    
+                    this.validationChange.emit(this.isValid());
+                },
+                error: (error) => {
+                    console.error('Error saving product:', error);
+                    
+                    // Handle duplicate name error
+                    if (error.status === 409) {
+                        const productNameControl = this.productForm.get('productName');
+                        if (productNameControl) {
+                            productNameControl.setErrors({ 
+                                duplicate: 'A product with this name already exists' 
+                            });
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    // Modified methods for compatibility
+    getFormValue(): CreateProductRequestDto {
+        return this.productForm.value;
+    }
+
+    resetForm() {
+        this.productForm.reset();
+        this.selectedProduct.set(null);
+        this.currentMode.set('search');
+        this.localTestingRequirements.set([]);
+        this.localOrganizationRoles.set([]);
+        this.serverTestingRequirements.set([]);
+        this.serverOrganizationRoles.set([]);
+    }
+
+    markAsTouched() {
+        this.touched.set(true);
+        this.productForm.markAllAsTouched();
+        this.validationChange.emit(this.isValid());
+    }
+
     saveLocalDataForProduct(productId: string) {
         const saveOperations: Observable<any>[] = [];
 
@@ -682,18 +1180,6 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         return null;
     }
 
-    getFormValue(): CreateProductRequestDto {
-        return this.productForm.value;
-    }
-
-    resetForm() {
-        this.productForm.reset();
-        this.localTestingRequirements.set([]);
-        this.localOrganizationRoles.set([]);
-        this.serverTestingRequirements.set([]);
-        this.serverOrganizationRoles.set([]);
-    }
-
     hasFieldError(fieldName: string): boolean {
         const field = this.productForm.get(fieldName);
         return field ? field.invalid && (field.dirty || field.touched) : false;
@@ -706,6 +1192,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         if (field.errors['required']) return 'This field is required';
         if (field.errors['maxlength']) return `Maximum length is ${field.errors['maxlength'].requiredLength}`;
         if (field.errors['min']) return `Minimum value is ${field.errors['min'].min}`;
+        if (field.errors['duplicate']) return field.errors['duplicate'];
 
         return null;
     }
@@ -716,6 +1203,10 @@ export class ProductFormComponent implements OnInit, OnDestroy {
 
     onOrganizationCleared() {
         this.selectedOrganization = null;
+    }
+
+    openOrganizationRoleDialog() {
+        this.showOrganizationRoleDialog = true;
     }
 
     onOrganizationRoleCancel() {
@@ -745,7 +1236,6 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     }
 
     editOrganizationRole(item: LocalProductOrganizationRole | ProductOrganizationRoleResponseDto) {
-        // TODO: Load organization by ID for editing
         this.selectedOrganization = null;
         this.organizationRoleForm.patchValue({
             roleType: item.roleType,
@@ -755,7 +1245,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         this.showOrganizationRoleDialog = true;
     }
 
-    deleteOrganizationRole(id: string) {
+    removeOrganizationRole(id: string) {
         if (this.isCreateMode) {
             const current = this.localOrganizationRoles();
             this.localOrganizationRoles.set(current.filter(item => item.id !== id));
@@ -770,6 +1260,10 @@ export class ProductFormComponent implements OnInit, OnDestroy {
                 error: (error: any) => console.error('Error deleting organization role:', error)
             });
         }
+    }
+
+    openTestingRequirementDialog() {
+        this.showTestingRequirementDialog = true;
     }
 
     onTestingRequirementCancel() {
@@ -815,7 +1309,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         this.showTestingRequirementDialog = true;
     }
 
-    deleteTestingRequirement(id: string) {
+    removeTestingRequirement(id: string) {
         if (this.isCreateMode) {
             const current = this.localTestingRequirements();
             this.localTestingRequirements.set(current.filter(item => item.id !== id));

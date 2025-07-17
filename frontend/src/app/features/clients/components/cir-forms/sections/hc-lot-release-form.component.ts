@@ -6,7 +6,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection/product-selector.component';
+import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components';
 
 interface HcLotReleaseConfig {
     productId: string;
@@ -24,22 +24,23 @@ interface HcLotReleaseConfig {
         InputTextModule,
         DropdownModule,
         TextareaModule,
-        ProductSelectorComponent,
+        ProductFormComponent,
     ],
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
                 <div class="form-field">
-                    <qc-product-selector
+                    <qc-product-form
+                        [mode]="ProductFormMode.SELECTOR"
                         label="Product"
                         [required]="true"
                         [disabled]="isReadOnly"
-                        [initialValue]="getInitialProduct()"
+                        [initialProduct]="getInitialProduct()"
                         (productSelected)="onProductSelected($event)"
                         (productCleared)="onProductCleared()"
                         (validationChange)="onProductValidationChange($event)"
                         #productSelector
-                    />
+                    ></qc-product-form>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
@@ -94,6 +95,7 @@ interface HcLotReleaseConfig {
 })
 export class HcLotReleaseFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.HC_LOT_RELEASE;
+    readonly ProductFormMode = ProductFormMode;
 
     submittedByOptions = [
         { label: 'Quality & Compliance (Q&C)', value: 'QC' },
@@ -103,7 +105,7 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
         { label: 'Other', value: 'OTHER' },
     ];
 
-    @ViewChild('productSelector') productSelector!: ProductSelectorComponent;
+    @ViewChild('productSelector') productSelector!: ProductFormComponent;
 
     private cachedInitialProduct: any = null;
     private lastInitialDataHash: string = '';

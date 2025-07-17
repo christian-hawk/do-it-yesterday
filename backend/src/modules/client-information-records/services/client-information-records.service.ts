@@ -57,35 +57,23 @@ export class ClientInformationRecordService {
     async create(data: CreateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
         const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
 
-        // Check if document number is already in use by a non-deleted record
-        if (clientRecordData.documentNumber) {
-            const exists = await this.isDuplicateDocumentNumber(clientRecordData.documentNumber);
-            if (exists) {
-                throw new ConflictException(`Document number "${clientRecordData.documentNumber}" already exists`);
-            }
-        }
-
         const clientRecord = this.clientInformationRecordRepository.create(clientRecordData);
 
-        try {
-            const savedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
+        const savedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
 
-            if (generalOverview && generalOverview.length > 0) {
-                await this.saveGeneralOverview(savedClientRecord.id, generalOverview);
-            }
-
-            if (licensableActivities && licensableActivities.length > 0) {
-                await this.saveLicensableActivities(savedClientRecord.id, licensableActivities);
-            }
-
-            if (productStorageConfigs && productStorageConfigs.length > 0) {
-                await this.saveProductStorageConfigs(savedClientRecord.id, productStorageConfigs);
-            }
-
-            return await this.findOne(savedClientRecord.id);
-        } catch (error) {
-            throw error;
+        if (generalOverview && generalOverview.length > 0) {
+            await this.saveGeneralOverview(savedClientRecord.id, generalOverview);
         }
+
+        if (licensableActivities && licensableActivities.length > 0) {
+            await this.saveLicensableActivities(savedClientRecord.id, licensableActivities);
+        }
+
+        if (productStorageConfigs && productStorageConfigs.length > 0) {
+            await this.saveProductStorageConfigs(savedClientRecord.id, productStorageConfigs);
+        }
+
+        return await this.findOne(savedClientRecord.id);
     }
 
     /**

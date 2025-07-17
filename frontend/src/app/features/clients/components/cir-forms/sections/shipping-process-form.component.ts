@@ -8,7 +8,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { ButtonModule } from 'primeng/button';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components';
 import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
 import { takeUntil } from 'rxjs/operators';
@@ -43,7 +43,7 @@ interface ShippingProcessConfig {
         DropdownModule,
         ButtonModule,
         ContactSelectorComponent,
-        ProductSelectorComponent,
+        ProductFormComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -93,15 +93,16 @@ interface ShippingProcessConfig {
                         </div>
 
                         <div class="form-field">
-                            <qc-product-selector
+                            <qc-product-form
+                                [mode]="ProductFormMode.SELECTOR"
                                 label="Product"
                                 [disabled]="isReadOnly"
-                                [initialValue]="getInitialProduct()"
+                                [initialProduct]="getInitialProduct()"
                                 (productSelected)="onProductSelected($event)"
                                 (productCleared)="onProductCleared()"
                                 (validationChange)="onProductValidationChange($event)"
                                 #productSelector
-                            />
+                            ></qc-product-form>
                         </div>
 
                         <div class="form-field">
@@ -328,8 +329,9 @@ interface ShippingProcessConfig {
 })
 export class ShippingProcessFormComponent extends BaseFormComponent implements OnInit {
     @Input() clientRecordId: string | null = null;
+    readonly ProductFormMode = ProductFormMode;
 
-    @ViewChild('productSelector') productSelector!: ProductSelectorComponent;
+    @ViewChild('productSelector') productSelector!: ProductFormComponent;
     @ViewChild('logisticsContactSelector') logisticsContactSelector!: ContactSelectorComponent;
 
     sectionId = FormSectionType.SHIPPING_PROCESS;

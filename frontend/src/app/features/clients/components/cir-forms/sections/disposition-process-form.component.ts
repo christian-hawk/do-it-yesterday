@@ -7,7 +7,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductSelectorComponent } from '../../../../../shared/components/entity-selection/product-selector.component';
+import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components';
 import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
 
 interface DispositionProcessConfig {
@@ -38,23 +38,24 @@ interface DispositionProcessConfig {
         DropdownModule,
         CheckboxModule,
         TextareaModule,
-        ProductSelectorComponent,
+        ProductFormComponent,
         ContactSelectorComponent,
     ],
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
                 <div class="form-field">
-                    <qc-product-selector
+                    <qc-product-form
+                        [mode]="ProductFormMode.SELECTOR"
                         label="Product"
                         [required]="true"
                         [disabled]="isReadOnly"
-                        [initialValue]="getInitialProduct()"
+                        [initialProduct]="getInitialProduct()"
                         (productSelected)="onProductSelected($event)"
                         (productCleared)="onProductCleared()"
                         (validationChange)="onProductValidationChange($event)"
                         #productSelector
-                    />
+                    ></qc-product-form>
                 </div>
 
                 <div class="pt-6">
@@ -245,8 +246,9 @@ interface DispositionProcessConfig {
 })
 export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.DISPOSITION_PROCESS;
+    readonly ProductFormMode = ProductFormMode;
 
-    @ViewChild('productSelector') productSelector!: ProductSelectorComponent;
+    @ViewChild('productSelector') productSelector!: ProductFormComponent;
     @ViewChild('qaDocContactSelector') qaDocContactSelector!: ContactSelectorComponent;
     @ViewChild('receivingDocsContactSelector') receivingDocsContactSelector!: ContactSelectorComponent;
     @ViewChild('tempDataLoggerContactSelector') tempDataLoggerContactSelector!: ContactSelectorComponent;

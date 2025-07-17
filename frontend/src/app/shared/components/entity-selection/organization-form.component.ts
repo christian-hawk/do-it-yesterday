@@ -1,16 +1,17 @@
-import { Component, OnInit, inject, signal, input, output, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
+import { SampleRetentionAnnex } from '@qc/shared';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { Button } from 'primeng/button';
-import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
-import { Subject, forkJoin } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { DropdownModule } from 'primeng/dropdown';
+import { RadioButtonModule } from 'primeng/radiobutton';
+import { Subject } from 'rxjs';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
 import { OrganizationType } from '@qc/shared/enums';
-import { CreateOrganizationRequestDto, OrganizationResponseDto } from '@qc/shared/dto';
+import { CreateOrganizationRequestDto, OrganizationResponseDto, UpdateOrganizationRequestDto } from '@qc/shared/dto';
 import { OrganizationContactsManagerComponent } from './organization-contacts-manager.component';
 import { ContactWithRole } from '../../interfaces/contact.interface';
 
@@ -23,8 +24,9 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
         InputTextModule,
         TextareaModule,
         Button,
-        DropdownModule,
         CheckboxModule,
+        DropdownModule,
+        RadioButtonModule,
         OrganizationContactsManagerComponent,
     ],
     template: `
@@ -83,6 +85,7 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                             placeholder="Complete address"
                             rows="2"
                             class="w-full"
+                            [autoResize]="true"
                         >
                         </textarea>
                     </div>
@@ -103,6 +106,7 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                                         <th class="px-4 py-3 text-center font-medium text-gray-700">
                                             Dealer's Licence
                                         </th>
+                                        <th class="px-4 py-3 text-center font-medium text-gray-700">N/A</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -126,50 +130,49 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                                                 [binary]="true"
                                             ></p-checkbox>
                                         </td>
+                                        <td class="px-4 py-3 text-center">
+                                            <p-checkbox formControlName="hasNA" [binary]="true"></p-checkbox>
+                                        </td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
+                            <div *ngIf="form.get('hasDel')?.value">
                                 <label class="block text-sm mb-1">DEL Number</label>
                                 <input
                                     pInputText
                                     formControlName="delNumber"
                                     placeholder="Enter DEL number"
                                     class="w-full"
-                                    [disabled]="!form.get('hasDel')?.value"
                                 />
                             </div>
-                            <div>
+                            <div *ngIf="form.get('hasNhpSiteLicence')?.value">
                                 <label class="block text-sm mb-1">NHP Site Licence Number</label>
                                 <input
                                     pInputText
                                     formControlName="nhpSiteLicence"
                                     placeholder="Enter NHP site licence number"
                                     class="w-full"
-                                    [disabled]="!form.get('hasNhpSiteLicence')?.value"
                                 />
                             </div>
-                            <div>
+                            <div *ngIf="form.get('hasMdel')?.value">
                                 <label class="block text-sm mb-1">MDEL Number</label>
                                 <input
                                     pInputText
                                     formControlName="mdelNumber"
                                     placeholder="Enter MDEL number"
                                     class="w-full"
-                                    [disabled]="!form.get('hasMdel')?.value"
                                 />
                             </div>
-                            <div>
+                            <div *ngIf="form.get('hasDealersLicence')?.value">
                                 <label class="block text-sm mb-1">Dealer's Licence Number</label>
                                 <input
                                     pInputText
                                     formControlName="dealersLicence"
                                     placeholder="Enter dealer's licence number"
                                     class="w-full"
-                                    [disabled]="!form.get('hasDealersLicence')?.value"
                                 />
                             </div>
                         </div>
@@ -183,7 +186,130 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                             placeholder="Notes about this organization"
                             rows="3"
                             class="w-full"
+                            [autoResize]="true"
                         ></textarea>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-sm mb-3">Alternate Sample Retention Annex in DEL?</label>
+                        <div class="flex gap-6">
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="sampleRetentionAnnex"
+                                    value="Yes"
+                                    inputId="sampleRetentionYes"
+                                />
+                                <label for="sampleRetentionYes" class="ml-2">Yes</label>
+                            </div>
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="sampleRetentionAnnex"
+                                    value="No"
+                                    inputId="sampleRetentionNo"
+                                />
+                                <label for="sampleRetentionNo" class="ml-2">No</label>
+                            </div>
+                            <div class="flex items-center">
+                                <p-radioButton
+                                    formControlName="sampleRetentionAnnex"
+                                    value="N/A"
+                                    inputId="sampleRetentionNA"
+                                />
+                                <label for="sampleRetentionNA" class="ml-2">N/A</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div *ngIf="form.get('sampleRetentionAnnex')?.value === 'Yes'" class="md:col-span-2">
+                        <label class="block text-sm mb-1">Sample Retention Comments</label>
+                        <textarea
+                            pTextarea
+                            formControlName="sampleRetentionComments"
+                            placeholder="Comments related to sample retention annex"
+                            rows="2"
+                            class="w-full"
+                            [autoResize]="true"
+                        ></textarea>
+                    </div>
+
+                    <div *ngIf="form.get('organizationType')?.value === 'TESTER'" class="md:col-span-2">
+                        <div>
+                            <label class="block text-sm mb-2">Testing Service</label>
+                            <div class="flex gap-6">
+                                <div class="flex items-center">
+                                    <p-checkbox
+                                        formControlName="testingServiceApi"
+                                        binary="true"
+                                        inputId="testingServiceApi"
+                                    />
+                                    <label for="testingServiceApi" class="ml-2">API</label>
+                                </div>
+                                <div class="flex items-center">
+                                    <p-checkbox
+                                        formControlName="testingServiceId"
+                                        binary="true"
+                                        inputId="testingServiceId"
+                                    />
+                                    <label for="testingServiceId" class="ml-2">ID</label>
+                                </div>
+                                <div class="flex items-center">
+                                    <p-checkbox
+                                        formControlName="testingServiceConfirmatory"
+                                        binary="true"
+                                        inputId="testingServiceConfirmatory"
+                                    />
+                                    <label for="testingServiceConfirmatory" class="ml-2">Confirmatory</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-5">
+                            <label class="block text-sm mb-1">Special Laboratory Notes</label>
+                            <textarea
+                                pTextarea
+                                formControlName="specialLabNotes"
+                                placeholder="Special laboratory notes and requirements"
+                                rows="3"
+                                class="w-full"
+                                [autoResize]="true"
+                            ></textarea>
+                        </div>
+
+                        <div class="mt-5">
+                            <label class="block text-sm mb-1"
+                                >Has Client requested Lot not be released until Confirmatory Testing complete?</label
+                            >
+                            <div class="flex gap-6 mb-3">
+                                <div class="flex items-center">
+                                    <p-radioButton
+                                        formControlName="lotReleaseBlockedUntilConfirmatory"
+                                        [value]="true"
+                                        inputId="lotReleaseYes"
+                                    />
+                                    <label for="lotReleaseYes" class="ml-2">Yes</label>
+                                </div>
+                                <div class="flex items-center">
+                                    <p-radioButton
+                                        formControlName="lotReleaseBlockedUntilConfirmatory"
+                                        [value]="false"
+                                        inputId="lotReleaseNo"
+                                    />
+                                    <label for="lotReleaseNo" class="ml-2">No</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-5">
+                            <label class="block text-sm mb-1">Comments</label>
+                            <textarea
+                                pTextarea
+                                formControlName="lotReleaseComments"
+                                placeholder="Comments related to lot release requirements"
+                                rows="2"
+                                class="w-full"
+                                [autoResize]="true"
+                            ></textarea>
+                        </div>
                     </div>
                 </div>
             </form>
@@ -228,13 +354,13 @@ export class OrganizationFormComponent implements OnInit {
     organization = input<OrganizationResponseDto | null>(null);
     organizationId = input<string | null>(null);
     showContactsManager = input<boolean>(true);
-    
-    save = output<CreateOrganizationRequestDto>();
+
+    save = output<OrganizationResponseDto>();
     cancel = output<void>();
 
     form!: FormGroup;
     isSubmitting = signal(false);
-    
+
     organizationContacts = signal<ContactWithRole[]>([]);
 
     organizationTypes = [
@@ -257,11 +383,84 @@ export class OrganizationFormComponent implements OnInit {
     ngOnInit() {
         this.initializeForm();
         this.loadData();
-    }
 
-    ngOnDestroy() {
-        this.destroy$.next();
-        this.destroy$.complete();
+        this.form.get('sampleRetentionAnnex')?.valueChanges.subscribe((value) => {
+            if (value !== 'Yes') {
+                this.form.get('sampleRetentionComments')?.setValue('', { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasDel')?.valueChanges.subscribe((value) => {
+            if (!value) {
+                this.form.get('delNumber')?.setValue('', { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasNhpSiteLicence')?.valueChanges.subscribe((value) => {
+            if (!value) {
+                this.form.get('nhpSiteLicence')?.setValue('', { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasMdel')?.valueChanges.subscribe((value) => {
+            if (!value) {
+                this.form.get('mdelNumber')?.setValue('', { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasDealersLicence')?.valueChanges.subscribe((value) => {
+            if (!value) {
+                this.form.get('dealersLicence')?.setValue('', { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasNA')?.valueChanges.subscribe((value) => {
+            if (value) {
+                this.form.get('hasDel')?.setValue(false, { emitEvent: false });
+                this.form.get('hasNhpSiteLicence')?.setValue(false, { emitEvent: false });
+                this.form.get('hasMdel')?.setValue(false, { emitEvent: false });
+                this.form.get('hasDealersLicence')?.setValue(false, { emitEvent: false });
+
+                this.form.get('delNumber')?.setValue('', { emitEvent: false });
+                this.form.get('nhpSiteLicence')?.setValue('', { emitEvent: false });
+                this.form.get('mdelNumber')?.setValue('', { emitEvent: false });
+                this.form.get('dealersLicence')?.setValue('', { emitEvent: false });
+
+                this.form.get('hasDel')?.disable({ emitEvent: false });
+                this.form.get('hasNhpSiteLicence')?.disable({ emitEvent: false });
+                this.form.get('hasMdel')?.disable({ emitEvent: false });
+                this.form.get('hasDealersLicence')?.disable({ emitEvent: false });
+            } else {
+                this.form.get('hasDel')?.enable({ emitEvent: false });
+                this.form.get('hasNhpSiteLicence')?.enable({ emitEvent: false });
+                this.form.get('hasMdel')?.enable({ emitEvent: false });
+                this.form.get('hasDealersLicence')?.enable({ emitEvent: false });
+            }
+        });
+
+        this.form.get('hasDel')?.valueChanges.subscribe((value) => {
+            if (value) {
+                this.form.get('hasNA')?.setValue(false, { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasNhpSiteLicence')?.valueChanges.subscribe((value) => {
+            if (value) {
+                this.form.get('hasNA')?.setValue(false, { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasMdel')?.valueChanges.subscribe((value) => {
+            if (value) {
+                this.form.get('hasNA')?.setValue(false, { emitEvent: false });
+            }
+        });
+
+        this.form.get('hasDealersLicence')?.valueChanges.subscribe((value) => {
+            if (value) {
+                this.form.get('hasNA')?.setValue(false, { emitEvent: false });
+            }
+        });
     }
 
     private initializeForm() {
@@ -277,11 +476,31 @@ export class OrganizationFormComponent implements OnInit {
             mdelNumber: [''],
             hasDealersLicence: [false],
             dealersLicence: [''],
-            notes: ['']
+            hasNA: [false],
+            notes: [''],
+            sampleRetentionAnnex: [''],
+            sampleRetentionComments: [''],
+            testingServiceApi: [false],
+            testingServiceId: [false],
+            testingServiceConfirmatory: [false],
+            specialLabNotes: [''],
+            lotReleaseBlockedUntilConfirmatory: [null],
+            lotReleaseComments: [''],
         });
 
         if (this.organization()) {
-            this.form.patchValue(this.organization()!);
+            const orgData = this.organization()!;
+            this.form.patchValue({
+                ...orgData,
+                hasNA: !orgData.isLicenseAvailable,
+                sampleRetentionAnnex: orgData.sampleRetentionAnnex,
+                testingServiceApi: orgData.testingServiceApi || false,
+                testingServiceId: orgData.testingServiceId || false,
+                testingServiceConfirmatory: orgData.testingServiceConfirmatory || false,
+                specialLabNotes: orgData.specialLabNotes || '',
+                lotReleaseBlockedUntilConfirmatory: orgData.lotReleaseBlockedUntilConfirmatory || false,
+                lotReleaseComments: orgData.lotReleaseComments || '',
+            });
         }
     }
 
@@ -295,8 +514,6 @@ export class OrganizationFormComponent implements OnInit {
         const organizationId = this.organizationId();
         if (!organizationId) return;
 
-        // Load organization contacts if needed
-        // For now, we'll start with empty array
         this.organizationContacts.set([]);
     }
 
@@ -305,22 +522,18 @@ export class OrganizationFormComponent implements OnInit {
     }
 
     onContactAdded(contact: ContactWithRole) {
-        this.organizationContacts.update(contacts => [...contacts, contact]);
+        this.organizationContacts.update((contacts) => [...contacts, contact]);
     }
 
     onContactRemoved(contactId: string) {
-        this.organizationContacts.update(contacts => 
-            contacts.filter(c => c.id !== contactId)
-        );
+        this.organizationContacts.update((contacts) => contacts.filter((c) => c.id !== contactId));
     }
 
     onContactRoleUpdated(data: { contactId: string; role: string; context: string }) {
-        this.organizationContacts.update(contacts => 
-            contacts.map(c => 
-                c.id === data.contactId 
-                    ? { ...c, roleDescription: data.role, context: data.context }
-                    : c
-            )
+        this.organizationContacts.update((contacts) =>
+            contacts.map((c) =>
+                c.id === data.contactId ? { ...c, roleDescription: data.role, context: data.context } : c,
+            ),
         );
     }
 
@@ -335,7 +548,6 @@ export class OrganizationFormComponent implements OnInit {
             if (field.errors['required']) {
                 return 'This field is required';
             }
-            // Add more error types as needed
         }
         return null;
     }
@@ -344,7 +556,16 @@ export class OrganizationFormComponent implements OnInit {
         if (this.form.valid) {
             this.isSubmitting.set(true);
             const formValue = this.form.value;
-            
+
+            let sampleRetentionAnnex: SampleRetentionAnnex | undefined;
+            if (formValue.sampleRetentionAnnex === 'Yes') {
+                sampleRetentionAnnex = SampleRetentionAnnex.YES;
+            } else if (formValue.sampleRetentionAnnex === 'No') {
+                sampleRetentionAnnex = SampleRetentionAnnex.NO;
+            } else if (formValue.sampleRetentionAnnex === 'N/A') {
+                sampleRetentionAnnex = SampleRetentionAnnex.NA;
+            }
+
             const organizationData: CreateOrganizationRequestDto = {
                 organizationName: formValue.organizationName,
                 organizationType: formValue.organizationType,
@@ -357,15 +578,47 @@ export class OrganizationFormComponent implements OnInit {
                 mdelNumber: formValue.mdelNumber,
                 hasDealersLicence: formValue.hasDealersLicence,
                 dealersLicence: formValue.dealersLicence,
-                notes: formValue.notes
+                isLicenseAvailable: !formValue.hasNA,
+                notes: formValue.notes,
+                sampleRetentionAnnex: sampleRetentionAnnex,
+                sampleRetentionComments: formValue.sampleRetentionComments,
+                testingServiceApi: formValue.testingServiceApi,
+                testingServiceId: formValue.testingServiceId,
+                testingServiceConfirmatory: formValue.testingServiceConfirmatory,
+                specialLabNotes: formValue.specialLabNotes,
+                lotReleaseBlockedUntilConfirmatory: formValue.lotReleaseBlockedUntilConfirmatory,
+                lotReleaseComments: formValue.lotReleaseComments,
             };
 
-            this.save.emit(organizationData);
-            this.isSubmitting.set(false);
+            const organizationId = this.organizationId();
+            if (organizationId && this.mode() === 'edit') {
+                const updateData: UpdateOrganizationRequestDto = organizationData;
+                this.clientRecordsService.updateOrganization(organizationId, updateData).subscribe({
+                    next: (updatedOrganization) => {
+                        this.save.emit(updatedOrganization);
+                        this.isSubmitting.set(false);
+                    },
+                    error: (error) => {
+                        console.error('Error updating organization:', error);
+                        this.isSubmitting.set(false);
+                    },
+                });
+            } else {
+                this.clientRecordsService.createOrganization(organizationData).subscribe({
+                    next: (newOrganization) => {
+                        this.save.emit(newOrganization);
+                        this.isSubmitting.set(false);
+                    },
+                    error: (error) => {
+                        console.error('Error creating organization:', error);
+                        this.isSubmitting.set(false);
+                    },
+                });
+            }
         }
     }
 
     onCancel() {
         this.cancel.emit();
     }
-} 
+}

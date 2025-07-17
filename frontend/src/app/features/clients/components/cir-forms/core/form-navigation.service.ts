@@ -1,30 +1,34 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { BehaviorSubject, Observable, combineLatest, fromEvent, Subject } from 'rxjs';
+import { map, takeUntil, debounceTime } from 'rxjs/operators';
 import { FormSection, NavigationItem } from './form-section.interface';
+
+export interface DynamicFormSection {
+    id: string;
+    type: string;
+    title: string;
+    isExpanded: boolean;
+}
 
 @Injectable({
     providedIn: 'root',
 })
 export class FormNavigationService {
     private activeSection$ = new BehaviorSubject<string>('');
+    private destroy$ = new Subject<void>();
+    private scrollSpyEnabled = false;
+    private isScrollingProgrammatically = false;
 
     get activeSection(): Observable<string> {
         return this.activeSection$.asObservable();
     }
 
     setActiveSection(sectionId: string): void {
-        console.log(`FormNavigationService.setActiveSection(${sectionId})`);
         this.activeSection$.next(sectionId);
     }
 
     getActiveSection(): string {
         return this.activeSection$.value;
-    }
-
-    resetActiveSection(): void {
-        console.log('FormNavigationService.resetActiveSection()');
-        this.activeSection$.next('');
     }
 
     createNavigationItems$(
@@ -45,61 +49,104 @@ export class FormNavigationService {
         );
     }
 
-    findSectionIndex(sections: FormSection[], sectionId: string): number {
-        return sections.findIndex((section) => section.id === sectionId);
+    setupScrollSpy(getDynamicSections: () => DynamicFormSection[]): void {
+        if (this.scrollSpyEnabled) {
+            return;
+        }
+
+        setTimeout(() => {
+            fromEvent(window, 'scroll')
+                .pipe(
+                    debounceTime(50),
+                    takeUntil(this.destroy$)
+                )
+                .subscribe(() => {
+                    if (!this.isScrollingProgrammatically) {
+                        this.updateActiveSection(getDynamicSections());
+                    }
+                });
+
+            this.updateActiveSection(getDynamicSections());
+            this.scrollSpyEnabled = true;
+        }, 500);
     }
 
-    getNextSection(sections: FormSection[], currentSectionId: string): FormSection | null {
-        const currentIndex = this.findSectionIndex(sections, currentSectionId);
-        if (currentIndex < 0 || currentIndex >= sections.length - 1) {
-            return null;
+    private updateActiveSection(dynamicSections: DynamicFormSection[]): void {
+        const sections = [
+            { id: 'basic-information', element: document.getElementById('section-basic-information') },
+            ...dynamicSections.map((section) => ({
+                id: section.id,
+                element: document.getElementById(`section-${section.id}`),
+            })),
+        ].filter((section) => section.element);
+
+        if (sections.length === 0) return;
+
+        let activeSection = sections[0];
+        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+        const windowHeight = window.innerHeight;
+        const threshold = windowHeight * 0.3;
+
+        for (const section of sections) {
+            if (section.element) {
+                const rect = section.element.getBoundingClientRect();
+                const elementTop = rect.top + scrollTop;
+
+                if (scrollTop + threshold >= elementTop) {
+                    activeSection = section;
+                }
+            }
         }
-        return sections[currentIndex + 1];
+
+        if (activeSection && this.getActiveSection() !== activeSection.id) {
+            this.setActiveSection(activeSection.id);
+        }
     }
 
-    getPreviousSection(sections: FormSection[], currentSectionId: string): FormSection | null {
-        const currentIndex = this.findSectionIndex(sections, currentSectionId);
-        if (currentIndex <= 0) {
-            return null;
-        }
-        return sections[currentIndex - 1];
+    scrollToSection(sectionId: string): void {
+        this.isScrollingProgrammatically = true;
+        this.setActiveSection(sectionId);
+
+        setTimeout(() => {
+            const element = document.getElementById(`section-${sectionId}`);
+            if (element) {
+                const offsetTop = element.offsetTop - 130; // 130px offset od góry
+                window.scrollTo({
+                    top: offsetTop,
+                    behavior: 'smooth'
+                });
+                
+                setTimeout(() => {
+                    this.isScrollingProgrammatically = false;
+                }, 800);
+            } else {
+                console.warn(`Element with ID 'section-${sectionId}' not found`);
+                this.isScrollingProgrammatically = false;
+            }
+        }, 100);
     }
 
-    navigateToNext(sections: FormSection[]): boolean {
-        const nextSection = this.getNextSection(sections, this.getActiveSection());
-        if (nextSection) {
-            this.setActiveSection(nextSection.id);
-            return true;
-        }
-        return false;
+    scrollToNewSection(sectionId: string): void {
+        setTimeout(() => {
+            const newSectionElement = document.getElementById(`section-${sectionId}`);
+            if (newSectionElement) {
+                const offsetTop = newSectionElement.offsetTop - 130; // 130px offset od góry
+                window.scrollTo({
+                    top: offsetTop,
+                    behavior: 'smooth'
+                });
+                newSectionElement.classList.add('highlight-section');
+                setTimeout(() => {
+                    newSectionElement.classList.remove('highlight-section');
+                }, 2000);
+            }
+        }, 100);
     }
 
-    navigateToPrevious(sections: FormSection[]): boolean {
-        const previousSection = this.getPreviousSection(sections, this.getActiveSection());
-        if (previousSection) {
-            this.setActiveSection(previousSection.id);
-            return true;
-        }
-        return false;
-    }
-
-    navigateToFirstIncompleteSection(sections: FormSection[]): boolean {
-        const incompleteSection = sections.find((section) => section.isRequired && !section.isCompleted);
-
-        if (incompleteSection) {
-            this.setActiveSection(incompleteSection.id);
-            return true;
-        }
-        return false;
-    }
-
-    navigateToFirstErrorSection(sections: FormSection[], validationState: Map<string, boolean>): boolean {
-        const errorSection = sections.find((section) => validationState.get(section.id) === false);
-
-        if (errorSection) {
-            this.setActiveSection(errorSection.id);
-            return true;
-        }
-        return false;
+    destroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+        this.scrollSpyEnabled = false;
+        this.isScrollingProgrammatically = false;
     }
 }

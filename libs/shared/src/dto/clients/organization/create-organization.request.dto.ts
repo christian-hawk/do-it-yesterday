@@ -1,5 +1,6 @@
 import { IsNotEmpty, IsString, IsOptional, IsEnum, MaxLength, IsBoolean } from 'class-validator';
 import { OrganizationType } from '../../../enums/clients';
+import { SampleRetentionAnnex } from '../../../enums/sample-retention-annex.enum';
 
 export class CreateOrganizationRequestDto {
     /**
@@ -97,10 +98,75 @@ export class CreateOrganizationRequestDto {
     dealersLicence?: string;
 
     /**
+     * Whether license is available for this organization
+     * @example true
+     */
+    @IsOptional()
+    @IsBoolean()
+    isLicenseAvailable?: boolean;
+
+    /**
+     * Testing Service - API (TESTER type only)
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    testingServiceApi?: boolean;
+
+    /**
+     * Testing Service - ID (TESTER type only)
+     * @example true
+     */
+    @IsOptional()
+    @IsBoolean()
+    testingServiceId?: boolean;
+
+    /**
+     * Testing Service - Confirmatory (TESTER type only)
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    testingServiceConfirmatory?: boolean;
+
+    /**
+     * Special Laboratory Notes (TESTER type only)
+     * @example 'QCO to also follow Jazz Ireland Guidance...'
+     */
+    @IsOptional()
+    @IsString()
+    specialLabNotes?: string;
+
+    /**
+     * Lot release blocked until confirmatory testing complete (TESTER type only)
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    lotReleaseBlockedUntilConfirmatory?: boolean;
+
+    /**
+     * Lot release comments (TESTER type only)
+     * @example 'Additional testing requirements...'
+     */
+    @IsOptional()
+    @IsString()
+    lotReleaseComments?: string;
+
+    /**
      * General notes for the organization
      * @example 'Primary importer for European pharmaceutical products'
      */
     @IsOptional()
     @IsString()
     notes?: string;
+
+    @IsOptional()
+    @IsEnum(SampleRetentionAnnex)
+    sampleRetentionAnnex?: SampleRetentionAnnex;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(1000)
+    sampleRetentionComments?: string;
 }

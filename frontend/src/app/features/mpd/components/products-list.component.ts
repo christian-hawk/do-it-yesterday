@@ -14,7 +14,7 @@ import { DialogModule } from 'primeng/dialog';
 import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductResponseDto, CreateProductRequestDto, UpdateProductRequestDto } from '@qc/shared/dto';
-import { ProductFormComponent } from './product-form.component';
+import { ProductFormComponent } from '../../../shared/components';
 
 @Component({
     selector: 'qc-products-list',

@@ -393,40 +393,14 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     generalOverviewTypes = [
         { value: GeneralOverviewType.OTC_DRUG, label: 'OTC Drug', description: 'Over-the-counter medications' },
         {
-            value: GeneralOverviewType.PRESCRIPTION_DRUG_LIST,
-            label: 'Prescription Drug List',
-            description: 'Prescription medications requiring a prescription',
-        },
-        {
-            value: GeneralOverviewType.CONTROLLED_DRUG,
-            label: 'Controlled Drug',
-            description: 'Controlled substances',
-        },
-        { value: GeneralOverviewType.NARCOTICS, label: 'Narcotics', description: 'Narcotic drugs and preparations' },
-        {
-            value: GeneralOverviewType.NATURAL_HEALTH_PRODUCT,
-            label: 'Natural Health Product',
-            description: 'Natural health products (NHPs)',
-        },
-        {
-            value: GeneralOverviewType.MEDICAL_DEVICE,
-            label: 'Medical Device',
-            description: 'Medical devices and instruments',
-        },
-        {
-            value: GeneralOverviewType.SCHEDULE_D_BIOLOGIC_VACCINE,
-            label: 'Schedule D Biologic/Vaccine',
-            description: 'Biological products and vaccines',
-        },
-        {
-            value: GeneralOverviewType.SPECIAL_ACCESS_PROGRAM,
-            label: 'Special Access Program',
-            description: 'Special access programme products',
-        },
-        {
             value: GeneralOverviewType.NON_PRESCRIPTION_DRUGS_NOT_SUBJECT_TO_TESTING,
             label: 'Non-Prescription Drugs (Not Subject to Testing)',
             description: 'Non-prescription drugs exempt from testing requirements',
+        },
+        {
+            value: GeneralOverviewType.PRESCRIPTION_DRUG_LIST,
+            label: 'Prescription Drug List',
+            description: 'Prescription medications requiring a prescription',
         },
         {
             value: GeneralOverviewType.ETHICAL_DRUG,
@@ -439,10 +413,37 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             description: 'Radiopharmaceutical products',
         },
         {
+            value: GeneralOverviewType.SCHEDULE_D_BIOLOGIC_VACCINE,
+            label: 'Schedule D Biologic/Vaccine',
+            description: 'Biological products and vaccines',
+        },
+        {
             value: GeneralOverviewType.DISINFECTANT_DRUG,
             label: 'Disinfectant Drug',
             description: 'Disinfectant and antiseptic products',
         },
+        {
+            value: GeneralOverviewType.SPECIAL_ACCESS_PROGRAM,
+            label: 'Special Access Program',
+            description: 'Special access programme products',
+        },
+        {
+            value: GeneralOverviewType.NATURAL_HEALTH_PRODUCT,
+            label: 'Natural Health Product',
+            description: 'Natural health products (NHPs)',
+        },
+        {
+            value: GeneralOverviewType.MEDICAL_DEVICE,
+            label: 'Medical Device',
+            description: 'Medical devices and instruments',
+        },
+        { value: GeneralOverviewType.NARCOTICS, label: 'Narcotics', description: 'Narcotic drugs and preparations' },
+        {
+            value: GeneralOverviewType.CONTROLLED_DRUG,
+            label: 'Controlled Drug',
+            description: 'Controlled substances',
+        },
+
         { value: GeneralOverviewType.PRECURSOR, label: 'Precursor', description: 'Precursor chemicals' },
     ];
 

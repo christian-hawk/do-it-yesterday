@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, inject, input, output, signal, computed }
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
-import { Button } from 'primeng/button';
+import { ButtonModule } from 'primeng/button';
 import { Subject, takeUntil } from 'rxjs';
 import { ContactFormService } from '../../services/contact-form.service';
 import { ContactWithRole, ContactFormData, ContactFormConfig } from '../../interfaces/contact.interface';
@@ -10,7 +10,7 @@ import { ContactWithRole, ContactFormData, ContactFormConfig } from '../../inter
 @Component({
     selector: 'qc-contact-form',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, Button],
+    imports: [CommonModule, ReactiveFormsModule, InputTextModule, ButtonModule],
     template: `
         <form [formGroup]="form" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

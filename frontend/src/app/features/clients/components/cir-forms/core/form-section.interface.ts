@@ -23,6 +23,7 @@ export interface FormSectionComponent {
 export interface NavigationItem {
     id: string;
     title: string;
+    subtitle?: string | null;
     isActive: boolean;
     isCompleted: boolean;
     isRequired: boolean;

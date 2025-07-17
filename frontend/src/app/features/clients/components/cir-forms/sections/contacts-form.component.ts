@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, computed, signal, ViewChild } from '@angular/core';
+import { Component, OnInit, inject, computed, signal, ViewChild, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
 import { takeUntil } from 'rxjs/operators';
@@ -139,6 +139,8 @@ enum ContactMode {
 })
 export class ContactsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.CONTACTS;
+    @Output() contactSelected = new EventEmitter<ContactWithRoleResponseDto>();
+    
     private clientRecordsService = inject(ClientRecordsService);
     private contactFormService = inject(ContactFormService);
 
@@ -276,6 +278,7 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.mode.set(ContactMode.DISPLAY);
         this.populateFormFromContact(contactWithRole);
         this.validationChange.emit(this.isFormValid());
+        this.contactSelected.emit(contactWithRole);
     }
 
     onContactCreated(contact: ContactWithRole): void {
