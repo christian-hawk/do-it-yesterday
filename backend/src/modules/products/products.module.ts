@@ -1,75 +1,75 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrganizationsModule } from '@qc/modules/organizations';
-import { 
-    ProductEntity, 
+import {
+    ProductEntity,
     ProductOrganizationRoleEntity,
     ProductTestingRequirementsEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     ChangeControlFormsEntity,
     DeviationsEntity,
-    BatchRecordsEntity
+    BatchRecordsEntity,
 } from './entities';
-import { 
-    ProductRepository, 
+import {
+    ProductRepository,
     ProductOrganizationRoleRepository,
     ProductTestingRequirementsRepository,
     SpecificationsRepository,
     PackagingComponentsRepository,
     ChangeControlFormsRepository,
     DeviationsRepository,
-    BatchRecordsRepository
+    BatchRecordsRepository,
 } from './repositories';
-import { 
-    ProductService, 
+import {
+    ProductService,
     ProductOrganizationRoleService,
     ProductTestingRequirementsService,
     SpecificationsService,
     PackagingComponentsService,
     ChangeControlFormsService,
     DeviationsService,
-    BatchRecordsService
+    BatchRecordsService,
 } from './services';
-import { 
-    ProductController, 
+import {
+    ProductController,
     ProductOrganizationRoleController,
     ProductTestingRequirementsController,
     SpecificationsController,
     PackagingComponentsController,
     ChangeControlFormsController,
     DeviationsController,
-    BatchRecordsController
+    BatchRecordsController,
 } from './controllers';
 
 @Module({
     imports: [
         TypeOrmModule.forFeature([
-            ProductEntity, 
+            ProductEntity,
             ProductOrganizationRoleEntity,
             ProductTestingRequirementsEntity,
             SpecificationsEntity,
             PackagingComponentsEntity,
             ChangeControlFormsEntity,
             DeviationsEntity,
-            BatchRecordsEntity
-        ]), 
-        OrganizationsModule
+            BatchRecordsEntity,
+        ]),
+        OrganizationsModule,
     ],
     controllers: [
-        ProductController, 
+        ProductController,
         ProductOrganizationRoleController,
         ProductTestingRequirementsController,
         SpecificationsController,
         PackagingComponentsController,
         ChangeControlFormsController,
         DeviationsController,
-        BatchRecordsController
+        BatchRecordsController,
     ],
     providers: [
-        ProductRepository, 
-        ProductService, 
-        ProductOrganizationRoleRepository, 
+        ProductRepository,
+        ProductService,
+        ProductOrganizationRoleRepository,
         ProductOrganizationRoleService,
         ProductTestingRequirementsRepository,
         ProductTestingRequirementsService,
@@ -82,17 +82,17 @@ import {
         DeviationsRepository,
         DeviationsService,
         BatchRecordsRepository,
-        BatchRecordsService
+        BatchRecordsService,
     ],
     exports: [
-        ProductService, 
+        ProductService,
         ProductOrganizationRoleService,
         ProductTestingRequirementsService,
         SpecificationsService,
         PackagingComponentsService,
         ChangeControlFormsService,
         DeviationsService,
-        BatchRecordsService
+        BatchRecordsService,
     ],
 })
 export class ProductsModule {}

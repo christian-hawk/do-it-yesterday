@@ -12,9 +12,7 @@ import { SpecificationsEntity } from '../entities';
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class SpecificationsController {
-    constructor(
-        private readonly specificationsService: SpecificationsService,
-    ) {}
+    constructor(private readonly specificationsService: SpecificationsService) {}
 
     @Post()
     @ApiOperation({ summary: 'Create a new specification' })
@@ -56,7 +54,10 @@ export class SpecificationsController {
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     @ApiBody({ type: SpecificationsEntity })
     @ApiResourceResponse(SpecificationsEntity, { description: 'Specification updated successfully' })
-    async update(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: Partial<SpecificationsEntity>): Promise<SpecificationsEntity> {
+    async update(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() updateDto: Partial<SpecificationsEntity>,
+    ): Promise<SpecificationsEntity> {
         return await this.specificationsService.update(id, updateDto);
     }
 

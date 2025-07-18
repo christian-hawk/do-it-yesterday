@@ -31,9 +31,12 @@ interface PvProcessConfig {
                         <qc-organization-selector
                             label="AE Assessment Organization"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialAeOrganization()"
+                            [useInlineForm]="true"
+                            [showCreateButton]="true"
+                            [initialValue]="initialAeOrganization"
                             (organizationSelected)="onAeOrganizationSelected($event)"
                             (organizationCleared)="onAeOrganizationCleared()"
+                            (organizationCreated)="onAeOrganizationSelected($event)"
                         />
 
                         <div class="form-field">
@@ -62,9 +65,12 @@ interface PvProcessConfig {
                         <qc-organization-selector
                             label="PMS Organization"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialPmsOrganization()"
+                            [useInlineForm]="true"
+                            [showCreateButton]="true"
+                            [initialValue]="initialPmsOrganization"
                             (organizationSelected)="onPmsOrganizationSelected($event)"
                             (organizationCleared)="onPmsOrganizationCleared()"
+                            (organizationCreated)="onPmsOrganizationSelected($event)"
                         />
 
                         <div class="form-field">
@@ -92,9 +98,12 @@ interface PvProcessConfig {
                     <qc-organization-selector
                         label="Literature Search Organization"
                         [disabled]="isReadOnly"
-                        [initialValue]="getInitialLiteratureOrganization()"
+                        [useInlineForm]="true"
+                        [showCreateButton]="true"
+                        [initialValue]="initialLiteratureOrganization"
                         (organizationSelected)="onLiteratureOrganizationSelected($event)"
                         (organizationCleared)="onLiteratureOrganizationCleared()"
+                        (organizationCreated)="onLiteratureOrganizationSelected($event)"
                     />
                 </div>
 
@@ -139,8 +148,8 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         }
     }
 
-    // AE Assessment Organization methods
-    getInitialAeOrganization(): any {
+    // AE Assessment Organization getter
+    get initialAeOrganization(): any {
         const organizationId = this.initialData?.aeAssessmentOrganizationId;
         if (organizationId) {
             if (this.initialData?.aeAssessmentOrganization) {
@@ -173,8 +182,8 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.formChange.emit(this.form.value);
     }
 
-    // PMS Organization methods
-    getInitialPmsOrganization(): any {
+    // PMS Organization getter
+    get initialPmsOrganization(): any {
         const organizationId = this.initialData?.pmsOrganizationId;
         if (organizationId) {
             if (this.initialData?.pmsOrganization) {
@@ -207,8 +216,8 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.formChange.emit(this.form.value);
     }
 
-    // Literature Search Organization methods
-    getInitialLiteratureOrganization(): any {
+    // Literature Search Organization getter
+    get initialLiteratureOrganization(): any {
         const organizationId = this.initialData?.literatureSearchOrganizationId;
         if (organizationId) {
             if (this.initialData?.literatureSearchOrganization) {

@@ -142,4 +142,4 @@ export class ProductOrganizationRoleController {
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         await this.productOrganizationRoleService.remove(id);
     }
-} 
+}

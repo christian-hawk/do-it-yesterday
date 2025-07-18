@@ -38,9 +38,12 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             label="Organization"
                             [required]="true"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialOrganization()"
+                            [useInlineForm]="true"
+                            [showCreateButton]="true"
+                            [initialValue]="initialOrganization"
                             (organizationSelected)="onOrganizationSelected($event)"
                             (organizationCleared)="onOrganizationCleared()"
+                            (organizationCreated)="onOrganizationSelected($event)"
                             (validationChange)="onOrganizationValidationChange($event)"
                             #organizationSelector
                         />
@@ -111,7 +114,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             label="Warehouse Contact"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialWarehouseContact()"
+                            [initialValue]="initialWarehouseContact"
                             (contactSelected)="onWarehouseContactSelected($event)"
                             (contactCleared)="onWarehouseContactCleared()"
                         />
@@ -130,10 +133,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             >
                             </p-checkbox>
                             <div class="flex-1">
-                                <label
-                                    for="clientImporterDelAnnex"
-                                    class="block font-medium text-gray-700 cursor-pointer"
-                                >
+                                <label for="clientImporterDelAnnex" class="block cursor-pointer">
                                     Warehouse on Client/Importer DEL Annex
                                 </label>
                                 <p class="text-xs text-gray-500 mt-1">
@@ -145,9 +145,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                         <div class="flex items-start space-x-3">
                             <p-checkbox formControlName="hasOwnQms" [binary]="true" inputId="hasOwnQms"> </p-checkbox>
                             <div class="flex-1">
-                                <label for="hasOwnQms" class="block font-medium text-gray-700 cursor-pointer">
-                                    3PL Has Own QMS
-                                </label>
+                                <label for="hasOwnQms" class="block cursor-pointer"> 3PL Has Own QMS </label>
                                 <p class="text-xs text-gray-500 mt-1">
                                     Does the third-party logistics provider have its own Quality Management System?
                                 </p>
@@ -157,9 +155,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                         <div class="flex items-start space-x-3">
                             <p-checkbox formControlName="usesQncQms" [binary]="true" inputId="usesQncQms"> </p-checkbox>
                             <div class="flex-1">
-                                <label for="usesQncQms" class="block font-medium text-gray-700 cursor-pointer">
-                                    3PL Uses Q&C QMS
-                                </label>
+                                <label for="usesQncQms" class="block cursor-pointer"> 3PL Uses Q&C QMS </label>
                                 <p class="text-xs text-gray-500 mt-1">
                                     Does the third-party logistics provider use Quality & Compliance QMS?
                                 </p>
@@ -206,10 +202,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                                     >
                                     </p-checkbox>
                                     <div class="flex-1">
-                                        <label
-                                            for="tempMonitoringAutomatedAlerts"
-                                            class="block font-medium text-gray-700 cursor-pointer"
-                                        >
+                                        <label for="tempMonitoringAutomatedAlerts" class="block cursor-pointer">
                                             Automated Alerts
                                         </label>
                                         <p class="text-xs text-gray-500 mt-1">
@@ -226,10 +219,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                                     >
                                     </p-checkbox>
                                     <div class="flex-1">
-                                        <label
-                                            for="tempMonitoringClientDownloads"
-                                            class="block font-medium text-gray-700 cursor-pointer"
-                                        >
+                                        <label for="tempMonitoringClientDownloads" class="block cursor-pointer">
                                             Client Downloads
                                         </label>
                                         <p class="text-xs text-gray-500 mt-1">
@@ -246,10 +236,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                                     >
                                     </p-checkbox>
                                     <div class="flex-1">
-                                        <label
-                                            for="tempMonitoringSelfInspection"
-                                            class="block font-medium text-gray-700 cursor-pointer"
-                                        >
+                                        <label for="tempMonitoringSelfInspection" class="block cursor-pointer">
                                             Self Inspection
                                         </label>
                                         <p class="text-xs text-gray-500 mt-1">
@@ -328,10 +315,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             >
                             </p-checkbox>
                             <div class="flex-1">
-                                <label
-                                    for="temperatureControlled"
-                                    class="block font-medium text-gray-700 cursor-pointer"
-                                >
+                                <label for="temperatureControlled" class="block cursor-pointer">
                                     Temperature Controlled
                                 </label>
                                 <p class="text-xs text-gray-500 mt-1">Does the warehouse have temperature control?</p>
@@ -360,9 +344,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                                 <p-checkbox formControlName="gmpCertified" [binary]="true" inputId="gmpCertified">
                                 </p-checkbox>
                                 <div class="flex-1">
-                                    <label for="gmpCertified" class="block font-medium text-gray-700 cursor-pointer">
-                                        GMP Certified
-                                    </label>
+                                    <label for="gmpCertified" class="block cursor-pointer"> GMP Certified </label>
                                     <p class="text-xs text-gray-500 mt-1">Does the warehouse have GMP certification?</p>
                                 </div>
                             </div>
@@ -384,9 +366,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                                 <p-checkbox formControlName="gdpCertified" [binary]="true" inputId="gdpCertified">
                                 </p-checkbox>
                                 <div class="flex-1">
-                                    <label for="gdpCertified" class="block font-medium text-gray-700 cursor-pointer">
-                                        GDP Certified
-                                    </label>
+                                    <label for="gdpCertified" class="block cursor-pointer"> GDP Certified </label>
                                     <p class="text-xs text-gray-500 mt-1">Does the warehouse have GDP certification?</p>
                                 </div>
                             </div>
@@ -545,7 +525,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         return errors;
     }
 
-    getInitialOrganization(): any {
+    get initialOrganization(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
             this.refreshCachedValues();
@@ -611,7 +591,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         this.validationChange.emit(this.isValid);
     }
 
-    getInitialWarehouseContact(): any {
+    get initialWarehouseContact(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
             this.refreshCachedValues();

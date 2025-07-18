@@ -12,14 +12,15 @@ import { PackagingComponentsEntity } from '../entities';
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class PackagingComponentsController {
-    constructor(
-        private readonly packagingComponentsService: PackagingComponentsService,
-    ) {}
+    constructor(private readonly packagingComponentsService: PackagingComponentsService) {}
 
     @Post()
     @ApiOperation({ summary: 'Create a new packaging component' })
     @ApiBody({ type: PackagingComponentsEntity })
-    @ApiResourceResponse(PackagingComponentsEntity, { status: 201, description: 'Packaging component created successfully' })
+    @ApiResourceResponse(PackagingComponentsEntity, {
+        status: 201,
+        description: 'Packaging component created successfully',
+    })
     async create(@Body() createDto: Partial<PackagingComponentsEntity>): Promise<PackagingComponentsEntity> {
         return await this.packagingComponentsService.create(createDto);
     }
@@ -46,7 +47,11 @@ export class PackagingComponentsController {
     @Get('product/:productId')
     @ApiOperation({ summary: 'Get packaging components by product ID' })
     @ApiParam({ name: 'productId', type: 'string', format: 'uuid' })
-    @ApiResponse({ status: 200, description: 'Packaging components retrieved successfully', type: [PackagingComponentsEntity] })
+    @ApiResponse({
+        status: 200,
+        description: 'Packaging components retrieved successfully',
+        type: [PackagingComponentsEntity],
+    })
     async findByProductId(@Param('productId', ParseUUIDPipe) productId: string): Promise<PackagingComponentsEntity[]> {
         return await this.packagingComponentsService.findByProductId(productId);
     }
@@ -56,7 +61,10 @@ export class PackagingComponentsController {
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     @ApiBody({ type: PackagingComponentsEntity })
     @ApiResourceResponse(PackagingComponentsEntity, { description: 'Packaging component updated successfully' })
-    async update(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: Partial<PackagingComponentsEntity>): Promise<PackagingComponentsEntity> {
+    async update(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() updateDto: Partial<PackagingComponentsEntity>,
+    ): Promise<PackagingComponentsEntity> {
         return await this.packagingComponentsService.update(id, updateDto);
     }
 

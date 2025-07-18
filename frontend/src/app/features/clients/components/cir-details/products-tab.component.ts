@@ -31,19 +31,29 @@ interface ProductWithOrganizations extends ProductResponseDto {
                     <table class="w-full" *ngIf="products().length > 0; else noProducts">
                         <thead class="bg-gray-50">
                             <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                >
                                     Product Name
                                 </th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                >
                                     Alternate Name
                                 </th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                >
                                     Organizations
                                 </th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                >
                                     Launch Notes
                                 </th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                >
                                     Discontinuation Notes
                                 </th>
                             </tr>
@@ -53,13 +63,27 @@ interface ProductWithOrganizations extends ProductResponseDto {
                                 <td class="px-6 py-4 font-medium text-gray-900">{{ product.productName }}</td>
                                 <td class="px-6 py-4 text-gray-500">{{ product.alternateName || '-' }}</td>
                                 <td class="px-6 py-4">
-                                    <div class="space-y-1" *ngIf="product.organizationRoles && product.organizationRoles.length > 0; else noOrganizations">
-                                        <div *ngFor="let role of product.organizationRoles" class="flex items-center gap-2">
+                                    <div
+                                        class="space-y-1"
+                                        *ngIf="
+                                            product.organizationRoles && product.organizationRoles.length > 0;
+                                            else noOrganizations
+                                        "
+                                    >
+                                        <div
+                                            *ngFor="let role of product.organizationRoles"
+                                            class="flex items-center gap-2"
+                                        >
                                             <span class="text-sm text-gray-900">{{ role.organizationName }}</span>
-                                            <span class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800">
+                                            <span
+                                                class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800"
+                                            >
                                                 {{ role.roleType }}
                                             </span>
-                                            <span *ngIf="role.isPrimaryForRole" class="inline-flex px-1 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-800">
+                                            <span
+                                                *ngIf="role.isPrimaryForRole"
+                                                class="inline-flex px-1 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-800"
+                                            >
                                                 Primary
                                             </span>
                                         </div>
@@ -120,17 +144,15 @@ export class ProductsTabComponent implements OnInit {
             return;
         }
 
-        const organizationRequests = products.map(product =>
-            this.clientRecordsService.getProductOrganizationRoles(product.id).pipe(
-                catchError(() => of([]))
-            )
+        const organizationRequests = products.map((product) =>
+            this.clientRecordsService.getProductOrganizationRoles(product.id).pipe(catchError(() => of([]))),
         );
 
         forkJoin(organizationRequests).subscribe({
             next: (organizationRolesArray) => {
                 const productsWithOrganizations = products.map((product, index) => ({
                     ...product,
-                    organizationRoles: organizationRolesArray[index] || []
+                    organizationRoles: organizationRolesArray[index] || [],
                 }));
                 this.products.set(productsWithOrganizations);
                 this.isLoading.set(false);
@@ -139,7 +161,7 @@ export class ProductsTabComponent implements OnInit {
                 console.error('Error loading organization roles:', error);
                 this.products.set(products);
                 this.isLoading.set(false);
-            }
+            },
         });
     }
 }

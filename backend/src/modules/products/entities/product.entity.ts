@@ -126,7 +126,10 @@ export class ProductEntity {
     @Column({ type: 'text', nullable: true, name: 'approval_launch_notes' })
     approvalLaunchNotes: string;
 
-    @ApiProperty({ example: 'Product needs to be shipped under controlled conditions', description: 'General comments field' })
+    @ApiProperty({
+        example: 'Product needs to be shipped under controlled conditions',
+        description: 'General comments field',
+    })
     @Column({ type: 'text', nullable: true, name: 'general_comments' })
     generalComments: string;
 

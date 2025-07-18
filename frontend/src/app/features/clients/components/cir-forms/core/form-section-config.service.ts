@@ -80,7 +80,7 @@ export class FormSectionConfigService {
                 order: 6,
                 isRequired: false,
                 isCompleted: false,
-                allowMultiple: false,
+                allowMultiple: true,
                 hasData: false,
                 count: 0,
             },

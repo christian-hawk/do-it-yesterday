@@ -20,12 +20,15 @@ import { CirSaveService } from '../core/cir-save.service';
 import { CirRecordLoaderService } from '../core/cir-record-loader.service';
 import { CanComponentDeactivate } from '@/app/core/guards';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
+import { EntityCacheService } from '@/app/core/services/entity-cache.service';
+import { ContactWithRole } from '@/app/shared/interfaces/contact.interface';
+import { OrganizationResponseDto } from '@qc/shared';
 
 import { FormNavigationComponent } from '../form-navigation.component';
 import { AddConfigurationSectionDialogComponent } from '../add-configuration-section-dialog.component';
 import { BasicInformationFormComponent } from '../sections/basic-information-form.component';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection/organization-selector.component';
-import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components';
+import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components/forms/product-form.component';
 import { ContactsFormComponent } from '../sections/contacts-form.component';
 import { RecallProcessFormComponent } from '../sections/recall-process-form.component';
 import { PvProcessFormComponent } from '../sections/pv-process-form.component';
@@ -58,7 +61,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                     background-color: transparent;
                 }
             }
-            
+
             .highlight-section {
                 animation: highlight 2s ease-in-out;
             }
@@ -257,7 +260,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         [initialValue]="getSectionData(section.id)"
                                         (organizationSelected)="onOrganizationSelected(section.id, $event)"
                                         (organizationCleared)="onOrganizationCleared(section.id)"
-                                        (organizationCreated)="onOrganizationCreated(section.id, $event)"
+                                        (organizationCreatedWithContacts)="
+                                            onOrganizationCreatedWithContacts(section.id, $any($event))
+                                        "
                                         (organizationUpdated)="onOrganizationUpdated(section.id, $event)"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
@@ -503,6 +508,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     private recordLoaderService = inject(CirRecordLoaderService);
     private clientRecordsService = inject(ClientRecordsService);
     private validationService = inject(FormValidationService);
+    private entityCacheService = inject(EntityCacheService);
     private dialog = inject(Dialog);
     private router = inject(Router);
     private route = inject(ActivatedRoute);
@@ -540,7 +546,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             clearTimeout(this.autoSaveTimeout);
             this.autoSaveTimeout = null;
         }
-        
+
         this.destroy$.next();
         this.destroy$.complete();
         this.navigationService.destroy();
@@ -564,14 +570,21 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         if (id) {
             this.isEditMode.set(true);
             this.editingRecordId.set(id);
+            // Set cache context for this specific CIR record
+            this.entityCacheService.setContext(`edit-${id}`);
             this.creationModeService.selectCreationMode('manual');
             this.navigationService.setupScrollSpy(() => this.sectionOperationsService.getDynamicSections()());
             this.loadExistingRecord(id);
+        } else {
+            // Set cache context for new record creation (use static context to avoid cache clearing)
+            this.entityCacheService.setContext('create-new');
         }
     }
 
     private async loadExistingRecord(id: string): Promise<void> {
         try {
+            this.formManagerService.resetForm();
+            this.sectionOperationsService.resetDynamicSections();
             await this.recordLoaderService.loadExistingRecord(id);
         } catch (error) {
             console.error('Error loading record:', error);
@@ -602,10 +615,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         const dynamicSections = this.sectionOperationsService.getDynamicSections()();
         const validationState = this.validationService.getValidationMap();
         const activeSection = this.formManagerService.getActiveSection();
-        
+
         const navigationItems: NavigationItem[] = [];
-        
-        const basicInfoSection = this.formManagerService.getCurrentConfiguration().sections.find(s => s.id === FormSectionType.BASIC_INFORMATION);
+
+        const basicInfoSection = this.formManagerService
+            .getCurrentConfiguration()
+            .sections.find((s) => s.id === FormSectionType.BASIC_INFORMATION);
         if (basicInfoSection) {
             navigationItems.push({
                 id: basicInfoSection.id,
@@ -617,8 +632,8 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 hasErrors: !validationState.get(basicInfoSection.id),
             });
         }
-        
-        dynamicSections.forEach(section => {
+
+        dynamicSections.forEach((section) => {
             const displayInfo = this.sectionOperationsService.getSectionDisplayInfo(section);
             navigationItems.push({
                 id: section.id,
@@ -630,7 +645,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 hasErrors: !validationState.get(section.id),
             });
         });
-        
+
         this.navigationItems.set(navigationItems);
     }
 
@@ -707,6 +722,20 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
     onFormDataChange(data: { sectionId: string; data: any }): void {
         this.formManagerService.updateSectionData(data.sectionId, data.data);
+
+        // Don't trigger auto-save for certain process configs - they should only be saved on manual save
+        if (
+            data.sectionId.startsWith('disposition-process') ||
+            data.sectionId.startsWith('recall-process') ||
+            data.sectionId.startsWith('complaints-process') ||
+            data.sectionId.startsWith('pv-process') ||
+            data.sectionId.startsWith('returns-process') ||
+            data.sectionId.startsWith('destruction-process') ||
+            data.sectionId.startsWith('shipping-process')
+        ) {
+            return;
+        }
+
         // Trigger debounced auto-save when form data changes
         this.triggerDebouncedAutoSave();
     }
@@ -734,7 +763,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     onOrganizationCreated(sectionId: string, organization: any): void {
         // First update the form data
         this.formManagerService.updateSectionData(sectionId, organization);
-        
+
         // Then associate the organization with the CIR if we have a record ID
         const recordId = this.editingRecordId();
         if (recordId) {
@@ -744,16 +773,58 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 },
                 error: (error) => {
                     console.error('Failed to associate organization with CIR:', error);
-                }
+                },
             });
         }
-        
+
+        this.triggerAutoSave(); // Immediate auto-save for entity selection
+    }
+
+    onOrganizationCreatedWithContacts(
+        sectionId: string,
+        data: { organization: OrganizationResponseDto; contacts: ContactWithRole[] },
+    ): void {
+        // Prepare organization data with contacts for form data
+        const organizationWithContacts = {
+            ...data.organization,
+            organizationContacts: data.contacts || [],
+        };
+
+        // Update form data with organization + contacts
+        this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
+
+        // Create entity_contacts in database immediately
+        if (data.contacts && data.contacts.length > 0) {
+            this.createOrganizationContactsInDatabase(data.organization.id, data.contacts);
+        }
+
+        // Then associate the organization with the CIR if we have a record ID
+        const recordId = this.editingRecordId();
+        if (recordId) {
+            this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
+                next: () => {
+                    console.log('Organization associated with CIR successfully');
+                },
+                error: (error) => {
+                    console.error('Failed to associate organization with CIR:', error);
+                },
+            });
+        }
+
         this.triggerAutoSave(); // Immediate auto-save for entity selection
     }
 
     onOrganizationUpdated(sectionId: string, organization: any): void {
-        // Just update the form data - organization is already associated with CIR
+        // Update the form data - organization is already associated with CIR
         this.formManagerService.updateSectionData(sectionId, organization);
+
+        // Note: For edited organizations, contacts should already be handled within the organization form itself
+        // This is because the user clicks "Save" in the organization section, not here
+        // However, if contacts were passed along, we should handle them here too
+        if (organization.organizationContacts && organization.organizationContacts.length > 0) {
+            this.createOrganizationContactsInDatabase(organization.id, organization.organizationContacts);
+        }
+
         this.triggerAutoSave(); // Immediate auto-save for entity selection
     }
 
@@ -806,9 +877,9 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         try {
             console.log('Triggering auto-save...');
             this.isSaving.set(true);
-            
+
             await this.saveService.saveRecord(false, this.editingRecordId());
-            
+
             console.log('Auto-save completed successfully');
         } catch (error) {
             console.error('Auto-save failed:', error);
@@ -825,12 +896,10 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         console.log('Triggering global validation before save...');
         this.triggerGlobalValidation();
 
-
         await new Promise((resolve) => setTimeout(resolve, 200));
 
         console.log('After validation - canSave():', this.canSave());
         console.log('After validation - formValidState:', this.formValidState());
-
 
         if (!this.canSave()) {
             console.log('Required sections validation failed - showing error message');
@@ -914,9 +983,88 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.sectionOperationsService.toggleSection(index);
     }
 
-    removeSection(index: number): void {
-        if (confirm('Are you sure you want to remove this section?')) {
-            this.sectionOperationsService.removeSection(index);
+    async removeSection(index: number): Promise<void> {
+        if (!confirm('Are you sure you want to remove this section?')) {
+            return;
+        }
+
+        const sectionToRemove = this.dynamicSections()[index];
+        const sectionData = this.formManagerService.getSectionData(sectionToRemove.id);
+        const clientRecordId = this.editingRecordId();
+
+        if (sectionData?.id && clientRecordId) {
+            try {
+                await this.deleteSectionFromDatabase(sectionToRemove.id, sectionData.id, clientRecordId);
+                console.log(`Successfully deleted section ${sectionToRemove.id} from database`);
+            } catch (error) {
+                console.error(`Error deleting section ${sectionToRemove.id}:`, error);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Failed to delete section. Please try again.',
+                    life: 5000,
+                });
+                return;
+            }
+        }
+
+        this.sectionOperationsService.removeSection(index);
+
+        this.messageService.add({
+            severity: 'success',
+            summary: 'Success',
+            detail: 'Section removed successfully.',
+            life: 3000,
+        });
+    }
+
+    private async deleteSectionFromDatabase(
+        sectionId: string,
+        configId: string,
+        clientRecordId: string,
+    ): Promise<void> {
+        if (sectionId.startsWith('contacts')) {
+            const entityContacts = await this.clientRecordsService
+                .getEntityContacts(clientRecordId, 'CLIENT_RECORD')
+                .toPromise();
+            if (entityContacts) {
+                const entityContactToRemove = entityContacts.find((ec) => ec.contactId === configId);
+                if (entityContactToRemove) {
+                    await this.clientRecordsService.deleteEntityContact(entityContactToRemove.id).toPromise();
+                }
+            }
+        } else if (sectionId.startsWith('complaints-process')) {
+            await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('recall-process')) {
+            await this.clientRecordsService.deleteRecallProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('disposition-process')) {
+            await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('pv-process')) {
+            await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('temp-excursion-post-release')) {
+            await this.clientRecordsService.deleteTempExcursionPostReleaseConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('returns-process')) {
+            await this.clientRecordsService.deleteReturnsProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('destruction-process')) {
+            await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('hc-lot-release')) {
+            await this.clientRecordsService.deleteHCLotReleaseConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('medical-device-release')) {
+            await this.clientRecordsService.deleteMedicalDeviceReleaseConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('mandatory-problem-reporting')) {
+            await this.clientRecordsService.deleteMandatoryProblemReportingConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('shipping-process')) {
+            await this.clientRecordsService.deleteShippingProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('document-approvals')) {
+            await this.clientRecordsService.deleteDocumentApproval(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('warehouse-details')) {
+            await this.clientRecordsService.deleteWarehouseDetails(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('organizations')) {
+            await this.clientRecordsService.disassociateOrganization(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('products')) {
+            await this.clientRecordsService.disassociateProduct(clientRecordId, configId).toPromise();
+        } else {
+            console.log('Unknown section type, no action taken:', sectionId);
         }
     }
 
@@ -1000,5 +1148,25 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         }
 
         return !this.formManagerService.hasAnyChanges();
+    }
+
+    private async createOrganizationContactsInDatabase(
+        organizationId: string,
+        organizationContacts: ContactWithRole[],
+    ): Promise<void> {
+        if (organizationContacts && Array.isArray(organizationContacts) && organizationContacts.length > 0) {
+            for (const contact of organizationContacts) {
+                try {
+                    await this.clientRecordsService
+                        .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
+                        .toPromise();
+                } catch (error) {
+                    console.error(
+                        `Failed to create entity_contact for contact ${contact.id} in organization ${organizationId}:`,
+                        error,
+                    );
+                }
+            }
+        }
     }
 }

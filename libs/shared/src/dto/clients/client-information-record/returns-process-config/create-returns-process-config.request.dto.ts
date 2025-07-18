@@ -1,41 +1,41 @@
-import { IsBoolean, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
 
 export class CreateReturnsProcessConfigRequestDto {
     /**
-     * Warehouse detail ID reference
-     * @example '123e4567-e89b-12d3-a456-426614174000'
-     */
-    @IsOptional()
-    @IsUUID()
-    warehouseDetailId?: string;
-
-    /**
-     * No return policy for sterile products?
+     * Does Client have a NO RETURN Policy?
      * @example true
      */
     @IsOptional()
     @IsBoolean()
-    noReturnPolicyForSterile?: boolean;
+    hasNoReturnPolicy?: boolean;
 
     /**
-     * Allow return to stock?
-     * @example false
+     * Is the 3PL/Warehouse's Returns Form Used?
+     * @example true
      */
     @IsOptional()
     @IsBoolean()
-    allowReturnToStock?: boolean;
+    usesWarehouseReturnsForm?: boolean;
 
     /**
-     * Returns form used reference
-     * @example 'RETURN-FORM-2024-v1.1'
+     * Comments for NO RETURN Policy
+     * @example 'Potential return to stock after assessment by Q&C. Note no return to stock is permitted for sterile products.'
      */
     @IsOptional()
     @IsString()
-    returnsFormUsedRef?: string;
+    noReturnPolicyComments?: string;
+
+    /**
+     * Comments for 3PL/Warehouse Returns Form
+     * @example 'For a potential return to stock, Q&C uses Returned Product Form QR-022, using Lynden Product Return Inspection Report W-022 as a supporting document.'
+     */
+    @IsOptional()
+    @IsString()
+    warehouseReturnsFormComments?: string;
 
     /**
      * Notes
-     * @example 'Follow client return policy document'
+     * @example 'Where a temperature excursion (or potential excursion) is associated with the return, refer to Section 3.7 of this client information record.'
      */
     @IsOptional()
     @IsString()

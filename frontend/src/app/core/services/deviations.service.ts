@@ -86,20 +86,16 @@ export class DeviationsService extends ApiService {
 
     getByProductId(productId: string): Observable<DeviationsResponseDto[]> {
         return this.getPaginated<DeviationsResponseDto>(`/products/${productId}/deviations`).pipe(
-            map((response) => response.data)
+            map((response) => response.data),
         );
     }
 
     create(data: CreateDeviationsRequestDto): Observable<DeviationsResponseDto> {
-        return this.post<DeviationsResponseDto>('', data).pipe(
-            map((response) => response.data)
-        );
+        return this.post<DeviationsResponseDto>('', data).pipe(map((response) => response.data));
     }
 
     update(id: string, data: UpdateDeviationsRequestDto): Observable<DeviationsResponseDto> {
-        return this.put<DeviationsResponseDto>(`${id}`, data).pipe(
-            map((response) => response.data)
-        );
+        return this.put<DeviationsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
     }
 
     deleteById(id: string): Observable<void> {
@@ -107,14 +103,10 @@ export class DeviationsService extends ApiService {
     }
 
     getAll(): Observable<DeviationsResponseDto[]> {
-        return this.getPaginated<DeviationsResponseDto>('').pipe(
-            map((response) => response.data)
-        );
+        return this.getPaginated<DeviationsResponseDto>('').pipe(map((response) => response.data));
     }
 
     getById(id: string): Observable<DeviationsResponseDto> {
-        return this.get<DeviationsResponseDto>(id).pipe(
-            map((response) => response.data)
-        );
+        return this.get<DeviationsResponseDto>(id).pipe(map((response) => response.data));
     }
-} 
+}

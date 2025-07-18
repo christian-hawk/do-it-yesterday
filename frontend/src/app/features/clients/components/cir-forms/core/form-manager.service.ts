@@ -209,14 +209,18 @@ export class FormManagerService {
                 sectionsByType.set(FormSectionType.WAREHOUSE_DETAILS, existing);
             } else if (sectionId === 'recall-process') {
                 sectionsByType.set(FormSectionType.RECALL_PROCESS, [sectionId]);
-            } else if (sectionId === 'disposition-process') {
-                sectionsByType.set(FormSectionType.DISPOSITION_PROCESS, [sectionId]);
+            } else if (sectionId.startsWith('disposition-process')) {
+                const existing = sectionsByType.get(FormSectionType.DISPOSITION_PROCESS) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.DISPOSITION_PROCESS, existing);
             } else if (sectionId === 'complaints-process') {
                 sectionsByType.set(FormSectionType.COMPLAINTS_PROCESS, [sectionId]);
             } else if (sectionId === 'pv-process') {
                 sectionsByType.set(FormSectionType.PV_PROCESS, [sectionId]);
             } else if (sectionId === 'temp-excursion-post-release') {
                 sectionsByType.set(FormSectionType.TEMP_EXCURSION_POST_RELEASE, [sectionId]);
+            } else if (sectionId === 'returns-process') {
+                sectionsByType.set(FormSectionType.RETURNS_PROCESS, [sectionId]);
             }
         });
 

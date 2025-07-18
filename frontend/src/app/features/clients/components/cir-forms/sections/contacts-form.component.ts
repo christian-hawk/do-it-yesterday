@@ -66,15 +66,15 @@ enum ContactMode {
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-sm mb-1">Position Title</label>
+                        <div class="text-sm mb-1 opacity-50">Position Title</div>
                         {{ selectedContact()?.positionTitle || 'Not specified' }}
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">Email</label>
+                        <div class="text-sm mb-1 opacity-50">Email</div>
                         {{ selectedContact()?.email || 'Not specified' }}
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">Phone</label>
+                        <div class="text-sm mb-1 opacity-50">Phone</div>
                         {{ selectedContact()?.phone || 'Not specified' }}
                     </div>
                 </div>
@@ -140,7 +140,7 @@ enum ContactMode {
 export class ContactsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.CONTACTS;
     @Output() contactSelected = new EventEmitter<ContactWithRoleResponseDto>();
-    
+
     private clientRecordsService = inject(ClientRecordsService);
     private contactFormService = inject(ContactFormService);
 

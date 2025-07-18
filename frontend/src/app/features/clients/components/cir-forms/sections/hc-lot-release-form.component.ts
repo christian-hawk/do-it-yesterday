@@ -18,14 +18,7 @@ interface HcLotReleaseConfig {
 @Component({
     selector: 'qc-hc-lot-release-form',
     standalone: true,
-    imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        InputTextModule,
-        DropdownModule,
-        TextareaModule,
-        ProductFormComponent,
-    ],
+    imports: [CommonModule, ReactiveFormsModule, InputTextModule, DropdownModule, TextareaModule, ProductFormComponent],
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
@@ -35,7 +28,7 @@ interface HcLotReleaseConfig {
                         label="Product"
                         [required]="true"
                         [disabled]="isReadOnly"
-                        [initialProduct]="getInitialProduct()"
+                        [initialProduct]="initialProduct"
                         (productSelected)="onProductSelected($event)"
                         (productCleared)="onProductCleared()"
                         (validationChange)="onProductValidationChange($event)"
@@ -123,7 +116,7 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
         super.ngOnInit();
     }
 
-    getInitialProduct(): any {
+    get initialProduct(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
             this.refreshCachedValues();

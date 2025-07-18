@@ -15,4 +15,4 @@ export class ProductTestingRequirementsRepository extends BaseRepository<Product
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

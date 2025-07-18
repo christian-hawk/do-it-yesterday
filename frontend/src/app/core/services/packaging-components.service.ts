@@ -65,20 +65,16 @@ export class PackagingComponentsService extends ApiService {
 
     getByProductId(productId: string): Observable<PackagingComponentsResponseDto[]> {
         return this.getPaginated<PackagingComponentsResponseDto>(`/products/${productId}/packaging-components`).pipe(
-            map((response) => response.data)
+            map((response) => response.data),
         );
     }
 
     create(data: CreatePackagingComponentsRequestDto): Observable<PackagingComponentsResponseDto> {
-        return this.post<PackagingComponentsResponseDto>('', data).pipe(
-            map((response) => response.data)
-        );
+        return this.post<PackagingComponentsResponseDto>('', data).pipe(map((response) => response.data));
     }
 
     update(id: string, data: UpdatePackagingComponentsRequestDto): Observable<PackagingComponentsResponseDto> {
-        return this.put<PackagingComponentsResponseDto>(`${id}`, data).pipe(
-            map((response) => response.data)
-        );
+        return this.put<PackagingComponentsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
     }
 
     deleteById(id: string): Observable<void> {
@@ -86,14 +82,10 @@ export class PackagingComponentsService extends ApiService {
     }
 
     getAll(): Observable<PackagingComponentsResponseDto[]> {
-        return this.getPaginated<PackagingComponentsResponseDto>('').pipe(
-            map((response) => response.data)
-        );
+        return this.getPaginated<PackagingComponentsResponseDto>('').pipe(map((response) => response.data));
     }
 
     getById(id: string): Observable<PackagingComponentsResponseDto> {
-        return this.get<PackagingComponentsResponseDto>(id).pipe(
-            map((response) => response.data)
-        );
+        return this.get<PackagingComponentsResponseDto>(id).pipe(map((response) => response.data));
     }
-} 
+}

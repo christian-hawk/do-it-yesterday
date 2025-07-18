@@ -86,11 +86,25 @@ export class DispositionProcessConfigResponseDto {
     packagingInspectionByQnc?: boolean;
 
     /**
+     * Comments related to packaging inspection performed by Q&C
+     * @example 'Performed by Lynden as specified in Jazz Client Manual'
+     */
+    @Expose()
+    packagingInspectionByQncComments?: string;
+
+    /**
      * Does test sample require datalogger?
      * @example false
      */
     @Expose()
     testSampleRequiresDatalogger?: boolean;
+
+    /**
+     * Comments related to test sample datalogger requirements
+     * @example 'Yes, for Zepzelca & Rylaze. Jazz Ireland Logistics to arrange shipping confirmatory / ID samples'
+     */
+    @Expose()
+    testSampleRequiresDataloggerComments?: string;
 
     /**
      * Email for sample requests

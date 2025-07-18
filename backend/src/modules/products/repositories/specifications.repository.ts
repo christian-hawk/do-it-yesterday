@@ -15,4 +15,4 @@ export class SpecificationsRepository extends BaseRepository<SpecificationsEntit
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

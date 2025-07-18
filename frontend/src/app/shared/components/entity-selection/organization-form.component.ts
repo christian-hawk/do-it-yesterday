@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, input, output } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { SampleRetentionAnnex } from '@qc/shared';
@@ -8,7 +8,7 @@ import { Button } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DropdownModule } from 'primeng/dropdown';
 import { RadioButtonModule } from 'primeng/radiobutton';
-import { Subject } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
 import { OrganizationType } from '@qc/shared/enums';
 import { CreateOrganizationRequestDto, OrganizationResponseDto, UpdateOrganizationRequestDto } from '@qc/shared/dto';
@@ -97,21 +97,17 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                             <table class="w-full">
                                 <thead class="bg-gray-50">
                                     <tr>
-                                        <th class="px-4 py-3 text-left font-medium text-gray-700">Licence Type</th>
-                                        <th class="px-4 py-3 text-center font-medium text-gray-700">DEL</th>
-                                        <th class="px-4 py-3 text-center font-medium text-gray-700">
-                                            NHP Site Licence
-                                        </th>
-                                        <th class="px-4 py-3 text-center font-medium text-gray-700">MDEL</th>
-                                        <th class="px-4 py-3 text-center font-medium text-gray-700">
-                                            Dealer's Licence
-                                        </th>
-                                        <th class="px-4 py-3 text-center font-medium text-gray-700">N/A</th>
+                                        <th class="px-4 py-3 text-left ">Licence Type</th>
+                                        <th class="px-4 py-3 text-center ">DEL</th>
+                                        <th class="px-4 py-3 text-center ">NHP Site Licence</th>
+                                        <th class="px-4 py-3 text-center ">MDEL</th>
+                                        <th class="px-4 py-3 text-center ">Dealer's Licence</th>
+                                        <th class="px-4 py-3 text-center ">N/A</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <tr class="border-t border-gray-200">
-                                        <td class="px-4 py-3 font-medium text-gray-700">Select applicable licences</td>
+                                        <td class="px-4 py-3 ">Select applicable licences</td>
                                         <td class="px-4 py-3 text-center">
                                             <p-checkbox formControlName="hasDel" [binary]="true"></p-checkbox>
                                         </td>
@@ -345,7 +341,7 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
         </div>
     `,
 })
-export class OrganizationFormComponent implements OnInit {
+export class OrganizationFormComponent implements OnInit, OnDestroy {
     private fb = inject(FormBuilder);
     private clientRecordsService = inject(ClientRecordsService);
     private destroy$ = new Subject<void>();
@@ -357,6 +353,7 @@ export class OrganizationFormComponent implements OnInit {
 
     save = output<OrganizationResponseDto>();
     cancel = output<void>();
+    organizationDataWithContacts = output<{ organization: OrganizationResponseDto; contacts: ContactWithRole[] }>();
 
     form!: FormGroup;
     isSubmitting = signal(false);
@@ -514,7 +511,18 @@ export class OrganizationFormComponent implements OnInit {
         const organizationId = this.organizationId();
         if (!organizationId) return;
 
-        this.organizationContacts.set([]);
+        this.clientRecordsService
+            .getContactsForOrganization(organizationId)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (contacts) => {
+                    this.organizationContacts.set((contacts as ContactWithRole[]) || []);
+                },
+                error: (error) => {
+                    console.error('❌ Error loading organization contacts:', error);
+                    this.organizationContacts.set([]);
+                },
+            });
     }
 
     onContactsUpdated() {
@@ -522,7 +530,10 @@ export class OrganizationFormComponent implements OnInit {
     }
 
     onContactAdded(contact: ContactWithRole) {
-        this.organizationContacts.update((contacts) => [...contacts, contact]);
+        this.organizationContacts.update((contacts) => {
+            const updated = [...contacts, contact];
+            return updated;
+        });
     }
 
     onContactRemoved(contactId: string) {
@@ -594,8 +605,20 @@ export class OrganizationFormComponent implements OnInit {
             if (organizationId && this.mode() === 'edit') {
                 const updateData: UpdateOrganizationRequestDto = organizationData;
                 this.clientRecordsService.updateOrganization(organizationId, updateData).subscribe({
-                    next: (updatedOrganization) => {
-                        this.save.emit(updatedOrganization);
+                    next: async (updatedOrganization) => {
+                        // Create entity_contacts in database immediately for edited organization
+                        const contacts = this.organizationContacts();
+                        if (contacts && contacts.length > 0) {
+                            await this.createOrganizationContactsInDatabase(organizationId, contacts);
+                        }
+
+                        // Emit updated organization with contacts for form data
+                        const organizationWithContacts = {
+                            ...updatedOrganization,
+                            organizationContacts: contacts || [],
+                        };
+
+                        this.save.emit(organizationWithContacts);
                         this.isSubmitting.set(false);
                     },
                     error: (error) => {
@@ -606,7 +629,14 @@ export class OrganizationFormComponent implements OnInit {
             } else {
                 this.clientRecordsService.createOrganization(organizationData).subscribe({
                     next: (newOrganization) => {
-                        this.save.emit(newOrganization);
+                        // Only emit organizationDataWithContacts to avoid duplicates
+                        // This works for both cases: with contacts and without contacts (empty array)
+                        const contacts = this.organizationContacts();
+                        this.organizationDataWithContacts.emit({
+                            organization: newOrganization,
+                            contacts: contacts,
+                        });
+
                         this.isSubmitting.set(false);
                     },
                     error: (error) => {
@@ -620,5 +650,30 @@ export class OrganizationFormComponent implements OnInit {
 
     onCancel() {
         this.cancel.emit();
+    }
+
+    private async createOrganizationContactsInDatabase(
+        organizationId: string,
+        organizationContacts: ContactWithRole[],
+    ): Promise<void> {
+        if (organizationContacts && Array.isArray(organizationContacts) && organizationContacts.length > 0) {
+            for (const contact of organizationContacts) {
+                try {
+                    await this.clientRecordsService
+                        .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
+                        .toPromise();
+                } catch (error) {
+                    console.error(
+                        `Failed to create entity_contact for contact ${contact.id} in organization ${organizationId}:`,
+                        error,
+                    );
+                }
+            }
+        }
+    }
+
+    ngOnDestroy() {
+        this.destroy$.next();
+        this.destroy$.complete();
     }
 }

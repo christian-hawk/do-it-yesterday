@@ -84,16 +84,16 @@ export class CirSaveService {
         // If no sections have changes, skip all save operations
         if (changedSections.length === 0) {
             console.log('No changes detected in any section, skipping all save operations');
-            const removedSections = this.formManagerService.getRemovedSections();
-            await this.associationService.handleRemovedAssociations(clientRecordId, formData, removedSections);
-            await this.handleRemovedSections(clientRecordId);
             console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE (No Changes) ===');
             return;
         }
 
         const savePromises: Promise<any>[] = [];
 
-        for (const [sectionId, sectionData] of Object.entries(formData)) {
+        // Get current form data to ensure we have the latest data with IDs
+        const currentFormData = this.formManagerService.getFormData();
+
+        for (const [sectionId, sectionData] of Object.entries(currentFormData)) {
             if (sectionId === FormSectionType.BASIC_INFORMATION) {
                 continue;
             }
@@ -117,9 +117,6 @@ export class CirSaveService {
             await Promise.all(savePromises);
             console.log(`Successfully saved ${savePromises.length} sections`);
         }
-        const removedSections = this.formManagerService.getRemovedSections();
-        await this.associationService.handleRemovedAssociations(clientRecordId, formData, removedSections);
-        await this.handleRemovedSections(clientRecordId);
         console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE ===');
     }
 
@@ -179,6 +176,8 @@ export class CirSaveService {
         if (sectionData.id && this.associationService.isNewAssignment(sectionData, 'organizations')) {
             console.log('Associating existing organization with ID:', sectionData.id);
             await this.clientRecordsService.associateOrganization(clientRecordId, sectionData.id).toPromise();
+
+            // Note: entity_contacts are now created directly in OrganizationFormComponent when user clicks Save
         } else if (sectionData.id && !this.associationService.isNewAssignment(sectionData, 'organizations')) {
             console.log('Updating existing organization with ID:', sectionData.id);
             await this.clientRecordsService
@@ -206,6 +205,8 @@ export class CirSaveService {
                     lotReleaseComments: sectionData.lotReleaseComments,
                 })
                 .toPromise();
+
+            // Note: entity_contacts are now created directly in OrganizationFormComponent when user clicks Save
         } else if (sectionData.id && sectionData.isAlreadyAssociated) {
             console.log('Organization already exists and is associated with CIR, skipping creation:', sectionData.id);
             // Organization was already created and associated by the organization form component
@@ -241,6 +242,8 @@ export class CirSaveService {
             const organizationId = newOrg?.id || newOrg?.data?.id;
             if (organizationId) {
                 await this.clientRecordsService.associateOrganization(clientRecordId, organizationId).toPromise();
+
+                // Note: entity_contacts are now created directly in OrganizationFormComponent when user clicks Save
             }
         }
     }
@@ -343,17 +346,24 @@ export class CirSaveService {
     }
 
     private async saveRecallProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+        let savedConfig: any;
         if (sectionData.id) {
             const { id, ...dataWithoutId } = sectionData;
-            await this.clientRecordsService
+            savedConfig = await this.clientRecordsService
                 .updateRecallProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
             const { id, ...dataWithoutId } = sectionData;
-            const newConfig = await this.clientRecordsService
+            savedConfig = await this.clientRecordsService
                 .createRecallProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            sectionData.id = newConfig?.id;
+            console.log(`Created recall process config with ID: ${savedConfig?.id}`);
+        }
+
+        // Update form data with saved configuration (including ID)
+        if (savedConfig) {
+            const updatedData = { ...sectionData, ...savedConfig };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
 
@@ -362,17 +372,37 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
+        let savedConfig: any;
         if (sectionData.id) {
-            const { id, ...dataWithoutId } = sectionData;
-            await this.clientRecordsService
+            const {
+                id,
+                productName,
+                qaDocPackageProviderContactName,
+                receivingDocsProviderContactName,
+                tempDataLoggerContactName,
+                ...dataWithoutId
+            } = sectionData;
+            savedConfig = await this.clientRecordsService
                 .updateDispositionProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
-            const { id, ...dataWithoutId } = sectionData;
-            const newConfig = await this.clientRecordsService
+            const {
+                id,
+                productName,
+                qaDocPackageProviderContactName,
+                receivingDocsProviderContactName,
+                tempDataLoggerContactName,
+                ...dataWithoutId
+            } = sectionData;
+            savedConfig = await this.clientRecordsService
                 .createDispositionProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            sectionData.id = newConfig?.id;
+        }
+
+        // Update form data with saved configuration (including ID)
+        if (savedConfig) {
+            const updatedData = { ...sectionData, ...savedConfig };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
 
@@ -454,6 +484,28 @@ export class CirSaveService {
 
     private async saveReturnsProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving returns process config ${sectionId}:`, sectionData);
+
+        let savedConfig: any;
+        if (sectionData.id) {
+            console.log(`Updating existing returns process config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .updateReturnsProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .toPromise();
+        } else {
+            console.log(`Creating new returns process config for client: ${clientRecordId}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .createReturnsProcessConfig(clientRecordId, dataWithoutId)
+                .toPromise();
+            console.log(`Created returns process config with ID: ${savedConfig?.data?.id || savedConfig?.id}`);
+        }
+
+        // Update form data with saved configuration (including ID)
+        if (savedConfig) {
+            const updatedData = { ...sectionData, ...savedConfig };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
     }
 
     private async saveDestructionProcessConfig(
@@ -462,10 +514,54 @@ export class CirSaveService {
         sectionData: any,
     ): Promise<void> {
         console.log(`Saving destruction process config ${sectionId}:`, sectionData);
+
+        let savedConfig: any;
+        if (sectionData.id) {
+            console.log(`Updating existing destruction process config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .updateDestructionProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .toPromise();
+        } else {
+            console.log(`Creating new destruction process config for client: ${clientRecordId}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .createDestructionProcessConfig(clientRecordId, dataWithoutId)
+                .toPromise();
+            console.log(`Created destruction process config with ID: ${savedConfig?.data?.id || savedConfig?.id}`);
+        }
+
+        // Update form data with saved configuration (including ID)
+        if (savedConfig) {
+            const updatedData = { ...sectionData, ...savedConfig };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
     }
 
     private async saveHCLotReleaseConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
         console.log(`Saving HC lot release config ${sectionId}:`, sectionData);
+
+        let savedConfig: any;
+        if (sectionData.id) {
+            console.log(`Updating existing HC lot release config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .updateHCLotReleaseConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .toPromise();
+        } else {
+            console.log(`Creating new HC lot release config for client: ${clientRecordId}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .createHCLotReleaseConfig(clientRecordId, dataWithoutId)
+                .toPromise();
+            console.log(`Created HC lot release config with ID: ${savedConfig?.data?.id || savedConfig?.id}`);
+        }
+
+        // Update form data with saved configuration (including ID)
+        if (savedConfig) {
+            const updatedData = { ...sectionData, ...savedConfig };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
     }
 
     private async saveMedicalDeviceReleaseConfig(
@@ -474,6 +570,23 @@ export class CirSaveService {
         sectionData: any,
     ): Promise<void> {
         console.log(`Saving medical device release config ${sectionId}:`, sectionData);
+
+        let savedConfig: any;
+        if (sectionData.id) {
+            console.log(`Updating existing medical device release config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .updateMedicalDeviceReleaseConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .toPromise();
+        } else {
+            console.log(`Creating new medical device release config for client: ${clientRecordId}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .createMedicalDeviceReleaseConfig(clientRecordId, dataWithoutId)
+                .toPromise();
+            sectionData.id = savedConfig?.data?.id || savedConfig?.id;
+            console.log(`Created medical device release config with ID: ${sectionData.id}`);
+        }
     }
 
     private async saveMandatoryProblemReportingConfig(
@@ -482,6 +595,23 @@ export class CirSaveService {
         sectionData: any,
     ): Promise<void> {
         console.log(`Saving mandatory problem reporting config ${sectionId}:`, sectionData);
+
+        let savedConfig: any;
+        if (sectionData.id) {
+            console.log(`Updating existing mandatory problem reporting config with ID: ${sectionData.id}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .updateMandatoryProblemReportingConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .toPromise();
+        } else {
+            console.log(`Creating new mandatory problem reporting config for client: ${clientRecordId}`);
+            const { id, ...dataWithoutId } = sectionData;
+            savedConfig = await this.clientRecordsService
+                .createMandatoryProblemReportingConfig(clientRecordId, dataWithoutId)
+                .toPromise();
+            sectionData.id = savedConfig?.data?.id || savedConfig?.id;
+            console.log(`Created mandatory problem reporting config with ID: ${sectionData.id}`);
+        }
     }
 
     private async saveShippingProcessConfig(
@@ -536,79 +666,6 @@ export class CirSaveService {
                 .createWarehouseDetails(clientRecordId, dataWithoutId)
                 .toPromise();
             sectionData.id = newWarehouse?.id;
-        }
-    }
-
-    private async handleRemovedSections(clientRecordId: string): Promise<void> {
-        const removedSections = this.formManagerService.getRemovedSections();
-
-        if (removedSections.size === 0) {
-            console.log('No removed sections to handle');
-            return;
-        }
-
-        console.log('=== HANDLING REMOVED SECTIONS ===');
-        console.log('Removed sections:', removedSections);
-
-        const removalPromises: Promise<void>[] = [];
-
-        removedSections.forEach((sectionData: any, sectionId: string) => {
-            if (sectionData?.id) {
-                console.log(`Handling removal of section ${sectionId} with data:`, sectionData);
-
-                const promise = this.deleteSectionById(sectionId, sectionData.id, clientRecordId);
-                if (promise) {
-                    removalPromises.push(promise);
-                }
-            }
-        });
-
-        if (removalPromises.length > 0) {
-            await Promise.all(removalPromises);
-            console.log(`Successfully deleted ${removalPromises.length} sections`);
-        }
-
-        console.log('=== REMOVED SECTIONS HANDLED ===');
-    }
-
-    private async deleteSectionById(sectionId: string, configId: string, clientRecordId?: string): Promise<void> {
-        try {
-            if (!clientRecordId) {
-                throw new Error('Client record ID is required for config deletion');
-            }
-
-            if (sectionId.startsWith('contacts')) {
-                // Contacts are deleted by CirAssociationService.handleRemovedContacts()
-                return;
-            } else if (sectionId.startsWith('complaints-process')) {
-                console.log(`Deleting complaints process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
-            } else if (sectionId.startsWith('recall-process')) {
-                console.log(`Deleting recall process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteRecallProcessConfig(clientRecordId, configId).toPromise();
-            } else if (sectionId.startsWith('disposition-process')) {
-                console.log(`Deleting disposition process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
-            } else if (sectionId.startsWith('pv-process')) {
-                console.log(`Deleting PV process config with ID: ${configId}`);
-                await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
-            } else if (sectionId.startsWith('temp-excursion-post-release')) {
-                console.log(`Deleting temp excursion config with ID: ${configId}`);
-                await this.clientRecordsService
-                    .deleteTempExcursionPostReleaseConfig(clientRecordId, configId)
-                    .toPromise();
-            } else if (sectionId.startsWith('destruction-process')) {
-                console.log(`Deleting destruction process config with ID: ${configId}`);
-                await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
-            } else if (sectionId.startsWith('warehouse-details')) {
-                console.log(`Deleting warehouse details with ID: ${configId}`);
-                await this.clientRecordsService.deleteWarehouseDetails(clientRecordId, configId).toPromise();
-            } else {
-                console.warn(`No delete method implemented for section type: ${sectionId}`);
-            }
-        } catch (error) {
-            console.error(`Error deleting section ${sectionId}:`, error);
-            throw error;
         }
     }
 

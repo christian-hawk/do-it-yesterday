@@ -15,7 +15,7 @@ export class ProductOrganizationRoleService {
             data.organizationId!,
         );
 
-        if (existingRole) {
+        if (existingRole && existingRole.roleType === data.roleType) {
             throw new ConflictException(
                 `Organization role already exists for product ${data.productId} and organization ${data.organizationId}`,
             );
@@ -96,24 +96,6 @@ export class ProductOrganizationRoleService {
         await this.productOrganizationRoleRepository.remove(productOrganizationRole);
     }
 
-    async removeByProductIdAndOrganizationId(productId: string, organizationId: string): Promise<void> {
-        await this.productOrganizationRoleRepository.removeByProductIdAndOrganizationId(productId, organizationId);
-    }
-
-    async removeByProductId(productId: string): Promise<void> {
-        const roles = await this.productOrganizationRoleRepository.findByProductId(productId);
-        if (roles.length > 0) {
-            await this.productOrganizationRoleRepository.remove(roles);
-        }
-    }
-
-    async removeByOrganizationId(organizationId: string): Promise<void> {
-        const roles = await this.productOrganizationRoleRepository.findByOrganizationId(organizationId);
-        if (roles.length > 0) {
-            await this.productOrganizationRoleRepository.remove(roles);
-        }
-    }
-
     private async clearPrimaryForRole(productId: string, roleType: OrganizationType): Promise<void> {
         const existingPrimaryRoles = await this.productOrganizationRoleRepository.findByProductIdRoleTypeAndPrimary(
             productId,
@@ -128,4 +110,4 @@ export class ProductOrganizationRoleService {
             }
         }
     }
-} 
+}

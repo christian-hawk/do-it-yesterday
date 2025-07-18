@@ -68,7 +68,10 @@ export class ProductTestingRequirementsEntity {
     @Column({ type: 'text', nullable: true, name: 'exemption_notes' })
     exemptionNotes: string;
 
-    @ApiProperty({ example: 'Send lots for Heavy metal to CAL', description: 'Additional comments specific to testing' })
+    @ApiProperty({
+        example: 'Send lots for Heavy metal to CAL',
+        description: 'Additional comments specific to testing',
+    })
     @Column({ type: 'text', nullable: true, name: 'comments' })
     comments: string;
 
@@ -83,4 +86,4 @@ export class ProductTestingRequirementsEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true, name: 'deleted_at' })
     deletedAt: Date | null;
-} 
+}

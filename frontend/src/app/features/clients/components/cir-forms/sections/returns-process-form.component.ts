@@ -14,71 +14,63 @@ import { FormSectionType } from '../core/form-section.interface';
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="md:col-span-2">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                            <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="noReturnPolicyForSterile"
-                                    inputId="noReturnPolicyForSterile"
-                                    [binary]="true"
-                                />
-                                <label for="noReturnPolicyForSterile" class="cursor-pointer"
-                                    >No Return Policy for Sterile Products</label
-                                >
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="allowReturnToStock"
-                                    inputId="allowReturnToStock"
-                                    [binary]="true"
-                                />
-                                <label for="allowReturnToStock" class="cursor-pointer">Allow Return to Stock</label>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="tempExcursionAssociated"
-                                    inputId="tempExcursionAssociated"
-                                    [binary]="true"
-                                />
-                                <label for="tempExcursionAssociated" class="cursor-pointer"
-                                    >Temperature Excursion Associated</label
-                                >
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <p-checkbox
-                                    formControlName="damageExpiredShortDated"
-                                    inputId="damageExpiredShortDated"
-                                    [binary]="true"
-                                />
-                                <label for="damageExpiredShortDated" class="cursor-pointer"
-                                    >Damage/Expired/Short-Dated</label
-                                >
-                            </div>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-sm mb-1"> Returns Form Used Reference </label>
-                        <input
-                            pInputText
-                            formControlName="returnsFormUsedRef"
-                            placeholder="Jazz Returns Form v2.1"
-                            class="w-full"
+                <div class="form-field">
+                    <div class="flex items-center gap-2">
+                        <p-checkbox
+                            formControlName="hasNoReturnPolicy"
+                            inputId="hasNoReturnPolicy"
+                            [binary]="true"
                             [readonly]="isReadOnly"
                         />
+                        <label for="hasNoReturnPolicy" class="cursor-pointer"> Client have a NO RETURN Policy </label>
                     </div>
-                    <div class="md:col-span-2">
-                        <label class="block text-sm mb-1"> Notes </label>
-                        <textarea
-                            pTextarea
-                            formControlName="notes"
-                            placeholder="Returns process notes"
-                            rows="3"
-                            class="w-full"
+                </div>
+
+                <div class="form-field">
+                    <label class="block text-sm mb-1">Comments</label>
+                    <textarea
+                        pTextarea
+                        formControlName="noReturnPolicyComments"
+                        rows="2"
+                        class="w-full"
+                        [readonly]="isReadOnly"
+                    ></textarea>
+                </div>
+
+                <div class="form-field">
+                    <div class="flex items-center gap-2">
+                        <p-checkbox
+                            formControlName="usesWarehouseReturnsForm"
+                            inputId="usesWarehouseReturnsForm"
+                            [binary]="true"
                             [readonly]="isReadOnly"
-                        >
-                        </textarea>
+                        />
+                        <label for="usesWarehouseReturnsForm" class="cursor-pointer">
+                            3PL/Warehouse's Returns Form Used
+                        </label>
                     </div>
+                </div>
+
+                <div class="form-field">
+                    <label class="block text-sm mb-1">Comments</label>
+                    <textarea
+                        pTextarea
+                        formControlName="warehouseReturnsFormComments"
+                        rows="3"
+                        class="w-full"
+                        [readonly]="isReadOnly"
+                    ></textarea>
+                </div>
+
+                <div class="form-field">
+                    <label class="block text-sm mb-1">Notes</label>
+                    <textarea
+                        pTextarea
+                        formControlName="notes"
+                        rows="6"
+                        class="w-full"
+                        [readonly]="isReadOnly"
+                    ></textarea>
                 </div>
             </form>
         </div>
@@ -89,12 +81,12 @@ export class ReturnsProcessFormComponent extends BaseFormComponent implements On
 
     createForm(): FormGroup {
         return this.fb.group({
-            noReturnPolicyForSterile: [false],
-            allowReturnToStock: [false],
-            tempExcursionAssociated: [false],
-            damageExpiredShortDated: [false],
-            returnsFormUsedRef: ['', [Validators.maxLength(255)]],
-            notes: ['', [Validators.maxLength(1000)]],
+            id: [null], // ✅ Dodałem pole ID!
+            hasNoReturnPolicy: [false],
+            usesWarehouseReturnsForm: [false],
+            noReturnPolicyComments: [''],
+            warehouseReturnsFormComments: [''],
+            notes: [''],
         });
     }
 

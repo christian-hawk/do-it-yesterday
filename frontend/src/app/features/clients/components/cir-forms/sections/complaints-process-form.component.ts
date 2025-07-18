@@ -5,6 +5,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
+
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection';
@@ -42,9 +43,13 @@ interface ComplaintsProcessConfig {
                         <qc-organization-selector
                             label="Intake Report Organization"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialOrganization()"
+                            [useTaggedDisplay]="true"
+                            [useInlineForm]="true"
+                            [showCreateButton]="true"
+                            [initialValue]="initialOrganization"
                             (organizationSelected)="onOrganizationSelected($event)"
                             (organizationCleared)="onOrganizationCleared()"
+                            (organizationCreated)="onOrganizationCreated($event)"
                         />
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-3">
@@ -137,7 +142,7 @@ interface ComplaintsProcessConfig {
                     <div class="space-y-4">
                         <div class="flex items-center gap-3">
                             <p-checkbox formControlName="reconciliationRequired" [binary]="true" />
-                            <label class=" font-medium text-gray-700"> Reconciliation Check Required </label>
+                            <label class=" "> Reconciliation Check Required </label>
                         </div>
 
                         <div *ngIf="form.get('reconciliationRequired')?.value" class="form-field">
@@ -215,28 +220,40 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         super.ngOnInit();
 
         if (this.initialData) {
-            console.log('Complaints process form initializing with data:', this.initialData);
             this.form.patchValue(this.initialData);
         }
     }
 
-    getInitialOrganization(): any {
-        const organizationId = this.initialData?.intakeReportOrganizationId;
-        if (organizationId) {
-            if (this.initialData?.intakeReportOrganization) {
-                // Full organization object available
-                return {
-                    id: organizationId,
-                    organizationName: this.initialData.intakeReportOrganization.organizationName,
-                    organizationType: this.initialData.intakeReportOrganization.organizationType,
-                    address: this.initialData.intakeReportOrganization.address,
-                };
-            } else {
-                // Only ID available - organization selector will load it
-                return { id: organizationId };
-            }
+    private cachedInitialOrganization: any = null;
+    private lastInitialDataHash: string = '';
+
+    // Use getter instead of method to avoid constant calls from template
+    get initialOrganization(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedOrganization();
+            this.lastInitialDataHash = currentHash;
         }
-        return null;
+        return this.cachedInitialOrganization;
+    }
+
+    private refreshCachedOrganization(): void {
+        if (this.initialData?.intakeReportOrganizationId) {
+            this.cachedInitialOrganization = {
+                id: this.initialData.intakeReportOrganizationId,
+                organizationName: this.initialData.intakeReportOrganizationName || '',
+            };
+        } else {
+            this.cachedInitialOrganization = null;
+        }
+    }
+
+    private getInitialDataHash(): string {
+        if (!this.initialData) return '';
+        return JSON.stringify({
+            intakeReportOrganizationId: this.initialData.intakeReportOrganizationId,
+            intakeReportOrganizationName: this.initialData.intakeReportOrganizationName,
+        });
     }
 
     onOrganizationSelected(organization: any): void {
@@ -249,6 +266,13 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
     onOrganizationCleared(): void {
         this.form.patchValue({
             intakeReportOrganizationId: '',
+        });
+        this.formChange.emit(this.form.value);
+    }
+
+    onOrganizationCreated(organization: any): void {
+        this.form.patchValue({
+            intakeReportOrganizationId: organization.id,
         });
         this.formChange.emit(this.form.value);
     }

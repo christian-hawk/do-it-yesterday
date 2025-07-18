@@ -9,24 +9,32 @@ import {
     inject,
     signal,
     OnDestroy,
-    ChangeDetectorRef,
     computed,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, Validators, FormControl, FormBuilder } from '@angular/forms';
+import { ReactiveFormsModule, FormsModule, FormGroup, Validators, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
-import { AutoCompleteModule } from 'primeng/autocomplete';
+import { DropdownModule } from 'primeng/dropdown';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
+import { EntityCacheService } from '../../../core/services/entity-cache.service';
 import { ContactResponseDto } from '@qc/shared';
-import { takeUntil } from 'rxjs/operators';
-import { Subject } from 'rxjs';
+import { takeUntil, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { Subject, BehaviorSubject } from 'rxjs';
 
 @Component({
     selector: 'qc-contact-selector',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, AutoCompleteModule, ButtonModule, DialogModule],
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        FormsModule,
+        InputTextModule,
+        DropdownModule,
+        ButtonModule,
+        DialogModule,
+    ],
     template: `
         <div class="form-field">
             <label class="block text-sm mb-1">
@@ -34,24 +42,24 @@ import { Subject } from 'rxjs';
                 <span *ngIf="required">*</span>
             </label>
             <div *ngIf="!selectedContact()" class="space-y-3">
-                <p-autoComplete
-                    #autoComplete
-                    [formControl]="searchControl"
-                    [suggestions]="filteredContacts"
+                <p-dropdown
+                    [options]="filteredContacts"
+                    [(ngModel)]="selectedContact"
                     optionLabel="fullName"
-                    placeholder="Type to search for existing contacts..."
-                    (completeMethod)="searchContacts($event)"
-                    (onSelect)="onContactSelected($event)"
-                    (onClear)="onClear()"
-                    (onFocus)="onContactFocus()"
-                    [dropdown]="true"
+                    placeholder="Select a contact..."
+                    (onChange)="onContactSelected($event)"
+                    (onShow)="onDropdownShow()"
+                    [showClear]="true"
+                    [filter]="true"
+                    filterBy="fullName"
+                    (onFilter)="onSearchChange($event.filter)"
                     styleClass="w-full"
-                    inputStyleClass="w-full p-3"
-                    panelStyleClass="autocomplete-panel"
+                    panelStyleClass="dropdown-panel"
                     scrollHeight="200px"
-                    [minLength]="0"
                     appendTo="body"
                     [class.border-rose-500]="hasValidationError()"
+                    [disabled]="disabled"
+                    [loading]="isSearching"
                 >
                     <ng-template let-contact pTemplate="item">
                         <div class="p-3">
@@ -62,7 +70,7 @@ import { Subject } from 'rxjs';
                             <div class="text-xs text-gray-400 mt-1" *ngIf="contact.email">{{ contact.email }}</div>
                         </div>
                     </ng-template>
-                </p-autoComplete>
+                </p-dropdown>
                 <div *ngIf="showCreateButton" class="text-center mt-3">
                     <p-button
                         severity="secondary"
@@ -71,7 +79,7 @@ import { Subject } from 'rxjs';
                         icon="pi pi-plus"
                         label="Add New Contact"
                         size="small"
-                        [disabled]="disabled || searchControl.disabled"
+                        [disabled]="disabled"
                     />
                 </div>
             </div>
@@ -94,7 +102,7 @@ import { Subject } from 'rxjs';
                     (click)="clearSelection()"
                     icon="pi pi-times"
                     size="small"
-                    [disabled]="disabled || searchControl.disabled"
+                    [disabled]="disabled"
                 />
             </div>
             <div *ngIf="hasValidationError()" class="text-rose-500 text-sm mt-1">
@@ -114,7 +122,7 @@ import { Subject } from 'rxjs';
             <form [formGroup]="createForm" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2"> Full Name * </label>
+                        <label class="block mb-2"> Full Name * </label>
                         <input
                             pInputText
                             formControlName="fullName"
@@ -128,7 +136,7 @@ import { Subject } from 'rxjs';
                     </div>
 
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2"> Position Title </label>
+                        <label class="block mb-2"> Position Title </label>
                         <input
                             pInputText
                             formControlName="positionTitle"
@@ -138,7 +146,7 @@ import { Subject } from 'rxjs';
                     </div>
 
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2"> Email * </label>
+                        <label class="block mb-2"> Email * </label>
                         <input
                             pInputText
                             formControlName="email"
@@ -153,7 +161,7 @@ import { Subject } from 'rxjs';
                     </div>
 
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2"> Phone </label>
+                        <label class="block mb-2"> Phone </label>
                         <input pInputText formControlName="phone" placeholder="+1 (555) 123-4567" class="w-full" />
                     </div>
                 </div>
@@ -189,21 +197,21 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Output() validationChange = new EventEmitter<boolean>();
 
     private clientRecordsService = inject(ClientRecordsService);
+    private entityCacheService = inject(EntityCacheService);
     private fb = inject(FormBuilder);
-    private cdr = inject(ChangeDetectorRef);
     private destroy$ = new Subject<void>();
+    private searchTerms$ = new BehaviorSubject<string>('');
 
     selectedContact = signal<ContactResponseDto | null>(null);
     allContacts = signal<ContactResponseDto[]>([]);
     filteredContacts: ContactResponseDto[] = [];
+    isSearching = false;
 
-    searchControl = new FormControl('');
     createForm!: FormGroup;
     showCreateModal = false;
     touched = signal<boolean>(false);
 
     private loadedContactId: string | null = null;
-    private allContactsLoaded = false;
 
     isValid = computed(() => {
         if (!this.required) return true;
@@ -214,24 +222,17 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
         return this.required && this.touched() && !this.selectedContact();
     });
 
-    getValidationError(): string {
-        if (!this.hasValidationError()) return '';
-        return 'Please select a contact from the list or create a new one';
-    }
-
     ngOnInit(): void {
         this.setupCreateForm();
-        this.updateDisabledState();
+        this.setupSearch();
         this.handleInitialValue();
         this.emitValidationChange();
+        // Contacts will be loaded lazily when dropdown is opened
     }
 
     ngOnChanges(changes: SimpleChanges): void {
-        if (changes['initialValue'] && !changes['initialValue'].firstChange) {
+        if (changes['initialValue']) {
             this.handleInitialValue();
-        }
-        if (changes['disabled']) {
-            this.updateDisabledState();
         }
         if (changes['required']) {
             this.emitValidationChange();
@@ -243,16 +244,72 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
         this.destroy$.complete();
     }
 
-    private emitValidationChange(): void {
-        this.validationChange.emit(this.isValid());
+    private setupSearch(): void {
+        this.searchTerms$
+            .pipe(
+                debounceTime(300),
+                distinctUntilChanged(),
+                switchMap((searchTerm) => {
+                    this.isSearching = true;
+                    return this.entityCacheService.getContacts(searchTerm, 1, 100);
+                }),
+                takeUntil(this.destroy$),
+            )
+            .subscribe({
+                next: (result) => {
+                    this.filteredContacts = result.items;
+                    this.isSearching = false;
+                },
+                error: (error) => {
+                    console.error('Error searching contacts:', error);
+                    this.isSearching = false;
+                },
+            });
     }
 
-    private updateDisabledState(): void {
-        if (this.disabled) {
-            this.searchControl.disable();
-        } else {
-            this.searchControl.enable();
+    private loadInitialContacts(): void {
+        this.entityCacheService
+            .getContacts('', 1, 100)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (result) => {
+                    this.allContacts.set(result.items);
+                    this.filteredContacts = result.items;
+                },
+                error: (error) => {
+                    console.error('Error loading contacts:', error);
+                },
+            });
+    }
+
+    onSearchChange(searchTerm: string): void {
+        this.searchTerms$.next(searchTerm);
+    }
+
+    onDropdownShow(): void {
+        // Load contacts lazily when dropdown is opened
+        if (this.allContacts().length === 0) {
+            this.loadInitialContacts();
         }
+    }
+
+    onContactSelected(event: any): void {
+        this.touched.set(true);
+        const contact = event.value;
+        if (contact) {
+            this.selectedContact.set(contact);
+            this.contactSelected.emit(contact);
+        } else {
+            this.selectedContact.set(null);
+            this.contactCleared.emit();
+        }
+        this.emitValidationChange();
+    }
+
+    clearSelection(): void {
+        this.selectedContact.set(null);
+        this.contactCleared.emit();
+        this.emitValidationChange();
     }
 
     private setupCreateForm(): void {
@@ -297,94 +354,6 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
             });
     }
 
-    onContactFocus(): void {
-        this.touched.set(true);
-        this.emitValidationChange();
-    }
-
-    searchContacts(event: any): void {
-        this.touched.set(true);
-        const query = event.query || '';
-
-        if (query.length === 0) {
-            if (!this.allContactsLoaded) {
-                this.clientRecordsService
-                    .getAllContacts()
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe({
-                        next: (contacts: ContactResponseDto[]) => {
-                            this.allContacts.set(contacts);
-                            this.filteredContacts = [...contacts];
-                            this.allContactsLoaded = true;
-                            this.cdr.detectChanges();
-                        },
-                        error: (error: any) => {
-                            console.error('Error loading contacts:', error);
-                            this.filteredContacts = [];
-                            this.cdr.detectChanges();
-                        },
-                    });
-            } else {
-                this.filteredContacts = [...this.allContacts()];
-                this.cdr.detectChanges();
-            }
-        } else {
-            if (this.allContactsLoaded) {
-                const filtered = this.allContacts().filter(
-                    (contact) =>
-                        contact.fullName?.toLowerCase().includes(query.toLowerCase()) ||
-                        contact.positionTitle?.toLowerCase().includes(query.toLowerCase()) ||
-                        contact.email?.toLowerCase().includes(query.toLowerCase()),
-                );
-                this.filteredContacts = [...filtered];
-                this.cdr.detectChanges();
-            } else {
-                this.clientRecordsService
-                    .getAllContacts()
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe({
-                        next: (contacts: ContactResponseDto[]) => {
-                            this.allContacts.set(contacts);
-                            this.allContactsLoaded = true;
-
-                            const filtered = contacts.filter(
-                                (contact) =>
-                                    contact.fullName?.toLowerCase().includes(query.toLowerCase()) ||
-                                    contact.positionTitle?.toLowerCase().includes(query.toLowerCase()) ||
-                                    contact.email?.toLowerCase().includes(query.toLowerCase()),
-                            );
-                            this.filteredContacts = [...filtered];
-                            this.cdr.detectChanges();
-                        },
-                        error: (error: any) => {
-                            console.error('Error loading contacts:', error);
-                            this.filteredContacts = [];
-                            this.cdr.detectChanges();
-                        },
-                    });
-            }
-        }
-    }
-
-    onContactSelected(event: any): void {
-        const contact = event.value as ContactResponseDto;
-        this.selectedContact.set(contact);
-        this.contactSelected.emit(contact);
-        this.emitValidationChange();
-    }
-
-    onClear(): void {
-        this.contactCleared.emit();
-        this.emitValidationChange();
-    }
-
-    clearSelection(): void {
-        this.selectedContact.set(null);
-        this.searchControl.setValue('');
-        this.contactCleared.emit();
-        this.emitValidationChange();
-    }
-
     openCreateModal(): void {
         this.showCreateModal = true;
         this.touched.set(true);
@@ -406,7 +375,10 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                         this.selectedContact.set(contact);
                         this.contactSelected.emit(contact);
                         this.closeCreateModal();
-                        this.allContactsLoaded = false; // Reset to reload contacts
+                        this.allContacts.update((contacts) => [...contacts, contact]);
+                        this.filteredContacts = [...this.filteredContacts, contact];
+                        // Invalidate cache since we created a new contact
+                        this.entityCacheService.invalidateContactsCache();
                         this.emitValidationChange();
                     },
                     error: (error: any) => {
@@ -437,8 +409,17 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
         return 'Invalid field';
     }
 
+    getValidationError(): string {
+        if (!this.hasValidationError()) return '';
+        return 'Please select a contact from the list or create a new one';
+    }
+
     markAsTouched(): void {
         this.touched.set(true);
         this.emitValidationChange();
+    }
+
+    private emitValidationChange(): void {
+        this.validationChange.emit(this.isValid());
     }
 }

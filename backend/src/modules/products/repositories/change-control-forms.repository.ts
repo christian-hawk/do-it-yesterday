@@ -15,4 +15,4 @@ export class ChangeControlFormsRepository extends BaseRepository<ChangeControlFo
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

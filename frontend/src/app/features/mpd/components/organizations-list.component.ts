@@ -38,7 +38,7 @@ import { OrganizationFormComponent } from '../../../shared/components/entity-sel
     template: `
         <p-toast />
         <p-confirmDialog />
-        
+
         <div class="p-6">
             <p-toolbar styleClass="mb-4">
                 <div class="flex flex-wrap gap-2">
@@ -94,42 +94,36 @@ import { OrganizationFormComponent } from '../../../shared/components/entity-sel
                             <div class="font-medium">{{ organization.organizationName }}</div>
                         </td>
                         <td>
-                            <p-tag
-                                [value]="organization.organizationType"
-                                severity="info"
-                            />
+                            <p-tag [value]="organization.organizationType" severity="info" />
                         </td>
                         <td>
                             <div class="text-sm">{{ organization.address || '-' }}</div>
                         </td>
-                                                 <td>{{ organization.address || '-' }}</td>
+                        <td>{{ organization.address || '-' }}</td>
                         <td>
                             <div class="flex flex-wrap gap-1">
-                                <p-tag
-                                    *ngIf="organization.hasDel"
-                                    value="DEL"
-                                    severity="success"
-                                    size="small"
-                                />
+                                <p-tag *ngIf="organization.hasDel" value="DEL" severity="success" size="small" />
                                 <p-tag
                                     *ngIf="organization.hasNhpSiteLicence"
                                     value="NHP"
                                     severity="success"
                                     size="small"
                                 />
-                                <p-tag
-                                    *ngIf="organization.hasMdel"
-                                    value="MDEL"
-                                    severity="success"
-                                    size="small"
-                                />
+                                <p-tag *ngIf="organization.hasMdel" value="MDEL" severity="success" size="small" />
                                 <p-tag
                                     *ngIf="organization.hasDealersLicence"
                                     value="Dealers"
                                     severity="success"
                                     size="small"
                                 />
-                                <span *ngIf="!organization.hasDel && !organization.hasNhpSiteLicence && !organization.hasMdel && !organization.hasDealersLicence">
+                                <span
+                                    *ngIf="
+                                        !organization.hasDel &&
+                                        !organization.hasNhpSiteLicence &&
+                                        !organization.hasMdel &&
+                                        !organization.hasDealersLicence
+                                    "
+                                >
                                     -
                                 </span>
                             </div>
@@ -219,7 +213,7 @@ export class OrganizationsListComponent implements OnInit {
     filteredOrganizations = signal<OrganizationResponseDto[]>([]);
     loading = signal(false);
     selectedOrganization = signal<OrganizationResponseDto | null>(null);
-    
+
     showCreateDialog = signal(false);
     showEditDialog = signal(false);
 
@@ -242,18 +236,19 @@ export class OrganizationsListComponent implements OnInit {
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to load organizations'
+                    detail: 'Failed to load organizations',
                 });
                 this.loading.set(false);
-            }
+            },
         });
     }
 
     filterOrganizations() {
-        const filtered = this.organizations().filter(org =>
-            org.organizationName.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
-            (org.address && org.address.toLowerCase().includes(this.searchTerm.toLowerCase())) ||
-            (org.organizationType && org.organizationType.toLowerCase().includes(this.searchTerm.toLowerCase()))
+        const filtered = this.organizations().filter(
+            (org) =>
+                org.organizationName.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
+                (org.address && org.address.toLowerCase().includes(this.searchTerm.toLowerCase())) ||
+                (org.organizationType && org.organizationType.toLowerCase().includes(this.searchTerm.toLowerCase())),
         );
         this.filteredOrganizations.set(filtered);
     }
@@ -282,7 +277,7 @@ export class OrganizationsListComponent implements OnInit {
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Success',
-                    detail: 'Organization created successfully'
+                    detail: 'Organization created successfully',
                 });
                 this.loadOrganizations();
                 this.closeCreateDialog();
@@ -291,9 +286,9 @@ export class OrganizationsListComponent implements OnInit {
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to create organization'
+                    detail: 'Failed to create organization',
                 });
-            }
+            },
         });
     }
 
@@ -305,7 +300,7 @@ export class OrganizationsListComponent implements OnInit {
                     this.messageService.add({
                         severity: 'success',
                         summary: 'Success',
-                        detail: 'Organization updated successfully'
+                        detail: 'Organization updated successfully',
                     });
                     this.loadOrganizations();
                     this.closeEditDialog();
@@ -314,9 +309,9 @@ export class OrganizationsListComponent implements OnInit {
                     this.messageService.add({
                         severity: 'error',
                         summary: 'Error',
-                        detail: 'Failed to update organization'
+                        detail: 'Failed to update organization',
                     });
-                }
+                },
             });
         }
     }
@@ -333,7 +328,7 @@ export class OrganizationsListComponent implements OnInit {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
-                            detail: 'Organization deleted successfully'
+                            detail: 'Organization deleted successfully',
                         });
                         this.loadOrganizations();
                     },
@@ -341,36 +336,36 @@ export class OrganizationsListComponent implements OnInit {
                         this.messageService.add({
                             severity: 'error',
                             summary: 'Error',
-                            detail: 'Failed to delete organization'
+                            detail: 'Failed to delete organization',
                         });
-                    }
+                    },
                 });
-            }
+            },
         });
     }
 
     onContextMenu(event: Event, organization: OrganizationResponseDto) {
         event.preventDefault();
         this.selectedOrganization.set(organization);
-        
+
         this.contextMenuItems = [
             {
                 label: 'View Details',
                 icon: 'pi pi-eye',
-                command: () => this.router.navigate(['/mpd/organizations', organization.id])
+                command: () => this.router.navigate(['/mpd/organizations', organization.id]),
             },
             {
                 label: 'Edit',
                 icon: 'pi pi-pencil',
-                command: () => this.openEditDialog(organization)
+                command: () => this.openEditDialog(organization),
             },
             {
                 label: 'Delete',
                 icon: 'pi pi-trash',
-                command: () => this.deleteOrganization(organization)
-            }
+                command: () => this.deleteOrganization(organization),
+            },
         ];
 
         this.cm.show(event);
     }
-} 
+}

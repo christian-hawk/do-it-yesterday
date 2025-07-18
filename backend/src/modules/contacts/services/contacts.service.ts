@@ -26,15 +26,24 @@ export class ContactService {
      * @returns Promise containing paginated contact results with metadata
      */
     async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ContactEntity>> {
-        const { page = 1, limit = 10 } = query;
+        const { page = 1, limit = 10, search } = query;
         const offset = (page - 1) * limit;
 
-        const [items, totalCount] = await this.contactRepository.findAndCountExtended({
-            where: {},
-            orderBy: { field: 'fullName', direction: 'ASC' },
-            limit,
-            offset,
-        });
+        const queryBuilder = this.contactRepository.createQueryBuilder('contact');
+
+        if (search && search.trim()) {
+            const searchTerm = search.trim();
+            queryBuilder.where(
+                '(contact.fullName ILIKE :searchTerm OR contact.email ILIKE :searchTerm OR contact.positionTitle ILIKE :searchTerm)',
+                { searchTerm: `%${searchTerm}%` },
+            );
+        }
+
+        queryBuilder.andWhere('contact.deletedAt IS NULL');
+        queryBuilder.orderBy('contact.fullName', 'ASC');
+        queryBuilder.skip(offset).take(limit);
+
+        const [items, totalCount] = await queryBuilder.getManyAndCount();
 
         return {
             items,

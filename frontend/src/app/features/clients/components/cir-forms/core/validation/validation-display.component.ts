@@ -11,11 +11,7 @@ import { FieldValidationConfig } from './validation-rule.interface';
     template: `
         <div class="validation-container">
             <div class="field-label-container flex items-center gap-1">
-                <label
-                    [for]="fieldId"
-                    class="block text-sm font-medium text-gray-700 mb-1"
-                    [class.required]="isRequired"
-                >
+                <label [for]="fieldId" class="block text-sm  mb-1" [class.required]="isRequired">
                     {{ label }}
                     <span *ngIf="isRequired" class="text-red-500 ml-1">*</span>
                 </label>

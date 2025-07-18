@@ -6,9 +6,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class ProductTestingRequirementsService {
-    constructor(
-        private readonly productTestingRequirementsRepository: ProductTestingRequirementsRepository,
-    ) {}
+    constructor(private readonly productTestingRequirementsRepository: ProductTestingRequirementsRepository) {}
 
     async create(data: Partial<ProductTestingRequirementsEntity>): Promise<ProductTestingRequirementsEntity> {
         const testingRequirement = this.productTestingRequirementsRepository.create(data);
@@ -56,7 +54,10 @@ export class ProductTestingRequirementsService {
         });
     }
 
-    async update(id: string, data: Partial<ProductTestingRequirementsEntity>): Promise<ProductTestingRequirementsEntity> {
+    async update(
+        id: string,
+        data: Partial<ProductTestingRequirementsEntity>,
+    ): Promise<ProductTestingRequirementsEntity> {
         const testingRequirement = await this.findOne(id);
         Object.assign(testingRequirement, data);
         return await this.productTestingRequirementsRepository.save(testingRequirement);
@@ -66,4 +67,4 @@ export class ProductTestingRequirementsService {
         const testingRequirement = await this.findOne(id);
         await this.productTestingRequirementsRepository.remove(testingRequirement);
     }
-} 
+}

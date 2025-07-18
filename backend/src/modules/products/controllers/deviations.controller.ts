@@ -12,9 +12,7 @@ import { DeviationsEntity } from '../entities';
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class DeviationsController {
-    constructor(
-        private readonly deviationsService: DeviationsService,
-    ) {}
+    constructor(private readonly deviationsService: DeviationsService) {}
 
     @Post()
     @ApiOperation({ summary: 'Create a new deviation' })
@@ -56,7 +54,10 @@ export class DeviationsController {
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     @ApiBody({ type: DeviationsEntity })
     @ApiResourceResponse(DeviationsEntity, { description: 'Deviation updated successfully' })
-    async update(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: Partial<DeviationsEntity>): Promise<DeviationsEntity> {
+    async update(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() updateDto: Partial<DeviationsEntity>,
+    ): Promise<DeviationsEntity> {
         return await this.deviationsService.update(id, updateDto);
     }
 

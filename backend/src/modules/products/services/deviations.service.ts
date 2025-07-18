@@ -6,9 +6,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class DeviationsService {
-    constructor(
-        private readonly deviationsRepository: DeviationsRepository,
-    ) {}
+    constructor(private readonly deviationsRepository: DeviationsRepository) {}
 
     async create(data: Partial<DeviationsEntity>): Promise<DeviationsEntity> {
         const deviation = this.deviationsRepository.create(data);
@@ -66,4 +64,4 @@ export class DeviationsService {
         const deviation = await this.findOne(id);
         await this.deviationsRepository.remove(deviation);
     }
-} 
+}

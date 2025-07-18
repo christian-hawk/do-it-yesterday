@@ -39,15 +39,24 @@ export class ProductService {
      * @returns Promise containing paginated product results with metadata
      */
     async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ProductEntity>> {
-        const { page = 1, limit = 10 } = query;
+        const { page = 1, limit = 10, search } = query;
         const offset = (page - 1) * limit;
 
-        const [items, totalCount] = await this.productRepository.findAndCountExtended({
-            where: {},
-            orderBy: { field: 'productName', direction: 'ASC' },
-            limit,
-            offset,
-        });
+        const queryBuilder = this.productRepository.createQueryBuilder('product');
+
+        if (search && search.trim()) {
+            const searchTerm = search.trim();
+            queryBuilder.where(
+                '(product.productName ILIKE :searchTerm OR product.alternateName ILIKE :searchTerm OR product.clientProductNumber ILIKE :searchTerm)',
+                { searchTerm: `%${searchTerm}%` },
+            );
+        }
+
+        queryBuilder.andWhere('product.deletedAt IS NULL');
+        queryBuilder.orderBy('product.productName', 'ASC');
+        queryBuilder.skip(offset).take(limit);
+
+        const [items, totalCount] = await queryBuilder.getManyAndCount();
 
         return {
             items,

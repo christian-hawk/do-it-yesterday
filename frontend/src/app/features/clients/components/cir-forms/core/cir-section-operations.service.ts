@@ -81,14 +81,14 @@ export class CirSectionOperationsService {
     getSectionTitle(section: DynamicFormSection): string {
         const baseType = this.getSectionTypeFromId(section.id);
         const sectionData = this.formManagerService.getSectionData(section.id);
-        
+
         // Try to get entity name from section data
         const entityName = this.getEntityNameFromData(baseType, sectionData);
-        
+
         if (entityName) {
             return entityName;
         }
-        
+
         // Fallback to original logic if no entity name found
         const sectionsOfSameType = this.dynamicSections().filter((s) => s.id.startsWith(baseType));
 
@@ -110,7 +110,25 @@ export class CirSectionOperationsService {
             case 'products':
                 return sectionData.productName || null;
             case 'contacts':
-                return sectionData.fullName || `${sectionData.firstName || ''} ${sectionData.lastName || ''}`.trim() || null;
+                return (
+                    sectionData.fullName ||
+                    `${sectionData.firstName || ''} ${sectionData.lastName || ''}`.trim() ||
+                    null
+                );
+            case 'disposition-process':
+                return sectionData.productName || null;
+            case 'complaints-process':
+                return sectionData.intakeReportOrganizationName || null;
+            case 'pv-process':
+                // For PV, could show multiple orgs, but let's show the first one
+                return (
+                    sectionData.aeAssessmentOrganizationName ||
+                    sectionData.pmsOrganizationName ||
+                    sectionData.literatureSearchOrganizationName ||
+                    null
+                );
+            case 'temp-excursion-post-release':
+                return sectionData.intakeOrganizationName || null;
             default:
                 return null;
         }
@@ -120,29 +138,29 @@ export class CirSectionOperationsService {
         const baseType = this.getSectionTypeFromId(section.id);
         const sectionData = this.formManagerService.getSectionData(section.id);
         const entityName = this.getEntityNameFromData(baseType, sectionData);
-        
+
         if (entityName) {
             return {
                 title: entityName,
-                subtitle: this.getSectionTitleForType(baseType)
+                subtitle: this.getSectionTitleForType(baseType),
             };
         }
-        
+
         // Fallback to original logic
         const sectionsOfSameType = this.dynamicSections().filter((s) => s.id.startsWith(baseType));
-        
+
         if (sectionsOfSameType.length > 1) {
             const currentIndex = sectionsOfSameType.findIndex((s) => s.id === section.id);
             const instanceNumber = currentIndex + 1;
             return {
                 title: `${this.getSectionTitleForType(baseType)} #${instanceNumber}`,
-                subtitle: null
+                subtitle: null,
             };
         }
-        
+
         return {
             title: this.getSectionTitleForType(baseType),
-            subtitle: null
+            subtitle: null,
         };
     }
 

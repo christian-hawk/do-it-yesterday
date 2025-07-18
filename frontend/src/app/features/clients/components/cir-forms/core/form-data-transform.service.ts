@@ -146,6 +146,8 @@ export class FormDataTransformService {
                     specialLabNotes: org.specialLabNotes || '',
                     lotReleaseBlockedUntilConfirmatory: org.lotReleaseBlockedUntilConfirmatory || false,
                     lotReleaseComments: org.lotReleaseComments || '',
+                    // Organization contacts
+                    organizationContacts: org.contacts || [],
                 };
                 console.log(`Populated organization section ${sectionId} with:`, org);
             });
@@ -223,33 +225,76 @@ export class FormDataTransformService {
                 };
             }
 
-            if (configs.disposition) {
-                console.log('Processing disposition process section');
-                populatedData['disposition-process'] = {
-                    id: configs.disposition.id,
-                    productId: configs.disposition.productId || '',
-                    qaDocPackageProviderContactId: configs.disposition.qaDocPackageProviderContactId || '',
-                    receivingDocsProviderContactId: configs.disposition.receivingDocsProviderContactId || '',
-                    tempDataLoggerContactId: configs.disposition.tempDataLoggerContactId || '',
-                    samplingRequired: configs.disposition.samplingRequired || false,
-                    samplingNotes: configs.disposition.samplingNotes || '',
-                    packagingInspectionByQnc: configs.disposition.packagingInspectionByQnc || false,
-                    testSampleRequiresDatalogger: configs.disposition.testSampleRequiresDatalogger || false,
-                    sampleRequestEmailTo: configs.disposition.sampleRequestEmailTo || '',
-                    sampleRequestEmailCc: configs.disposition.sampleRequestEmailCc || '',
-                    releaseNotificationFormat: configs.disposition.releaseNotificationFormat || '',
-                    approvalEmailTo: configs.disposition.approvalEmailTo || '',
-                    approvalEmailCc: configs.disposition.approvalEmailCc || '',
-                    assessmentNotes: configs.disposition.assessmentNotes || '',
-                    notes: configs.disposition.notes || '',
-                };
+            if (configs.disposition && Array.isArray(configs.disposition)) {
+                console.log('Processing', configs.disposition.length, 'disposition process sections');
+                configs.disposition.forEach((config: any, index: number) => {
+                    const sectionId = index === 0 ? 'disposition-process' : `disposition-process-${index + 1}`;
+
+                    // Find product name from products array based on productId
+                    let productName = '';
+                    if (config.productId && record.products && Array.isArray(record.products)) {
+                        const product = record.products.find((p: any) => p.id === config.productId);
+                        productName = product?.productName || '';
+                    }
+
+                    // Find contact names from contacts array based on contactIds
+                    let qaDocPackageProviderContactName = '';
+                    let receivingDocsProviderContactName = '';
+                    let tempDataLoggerContactName = '';
+
+                    if (record.contacts && Array.isArray(record.contacts)) {
+                        if (config.qaDocPackageProviderContactId) {
+                            const contact = record.contacts.find(
+                                (c: any) => c.id === config.qaDocPackageProviderContactId,
+                            );
+                            qaDocPackageProviderContactName = contact?.fullName || '';
+                        }
+                        if (config.receivingDocsProviderContactId) {
+                            const contact = record.contacts.find(
+                                (c: any) => c.id === config.receivingDocsProviderContactId,
+                            );
+                            receivingDocsProviderContactName = contact?.fullName || '';
+                        }
+                        if (config.tempDataLoggerContactId) {
+                            const contact = record.contacts.find((c: any) => c.id === config.tempDataLoggerContactId);
+                            tempDataLoggerContactName = contact?.fullName || '';
+                        }
+                    }
+
+                    populatedData[sectionId] = {
+                        id: config.id,
+                        productId: config.productId || '',
+                        productName: productName,
+                        qaDocPackageProviderContactId: config.qaDocPackageProviderContactId || '',
+                        qaDocPackageProviderContactName: qaDocPackageProviderContactName,
+                        receivingDocsProviderContactId: config.receivingDocsProviderContactId || '',
+                        receivingDocsProviderContactName: receivingDocsProviderContactName,
+                        tempDataLoggerContactId: config.tempDataLoggerContactId || '',
+                        tempDataLoggerContactName: tempDataLoggerContactName,
+                        samplingRequired: config.samplingRequired || false,
+                        samplingNotes: config.samplingNotes || '',
+                        packagingInspectionByQnc: config.packagingInspectionByQnc || false,
+                        packagingInspectionByQncComments: config.packagingInspectionByQncComments || '',
+                        testSampleRequiresDatalogger: config.testSampleRequiresDatalogger || false,
+                        testSampleRequiresDataloggerComments: config.testSampleRequiresDataloggerComments || '',
+                        sampleRequestEmailTo: config.sampleRequestEmailTo || '',
+                        sampleRequestEmailCc: config.sampleRequestEmailCc || '',
+                        releaseNotificationFormat: config.releaseNotificationFormat || '',
+                        approvalEmailTo: config.approvalEmailTo || '',
+                        approvalEmailCc: config.approvalEmailCc || '',
+                        assessmentNotes: config.assessmentNotes || '',
+                        notes: config.notes || '',
+                    };
+                });
             }
 
             if (configs.complaints) {
                 console.log('Processing complaints process section');
+
                 populatedData['complaints-process'] = {
                     id: configs.complaints.id,
                     intakeReportOrganizationId: configs.complaints.intakeReportOrganizationId || '',
+                    intakeReportOrganizationName: configs.complaints.intakeReportOrganizationName || '',
                     intakeReportEmail: configs.complaints.intakeReportEmail || '',
                     intakeReportPhone: configs.complaints.intakeReportPhone || '',
                     firstProvidedToEmail: configs.complaints.firstProvidedToEmail || '',
@@ -260,30 +305,51 @@ export class FormDataTransformService {
                     investigationReportFrom: configs.complaints.investigationReportFrom || '',
                     notes: configs.complaints.notes || '',
                 };
+
+                console.log('Complaints process populatedData:', populatedData['complaints-process']);
             }
 
             if (configs.pv) {
                 console.log('Processing PV process section');
+
                 populatedData['pv-process'] = {
                     id: configs.pv.id,
                     aeAssessmentOrganizationId: configs.pv.aeAssessmentOrganizationId || '',
+                    aeAssessmentOrganizationName: configs.pv.aeAssessmentOrganizationName || '',
                     aeReportingEmail: configs.pv.aeReportingEmail || '',
                     pmsOrganizationId: configs.pv.pmsOrganizationId || '',
+                    pmsOrganizationName: configs.pv.pmsOrganizationName || '',
                     pmsEmail: configs.pv.pmsEmail || '',
                     literatureSearchOrganizationId: configs.pv.literatureSearchOrganizationId || '',
+                    literatureSearchOrganizationName: configs.pv.literatureSearchOrganizationName || '',
                     notes: configs.pv.notes || '',
                 };
             }
 
             if (configs.tempExcursion) {
                 console.log('Processing temp excursion process section');
+
                 populatedData['temp-excursion-post-release'] = {
                     id: configs.tempExcursion.id,
                     howEventLogged: configs.tempExcursion.howEventLogged || '',
                     intakeOrganizationId: configs.tempExcursion.intakeOrganizationId || '',
+                    intakeOrganizationName: configs.tempExcursion.intakeOrganizationName || '',
                     clientQaContactEmail: configs.tempExcursion.clientQaContactEmail || '',
                     clientProcedureRef: configs.tempExcursion.clientProcedureRef || '',
                     notes: configs.tempExcursion.notes || '',
+                };
+            }
+
+            if (configs.returns) {
+                console.log('Processing returns process section');
+
+                populatedData['returns-process'] = {
+                    id: configs.returns.id,
+                    hasNoReturnPolicy: configs.returns.hasNoReturnPolicy || false,
+                    usesWarehouseReturnsForm: configs.returns.usesWarehouseReturnsForm || false,
+                    noReturnPolicyComments: configs.returns.noReturnPolicyComments || '',
+                    warehouseReturnsFormComments: configs.returns.warehouseReturnsFormComments || '',
+                    notes: configs.returns.notes || '',
                 };
             }
 

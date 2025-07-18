@@ -83,20 +83,16 @@ export class BatchRecordsService extends ApiService {
 
     getByProductId(productId: string): Observable<BatchRecordsResponseDto[]> {
         return this.getPaginated<BatchRecordsResponseDto>(`/products/${productId}/batch-records`).pipe(
-            map((response) => response.data)
+            map((response) => response.data),
         );
     }
 
     create(data: CreateBatchRecordsRequestDto): Observable<BatchRecordsResponseDto> {
-        return this.post<BatchRecordsResponseDto>('', data).pipe(
-            map((response) => response.data)
-        );
+        return this.post<BatchRecordsResponseDto>('', data).pipe(map((response) => response.data));
     }
 
     update(id: string, data: UpdateBatchRecordsRequestDto): Observable<BatchRecordsResponseDto> {
-        return this.put<BatchRecordsResponseDto>(`${id}`, data).pipe(
-            map((response) => response.data)
-        );
+        return this.put<BatchRecordsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
     }
 
     deleteById(id: string): Observable<void> {
@@ -104,14 +100,10 @@ export class BatchRecordsService extends ApiService {
     }
 
     getAll(): Observable<BatchRecordsResponseDto[]> {
-        return this.getPaginated<BatchRecordsResponseDto>('').pipe(
-            map((response) => response.data)
-        );
+        return this.getPaginated<BatchRecordsResponseDto>('').pipe(map((response) => response.data));
     }
 
     getById(id: string): Observable<BatchRecordsResponseDto> {
-        return this.get<BatchRecordsResponseDto>(id).pipe(
-            map((response) => response.data)
-        );
+        return this.get<BatchRecordsResponseDto>(id).pipe(map((response) => response.data));
     }
-} 
+}

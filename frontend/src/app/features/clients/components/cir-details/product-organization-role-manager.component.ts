@@ -9,7 +9,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { CheckboxModule } from 'primeng/checkbox';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
-import { Subject, forkJoin } from 'rxjs';
+import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { OrganizationSelectorComponent } from '../../../../shared/components/entity-selection/organization-selector.component';
@@ -47,30 +47,21 @@ enum OrganizationSelectionMode {
     ],
     providers: [MessageService],
     template: `
-        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc mb-6">
-            <div class="p-6 border-b border-gray-200">
-                <div class="flex justify-between items-center">
-                    <h3 class="text-xl font-semibold text-gray-800">Organizations & Roles</h3>
-                    <p-button
-                        icon="pi pi-plus"
-                        label="Add"
-                        (click)="showAddRoleDialog()"
-                        severity="success"
-                        size="small"
-                    >
-                    </p-button>
-                </div>
+        <div>
+            <div class="flex justify-between items-center items-center mb-4 border-t border-t-gray-200 pt-5">
+                <h4 class="text-lg font-semibold">Organizations & Roles</h4>
+                <p-button icon="pi pi-plus" label="Add" (click)="showAddRoleDialog()" severity="success" size="small" />
             </div>
 
-            <div class="p-6" *ngIf="organizationRoles().length > 0; else noRoles">
-                <div class="space-y-4">
+            <div *ngIf="organizationRoles().length > 0; else noRoles">
+                <div class="space-y-2">
                     <div
                         *ngFor="let role of organizationRoles()"
-                        class="border border-gray-200 rounded-lg p-4 bg-gray-50"
+                        class="border border-gray-200 rounded-md py-2 px-4 bg-gray-50"
                     >
-                        <div class="flex justify-between items-start">
+                        <div class="flex justify-between items-center">
                             <div class="flex-1">
-                                <div class="flex items-center gap-3 mb-2">
+                                <div class="flex items-center gap-3">
                                     <h4 class="font-medium text-gray-900">{{ role.organizationName }}</h4>
                                     <span
                                         class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-blue-100 text-blue-800"
@@ -84,7 +75,9 @@ enum OrganizationSelectionMode {
                                         Primary
                                     </span>
                                 </div>
-                                <p *ngIf="role.notes" class="text-sm text-gray-600">{{ role.notes }}</p>
+                                <div *ngIf="role.notes" class="text-sm opacity-50 mt-1 whitespace-pre-line">
+                                    {{ role.notes }}
+                                </div>
                             </div>
                             <div class="flex gap-2">
                                 <p-button
@@ -110,8 +103,8 @@ enum OrganizationSelectionMode {
             </div>
 
             <ng-template #noRoles>
-                <div class="p-6 text-center text-gray-500">
-                    <p>No organization roles assigned to this product.</p>
+                <div class="p-6 text-center border-1 border-gray-200 bg-50 rounded-lg">
+                    <span class="opacity-50">No organization roles assigned to this product.</span>
                 </div>
             </ng-template>
         </div>
@@ -120,7 +113,7 @@ enum OrganizationSelectionMode {
             [header]="isEditMode() ? 'Edit Organization Role' : 'Add Organization Role'"
             [(visible)]="showDialog"
             [modal]="true"
-            [style]="{ width: '60vw' }"
+            [style]="{ width: '40vw' }"
             [draggable]="false"
             [resizable]="false"
         >
@@ -130,11 +123,12 @@ enum OrganizationSelectionMode {
                         <qc-organization-selector
                             [required]="true"
                             [showCreateButton]="false"
+                            [useInlineForm]="true"
                             (organizationSelected)="onOrganizationSelected($event)"
                             (organizationCleared)="onOrganizationCleared()"
                             (validationChange)="onOrganizationValidationChange($event)"
-                        >
-                        </qc-organization-selector>
+                            [useTaggedDisplay]="true"
+                        />
                         <div class="mt-4 flex justify-end">
                             <p-button
                                 severity="secondary"
@@ -148,20 +142,6 @@ enum OrganizationSelectionMode {
                     </div>
 
                     <div *ngIf="organizationMode() === 'create'">
-                        <div class="mb-4">
-                            <div class="flex items-center justify-between">
-                                <h4 class="text-lg font-medium text-gray-900">Create New Organization</h4>
-                                <p-button
-                                    severity="secondary"
-                                    variant="text"
-                                    (click)="switchToSearchOrganizationMode()"
-                                    icon="pi pi-arrow-left"
-                                    label="Back to Search"
-                                    size="small"
-                                />
-                            </div>
-                        </div>
-
                         <qc-organization-form
                             [mode]="'create'"
                             [organization]="null"
@@ -173,7 +153,7 @@ enum OrganizationSelectionMode {
 
                 <div *ngIf="organizationMode() === 'search' || isEditMode()">
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Role Type *</label>
+                        <label class="block text-sm  mb-2">Role Type *</label>
                         <p-dropdown
                             formControlName="roleType"
                             [options]="roleTypeOptions"
@@ -196,18 +176,19 @@ enum OrganizationSelectionMode {
                                 [falseValue]="false"
                             >
                             </p-checkbox>
-                            <span class="text-sm font-medium text-gray-700">Primary for this role</span>
+                            <span class="text-sm ">Primary for this role</span>
                         </label>
                     </div>
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">Notes</label>
+                        <label class="block text-sm  mb-2">Notes</label>
                         <textarea
                             pTextarea
                             formControlName="notes"
                             rows="3"
                             placeholder="Additional notes about this role"
                             class="w-full"
+                            [autoResize]="true"
                         >
                         </textarea>
                     </div>
@@ -215,7 +196,7 @@ enum OrganizationSelectionMode {
             </form>
 
             <ng-template pTemplate="footer">
-                <div *ngIf="organizationMode() === 'search' || isEditMode()">
+                <div *ngIf="organizationMode() === 'search' || isEditMode()" class="space-x-2">
                     <p-button
                         label="Cancel"
                         icon="pi pi-times"

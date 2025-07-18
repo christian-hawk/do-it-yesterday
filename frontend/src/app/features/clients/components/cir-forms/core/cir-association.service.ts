@@ -64,9 +64,12 @@ export class CirAssociationService {
             console.log('Original recall process config:', processConfigs.recall);
         }
 
-        if (processConfigs.disposition) {
-            this.originalConfigurations.set('disposition-process', processConfigs.disposition);
-            console.log('Original disposition process config:', processConfigs.disposition);
+        if (processConfigs.disposition && Array.isArray(processConfigs.disposition)) {
+            processConfigs.disposition.forEach((config: any, index: number) => {
+                const sectionId = index === 0 ? 'disposition-process' : `disposition-process-${index + 1}`;
+                this.originalConfigurations.set(sectionId, config);
+                console.log(`Original disposition process config ${sectionId}:`, config);
+            });
         }
 
         if (processConfigs.pv) {
@@ -108,89 +111,6 @@ export class CirAssociationService {
         }
     }
 
-    async handleRemovedAssociations(
-        clientRecordId: string,
-        formData: any,
-        removedSections?: Map<string, any>,
-    ): Promise<void> {
-        const removalPromises = this.relationConfigs.map(async (config) => {
-            const currentItems = config.getCurrentItems(formData);
-            const currentItemIds = currentItems.map((item) => item.id).filter((id) => id);
-
-            const originalItems = this.originalAssociations.get(config.recordProperty) || [];
-            const originalItemIds = originalItems.map((item) => item.id);
-
-            const removedItemIds = originalItemIds.filter((id) => id && !currentItemIds.includes(id));
-
-            for (const itemId of removedItemIds) {
-                try {
-                    await config.disassociateMethod(clientRecordId, itemId).toPromise();
-                    console.log(`Successfully disassociated ${config.recordProperty} ${itemId}`);
-                } catch (error) {
-                    console.error(`Error disassociating ${config.recordProperty} ${itemId}:`, error);
-                    throw error;
-                }
-            }
-        });
-
-        await Promise.all(removalPromises);
-        await this.handleRemovedContacts(clientRecordId, formData, removedSections);
-        await this.handleRemovedConfigurations(clientRecordId, formData);
-    }
-
-    private async handleRemovedContacts(
-        clientRecordId: string,
-        formData: any,
-        removedSections?: Map<string, any>,
-    ): Promise<void> {
-        const removedContactIds: string[] = [];
-
-        if (removedSections) {
-            removedSections.forEach((sectionData, sectionId) => {
-                if (sectionId.startsWith('contacts') && sectionData?.id) {
-                    removedContactIds.push(sectionData.id);
-                }
-            });
-        }
-
-        // Also check for contacts that were in original data but not in current form
-        const currentContacts = this.collectSectionData(formData, 'contacts');
-        const currentContactIds = currentContacts.map((item) => item.id).filter((id) => id);
-
-        const originalContacts = this.originalAssociations.get('contacts') || [];
-        const originalContactIds = originalContacts.map((item) => item.id);
-
-        // Combine both methods to catch all removed contacts
-        const allRemovedContactIds = [
-            ...removedContactIds,
-            ...originalContactIds.filter(
-                (id) => id && !currentContactIds.includes(id) && !removedContactIds.includes(id),
-            ),
-        ];
-
-        for (const contactId of allRemovedContactIds) {
-            try {
-                const entityContacts = await this.clientRecordsService
-                    .getEntityContacts(clientRecordId, 'CLIENT_RECORD')
-                    .toPromise();
-                if (entityContacts) {
-                    const entityContactToRemove = entityContacts.find((ec) => ec.contactId === contactId);
-                    if (entityContactToRemove) {
-                        await this.clientRecordsService.deleteEntityContact(entityContactToRemove.id).toPromise();
-                        console.log(`Successfully removed entity contact relationship for contact ${contactId}`);
-                    } else {
-                        console.warn(`No entity contact found for contact ID ${contactId}`);
-                    }
-                } else {
-                    console.warn(`No entity contacts found for client record ${clientRecordId}`);
-                }
-            } catch (error) {
-                console.error(`Error removing contact ${contactId}:`, error);
-                throw error;
-            }
-        }
-    }
-
     collectSectionData(formData: any, sectionPrefix: string): any[] {
         const items: any[] = [];
 
@@ -228,59 +148,6 @@ export class CirAssociationService {
     isNewAssignment(sectionData: any, recordProperty: string): boolean {
         const originalItems = this.originalAssociations.get(recordProperty) || [];
         return !originalItems.some((item) => item.id === sectionData.id);
-    }
-
-    private async handleRemovedConfigurations(clientRecordId: string, formData: any): Promise<void> {
-        const configurationTypes = [
-            'complaints-process',
-            'recall-process',
-            'disposition-process',
-            'pv-process',
-            'temp-excursion-post-release',
-            'returns-process',
-            'destruction-process',
-            'medical-device-release',
-            'mandatory-problem-reporting',
-        ];
-
-        const removalPromises = configurationTypes.map(async (configType) => {
-            const originalConfig = this.originalConfigurations.get(configType);
-            const currentConfigExists = Object.keys(formData).some((key) => key.startsWith(configType));
-
-            if (originalConfig && originalConfig.id && !currentConfigExists) {
-                try {
-                    await this.deleteConfigurationById(configType, originalConfig.id, clientRecordId);
-                    console.log(`Successfully deleted ${configType} configuration with ID: ${originalConfig.id}`);
-                } catch (error) {
-                    console.error(`Error deleting ${configType} configuration:`, error);
-                    throw error;
-                }
-            }
-        });
-
-        await Promise.all(removalPromises);
-    }
-
-    private async deleteConfigurationById(configType: string, configId: string, clientRecordId: string): Promise<void> {
-        switch (configType) {
-            case 'complaints-process':
-                await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
-                break;
-            case 'recall-process':
-                await this.clientRecordsService.deleteRecallProcessConfig(clientRecordId, configId).toPromise();
-                break;
-            case 'disposition-process':
-                await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
-                break;
-            case 'pv-process':
-                await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
-                break;
-            case 'destruction-process':
-                await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
-                break;
-            default:
-                console.warn(`No delete method implemented for configuration type: ${configType}`);
-        }
     }
 
     clearOriginalAssociations(): void {

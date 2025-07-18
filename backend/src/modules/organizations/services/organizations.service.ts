@@ -27,19 +27,36 @@ export class OrganizationService {
     /**
      * Retrieves a paginated list of all organizations.
      *
-     * @param query - Pagination query parameters including page and limit
+     * @param query - Pagination query parameters including page, limit, and search
      * @returns Promise containing paginated organization results with metadata
      */
     async findAll(query: PaginationQueryDto): Promise<PaginatedResult<OrganizationEntity>> {
-        const { page = 1, limit = 10 } = query;
+        const { page = 1, limit = 10, search } = query;
         const offset = (page - 1) * limit;
 
-        const [items, totalCount] = await this.organizationRepository.findAndCountExtended({
-            where: {},
-            orderBy: { field: 'organizationName', direction: 'ASC' },
-            limit,
-            offset,
-        });
+        // Build query using TypeORM query builder for complex search
+        const queryBuilder = this.organizationRepository.createQueryBuilder('organization');
+
+        // Add search conditions if search term is provided
+        if (search && search.trim()) {
+            const searchTerm = search.trim();
+            queryBuilder.where(
+                '(organization.organizationName ILIKE :searchTerm OR organization.address ILIKE :searchTerm)',
+                { searchTerm: `%${searchTerm}%` },
+            );
+        }
+
+        // Add soft delete filter
+        queryBuilder.andWhere('organization.deletedAt IS NULL');
+
+        // Add ordering
+        queryBuilder.orderBy('organization.organizationName', 'ASC');
+
+        // Add pagination
+        queryBuilder.skip(offset).take(limit);
+
+        // Execute query
+        const [items, totalCount] = await queryBuilder.getManyAndCount();
 
         return {
             items,

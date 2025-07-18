@@ -6,9 +6,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class ChangeControlFormsService {
-    constructor(
-        private readonly changeControlFormsRepository: ChangeControlFormsRepository,
-    ) {}
+    constructor(private readonly changeControlFormsRepository: ChangeControlFormsRepository) {}
 
     async create(data: Partial<ChangeControlFormsEntity>): Promise<ChangeControlFormsEntity> {
         const changeControlForm = this.changeControlFormsRepository.create(data);
@@ -66,4 +64,4 @@ export class ChangeControlFormsService {
         const changeControlForm = await this.findOne(id);
         await this.changeControlFormsRepository.remove(changeControlForm);
     }
-} 
+}

@@ -16,36 +16,36 @@ export class ReturnsProcessConfigResponseDto {
     clientInformationRecordId: string;
 
     /**
-     * Warehouse detail ID reference
-     * @example '123e4567-e89b-12d3-a456-426614174001'
-     */
-    @Expose()
-    warehouseDetailId?: string;
-
-    /**
-     * No return policy for sterile products?
+     * Does Client have a NO RETURN Policy?
      * @example true
      */
     @Expose()
-    noReturnPolicyForSterile?: boolean;
+    hasNoReturnPolicy?: boolean;
 
     /**
-     * Allow return to stock?
-     * @example false
+     * Is the 3PL/Warehouse's Returns Form Used?
+     * @example true
      */
     @Expose()
-    allowReturnToStock?: boolean;
+    usesWarehouseReturnsForm?: boolean;
 
     /**
-     * Returns form used reference
-     * @example 'RETURN-FORM-2024-v1.1'
+     * Comments for NO RETURN Policy
+     * @example 'Potential return to stock after assessment by Q&C. Note no return to stock is permitted for sterile products.'
      */
     @Expose()
-    returnsFormUsedRef?: string;
+    noReturnPolicyComments?: string;
+
+    /**
+     * Comments for 3PL/Warehouse Returns Form
+     * @example 'For a potential return to stock, Q&C uses Returned Product Form QR-022, using Lynden Product Return Inspection Report W-022 as a supporting document.'
+     */
+    @Expose()
+    warehouseReturnsFormComments?: string;
 
     /**
      * Notes
-     * @example 'Follow client return policy document'
+     * @example 'Where a temperature excursion (or potential excursion) is associated with the return, refer to Section 3.7 of this client information record.'
      */
     @Expose()
     notes?: string;

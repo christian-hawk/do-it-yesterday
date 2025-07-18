@@ -7,26 +7,8 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components';
+import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components/forms/product-form.component';
 import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
-
-interface DispositionProcessConfig {
-    productId: string;
-    qaDocPackageProviderContactId: string;
-    receivingDocsProviderContactId: string;
-    tempDataLoggerContactId: string;
-    samplingRequired: boolean;
-    samplingNotes: string;
-    packagingInspectionByQnc: boolean;
-    testSampleRequiresDatalogger: boolean;
-    sampleRequestEmailTo: string;
-    sampleRequestEmailCc: string;
-    releaseNotificationFormat: string;
-    approvalEmailTo: string;
-    approvalEmailCc: string;
-    assessmentNotes: string;
-    notes: string;
-}
 
 @Component({
     selector: 'qc-disposition-process-form',
@@ -50,7 +32,7 @@ interface DispositionProcessConfig {
                         label="Product"
                         [required]="true"
                         [disabled]="isReadOnly"
-                        [initialProduct]="getInitialProduct()"
+                        [initialProduct]="initialProduct"
                         (productSelected)="onProductSelected($event)"
                         (productCleared)="onProductCleared()"
                         (validationChange)="onProductValidationChange($event)"
@@ -66,7 +48,7 @@ interface DispositionProcessConfig {
                                 [required]="true"
                                 [showCreateButton]="true"
                                 [disabled]="isReadOnly"
-                                [initialValue]="getInitialQaDocContact()"
+                                [initialValue]="initialQaDocContact"
                                 (contactSelected)="onQaDocContactSelected($event)"
                                 (contactCleared)="onQaDocContactCleared()"
                                 (validationChange)="onQaDocContactValidationChange($event)"
@@ -80,7 +62,7 @@ interface DispositionProcessConfig {
                                 [required]="true"
                                 [showCreateButton]="true"
                                 [disabled]="isReadOnly"
-                                [initialValue]="getInitialReceivingDocsContact()"
+                                [initialValue]="initialReceivingDocsContact"
                                 (contactSelected)="onReceivingDocsContactSelected($event)"
                                 (contactCleared)="onReceivingDocsContactCleared()"
                                 (validationChange)="onReceivingDocsContactValidationChange($event)"
@@ -94,7 +76,7 @@ interface DispositionProcessConfig {
                                 [required]="true"
                                 [showCreateButton]="true"
                                 [disabled]="isReadOnly"
-                                [initialValue]="getInitialTempDataLoggerContact()"
+                                [initialValue]="initialTempDataLoggerContact"
                                 (contactSelected)="onTempDataLoggerContactSelected($event)"
                                 (contactCleared)="onTempDataLoggerContactCleared()"
                                 (validationChange)="onTempDataLoggerContactValidationChange($event)"
@@ -107,8 +89,13 @@ interface DispositionProcessConfig {
                 <div class="border-t border-t-gray-200 mt-8 pt-6">
                     <div class="space-y-4">
                         <div class="flex items-center gap-3">
-                            <p-checkbox formControlName="samplingRequired" [binary]="true" />
-                            <label class=" font-medium text-gray-700"> Sampling Required </label>
+                            <p-checkbox
+                                formControlName="samplingRequired"
+                                [binary]="true"
+                                inputId="samplingRequired"
+                                class="flex items-center"
+                            />
+                            <label for="samplingRequired"> Sampling Required </label>
                         </div>
 
                         <div *ngIf="form.get('samplingRequired')?.value" class="form-field">
@@ -119,18 +106,55 @@ interface DispositionProcessConfig {
                                 rows="3"
                                 class="w-full"
                                 [readonly]="isReadOnly"
+                                [autoResize]="true"
                             >
                             </textarea>
                         </div>
 
                         <div class="flex items-center gap-3">
-                            <p-checkbox formControlName="packagingInspectionByQnc" [binary]="true" />
-                            <label class=" font-medium text-gray-700"> Packaging Inspection Performed by Q&C </label>
+                            <p-checkbox
+                                formControlName="packagingInspectionByQnc"
+                                [binary]="true"
+                                inputId="packagingInspectionByQnc"
+                                class="flex items-center"
+                            />
+                            <label for="packagingInspectionByQnc"> Packaging Inspection Performed by Q&C </label>
+                        </div>
+
+                        <div *ngIf="form.get('packagingInspectionByQnc')?.value" class="form-field">
+                            <textarea
+                                pTextarea
+                                formControlName="packagingInspectionByQncComments"
+                                placeholder="Comments about packaging inspection performed by Q&C"
+                                rows="3"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                                [autoResize]="true"
+                            >
+                            </textarea>
                         </div>
 
                         <div class="flex items-center gap-3">
-                            <p-checkbox formControlName="testSampleRequiresDatalogger" [binary]="true" />
-                            <label class=" font-medium text-gray-700"> Test Sample Requires Data Logger </label>
+                            <p-checkbox
+                                formControlName="testSampleRequiresDatalogger"
+                                [binary]="true"
+                                inputId="testSampleRequiresDatalogger"
+                                class="flex items-center"
+                            />
+                            <label for="testSampleRequiresDatalogger"> Test Sample Requires Data Logger </label>
+                        </div>
+
+                        <div *ngIf="form.get('testSampleRequiresDatalogger')?.value" class="form-field">
+                            <textarea
+                                pTextarea
+                                formControlName="testSampleRequiresDataloggerComments"
+                                placeholder="Comments about test sample datalogger requirements"
+                                rows="3"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                                [autoResize]="true"
+                            >
+                            </textarea>
                         </div>
                     </div>
                 </div>
@@ -259,16 +283,57 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
     private cachedInitialTempDataLoggerContact: any = null;
     private lastInitialDataHash: string = '';
 
+    // Use getters instead of methods to avoid constant calls from template
+    get initialProduct(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedValues();
+            this.lastInitialDataHash = currentHash;
+        }
+        return this.cachedInitialProduct;
+    }
+
+    get initialQaDocContact(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedValues();
+            this.lastInitialDataHash = currentHash;
+        }
+        return this.cachedInitialQaDocContact;
+    }
+
+    get initialReceivingDocsContact(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedValues();
+            this.lastInitialDataHash = currentHash;
+        }
+        return this.cachedInitialReceivingDocsContact;
+    }
+
+    get initialTempDataLoggerContact(): any {
+        const currentHash = this.getInitialDataHash();
+        if (currentHash !== this.lastInitialDataHash) {
+            this.refreshCachedValues();
+            this.lastInitialDataHash = currentHash;
+        }
+        return this.cachedInitialTempDataLoggerContact;
+    }
+
     createForm(): FormGroup {
         return this.fb.group({
+            id: [null], // ✅ Dodałem pole ID!
             productId: ['', [Validators.required]],
+            productName: [''],
             qaDocPackageProviderContactId: ['', [Validators.required]],
             receivingDocsProviderContactId: ['', [Validators.required]],
             tempDataLoggerContactId: [''],
             samplingRequired: [false],
             samplingNotes: [''],
             packagingInspectionByQnc: [false],
+            packagingInspectionByQncComments: [''],
             testSampleRequiresDatalogger: [false],
+            testSampleRequiresDataloggerComments: [''],
             sampleRequestEmailTo: ['', [Validators.email]],
             sampleRequestEmailCc: [''],
             releaseNotificationFormat: [''],
@@ -287,15 +352,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
                 releaseNotificationFormat: 'Release Notification: {ProductName}',
             });
         }
-    }
-
-    getInitialProduct(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
-        }
-        return this.cachedInitialProduct;
     }
 
     private refreshCachedValues(): void {
@@ -338,6 +394,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
     onProductSelected(product: any): void {
         this.form.patchValue({
             productId: product.id,
+            productName: product.productName,
         });
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
@@ -346,6 +403,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
     onProductCleared(): void {
         this.form.patchValue({
             productId: '',
+            productName: '',
         });
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
@@ -361,15 +419,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             }
         }
         this.validationChange.emit(this.isValid);
-    }
-
-    getInitialQaDocContact(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
-        }
-        return this.cachedInitialQaDocContact;
     }
 
     private buildInitialQaDocContact(): any {
@@ -416,15 +465,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         this.validationChange.emit(this.isValid);
     }
 
-    getInitialReceivingDocsContact(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
-        }
-        return this.cachedInitialReceivingDocsContact;
-    }
-
     private buildInitialReceivingDocsContact(): any {
         if (this.initialData && this.initialData.receivingDocsProviderContactId) {
             if (this.initialData.receivingDocsProviderContactName) {
@@ -467,15 +507,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             }
         }
         this.validationChange.emit(this.isValid);
-    }
-
-    getInitialTempDataLoggerContact(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
-        }
-        return this.cachedInitialTempDataLoggerContact;
     }
 
     private buildInitialTempDataLoggerContact(): any {
@@ -525,11 +556,11 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
     getInitialContact(label: string): any {
         switch (label) {
             case 'QA Doc Package Provider Contact':
-                return this.getInitialQaDocContact();
+                return this.initialQaDocContact;
             case 'Receiving Docs Provider Contact':
-                return this.getInitialReceivingDocsContact();
+                return this.initialReceivingDocsContact;
             case 'Temperature Data Logger Contact':
-                return this.getInitialTempDataLoggerContact();
+                return this.initialTempDataLoggerContact;
             default:
                 return null;
         }
@@ -559,7 +590,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         }
     }
 
-    // BaseFormComponent interface method
     override validate(): boolean {
         console.log('Disposition process form validate() called');
         this.validateAndShowErrors();

@@ -47,7 +47,10 @@ export class SpecificationsEntity {
     @Column({ type: 'date', nullable: true, name: 'effective_date' })
     effectiveDate: Date;
 
-    @ApiProperty({ example: 'Master Batch Record for 800kg process', description: 'Brief description or title of the spec' })
+    @ApiProperty({
+        example: 'Master Batch Record for 800kg process',
+        description: 'Brief description or title of the spec',
+    })
     @Column({ type: 'text', nullable: true, name: 'description' })
     description: string;
 
@@ -91,4 +94,4 @@ export class SpecificationsEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true, name: 'deleted_at' })
     deletedAt: Date | null;
-} 
+}

@@ -64,9 +64,12 @@ interface TempExcursionPostReleaseConfig {
                     <qc-organization-selector
                         label="Intake Organization"
                         [disabled]="isReadOnly"
-                        [initialValue]="getInitialOrganization()"
+                        [useInlineForm]="true"
+                        [showCreateButton]="true"
+                        [initialValue]="initialOrganization"
                         (organizationSelected)="onOrganizationSelected($event)"
                         (organizationCleared)="onOrganizationCleared()"
+                        (organizationCreated)="onOrganizationSelected($event)"
                     />
                 </div>
 
@@ -159,7 +162,7 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
         this.destroy$.complete();
     }
 
-    getInitialOrganization(): any {
+    get initialOrganization(): any {
         const organizationId = this.initialData?.intakeOrganizationId;
         if (organizationId) {
             if (this.initialData?.intakeOrganization) {

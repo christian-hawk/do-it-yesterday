@@ -15,4 +15,4 @@ export class BatchRecordsRepository extends BaseRepository<BatchRecordsEntity> {
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

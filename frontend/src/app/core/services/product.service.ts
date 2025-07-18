@@ -4,11 +4,7 @@ import { Observable, of, EMPTY } from 'rxjs';
 import { map, shareReplay, switchMap, expand, reduce } from 'rxjs/operators';
 import { APP_CONFIG } from '@environments/environment';
 import { ApiService } from './api.service';
-import { 
-    ProductResponseDto, 
-    CreateProductRequestDto, 
-    UpdateProductRequestDto 
-} from '@qc/shared';
+import { ProductResponseDto, CreateProductRequestDto, UpdateProductRequestDto } from '@qc/shared';
 import { ResponsePaginatedWrapper } from '@/app/shared/dto';
 
 type Product = ProductResponseDto;
@@ -46,6 +42,24 @@ export class ProductService extends ApiService {
         return this.fetchAllPages<Product>(this.productsApiUrl);
     }
 
+    searchProducts(
+        searchTerm: string = '',
+        page: number = 1,
+        limit: number = 50,
+    ): Observable<{ items: Product[]; meta: any }> {
+        const params = new HttpParams()
+            .set('page', page.toString())
+            .set('limit', limit.toString())
+            .set('search', searchTerm);
+
+        return this.http.get<ResponsePaginatedWrapper<Product>>(this.productsApiUrl, { params }).pipe(
+            map((response) => ({
+                items: response.data,
+                meta: response.meta,
+            })),
+        );
+    }
+
     getProduct(id: string): Observable<Product> {
         // Check if already cached
         if (this.productsCache.has(id)) {
@@ -63,9 +77,7 @@ export class ProductService extends ApiService {
     }
 
     createProduct(productData: CreateProductRequestDto): Observable<Product> {
-        return this.http.post<any>(this.productsApiUrl, productData).pipe(
-            map((response) => response.data)
-        );
+        return this.http.post<any>(this.productsApiUrl, productData).pipe(map((response) => response.data));
     }
 
     updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
@@ -100,4 +112,4 @@ export class ProductService extends ApiService {
     private get productsApiUrl(): string {
         return `${this.apiUrl}/products`;
     }
-} 
+}

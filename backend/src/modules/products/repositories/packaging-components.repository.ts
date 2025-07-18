@@ -15,4 +15,4 @@ export class PackagingComponentsRepository extends BaseRepository<PackagingCompo
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

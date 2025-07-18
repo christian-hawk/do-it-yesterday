@@ -15,4 +15,4 @@ export class DeviationsRepository extends BaseRepository<DeviationsEntity> {
     ) {
         super(repository.target, repository.manager, repository.queryRunner);
     }
-} 
+}

@@ -4,27 +4,21 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { DropdownModule } from 'primeng/dropdown';
-import { 
-    ProductTestingRequirementsResponseDto, 
-    CreateProductTestingRequirementsRequestDto, 
-    UpdateProductTestingRequirementsRequestDto 
+import {
+    ProductTestingRequirementsResponseDto,
+    CreateProductTestingRequirementsRequestDto,
+    UpdateProductTestingRequirementsRequestDto,
 } from '@/app/core/services/product-testing-requirements.service';
 
 @Component({
     selector: 'qc-testing-requirements-form',
     standalone: true,
-    imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        InputTextModule,
-        TextareaModule,
-        DropdownModule
-    ],
+    imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, DropdownModule],
     template: `
         <form [formGroup]="form" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="md:col-span-2">
-                    <label class="block font-medium text-gray-700 mb-2">Testing Requirements</label>
+                    <label class="block mb-2">Testing Requirements</label>
                     <textarea
                         pInputTextarea
                         formControlName="testingRequirements"
@@ -35,17 +29,12 @@ import {
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Method</label>
-                    <input
-                        pInputText
-                        formControlName="testingMethod"
-                        placeholder="Testing method"
-                        class="w-full"
-                    />
+                    <label class="block mb-2">Testing Method</label>
+                    <input pInputText formControlName="testingMethod" placeholder="Testing method" class="w-full" />
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Frequency</label>
+                    <label class="block mb-2">Testing Frequency</label>
                     <input
                         pInputText
                         formControlName="testingFrequency"
@@ -55,7 +44,7 @@ import {
                 </div>
 
                 <div class="md:col-span-2">
-                    <label class="block font-medium text-gray-700 mb-2">Acceptance Criteria</label>
+                    <label class="block mb-2">Acceptance Criteria</label>
                     <textarea
                         pInputTextarea
                         formControlName="acceptanceCriteria"
@@ -66,17 +55,12 @@ import {
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Location</label>
-                    <input
-                        pInputText
-                        formControlName="testingLocation"
-                        placeholder="Testing location"
-                        class="w-full"
-                    />
+                    <label class="block mb-2">Testing Location</label>
+                    <input pInputText formControlName="testingLocation" placeholder="Testing location" class="w-full" />
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Contact ID</label>
+                    <label class="block mb-2">Testing Contact ID</label>
                     <input
                         pInputText
                         formControlName="testingContactId"
@@ -86,7 +70,7 @@ import {
                 </div>
 
                 <div class="md:col-span-2">
-                    <label class="block font-medium text-gray-700 mb-2">Retesting Requirements</label>
+                    <label class="block mb-2">Retesting Requirements</label>
                     <textarea
                         pInputTextarea
                         formControlName="retestingRequirements"
@@ -97,7 +81,7 @@ import {
                 </div>
 
                 <div class="md:col-span-2">
-                    <label class="block font-medium text-gray-700 mb-2">Stability Study Requirements</label>
+                    <label class="block mb-2">Stability Study Requirements</label>
                     <textarea
                         pInputTextarea
                         formControlName="stabilityStudyRequirements"
@@ -108,7 +92,7 @@ import {
                 </div>
 
                 <div class="md:col-span-2">
-                    <label class="block font-medium text-gray-700 mb-2">Additional Testing Notes</label>
+                    <label class="block mb-2">Additional Testing Notes</label>
                     <textarea
                         pInputTextarea
                         formControlName="additionalTestingNotes"
@@ -119,7 +103,7 @@ import {
                 </div>
             </div>
         </form>
-    `
+    `,
 })
 export class TestingRequirementsFormComponent implements OnInit {
     @Input() initialData: ProductTestingRequirementsResponseDto | null = null;
@@ -147,7 +131,7 @@ export class TestingRequirementsFormComponent implements OnInit {
             testingContactId: [''],
             retestingRequirements: [''],
             stabilityStudyRequirements: [''],
-            additionalTestingNotes: ['']
+            additionalTestingNotes: [''],
         });
 
         this.form.statusChanges.subscribe(() => {
@@ -163,13 +147,13 @@ export class TestingRequirementsFormComponent implements OnInit {
 
     getFormValue(): CreateProductTestingRequirementsRequestDto | UpdateProductTestingRequirementsRequestDto {
         const formValue = this.form.value;
-        
+
         if (this.initialData) {
             return formValue as UpdateProductTestingRequirementsRequestDto;
         } else {
             return {
                 ...formValue,
-                productId: this.productId!
+                productId: this.productId!,
             } as CreateProductTestingRequirementsRequestDto;
         }
     }
@@ -192,4 +176,4 @@ export class TestingRequirementsFormComponent implements OnInit {
 
         return null;
     }
-} 
+}

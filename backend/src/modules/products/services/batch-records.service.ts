@@ -6,9 +6,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class BatchRecordsService {
-    constructor(
-        private readonly batchRecordsRepository: BatchRecordsRepository,
-    ) {}
+    constructor(private readonly batchRecordsRepository: BatchRecordsRepository) {}
 
     async create(data: Partial<BatchRecordsEntity>): Promise<BatchRecordsEntity> {
         const batchRecord = this.batchRecordsRepository.create(data);
@@ -66,4 +64,4 @@ export class BatchRecordsService {
         const batchRecord = await this.findOne(id);
         await this.batchRecordsRepository.remove(batchRecord);
     }
-} 
+}

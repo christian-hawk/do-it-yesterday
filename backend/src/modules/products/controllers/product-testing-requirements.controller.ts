@@ -12,21 +12,26 @@ import { ProductTestingRequirementsEntity } from '../entities';
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class ProductTestingRequirementsController {
-    constructor(
-        private readonly productTestingRequirementsService: ProductTestingRequirementsService,
-    ) {}
+    constructor(private readonly productTestingRequirementsService: ProductTestingRequirementsService) {}
 
     @Post()
     @ApiOperation({ summary: 'Create a new product testing requirement' })
     @ApiBody({ type: ProductTestingRequirementsEntity })
-    @ApiResourceResponse(ProductTestingRequirementsEntity, { status: 201, description: 'Product testing requirement created successfully' })
-    async create(@Body() createDto: Partial<ProductTestingRequirementsEntity>): Promise<ProductTestingRequirementsEntity> {
+    @ApiResourceResponse(ProductTestingRequirementsEntity, {
+        status: 201,
+        description: 'Product testing requirement created successfully',
+    })
+    async create(
+        @Body() createDto: Partial<ProductTestingRequirementsEntity>,
+    ): Promise<ProductTestingRequirementsEntity> {
         return await this.productTestingRequirementsService.create(createDto);
     }
 
     @Get()
     @ApiOperation({ summary: 'Get all product testing requirements with pagination' })
-    @ApiPaginatedResponse(ProductTestingRequirementsEntity, { description: 'Product testing requirements retrieved successfully' })
+    @ApiPaginatedResponse(ProductTestingRequirementsEntity, {
+        description: 'Product testing requirements retrieved successfully',
+    })
     async findAll(@Query() query: PaginationQueryDto) {
         const results = await this.productTestingRequirementsService.findAll(query);
         return {
@@ -38,7 +43,9 @@ export class ProductTestingRequirementsController {
     @Get(':id')
     @ApiOperation({ summary: 'Get a product testing requirement by ID' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
-    @ApiResourceResponse(ProductTestingRequirementsEntity, { description: 'Product testing requirement retrieved successfully' })
+    @ApiResourceResponse(ProductTestingRequirementsEntity, {
+        description: 'Product testing requirement retrieved successfully',
+    })
     async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<ProductTestingRequirementsEntity> {
         return await this.productTestingRequirementsService.findOne(id);
     }
@@ -46,8 +53,14 @@ export class ProductTestingRequirementsController {
     @Get('product/:productId')
     @ApiOperation({ summary: 'Get product testing requirements by product ID' })
     @ApiParam({ name: 'productId', type: 'string', format: 'uuid' })
-    @ApiResponse({ status: 200, description: 'Product testing requirements retrieved successfully', type: [ProductTestingRequirementsEntity] })
-    async findByProductId(@Param('productId', ParseUUIDPipe) productId: string): Promise<ProductTestingRequirementsEntity[]> {
+    @ApiResponse({
+        status: 200,
+        description: 'Product testing requirements retrieved successfully',
+        type: [ProductTestingRequirementsEntity],
+    })
+    async findByProductId(
+        @Param('productId', ParseUUIDPipe) productId: string,
+    ): Promise<ProductTestingRequirementsEntity[]> {
         return await this.productTestingRequirementsService.findByProductId(productId);
     }
 
@@ -55,8 +68,13 @@ export class ProductTestingRequirementsController {
     @ApiOperation({ summary: 'Update a product testing requirement' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     @ApiBody({ type: ProductTestingRequirementsEntity })
-    @ApiResourceResponse(ProductTestingRequirementsEntity, { description: 'Product testing requirement updated successfully' })
-    async update(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: Partial<ProductTestingRequirementsEntity>): Promise<ProductTestingRequirementsEntity> {
+    @ApiResourceResponse(ProductTestingRequirementsEntity, {
+        description: 'Product testing requirement updated successfully',
+    })
+    async update(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() updateDto: Partial<ProductTestingRequirementsEntity>,
+    ): Promise<ProductTestingRequirementsEntity> {
         return await this.productTestingRequirementsService.update(id, updateDto);
     }
 
@@ -67,4 +85,4 @@ export class ProductTestingRequirementsController {
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         return await this.productTestingRequirementsService.remove(id);
     }
-} 
+}

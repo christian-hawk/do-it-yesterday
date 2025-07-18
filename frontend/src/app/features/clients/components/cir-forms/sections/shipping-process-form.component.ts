@@ -97,7 +97,7 @@ interface ShippingProcessConfig {
                                 [mode]="ProductFormMode.SELECTOR"
                                 label="Product"
                                 [disabled]="isReadOnly"
-                                [initialProduct]="getInitialProduct()"
+                                [initialProduct]="initialProduct"
                                 (productSelected)="onProductSelected($event)"
                                 (productCleared)="onProductCleared()"
                                 (validationChange)="onProductValidationChange($event)"
@@ -138,10 +138,7 @@ interface ShippingProcessConfig {
                             >
                             </p-checkbox>
                             <div class="flex-1">
-                                <label
-                                    for="controlledTempShippingUsed"
-                                    class="block  font-medium text-gray-700 cursor-pointer"
-                                >
+                                <label for="controlledTempShippingUsed" class="block   cursor-pointer">
                                     Controlled Temperature Shipping Used
                                 </label>
                                 <p class="text-xs text-gray-500 mt-1">
@@ -179,10 +176,7 @@ interface ShippingProcessConfig {
                             >
                             </p-checkbox>
                             <div class="flex-1">
-                                <label
-                                    for="tempDataLoggersUsed"
-                                    class="block  font-medium text-gray-700 cursor-pointer"
-                                >
+                                <label for="tempDataLoggersUsed" class="block   cursor-pointer">
                                     Temperature Data Loggers Used
                                 </label>
                                 <p class="text-xs text-gray-500 mt-1">
@@ -237,10 +231,7 @@ interface ShippingProcessConfig {
                             >
                             </p-checkbox>
                             <div class="flex-1">
-                                <label
-                                    for="heatedServiceRequired"
-                                    class="block  font-medium text-gray-700 cursor-pointer"
-                                >
+                                <label for="heatedServiceRequired" class="block   cursor-pointer">
                                     Heated Service Required
                                 </label>
                                 <p class="text-xs text-gray-500 mt-1">Heated service is required for this product</p>
@@ -267,10 +258,7 @@ interface ShippingProcessConfig {
                             >
                             </p-checkbox>
                             <div class="flex-1">
-                                <label
-                                    for="protectFromFreezingRequired"
-                                    class="block  font-medium text-gray-700 cursor-pointer"
-                                >
+                                <label for="protectFromFreezingRequired" class="block   cursor-pointer">
                                     Protect from Freezing Required
                                 </label>
                                 <p class="text-xs text-gray-500 mt-1">
@@ -301,7 +289,7 @@ interface ShippingProcessConfig {
                             label="Logistics Contact"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialLogisticsContact()"
+                            [initialValue]="initialLogisticsContact"
                             (contactSelected)="onLogisticsContactSelected($event)"
                             (contactCleared)="onLogisticsContactCleared()"
                             (validationChange)="onLogisticsContactValidationChange($event)"
@@ -446,7 +434,7 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
         this.loadWarehouseOptions();
     }
 
-    getInitialLogisticsContact(): any {
+    get initialLogisticsContact(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
             this.refreshCachedValues();
@@ -491,7 +479,7 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
         this.validationChange.emit(this.isValid);
     }
 
-    getInitialProduct(): any {
+    get initialProduct(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
             this.refreshCachedValues();

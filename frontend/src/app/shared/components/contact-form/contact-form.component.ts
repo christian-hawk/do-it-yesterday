@@ -90,7 +90,7 @@ import { ContactWithRole, ContactFormData, ContactFormConfig } from '../../inter
                 </div>
             </div>
 
-            <div *ngIf="!readonly()" class="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+            <div *ngIf="!readonly() && showButtons()" class="flex justify-end space-x-3 pt-4 border-t border-gray-200">
                 <p-button
                     type="button"
                     severity="secondary"
@@ -118,6 +118,7 @@ export class ContactFormComponent implements OnInit, OnDestroy {
     contact = input<ContactWithRole | null>(null);
     config = input<Partial<ContactFormConfig>>({});
     readonly = input<boolean>(false);
+    showButtons = input<boolean>(true);
 
     save = output<ContactWithRole>();
     cancel = output<void>();

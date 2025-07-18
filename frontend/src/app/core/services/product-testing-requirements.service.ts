@@ -52,21 +52,20 @@ export class ProductTestingRequirementsService extends ApiService {
     }
 
     getByProductId(productId: string): Observable<ProductTestingRequirementsResponseDto[]> {
-        return this.getPaginated<ProductTestingRequirementsResponseDto>(`/products/${productId}/testing-requirements`).pipe(
-            map((response) => response.data)
-        );
+        return this.getPaginated<ProductTestingRequirementsResponseDto>(
+            `/products/${productId}/testing-requirements`,
+        ).pipe(map((response) => response.data));
     }
 
     create(data: CreateProductTestingRequirementsRequestDto): Observable<ProductTestingRequirementsResponseDto> {
-        return this.post<ProductTestingRequirementsResponseDto>('', data).pipe(
-            map((response) => response.data)
-        );
+        return this.post<ProductTestingRequirementsResponseDto>('', data).pipe(map((response) => response.data));
     }
 
-    update(id: string, data: UpdateProductTestingRequirementsRequestDto): Observable<ProductTestingRequirementsResponseDto> {
-        return this.put<ProductTestingRequirementsResponseDto>(`${id}`, data).pipe(
-            map((response) => response.data)
-        );
+    update(
+        id: string,
+        data: UpdateProductTestingRequirementsRequestDto,
+    ): Observable<ProductTestingRequirementsResponseDto> {
+        return this.put<ProductTestingRequirementsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
     }
 
     deleteById(id: string): Observable<void> {
@@ -74,14 +73,10 @@ export class ProductTestingRequirementsService extends ApiService {
     }
 
     getAll(): Observable<ProductTestingRequirementsResponseDto[]> {
-        return this.getPaginated<ProductTestingRequirementsResponseDto>('').pipe(
-            map((response) => response.data)
-        );
+        return this.getPaginated<ProductTestingRequirementsResponseDto>('').pipe(map((response) => response.data));
     }
 
     getById(id: string): Observable<ProductTestingRequirementsResponseDto> {
-        return this.get<ProductTestingRequirementsResponseDto>(id).pipe(
-            map((response) => response.data)
-        );
+        return this.get<ProductTestingRequirementsResponseDto>(id).pipe(map((response) => response.data));
     }
-} 
+}

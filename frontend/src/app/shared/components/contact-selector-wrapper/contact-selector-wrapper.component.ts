@@ -147,7 +147,7 @@ interface ContactSelectionResult {
 
                 <div *ngIf="showRoleContextFields()" class="space-y-4">
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2">Role Description</label>
+                        <label class="block mb-2">Role Description</label>
                         <input
                             pInputText
                             [(ngModel)]="roleDescription"
@@ -157,7 +157,7 @@ interface ContactSelectionResult {
                     </div>
 
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2">Context</label>
+                        <label class="block mb-2">Context</label>
                         <input pInputText [(ngModel)]="context" placeholder="Enter context" class="w-full" />
                     </div>
                 </div>

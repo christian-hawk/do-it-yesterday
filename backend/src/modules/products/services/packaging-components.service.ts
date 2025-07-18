@@ -6,9 +6,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class PackagingComponentsService {
-    constructor(
-        private readonly packagingComponentsRepository: PackagingComponentsRepository,
-    ) {}
+    constructor(private readonly packagingComponentsRepository: PackagingComponentsRepository) {}
 
     async create(data: Partial<PackagingComponentsEntity>): Promise<PackagingComponentsEntity> {
         const packagingComponent = this.packagingComponentsRepository.create(data);
@@ -66,4 +64,4 @@ export class PackagingComponentsService {
         const packagingComponent = await this.findOne(id);
         await this.packagingComponentsRepository.remove(packagingComponent);
     }
-} 
+}

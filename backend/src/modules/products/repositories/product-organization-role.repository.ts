@@ -8,10 +8,7 @@ import { OrganizationType } from '@qc/shared/enums';
 @Injectable()
 export class ProductOrganizationRoleRepository extends BaseRepository<ProductOrganizationRoleEntity> {
     protected entityAlias = 'product_organization_role';
-    protected allowedIncludeKeys: ReadonlyArray<keyof ProductOrganizationRoleEntity> = [
-        'product',
-        'organization',
-    ];
+    protected allowedIncludeKeys: ReadonlyArray<keyof ProductOrganizationRoleEntity> = ['product', 'organization'];
 
     constructor(
         @InjectRepository(ProductOrganizationRoleEntity)
@@ -78,4 +75,4 @@ export class ProductOrganizationRoleRepository extends BaseRepository<ProductOrg
             await this.remove(role);
         }
     }
-} 
+}

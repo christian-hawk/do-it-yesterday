@@ -164,6 +164,12 @@ export class ClientRecordsService {
         ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
+    getDispositionProcessConfigs(clientRecordId: string): Observable<DispositionProcessConfig[]> {
+        return this.fetchAllPages<DispositionProcessConfig>(
+            `${this.apiUrl}/${clientRecordId}/disposition-process-config`,
+        );
+    }
+
     getComplaintsProcessConfig(clientRecordId: string): Observable<ComplaintsProcessConfig | null> {
         return this.fetchAllPages<ComplaintsProcessConfig>(
             `${this.apiUrl}/${clientRecordId}/complaints-process-config`,
@@ -322,7 +328,10 @@ export class ClientRecordsService {
     }
 
     updateProductOrganizationRole(productId: string, roleId: string, roleData: any): Observable<any> {
-        return this.http.patch<any>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles/${roleId}`, roleData);
+        return this.http.patch<any>(
+            `${APP_CONFIG.apiUrl}/products/${productId}/organization-roles/${roleId}`,
+            roleData,
+        );
     }
 
     removeProductOrganizationRole(productId: string, roleId: string): Observable<void> {
@@ -385,11 +394,22 @@ export class ClientRecordsService {
         return this.fetchAllPages<Contact>(this.contactsApiUrl);
     }
 
-    searchContacts(query: string, limit: number = 10): Observable<Contact[]> {
-        const params = new HttpParams().set('search', query).set('limit', limit.toString());
-        return this.http
-            .get<ResponsePaginatedWrapper<Contact>>(this.contactsApiUrl, { params })
-            .pipe(map((response) => response.data));
+    searchContacts(
+        searchTerm: string = '',
+        page: number = 1,
+        limit: number = 50,
+    ): Observable<{ items: Contact[]; meta: any }> {
+        const params = new HttpParams()
+            .set('page', page.toString())
+            .set('limit', limit.toString())
+            .set('search', searchTerm);
+
+        return this.http.get<ResponsePaginatedWrapper<Contact>>(this.contactsApiUrl, { params }).pipe(
+            map((response) => ({
+                items: response.data,
+                meta: response.meta,
+            })),
+        );
     }
 
     getContact(id: string): Observable<Contact> {
@@ -533,7 +553,10 @@ export class ClientRecordsService {
         context?: string,
     ): Observable<void> {
         const body = { roleDescription, context };
-        return this.http.patch<void>(`${APP_CONFIG.apiUrl}/organizations/${organizationId}/contacts/${contactId}`, body);
+        return this.http.patch<void>(
+            `${APP_CONFIG.apiUrl}/organizations/${organizationId}/contacts/${contactId}`,
+            body,
+        );
     }
 
     createRecallProcessConfig(clientRecordId: string, configData: any): Observable<RecallProcessConfig> {

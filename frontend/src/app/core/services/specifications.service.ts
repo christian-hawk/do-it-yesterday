@@ -59,20 +59,16 @@ export class SpecificationsService extends ApiService {
 
     getByProductId(productId: string): Observable<SpecificationsResponseDto[]> {
         return this.getPaginated<SpecificationsResponseDto>(`/products/${productId}/specifications`).pipe(
-            map((response) => response.data)
+            map((response) => response.data),
         );
     }
 
     create(data: CreateSpecificationsRequestDto): Observable<SpecificationsResponseDto> {
-        return this.post<SpecificationsResponseDto>('', data).pipe(
-            map((response) => response.data)
-        );
+        return this.post<SpecificationsResponseDto>('', data).pipe(map((response) => response.data));
     }
 
     update(id: string, data: UpdateSpecificationsRequestDto): Observable<SpecificationsResponseDto> {
-        return this.put<SpecificationsResponseDto>(`${id}`, data).pipe(
-            map((response) => response.data)
-        );
+        return this.put<SpecificationsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
     }
 
     deleteById(id: string): Observable<void> {
@@ -80,14 +76,10 @@ export class SpecificationsService extends ApiService {
     }
 
     getAll(): Observable<SpecificationsResponseDto[]> {
-        return this.getPaginated<SpecificationsResponseDto>('').pipe(
-            map((response) => response.data)
-        );
+        return this.getPaginated<SpecificationsResponseDto>('').pipe(map((response) => response.data));
     }
 
     getById(id: string): Observable<SpecificationsResponseDto> {
-        return this.get<SpecificationsResponseDto>(id).pipe(
-            map((response) => response.data)
-        );
+        return this.get<SpecificationsResponseDto>(id).pipe(map((response) => response.data));
     }
-} 
+}

@@ -53,9 +53,23 @@ export class DispositionProcessConfigEntity {
     @Column({ type: 'boolean', default: false })
     packagingInspectionByQnc: boolean;
 
+    @ApiProperty({
+        example: 'Performed by Lynden as specified in Jazz Client Manual',
+        description: 'Comments related to packaging inspection performed by Q&C',
+    })
+    @Column({ type: 'text', nullable: true })
+    packagingInspectionByQncComments: string;
+
     @ApiProperty({ example: false, description: 'Does test sample require datalogger?' })
     @Column({ type: 'boolean', default: false })
     testSampleRequiresDatalogger: boolean;
+
+    @ApiProperty({
+        example: 'Yes, for Zepzelca & Rylaze. Jazz Ireland Logistics to arrange shipping confirmatory / ID samples',
+        description: 'Comments related to test sample datalogger requirements',
+    })
+    @Column({ type: 'text', nullable: true })
+    testSampleRequiresDataloggerComments: string;
 
     @ApiProperty({ example: 'samples@example.com', description: 'Email for sample requests' })
     @Column({ type: 'varchar', length: 255, nullable: true })

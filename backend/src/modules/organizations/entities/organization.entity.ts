@@ -5,7 +5,7 @@ import { OrganizationType } from '@qc/shared/enums';
 export enum SampleRetentionAnnex {
     YES = 'Yes',
     NO = 'No',
-    NA = 'N/A'
+    NA = 'N/A',
 }
 
 @Entity('organizations')

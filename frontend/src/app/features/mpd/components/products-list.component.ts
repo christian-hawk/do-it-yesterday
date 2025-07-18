@@ -38,7 +38,7 @@ import { ProductFormComponent } from '../../../shared/components';
     template: `
         <p-toast />
         <p-confirmDialog />
-        
+
         <div class="p-6">
             <p-toolbar styleClass="mb-4">
                 <div class="flex flex-wrap gap-2">
@@ -218,11 +218,11 @@ export class ProductsListComponent implements OnInit {
     filteredProducts = signal<ProductResponseDto[]>([]);
     loading = signal(false);
     selectedProduct = signal<ProductResponseDto | null>(null);
-    
+
     showCreateDialog = signal(false);
     showEditDialog = signal(false);
     isFormValid = signal(false);
-    
+
     searchTerm = '';
     contextMenuItems: MenuItem[] = [];
 
@@ -242,18 +242,21 @@ export class ProductsListComponent implements OnInit {
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to load products'
+                    detail: 'Failed to load products',
                 });
                 this.loading.set(false);
-            }
+            },
         });
     }
 
     filterProducts() {
-        const filtered = this.products().filter(product =>
-            product.productName.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
-            (product.alternateName && product.alternateName.toLowerCase().includes(this.searchTerm.toLowerCase())) ||
-            (product.clientProductNumber && product.clientProductNumber.toLowerCase().includes(this.searchTerm.toLowerCase()))
+        const filtered = this.products().filter(
+            (product) =>
+                product.productName.toLowerCase().includes(this.searchTerm.toLowerCase()) ||
+                (product.alternateName &&
+                    product.alternateName.toLowerCase().includes(this.searchTerm.toLowerCase())) ||
+                (product.clientProductNumber &&
+                    product.clientProductNumber.toLowerCase().includes(this.searchTerm.toLowerCase())),
         );
         this.filteredProducts.set(filtered);
     }
@@ -284,14 +287,14 @@ export class ProductsListComponent implements OnInit {
                     this.messageService.add({
                         severity: 'success',
                         summary: 'Success',
-                        detail: 'Product created successfully'
+                        detail: 'Product created successfully',
                     });
-                    
+
                     // Save any local data (organization roles, testing requirements, etc.)
                     if (this.createForm) {
                         this.createForm.saveLocalDataForProduct(createdProduct.id);
                     }
-                    
+
                     this.loadProducts();
                     this.closeCreateDialog();
                 },
@@ -299,9 +302,9 @@ export class ProductsListComponent implements OnInit {
                     this.messageService.add({
                         severity: 'error',
                         summary: 'Error',
-                        detail: 'Failed to create product'
+                        detail: 'Failed to create product',
                     });
-                }
+                },
             });
         }
     }
@@ -314,7 +317,7 @@ export class ProductsListComponent implements OnInit {
                     this.messageService.add({
                         severity: 'success',
                         summary: 'Success',
-                        detail: 'Product updated successfully'
+                        detail: 'Product updated successfully',
                     });
                     this.loadProducts();
                     this.closeEditDialog();
@@ -323,9 +326,9 @@ export class ProductsListComponent implements OnInit {
                     this.messageService.add({
                         severity: 'error',
                         summary: 'Error',
-                        detail: 'Failed to update product'
+                        detail: 'Failed to update product',
                     });
-                }
+                },
             });
         }
     }
@@ -333,8 +336,6 @@ export class ProductsListComponent implements OnInit {
     onValidationChange(isValid: boolean) {
         this.isFormValid.set(isValid);
     }
-
-
 
     deleteProduct(product: ProductResponseDto) {
         this.confirmationService.confirm({
@@ -348,7 +349,7 @@ export class ProductsListComponent implements OnInit {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
-                            detail: 'Product deleted successfully'
+                            detail: 'Product deleted successfully',
                         });
                         this.loadProducts();
                     },
@@ -356,34 +357,34 @@ export class ProductsListComponent implements OnInit {
                         this.messageService.add({
                             severity: 'error',
                             summary: 'Error',
-                            detail: 'Failed to delete product'
+                            detail: 'Failed to delete product',
                         });
-                    }
+                    },
                 });
-            }
+            },
         });
     }
 
     onContextMenu(event: Event, product: ProductResponseDto) {
         event.preventDefault();
         this.selectedProduct.set(product);
-        
+
         this.contextMenuItems = [
             {
                 label: 'View Details',
                 icon: 'pi pi-eye',
-                command: () => this.router.navigate(['/mpd/products', product.id])
+                command: () => this.router.navigate(['/mpd/products', product.id]),
             },
             {
                 label: 'Edit',
                 icon: 'pi pi-pencil',
-                command: () => this.openEditDialog(product)
+                command: () => this.openEditDialog(product),
             },
             {
                 label: 'Delete',
                 icon: 'pi pi-trash',
-                command: () => this.deleteProduct(product)
-            }
+                command: () => this.deleteProduct(product),
+            },
         ];
 
         this.cm.show(event);
@@ -400,4 +401,4 @@ export class ProductsListComponent implements OnInit {
         if (status === 'ON_HOLD') return 'warning';
         return 'info';
     }
-} 
+}

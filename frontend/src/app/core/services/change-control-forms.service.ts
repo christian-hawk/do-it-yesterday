@@ -74,20 +74,16 @@ export class ChangeControlFormsService extends ApiService {
 
     getByProductId(productId: string): Observable<ChangeControlFormsResponseDto[]> {
         return this.getPaginated<ChangeControlFormsResponseDto>(`/products/${productId}/change-control-forms`).pipe(
-            map((response) => response.data)
+            map((response) => response.data),
         );
     }
 
     create(data: CreateChangeControlFormsRequestDto): Observable<ChangeControlFormsResponseDto> {
-        return this.post<ChangeControlFormsResponseDto>('', data).pipe(
-            map((response) => response.data)
-        );
+        return this.post<ChangeControlFormsResponseDto>('', data).pipe(map((response) => response.data));
     }
 
     update(id: string, data: UpdateChangeControlFormsRequestDto): Observable<ChangeControlFormsResponseDto> {
-        return this.put<ChangeControlFormsResponseDto>(`${id}`, data).pipe(
-            map((response) => response.data)
-        );
+        return this.put<ChangeControlFormsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
     }
 
     deleteById(id: string): Observable<void> {
@@ -95,14 +91,10 @@ export class ChangeControlFormsService extends ApiService {
     }
 
     getAll(): Observable<ChangeControlFormsResponseDto[]> {
-        return this.getPaginated<ChangeControlFormsResponseDto>('').pipe(
-            map((response) => response.data)
-        );
+        return this.getPaginated<ChangeControlFormsResponseDto>('').pipe(map((response) => response.data));
     }
 
     getById(id: string): Observable<ChangeControlFormsResponseDto> {
-        return this.get<ChangeControlFormsResponseDto>(id).pipe(
-            map((response) => response.data)
-        );
+        return this.get<ChangeControlFormsResponseDto>(id).pipe(map((response) => response.data));
     }
-} 
+}

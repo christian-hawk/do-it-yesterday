@@ -12,9 +12,7 @@ import { BatchRecordsEntity } from '../entities';
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class BatchRecordsController {
-    constructor(
-        private readonly batchRecordsService: BatchRecordsService,
-    ) {}
+    constructor(private readonly batchRecordsService: BatchRecordsService) {}
 
     @Post()
     @ApiOperation({ summary: 'Create a new batch record' })
@@ -56,7 +54,10 @@ export class BatchRecordsController {
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     @ApiBody({ type: BatchRecordsEntity })
     @ApiResourceResponse(BatchRecordsEntity, { description: 'Batch record updated successfully' })
-    async update(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: Partial<BatchRecordsEntity>): Promise<BatchRecordsEntity> {
+    async update(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() updateDto: Partial<BatchRecordsEntity>,
+    ): Promise<BatchRecordsEntity> {
         return await this.batchRecordsService.update(id, updateDto);
     }
 

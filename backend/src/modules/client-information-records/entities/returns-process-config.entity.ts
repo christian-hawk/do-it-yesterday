@@ -25,23 +25,35 @@ export class ReturnsProcessConfigEntity {
     @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
-    @ApiProperty({ description: 'Warehouse Detail ID' })
-    @Column({ type: 'uuid', nullable: true, name: 'warehouse_detail_id' })
-    warehouseDetailId: string;
+    @ApiProperty({ example: true, description: 'Does Client have a NO RETURN Policy?' })
+    @Column({ type: 'boolean', nullable: true, name: 'has_no_return_policy' })
+    hasNoReturnPolicy: boolean;
 
-    @ApiProperty({ example: true, description: 'Is there a no-return policy for sterile products?' })
-    @Column({ type: 'boolean', default: false })
-    noReturnPolicyForSterile: boolean;
+    @ApiProperty({ example: true, description: "Is the 3PL/Warehouse's Returns Form Used?" })
+    @Column({ type: 'boolean', nullable: true, name: 'uses_warehouse_returns_form' })
+    usesWarehouseReturnsForm: boolean;
 
-    @ApiProperty({ example: true, description: 'Is return to stock allowed after Q&C assessment?' })
-    @Column({ type: 'boolean', default: false })
-    allowReturnToStock: boolean;
+    @ApiProperty({
+        example:
+            'Potential return to stock after assessment by Q&C. Note no return to stock is permitted for sterile products.',
+        description: 'Comments for NO RETURN Policy',
+    })
+    @Column({ type: 'text', nullable: true, name: 'no_return_policy_comments' })
+    noReturnPolicyComments: string;
 
-    @ApiProperty({ example: 'QR-022', description: 'Reference to returns form' })
-    @Column({ type: 'varchar', length: 100, nullable: true })
-    returnsFormUsedRef: string;
+    @ApiProperty({
+        example:
+            'For a potential return to stock, Q&C uses Returned Product Form QR-022, using Lynden Product Return Inspection Report W-022 as a supporting document.',
+        description: 'Comments for 3PL/Warehouse Returns Form',
+    })
+    @Column({ type: 'text', nullable: true, name: 'warehouse_returns_form_comments' })
+    warehouseReturnsFormComments: string;
 
-    @ApiProperty({ example: 'Temp excursions and damage assessment notes', description: 'Notes on returns process' })
+    @ApiProperty({
+        example:
+            'Where a temperature excursion (or potential excursion) is associated with the return, refer to Section 3.7 of this client information record.',
+        description: 'Notes on returns process',
+    })
     @Column({ type: 'text', nullable: true })
     notes: string;
 

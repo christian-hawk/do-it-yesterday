@@ -4,12 +4,18 @@ import { Observable, of, EMPTY } from 'rxjs';
 import { map, shareReplay, switchMap, expand, reduce } from 'rxjs/operators';
 import { APP_CONFIG } from '@environments/environment';
 import { ApiService } from './api.service';
-import { 
-    OrganizationResponseDto, 
-    CreateOrganizationRequestDto, 
-    UpdateOrganizationRequestDto 
-} from '@qc/shared';
+import { OrganizationResponseDto, CreateOrganizationRequestDto, UpdateOrganizationRequestDto } from '@qc/shared';
 import { ResponsePaginatedWrapper } from '@/app/shared/dto';
+
+interface PaginatedResult<T> {
+    items: T[];
+    meta: {
+        totalCount: number;
+        totalPages: number;
+        currentPage: number;
+        limit: number;
+    };
+}
 
 type Organization = OrganizationResponseDto;
 
@@ -46,6 +52,24 @@ export class OrganizationService extends ApiService {
         return this.fetchAllPages<Organization>(this.organizationsApiUrl);
     }
 
+    searchOrganizations(
+        searchTerm: string = '',
+        page: number = 1,
+        limit: number = 50,
+    ): Observable<PaginatedResult<Organization>> {
+        const params = new HttpParams()
+            .set('page', page.toString())
+            .set('limit', limit.toString())
+            .set('search', searchTerm);
+
+        return this.http.get<ResponsePaginatedWrapper<Organization>>(this.organizationsApiUrl, { params }).pipe(
+            map((response) => ({
+                items: response.data,
+                meta: response.meta,
+            })),
+        );
+    }
+
     getOrganization(id: string): Observable<Organization> {
         // Check if already cached
         if (this.organizationsCache.has(id)) {
@@ -63,9 +87,7 @@ export class OrganizationService extends ApiService {
     }
 
     createOrganization(organizationData: CreateOrganizationRequestDto): Observable<Organization> {
-        return this.http.post<any>(this.organizationsApiUrl, organizationData).pipe(
-            map((response) => response.data)
-        );
+        return this.http.post<any>(this.organizationsApiUrl, organizationData).pipe(map((response) => response.data));
     }
 
     updateOrganization(id: string, organizationData: UpdateOrganizationRequestDto): Observable<Organization> {
@@ -100,4 +122,4 @@ export class OrganizationService extends ApiService {
     private get organizationsApiUrl(): string {
         return `${this.apiUrl}/organizations`;
     }
-} 
+}

@@ -16,7 +16,7 @@ import { FormSectionType } from '../core/form-section.interface';
             <form [formGroup]="form" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="md:col-span-2">
-                        <label class="block  font-medium text-gray-700 mb-4"> Approval Requirements </label>
+                        <label class="block   mb-4"> Approval Requirements </label>
                         <div class="flex gap-4 mb-4">
                             <div class="flex items-center gap-2">
                                 <p-checkbox

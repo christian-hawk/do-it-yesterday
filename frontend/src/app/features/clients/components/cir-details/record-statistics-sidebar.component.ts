@@ -52,7 +52,7 @@ interface Statistics {
 
                 <div class="border-t border-gray-200 pt-3">
                     <div class="flex justify-between mb-2">
-                        <span class=" font-medium text-gray-700">Process Configurations</span>
+                        <span class=" ">Process Configurations</span>
                         <span class=" font-medium text-gray-900">{{ statistics.processConfigs.total }}</span>
                     </div>
                     <div class="space-y-1 text-xs text-gray-500">

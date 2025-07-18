@@ -13,9 +13,13 @@ import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 import { OrganizationType } from '@qc/shared/enums';
-import { ProductTestingRequirementsService, ProductTestingRequirementsResponseDto } from '../../../core/services/product-testing-requirements.service';
+import {
+    ProductTestingRequirementsService,
+    ProductTestingRequirementsResponseDto,
+} from '../../../core/services/product-testing-requirements.service';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
 import { ProductService } from '../../../core/services/product.service';
+import { EntityCacheService } from '../../../core/services/entity-cache.service';
 import { OrganizationSelectorComponent } from '../entity-selection';
 import { OrganizationResponseDto } from '@qc/shared';
 import { ProductOrganizationRoleManagerComponent } from '@/app/features/clients/components/cir-details/product-organization-role-manager.component';
@@ -24,7 +28,7 @@ import { Subject, takeUntil, forkJoin, Observable } from 'rxjs';
 export enum ProductFormMode {
     SELECTOR = 'selector',
     BASIC_FORM = 'basic_form',
-    FULL_FORM = 'full_form'
+    FULL_FORM = 'full_form',
 }
 
 interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDto {
@@ -47,7 +51,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
         DialogModule,
         AutoCompleteModule,
         OrganizationSelectorComponent,
-        ProductOrganizationRoleManagerComponent
+        ProductOrganizationRoleManagerComponent,
     ],
     template: `
         <div *ngIf="mode === ProductFormMode.SELECTOR" class="form-field">
@@ -55,7 +59,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 {{ label }}
                 <span *ngIf="required">*</span>
             </label>
-            
+
             <div *ngIf="!selectedProduct()" class="space-y-3">
                 <p-autoComplete
                     [formControl]="searchControl"
@@ -64,6 +68,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     placeholder="Type to search for existing products..."
                     (completeMethod)="searchProducts($event)"
                     (onSelect)="onProductSelected($event)"
+                    (onShow)="onDropdownShow()"
                     [dropdown]="true"
                     styleClass="w-full"
                     inputStyleClass="w-full p-3"
@@ -82,8 +87,8 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                         </div>
                     </ng-template>
                 </p-autoComplete>
-                
-                <div *ngIf="showCreateButton" class="text-center">
+
+                <div *ngIf="showCreateButton" class="text-center mt-3">
                     <p-button
                         severity="secondary"
                         variant="outlined"
@@ -95,8 +100,11 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     />
                 </div>
             </div>
-            
-            <div *ngIf="selectedProduct()" class="flex justify-between items-start border border-gray-200 rounded-md p-3">
+
+            <div
+                *ngIf="selectedProduct()"
+                class="flex justify-between items-center border border-gray-200 rounded-md p-3"
+            >
                 <div>
                     <div class="font-medium text-gray-900">{{ selectedProduct()?.productName }}</div>
                     <div class="text-sm text-gray-500 mt-1" *ngIf="selectedProduct()?.alternateName">
@@ -112,7 +120,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     [disabled]="disabled"
                 />
             </div>
-            
+
             <div *ngIf="hasValidationError()" class="text-rose-500 text-sm mt-1">
                 {{ getValidationError() }}
             </div>
@@ -136,7 +144,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     [minLength]="2"
                     appendTo="body"
                 />
-                
+
                 <div class="text-center">
                     <p-button
                         severity="secondary"
@@ -162,7 +170,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                         size="small"
                     />
                 </div>
-                
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div *ngIf="selectedProduct()?.alternateName">
                         <label class="block text-sm mb-1">Alternate Name</label>
@@ -202,7 +210,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                         size="small"
                     />
                 </div>
-                
+
                 <ng-container *ngTemplateOutlet="basicProductForm"></ng-container>
             </div>
         </div>
@@ -213,23 +221,18 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
         </div>
 
         <!-- Create Modal (for SELECTOR mode) -->
-        <p-dialog
-            [(visible)]="showCreateModal"
-            [modal]="true"
-            [style]="{ width: '50vw' }"
-            header="Create New Product"
-        >
+        <p-dialog [(visible)]="showCreateModal" [modal]="true" [style]="{ width: '50vw' }" header="Create New Product">
             <ng-container *ngTemplateOutlet="basicProductForm"></ng-container>
         </p-dialog>
 
         <!-- Reusable Templates -->
-        
+
         <!-- Basic Product Form Template (used in SELECTOR and BASIC_FORM modes) -->
         <ng-template #basicProductForm>
             <form [formGroup]="productForm" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2">
+                        <label class="block mb-2">
                             Product Name
                             <span class="text-red-500">*</span>
                         </label>
@@ -246,7 +249,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     </div>
 
                     <div>
-                        <label class="block font-medium text-gray-700 mb-2">Alternate Name</label>
+                        <label class="block mb-2">Alternate Name</label>
                         <input
                             pInputText
                             formControlName="alternateName"
@@ -256,7 +259,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block font-medium text-gray-700 mb-2">Approval/Launch Notes</label>
+                        <label class="block mb-2">Approval/Launch Notes</label>
                         <textarea
                             pInputTextarea
                             formControlName="approvalLaunchNotes"
@@ -267,7 +270,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block font-medium text-gray-700 mb-2">Discontinuation Notes</label>
+                        <label class="block mb-2">Discontinuation Notes</label>
                         <textarea
                             pInputTextarea
                             formControlName="discontinuationNotes"
@@ -298,7 +301,11 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                     <p-button
                         severity="primary"
                         (click)="saveProduct()"
-                        [label]="currentMode() === 'create' || mode === ProductFormMode.SELECTOR ? 'Create Product' : 'Save Changes'"
+                        [label]="
+                            currentMode() === 'create' || mode === ProductFormMode.SELECTOR
+                                ? 'Create Product'
+                                : 'Save Changes'
+                        "
                         size="small"
                         [disabled]="!productForm.valid"
                     />
@@ -309,297 +316,302 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
         <!-- Full Product Form Template (original MPD form) -->
         <ng-template #fullProductForm>
             <form [formGroup]="productForm" class="space-y-8">
-            <!-- Basic Information Section -->
-            <div class="bg-white p-6 rounded-lg border border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-800 mb-4">Basic Information</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Product Name *</label>
-                        <input
-                            pInputText
-                            formControlName="productName"
-                            placeholder="Enter product name"
-                            class="w-full"
-                            [class.border-rose-500]="hasFieldError('productName')"
-                        />
-                        <div *ngIf="getFieldError('productName')" class="text-rose-500 text-sm mt-1">
-                            {{ getFieldError('productName') }}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Alternate Name</label>
-                        <input
-                            pInputText
-                            formControlName="alternateName"
-                            placeholder="Research code or alternate name"
-                            class="w-full"
-                        />
-                    </div>
-
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Client Product Number</label>
-                        <input
-                            pInputText
-                            formControlName="clientProductNumber"
-                            placeholder="Internal product number"
-                            class="w-full"
-                        />
-                    </div>
-
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Size</label>
-                        <div class="flex gap-2">
-                            <p-inputNumber
-                                formControlName="size"
-                                placeholder="Size"
-                                [showButtons]="false"
-                                [min]="0"
-                                styleClass="flex-1"
+                <!-- Basic Information Section -->
+                <div class="bg-white p-6 rounded-lg border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">Basic Information</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block mb-2">Product Name *</label>
+                            <input
+                                pInputText
+                                formControlName="productName"
+                                placeholder="Enter product name"
+                                class="w-full"
+                                [class.border-rose-500]="hasFieldError('productName')"
                             />
+                            <div *ngIf="getFieldError('productName')" class="text-rose-500 text-sm mt-1">
+                                {{ getFieldError('productName') }}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Alternate Name</label>
+                            <input
+                                pInputText
+                                formControlName="alternateName"
+                                placeholder="Research code or alternate name"
+                                class="w-full"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Client Product Number</label>
+                            <input
+                                pInputText
+                                formControlName="clientProductNumber"
+                                placeholder="Internal product number"
+                                class="w-full"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Size</label>
+                            <div class="flex gap-2">
+                                <p-inputNumber
+                                    formControlName="size"
+                                    placeholder="Size"
+                                    [showButtons]="false"
+                                    [min]="0"
+                                    styleClass="flex-1"
+                                />
+                                <p-dropdown
+                                    formControlName="sizeUnit"
+                                    [options]="sizeUnitOptions"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    placeholder="Unit"
+                                    styleClass="flex-1"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Dosage Form</label>
                             <p-dropdown
-                                formControlName="sizeUnit"
-                                [options]="sizeUnitOptions"
+                                formControlName="dosageForm"
+                                [options]="dosageFormOptions"
                                 optionLabel="label"
                                 optionValue="value"
-                                placeholder="Unit"
-                                styleClass="flex-1"
+                                placeholder="Select dosage form"
+                                class="w-full"
                             />
                         </div>
-                    </div>
 
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Dosage Form</label>
-                        <p-dropdown
-                            formControlName="dosageForm"
-                            [options]="dosageFormOptions"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Select dosage form"
-                            class="w-full"
-                        />
-                    </div>
+                        <div>
+                            <label class="block mb-2">Schedule</label>
+                            <p-dropdown
+                                formControlName="schedule"
+                                [options]="scheduleOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Select schedule"
+                                class="w-full"
+                            />
+                        </div>
 
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Schedule</label>
-                        <p-dropdown
-                            formControlName="schedule"
-                            [options]="scheduleOptions"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Select schedule"
-                            class="w-full"
-                        />
-                    </div>
+                        <div>
+                            <label class="block mb-2">DIN</label>
+                            <input
+                                pInputText
+                                formControlName="din"
+                                placeholder="Drug Identification Number"
+                                class="w-full"
+                            />
+                        </div>
 
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">DIN</label>
-                        <input
-                            pInputText
-                            formControlName="din"
-                            placeholder="Drug Identification Number"
-                            class="w-full"
-                        />
-                    </div>
+                        <div>
+                            <label class="block mb-2">NPN</label>
+                            <input
+                                pInputText
+                                formControlName="npn"
+                                placeholder="Natural Product Number"
+                                class="w-full"
+                            />
+                        </div>
 
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">NPN</label>
-                        <input
-                            pInputText
-                            formControlName="npn"
-                            placeholder="Natural Product Number"
-                            class="w-full"
-                        />
-                    </div>
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">Active Ingredients</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="activeIngredients"
+                                placeholder="List of active ingredients and strengths"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block font-medium text-gray-700 mb-2">Active Ingredients</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="activeIngredients"
-                            placeholder="List of active ingredients and strengths"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
-                    </div>
+                        <div>
+                            <label class="block mb-2">Shelf Life (Months)</label>
+                            <p-inputNumber
+                                formControlName="shelfLifeMonths"
+                                placeholder="Shelf life in months"
+                                [showButtons]="false"
+                                [min]="0"
+                                class="w-full"
+                            />
+                        </div>
 
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Shelf Life (Months)</label>
-                        <p-inputNumber
-                            formControlName="shelfLifeMonths"
-                            placeholder="Shelf life in months"
-                            [showButtons]="false"
-                            [min]="0"
-                            class="w-full"
-                        />
-                    </div>
+                        <div>
+                            <label class="block mb-2">Discontinuation Status</label>
+                            <p-dropdown
+                                formControlName="discontinuationStatus"
+                                [options]="discontinuationStatusOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Select status"
+                                class="w-full"
+                            />
+                        </div>
 
-                    <div>
-                        <label class="block font-medium text-gray-700 mb-2">Discontinuation Status</label>
-                        <p-dropdown
-                            formControlName="discontinuationStatus"
-                            [options]="discontinuationStatusOptions"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Select status"
-                            class="w-full"
-                        />
-                    </div>
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">Storage Conditions</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="labelledStorageConditions"
+                                placeholder="Storage conditions as per label"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block font-medium text-gray-700 mb-2">Storage Conditions</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="labelledStorageConditions"
-                            placeholder="Storage conditions as per label"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
-                    </div>
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">Approval/Launch Notes</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="approvalLaunchNotes"
+                                placeholder="Health Canada approval and launch information"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block font-medium text-gray-700 mb-2">Approval/Launch Notes</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="approvalLaunchNotes"
-                            placeholder="Health Canada approval and launch information"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
-                    </div>
-
-                    <div class="md:col-span-2">
-                        <label class="block font-medium text-gray-700 mb-2">Discontinuation Notes</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="discontinuationNotes"
-                            placeholder="Discontinuation details (if applicable)"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">Discontinuation Notes</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="discontinuationNotes"
+                                placeholder="Discontinuation details (if applicable)"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Organization Roles Section -->
-            <div class="bg-white p-6 rounded-lg border border-gray-200">
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-lg font-semibold text-gray-800">Organization Roles</h3>
-                    <p-button
-                        label="Add Organization Role"
-                        icon="pi pi-plus"
-                        size="small"
-                        (onClick)="showOrganizationRoleDialog = true"
-                    />
+                <!-- Organization Roles Section -->
+                <div class="bg-white p-6 rounded-lg border border-gray-200">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800">Organization Roles</h3>
+                        <p-button
+                            label="Add Organization Role"
+                            icon="pi pi-plus"
+                            size="small"
+                            (onClick)="showOrganizationRoleDialog = true"
+                        />
+                    </div>
+
+                    <p-table
+                        [value]="displayedOrganizationRoles()"
+                        [loading]="loading"
+                        responsiveLayout="scroll"
+                        styleClass="p-datatable-sm"
+                    >
+                        <ng-template pTemplate="header">
+                            <tr>
+                                <th>Organization</th>
+                                <th>Role Type</th>
+                                <th>Primary</th>
+                                <th>Notes</th>
+                                <th>Actions</th>
+                            </tr>
+                        </ng-template>
+                        <ng-template pTemplate="body" let-item>
+                            <tr>
+                                <td>{{ item.organizationName || item.organizationId }}</td>
+                                <td>{{ item.roleType }}</td>
+                                <td>
+                                    <i
+                                        class="pi"
+                                        [ngClass]="
+                                            item.isPrimaryForRole ? 'pi-check text-green-500' : 'pi-times text-red-500'
+                                        "
+                                    ></i>
+                                </td>
+                                <td>{{ item.notes || '-' }}</td>
+                                <td>
+                                    <p-button
+                                        icon="pi pi-pencil"
+                                        size="small"
+                                        class="p-button-text mr-2"
+                                        (onClick)="editOrganizationRole(item)"
+                                    />
+                                    <p-button
+                                        icon="pi pi-trash"
+                                        size="small"
+                                        class="p-button-text p-button-danger"
+                                        (onClick)="removeOrganizationRole(item.id)"
+                                    />
+                                </td>
+                            </tr>
+                        </ng-template>
+                        <ng-template pTemplate="emptymessage">
+                            <tr>
+                                <td colspan="5" class="text-center p-4 text-gray-500">
+                                    No organization roles defined yet
+                                </td>
+                            </tr>
+                        </ng-template>
+                    </p-table>
                 </div>
 
-                <p-table
-                    [value]="displayedOrganizationRoles()"
-                    [loading]="loading"
-                    responsiveLayout="scroll"
-                    styleClass="p-datatable-sm"
-                >
-                    <ng-template pTemplate="header">
-                        <tr>
-                            <th>Organization</th>
-                            <th>Role Type</th>
-                            <th>Primary</th>
-                            <th>Notes</th>
-                            <th>Actions</th>
-                        </tr>
-                    </ng-template>
-                    <ng-template pTemplate="body" let-item>
-                        <tr>
-                            <td>{{ item.organizationName || item.organizationId }}</td>
-                            <td>{{ item.roleType }}</td>
-                            <td>
-                                <i class="pi" [ngClass]="item.isPrimaryForRole ? 'pi-check text-green-500' : 'pi-times text-red-500'"></i>
-                            </td>
-                            <td>{{ item.notes || '-' }}</td>
-                            <td>
-                                <p-button
-                                    icon="pi pi-pencil"
-                                    size="small"
-                                    class="p-button-text mr-2"
-                                    (onClick)="editOrganizationRole(item)"
-                                />
-                                <p-button
-                                    icon="pi pi-trash"
-                                    size="small"
-                                    class="p-button-text p-button-danger"
-                                    (onClick)="removeOrganizationRole(item.id)"
-                                />
-                            </td>
-                        </tr>
-                    </ng-template>
-                    <ng-template pTemplate="emptymessage">
-                        <tr>
-                            <td colspan="5" class="text-center p-4 text-gray-500">
-                                No organization roles defined yet
-                            </td>
-                        </tr>
-                    </ng-template>
-                </p-table>
-            </div>
+                <!-- Testing Requirements Section -->
+                <div class="bg-white p-6 rounded-lg border border-gray-200">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800">Testing Requirements</h3>
+                        <p-button
+                            label="Add Testing Requirement"
+                            icon="pi pi-plus"
+                            size="small"
+                            (onClick)="showTestingRequirementDialog = true"
+                        />
+                    </div>
 
-            <!-- Testing Requirements Section -->
-            <div class="bg-white p-6 rounded-lg border border-gray-200">
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-lg font-semibold text-gray-800">Testing Requirements</h3>
-                    <p-button
-                        label="Add Testing Requirement"
-                        icon="pi pi-plus"
-                        size="small"
-                        (onClick)="showTestingRequirementDialog = true"
-                    />
+                    <p-table
+                        [value]="displayedTestingRequirements()"
+                        [loading]="loading"
+                        responsiveLayout="scroll"
+                        styleClass="p-datatable-sm"
+                    >
+                        <ng-template pTemplate="header">
+                            <tr>
+                                <th>Testing Requirements</th>
+                                <th>Test Method</th>
+                                <th>Acceptance Criteria</th>
+                                <th>Frequency</th>
+                                <th>Actions</th>
+                            </tr>
+                        </ng-template>
+                        <ng-template pTemplate="body" let-item>
+                            <tr>
+                                <td>{{ item.testingRequirements || '-' }}</td>
+                                <td>{{ item.testingMethod || '-' }}</td>
+                                <td>{{ item.acceptanceCriteria || '-' }}</td>
+                                <td>{{ item.testingFrequency || '-' }}</td>
+                                <td>
+                                    <p-button
+                                        icon="pi pi-pencil"
+                                        size="small"
+                                        class="p-button-text mr-2"
+                                        (onClick)="editTestingRequirement(item)"
+                                    />
+                                    <p-button
+                                        icon="pi pi-trash"
+                                        size="small"
+                                        class="p-button-text p-button-danger"
+                                        (onClick)="removeTestingRequirement(item.id)"
+                                    />
+                                </td>
+                            </tr>
+                        </ng-template>
+                        <ng-template pTemplate="emptymessage">
+                            <tr>
+                                <td colspan="5" class="text-center p-4 text-gray-500">
+                                    No testing requirements defined yet
+                                </td>
+                            </tr>
+                        </ng-template>
+                    </p-table>
                 </div>
-
-                <p-table
-                    [value]="displayedTestingRequirements()"
-                    [loading]="loading"
-                    responsiveLayout="scroll"
-                    styleClass="p-datatable-sm"
-                >
-                    <ng-template pTemplate="header">
-                        <tr>
-                            <th>Testing Requirements</th>
-                            <th>Test Method</th>
-                            <th>Acceptance Criteria</th>
-                            <th>Frequency</th>
-                            <th>Actions</th>
-                        </tr>
-                    </ng-template>
-                    <ng-template pTemplate="body" let-item>
-                        <tr>
-                            <td>{{ item.testingRequirements || '-' }}</td>
-                            <td>{{ item.testingMethod || '-' }}</td>
-                            <td>{{ item.acceptanceCriteria || '-' }}</td>
-                            <td>{{ item.testingFrequency || '-' }}</td>
-                            <td>
-                                <p-button
-                                    icon="pi pi-pencil"
-                                    size="small"
-                                    class="p-button-text mr-2"
-                                    (onClick)="editTestingRequirement(item)"
-                                />
-                                <p-button
-                                    icon="pi pi-trash"
-                                    size="small"
-                                    class="p-button-text p-button-danger"
-                                    (onClick)="removeTestingRequirement(item.id)"
-                                />
-                            </td>
-                        </tr>
-                    </ng-template>
-                    <ng-template pTemplate="emptymessage">
-                        <tr>
-                            <td colspan="5" class="text-center p-4 text-gray-500">
-                                No testing requirements defined yet
-                            </td>
-                        </tr>
-                    </ng-template>
-                </p-table>
-            </div>
             </form>
         </ng-template>
 
@@ -621,11 +633,12 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                         [initialValue]="selectedOrganization"
                         (organizationSelected)="onOrganizationSelected($event)"
                         (organizationCleared)="onOrganizationCleared()"
+                        (organizationCreated)="onOrganizationSelected($event)"
                     />
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Role Type *</label>
+                    <label class="block mb-2">Role Type *</label>
                     <p-dropdown
                         formControlName="roleType"
                         [options]="organizationTypeOptions"
@@ -637,18 +650,14 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">
-                        <input
-                            type="checkbox"
-                            formControlName="isPrimaryForRole"
-                            class="mr-2"
-                        />
+                    <label class="block mb-2">
+                        <input type="checkbox" formControlName="isPrimaryForRole" class="mr-2" />
                         Primary for this role
                     </label>
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Notes</label>
+                    <label class="block mb-2">Notes</label>
                     <textarea
                         pInputTextarea
                         formControlName="notes"
@@ -685,7 +694,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
         >
             <form [formGroup]="testingRequirementForm" class="space-y-4">
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Requirements</label>
+                    <label class="block mb-2">Testing Requirements</label>
                     <textarea
                         pInputTextarea
                         formControlName="testingRequirements"
@@ -696,7 +705,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Method *</label>
+                    <label class="block mb-2">Testing Method *</label>
                     <input
                         pInputText
                         formControlName="testingMethod"
@@ -706,7 +715,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Acceptance Criteria *</label>
+                    <label class="block mb-2">Acceptance Criteria *</label>
                     <textarea
                         pInputTextarea
                         formControlName="acceptanceCriteria"
@@ -717,7 +726,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Frequency *</label>
+                    <label class="block mb-2">Testing Frequency *</label>
                     <input
                         pInputText
                         formControlName="testingFrequency"
@@ -727,7 +736,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Location *</label>
+                    <label class="block mb-2">Testing Location *</label>
                     <input
                         pInputText
                         formControlName="testingLocation"
@@ -737,7 +746,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Testing Contact ID</label>
+                    <label class="block mb-2">Testing Contact ID</label>
                     <input
                         pInputText
                         formControlName="testingContactId"
@@ -747,7 +756,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Retesting Requirements</label>
+                    <label class="block mb-2">Retesting Requirements</label>
                     <textarea
                         pInputTextarea
                         formControlName="retestingRequirements"
@@ -758,7 +767,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Stability Study Requirements</label>
+                    <label class="block mb-2">Stability Study Requirements</label>
                     <textarea
                         pInputTextarea
                         formControlName="stabilityStudyRequirements"
@@ -769,7 +778,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 </div>
 
                 <div>
-                    <label class="block font-medium text-gray-700 mb-2">Additional Testing Notes</label>
+                    <label class="block mb-2">Additional Testing Notes</label>
                     <textarea
                         pInputTextarea
                         formControlName="additionalTestingNotes"
@@ -795,7 +804,7 @@ interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDt
                 />
             </div>
         </p-dialog>
-    `
+    `,
 })
 export class ProductFormComponent implements OnInit, OnDestroy {
     @Input() initialProduct: ProductResponseDto | null = null;
@@ -806,7 +815,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     @Input() disabled: boolean = false;
     @Input() showCreateButton: boolean = true;
     @Input() clientRecordId: string | null = null;
-    
+
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
@@ -817,6 +826,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private clientRecordsService = inject(ClientRecordsService);
     private productService = inject(ProductService);
+    private entityCacheService = inject(EntityCacheService);
     private destroy$ = new Subject<void>();
 
     productForm!: FormGroup;
@@ -839,12 +849,12 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     serverTestingRequirements = signal<ProductTestingRequirementsResponseDto[]>([]);
     serverOrganizationRoles = signal<ProductOrganizationRoleResponseDto[]>([]);
 
-    displayedTestingRequirements = computed(() => 
-        this.isCreateMode ? this.localTestingRequirements() : this.serverTestingRequirements()
+    displayedTestingRequirements = computed(() =>
+        this.isCreateMode ? this.localTestingRequirements() : this.serverTestingRequirements(),
     );
 
-    displayedOrganizationRoles = computed(() => 
-        this.isCreateMode ? this.localOrganizationRoles() : this.serverOrganizationRoles()
+    displayedOrganizationRoles = computed(() =>
+        this.isCreateMode ? this.localOrganizationRoles() : this.serverOrganizationRoles(),
     );
 
     // Computed properties for validation
@@ -860,11 +870,11 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         return this.mode === ProductFormMode.SELECTOR && this.required && this.touched() && !this.selectedProduct();
     });
 
-    dosageFormOptions = Object.values(DosageForm).map(value => ({ label: value, value }));
-    sizeUnitOptions = Object.values(SizeUnit).map(value => ({ label: value, value }));
-    scheduleOptions = Object.values(Schedule).map(value => ({ label: value, value }));
-    discontinuationStatusOptions = Object.values(DiscontinuationStatus).map(value => ({ label: value, value }));
-    organizationTypeOptions = Object.values(OrganizationType).map(value => ({ label: value, value }));
+    dosageFormOptions = Object.values(DosageForm).map((value) => ({ label: value, value }));
+    sizeUnitOptions = Object.values(SizeUnit).map((value) => ({ label: value, value }));
+    scheduleOptions = Object.values(Schedule).map((value) => ({ label: value, value }));
+    discontinuationStatusOptions = Object.values(DiscontinuationStatus).map((value) => ({ label: value, value }));
+    organizationTypeOptions = Object.values(OrganizationType).map((value) => ({ label: value, value }));
 
     showOrganizationRoleDialog = false;
     organizationRoleForm!: FormGroup;
@@ -882,16 +892,28 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     searchProducts(event: any): void {
         this.touched.set(true);
         const query = event.query?.toLowerCase() || '';
-        
+
         if (query.length === 0) {
-            this.loadAllProducts();
+            // If no query and no products loaded yet, load them
+            if (this.allProducts().length === 0) {
+                this.loadAllProducts();
+            } else {
+                this.filteredProducts = [...this.allProducts()];
+            }
         } else {
             const filtered = this.allProducts().filter(
                 (product) =>
                     product.productName?.toLowerCase().includes(query) ||
-                    product.alternateName?.toLowerCase().includes(query)
+                    product.alternateName?.toLowerCase().includes(query),
             );
             this.filteredProducts = [...filtered];
+        }
+    }
+
+    onDropdownShow(): void {
+        // Load products lazily when dropdown is opened
+        if (this.allProducts().length === 0) {
+            this.loadAllProducts();
         }
     }
 
@@ -899,12 +921,12 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         const product = event.value as ProductResponseDto;
         this.selectedProduct.set(product);
         this.searchControl.setValue('');
-        
+
         if (this.mode === ProductFormMode.BASIC_FORM) {
             this.currentMode.set('display');
             this.productForm.patchValue(product);
         }
-        
+
         this.productSelected.emit(product);
         this.validationChange.emit(this.isValid());
     }
@@ -912,11 +934,11 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     clearSelection(): void {
         this.selectedProduct.set(null);
         this.searchControl.setValue('');
-        
+
         if (this.mode === ProductFormMode.BASIC_FORM) {
             this.currentMode.set('search');
         }
-        
+
         this.productCleared.emit();
         this.validationChange.emit(this.isValid());
     }
@@ -951,18 +973,21 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     }
 
     private loadAllProducts(): void {
-        this.productService.getAllProducts().pipe(takeUntil(this.destroy$)).subscribe({
-            next: (products) => {
-                this.allProducts.set(products);
-                this.filteredProducts = [...products];
-            },
-            error: (error) => console.error('Error loading products:', error)
-        });
+        this.entityCacheService
+            .getProducts('', 1, 100)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (result) => {
+                    this.allProducts.set(result.items);
+                    this.filteredProducts = [...result.items];
+                },
+                error: (error) => console.error('Error loading products:', error),
+            });
     }
 
     ngOnInit() {
         this.initializeForm();
-        
+
         // Handle initial values based on mode
         if (this.mode === ProductFormMode.SELECTOR && this.initialProduct) {
             this.selectedProduct.set(this.initialProduct);
@@ -975,15 +1000,13 @@ export class ProductFormComponent implements OnInit, OnDestroy {
                 this.currentMode.set('search');
             }
         }
-        
+
         if (this.initialProduct && !this.isCreateMode && this.mode === ProductFormMode.FULL_FORM) {
             this.loadServerData();
         }
-        
-        // Load products for selector modes
-        if (this.mode === ProductFormMode.SELECTOR || this.mode === ProductFormMode.BASIC_FORM) {
-            this.loadAllProducts();
-        }
+
+        // Products will be loaded lazily when dropdown is opened
+        // No initial load to prevent unnecessary API calls
     }
 
     ngOnDestroy() {
@@ -1007,13 +1030,13 @@ export class ProductFormComponent implements OnInit, OnDestroy {
             labelledStorageConditions: ['', [Validators.maxLength(255)]],
             discontinuationStatus: [''],
             approvalLaunchNotes: [''],
-            discontinuationNotes: ['']
+            discontinuationNotes: [''],
         });
 
         this.organizationRoleForm = this.fb.group({
             roleType: ['', [Validators.required]],
             isPrimaryForRole: [false],
-            notes: ['']
+            notes: [''],
         });
 
         this.testingRequirementForm = this.fb.group({
@@ -1025,7 +1048,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
             testingContactId: [''],
             retestingRequirements: [''],
             stabilityStudyRequirements: [''],
-            additionalTestingNotes: ['']
+            additionalTestingNotes: [''],
         });
 
         this.productForm.statusChanges.subscribe(() => {
@@ -1037,88 +1060,88 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         if (!this.initialProduct?.id) return;
 
         this.loading = true;
-        
+
         forkJoin({
             testingRequirements: this.testingRequirementsService.getByProductId(this.initialProduct.id),
-            organizationRoles: this.clientRecordsService.getProductOrganizationRoles(this.initialProduct.id)
-        }).pipe(
-            takeUntil(this.destroy$)
-        ).subscribe({
-            next: (data) => {
-                this.serverTestingRequirements.set(data.testingRequirements);
-                this.serverOrganizationRoles.set(data.organizationRoles);
-                this.loading = false;
-            },
-            error: (error) => {
-                console.error('Error loading server data:', error);
-                this.loading = false;
-            }
-        });
+            organizationRoles: this.clientRecordsService.getProductOrganizationRoles(this.initialProduct.id),
+        })
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (data) => {
+                    this.serverTestingRequirements.set(data.testingRequirements);
+                    this.serverOrganizationRoles.set(data.organizationRoles);
+                    this.loading = false;
+                },
+                error: (error) => {
+                    console.error('Error loading server data:', error);
+                    this.loading = false;
+                },
+            });
     }
 
     saveProduct(): void {
         if (this.productForm.valid) {
             const formValue = this.productForm.value;
             const isCreate = this.currentMode() === 'create' || this.isCreateMode;
-            
+
             if (this.mode === ProductFormMode.FULL_FORM) {
                 // Original MPD behavior
                 this.formSubmit.emit(formValue);
                 return;
             }
-            
+
             // For SELECTOR and BASIC_FORM modes
-            const saveOperation = isCreate 
+            const saveOperation = isCreate
                 ? this.productService.createProduct(formValue)
                 : this.productService.updateProduct(this.selectedProduct()!.id, formValue);
-            
+
             saveOperation.pipe(takeUntil(this.destroy$)).subscribe({
                 next: (product) => {
                     this.selectedProduct.set(product);
-                    
+
                     if (this.mode === ProductFormMode.BASIC_FORM) {
                         this.currentMode.set('display');
                     }
-                    
+
                     if (this.mode === ProductFormMode.SELECTOR) {
                         this.showCreateModal = false;
                     }
-                    
+
                     // Add to products list
                     if (isCreate) {
-                        this.allProducts.update(products => [...products, product]);
+                        this.allProducts.update((products) => [...products, product]);
                     } else {
-                        this.allProducts.update(products => {
-                            const index = products.findIndex(p => p.id === product.id);
+                        this.allProducts.update((products) => {
+                            const index = products.findIndex((p) => p.id === product.id);
                             if (index !== -1) {
                                 products[index] = product;
                             }
                             return [...products];
                         });
                     }
-                    
+
                     // Emit appropriate events
                     if (isCreate) {
                         this.productSelected.emit(product);
                     } else {
                         this.productUpdated.emit(product);
                     }
-                    
+
                     this.validationChange.emit(this.isValid());
                 },
                 error: (error) => {
                     console.error('Error saving product:', error);
-                    
+
                     // Handle duplicate name error
                     if (error.status === 409) {
                         const productNameControl = this.productForm.get('productName');
                         if (productNameControl) {
-                            productNameControl.setErrors({ 
-                                duplicate: 'A product with this name already exists' 
+                            productNameControl.setErrors({
+                                duplicate: 'A product with this name already exists',
                             });
                         }
                     }
-                }
+                },
             });
         }
     }
@@ -1148,27 +1171,27 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         const saveOperations: Observable<any>[] = [];
 
         if (this.localTestingRequirements().length > 0) {
-            const testingRequirementsToSave = this.localTestingRequirements().map(item => ({
+            const testingRequirementsToSave = this.localTestingRequirements().map((item) => ({
                 ...item,
                 productId,
-                id: undefined
+                id: undefined,
             }));
-            
-            testingRequirementsToSave.forEach(item => {
+
+            testingRequirementsToSave.forEach((item) => {
                 saveOperations.push(this.testingRequirementsService.create(item));
             });
         }
 
         if (this.localOrganizationRoles().length > 0) {
-            const organizationRolesToSave = this.localOrganizationRoles().map(item => ({
+            const organizationRolesToSave = this.localOrganizationRoles().map((item) => ({
                 productId,
                 organizationId: item.organizationId,
                 roleType: item.roleType,
                 isPrimaryForRole: item.isPrimaryForRole,
-                notes: item.notes
+                notes: item.notes,
             }));
-            
-            organizationRolesToSave.forEach(item => {
+
+            organizationRolesToSave.forEach((item) => {
                 saveOperations.push(this.clientRecordsService.createProductOrganizationRole(item));
             });
         }
@@ -1226,7 +1249,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
                 isPrimaryForRole: this.organizationRoleForm.value.isPrimaryForRole,
                 notes: this.organizationRoleForm.value.notes,
                 createdAt: new Date(),
-                updatedAt: new Date()
+                updatedAt: new Date(),
             };
             this.localOrganizationRoles.set([...this.localOrganizationRoles(), newOrganizationRole]);
             this.showOrganizationRoleDialog = false;
@@ -1240,7 +1263,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
         this.organizationRoleForm.patchValue({
             roleType: item.roleType,
             isPrimaryForRole: item.isPrimaryForRole,
-            notes: item.notes
+            notes: item.notes,
         });
         this.showOrganizationRoleDialog = true;
     }
@@ -1248,17 +1271,18 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     removeOrganizationRole(id: string) {
         if (this.isCreateMode) {
             const current = this.localOrganizationRoles();
-            this.localOrganizationRoles.set(current.filter(item => item.id !== id));
+            this.localOrganizationRoles.set(current.filter((item) => item.id !== id));
         } else if (this.initialProduct?.id) {
-            this.clientRecordsService.deleteProductOrganizationRole(id).pipe(
-                takeUntil(this.destroy$)
-            ).subscribe({
-                next: () => {
-                    const current = this.serverOrganizationRoles();
-                    this.serverOrganizationRoles.set(current.filter(item => item.id !== id));
-                },
-                error: (error: any) => console.error('Error deleting organization role:', error)
-            });
+            this.clientRecordsService
+                .deleteProductOrganizationRole(id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: () => {
+                        const current = this.serverOrganizationRoles();
+                        this.serverOrganizationRoles.set(current.filter((item) => item.id !== id));
+                    },
+                    error: (error: any) => console.error('Error deleting organization role:', error),
+                });
         }
     }
 
@@ -1286,7 +1310,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
                 stabilityStudyRequirements: this.testingRequirementForm.value.stabilityStudyRequirements || '',
                 additionalTestingNotes: this.testingRequirementForm.value.additionalTestingNotes || '',
                 createdAt: new Date(),
-                updatedAt: new Date()
+                updatedAt: new Date(),
             };
             this.localTestingRequirements.set([...this.localTestingRequirements(), newTestingRequirement]);
             this.showTestingRequirementDialog = false;
@@ -1304,7 +1328,7 @@ export class ProductFormComponent implements OnInit, OnDestroy {
             testingContactId: item.testingContactId,
             retestingRequirements: item.retestingRequirements,
             stabilityStudyRequirements: item.stabilityStudyRequirements,
-            additionalTestingNotes: item.additionalTestingNotes
+            additionalTestingNotes: item.additionalTestingNotes,
         });
         this.showTestingRequirementDialog = true;
     }
@@ -1312,17 +1336,18 @@ export class ProductFormComponent implements OnInit, OnDestroy {
     removeTestingRequirement(id: string) {
         if (this.isCreateMode) {
             const current = this.localTestingRequirements();
-            this.localTestingRequirements.set(current.filter(item => item.id !== id));
+            this.localTestingRequirements.set(current.filter((item) => item.id !== id));
         } else if (this.initialProduct?.id) {
-            this.testingRequirementsService.deleteById(id).pipe(
-                takeUntil(this.destroy$)
-            ).subscribe({
-                next: () => {
-                    const current = this.serverTestingRequirements();
-                    this.serverTestingRequirements.set(current.filter(item => item.id !== id));
-                },
-                error: (error: any) => console.error('Error deleting testing requirement:', error)
-            });
+            this.testingRequirementsService
+                .deleteById(id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: () => {
+                        const current = this.serverTestingRequirements();
+                        this.serverTestingRequirements.set(current.filter((item) => item.id !== id));
+                    },
+                    error: (error: any) => console.error('Error deleting testing requirement:', error),
+                });
         }
     }
-} 
+}

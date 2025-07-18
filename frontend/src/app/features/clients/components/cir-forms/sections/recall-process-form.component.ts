@@ -21,7 +21,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [required]="true"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialEmergencyContact1()"
+                            [initialValue]="initialEmergencyContact1"
                             (contactSelected)="onEmergencyContact1Selected($event)"
                             (contactCleared)="onEmergencyContact1Cleared()"
                             (validationChange)="onEmergencyContact1ValidationChange($event)"
@@ -35,7 +35,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [required]="true"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialEmergencyContact2()"
+                            [initialValue]="initialEmergencyContact2"
                             (contactSelected)="onEmergencyContact2Selected($event)"
                             (contactCleared)="onEmergencyContact2Cleared()"
                             (validationChange)="onEmergencyContact2ValidationChange($event)"
@@ -49,7 +49,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [required]="true"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialReportingToHcContact()"
+                            [initialValue]="initialReportingToHcContact"
                             (contactSelected)="onReportingToHcContactSelected($event)"
                             (contactCleared)="onReportingToHcContactCleared()"
                             (validationChange)="onReportingToHcContactValidationChange($event)"
@@ -63,7 +63,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [required]="true"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
-                            [initialValue]="getInitialFollowUpToHcContact()"
+                            [initialValue]="initialFollowUpToHcContact"
                             (contactSelected)="onFollowUpToHcContactSelected($event)"
                             (contactCleared)="onFollowUpToHcContactCleared()"
                             (validationChange)="onFollowUpToHcContactValidationChange($event)"
@@ -110,19 +110,19 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         super.ngOnInit();
     }
 
-    getInitialEmergencyContact1(): any {
+    get initialEmergencyContact1(): any {
         return this.initialData?.emergencyContact1Id ? { id: this.initialData.emergencyContact1Id } : null;
     }
 
-    getInitialEmergencyContact2(): any {
+    get initialEmergencyContact2(): any {
         return this.initialData?.emergencyContact2Id ? { id: this.initialData.emergencyContact2Id } : null;
     }
 
-    getInitialReportingToHcContact(): any {
+    get initialReportingToHcContact(): any {
         return this.initialData?.reportingToHcContactId ? { id: this.initialData.reportingToHcContactId } : null;
     }
 
-    getInitialFollowUpToHcContact(): any {
+    get initialFollowUpToHcContact(): any {
         return this.initialData?.followUpToHcContactId ? { id: this.initialData.followUpToHcContactId } : null;
     }
 

@@ -12,14 +12,15 @@ import { ChangeControlFormsEntity } from '../entities';
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class ChangeControlFormsController {
-    constructor(
-        private readonly changeControlFormsService: ChangeControlFormsService,
-    ) {}
+    constructor(private readonly changeControlFormsService: ChangeControlFormsService) {}
 
     @Post()
     @ApiOperation({ summary: 'Create a new change control form' })
     @ApiBody({ type: ChangeControlFormsEntity })
-    @ApiResourceResponse(ChangeControlFormsEntity, { status: 201, description: 'Change control form created successfully' })
+    @ApiResourceResponse(ChangeControlFormsEntity, {
+        status: 201,
+        description: 'Change control form created successfully',
+    })
     async create(@Body() createDto: Partial<ChangeControlFormsEntity>): Promise<ChangeControlFormsEntity> {
         return await this.changeControlFormsService.create(createDto);
     }
@@ -46,7 +47,11 @@ export class ChangeControlFormsController {
     @Get('product/:productId')
     @ApiOperation({ summary: 'Get change control forms by product ID' })
     @ApiParam({ name: 'productId', type: 'string', format: 'uuid' })
-    @ApiResponse({ status: 200, description: 'Change control forms retrieved successfully', type: [ChangeControlFormsEntity] })
+    @ApiResponse({
+        status: 200,
+        description: 'Change control forms retrieved successfully',
+        type: [ChangeControlFormsEntity],
+    })
     async findByProductId(@Param('productId', ParseUUIDPipe) productId: string): Promise<ChangeControlFormsEntity[]> {
         return await this.changeControlFormsService.findByProductId(productId);
     }
@@ -56,7 +61,10 @@ export class ChangeControlFormsController {
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
     @ApiBody({ type: ChangeControlFormsEntity })
     @ApiResourceResponse(ChangeControlFormsEntity, { description: 'Change control form updated successfully' })
-    async update(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: Partial<ChangeControlFormsEntity>): Promise<ChangeControlFormsEntity> {
+    async update(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() updateDto: Partial<ChangeControlFormsEntity>,
+    ): Promise<ChangeControlFormsEntity> {
         return await this.changeControlFormsService.update(id, updateDto);
     }
 

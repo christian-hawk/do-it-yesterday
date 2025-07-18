@@ -6,7 +6,7 @@ export const MPD_ROUTES: Routes = [
     {
         path: '',
         redirectTo: 'products',
-        pathMatch: 'full'
+        pathMatch: 'full',
     },
     {
         path: 'products',

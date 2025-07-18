@@ -13,8 +13,8 @@ import { NavigationItem } from './core/form-section.interface';
         >
             <div class="p-6">
                 <nav>
-                    <div 
-                        *ngFor="let item of items" 
+                    <div
+                        *ngFor="let item of items"
                         class="cursor-pointer py-3 px-4 rounded-lg"
                         [class.bg-lime-500]="item.isActive"
                         [class.text-white]="item.isActive"
@@ -29,7 +29,7 @@ import { NavigationItem } from './core/form-section.interface';
                         *ngIf="showAddSection"
                     >
                         <div class="text-center">
-                            <span class="font-medium text-gray-700">Add Section</span>
+                            <span class="">Add Section</span>
                         </div>
                     </div>
                 </nav>

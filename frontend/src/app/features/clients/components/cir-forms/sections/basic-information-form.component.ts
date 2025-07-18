@@ -185,17 +185,21 @@ import {
                             </p>
 
                             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                <div *ngFor="let storageType of productStorageTypes" class="flex items-start space-x-3">
+                                <div
+                                    *ngFor="let storageType of productStorageTypes"
+                                    class="flex items-center space-x-3"
+                                >
                                     <p-checkbox
                                         [formControlName]="'productStorage_' + storageType.value"
                                         [binary]="true"
                                         [inputId]="'productStorage_' + storageType.value"
                                         [disabled]="isReadOnly"
+                                        class="flex items-center"
                                     />
                                     <div class="flex-1">
                                         <label
                                             [for]="'productStorage_' + storageType.value"
-                                            class="block  font-medium text-gray-700 cursor-pointer"
+                                            class="block cursor-pointer"
                                         >
                                             {{ storageType.label }}
                                         </label>
@@ -224,7 +228,7 @@ import {
                                     <div class="flex-1">
                                         <label
                                             [for]="'generalOverview_' + overviewType.value"
-                                            class="block  font-medium text-gray-700 cursor-pointer"
+                                            class="block   cursor-pointer"
                                         >
                                             {{ overviewType.label }}
                                         </label>
@@ -254,7 +258,7 @@ import {
                                     <div class="flex-1">
                                         <label
                                             [for]="'licensableActivity_' + activityType.value"
-                                            class="block  font-medium text-gray-700 cursor-pointer"
+                                            class="block   cursor-pointer"
                                         >
                                             {{ activityType.label }}
                                         </label>
@@ -292,7 +296,7 @@ import {
                                     label="Document Control Contact"
                                     [showCreateButton]="true"
                                     [disabled]="isReadOnly"
-                                    [initialValue]="getInitialDocumentControlContact()"
+                                    [initialValue]="initialDocumentControlContact"
                                     (contactSelected)="onDocumentControlContactSelected($event)"
                                     (contactCleared)="onDocumentControlContactCleared()"
                                     (validationChange)="onDocumentControlContactValidationChange($event)"
@@ -315,12 +319,10 @@ import {
                                                 formControlName="sopTrainingDeliveryElectronically"
                                                 [binary]="true"
                                                 inputId="sopTrainingDeliveryElectronically"
+                                                class="flex items-center"
                                                 [disabled]="isReadOnly"
                                             />
-                                            <label
-                                                for="sopTrainingDeliveryElectronically"
-                                                class="block font-medium text-gray-700 cursor-pointer"
-                                            >
+                                            <label for="sopTrainingDeliveryElectronically" class="block cursor-pointer">
                                                 Electronically
                                             </label>
                                         </div>
@@ -329,12 +331,10 @@ import {
                                                 formControlName="sopTrainingDeliveryOnsite"
                                                 [binary]="true"
                                                 inputId="sopTrainingDeliveryOnsite"
+                                                class="flex items-center"
                                                 [disabled]="isReadOnly"
                                             />
-                                            <label
-                                                for="sopTrainingDeliveryOnsite"
-                                                class="block font-medium text-gray-700 cursor-pointer"
-                                            >
+                                            <label for="sopTrainingDeliveryOnsite" class="block cursor-pointer">
                                                 Onsite
                                             </label>
                                         </div>
@@ -794,7 +794,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     // USUNIĘTE: loadSelectedDocumentControlContact()
     // Contact jest ładowany bezpośrednio z initialData.documentControlToClientContactId w initializeFormData()
 
-    getInitialDocumentControlContact(): any {
+    get initialDocumentControlContact(): any {
         const currentHash = this.getFormControlValueHash();
         if (currentHash !== this.lastFormControlValueHash) {
             this.refreshCachedDocumentControlContact();

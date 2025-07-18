@@ -69,12 +69,12 @@ export class ProductController {
     @ApiResponse({
         status: 200,
         description: 'Organization roles retrieved successfully',
-        type: [ProductOrganizationRoleResponseDto]
+        type: [ProductOrganizationRoleResponseDto],
     })
     async getOrganizationRoles(@Param('id', ParseUUIDPipe) id: string): Promise<ProductOrganizationRoleResponseDto[]> {
         // Verify product exists first
         await this.productService.findOne(id);
-        
+
         const roles = await this.productOrganizationRoleService.findByProductId(id);
         return plainToInstance(ProductOrganizationRoleResponseDto, roles);
     }
@@ -97,7 +97,8 @@ export class ProductController {
     @ApiResourceResponse(ProductOrganizationRoleResponseDto, { status: 201 })
     async addOrganizationRole(
         @Param('id', ParseUUIDPipe) id: string,
-        @Body() body: { organizationId: string; roleType: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
+        @Body()
+        body: { organizationId: string; roleType: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.create({
             productId: id,

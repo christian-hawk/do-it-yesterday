@@ -56,10 +56,7 @@ export class FormNavigationService {
 
         setTimeout(() => {
             fromEvent(window, 'scroll')
-                .pipe(
-                    debounceTime(50),
-                    takeUntil(this.destroy$)
-                )
+                .pipe(debounceTime(50), takeUntil(this.destroy$))
                 .subscribe(() => {
                     if (!this.isScrollingProgrammatically) {
                         this.updateActiveSection(getDynamicSections());
@@ -113,9 +110,9 @@ export class FormNavigationService {
                 const offsetTop = element.offsetTop - 130; // 130px offset od góry
                 window.scrollTo({
                     top: offsetTop,
-                    behavior: 'smooth'
+                    behavior: 'smooth',
                 });
-                
+
                 setTimeout(() => {
                     this.isScrollingProgrammatically = false;
                 }, 800);
@@ -133,7 +130,7 @@ export class FormNavigationService {
                 const offsetTop = newSectionElement.offsetTop - 130; // 130px offset od góry
                 window.scrollTo({
                     top: offsetTop,
-                    behavior: 'smooth'
+                    behavior: 'smooth',
                 });
                 newSectionElement.classList.add('highlight-section');
                 setTimeout(() => {
