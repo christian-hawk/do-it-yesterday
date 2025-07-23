@@ -60,11 +60,11 @@ export interface UpdatePackagingComponentsRequestDto {
 })
 export class PackagingComponentsService extends ApiService {
     protected get basePath(): string {
-        return '/products/packaging-components';
+        return '/products';
     }
 
     getByProductId(productId: string): Observable<PackagingComponentsResponseDto[]> {
-        return this.getPaginated<PackagingComponentsResponseDto>(`/products/${productId}/packaging-components`).pipe(
+        return this.getPaginated<PackagingComponentsResponseDto>(`${productId}/packaging-components`).pipe(
             map((response) => response.data),
         );
     }

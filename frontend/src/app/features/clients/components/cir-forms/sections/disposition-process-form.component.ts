@@ -7,7 +7,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components/forms/product-form.component';
+import { ProductFormComponent, ProductFormMode } from '../../../../../features/mpd/components/product-forms';
 import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
 
 @Component({

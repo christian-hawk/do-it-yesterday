@@ -319,7 +319,7 @@ export class ClientRecordsService {
 
     getProductOrganizationRoles(productId: string): Observable<any[]> {
         return this.http
-            .get<any>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`)
+            .get<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`)
             .pipe(map((response) => response.data || []));
     }
 
@@ -336,22 +336,6 @@ export class ClientRecordsService {
 
     removeProductOrganizationRole(productId: string, roleId: string): Observable<void> {
         return this.http.delete<void>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles/${roleId}`);
-    }
-
-    getOrganizationRoles(organizationId: string): Observable<any[]> {
-        return this.http.get<any[]>(`${APP_CONFIG.apiUrl}/product-organization-roles?organizationId=${organizationId}`);
-    }
-
-    createProductOrganizationRole(roleData: any): Observable<any> {
-        return this.http.post<any>(`${APP_CONFIG.apiUrl}/product-organization-roles`, roleData);
-    }
-
-    updateProductOrganizationRoleById(roleId: string, roleData: any): Observable<any> {
-        return this.http.patch<any>(`${APP_CONFIG.apiUrl}/product-organization-roles/${roleId}`, roleData);
-    }
-
-    deleteProductOrganizationRole(roleId: string): Observable<void> {
-        return this.http.delete<void>(`${APP_CONFIG.apiUrl}/product-organization-roles/${roleId}`);
     }
 
     getAllProducts(): Observable<Product[]> {

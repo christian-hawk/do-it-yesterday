@@ -66,7 +66,11 @@ export class ProductOrganizationRoleService {
     }
 
     async findByProductId(productId: string): Promise<ProductOrganizationRoleEntity[]> {
-        return await this.productOrganizationRoleRepository.findWithProductAndOrganization(productId);
+        return await this.productOrganizationRoleRepository.findAllExtended({
+            where: { productId },
+            relations: ['organization'],
+            orderBy: { field: 'createdAt', direction: 'DESC' },
+        });
     }
 
     async findByOrganizationId(organizationId: string): Promise<ProductOrganizationRoleEntity[]> {

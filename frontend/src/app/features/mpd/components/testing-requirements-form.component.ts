@@ -1,9 +1,11 @@
-import { Component, OnInit, Input, Output, EventEmitter, inject } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { DropdownModule } from 'primeng/dropdown';
+import { ContactSelectorComponent } from '@/app/shared/components/entity-selection/contact-selector.component';
+import { ContactResponseDto } from '@qc/shared';
 import {
     ProductTestingRequirementsResponseDto,
     CreateProductTestingRequirementsRequestDto,
@@ -13,7 +15,14 @@ import {
 @Component({
     selector: 'qc-testing-requirements-form',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, DropdownModule],
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        InputTextModule,
+        TextareaModule,
+        DropdownModule,
+        ContactSelectorComponent,
+    ],
     template: `
         <form [formGroup]="form" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -60,13 +69,13 @@ import {
                 </div>
 
                 <div>
-                    <label class="block mb-2">Testing Contact ID</label>
-                    <input
-                        pInputText
-                        formControlName="testingContactId"
-                        placeholder="Testing contact ID"
-                        class="w-full"
-                    />
+                    <qc-contact-selector
+                        label="Testing Contact"
+                        [required]="false"
+                        [initialValue]="selectedContact() || null"
+                        (contactSelected)="onContactSelected($event)"
+                        (contactCleared)="onContactCleared()"
+                    ></qc-contact-selector>
                 </div>
 
                 <div class="md:col-span-2">
@@ -113,6 +122,7 @@ export class TestingRequirementsFormComponent implements OnInit {
     private fb = inject(FormBuilder);
 
     form!: FormGroup;
+    selectedContact = signal<ContactResponseDto | null>(null);
 
     ngOnInit() {
         this.initializeForm();
@@ -128,7 +138,6 @@ export class TestingRequirementsFormComponent implements OnInit {
             testingFrequency: [''],
             acceptanceCriteria: [''],
             testingLocation: [''],
-            testingContactId: [''],
             retestingRequirements: [''],
             stabilityStudyRequirements: [''],
             additionalTestingNotes: [''],
@@ -141,25 +150,46 @@ export class TestingRequirementsFormComponent implements OnInit {
 
     private loadFormData() {
         if (this.initialData) {
-            this.form.patchValue(this.initialData);
+            const { testingContactId, ...formData } = this.initialData;
+            this.form.patchValue(formData);
+
+            if (testingContactId) {
+                this.selectedContact.set({ id: testingContactId } as ContactResponseDto);
+            }
         }
     }
 
     getFormValue(): CreateProductTestingRequirementsRequestDto | UpdateProductTestingRequirementsRequestDto {
         const formValue = this.form.value;
+        const testingContactId = this.selectedContact()?.id || null;
 
         if (this.initialData) {
-            return formValue as UpdateProductTestingRequirementsRequestDto;
+            return {
+                ...formValue,
+                testingContactId,
+            } as UpdateProductTestingRequirementsRequestDto;
         } else {
             return {
                 ...formValue,
                 productId: this.productId!,
+                testingContactId,
             } as CreateProductTestingRequirementsRequestDto;
         }
     }
 
     resetForm() {
         this.form.reset();
+        this.selectedContact.set(null);
+    }
+
+    onContactSelected(contact: ContactResponseDto): void {
+        this.selectedContact.set(contact);
+        this.validationChange.emit(this.form.valid);
+    }
+
+    onContactCleared(): void {
+        this.selectedContact.set(null);
+        this.validationChange.emit(this.form.valid);
     }
 
     hasFieldError(fieldName: string): boolean {

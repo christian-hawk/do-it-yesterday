@@ -1,0 +1,45 @@
+import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
+import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
+
+export enum ProductFormMode {
+    SELECTOR = 'selector',
+    BASIC_FORM = 'basic_form',
+    FULL_FORM = 'full_form',
+}
+
+export interface LocalProductOrganizationRole extends ProductOrganizationRoleResponseDto {
+    organizationName?: string;
+}
+
+export interface ProductFormInputs {
+    initialProduct: ProductResponseDto | null;
+    isCreateMode: boolean;
+    mode: ProductFormMode;
+    label: string;
+    required: boolean;
+    disabled: boolean;
+    showCreateButton: boolean;
+    clientRecordId: string | null;
+}
+
+export interface ProductFormOutputs {
+    formSubmit: CreateProductRequestDto;
+    validationChange: boolean;
+    productSelected: ProductResponseDto;
+    productCleared: void;
+    productUpdated: ProductResponseDto;
+}
+
+export type ProductCurrentMode = 'search' | 'create' | 'display' | 'edit';
+
+export interface ProductFormData {
+    localTestingRequirements: ProductTestingRequirementsResponseDto[];
+    localOrganizationRoles: LocalProductOrganizationRole[];
+    serverTestingRequirements: ProductTestingRequirementsResponseDto[];
+    serverOrganizationRoles: ProductOrganizationRoleResponseDto[];
+}
+
+export interface ProductSaveOperation {
+    productId: string;
+    isCreate: boolean;
+}

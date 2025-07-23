@@ -56,7 +56,6 @@ import { Subject, BehaviorSubject } from 'rxjs';
                     styleClass="w-full"
                     panelStyleClass="dropdown-panel"
                     scrollHeight="200px"
-                    appendTo="body"
                     [class.border-rose-500]="hasValidationError()"
                     [disabled]="disabled"
                     [loading]="isSearching"

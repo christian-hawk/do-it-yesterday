@@ -78,11 +78,11 @@ export interface UpdateBatchRecordsRequestDto {
 })
 export class BatchRecordsService extends ApiService {
     protected get basePath(): string {
-        return '/products/batch-records';
+        return '/products';
     }
 
     getByProductId(productId: string): Observable<BatchRecordsResponseDto[]> {
-        return this.getPaginated<BatchRecordsResponseDto>(`/products/${productId}/batch-records`).pipe(
+        return this.getPaginated<BatchRecordsResponseDto>(`${productId}/batch-records`).pipe(
             map((response) => response.data),
         );
     }

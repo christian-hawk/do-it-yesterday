@@ -28,7 +28,7 @@ import { FormNavigationComponent } from '../form-navigation.component';
 import { AddConfigurationSectionDialogComponent } from '../add-configuration-section-dialog.component';
 import { BasicInformationFormComponent } from '../sections/basic-information-form.component';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection/organization-selector.component';
-import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components/forms/product-form.component';
+import { ProductFormComponent, ProductFormMode } from '../../../../../features/mpd/components/product-forms';
 import { ContactsFormComponent } from '../sections/contacts-form.component';
 import { RecallProcessFormComponent } from '../sections/recall-process-form.component';
 import { PvProcessFormComponent } from '../sections/pv-process-form.component';
@@ -723,7 +723,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     onFormDataChange(data: { sectionId: string; data: any }): void {
         this.formManagerService.updateSectionData(data.sectionId, data.data);
 
-        // Don't trigger auto-save for certain process configs - they should only be saved on manual save
         if (
             data.sectionId.startsWith('disposition-process') ||
             data.sectionId.startsWith('recall-process') ||

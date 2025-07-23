@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
 import { ApiService } from './api.service';
 
 export interface ProductTestingRequirementsResponseDto {
@@ -48,35 +49,40 @@ export interface UpdateProductTestingRequirementsRequestDto {
 })
 export class ProductTestingRequirementsService extends ApiService {
     protected get basePath(): string {
-        return '/products/testing-requirements';
+        return '/product-testing-requirements';
     }
 
     getByProductId(productId: string): Observable<ProductTestingRequirementsResponseDto[]> {
-        return this.getPaginated<ProductTestingRequirementsResponseDto>(
-            `/products/${productId}/testing-requirements`,
-        ).pipe(map((response) => response.data));
+        return this.http
+            .get<{
+                data: ProductTestingRequirementsResponseDto[];
+                meta: any;
+            }>(`${this.apiUrl}/products/${productId}/testing-requirements`)
+            .pipe(map((response) => response.data || []));
     }
 
-    create(data: CreateProductTestingRequirementsRequestDto): Observable<ProductTestingRequirementsResponseDto> {
-        return this.post<ProductTestingRequirementsResponseDto>('', data).pipe(map((response) => response.data));
+    create(
+        productId: string,
+        data: CreateProductTestingRequirementsRequestDto,
+    ): Observable<ProductTestingRequirementsResponseDto> {
+        return this.http.post<ProductTestingRequirementsResponseDto>(
+            `${this.apiUrl}/products/${productId}/testing-requirements`,
+            data,
+        );
     }
 
     update(
-        id: string,
+        productId: string,
+        requirementId: string,
         data: UpdateProductTestingRequirementsRequestDto,
     ): Observable<ProductTestingRequirementsResponseDto> {
-        return this.put<ProductTestingRequirementsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
+        return this.http.patch<ProductTestingRequirementsResponseDto>(
+            `${this.apiUrl}/products/${productId}/testing-requirements/${requirementId}`,
+            data,
+        );
     }
 
-    deleteById(id: string): Observable<void> {
-        return this.deleteVoid(id);
-    }
-
-    getAll(): Observable<ProductTestingRequirementsResponseDto[]> {
-        return this.getPaginated<ProductTestingRequirementsResponseDto>('').pipe(map((response) => response.data));
-    }
-
-    getById(id: string): Observable<ProductTestingRequirementsResponseDto> {
-        return this.get<ProductTestingRequirementsResponseDto>(id).pipe(map((response) => response.data));
+    deleteById(productId: string, requirementId: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/products/${productId}/testing-requirements/${requirementId}`);
     }
 }

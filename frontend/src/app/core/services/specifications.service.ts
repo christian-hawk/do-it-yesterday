@@ -54,11 +54,11 @@ export interface UpdateSpecificationsRequestDto {
 })
 export class SpecificationsService extends ApiService {
     protected get basePath(): string {
-        return '/products/specifications';
+        return '/products';
     }
 
     getByProductId(productId: string): Observable<SpecificationsResponseDto[]> {
-        return this.getPaginated<SpecificationsResponseDto>(`/products/${productId}/specifications`).pipe(
+        return this.getPaginated<SpecificationsResponseDto>(`${productId}/specifications`).pipe(
             map((response) => response.data),
         );
     }

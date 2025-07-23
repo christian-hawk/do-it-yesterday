@@ -318,7 +318,6 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                     (contactsUpdated)="onContactsUpdated()"
                     (contactAdded)="onContactAdded($event)"
                     (contactRemoved)="onContactRemoved($event)"
-                    (contactRoleUpdated)="onContactRoleUpdated($event)"
                 />
             </div>
 
@@ -540,14 +539,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
         this.organizationContacts.update((contacts) => contacts.filter((c) => c.id !== contactId));
     }
 
-    onContactRoleUpdated(data: { contactId: string; role: string; context: string }) {
-        this.organizationContacts.update((contacts) =>
-            contacts.map((c) =>
-                c.id === data.contactId ? { ...c, roleDescription: data.role, context: data.context } : c,
-            ),
-        );
-    }
-
     hasFieldError(fieldName: string): boolean {
         const field = this.form.get(fieldName);
         return !!(field && field.invalid && (field.dirty || field.touched));
@@ -628,10 +619,14 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
                 });
             } else {
                 this.clientRecordsService.createOrganization(organizationData).subscribe({
-                    next: (newOrganization) => {
-                        // Only emit organizationDataWithContacts to avoid duplicates
-                        // This works for both cases: with contacts and without contacts (empty array)
+                    next: async (newOrganization) => {
                         const contacts = this.organizationContacts();
+
+                        // Create entity_contacts in database for new organization
+                        if (contacts && contacts.length > 0) {
+                            await this.createOrganizationContactsInDatabase(newOrganization.id, contacts);
+                        }
+
                         this.organizationDataWithContacts.emit({
                             organization: newOrganization,
                             contacts: contacts,

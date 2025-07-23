@@ -69,11 +69,11 @@ export interface UpdateChangeControlFormsRequestDto {
 })
 export class ChangeControlFormsService extends ApiService {
     protected get basePath(): string {
-        return '/products/change-control-forms';
+        return '/products';
     }
 
     getByProductId(productId: string): Observable<ChangeControlFormsResponseDto[]> {
-        return this.getPaginated<ChangeControlFormsResponseDto>(`/products/${productId}/change-control-forms`).pipe(
+        return this.getPaginated<ChangeControlFormsResponseDto>(`${productId}/change-control-forms`).pipe(
             map((response) => response.data),
         );
     }

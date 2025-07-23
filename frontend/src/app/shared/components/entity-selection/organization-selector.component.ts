@@ -53,7 +53,6 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                     styleClass="w-full"
                     panelStyleClass="dropdown-panel"
                     scrollHeight="200px"
-                    appendTo="body"
                     [class.border-rose-500]="hasValidationError()"
                     [disabled]="disabled"
                     [loading]="isSearching()"
@@ -102,7 +101,6 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
                     styleClass="w-full"
                     panelStyleClass="dropdown-panel"
                     scrollHeight="200px"
-                    appendTo="body"
                     [class.border-rose-500]="hasValidationError()"
                     [disabled]="disabled"
                     [loading]="isSearching()"
@@ -317,6 +315,7 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
             *ngIf="showInlineForm()"
             mode="create"
             [organization]="null"
+            [showContactsManager]="true"
             (organizationDataWithContacts)="onOrganizationCreatedWithContacts($event)"
             (cancel)="onOrganizationCreateCancel()"
         />
@@ -326,6 +325,7 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
             mode="edit"
             [organization]="selectedOrganization()"
             [organizationId]="selectedOrganization()?.id || null"
+            [showContactsManager]="true"
             (save)="onOrganizationUpdated($event)"
             (cancel)="onOrganizationEditCancel()"
         />
@@ -348,6 +348,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         contacts: ContactWithRole[];
     }>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() createModeChange = new EventEmitter<boolean>();
 
     private organizationService = inject(OrganizationService);
     private entityCacheService = inject(EntityCacheService);
@@ -512,6 +513,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     openCreateModal(): void {
         if (this.useInlineForm) {
             this.showInlineForm.set(true);
+            this.createModeChange.emit(true);
         } else {
             console.log('External modal creation not implemented yet');
         }
@@ -519,6 +521,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
 
     onOrganizationCreateCancel(): void {
         this.showInlineForm.set(false);
+        this.createModeChange.emit(false);
     }
 
     openInlineEdit(): void {
@@ -534,6 +537,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         this.organizationSelected.emit(newOrganization);
         this.organizationCreated.emit(newOrganization);
         this.showInlineForm.set(false);
+        this.createModeChange.emit(false);
         this.entityCacheService.invalidateOrganizationsCache();
         this.emitValidationChange();
     }
@@ -551,6 +555,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         // Only emit organizationCreatedWithContacts - don't emit organizationCreated to avoid duplicates
         this.organizationCreatedWithContacts.emit(data);
         this.showInlineForm.set(false);
+        this.createModeChange.emit(false);
         this.entityCacheService.invalidateOrganizationsCache();
         this.emitValidationChange();
     }

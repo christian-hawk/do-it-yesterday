@@ -6,7 +6,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components';
+import { ProductFormComponent, ProductFormMode } from '../../../../../features/mpd/components/product-forms';
 
 interface HcLotReleaseConfig {
     productId: string;

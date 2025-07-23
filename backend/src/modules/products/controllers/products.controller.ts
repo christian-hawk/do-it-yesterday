@@ -12,6 +12,8 @@ import {
 } from '@qc/shared/dto/backend';
 import { ProductService } from '../services/products.service';
 import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
+import { ProductTestingRequirementsService } from '../services/product-testing-requirements.service';
+import { ProductTestingRequirementsEntity } from '../entities';
 import { OrganizationType } from '@qc/shared/enums';
 
 @ApiTags('Products')
@@ -22,6 +24,7 @@ export class ProductController {
     constructor(
         private readonly productService: ProductService,
         private readonly productOrganizationRoleService: ProductOrganizationRoleService,
+        private readonly productTestingRequirementsService: ProductTestingRequirementsService,
     ) {}
 
     @Post()
@@ -143,6 +146,64 @@ export class ProductController {
         @Param('roleId', ParseUUIDPipe) roleId: string,
     ): Promise<void> {
         await this.productOrganizationRoleService.remove(roleId);
+    }
+
+    @Get(':id/testing-requirements')
+    @ApiOperation({ summary: 'Get testing requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Testing requirements retrieved successfully',
+        type: [ProductTestingRequirementsEntity],
+    })
+    async getTestingRequirements(@Param('id', ParseUUIDPipe) id: string): Promise<ProductTestingRequirementsEntity[]> {
+        // Verify product exists first
+        await this.productService.findOne(id);
+
+        const requirements = await this.productTestingRequirementsService.findByProductId(id);
+        return plainToInstance(ProductTestingRequirementsEntity, requirements);
+    }
+
+    @Post(':id/testing-requirements')
+    @ApiOperation({ summary: 'Add testing requirement to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductTestingRequirementsEntity })
+    @ApiResourceResponse(ProductTestingRequirementsEntity, { status: 201 })
+    async addTestingRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ProductTestingRequirementsEntity>,
+    ): Promise<ProductTestingRequirementsEntity> {
+        const requirement = await this.productTestingRequirementsService.create({
+            ...body,
+            productId: id,
+        });
+        return plainToInstance(ProductTestingRequirementsEntity, requirement);
+    }
+
+    @Patch(':id/testing-requirements/:requirementId')
+    @ApiOperation({ summary: 'Update testing requirement for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'requirementId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductTestingRequirementsEntity })
+    @ApiResourceResponse(ProductTestingRequirementsEntity)
+    async updateTestingRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('requirementId', ParseUUIDPipe) requirementId: string,
+        @Body() body: Partial<ProductTestingRequirementsEntity>,
+    ): Promise<ProductTestingRequirementsEntity> {
+        const requirement = await this.productTestingRequirementsService.update(requirementId, body);
+        return plainToInstance(ProductTestingRequirementsEntity, requirement);
+    }
+
+    @Delete(':id/testing-requirements/:requirementId')
+    @ApiOperation({ summary: 'Remove testing requirement from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'requirementId', type: 'string', format: 'uuid' })
+    async removeTestingRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('requirementId', ParseUUIDPipe) requirementId: string,
+    ): Promise<void> {
+        await this.productTestingRequirementsService.remove(requirementId);
     }
 
     @Patch(':id')

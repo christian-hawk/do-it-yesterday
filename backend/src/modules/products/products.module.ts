@@ -33,8 +33,6 @@ import {
 } from './services';
 import {
     ProductController,
-    ProductOrganizationRoleController,
-    ProductTestingRequirementsController,
     SpecificationsController,
     PackagingComponentsController,
     ChangeControlFormsController,
@@ -58,8 +56,6 @@ import {
     ],
     controllers: [
         ProductController,
-        ProductOrganizationRoleController,
-        ProductTestingRequirementsController,
         SpecificationsController,
         PackagingComponentsController,
         ChangeControlFormsController,

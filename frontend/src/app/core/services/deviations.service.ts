@@ -81,11 +81,11 @@ export interface UpdateDeviationsRequestDto {
 })
 export class DeviationsService extends ApiService {
     protected get basePath(): string {
-        return '/products/deviations';
+        return '/products';
     }
 
     getByProductId(productId: string): Observable<DeviationsResponseDto[]> {
-        return this.getPaginated<DeviationsResponseDto>(`/products/${productId}/deviations`).pipe(
+        return this.getPaginated<DeviationsResponseDto>(`${productId}/deviations`).pipe(
             map((response) => response.data),
         );
     }

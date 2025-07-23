@@ -1,0 +1,121 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { Observable, forkJoin } from 'rxjs';
+import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
+import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
+import { ProductService } from '@/app/core/services/product.service';
+import {
+    ProductTestingRequirementsService,
+    ProductTestingRequirementsResponseDto,
+} from '@/app/core/services/product-testing-requirements.service';
+import { ClientRecordsService } from '@/app/core/services/client-records.service';
+import { LocalProductOrganizationRole, ProductFormData } from '../interfaces';
+
+@Injectable()
+export class ProductFormService {
+    private fb = inject(FormBuilder);
+    private productService = inject(ProductService);
+    private testingRequirementsService = inject(ProductTestingRequirementsService);
+    private clientRecordsService = inject(ClientRecordsService);
+
+    // Dropdown options
+    readonly dosageFormOptions = Object.values(DosageForm).map((value) => ({ label: value, value }));
+    readonly sizeUnitOptions = Object.values(SizeUnit).map((value) => ({ label: value, value }));
+    readonly scheduleOptions = Object.values(Schedule).map((value) => ({ label: value, value }));
+    readonly discontinuationStatusOptions = Object.values(DiscontinuationStatus).map((value) => ({
+        label: value,
+        value,
+    }));
+
+    createBasicProductForm(): FormGroup {
+        return this.fb.group({
+            productName: ['', [Validators.required, Validators.maxLength(255)]],
+            alternateName: ['', [Validators.maxLength(255)]],
+            approvalLaunchNotes: [''],
+            discontinuationNotes: [''],
+        });
+    }
+
+    createFullProductForm(): FormGroup {
+        return this.fb.group({
+            productName: ['', [Validators.required, Validators.maxLength(255)]],
+            alternateName: ['', [Validators.maxLength(255)]],
+            clientProductNumber: ['', [Validators.maxLength(100)]],
+            size: [null, [Validators.min(0)]],
+            sizeUnit: [''],
+            dosageForm: [''],
+            din: ['', [Validators.maxLength(50)]],
+            npn: ['', [Validators.maxLength(50)]],
+            activeIngredients: [''],
+            shelfLifeMonths: [null, [Validators.min(0)]],
+            schedule: [''],
+            labelledStorageConditions: ['', [Validators.maxLength(255)]],
+            discontinuationStatus: [''],
+            approvalLaunchNotes: [''],
+            discontinuationNotes: [''],
+        });
+    }
+
+    saveProduct(formValue: any, isCreateMode: boolean, existingProductId?: string): Observable<ProductResponseDto> {
+        if (isCreateMode) {
+            return this.productService.createProduct(formValue);
+        } else {
+            return this.productService.updateProduct(existingProductId!, formValue);
+        }
+    }
+
+    saveLocalDataForProduct(productId: string, formData: ProductFormData): Observable<any> | null {
+        const saveOperations: Observable<any>[] = [];
+
+        if (formData.localTestingRequirements.length > 0) {
+            const testingRequirementsToSave = formData.localTestingRequirements.map((item) => ({
+                ...item,
+                productId,
+                id: undefined,
+            }));
+
+            testingRequirementsToSave.forEach((item) => {
+                saveOperations.push(this.testingRequirementsService.create(productId, item));
+            });
+        }
+
+        if (formData.localOrganizationRoles.length > 0) {
+            const organizationRolesToSave = formData.localOrganizationRoles.map((item) => ({
+                productId,
+                organizationId: item.organizationId,
+                roleType: item.roleType,
+                isPrimaryForRole: item.isPrimaryForRole,
+                notes: item.notes,
+            }));
+
+            organizationRolesToSave.forEach((item) => {
+                saveOperations.push(this.clientRecordsService.addProductOrganizationRole(productId, item));
+            });
+        }
+
+        if (saveOperations.length > 0) {
+            return forkJoin(saveOperations);
+        }
+
+        return null;
+    }
+
+    loadProductData(productId: string): Observable<{
+        organizationRoles: ProductOrganizationRoleResponseDto[];
+        testingRequirements: ProductTestingRequirementsResponseDto[];
+    }> {
+        return forkJoin({
+            organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId),
+            testingRequirements: this.testingRequirementsService.getByProductId(productId),
+        });
+    }
+
+    initializeFormData(): ProductFormData {
+        return {
+            localTestingRequirements: [],
+            localOrganizationRoles: [],
+            serverTestingRequirements: [],
+            serverOrganizationRoles: [],
+        };
+    }
+}

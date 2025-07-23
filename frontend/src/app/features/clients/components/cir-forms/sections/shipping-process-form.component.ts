@@ -8,7 +8,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { ButtonModule } from 'primeng/button';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
-import { ProductFormComponent, ProductFormMode } from '../../../../../shared/components';
+import { ProductFormComponent, ProductFormMode } from '../../../../../features/mpd/components/product-forms';
 import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
 import { takeUntil } from 'rxjs/operators';
