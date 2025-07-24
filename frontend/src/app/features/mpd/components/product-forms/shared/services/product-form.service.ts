@@ -21,19 +21,19 @@ export class ProductFormService {
     // Dropdown options
     readonly dosageFormOptions = [
         { label: 'Select dosage form', value: null },
-        ...Object.values(DosageForm).map((value) => ({ label: value, value }))
+        ...Object.values(DosageForm).map((value) => ({ label: value, value })),
     ];
     readonly sizeUnitOptions = [
         { label: 'Select unit', value: null },
-        ...Object.values(SizeUnit).map((value) => ({ label: value, value }))
+        ...Object.values(SizeUnit).map((value) => ({ label: value, value })),
     ];
     readonly scheduleOptions = [
         { label: 'Select schedule', value: null },
-        ...Object.values(Schedule).map((value) => ({ label: value, value }))
+        ...Object.values(Schedule).map((value) => ({ label: value, value })),
     ];
     readonly discontinuationStatusOptions = [
         { label: 'Select status', value: null },
-        ...Object.values(DiscontinuationStatus).map((value) => ({ label: value, value }))
+        ...Object.values(DiscontinuationStatus).map((value) => ({ label: value, value })),
     ];
 
     createBasicProductForm(): FormGroup {

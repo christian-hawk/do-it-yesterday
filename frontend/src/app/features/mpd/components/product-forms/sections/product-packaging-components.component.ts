@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +12,11 @@ import { TextareaModule } from 'primeng/textarea';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { Subject, takeUntil } from 'rxjs';
-import { ProductPackagingComponentsService, ProductPackagingComponent, CreatePackagingComponentRequest } from '../../../../../core/services/product-packaging-components.service';
+import {
+    ProductPackagingComponentsService,
+    ProductPackagingComponent,
+    CreatePackagingComponentRequest,
+} from '../../../../../core/services/product-packaging-components.service';
 import { ConfirmationService, MessageService } from 'primeng/api';
 
 @Component({
@@ -30,7 +34,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
         CalendarModule,
         TextareaModule,
         ConfirmDialogModule,
-        ToastModule
+        ToastModule,
     ],
     providers: [ConfirmationService, MessageService],
     template: `
@@ -49,11 +53,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 />
             </div>
 
-            <p-table
-                [value]="components()"
-                [responsive]="true"
-                styleClass="p-datatable-sm"
-            >
+            <p-table [value]="components()" [responsive]="true" styleClass="p-datatable-sm">
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Type</th>
@@ -64,7 +64,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                         <th>Description</th>
                         <th>UPC/GTIN</th>
                         <th>Current</th>
-                        <th *ngIf="!readonly">Actions</th>
+                        <th *ngIf="!readonly" class="w-30">Actions</th>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-component>
@@ -72,12 +72,12 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                         <td>{{ component.componentType }}</td>
                         <td>{{ component.componentNumberCode }}</td>
                         <td>{{ component.revision || '-' }}</td>
-                        <td>{{ component.revisionDate ? (component.revisionDate | date:'short') : '-' }}</td>
-                        <td>{{ component.qaReviewDate ? (component.qaReviewDate | date:'short') : '-' }}</td>
+                        <td>{{ component.revisionDate ? (component.revisionDate | date: 'short') : '-' }}</td>
+                        <td>{{ component.qaReviewDate ? (component.qaReviewDate | date: 'short') : '-' }}</td>
                         <td>{{ component.description || '-' }}</td>
                         <td>{{ component.upcGtin || '-' }}</td>
                         <td>
-                            <i 
+                            <i
                                 class="pi"
                                 [class.pi-check]="component.isCurrentVersion"
                                 [class.pi-times]="!component.isCurrentVersion"
@@ -88,18 +88,16 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                         <td *ngIf="!readonly">
                             <div class="flex gap-2">
                                 <p-button
-                                    severity="secondary"
-                                    variant="text"
-                                    (click)="editComponent(component)"
                                     icon="pi pi-pencil"
                                     size="small"
+                                    class="p-button-text mr-2"
+                                    (click)="editComponent(component)"
                                 />
                                 <p-button
-                                    severity="danger"
-                                    variant="text"
-                                    (click)="deleteComponent(component)"
                                     icon="pi pi-trash"
                                     size="small"
+                                    class="p-button-text p-button-danger"
+                                    (click)="deleteComponent(component)"
                                 />
                             </div>
                         </td>
@@ -147,22 +145,12 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 
                     <div class="form-field">
                         <label class="block text-sm mb-1">Revision</label>
-                        <input
-                            pInputText
-                            formControlName="revision"
-                            placeholder="e.g., 0306"
-                            class="w-full"
-                        />
+                        <input pInputText formControlName="revision" placeholder="e.g., 0306" class="w-full" />
                     </div>
 
                     <div class="form-field">
                         <label class="block text-sm mb-1">UPC/GTIN</label>
-                        <input
-                            pInputText
-                            formControlName="upcGtin"
-                            placeholder="e.g., 735005284376"
-                            class="w-full"
-                        />
+                        <input pInputText formControlName="upcGtin" placeholder="e.g., 735005284376" class="w-full" />
                     </div>
 
                     <div class="form-field">
@@ -198,21 +186,13 @@ import { ConfirmationService, MessageService } from 'primeng/api';
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <p-checkbox
-                        formControlName="isCurrentVersion"
-                        [binary]="true"
-                    />
+                    <p-checkbox formControlName="isCurrentVersion" [binary]="true" />
                     <label>Current Version</label>
                 </div>
             </form>
 
             <div class="flex justify-end gap-2 mt-6">
-                <p-button
-                    severity="secondary"
-                    variant="outlined"
-                    (click)="closeDialog()"
-                    label="Cancel"
-                />
+                <p-button severity="secondary" variant="outlined" (click)="closeDialog()" label="Cancel" />
                 <p-button
                     severity="primary"
                     (click)="saveComponent()"
@@ -225,11 +205,11 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 
         <p-confirmDialog></p-confirmDialog>
         <p-toast></p-toast>
-    `
+    `,
 })
-export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
-    @Input() productId!: string;
-    @Input() readonly = false;
+export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, OnChanges {
+    @Input() productId: string | null = null;
+    @Input() readonly: boolean = false;
 
     private packagingComponentsService = inject(ProductPackagingComponentsService);
     private fb = inject(FormBuilder);
@@ -256,7 +236,7 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
         { label: 'Tube', value: 'Tube' },
         { label: 'Vial', value: 'Vial' },
         { label: 'Syringe', value: 'Syringe' },
-        { label: 'Ampoule', value: 'Ampoule' }
+        { label: 'Ampoule', value: 'Ampoule' },
     ];
 
     ngOnInit() {
@@ -271,6 +251,12 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
         this.destroy$.complete();
     }
 
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes['productId'] && this.productId) {
+            this.loadComponents();
+        }
+    }
+
     private initializeForm() {
         this.componentForm = this.fb.group({
             componentType: ['', [Validators.required]],
@@ -280,28 +266,31 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
             qaReviewDate: [''],
             description: [''],
             upcGtin: [''],
-            isCurrentVersion: [true]
+            isCurrentVersion: [true],
         });
     }
 
     private loadComponents() {
-        this.packagingComponentsService.getByProductId(this.productId!)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (components: ProductPackagingComponent[]) => {
-                    this.components.set(components);
-                },
-                error: (error: any) => {
-                    console.error('Error loading packaging components:', error);
-                }
-            });
+        if (this.productId) {
+            this.packagingComponentsService
+                .getByProductId(this.productId!)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (components: ProductPackagingComponent[]) => {
+                        this.components.set(components);
+                    },
+                    error: (error: any) => {
+                        console.error('Error loading packaging components:', error);
+                    },
+                });
+        }
     }
 
     openCreateDialog() {
         this.isEditing = false;
         this.editingId = null;
         this.componentForm.reset({
-            isCurrentVersion: true
+            isCurrentVersion: true,
         });
         this.showDialog = true;
     }
@@ -312,7 +301,7 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
         this.componentForm.patchValue({
             ...component,
             revisionDate: component.revisionDate ? new Date(component.revisionDate) : null,
-            qaReviewDate: component.qaReviewDate ? new Date(component.qaReviewDate) : null
+            qaReviewDate: component.qaReviewDate ? new Date(component.qaReviewDate) : null,
         });
         this.showDialog = true;
     }
@@ -321,30 +310,29 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
         if (this.componentForm.valid) {
             this.loading.set(true);
             const formValue = this.componentForm.value;
-            
+
             const componentData: CreatePackagingComponentRequest = {
                 ...formValue,
                 productId: this.productId,
                 revisionDate: formValue.revisionDate ? formValue.revisionDate.toISOString().split('T')[0] : undefined,
-                qaReviewDate: formValue.qaReviewDate ? formValue.qaReviewDate.toISOString().split('T')[0] : undefined
+                qaReviewDate: formValue.qaReviewDate ? formValue.qaReviewDate.toISOString().split('T')[0] : undefined,
             };
 
             const operation = this.isEditing
                 ? this.packagingComponentsService.update(this.editingId!, componentData)
                 : this.packagingComponentsService.create(componentData);
 
-            operation.pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: (result: ProductPackagingComponent) => {
-                        this.loading.set(false);
-                        this.closeDialog();
-                        this.loadComponents();
-                    },
-                    error: (error: any) => {
-                        console.error('Error saving packaging component:', error);
-                        this.loading.set(false);
-                    }
-                });
+            operation.pipe(takeUntil(this.destroy$)).subscribe({
+                next: (result: ProductPackagingComponent) => {
+                    this.loading.set(false);
+                    this.closeDialog();
+                    this.loadComponents();
+                },
+                error: (error: any) => {
+                    console.error('Error saving packaging component:', error);
+                    this.loading.set(false);
+                },
+            });
         }
     }
 
@@ -355,14 +343,15 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
             icon: 'pi pi-exclamation-triangle',
             acceptButtonStyleClass: 'p-button-danger',
             accept: () => {
-                this.packagingComponentsService.delete(this.productId!, component.id)
+                this.packagingComponentsService
+                    .delete(this.productId!, component.id)
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
                         next: () => {
                             this.messageService.add({
                                 severity: 'success',
                                 summary: 'Success',
-                                detail: 'Component deleted successfully'
+                                detail: 'Component deleted successfully',
                             });
                             this.loadComponents();
                         },
@@ -370,11 +359,11 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
                             this.messageService.add({
                                 severity: 'error',
                                 summary: 'Error',
-                                detail: 'Failed to delete component'
+                                detail: 'Failed to delete component',
                             });
-                        }
+                        },
                     });
-            }
+            },
         });
     }
 
@@ -382,4 +371,4 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy {
         this.showDialog = false;
         this.componentForm.reset();
     }
-} 
+}

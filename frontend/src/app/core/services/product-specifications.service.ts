@@ -40,31 +40,31 @@ export interface CreateSpecificationRequest {
 }
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class ProductSpecificationsService {
     private http = inject(HttpClient);
     private apiUrl = `${APP_CONFIG.apiUrl}/products`;
 
     getByProductId(productId: string): Observable<ProductSpecification[]> {
-        return this.http.get<any>(`${this.apiUrl}/${productId}/specifications`).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .get<any>(`${this.apiUrl}/${productId}/specifications`)
+            .pipe(map((response) => response.data || response));
     }
 
     create(specification: CreateSpecificationRequest): Observable<ProductSpecification> {
-        return this.http.post<any>(`${this.apiUrl}/${specification.productId}/specifications`, specification).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .post<any>(`${this.apiUrl}/${specification.productId}/specifications`, specification)
+            .pipe(map((response) => response.data || response));
     }
 
     update(id: string, specification: Partial<CreateSpecificationRequest>): Observable<ProductSpecification> {
-        return this.http.patch<any>(`${this.apiUrl}/${specification.productId}/specifications/${id}`, specification).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .patch<any>(`${this.apiUrl}/${specification.productId}/specifications/${id}`, specification)
+            .pipe(map((response) => response.data || response));
     }
 
     delete(productId: string, id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${productId}/specifications/${id}`);
     }
-} 
+}

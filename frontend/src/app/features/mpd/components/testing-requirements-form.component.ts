@@ -159,29 +159,6 @@ export class TestingRequirementsFormComponent implements OnInit {
         }
     }
 
-    getFormValue(): CreateProductTestingRequirementsRequestDto | UpdateProductTestingRequirementsRequestDto {
-        const formValue = this.form.value;
-        const testingContactId = this.selectedContact()?.id || null;
-
-        if (this.initialData) {
-            return {
-                ...formValue,
-                testingContactId,
-            } as UpdateProductTestingRequirementsRequestDto;
-        } else {
-            return {
-                ...formValue,
-                productId: this.productId!,
-                testingContactId,
-            } as CreateProductTestingRequirementsRequestDto;
-        }
-    }
-
-    resetForm() {
-        this.form.reset();
-        this.selectedContact.set(null);
-    }
-
     onContactSelected(contact: ContactResponseDto): void {
         this.selectedContact.set(contact);
         this.validationChange.emit(this.form.valid);
@@ -190,20 +167,5 @@ export class TestingRequirementsFormComponent implements OnInit {
     onContactCleared(): void {
         this.selectedContact.set(null);
         this.validationChange.emit(this.form.valid);
-    }
-
-    hasFieldError(fieldName: string): boolean {
-        const field = this.form.get(fieldName);
-        return field ? field.invalid && (field.dirty || field.touched) : false;
-    }
-
-    getFieldError(fieldName: string): string | null {
-        const field = this.form.get(fieldName);
-        if (!field?.errors || !field.touched) return null;
-
-        if (field.errors['required']) return 'This field is required';
-        if (field.errors['maxlength']) return `Maximum length is ${field.errors['maxlength'].requiredLength}`;
-
-        return null;
     }
 }

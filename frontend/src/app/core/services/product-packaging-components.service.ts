@@ -34,31 +34,31 @@ export interface CreatePackagingComponentRequest {
 }
 
 @Injectable({
-    providedIn: 'root'
+    providedIn: 'root',
 })
 export class ProductPackagingComponentsService {
     private http = inject(HttpClient);
     private apiUrl = `${APP_CONFIG.apiUrl}/products`;
 
     getByProductId(productId: string): Observable<ProductPackagingComponent[]> {
-        return this.http.get<any>(`${this.apiUrl}/${productId}/packaging-components`).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .get<any>(`${this.apiUrl}/${productId}/packaging-components`)
+            .pipe(map((response) => response.data || response));
     }
 
     create(component: CreatePackagingComponentRequest): Observable<ProductPackagingComponent> {
-        return this.http.post<any>(`${this.apiUrl}/${component.productId}/packaging-components`, component).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .post<any>(`${this.apiUrl}/${component.productId}/packaging-components`, component)
+            .pipe(map((response) => response.data || response));
     }
 
     update(id: string, component: Partial<CreatePackagingComponentRequest>): Observable<ProductPackagingComponent> {
-        return this.http.patch<any>(`${this.apiUrl}/${component.productId}/packaging-components/${id}`, component).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .patch<any>(`${this.apiUrl}/${component.productId}/packaging-components/${id}`, component)
+            .pipe(map((response) => response.data || response));
     }
 
     delete(productId: string, id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${productId}/packaging-components/${id}`);
     }
-} 
+}

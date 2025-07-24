@@ -6,42 +6,45 @@ import { ApiService } from './api.service';
 export interface ProductTestingRequirementsResponseDto {
     id: string;
     productId: string;
-    testingRequirements: string;
-    testingMethod: string;
-    testingFrequency: string;
-    acceptanceCriteria: string;
-    testingLocation: string;
-    testingContactId: string;
-    retestingRequirements: string;
-    stabilityStudyRequirements: string;
-    additionalTestingNotes: string;
+    testType: string;
+    isRequired: boolean;
+    frequency?: string;
+    testingOrganizationId?: string;
+    uicRequired: boolean;
+    uicExemptReason?: string;
+    uiCertExpiryDate?: Date;
+    certificateValidationDate?: Date;
+    exemptionNotes?: string;
+    comments?: string;
     createdAt: Date;
     updatedAt: Date;
 }
 
 export interface CreateProductTestingRequirementsRequestDto {
     productId: string;
-    testingRequirements?: string;
-    testingMethod?: string;
-    testingFrequency?: string;
-    acceptanceCriteria?: string;
-    testingLocation?: string;
-    testingContactId?: string;
-    retestingRequirements?: string;
-    stabilityStudyRequirements?: string;
-    additionalTestingNotes?: string;
+    testType: string; // REQUIRED field from backend entity
+    isRequired?: boolean;
+    frequency?: string;
+    testingOrganizationId?: string;
+    uicRequired?: boolean;
+    uicExemptReason?: string;
+    uiCertExpiryDate?: Date;
+    certificateValidationDate?: Date;
+    exemptionNotes?: string;
+    comments?: string;
 }
 
 export interface UpdateProductTestingRequirementsRequestDto {
-    testingRequirements?: string;
-    testingMethod?: string;
-    testingFrequency?: string;
-    acceptanceCriteria?: string;
-    testingLocation?: string;
-    testingContactId?: string;
-    retestingRequirements?: string;
-    stabilityStudyRequirements?: string;
-    additionalTestingNotes?: string;
+    testType?: string;
+    isRequired?: boolean;
+    frequency?: string;
+    testingOrganizationId?: string;
+    uicRequired?: boolean;
+    uicExemptReason?: string;
+    uiCertExpiryDate?: Date;
+    certificateValidationDate?: Date;
+    exemptionNotes?: string;
+    comments?: string;
 }
 
 @Injectable({
@@ -53,11 +56,12 @@ export class ProductTestingRequirementsService extends ApiService {
     }
 
     getByProductId(productId: string): Observable<ProductTestingRequirementsResponseDto[]> {
+        const url = `${this.apiUrl}/products/${productId}/testing-requirements`;
         return this.http
             .get<{
                 data: ProductTestingRequirementsResponseDto[];
                 meta: any;
-            }>(`${this.apiUrl}/products/${productId}/testing-requirements`)
+            }>(url)
             .pipe(map((response) => response.data || []));
     }
 

@@ -86,21 +86,21 @@ export class DeviationsService {
     private apiUrl = `${APP_CONFIG.apiUrl}/products`;
 
     getByProductId(productId: string): Observable<DeviationsResponseDto[]> {
-        return this.http.get<any>(`${this.apiUrl}/${productId}/deviations`).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .get<any>(`${this.apiUrl}/${productId}/deviations`)
+            .pipe(map((response) => response.data || response));
     }
 
     create(data: CreateDeviationsRequestDto): Observable<DeviationsResponseDto> {
-        return this.http.post<any>(`${this.apiUrl}/${data.productId}/deviations`, data).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .post<any>(`${this.apiUrl}/${data.productId}/deviations`, data)
+            .pipe(map((response) => response.data || response));
     }
 
     update(productId: string, id: string, data: UpdateDeviationsRequestDto): Observable<DeviationsResponseDto> {
-        return this.http.patch<any>(`${this.apiUrl}/${productId}/deviations/${id}`, data).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .patch<any>(`${this.apiUrl}/${productId}/deviations/${id}`, data)
+            .pipe(map((response) => response.data || response));
     }
 
     delete(productId: string, id: string): Observable<void> {
@@ -108,14 +108,12 @@ export class DeviationsService {
     }
 
     getAll(): Observable<DeviationsResponseDto[]> {
-        return this.http.get<any>(`${APP_CONFIG.apiUrl}/deviations`).pipe(
-            map(response => response.data || response)
-        );
+        return this.http.get<any>(`${APP_CONFIG.apiUrl}/deviations`).pipe(map((response) => response.data || response));
     }
 
     getById(id: string): Observable<DeviationsResponseDto> {
-        return this.http.get<any>(`${APP_CONFIG.apiUrl}/deviations/${id}`).pipe(
-            map(response => response.data || response)
-        );
+        return this.http
+            .get<any>(`${APP_CONFIG.apiUrl}/deviations/${id}`)
+            .pipe(map((response) => response.data || response));
     }
 }

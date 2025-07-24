@@ -1,7 +1,23 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject, signal, computed } from '@angular/core';
+import {
+    Component,
+    OnInit,
+    OnDestroy,
+    OnChanges,
+    SimpleChanges,
+    Input,
+    Output,
+    EventEmitter,
+    inject,
+    signal,
+    computed,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ToastModule } from 'primeng/toast';
+import { ConfirmationService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { Dialog } from '@angular/cdk/dialog';
 import { Subject, takeUntil } from 'rxjs';
 import { ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
@@ -16,7 +32,8 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
 @Component({
     selector: 'qc-product-organization-roles',
     standalone: true,
-    imports: [CommonModule, TableModule, ButtonModule],
+    imports: [CommonModule, TableModule, ButtonModule, ConfirmDialogModule, ToastModule],
+    providers: [ConfirmationService, MessageService],
     template: `
         <div class="p-6 border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="flex justify-between items-center mb-4">
@@ -32,24 +49,19 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                 />
             </div>
 
-            <p-table
-                [value]="displayedRoles()"
-                [loading]="loading"
-                responsiveLayout="scroll"
-                styleClass="p-datatable-sm"
-            >
+            <p-table [value]="displayedRoles" [loading]="loading" responsiveLayout="scroll" styleClass="p-datatable-sm">
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Organization</th>
                         <th>Role Type</th>
                         <th>Primary</th>
                         <th>Notes</th>
-                        <th>Actions</th>
+                        <th class="w-30">Actions</th>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-item>
                     <tr>
-                        <td>{{ item.organizationName || item.organizationId }}</td>
+                        <td>{{ item.organization.organizationName || item.organizationId }}</td>
                         <td>{{ item.roleType }}</td>
                         <td>
                             <i
@@ -81,9 +93,12 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                 </ng-template>
             </p-table>
         </div>
+
+        <p-toast />
+        <p-confirmDialog />
     `,
 })
-export class ProductOrganizationRolesComponent implements OnInit, OnDestroy {
+export class ProductOrganizationRolesComponent implements OnInit, OnDestroy, OnChanges {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
     @Input() localRoles: LocalProductOrganizationRole[] = [];
@@ -97,17 +112,23 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy {
 
     private dialog = inject(Dialog);
     private clientRecordsService = inject(ClientRecordsService);
+    private confirmationService = inject(ConfirmationService);
+    private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
 
-    displayedRoles = computed(() => {
+    get displayedRoles(): (LocalProductOrganizationRole | ProductOrganizationRoleResponseDto)[] {
         return this.isCreateMode ? this.localRoles : this.serverRoles;
-    });
-
-    ngOnInit() {
-        // Component initialization if needed
     }
 
-    ngOnDestroy() {
+    ngOnInit(): void {
+        // Component initialization
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        // Handle input changes if needed
+    }
+
+    ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
     }
@@ -132,6 +153,7 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy {
                 };
 
                 this.localRoleAdded.emit(newOrganizationRole);
+                dialogRef.close();
             } else if (this.productId) {
                 // Edit mode: save immediately to database
                 const roleRequest = {
@@ -154,6 +176,7 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy {
                             };
 
                             this.serverRoleAdded.emit(roleWithOrgName);
+                            dialogRef.close();
                         },
                         error: (error: any) => {
                             console.error('Error saving organization role:', error);
@@ -170,18 +193,42 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy {
     }
 
     removeOrganizationRole(id: string): void {
-        if (this.isCreateMode) {
-            this.localRoleRemoved.emit(id);
-        } else if (this.productId) {
-            this.clientRecordsService
-                .removeProductOrganizationRole(this.productId, id)
-                .pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: () => {
-                        this.serverRoleRemoved.emit(id);
-                    },
-                    error: (error: any) => console.error('Error deleting organization role:', error),
-                });
-        }
+        const role = this.displayedRoles.find((r) => r.id === id);
+        const roleName =
+            role && 'organizationName' in role ? role.organizationName : role?.organizationId || 'this role';
+
+        this.confirmationService.confirm({
+            message: `Are you sure you want to remove ${roleName}?`,
+            header: 'Confirm Delete',
+            icon: 'pi pi-exclamation-triangle',
+            acceptButtonStyleClass: 'p-button-danger',
+            accept: () => {
+                if (this.isCreateMode) {
+                    this.localRoleRemoved.emit(id);
+                } else if (this.productId) {
+                    this.clientRecordsService
+                        .removeProductOrganizationRole(this.productId, id)
+                        .pipe(takeUntil(this.destroy$))
+                        .subscribe({
+                            next: () => {
+                                this.serverRoleRemoved.emit(id);
+                                this.messageService.add({
+                                    severity: 'success',
+                                    summary: 'Success',
+                                    detail: 'Organization role deleted successfully',
+                                });
+                            },
+                            error: (error: any) => {
+                                console.error('Error deleting organization role:', error);
+                                this.messageService.add({
+                                    severity: 'error',
+                                    summary: 'Error',
+                                    detail: 'Failed to delete organization role',
+                                });
+                            },
+                        });
+                }
+            },
+        });
     }
 }

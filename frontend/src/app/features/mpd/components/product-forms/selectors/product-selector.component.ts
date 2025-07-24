@@ -95,11 +95,11 @@ import { ProductDetailFormComponent } from '../forms/product-detail-form.compone
 
         <!-- Create Modal -->
         <p-dialog [(visible)]="showCreateModal" [modal]="true" [style]="{ width: '50vw' }" header="Create New Product">
-            <qc-product-detail-form 
-                [basicMode]="true" 
+            <qc-product-detail-form
+                [basicMode]="true"
                 [isCreateMode]="true"
-                (productCreated)="onProductCreated($event)" 
-                (cancelled)="onCreateCancelled()" 
+                (productCreated)="onProductCreated($event)"
+                (cancelled)="onCreateCancelled()"
             />
         </p-dialog>
     `,

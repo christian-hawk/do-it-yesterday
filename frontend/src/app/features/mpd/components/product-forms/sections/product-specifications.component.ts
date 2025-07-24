@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -12,7 +12,11 @@ import { TextareaModule } from 'primeng/textarea';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { Subject, takeUntil } from 'rxjs';
-import { ProductSpecificationsService, ProductSpecification, CreateSpecificationRequest } from '../../../../../core/services/product-specifications.service';
+import {
+    ProductSpecificationsService,
+    ProductSpecification,
+    CreateSpecificationRequest,
+} from '../../../../../core/services/product-specifications.service';
 import { ConfirmationService } from 'primeng/api';
 import { MessageService } from 'primeng/api';
 
@@ -31,7 +35,7 @@ import { MessageService } from 'primeng/api';
         CalendarModule,
         TextareaModule,
         ConfirmDialogModule,
-        ToastModule
+        ToastModule,
     ],
     providers: [ConfirmationService, MessageService],
     template: `
@@ -50,11 +54,7 @@ import { MessageService } from 'primeng/api';
                 />
             </div>
 
-            <p-table
-                [value]="specifications()"
-                [responsive]="true"
-                styleClass="p-datatable-sm"
-            >
+            <p-table [value]="specifications()" [responsive]="true" styleClass="p-datatable-sm">
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Type</th>
@@ -63,7 +63,7 @@ import { MessageService } from 'primeng/api';
                         <th>Date</th>
                         <th>Description</th>
                         <th>Current</th>
-                        <th *ngIf="!readonly">Actions</th>
+                        <th *ngIf="!readonly" class="w-30">Actions</th>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-spec>
@@ -71,10 +71,10 @@ import { MessageService } from 'primeng/api';
                         <td>{{ spec.specificationType }}</td>
                         <td>{{ spec.documentNumber }}</td>
                         <td>{{ spec.revision || '-' }}</td>
-                        <td>{{ spec.revisionDate ? (spec.revisionDate | date:'short') : '-' }}</td>
+                        <td>{{ spec.revisionDate ? (spec.revisionDate | date: 'short') : '-' }}</td>
                         <td>{{ spec.description || '-' }}</td>
                         <td>
-                            <i 
+                            <i
                                 class="pi"
                                 [class.pi-check]="spec.isCurrentVersion"
                                 [class.pi-times]="!spec.isCurrentVersion"
@@ -85,18 +85,16 @@ import { MessageService } from 'primeng/api';
                         <td *ngIf="!readonly">
                             <div class="flex gap-2">
                                 <p-button
-                                    severity="secondary"
-                                    variant="text"
-                                    (click)="editSpecification(spec)"
                                     icon="pi pi-pencil"
                                     size="small"
+                                    class="p-button-text mr-2"
+                                    (click)="editSpecification(spec)"
                                 />
                                 <p-button
-                                    severity="danger"
-                                    variant="text"
-                                    (click)="deleteSpecification(spec)"
                                     icon="pi pi-trash"
                                     size="small"
+                                    class="p-button-text p-button-danger"
+                                    (click)="deleteSpecification(spec)"
                                 />
                             </div>
                         </td>
@@ -144,22 +142,12 @@ import { MessageService } from 'primeng/api';
 
                     <div class="form-field">
                         <label class="block text-sm mb-1">Revision</label>
-                        <input
-                            pInputText
-                            formControlName="revision"
-                            placeholder="e.g., Rev. 01"
-                            class="w-full"
-                        />
+                        <input pInputText formControlName="revision" placeholder="e.g., Rev. 01" class="w-full" />
                     </div>
 
                     <div class="form-field">
                         <label class="block text-sm mb-1">Related Quantity</label>
-                        <input
-                            pInputText
-                            formControlName="relatedSpecQty"
-                            placeholder="e.g., 800 kg"
-                            class="w-full"
-                        />
+                        <input pInputText formControlName="relatedSpecQty" placeholder="e.g., 800 kg" class="w-full" />
                     </div>
 
                     <div class="form-field">
@@ -206,38 +194,24 @@ import { MessageService } from 'primeng/api';
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="flex items-center gap-2">
-                        <p-checkbox
-                            formControlName="isMaster"
-                            [binary]="true"
-                        />
+                        <p-checkbox formControlName="isMaster" [binary]="true" />
                         <label>Master Specification</label>
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <p-checkbox
-                            formControlName="isCurrentVersion"
-                            [binary]="true"
-                        />
+                        <p-checkbox formControlName="isCurrentVersion" [binary]="true" />
                         <label>Current Version</label>
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <p-checkbox
-                            formControlName="regulatoryReviewRequired"
-                            [binary]="true"
-                        />
+                        <p-checkbox formControlName="regulatoryReviewRequired" [binary]="true" />
                         <label>Regulatory Review Required</label>
                     </div>
                 </div>
             </form>
 
             <div class="flex justify-end gap-2 mt-6">
-                <p-button
-                    severity="secondary"
-                    variant="outlined"
-                    (click)="closeDialog()"
-                    label="Cancel"
-                />
+                <p-button severity="secondary" variant="outlined" (click)="closeDialog()" label="Cancel" />
                 <p-button
                     severity="primary"
                     (click)="saveSpecification()"
@@ -250,11 +224,11 @@ import { MessageService } from 'primeng/api';
 
         <p-confirmDialog></p-confirmDialog>
         <p-toast></p-toast>
-    `
+    `,
 })
-export class ProductSpecificationsComponent implements OnInit, OnDestroy {
-    @Input() productId!: string;
-    @Input() readonly = false;
+export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChanges {
+    @Input() productId: string | null = null;
+    @Input() readonly: boolean = false;
 
     private specificationsService = inject(ProductSpecificationsService);
     private fb = inject(FormBuilder);
@@ -278,7 +252,7 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
         { label: 'Master Packaging Document', value: 'MasterPackagingDocument' },
         { label: 'Incoming Material Inspection Form', value: 'IncomingMaterialInspectionForm' },
         { label: 'Production Data Form', value: 'ProductionDataForm' },
-        { label: 'Quality Control In-Process Check Sheet', value: 'QualityControlInProcessCheckSheet' }
+        { label: 'Quality Control In-Process Check Sheet', value: 'QualityControlInProcessCheckSheet' },
     ];
 
     ngOnInit() {
@@ -293,6 +267,12 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
         this.destroy$.complete();
     }
 
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes['productId'] && this.productId) {
+            this.loadSpecifications();
+        }
+    }
+
     private initializeForm() {
         this.specForm = this.fb.group({
             specificationType: ['', [Validators.required]],
@@ -305,21 +285,24 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
             isMaster: [false],
             filePathOrReference: [''],
             isCurrentVersion: [true],
-            regulatoryReviewRequired: [false]
+            regulatoryReviewRequired: [false],
         });
     }
 
     private loadSpecifications() {
-        this.specificationsService.getByProductId(this.productId!)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (specs: ProductSpecification[]) => {
-                    this.specifications.set(specs);
-                },
-                error: (error: any) => {
-                    console.error('Error loading specifications:', error);
-                }
-            });
+        if (this.productId) {
+            this.specificationsService
+                .getByProductId(this.productId!)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (specs: ProductSpecification[]) => {
+                        this.specifications.set(specs);
+                    },
+                    error: (error: any) => {
+                        console.error('Error loading specifications:', error);
+                    },
+                });
+        }
     }
 
     openCreateDialog() {
@@ -328,7 +311,7 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
         this.specForm.reset({
             isCurrentVersion: true,
             isMaster: false,
-            regulatoryReviewRequired: false
+            regulatoryReviewRequired: false,
         });
         this.showDialog = true;
     }
@@ -339,7 +322,7 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
         this.specForm.patchValue({
             ...spec,
             revisionDate: spec.revisionDate ? new Date(spec.revisionDate) : null,
-            effectiveDate: spec.effectiveDate ? new Date(spec.effectiveDate) : null
+            effectiveDate: spec.effectiveDate ? new Date(spec.effectiveDate) : null,
         });
         this.showDialog = true;
     }
@@ -348,30 +331,31 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
         if (this.specForm.valid) {
             this.loading.set(true);
             const formValue = this.specForm.value;
-            
+
             const specData: CreateSpecificationRequest = {
                 ...formValue,
                 productId: this.productId,
                 revisionDate: formValue.revisionDate ? formValue.revisionDate.toISOString().split('T')[0] : undefined,
-                effectiveDate: formValue.effectiveDate ? formValue.effectiveDate.toISOString().split('T')[0] : undefined
+                effectiveDate: formValue.effectiveDate
+                    ? formValue.effectiveDate.toISOString().split('T')[0]
+                    : undefined,
             };
 
             const operation = this.isEditing
                 ? this.specificationsService.update(this.editingId!, specData)
                 : this.specificationsService.create(specData);
 
-            operation.pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: (result: ProductSpecification) => {
-                        this.loading.set(false);
-                        this.closeDialog();
-                        this.loadSpecifications();
-                    },
-                    error: (error: any) => {
-                        console.error('Error saving specification:', error);
-                        this.loading.set(false);
-                    }
-                });
+            operation.pipe(takeUntil(this.destroy$)).subscribe({
+                next: (result: ProductSpecification) => {
+                    this.loading.set(false);
+                    this.closeDialog();
+                    this.loadSpecifications();
+                },
+                error: (error: any) => {
+                    console.error('Error saving specification:', error);
+                    this.loading.set(false);
+                },
+            });
         }
     }
 
@@ -387,7 +371,7 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
-                            detail: 'Specification deleted successfully'
+                            detail: 'Specification deleted successfully',
                         });
                         this.loadSpecifications();
                     },
@@ -395,11 +379,11 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
                         this.messageService.add({
                             severity: 'error',
                             summary: 'Error',
-                            detail: 'Failed to delete specification'
+                            detail: 'Failed to delete specification',
                         });
-                    }
+                    },
                 });
-            }
+            },
         });
     }
 
@@ -407,4 +391,4 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy {
         this.showDialog = false;
         this.specForm.reset();
     }
-} 
+}

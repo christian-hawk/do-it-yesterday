@@ -13,10 +13,7 @@ import { ProductSpecificationsComponent } from '../product-forms/sections/produc
                 <p class="text-gray-600 mt-1">Technical specifications and documentation for this product</p>
             </div>
             <div class="p-6">
-                <qc-product-specifications
-                    [productId]="productId"
-                    [readonly]="false"
-                />
+                <qc-product-specifications [productId]="productId" [readonly]="false" />
             </div>
         </div>
     `,

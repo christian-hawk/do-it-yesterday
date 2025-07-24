@@ -106,7 +106,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                 />
             </div>
         </div>
-        
+
         <qc-product-detail-form
             *ngIf="mode === ProductFormMode.FULL_FORM"
             #detailForm

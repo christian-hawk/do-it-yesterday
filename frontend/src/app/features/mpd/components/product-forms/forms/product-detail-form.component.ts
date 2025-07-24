@@ -10,6 +10,7 @@ import {
     signal,
     inject,
     computed,
+    ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
@@ -277,6 +278,8 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                             [loading]="loading"
                             (localRequirementAdded)="onLocalRequirementAdded($event)"
                             (localRequirementRemoved)="onLocalRequirementRemoved($event)"
+                            (serverRequirementAdded)="onServerRequirementAdded($event)"
+                            (serverRequirementUpdated)="onServerRequirementUpdated($event)"
                             (serverRequirementRemoved)="onServerRequirementRemoved($event)"
                         />
                     </div>
@@ -307,6 +310,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     protected validationService = inject(ProductValidationService);
     private productService = inject(ProductService);
     private destroy$ = new Subject<void>();
+    private cdr = inject(ChangeDetectorRef);
 
     form!: FormGroup;
     formData = signal<ProductFormData>(this.formService.initializeFormData());
@@ -390,6 +394,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
             ...current,
             serverOrganizationRoles: [...current.serverOrganizationRoles, role],
         }));
+        this.cdr.detectChanges();
     }
 
     onServerRoleRemoved(roleId: string): void {
@@ -411,6 +416,24 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
             ...current,
             localTestingRequirements: current.localTestingRequirements.filter((r) => r.id !== requirementId),
         }));
+    }
+
+    onServerRequirementAdded(requirement: ProductTestingRequirementsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverTestingRequirements: [...current.serverTestingRequirements, requirement],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerRequirementUpdated(updatedRequirement: ProductTestingRequirementsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverTestingRequirements: current.serverTestingRequirements.map((r) =>
+                r.id === updatedRequirement.id ? updatedRequirement : r,
+            ),
+        }));
+        this.cdr.detectChanges();
     }
 
     onServerRequirementRemoved(requirementId: string): void {
@@ -486,5 +509,19 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
     isSaving(): boolean {
         return this.saving();
+    }
+
+    setServerTestingRequirements(requirements: ProductTestingRequirementsResponseDto[]): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverTestingRequirements: requirements,
+        }));
+    }
+
+    setServerOrganizationRoles(roles: ProductOrganizationRoleResponseDto[]): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverOrganizationRoles: roles,
+        }));
     }
 }

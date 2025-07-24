@@ -13,10 +13,7 @@ import { ProductPackagingComponentsComponent } from '../product-forms/sections/p
                 <p class="text-gray-600 mt-1">Packaging materials and components for this product</p>
             </div>
             <div class="p-6">
-                <qc-product-packaging-components
-                    [productId]="productId"
-                    [readonly]="false"
-                />
+                <qc-product-packaging-components [productId]="productId" [readonly]="false" />
             </div>
         </div>
     `,
