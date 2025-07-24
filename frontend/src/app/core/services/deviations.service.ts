@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { ApiService } from './api.service';
+import { HttpClient } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { APP_CONFIG } from '@environments/environment';
 
 export interface DeviationsResponseDto {
     id: string;
@@ -79,34 +81,41 @@ export interface UpdateDeviationsRequestDto {
 @Injectable({
     providedIn: 'root',
 })
-export class DeviationsService extends ApiService {
-    protected get basePath(): string {
-        return '/products';
-    }
+export class DeviationsService {
+    private http = inject(HttpClient);
+    private apiUrl = `${APP_CONFIG.apiUrl}/products`;
 
     getByProductId(productId: string): Observable<DeviationsResponseDto[]> {
-        return this.getPaginated<DeviationsResponseDto>(`${productId}/deviations`).pipe(
-            map((response) => response.data),
+        return this.http.get<any>(`${this.apiUrl}/${productId}/deviations`).pipe(
+            map(response => response.data || response)
         );
     }
 
     create(data: CreateDeviationsRequestDto): Observable<DeviationsResponseDto> {
-        return this.post<DeviationsResponseDto>('', data).pipe(map((response) => response.data));
+        return this.http.post<any>(`${this.apiUrl}/${data.productId}/deviations`, data).pipe(
+            map(response => response.data || response)
+        );
     }
 
-    update(id: string, data: UpdateDeviationsRequestDto): Observable<DeviationsResponseDto> {
-        return this.put<DeviationsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
+    update(productId: string, id: string, data: UpdateDeviationsRequestDto): Observable<DeviationsResponseDto> {
+        return this.http.patch<any>(`${this.apiUrl}/${productId}/deviations/${id}`, data).pipe(
+            map(response => response.data || response)
+        );
     }
 
-    deleteById(id: string): Observable<void> {
-        return this.deleteVoid(id);
+    delete(productId: string, id: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${productId}/deviations/${id}`);
     }
 
     getAll(): Observable<DeviationsResponseDto[]> {
-        return this.getPaginated<DeviationsResponseDto>('').pipe(map((response) => response.data));
+        return this.http.get<any>(`${APP_CONFIG.apiUrl}/deviations`).pipe(
+            map(response => response.data || response)
+        );
     }
 
     getById(id: string): Observable<DeviationsResponseDto> {
-        return this.get<DeviationsResponseDto>(id).pipe(map((response) => response.data));
+        return this.http.get<any>(`${APP_CONFIG.apiUrl}/deviations/${id}`).pipe(
+            map(response => response.data || response)
+        );
     }
 }

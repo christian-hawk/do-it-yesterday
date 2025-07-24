@@ -13,7 +13,19 @@ import {
 import { ProductService } from '../services/products.service';
 import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
 import { ProductTestingRequirementsService } from '../services/product-testing-requirements.service';
-import { ProductTestingRequirementsEntity } from '../entities';
+import { SpecificationsService } from '../services/specifications.service';
+import { PackagingComponentsService } from '../services/packaging-components.service';
+import { BatchRecordsService } from '../services/batch-records.service';
+import { ChangeControlFormsService } from '../services/change-control-forms.service';
+import { DeviationsService } from '../services/deviations.service';
+import { 
+    ProductTestingRequirementsEntity,
+    SpecificationsEntity,
+    PackagingComponentsEntity,
+    BatchRecordsEntity,
+    ChangeControlFormsEntity,
+    DeviationsEntity 
+} from '../entities';
 import { OrganizationType } from '@qc/shared/enums';
 
 @ApiTags('Products')
@@ -25,6 +37,11 @@ export class ProductController {
         private readonly productService: ProductService,
         private readonly productOrganizationRoleService: ProductOrganizationRoleService,
         private readonly productTestingRequirementsService: ProductTestingRequirementsService,
+        private readonly specificationsService: SpecificationsService,
+        private readonly packagingComponentsService: PackagingComponentsService,
+        private readonly batchRecordsService: BatchRecordsService,
+        private readonly changeControlFormsService: ChangeControlFormsService,
+        private readonly deviationsService: DeviationsService,
     ) {}
 
     @Post()
@@ -204,6 +221,261 @@ export class ProductController {
         @Param('requirementId', ParseUUIDPipe) requirementId: string,
     ): Promise<void> {
         await this.productTestingRequirementsService.remove(requirementId);
+    }
+
+    // Specifications endpoints
+    @Get(':id/specifications')
+    @ApiOperation({ summary: 'Get specifications for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Specifications retrieved successfully',
+        type: [SpecificationsEntity],
+    })
+    async getSpecifications(@Param('id', ParseUUIDPipe) id: string): Promise<SpecificationsEntity[]> {
+        await this.productService.findOne(id);
+        return await this.specificationsService.findByProductId(id);
+    }
+
+    @Post(':id/specifications')
+    @ApiOperation({ summary: 'Add specification to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: SpecificationsEntity })
+    @ApiResourceResponse(SpecificationsEntity, { status: 201 })
+    async addSpecification(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<SpecificationsEntity>,
+    ): Promise<SpecificationsEntity> {
+        return await this.specificationsService.create({ ...body, productId: id });
+    }
+
+    @Patch(':id/specifications/:specificationId')
+    @ApiOperation({ summary: 'Update specification for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'specificationId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: SpecificationsEntity })
+    @ApiResourceResponse(SpecificationsEntity)
+    async updateSpecification(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('specificationId', ParseUUIDPipe) specificationId: string,
+        @Body() body: Partial<SpecificationsEntity>,
+    ): Promise<SpecificationsEntity> {
+        return await this.specificationsService.update(specificationId, body);
+    }
+
+    @Delete(':id/specifications/:specificationId')
+    @ApiOperation({ summary: 'Remove specification from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'specificationId', type: 'string', format: 'uuid' })
+    async removeSpecification(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('specificationId', ParseUUIDPipe) specificationId: string,
+    ): Promise<void> {
+        await this.specificationsService.remove(specificationId);
+    }
+
+    // Packaging Components endpoints
+    @Get(':id/packaging-components')
+    @ApiOperation({ summary: 'Get packaging components for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Packaging components retrieved successfully',
+        type: [PackagingComponentsEntity],
+    })
+    async getPackagingComponents(@Param('id', ParseUUIDPipe) id: string): Promise<PackagingComponentsEntity[]> {
+        await this.productService.findOne(id);
+        return await this.packagingComponentsService.findByProductId(id);
+    }
+
+    @Post(':id/packaging-components')
+    @ApiOperation({ summary: 'Add packaging component to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: PackagingComponentsEntity })
+    @ApiResourceResponse(PackagingComponentsEntity, { status: 201 })
+    async addPackagingComponent(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<PackagingComponentsEntity>,
+    ): Promise<PackagingComponentsEntity> {
+        return await this.packagingComponentsService.create({ ...body, productId: id });
+    }
+
+    @Patch(':id/packaging-components/:componentId')
+    @ApiOperation({ summary: 'Update packaging component for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'componentId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: PackagingComponentsEntity })
+    @ApiResourceResponse(PackagingComponentsEntity)
+    async updatePackagingComponent(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('componentId', ParseUUIDPipe) componentId: string,
+        @Body() body: Partial<PackagingComponentsEntity>,
+    ): Promise<PackagingComponentsEntity> {
+        return await this.packagingComponentsService.update(componentId, body);
+    }
+
+    @Delete(':id/packaging-components/:componentId')
+    @ApiOperation({ summary: 'Remove packaging component from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'componentId', type: 'string', format: 'uuid' })
+    async removePackagingComponent(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('componentId', ParseUUIDPipe) componentId: string,
+    ): Promise<void> {
+        await this.packagingComponentsService.remove(componentId);
+    }
+
+    // Batch Records endpoints
+    @Get(':id/batch-records')
+    @ApiOperation({ summary: 'Get batch records for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Batch records retrieved successfully',
+        type: [BatchRecordsEntity],
+    })
+    async getBatchRecords(@Param('id', ParseUUIDPipe) id: string): Promise<BatchRecordsEntity[]> {
+        await this.productService.findOne(id);
+        return await this.batchRecordsService.findByProductId(id);
+    }
+
+    @Post(':id/batch-records')
+    @ApiOperation({ summary: 'Add batch record to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: BatchRecordsEntity })
+    @ApiResourceResponse(BatchRecordsEntity, { status: 201 })
+    async addBatchRecord(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<BatchRecordsEntity>,
+    ): Promise<BatchRecordsEntity> {
+        return await this.batchRecordsService.create({ ...body, productId: id });
+    }
+
+    @Patch(':id/batch-records/:recordId')
+    @ApiOperation({ summary: 'Update batch record for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'recordId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: BatchRecordsEntity })
+    @ApiResourceResponse(BatchRecordsEntity)
+    async updateBatchRecord(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('recordId', ParseUUIDPipe) recordId: string,
+        @Body() body: Partial<BatchRecordsEntity>,
+    ): Promise<BatchRecordsEntity> {
+        return await this.batchRecordsService.update(recordId, body);
+    }
+
+    @Delete(':id/batch-records/:recordId')
+    @ApiOperation({ summary: 'Remove batch record from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'recordId', type: 'string', format: 'uuid' })
+    async removeBatchRecord(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('recordId', ParseUUIDPipe) recordId: string,
+    ): Promise<void> {
+        await this.batchRecordsService.remove(recordId);
+    }
+
+    // Change Control Forms endpoints
+    @Get(':id/change-control-forms')
+    @ApiOperation({ summary: 'Get change control forms for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Change control forms retrieved successfully',
+        type: [ChangeControlFormsEntity],
+    })
+    async getChangeControlForms(@Param('id', ParseUUIDPipe) id: string): Promise<ChangeControlFormsEntity[]> {
+        await this.productService.findOne(id);
+        return await this.changeControlFormsService.findByProductId(id);
+    }
+
+    @Post(':id/change-control-forms')
+    @ApiOperation({ summary: 'Add change control form to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ChangeControlFormsEntity })
+    @ApiResourceResponse(ChangeControlFormsEntity, { status: 201 })
+    async addChangeControlForm(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ChangeControlFormsEntity>,
+    ): Promise<ChangeControlFormsEntity> {
+        return await this.changeControlFormsService.create({ ...body, productId: id });
+    }
+
+    @Patch(':id/change-control-forms/:formId')
+    @ApiOperation({ summary: 'Update change control form for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'formId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ChangeControlFormsEntity })
+    @ApiResourceResponse(ChangeControlFormsEntity)
+    async updateChangeControlForm(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('formId', ParseUUIDPipe) formId: string,
+        @Body() body: Partial<ChangeControlFormsEntity>,
+    ): Promise<ChangeControlFormsEntity> {
+        return await this.changeControlFormsService.update(formId, body);
+    }
+
+    @Delete(':id/change-control-forms/:formId')
+    @ApiOperation({ summary: 'Remove change control form from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'formId', type: 'string', format: 'uuid' })
+    async removeChangeControlForm(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('formId', ParseUUIDPipe) formId: string,
+    ): Promise<void> {
+        await this.changeControlFormsService.remove(formId);
+    }
+
+    // Deviations endpoints
+    @Get(':id/deviations')
+    @ApiOperation({ summary: 'Get deviations for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Deviations retrieved successfully',
+        type: [DeviationsEntity],
+    })
+    async getDeviations(@Param('id', ParseUUIDPipe) id: string): Promise<DeviationsEntity[]> {
+        await this.productService.findOne(id);
+        return await this.deviationsService.findByProductId(id);
+    }
+
+    @Post(':id/deviations')
+    @ApiOperation({ summary: 'Add deviation to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: DeviationsEntity })
+    @ApiResourceResponse(DeviationsEntity, { status: 201 })
+    async addDeviation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<DeviationsEntity>,
+    ): Promise<DeviationsEntity> {
+        return await this.deviationsService.create({ ...body, productId: id });
+    }
+
+    @Patch(':id/deviations/:deviationId')
+    @ApiOperation({ summary: 'Update deviation for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'deviationId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: DeviationsEntity })
+    @ApiResourceResponse(DeviationsEntity)
+    async updateDeviation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('deviationId', ParseUUIDPipe) deviationId: string,
+        @Body() body: Partial<DeviationsEntity>,
+    ): Promise<DeviationsEntity> {
+        return await this.deviationsService.update(deviationId, body);
+    }
+
+    @Delete(':id/deviations/:deviationId')
+    @ApiOperation({ summary: 'Remove deviation from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'deviationId', type: 'string', format: 'uuid' })
+    async removeDeviation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('deviationId', ParseUUIDPipe) deviationId: string,
+    ): Promise<void> {
+        await this.deviationsService.remove(deviationId);
     }
 
     @Patch(':id')

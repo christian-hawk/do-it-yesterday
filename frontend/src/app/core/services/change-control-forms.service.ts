@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { ApiService } from './api.service';
+import { HttpClient } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { APP_CONFIG } from '@environments/environment';
 
 export interface ChangeControlFormsResponseDto {
     id: string;
@@ -67,34 +69,41 @@ export interface UpdateChangeControlFormsRequestDto {
 @Injectable({
     providedIn: 'root',
 })
-export class ChangeControlFormsService extends ApiService {
-    protected get basePath(): string {
-        return '/products';
-    }
+export class ChangeControlFormsService {
+    private http = inject(HttpClient);
+    private apiUrl = `${APP_CONFIG.apiUrl}/products`;
 
     getByProductId(productId: string): Observable<ChangeControlFormsResponseDto[]> {
-        return this.getPaginated<ChangeControlFormsResponseDto>(`${productId}/change-control-forms`).pipe(
-            map((response) => response.data),
+        return this.http.get<any>(`${this.apiUrl}/${productId}/change-control-forms`).pipe(
+            map(response => response.data || response)
         );
     }
 
     create(data: CreateChangeControlFormsRequestDto): Observable<ChangeControlFormsResponseDto> {
-        return this.post<ChangeControlFormsResponseDto>('', data).pipe(map((response) => response.data));
+        return this.http.post<any>(`${this.apiUrl}/${data.productId}/change-control-forms`, data).pipe(
+            map(response => response.data || response)
+        );
     }
 
-    update(id: string, data: UpdateChangeControlFormsRequestDto): Observable<ChangeControlFormsResponseDto> {
-        return this.put<ChangeControlFormsResponseDto>(`${id}`, data).pipe(map((response) => response.data));
+    update(productId: string, id: string, data: UpdateChangeControlFormsRequestDto): Observable<ChangeControlFormsResponseDto> {
+        return this.http.patch<any>(`${this.apiUrl}/${productId}/change-control-forms/${id}`, data).pipe(
+            map(response => response.data || response)
+        );
     }
 
-    deleteById(id: string): Observable<void> {
-        return this.deleteVoid(id);
+    delete(productId: string, id: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${productId}/change-control-forms/${id}`);
     }
 
     getAll(): Observable<ChangeControlFormsResponseDto[]> {
-        return this.getPaginated<ChangeControlFormsResponseDto>('').pipe(map((response) => response.data));
+        return this.http.get<any>(`${APP_CONFIG.apiUrl}/change-control-forms`).pipe(
+            map(response => response.data || response)
+        );
     }
 
     getById(id: string): Observable<ChangeControlFormsResponseDto> {
-        return this.get<ChangeControlFormsResponseDto>(id).pipe(map((response) => response.data));
+        return this.http.get<any>(`${APP_CONFIG.apiUrl}/change-control-forms/${id}`).pipe(
+            map(response => response.data || response)
+        );
     }
 }

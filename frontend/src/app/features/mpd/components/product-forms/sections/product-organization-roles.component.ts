@@ -18,11 +18,14 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
     standalone: true,
     imports: [CommonModule, TableModule, ButtonModule],
     template: `
-        <div class="bg-white p-6 rounded-lg border border-gray-200">
+        <div class="p-6 border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="flex justify-between items-center mb-4">
                 <h3 class="text-lg font-semibold text-gray-800">Organization Roles</h3>
                 <p-button
                     label="Add Organization Role"
+                    variant="outlined"
+                    severity="contrast"
+                    class="opacity-50"
                     icon="pi pi-plus"
                     size="small"
                     (onClick)="openOrganizationRoleDialog()"

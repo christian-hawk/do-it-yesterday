@@ -91,11 +91,9 @@ import { HeaderComponent } from '@/app/shared/components';
                                         {{ product.alternateName }}
                                     </div>
                                 </td>
-                                <td>{{ product.dosageForm || 'Not specified' }}</td>
-                                <td>
-                                    <div class="font-mono text-sm">
-                                        {{ product.din || product.npn || 'Not specified' }}
-                                    </div>
+                                <td [class.text-gray-300]="!product.dosageForm">{{ product.dosageForm || '-' }}</td>
+                                <td [class.text-gray-300]="!product.din && !product.npn">
+                                    {{ product.din || product.npn || '-' }}
                                 </td>
                                 <td>
                                     <p-tag

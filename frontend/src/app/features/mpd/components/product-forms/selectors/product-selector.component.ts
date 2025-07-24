@@ -8,7 +8,7 @@ import { Subject, takeUntil } from 'rxjs';
 import { ProductResponseDto } from '@qc/shared/dto';
 import { EntityCacheService } from '@/app/core/services/entity-cache.service';
 import { ProductService } from '@/app/core/services/product.service';
-import { ProductBasicFormComponent } from '../forms/product-basic-form.component';
+import { ProductDetailFormComponent } from '../forms/product-detail-form.component';
 
 @Component({
     selector: 'qc-product-selector',
@@ -19,7 +19,7 @@ import { ProductBasicFormComponent } from '../forms/product-basic-form.component
         AutoCompleteModule,
         ButtonModule,
         DialogModule,
-        ProductBasicFormComponent,
+        ProductDetailFormComponent,
     ],
     template: `
         <div class="form-field">
@@ -95,7 +95,12 @@ import { ProductBasicFormComponent } from '../forms/product-basic-form.component
 
         <!-- Create Modal -->
         <p-dialog [(visible)]="showCreateModal" [modal]="true" [style]="{ width: '50vw' }" header="Create New Product">
-            <qc-product-basic-form (productCreated)="onProductCreated($event)" (cancelled)="onCreateCancelled()" />
+            <qc-product-detail-form 
+                [basicMode]="true" 
+                [isCreateMode]="true"
+                (productCreated)="onProductCreated($event)" 
+                (cancelled)="onCreateCancelled()" 
+            />
         </p-dialog>
     `,
 })

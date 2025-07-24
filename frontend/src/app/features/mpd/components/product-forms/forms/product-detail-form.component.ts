@@ -1,17 +1,34 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject, signal, computed } from '@angular/core';
+import {
+    Component,
+    OnInit,
+    OnDestroy,
+    OnChanges,
+    SimpleChanges,
+    Input,
+    Output,
+    EventEmitter,
+    signal,
+    inject,
+    computed,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
-import { DropdownModule } from 'primeng/dropdown';
 import { InputNumberModule } from 'primeng/inputnumber';
+import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
 import { ButtonModule } from 'primeng/button';
 import { Subject, takeUntil } from 'rxjs';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
+import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 import { ProductOrganizationRolesComponent } from '../sections/product-organization-roles.component';
 import { ProductTestingRequirementsComponent } from '../sections/product-testing-requirements.component';
-import { ProductFormService, ProductValidationService, LocalProductOrganizationRole, ProductFormData } from '../shared';
+import { ProductSpecificationsComponent } from '../sections/product-specifications.component';
+import { ProductPackagingComponentsComponent } from '../sections/product-packaging-components.component';
+import { ProductFormService } from '../shared/services/product-form.service';
+import { ProductValidationService } from '../shared/services/product-validation.service';
+import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfaces';
 
 @Component({
     selector: 'qc-product-detail-form',
@@ -20,227 +37,280 @@ import { ProductFormService, ProductValidationService, LocalProductOrganizationR
         CommonModule,
         ReactiveFormsModule,
         InputTextModule,
-        DropdownModule,
         InputNumberModule,
+        DropdownModule,
         TextareaModule,
         ButtonModule,
         ProductOrganizationRolesComponent,
         ProductTestingRequirementsComponent,
+        ProductSpecificationsComponent,
+        ProductPackagingComponentsComponent,
     ],
     providers: [ProductFormService, ProductValidationService],
     template: `
-        <form [formGroup]="form" class="space-y-8">
-            <!-- Basic Information Section -->
-            <div class="bg-white p-6 rounded-lg border border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-800 mb-4">Basic Information</h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block mb-2">Product Name *</label>
-                        <input
-                            pInputText
-                            formControlName="productName"
-                            placeholder="Enter product name"
-                            class="w-full"
-                            [class.border-rose-500]="validationService.hasFieldErrorByName(form, 'productName')"
-                        />
-                        <div
-                            *ngIf="validationService.hasFieldErrorByName(form, 'productName')"
-                            class="text-rose-500 text-sm mt-1"
-                        >
-                            {{ validationService.getFieldErrorByName(form, 'productName') }}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block mb-2">Alternate Name</label>
-                        <input
-                            pInputText
-                            formControlName="alternateName"
-                            placeholder="Research code or alternate name"
-                            class="w-full"
-                        />
-                    </div>
-
-                    <div>
-                        <label class="block mb-2">Client Product Number</label>
-                        <input
-                            pInputText
-                            formControlName="clientProductNumber"
-                            placeholder="Internal product number"
-                            class="w-full"
-                        />
-                    </div>
-
-                    <div>
-                        <label class="block mb-2">Size</label>
-                        <div class="flex gap-2">
-                            <p-inputNumber
-                                formControlName="size"
-                                placeholder="Size"
-                                [showButtons]="false"
-                                [min]="0"
-                                styleClass="flex-1"
+        <form [formGroup]="form" class="space-y-6">
+            <div class="border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                <div class="p-6 border-b border-gray-200">
+                    <h3 class="text-2xl font-semibold">Basic Information</h3>
+                    <p class="opacity-40">Enter the details about the product</p>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block mb-2">Product Name *</label>
+                            <input
+                                pInputText
+                                formControlName="productName"
+                                placeholder="Enter product name"
+                                class="w-full"
+                                [class.border-rose-500]="validationService.hasFieldErrorByName(form, 'productName')"
                             />
-                            <p-dropdown
-                                formControlName="sizeUnit"
-                                [options]="formService.sizeUnitOptions"
-                                optionLabel="label"
-                                optionValue="value"
-                                placeholder="Unit"
-                                styleClass="flex-1"
+                            <div
+                                *ngIf="validationService.hasFieldErrorByName(form, 'productName')"
+                                class="text-rose-500 text-sm mt-1"
+                            >
+                                {{ validationService.getFieldErrorByName(form, 'productName') }}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Alternate Name</label>
+                            <input
+                                pInputText
+                                formControlName="alternateName"
+                                placeholder="Research code or alternate name"
+                                class="w-full"
                             />
                         </div>
-                    </div>
+                        <ng-container *ngIf="!basicMode">
+                            <div>
+                                <label class="block mb-2">Client Product Number</label>
+                                <input
+                                    pInputText
+                                    formControlName="clientProductNumber"
+                                    placeholder="Internal product number"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div>
-                        <label class="block mb-2">Dosage Form</label>
-                        <p-dropdown
-                            formControlName="dosageForm"
-                            [options]="formService.dosageFormOptions"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Select dosage form"
-                            class="w-full"
-                        />
-                    </div>
+                            <div>
+                                <label class="block mb-2">DIN</label>
+                                <input
+                                    pInputText
+                                    formControlName="din"
+                                    placeholder="Drug Identification Number"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div>
-                        <label class="block mb-2">Schedule</label>
-                        <p-dropdown
-                            formControlName="schedule"
-                            [options]="formService.scheduleOptions"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Select schedule"
-                            class="w-full"
-                        />
-                    </div>
+                            <div>
+                                <label class="block mb-2">NPN</label>
+                                <input
+                                    pInputText
+                                    formControlName="npn"
+                                    placeholder="Natural Product Number"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div>
-                        <label class="block mb-2">DIN</label>
-                        <input
-                            pInputText
-                            formControlName="din"
-                            placeholder="Drug Identification Number"
-                            class="w-full"
-                        />
-                    </div>
+                            <div>
+                                <label class="block mb-2">UPC/GTIN</label>
+                                <input
+                                    pInputText
+                                    formControlName="upcGtin"
+                                    placeholder="Universal Product Code"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div>
-                        <label class="block mb-2">NPN</label>
-                        <input pInputText formControlName="npn" placeholder="Natural Product Number" class="w-full" />
-                    </div>
+                            <div>
+                                <label class="block mb-2">Size</label>
+                                <p-inputNumber
+                                    formControlName="size"
+                                    placeholder="Product size"
+                                    [showButtons]="false"
+                                    [min]="0"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block mb-2">Active Ingredients</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="activeIngredients"
-                            placeholder="List of active ingredients and strengths"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
-                    </div>
+                            <div>
+                                <label class="block mb-2">Size Unit</label>
+                                <p-dropdown
+                                    formControlName="sizeUnit"
+                                    [options]="formService.sizeUnitOptions"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    [showClear]="true"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div>
-                        <label class="block mb-2">Shelf Life (Months)</label>
-                        <p-inputNumber
-                            formControlName="shelfLifeMonths"
-                            placeholder="Shelf life in months"
-                            [showButtons]="false"
-                            [min]="0"
-                            class="w-full"
-                        />
-                    </div>
+                            <div>
+                                <label class="block mb-2">Dosage Form</label>
+                                <p-dropdown
+                                    formControlName="dosageForm"
+                                    [options]="formService.dosageFormOptions"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    [showClear]="true"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div>
-                        <label class="block mb-2">Discontinuation Status</label>
-                        <p-dropdown
-                            formControlName="discontinuationStatus"
-                            [options]="formService.discontinuationStatusOptions"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Select status"
-                            class="w-full"
-                        />
-                    </div>
+                            <div>
+                                <label class="block mb-2">Schedule</label>
+                                <p-dropdown
+                                    formControlName="schedule"
+                                    [options]="formService.scheduleOptions"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    [showClear]="true"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block mb-2">Storage Conditions</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="labelledStorageConditions"
-                            placeholder="Storage conditions as per label"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
-                    </div>
+                            <div>
+                                <label class="block mb-2">Shelf Life (Months)</label>
+                                <p-inputNumber
+                                    formControlName="shelfLifeMonths"
+                                    placeholder="Shelf life in months"
+                                    [showButtons]="false"
+                                    [min]="0"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block mb-2">Approval/Launch Notes</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="approvalLaunchNotes"
-                            placeholder="Health Canada approval and launch information"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
-                    </div>
+                            <div>
+                                <label class="block mb-2">Discontinuation Status</label>
+                                <p-dropdown
+                                    formControlName="discontinuationStatus"
+                                    [options]="formService.discontinuationStatusOptions"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    [showClear]="true"
+                                    class="w-full"
+                                />
+                            </div>
 
-                    <div class="md:col-span-2">
-                        <label class="block mb-2">Discontinuation Notes</label>
-                        <textarea
-                            pInputTextarea
-                            formControlName="discontinuationNotes"
-                            placeholder="Discontinuation details (if applicable)"
-                            rows="2"
-                            class="w-full"
-                        ></textarea>
+                            <div class="md:col-span-2">
+                                <label class="block mb-2">Active Ingredients</label>
+                                <textarea
+                                    pInputTextarea
+                                    formControlName="activeIngredients"
+                                    placeholder="List of active ingredients"
+                                    rows="2"
+                                    class="w-full"
+                                ></textarea>
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <label class="block mb-2">Storage Conditions</label>
+                                <textarea
+                                    pInputTextarea
+                                    formControlName="labelledStorageConditions"
+                                    placeholder="Storage conditions as per label"
+                                    rows="2"
+                                    class="w-full"
+                                ></textarea>
+                            </div>
+                        </ng-container>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">Approval/Launch Notes</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="approvalLaunchNotes"
+                                placeholder="Health Canada approval and launch information"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">Discontinuation Notes</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="discontinuationNotes"
+                                placeholder="Discontinuation details (if applicable)"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Organization Roles Section -->
-            <qc-product-organization-roles
-                [productId]="productId"
-                [isCreateMode]="isCreateMode"
-                [localRoles]="formData().localOrganizationRoles"
-                [serverRoles]="formData().serverOrganizationRoles"
-                [loading]="loading"
-                (localRoleAdded)="onLocalRoleAdded($event)"
-                (localRoleRemoved)="onLocalRoleRemoved($event)"
-                (serverRoleAdded)="onServerRoleAdded($event)"
-                (serverRoleRemoved)="onServerRoleRemoved($event)"
-            />
+            <div *ngIf="basicMode" class="flex justify-end gap-2 mt-6">
+                <p-button severity="secondary" variant="outlined" (click)="onCancel()" label="Cancel" size="small" />
+                <p-button
+                    severity="primary"
+                    (click)="onSave()"
+                    [label]="isCreateMode ? 'Create Product' : 'Save Changes'"
+                    size="small"
+                    [disabled]="!form.valid || isSaving()"
+                    [loading]="isSaving()"
+                />
+            </div>
 
-            <!-- Testing Requirements Section -->
-            <qc-product-testing-requirements
-                [productId]="productId"
-                [isCreateMode]="isCreateMode"
-                [localRequirements]="formData().localTestingRequirements"
-                [serverRequirements]="formData().serverTestingRequirements"
-                [loading]="loading"
-                (localRequirementAdded)="onLocalRequirementAdded($event)"
-                (localRequirementRemoved)="onLocalRequirementRemoved($event)"
-                (serverRequirementRemoved)="onServerRequirementRemoved($event)"
-            />
+            <ng-container *ngIf="!basicMode && !isCreateMode">
+                <div class="space-y-6">
+                    <div>
+                        <qc-product-organization-roles
+                            [productId]="productId"
+                            [isCreateMode]="isCreateMode"
+                            [localRoles]="formData().localOrganizationRoles"
+                            [serverRoles]="formData().serverOrganizationRoles"
+                            [loading]="loading"
+                            (localRoleAdded)="onLocalRoleAdded($event)"
+                            (localRoleRemoved)="onLocalRoleRemoved($event)"
+                            (serverRoleAdded)="onServerRoleAdded($event)"
+                            (serverRoleRemoved)="onServerRoleRemoved($event)"
+                        />
+                    </div>
+                    <div>
+                        <qc-product-testing-requirements
+                            [productId]="productId"
+                            [isCreateMode]="isCreateMode"
+                            [localRequirements]="formData().localTestingRequirements"
+                            [serverRequirements]="formData().serverTestingRequirements"
+                            [loading]="loading"
+                            (localRequirementAdded)="onLocalRequirementAdded($event)"
+                            (localRequirementRemoved)="onLocalRequirementRemoved($event)"
+                            (serverRequirementRemoved)="onServerRequirementRemoved($event)"
+                        />
+                    </div>
+                    <div>
+                        <qc-product-specifications [productId]="productId!" [readonly]="false" />
+                    </div>
+                    <div>
+                        <qc-product-packaging-components [productId]="productId!" [readonly]="false" />
+                    </div>
+                </div>
+            </ng-container>
         </form>
     `,
 })
-export class ProductDetailFormComponent implements OnInit, OnDestroy {
+export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges {
     @Input() initialProduct: ProductResponseDto | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() basicMode: boolean = false;
     @Input() loading: boolean = false;
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() productUpdated = new EventEmitter<ProductResponseDto>();
+    @Output() productCreated = new EventEmitter<ProductResponseDto>();
+    @Output() cancelled = new EventEmitter<void>();
 
     protected formService = inject(ProductFormService);
     protected validationService = inject(ProductValidationService);
+    private productService = inject(ProductService);
     private destroy$ = new Subject<void>();
 
     form!: FormGroup;
     formData = signal<ProductFormData>(this.formService.initializeFormData());
+    saving = signal(false);
 
     get productId(): string | null {
         return this.initialProduct?.id || null;
@@ -257,10 +327,19 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy {
             }
         }
 
-        // Watch form validity changes
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
             this.validationChange.emit(this.form.valid);
         });
+    }
+
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes['initialProduct'] && this.initialProduct) {
+            this.form.patchValue(this.initialProduct);
+
+            if (!this.isCreateMode && this.initialProduct.id) {
+                this.loadProductData();
+            }
+        }
     }
 
     ngOnDestroy() {
@@ -292,7 +371,6 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy {
             });
     }
 
-    // Organization roles event handlers
     onLocalRoleAdded(role: LocalProductOrganizationRole): void {
         this.formData.update((current) => ({
             ...current,
@@ -321,7 +399,6 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy {
         }));
     }
 
-    // Testing requirements event handlers
     onLocalRequirementAdded(requirement: ProductTestingRequirementsResponseDto): void {
         this.formData.update((current) => ({
             ...current,
@@ -343,7 +420,6 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy {
         }));
     }
 
-    // Public methods for parent components
     getFormValue(): CreateProductRequestDto {
         return this.form.value;
     }
@@ -360,8 +436,55 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy {
         this.validationService.markAllFieldsAsTouched(this.form);
     }
 
-    resetForm(): void {
-        this.form.reset();
-        this.formData.set(this.formService.initializeFormData());
+    onSave(): void {
+        if (this.form.valid) {
+            if (this.basicMode) {
+                this.saving.set(true);
+                const formData = this.form.value as CreateProductRequestDto;
+
+                if (this.isCreateMode) {
+                    this.productService
+                        .createProduct(formData)
+                        .pipe(takeUntil(this.destroy$))
+                        .subscribe({
+                            next: (product) => {
+                                this.saving.set(false);
+                                this.productCreated.emit(product);
+                            },
+                            error: (error) => {
+                                this.saving.set(false);
+                                console.error('Error creating product:', error);
+                            },
+                        });
+                } else {
+                    const productId = this.initialProduct?.id;
+                    if (productId) {
+                        this.productService
+                            .updateProduct(productId, formData)
+                            .pipe(takeUntil(this.destroy$))
+                            .subscribe({
+                                next: (product) => {
+                                    this.saving.set(false);
+                                    this.productUpdated.emit(product);
+                                },
+                                error: (error) => {
+                                    this.saving.set(false);
+                                    console.error('Error updating product:', error);
+                                },
+                            });
+                    }
+                }
+            } else {
+                this.formSubmit.emit(this.form.value);
+            }
+        }
+    }
+
+    onCancel(): void {
+        this.cancelled.emit();
+    }
+
+    isSaving(): boolean {
+        return this.saving();
     }
 }

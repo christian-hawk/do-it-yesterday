@@ -55,9 +55,6 @@ import { ProductResponseDto } from '@qc/shared/dto';
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
                 <p-button [routerLink]="['/mpd/products', productId(), 'edit']"> Edit Product </p-button>
-                <p-button class="opacity-50" variant="outlined" severity="contrast" (click)="exportToPdf()">
-                    Export PDF
-                </p-button>
             </div>
         </qc-header>
 

@@ -19,13 +19,22 @@ export class ProductFormService {
     private clientRecordsService = inject(ClientRecordsService);
 
     // Dropdown options
-    readonly dosageFormOptions = Object.values(DosageForm).map((value) => ({ label: value, value }));
-    readonly sizeUnitOptions = Object.values(SizeUnit).map((value) => ({ label: value, value }));
-    readonly scheduleOptions = Object.values(Schedule).map((value) => ({ label: value, value }));
-    readonly discontinuationStatusOptions = Object.values(DiscontinuationStatus).map((value) => ({
-        label: value,
-        value,
-    }));
+    readonly dosageFormOptions = [
+        { label: 'Select dosage form', value: null },
+        ...Object.values(DosageForm).map((value) => ({ label: value, value }))
+    ];
+    readonly sizeUnitOptions = [
+        { label: 'Select unit', value: null },
+        ...Object.values(SizeUnit).map((value) => ({ label: value, value }))
+    ];
+    readonly scheduleOptions = [
+        { label: 'Select schedule', value: null },
+        ...Object.values(Schedule).map((value) => ({ label: value, value }))
+    ];
+    readonly discontinuationStatusOptions = [
+        { label: 'Select status', value: null },
+        ...Object.values(DiscontinuationStatus).map((value) => ({ label: value, value }))
+    ];
 
     createBasicProductForm(): FormGroup {
         return this.fb.group({
@@ -42,15 +51,16 @@ export class ProductFormService {
             alternateName: ['', [Validators.maxLength(255)]],
             clientProductNumber: ['', [Validators.maxLength(100)]],
             size: [null, [Validators.min(0)]],
-            sizeUnit: [''],
-            dosageForm: [''],
+            sizeUnit: [null],
+            dosageForm: [null],
             din: ['', [Validators.maxLength(50)]],
             npn: ['', [Validators.maxLength(50)]],
+            upcGtin: ['', [Validators.maxLength(50)]],
             activeIngredients: [''],
             shelfLifeMonths: [null, [Validators.min(0)]],
-            schedule: [''],
+            schedule: [null],
             labelledStorageConditions: ['', [Validators.maxLength(255)]],
-            discontinuationStatus: [''],
+            discontinuationStatus: [null],
             approvalLaunchNotes: [''],
             discontinuationNotes: [''],
         });

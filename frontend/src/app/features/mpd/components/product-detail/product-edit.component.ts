@@ -17,24 +17,31 @@ import { ProductFormComponent, ProductFormMode } from '../product-forms';
     imports: [CommonModule, RouterLink, ButtonModule, ToastModule, HeaderComponent, ProductFormComponent],
     providers: [MessageService],
     template: `
-        <qc-header [title]="getHeaderTitle()">
+        <qc-header [title]="getHeaderTitle()" [fixed]="true">
             <div class="flex gap-4">
+                <p-button
+                    type="button"
+                    (click)="saveProduct()"
+                    [disabled]="!canSave() || isSaving()"
+                    [loading]="isSaving()"
+                    severity="success"
+                >
+                    {{ isCreateMode() ? 'Create & Continue Editing' : 'Save Changes' }}
+                </p-button>
                 <p-button [routerLink]="getCancelRoute()" variant="outlined" severity="secondary"> Cancel </p-button>
             </div>
         </qc-header>
 
-        <div class="p-10">
-            <div class="max-w-6xl mx-auto">
-                <qc-product-form
-                    #productForm
-                    [mode]="ProductFormMode.FULL_FORM"
-                    [initialProduct]="product()"
-                    [isCreateMode]="isCreateMode()"
-                    (formSubmit)="onFormSubmit($event)"
-                    (validationChange)="onValidationChange($event)"
-                    (productUpdated)="onProductUpdated($event)"
-                />
-            </div>
+        <div class="p-10 pt-35">
+            <qc-product-form
+                #productForm
+                [mode]="ProductFormMode.FULL_FORM"
+                [initialProduct]="product()"
+                [isCreateMode]="isCreateMode()"
+                (formSubmit)="onFormSubmit($event)"
+                (validationChange)="onValidationChange($event)"
+                (productUpdated)="onProductUpdated($event)"
+            />
         </div>
 
         <p-toast />
@@ -67,6 +74,8 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
                 this.productId.set(id);
                 this.isCreateMode.set(false);
                 this.loadProduct(id);
+                this.loadOrganizationRoles(id);
+                this.loadTestingRequirements(id);
             } else {
                 this.isCreateMode.set(true);
             }
@@ -74,11 +83,14 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
     }
 
     ngAfterViewInit(): void {
-        // Load related data after the view is initialized
-        const id = this.productId();
-        if (id && !this.isCreateMode()) {
-            this.loadOrganizationRoles(id);
-            this.loadTestingRequirements(id);
+        // Set data that may have been loaded before the form component was ready
+        if (this.productFormComponent) {
+            if (this.organizationRoles().length > 0) {
+                this.productFormComponent.setServerOrganizationRoles(this.organizationRoles());
+            }
+            if (this.testingRequirements().length > 0) {
+                this.productFormComponent.setServerTestingRequirements(this.testingRequirements());
+            }
         }
     }
 
@@ -151,17 +163,17 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
                     if (saveLocalData) {
                         saveLocalData
                             .then(() => {
-                                this.router.navigate(['/mpd/products', product.id]);
+                                this.router.navigate(['/mpd/products', product.id, 'edit']);
                             })
                             .catch((error: any) => {
                                 console.error('Error saving related data:', error);
-                                this.router.navigate(['/mpd/products', product.id]);
+                                this.router.navigate(['/mpd/products', product.id, 'edit']);
                             });
                     } else {
-                        this.router.navigate(['/mpd/products', product.id]);
+                        this.router.navigate(['/mpd/products', product.id, 'edit']);
                     }
                 } else {
-                    this.router.navigate(['/mpd/products', product.id]);
+                    this.router.navigate(['/mpd/products', product.id, 'edit']);
                 }
             },
             error: (error) => {
@@ -210,6 +222,17 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
 
     onValidationChange(isValid: boolean): void {
         this.isFormValid.set(isValid);
+    }
+
+    saveProduct(): void {
+        if (this.productFormComponent?.detailFormComponent) {
+            const productData = this.productFormComponent.detailFormComponent.getFormValue();
+            this.onFormSubmit(productData);
+        }
+    }
+
+    canSave(): boolean {
+        return this.isFormValid() && !this.isSaving();
     }
 
     getHeaderTitle(): string {
