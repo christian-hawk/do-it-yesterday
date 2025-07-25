@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -452,26 +452,18 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             warehouseWebsite: [''],
             warehouseContactId: [null],
             storageType: ['', Validators.required],
-
-            // Quality Management
             clientImporterDelAnnex: [false],
             hasOwnQms: [false],
             usesQncQms: [false],
-
-            // Temperature Monitoring
             tempMonitoringVendor: [''],
             tempMonitoringReportFrequency: [''],
             tempMonitoringAutomatedAlerts: [false],
             tempMonitoringClientDownloads: [false],
             tempMonitoringSelfInspection: [false],
-
-            // Sanitation & Pest Control
             sanitationPerformedBy: [''],
             sanitationSelfInspectionFreq: [''],
             pestControlVendor: [''],
             pestControlSelfInspectionFreq: [''],
-
-            // Facility Details
             temperatureControlled: [false],
             temperatureRange: [''],
             gmpCertified: [false],
@@ -479,8 +471,6 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             gdpCertified: [false],
             gdpCertificationNumber: [''],
             specialHandlingRequirements: [''],
-
-            // Additional Information
             notes: [''],
         });
     }
@@ -488,29 +478,16 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
     override ngOnInit(): void {
         super.ngOnInit();
 
-        // Initialize form with initial data if provided
         if (this.initialData) {
-            console.log('Initializing warehouse details form with data:', this.initialData);
             this.form.patchValue(this.initialData);
 
-            // Make sure storageType is set
             if (!this.form.get('storageType')?.value) {
-                console.warn('Storage type not set in initial data, setting default value');
                 this.form.get('storageType')?.setValue('DIRECT_SHIP');
             }
         } else {
-            // Set default storage type if creating new
-            console.log('No initial data, setting default storage type');
             this.form.get('storageType')?.setValue('DIRECT_SHIP');
         }
 
-        // Log form validation status
-        console.log('Form validation status:', this.form.valid ? 'Valid' : 'Invalid');
-        if (!this.form.valid) {
-            console.log('Form validation errors:', this.getFormValidationErrors());
-        }
-
-        // Emit initial form state
         this.emitFormChange();
     }
 
@@ -587,8 +564,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
     }
 
     onOrganizationValidationChange(isValid: boolean): void {
-        // Update form validation when organization selector validation changes
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     get initialWarehouseContact(): any {
@@ -621,7 +597,6 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             this.form.patchValue({
                 warehouseContactId: contact.id,
             });
-            console.log('Contact selected with ID:', contact.id);
             this.emitFormChange();
         }
     }
@@ -630,19 +605,11 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         this.form.patchValue({
             warehouseContactId: null,
         });
-        console.log('Contact cleared, setting warehouseContactId to null');
         this.emitFormChange();
     }
 
     private emitFormChange(): void {
-        // Log form values before submission
-        console.log('Emitting form values:', this.form.value);
-
-        // Validate form
         const isValid = this.validateFormBeforeSubmission();
-        console.log('Form validation status after complete check:', isValid ? 'Valid' : 'Invalid');
-
-        // Emit form values and validation status
         this.formChange.emit(this.form.value);
         this.validationChange.emit(isValid);
     }
@@ -652,41 +619,34 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
      * @returns boolean indicating if the form is valid
      */
     validateFormBeforeSubmission(): boolean {
-        // Mark all fields as touched to trigger validation
         Object.keys(this.form.controls).forEach((key) => {
             const control = this.form.get(key);
             control?.markAsTouched();
         });
 
-        // Check required fields
         const requiredFields = ['organizationId', 'warehouseName', 'storageType'];
         let isValid = true;
 
         requiredFields.forEach((field) => {
             const control = this.form.get(field);
             if (!control?.value) {
-                console.error(`Required field ${field} is missing`);
                 control?.setErrors({ required: true });
                 isValid = false;
             }
         });
 
-        // Check if warehouseContactId is valid UUID if provided
         const contactId = this.form.get('warehouseContactId')?.value;
         if (contactId) {
             const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
             if (!uuidPattern.test(contactId)) {
-                console.error('Invalid UUID format for warehouseContactId:', contactId);
                 this.form.get('warehouseContactId')?.setErrors({ invalidUuid: true });
                 isValid = false;
             }
         }
 
-        // Check if storageType is a valid enum value
         const storageType = this.form.get('storageType')?.value;
         const validStorageTypes = ['DIRECT_SHIP', 'THIRD_PARTY_WAREHOUSE', 'OWN_WAREHOUSE'];
         if (storageType && !validStorageTypes.includes(storageType)) {
-            console.error('Invalid storage type:', storageType);
             this.form.get('storageType')?.setErrors({ invalidEnum: true });
             isValid = false;
         }
@@ -699,13 +659,11 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
     }
 
     validateAndShowErrors(): void {
-        // Mark all form fields as touched
         Object.keys(this.form.controls).forEach((key) => {
             const control = this.form.get(key);
             control?.markAsTouched();
         });
 
-        // Mark organization selector as touched
         if (this.organizationSelector) {
             this.organizationSelector.markAsTouched();
         }

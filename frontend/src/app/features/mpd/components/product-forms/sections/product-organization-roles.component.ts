@@ -94,7 +94,7 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
             </p-table>
         </div>
 
-        <p-toast />
+        <p-toast position="bottom-right" />
         <p-confirmDialog />
     `,
 })

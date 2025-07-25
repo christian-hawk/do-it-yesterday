@@ -44,7 +44,7 @@ import { SetDefaultMfaMethodComponent } from './set-default-mfa-method.component
         </div>
 
         <p-confirmDialog header="Confirmation" icon="pi pi-exclamation-triangle"></p-confirmDialog>
-        <p-toast></p-toast>
+        <p-toast position="bottom-right"></p-toast>
     `,
 })
 export class MfaMethodsComponent implements OnInit {

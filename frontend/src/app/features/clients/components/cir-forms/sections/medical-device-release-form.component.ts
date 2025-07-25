@@ -85,6 +85,7 @@ export class MedicalDeviceReleaseFormComponent extends BaseFormComponent impleme
 
     createForm(): FormGroup {
         return this.fb.group({
+            id: [null],
             deviceClass: ['', [Validators.maxLength(50)]],
             receivedIntoQuarantine: [false],
             verificationByQnCRequired: [false],

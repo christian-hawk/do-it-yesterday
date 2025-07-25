@@ -13,6 +13,7 @@ import {
     ClientInformationRecordProductStorageEntity,
     HcLotReleaseConfigEntity,
     DispositionProcessConfigEntity,
+    DispositionProcessContactEntity,
     ComplaintsProcessConfigEntity,
     PvProcessConfigEntity,
     RecallProcessConfigEntity,
@@ -23,6 +24,7 @@ import {
     MedicalDeviceReleaseConfigEntity,
     MandatoryProblemReportingConfigEntity,
 } from './entities';
+import { ContactEntity } from '../contacts/entities/contact.entity';
 import {
     ClientInformationRecordRepository,
     ClientInformationRecordGeneralOverviewRepository,
@@ -39,6 +41,7 @@ import {
     HcLotReleaseConfigRepository,
     MedicalDeviceReleaseConfigRepository,
     MandatoryProblemReportingConfigRepository,
+    DispositionProcessContactRepository,
 } from './repositories';
 import {
     ClientInformationRecordService,
@@ -81,6 +84,7 @@ import {
             ClientInformationRecordProductStorageEntity,
             HcLotReleaseConfigEntity,
             DispositionProcessConfigEntity,
+            DispositionProcessContactEntity,
             ComplaintsProcessConfigEntity,
             PvProcessConfigEntity,
             RecallProcessConfigEntity,
@@ -90,6 +94,7 @@ import {
             DestructionProcessConfigEntity,
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
+            ContactEntity,
         ]),
         ProductsModule,
         OrganizationsModule,
@@ -126,6 +131,7 @@ import {
         PvProcessConfigRepository,
         PvProcessConfigService,
         DispositionProcessConfigRepository,
+        DispositionProcessContactRepository,
         DispositionProcessConfigService,
         RecallProcessConfigRepository,
         RecallProcessConfigService,

@@ -1,4 +1,5 @@
-import { Expose } from 'class-transformer';
+import { Expose, Type, Transform } from 'class-transformer';
+import { DispositionProcessContactDto } from './disposition-process-contact.dto';
 
 export class DispositionProcessConfigResponseDto {
     /**
@@ -168,4 +169,40 @@ export class DispositionProcessConfigResponseDto {
      */
     @Expose()
     updatedAt: Date;
+
+    /**
+     * Contacts associated with the disposition process configuration
+     */
+    @Expose({ name: 'contacts' })
+    @Type(() => DispositionProcessContactDto)
+    @Transform(({ obj }) => {
+        if (!obj?.contacts || !Array.isArray(obj.contacts)) {
+            return [];
+        }
+        
+        return obj.contacts.map((contact: any) => {
+            // If contact.contact exists, it's an entity (first transform)
+            if (contact.contact) {
+                return {
+                    contactId: contact.contactId,
+                    contactType: contact.contactType,
+                    fullName: contact.contact.fullName,
+                    email: contact.contact.email,
+                    phone: contact.contact.phone,
+                    positionTitle: contact.contact.positionTitle
+                };
+            }
+            
+            // If contact.contact doesn't exist, it's already transformed data (second transform)
+            return {
+                contactId: contact.contactId,
+                contactType: contact.contactType,
+                fullName: contact.fullName,
+                email: contact.email,
+                phone: contact.phone,
+                positionTitle: contact.positionTitle
+            };
+        });
+    })
+    contacts: DispositionProcessContactDto[];
 }

@@ -14,7 +14,7 @@ export interface CreateSopRequestDto {
     context?: string;
     lastSyncedAt?: string;
     syncStatus?: string;
-    warehouseDetailId: string;
+    warehouseDetailId?: string;
 }
 
 export interface UpdateSopRequestDto {

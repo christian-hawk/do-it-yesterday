@@ -1,11 +1,13 @@
-import { IsBoolean, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, ValidateIf, IsArray } from 'class-validator';
+import { Type } from 'class-transformer';
+import { DispositionProcessContactDto } from './disposition-process-contact.dto';
 
 export class CreateDispositionProcessConfigRequestDto {
     /**
      * Product ID reference
      * @example '123e4567-e89b-12d3-a456-426614174000'
      */
-    @IsOptional()
+    @ValidateIf((o) => o.productId !== '' && o.productId != null)
     @IsUUID()
     productId?: string;
 
@@ -13,7 +15,7 @@ export class CreateDispositionProcessConfigRequestDto {
      * QA Doc Package Provider Contact ID
      * @example '123e4567-e89b-12d3-a456-426614174001'
      */
-    @IsOptional()
+    @ValidateIf((o) => o.qaDocPackageProviderContactId !== '' && o.qaDocPackageProviderContactId != null)
     @IsUUID()
     qaDocPackageProviderContactId?: string;
 
@@ -21,7 +23,7 @@ export class CreateDispositionProcessConfigRequestDto {
      * Receiving Docs Provider Contact ID
      * @example '123e4567-e89b-12d3-a456-426614174002'
      */
-    @IsOptional()
+    @ValidateIf((o) => o.receivingDocsProviderContactId !== '' && o.receivingDocsProviderContactId != null)
     @IsUUID()
     receivingDocsProviderContactId?: string;
 
@@ -29,7 +31,7 @@ export class CreateDispositionProcessConfigRequestDto {
      * Temp Data Logger Contact ID
      * @example '123e4567-e89b-12d3-a456-426614174003'
      */
-    @IsOptional()
+    @ValidateIf((o) => o.tempDataLoggerContactId !== '' && o.tempDataLoggerContactId != null)
     @IsUUID()
     tempDataLoggerContactId?: string;
 
@@ -160,4 +162,12 @@ export class CreateDispositionProcessConfigRequestDto {
     @IsOptional()
     @IsString()
     notes?: string;
+
+    /**
+     * Contacts for the disposition process
+     */
+    @IsOptional()
+    @IsArray()
+    @Type(() => DispositionProcessContactDto)
+    contacts?: DispositionProcessContactDto[];
 }

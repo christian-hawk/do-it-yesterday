@@ -29,17 +29,18 @@ export interface ContactToOrganizationData {
         InputTextModule,
     ],
     template: `
-        <div class="dialog-container">
-            <div class="dialog-header">
-                <h2 class="text-xl font-semibold text-gray-900">Add Contact to Organization</h2>
+        <div class="w-[500px] max-w-[90vw] bg-white rounded-lg shadow-2xl">
+            <div class="flex justify-between items-center p-6 border-b border-gray-200">
+                <h2 class="text-xl font-semibold text-gray-900">
+                    {{ isEditMode ? 'Edit Contact' : 'Add Contact to Organization' }}
+                </h2>
                 <button type="button" class="p-2 hover:bg-gray-100 rounded-lg" (click)="close()">
                     <i class="pi pi-times text-gray-400"></i>
                 </button>
             </div>
 
-            <div class="dialog-content">
+            <div class="p-6 max-h-[70vh] overflow-y-auto">
                 <div *ngIf="!showCreateForm" class="space-y-4">
-                    <!-- Contact Selection -->
                     <div>
                         <qc-contact-selector
                             label="Contact"
@@ -48,9 +49,19 @@ export interface ContactToOrganizationData {
                             [initialValue]="selectedContact"
                             (contactSelected)="onContactSelected($event)"
                         />
+
+                        <div *ngIf="selectedContact" class="flex justify-end mt-2">
+                            <button
+                                type="button"
+                                class="text-sm text-blue-600 hover:text-blue-800 underline"
+                                (click)="editSelectedContact()"
+                            >
+                                Edit contact details
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="text-center">
+                    <div class="text-center" *ngIf="!selectedContact">
                         <button
                             type="button"
                             class="text-blue-600 hover:text-blue-800 underline"
@@ -60,56 +71,38 @@ export interface ContactToOrganizationData {
                         </button>
                     </div>
 
-                    <!-- Role and Context Fields -->
-                    <div *ngIf="selectedContact">
-                        <div class="bg-gray-50 p-4 rounded-lg">
-                            <div class="mb-2">
-                                <strong>{{ selectedContact.fullName }}</strong>
-                            </div>
-                            <div class="text-sm text-gray-600 mb-4">{{ selectedContact.email }}</div>
+                    <div *ngIf="selectedContact" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Role Description</label>
+                            <input
+                                pInputText
+                                [(ngModel)]="roleDescription"
+                                placeholder="Enter role description"
+                                class="w-full"
+                            />
+                        </div>
 
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="block text-sm font-medium mb-1">Role Description</label>
-                                    <input
-                                        pInputText
-                                        [(ngModel)]="roleDescription"
-                                        placeholder="Enter role description"
-                                        class="w-full"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label class="block text-sm font-medium mb-1">Context</label>
-                                    <input
-                                        pInputText
-                                        [(ngModel)]="context"
-                                        placeholder="Enter context"
-                                        class="w-full"
-                                    />
-                                </div>
-                            </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Context</label>
+                            <input pInputText [(ngModel)]="context" placeholder="Enter context" class="w-full" />
                         </div>
                     </div>
                 </div>
 
-                <!-- Create New Contact Form -->
                 <div *ngIf="showCreateForm" class="space-y-4">
-                    <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-lg font-medium">Create New Contact</h3>
-                        <button type="button" class="text-gray-400 hover:text-gray-600" (click)="cancelCreateContact()">
-                            <i class="pi pi-times"></i>
-                        </button>
-                    </div>
-
-                    <qc-contact-form (save)="onContactCreated($event)" (cancel)="cancelCreateContact()" />
+                    <qc-contact-form
+                        [config]="{ showRoleFields: false, showContextField: false }"
+                        [contact]="contactForEdit"
+                        (save)="onContactCreated($event)"
+                        (cancel)="cancelCreateContact()"
+                    />
                 </div>
             </div>
 
-            <div *ngIf="!showCreateForm" class="dialog-footer">
+            <div *ngIf="!showCreateForm" class="flex justify-end gap-2 p-6 border-t border-gray-200">
                 <p-button label="Cancel" severity="secondary" variant="outlined" (onClick)="close()" />
                 <p-button
-                    label="Add Contact"
+                    [label]="isEditMode ? 'Update Contact' : 'Add Contact'"
                     severity="primary"
                     (onClick)="addContact()"
                     [disabled]="!selectedContact"
@@ -117,75 +110,54 @@ export interface ContactToOrganizationData {
             </div>
         </div>
     `,
-    styles: [
-        `
-            .dialog-container {
-                width: 500px;
-                max-width: 90vw;
-                background: white;
-                border-radius: 8px;
-                box-shadow:
-                    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-                    0 10px 10px -5px rgba(0, 0, 0, 0.04);
-            }
-
-            .dialog-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 1.5rem;
-                border-bottom: 1px solid #e5e7eb;
-            }
-
-            .dialog-content {
-                padding: 1.5rem;
-                max-height: 70vh;
-                overflow-y: auto;
-            }
-
-            .dialog-footer {
-                display: flex;
-                justify-content: flex-end;
-                gap: 0.5rem;
-                padding: 1.5rem;
-                border-top: 1px solid #e5e7eb;
-            }
-        `,
-    ],
 })
-export class AddContactToOrganizationDialogComponent extends DialogBaseComponent implements OnInit {
+export class AddContactToOrganizationDialogComponent extends DialogBaseComponent {
     @Output() contactAdded = new EventEmitter<ContactToOrganizationData>();
 
     selectedContact: ContactResponseDto | null = null;
     roleDescription = '';
     context = '';
     showCreateForm = false;
+    contactForEdit: ContactWithRole | null = null;
+    isEditMode = false;
 
     constructor() {
         super();
     }
 
-    ngOnInit(): void {
-        // Component initialization
+    setEditMode(contact: ContactWithRole): void {
+        this.selectedContact = contact;
+        this.roleDescription = contact.roleDescription || '';
+        this.context = contact.context || '';
+        this.isEditMode = true;
     }
 
     onContactSelected(contact: ContactResponseDto): void {
         this.selectedContact = contact;
+        this.contactForEdit = null;
     }
 
     showCreateNewContact(): void {
         this.showCreateForm = true;
+        this.contactForEdit = null;
+    }
+
+    editSelectedContact(): void {
+        if (this.selectedContact) {
+            this.contactForEdit = { ...this.selectedContact };
+            this.showCreateForm = true;
+        }
     }
 
     cancelCreateContact(): void {
         this.showCreateForm = false;
+        this.contactForEdit = null;
     }
 
-    onContactCreated(contactWithRole: ContactWithRole): void {
-        this.selectedContact = contactWithRole;
-        this.roleDescription = contactWithRole.roleDescription || '';
-        this.context = contactWithRole.context || '';
+    onContactCreated(contact: ContactResponseDto): void {
+        this.selectedContact = contact;
         this.showCreateForm = false;
+        this.contactForEdit = null;
     }
 
     addContact(): void {

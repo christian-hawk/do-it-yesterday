@@ -100,6 +100,7 @@ export class DestructionProcessFormComponent extends BaseFormComponent implement
 
     createForm(): FormGroup {
         return this.fb.group({
+            id: [null],
             approvedByQnCOnly: [false],
             approvedByQnCAndClient: [false],
             certificateOfDestructionReq: [false],

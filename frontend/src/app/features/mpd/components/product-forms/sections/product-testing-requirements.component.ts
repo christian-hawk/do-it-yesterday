@@ -209,7 +209,7 @@ import { OrganizationSelectorComponent } from '@/app/shared/components/entity-se
             </div>
         </p-dialog>
 
-        <p-toast />
+        <p-toast position="bottom-right" />
         <p-confirmDialog />
     `,
 })

@@ -5,11 +5,13 @@ import {
     Entity,
     JoinColumn,
     ManyToOne,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
 } from 'typeorm';
 import { ClientInformationRecordEntity } from './client-information-record.entity';
+import { DispositionProcessContactEntity } from './disposition-process-contact.entity';
 
 @Entity('disposition_process_configs')
 export class DispositionProcessConfigEntity {
@@ -25,19 +27,25 @@ export class DispositionProcessConfigEntity {
     @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
+    @OneToMany(() => DispositionProcessContactEntity, (contact) => contact.dispositionProcessConfig, { cascade: true })
+    contacts: DispositionProcessContactEntity[];
+
     @ApiProperty({ description: 'Product ID reference' })
     @Column({ type: 'uuid', nullable: true, name: 'product_id' })
     productId: string;
 
-    @ApiProperty({ description: 'QA Doc Package Provider Contact ID' })
+    // @deprecated - Use contacts relation instead
+    @ApiProperty({ description: 'QA Doc Package Provider Contact ID - DEPRECATED: Use contacts relation' })
     @Column({ type: 'uuid', nullable: true, name: 'qa_doc_package_provider_contact_id' })
     qaDocPackageProviderContactId: string;
 
-    @ApiProperty({ description: 'Receiving Docs Provider Contact ID' })
+    // @deprecated - Use contacts relation instead
+    @ApiProperty({ description: 'Receiving Docs Provider Contact ID - DEPRECATED: Use contacts relation' })
     @Column({ type: 'uuid', nullable: true, name: 'receiving_docs_provider_contact_id' })
     receivingDocsProviderContactId: string;
 
-    @ApiProperty({ description: 'Temp Data Logger Contact ID' })
+    // @deprecated - Use contacts relation instead
+    @ApiProperty({ description: 'Temp Data Logger Contact ID - DEPRECATED: Use contacts relation' })
     @Column({ type: 'uuid', nullable: true, name: 'temp_data_logger_contact_id' })
     tempDataLoggerContactId: string;
 

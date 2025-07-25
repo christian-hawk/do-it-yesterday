@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core';
-import { Observable, combineLatest } from 'rxjs';
+import { Injectable, inject, signal } from '@angular/core';
+import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { FormSection, FormConfiguration, NavigationItem, FormSectionType } from './form-section.interface';
 import { FormSectionConfigService } from './form-section-config.service';
@@ -10,17 +10,13 @@ import { FormSectionManagerService } from './form-section-manager.service';
 import { FormDataTransformService } from './form-data-transform.service';
 import { FormChangeTrackingService } from './form-change-tracking.service';
 
-interface FormSectionData {
-    sectionId: string;
-    data: any;
-    isValid: boolean;
-    isDirty: boolean;
-}
-
 @Injectable({
     providedIn: 'root',
 })
 export class FormManagerService {
+    private hasChangesSignal = signal<boolean>(false);
+    private isPopulating = false;
+
     constructor(
         private configService: FormSectionConfigService,
         private dataService: FormDataService,
@@ -58,6 +54,10 @@ export class FormManagerService {
 
     get isFormValid$(): Observable<boolean> {
         return this.validationService.isFormValid$(this.sectionManagerService.sections$);
+    }
+
+    get hasChanges(): boolean {
+        return this.hasChangesSignal();
     }
 
     get formData$(): Observable<Map<string, any>> {
@@ -99,8 +99,6 @@ export class FormManagerService {
 
     addSection(sectionType: FormSectionType): void {
         this.sectionManagerService.addSection(sectionType);
-
-        // After adding, set the new section as active
         const sections = this.sectionManagerService.getCurrentSections();
         const newSection = sections.find((s) => s.id.startsWith(sectionType));
         if (newSection) {
@@ -108,17 +106,8 @@ export class FormManagerService {
         }
     }
 
-    hasDataInSection(sectionType: FormSectionType): boolean {
-        return this.dataService.hasDataInSection(sectionType);
-    }
-
-    getSectionCount(sectionType: FormSectionType): number {
-        return this.sectionManagerService.getSectionCount(sectionType);
-    }
-
     removeSection(sectionId: string): void {
         const sectionData = this.dataService.getSectionData(sectionId);
-        console.log(`FormManagerService.removeSection(${sectionId}) - section data:`, sectionData);
 
         if (sectionData?.id) {
             this.changeTrackingService.trackSectionRemoval(sectionId, sectionData);
@@ -131,19 +120,18 @@ export class FormManagerService {
 
     updateSectionData(sectionId: string, data: any): void {
         this.dataService.updateSectionData(sectionId, data);
-
-        // Update section completion status
         const isValid = this.validationService.getSectionValidation(sectionId);
         this.sectionManagerService.updateSectionCompletion(sectionId, data, isValid);
-
-        // Track changes
         this.changeTrackingService.trackSectionChange(sectionId, data);
+
+        // Update hasChanges signal only if not populating
+        if (!this.isPopulating) {
+            this.hasChangesSignal.set(this.changeTrackingService.hasAnyChanges());
+        }
     }
 
     updateSectionValidation(sectionId: string, isValid: boolean): void {
         this.validationService.updateSectionValidation(sectionId, isValid);
-
-        // Update section completion status
         const data = this.dataService.getSectionData(sectionId);
         this.sectionManagerService.updateSectionCompletion(sectionId, data, isValid);
     }
@@ -156,26 +144,24 @@ export class FormManagerService {
         return this.dataService.getSectionData(sectionId);
     }
 
-    isFormValid(): boolean {
-        const sections = this.sectionManagerService.getCurrentSections();
-        return this.validationService.isFormValid(sections);
-    }
-
     resetForm(): void {
         this.dataService.resetForm();
         this.validationService.resetValidation();
         this.sectionManagerService.resetSections();
         this.changeTrackingService.resetChangeTracking();
         this.navigationService.setActiveSection(FormSectionType.BASIC_INFORMATION);
+
+        // Reset hasChanges signal
+        this.hasChangesSignal.set(false);
     }
 
     populateFromRecord(record: any): void {
         if (!record) return;
 
-        // Use transform service to convert record to form data
+        this.isPopulating = true;
+
         const populatedData = this.transformService.populateFormDataFromRecord(record);
 
-        // Group sections by type to determine how many of each type we need
         const sectionsByType = new Map<FormSectionType, string[]>();
 
         Object.keys(populatedData).forEach((sectionId) => {
@@ -209,12 +195,10 @@ export class FormManagerService {
                 sectionsByType.set(FormSectionType.WAREHOUSE_DETAILS, existing);
             } else if (sectionId === 'recall-process') {
                 sectionsByType.set(FormSectionType.RECALL_PROCESS, [sectionId]);
-            } else if (sectionId.startsWith('disposition-process')) {
-                const existing = sectionsByType.get(FormSectionType.DISPOSITION_PROCESS) || [];
-                existing.push(sectionId);
-                sectionsByType.set(FormSectionType.DISPOSITION_PROCESS, existing);
             } else if (sectionId === 'complaints-process') {
                 sectionsByType.set(FormSectionType.COMPLAINTS_PROCESS, [sectionId]);
+            } else if (sectionId.startsWith('disposition-process')) {
+                sectionsByType.set(FormSectionType.DISPOSITION_PROCESS, [sectionId]);
             } else if (sectionId === 'pv-process') {
                 sectionsByType.set(FormSectionType.PV_PROCESS, [sectionId]);
             } else if (sectionId === 'temp-excursion-post-release') {
@@ -224,24 +208,20 @@ export class FormManagerService {
             }
         });
 
-        // Add required sections for each type
         sectionsByType.forEach((sectionIds, sectionType) => {
             const currentCount = this.sectionManagerService.getSectionCount(sectionType);
             const requiredCount = sectionIds.length;
-
-            // Add sections until we have enough
             for (let i = currentCount; i < requiredCount; i++) {
                 this.addSection(sectionType);
             }
         });
 
-        // Now populate data for all sections
         Object.keys(populatedData).forEach((sectionId) => {
             const data = populatedData[sectionId];
             this.updateSectionData(sectionId, data);
         });
 
-        console.log('FormManagerService.populateFromRecord completed using transform service');
+        this.isPopulating = false;
     }
 
     getFormDataForApi(includeRelations: boolean = true): any {
@@ -249,9 +229,11 @@ export class FormManagerService {
         return this.transformService.getFormDataForApi(formData, includeRelations);
     }
 
-    // Change tracking methods
     setBaselineData(data: Map<string, any>): void {
         this.changeTrackingService.setBaselineData(data);
+
+        // Reset hasChanges signal after setting baseline
+        this.hasChangesSignal.set(false);
     }
 
     isSectionChanged(sectionId: string): boolean {
@@ -262,15 +244,7 @@ export class FormManagerService {
         return this.changeTrackingService.getChangedSections();
     }
 
-    getRemovedSections(): Map<string, any> {
-        return this.changeTrackingService.getRemovedSections();
-    }
-
     hasAnyChanges(): boolean {
         return this.changeTrackingService.hasAnyChanges();
-    }
-
-    resetChangeTracking(): void {
-        this.changeTrackingService.resetChangeTracking();
     }
 }

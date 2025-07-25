@@ -20,11 +20,6 @@ export class CirSectionOperationsService {
         const current = this.dynamicSections();
 
         if (current.length !== nonBasicSections.length) {
-            console.log('Updating dynamic sections - section count changed:', {
-                before: current.length,
-                after: nonBasicSections.length,
-            });
-
             const newDynamicSections: DynamicFormSection[] = nonBasicSections.map((formSection) => ({
                 id: formSection.id,
                 type: this.getSectionTypeFromId(formSection.id),
@@ -82,14 +77,12 @@ export class CirSectionOperationsService {
         const baseType = this.getSectionTypeFromId(section.id);
         const sectionData = this.formManagerService.getSectionData(section.id);
 
-        // Try to get entity name from section data
         const entityName = this.getEntityNameFromData(baseType, sectionData);
 
         if (entityName) {
             return entityName;
         }
 
-        // Fallback to original logic if no entity name found
         const sectionsOfSameType = this.dynamicSections().filter((s) => s.id.startsWith(baseType));
 
         if (sectionsOfSameType.length > 1) {
@@ -146,7 +139,6 @@ export class CirSectionOperationsService {
             };
         }
 
-        // Fallback to original logic
         const sectionsOfSameType = this.dynamicSections().filter((s) => s.id.startsWith(baseType));
 
         if (sectionsOfSameType.length > 1) {
@@ -179,7 +171,6 @@ export class CirSectionOperationsService {
     }
 
     addSection(type: string): void {
-        console.log('Adding section of type:', type);
         const sectionType = type as FormSectionType;
         this.formManagerService.addSection(sectionType);
     }

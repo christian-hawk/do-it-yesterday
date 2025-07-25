@@ -86,17 +86,10 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
 
     protected setupGlobalValidationListener(): void {
         const validateAllHandler = (event: CustomEvent) => {
-            console.log(`${this.sectionId} form received validateAllForms event:`, event.detail);
-
-            // Trigger validation for this form
-            console.log(`Triggering validation for ${this.sectionId} form`);
             this.validate();
         };
-
-        // Listen for global validation events
         document.addEventListener('validateAllForms', validateAllHandler as EventListener);
 
-        // Clean up listener on destroy
         this.destroy$.subscribe(() => {
             document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
         });
@@ -104,10 +97,7 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
 
     protected initializeFormData(): void {
         if (this.initialData) {
-            console.log(`[${this.sectionId}] Initializing form with data:`, this.initialData);
             this.form.patchValue(this.initialData);
-        } else {
-            console.log(`[${this.sectionId}] No initialData provided`);
         }
     }
 

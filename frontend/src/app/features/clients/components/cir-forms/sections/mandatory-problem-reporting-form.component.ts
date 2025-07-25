@@ -76,10 +76,11 @@ export class MandatoryProblemReportingFormComponent extends BaseFormComponent im
 
     createForm(): FormGroup {
         return this.fb.group({
+            id: [null],
             assessmentOrganization: ['', [Validators.maxLength(255)]],
-            assessmentEmail: ['', [Validators.email, Validators.maxLength(255)]],
+            assessmentEmail: ['', [Validators.maxLength(255)]],
             reportingToHCOrganization: ['', [Validators.maxLength(255)]],
-            reportingToHCEmail: ['', [Validators.email, Validators.maxLength(255)]],
+            reportingToHCEmail: ['', [Validators.maxLength(255)]],
             notes: ['', [Validators.maxLength(1000)]],
         });
     }

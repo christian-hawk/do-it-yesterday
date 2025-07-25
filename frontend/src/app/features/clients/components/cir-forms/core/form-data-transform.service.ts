@@ -68,8 +68,6 @@ export class FormDataTransformService {
 
         if (!record) return populatedData;
 
-        console.log('FormDataTransformService.populateFormDataFromRecord called with:', record);
-
         const basicInfoData: any = {
             id: record.id || null,
             documentNumber: record.documentNumber || '',
@@ -87,7 +85,6 @@ export class FormDataTransformService {
         };
 
         if (record.generalOverview && Array.isArray(record.generalOverview)) {
-            console.log('Processing generalOverview:', record.generalOverview);
             record.generalOverview.forEach((overview: any) => {
                 if (overview.isSelected && overview.overviewType) {
                     basicInfoData[`generalOverview_${overview.overviewType}`] = true;
@@ -96,7 +93,6 @@ export class FormDataTransformService {
         }
 
         if (record.licensableActivities && Array.isArray(record.licensableActivities)) {
-            console.log('Processing licensableActivities:', record.licensableActivities);
             record.licensableActivities.forEach((activity: any) => {
                 if (activity.isSelected && activity.activityType) {
                     basicInfoData[`licensableActivity_${activity.activityType}`] = true;
@@ -105,7 +101,6 @@ export class FormDataTransformService {
         }
 
         if (record.productStorageConfigs && Array.isArray(record.productStorageConfigs)) {
-            console.log('Processing productStorageConfigs:', record.productStorageConfigs);
             record.productStorageConfigs.forEach((storage: any) => {
                 if (storage.isSelected && storage.storageType) {
                     basicInfoData[`productStorage_${storage.storageType}`] = true;
@@ -113,11 +108,9 @@ export class FormDataTransformService {
             });
         }
 
-        console.log('Populating basic info with:', basicInfoData);
         populatedData[FormSectionType.BASIC_INFORMATION] = basicInfoData;
 
         if (record.organizations && Array.isArray(record.organizations)) {
-            console.log('Processing', record.organizations.length, 'organization sections');
             record.organizations.forEach((org: any, index: number) => {
                 const sectionId = index === 0 ? 'organizations' : `organizations-${index + 1}`;
                 populatedData[sectionId] = {
@@ -130,31 +123,25 @@ export class FormDataTransformService {
                     mdelNumber: org.mdelNumber || '',
                     dealersLicence: org.dealersLicence || '',
                     notes: org.notes || '',
-                    // License flags
                     hasDel: org.hasDel || false,
                     hasNhpSiteLicence: org.hasNhpSiteLicence || false,
                     hasMdel: org.hasMdel || false,
                     hasDealersLicence: org.hasDealersLicence || false,
                     isLicenseAvailable: org.isLicenseAvailable !== undefined ? org.isLicenseAvailable : true,
-                    // Sample retention fields
                     sampleRetentionAnnex: org.sampleRetentionAnnex,
                     sampleRetentionComments: org.sampleRetentionComments || '',
-                    // Tester-specific fields
                     testingServiceApi: org.testingServiceApi || false,
                     testingServiceId: org.testingServiceId || false,
                     testingServiceConfirmatory: org.testingServiceConfirmatory || false,
                     specialLabNotes: org.specialLabNotes || '',
                     lotReleaseBlockedUntilConfirmatory: org.lotReleaseBlockedUntilConfirmatory || false,
                     lotReleaseComments: org.lotReleaseComments || '',
-                    // Organization contacts
                     organizationContacts: org.contacts || [],
                 };
-                console.log(`Populated organization section ${sectionId} with:`, org);
             });
         }
 
         if (record.products && Array.isArray(record.products)) {
-            console.log('Processing', record.products.length, 'product sections');
             record.products.forEach((product: any, index: number) => {
                 const sectionId = index === 0 ? 'products' : `products-${index + 1}`;
                 populatedData[sectionId] = {
@@ -164,12 +151,10 @@ export class FormDataTransformService {
                     approvalLaunchNotes: product.approvalLaunchNotes || '',
                     discontinuationNotes: product.discontinuationNotes || '',
                 };
-                console.log(`Populated product section ${sectionId} with:`, product);
             });
         }
 
         if (record.contacts && Array.isArray(record.contacts)) {
-            console.log('Processing', record.contacts.length, 'contact sections');
             record.contacts.forEach((contact: any, index: number) => {
                 const sectionId = index === 0 ? 'contacts' : `contacts-${index + 1}`;
                 populatedData[sectionId] = {
@@ -183,12 +168,10 @@ export class FormDataTransformService {
                     context: contact.context || '',
                     roleDescription: contact.roleDescription || '',
                 };
-                console.log(`Populated contact section ${sectionId} with:`, contact);
             });
         }
 
         if (record.documentApprovals && Array.isArray(record.documentApprovals)) {
-            console.log('Processing', record.documentApprovals.length, 'document approval sections');
             record.documentApprovals.forEach((approval: any, index: number) => {
                 const sectionId = index === 0 ? 'document-approvals' : `document-approvals-${index + 1}`;
                 populatedData[sectionId] = {
@@ -199,7 +182,6 @@ export class FormDataTransformService {
                     signingTime: approval.signingTime ? new Date(approval.signingTime) : null,
                     signatureHash: approval.signatureHash || '',
                 };
-                console.log(`Populated document approval section ${sectionId} with:`, approval);
             });
         }
 
@@ -207,7 +189,6 @@ export class FormDataTransformService {
             const configs = record.processConfigs;
 
             if (configs.recall) {
-                console.log('Processing recall process section');
                 populatedData['recall-process'] = {
                     id: configs.recall.id,
                     emergencyContact1Name: configs.recall.emergencyContact1Name || '',
@@ -226,18 +207,15 @@ export class FormDataTransformService {
             }
 
             if (configs.disposition && Array.isArray(configs.disposition)) {
-                console.log('Processing', configs.disposition.length, 'disposition process sections');
                 configs.disposition.forEach((config: any, index: number) => {
                     const sectionId = index === 0 ? 'disposition-process' : `disposition-process-${index + 1}`;
 
-                    // Find product name from products array based on productId
                     let productName = '';
                     if (config.productId && record.products && Array.isArray(record.products)) {
                         const product = record.products.find((p: any) => p.id === config.productId);
                         productName = product?.productName || '';
                     }
 
-                    // Find contact names from contacts array based on contactIds
                     let qaDocPackageProviderContactName = '';
                     let receivingDocsProviderContactName = '';
                     let tempDataLoggerContactName = '';
@@ -271,6 +249,7 @@ export class FormDataTransformService {
                         receivingDocsProviderContactName: receivingDocsProviderContactName,
                         tempDataLoggerContactId: config.tempDataLoggerContactId || '',
                         tempDataLoggerContactName: tempDataLoggerContactName,
+                        contacts: config.contacts || [], // Add contacts array from API
                         samplingRequired: config.samplingRequired || false,
                         samplingNotes: config.samplingNotes || '',
                         packagingInspectionByQnc: config.packagingInspectionByQnc || false,
@@ -289,8 +268,6 @@ export class FormDataTransformService {
             }
 
             if (configs.complaints) {
-                console.log('Processing complaints process section');
-
                 populatedData['complaints-process'] = {
                     id: configs.complaints.id,
                     intakeReportOrganizationId: configs.complaints.intakeReportOrganizationId || '',
@@ -305,13 +282,9 @@ export class FormDataTransformService {
                     investigationReportFrom: configs.complaints.investigationReportFrom || '',
                     notes: configs.complaints.notes || '',
                 };
-
-                console.log('Complaints process populatedData:', populatedData['complaints-process']);
             }
 
             if (configs.pv) {
-                console.log('Processing PV process section');
-
                 populatedData['pv-process'] = {
                     id: configs.pv.id,
                     aeAssessmentOrganizationId: configs.pv.aeAssessmentOrganizationId || '',
@@ -327,8 +300,6 @@ export class FormDataTransformService {
             }
 
             if (configs.tempExcursion) {
-                console.log('Processing temp excursion process section');
-
                 populatedData['temp-excursion-post-release'] = {
                     id: configs.tempExcursion.id,
                     howEventLogged: configs.tempExcursion.howEventLogged || '',
@@ -341,8 +312,6 @@ export class FormDataTransformService {
             }
 
             if (configs.returns) {
-                console.log('Processing returns process section');
-
                 populatedData['returns-process'] = {
                     id: configs.returns.id,
                     hasNoReturnPolicy: configs.returns.hasNoReturnPolicy || false,
@@ -354,7 +323,6 @@ export class FormDataTransformService {
             }
 
             if (configs.hcLotRelease && Array.isArray(configs.hcLotRelease)) {
-                console.log('Processing', configs.hcLotRelease.length, 'HC lot release sections');
                 configs.hcLotRelease.forEach((config: any, index: number) => {
                     const sectionId = index === 0 ? 'hc-lot-release' : `hc-lot-release-${index + 1}`;
                     populatedData[sectionId] = {
@@ -372,7 +340,6 @@ export class FormDataTransformService {
             }
 
             if (configs.shipping && Array.isArray(configs.shipping)) {
-                console.log('Processing', configs.shipping.length, 'shipping process sections');
                 configs.shipping.forEach((config: any, index: number) => {
                     const sectionId = index === 0 ? 'shipping-process' : `shipping-process-${index + 1}`;
                     populatedData[sectionId] = {
@@ -396,9 +363,7 @@ export class FormDataTransformService {
             }
         }
 
-        // Process warehouse details
         if (record.warehouseDetails && Array.isArray(record.warehouseDetails)) {
-            console.log('Processing', record.warehouseDetails.length, 'warehouse details sections');
             record.warehouseDetails.forEach((warehouse: any, index: number) => {
                 const sectionId = index === 0 ? 'warehouse-details' : `warehouse-details-${index + 1}`;
                 populatedData[sectionId] = {
@@ -409,26 +374,18 @@ export class FormDataTransformService {
                     warehouseWebsite: warehouse.warehouseWebsite || '',
                     warehouseContactId: warehouse.warehouseContactId || null,
                     storageType: warehouse.storageType || '',
-
-                    // Quality Management
                     clientImporterDelAnnex: warehouse.clientImporterDelAnnex || false,
                     hasOwnQms: warehouse.hasOwnQms || false,
                     usesQncQms: warehouse.usesQncQms || false,
-
-                    // Temperature Monitoring
                     tempMonitoringVendor: warehouse.tempMonitoringVendor || '',
                     tempMonitoringReportFrequency: warehouse.tempMonitoringReportFrequency || '',
                     tempMonitoringAutomatedAlerts: warehouse.tempMonitoringAutomatedAlerts || false,
                     tempMonitoringClientDownloads: warehouse.tempMonitoringClientDownloads || false,
                     tempMonitoringSelfInspection: warehouse.tempMonitoringSelfInspection || false,
-
-                    // Sanitation & Pest Control
                     sanitationPerformedBy: warehouse.sanitationPerformedBy || '',
                     sanitationSelfInspectionFreq: warehouse.sanitationSelfInspectionFreq || '',
                     pestControlVendor: warehouse.pestControlVendor || '',
                     pestControlSelfInspectionFreq: warehouse.pestControlSelfInspectionFreq || '',
-
-                    // Facility Details
                     temperatureControlled: warehouse.temperatureControlled || false,
                     temperatureRange: warehouse.temperatureRange || '',
                     gmpCertified: warehouse.gmpCertified || false,
@@ -436,15 +393,11 @@ export class FormDataTransformService {
                     gdpCertified: warehouse.gdpCertified || false,
                     gdpCertificationNumber: warehouse.gdpCertificationNumber || '',
                     specialHandlingRequirements: warehouse.specialHandlingRequirements || '',
-
-                    // Additional Information
                     notes: warehouse.notes || '',
                 };
-                console.log(`Populated warehouse details section ${sectionId} with:`, warehouse);
             });
         }
 
-        console.log('FormDataTransformService.populateFormDataFromRecord completed with data:', populatedData);
         return populatedData;
     }
 }

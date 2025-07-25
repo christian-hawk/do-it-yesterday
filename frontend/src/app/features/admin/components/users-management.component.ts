@@ -31,7 +31,7 @@ import { UserResponseDto } from '@qc/shared/dto';
     ],
     providers: [MessageService, ConfirmationService],
     template: `
-        <p-toast></p-toast>
+        <p-toast position="bottom-right"></p-toast>
         <p-confirmDialog header="Confirmation" icon="pi pi-exclamation-triangle"></p-confirmDialog>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

@@ -16,81 +16,32 @@ export class MandatoryProblemReportingConfigResponseDto {
     clientInformationRecordId: string;
 
     /**
-     * Product ID reference
-     * @example '123e4567-e89b-12d3-a456-426614174001'
+     * Assessment Organization Name
+     * @example 'Jazz Pharmaceuticals'
      */
     @Expose()
-    productId?: string;
+    assessmentOrganization?: string;
 
     /**
-     * QCO Contact ID for regulatory compliance
-     * @example '123e4567-e89b-12d3-a456-426614174002'
+     * Assessment Email
+     * @example 'assessment@client.com'
      */
     @Expose()
-    qcoContactId?: string;
+    assessmentEmail?: string;
 
     /**
-     * Client regulatory contact ID
-     * @example '123e4567-e89b-12d3-a456-426614174003'
+     * Reporting to HC Organization Name
+     * @example 'Q&C'
      */
     @Expose()
-    clientRegulatoryContactId?: string;
+    reportingToHCOrganization?: string;
 
     /**
-     * Quality Person (QP) contact ID
-     * @example '123e4567-e89b-12d3-a456-426614174004'
+     * Reporting to HC Email
+     * @example 'hc.reports@qccompany.com'
      */
     @Expose()
-    qpContactId?: string;
-
-    /**
-     * Reporting timeline in days
-     * @example '15'
-     */
-    @Expose()
-    reportingTimelineDays?: string;
-
-    /**
-     * Is incident investigation required?
-     * @example true
-     */
-    @Expose()
-    incidentInvestigationRequired?: boolean;
-
-    /**
-     * CAPA (Corrective and Preventive Action) required?
-     * @example true
-     */
-    @Expose()
-    capaRequired?: boolean;
-
-    /**
-     * Regulatory notification required?
-     * @example true
-     */
-    @Expose()
-    regulatoryNotificationRequired?: boolean;
-
-    /**
-     * Customer notification required?
-     * @example false
-     */
-    @Expose()
-    customerNotificationRequired?: boolean;
-
-    /**
-     * Reference to mandatory reporting form
-     * @example 'MDR-FORM-2024-v1.2'
-     */
-    @Expose()
-    reportingFormReference?: string;
-
-    /**
-     * Applicable regulatory standards
-     * @example 'ISO 13485, 21 CFR 820'
-     */
-    @Expose()
-    applicableStandards?: string;
+    reportingToHCEmail?: string;
 
     /**
      * Notes

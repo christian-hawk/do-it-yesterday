@@ -42,7 +42,7 @@ import {
     ],
     template: `
         <div class="space-y-6">
-            <div class="border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+            <div class="border border-neutral-150 rounded-lg shadow-qc">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-2xl font-semibold">Basic Information</h3>
                     <p class=" opacity-40">Enter the details about the client and this record</p>
@@ -655,63 +655,19 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         this.setupDocumentControlContactListener();
         this.setupDocumentNumberValidation();
         this.updateFormControlsState();
-
-        // USUNIĘTE: loadSelectedDocumentControlContact() - contact jest ładowany bezpośrednio z initialData.documentControlToClientContactId
     }
 
     protected override initializeFormData(): void {
         if (this.initialData) {
-            console.log(`[${this.sectionId}] Initializing form with data:`, this.initialData);
-            console.log(
-                `[${this.sectionId}] documentControlType from initialData:`,
-                this.initialData.documentControlType,
-            );
-            console.log(
-                `[${this.sectionId}] documentControlContact from initialData:`,
-                this.initialData.documentControlContact,
-            );
-
-            // Don't patch if documentControlType is undefined and we already have a value
             const currentDocumentControlType = this.form.get('documentControlType')?.value;
-
             if (this.initialData.documentControlType === undefined && currentDocumentControlType) {
-                console.log(
-                    `[${this.sectionId}] Skipping patch - would overwrite ${currentDocumentControlType} with undefined`,
-                );
-
-                // Only patch fields that aren't undefined
                 const dataToApply = { ...this.initialData };
                 delete dataToApply.documentControlType;
                 this.form.patchValue(dataToApply);
             } else {
                 this.form.patchValue(this.initialData);
             }
-
-            console.log(`[${this.sectionId}] Form value after patching:`, this.form.value);
-            console.log(
-                `[${this.sectionId}] documentControlType control value:`,
-                this.form.get('documentControlType')?.value,
-            );
-            console.log(
-                `[${this.sectionId}] documentControlContact control value:`,
-                this.form.get('documentControlContact')?.value,
-            );
-        } else {
-            console.log(`[${this.sectionId}] No initialData provided`);
         }
-    }
-
-    private getFormErrors(): any {
-        const formErrors: any = {};
-
-        Object.keys(this.form.controls).forEach((key) => {
-            const control = this.form.get(key);
-            if (control && !control.valid) {
-                formErrors[key] = control.errors;
-            }
-        });
-
-        return formErrors;
     }
 
     private updateFormControlsState(): void {
@@ -726,18 +682,12 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         this.form
             .get('documentControlContact')
             ?.valueChanges.pipe(takeUntil(this.destroy$))
-            .subscribe((selectedContactId: string) => {
-                console.log('Document control contact changed to:', selectedContactId);
-                // USUNIĘTE: automatyczne wywołanie handleDocumentControlContactChange
-                // Entity contact będzie utworzony/zaktualizowany dopiero przy zapisie formularza
-            });
+            .subscribe((selectedContactId: string) => {});
 
         this.form
             .get('documentControlType')
             ?.valueChanges.pipe(takeUntil(this.destroy$))
-            .subscribe((documentControlType: string) => {
-                // Document control type change is handled automatically by Angular
-            });
+            .subscribe((documentControlType: string) => {});
     }
 
     private setupDocumentNumberValidation(): void {
@@ -760,8 +710,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             documentControlToClient: formValue.documentControlType || null,
             documentControlToClientContactId: formValue.documentControlContact || null,
             documentControlType: undefined,
-            // NAPRAWIONE: Nie ustawiaj documentControlContact na undefined, żeby nie resetować formularza
-            // documentControlContact: undefined,
         };
     }
 
@@ -776,9 +724,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         });
     }
 
-    // USUNIĘTE: handleDocumentControlContactChange() i updateDocumentControlEntityContact()
-    // Logika przeniesiona do CirSaveService.saveDocumentControlContactFromBasicInfo()
-
     shouldShowDocumentControlContact(): boolean {
         const documentControlValue = this.form.get('documentControlType')?.value;
         return (
@@ -787,12 +732,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             documentControlValue !== DocumentControlType.NA
         );
     }
-
-    // USUNIĘTE: createDocumentControlEntityContact()
-    // Logika przeniesiona do CirSaveService.saveDocumentControlContactFromBasicInfo()
-
-    // USUNIĘTE: loadSelectedDocumentControlContact()
-    // Contact jest ładowany bezpośrednio z initialData.documentControlToClientContactId w initializeFormData()
 
     get initialDocumentControlContact(): any {
         const currentHash = this.getFormControlValueHash();
@@ -817,16 +756,10 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
 
     private buildInitialDocumentControlContact(): any {
         if (this.initialData && this.form.get('documentControlContact')?.value) {
-            console.log(
-                '[buildInitialDocumentControlContact] Returning contact ID only to trigger loadContactById:',
-                this.form.get('documentControlContact')?.value,
-            );
             return {
                 id: this.form.get('documentControlContact')?.value,
-                // Nie ustawiamy fullName, żeby ContactSelector załadował kontakt po ID
             };
         }
-        console.log('[buildInitialDocumentControlContact] No contact ID found, returning null');
         return null;
     }
 
@@ -837,7 +770,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
 
         const transformedData = this.getFormData();
 
-        // NAPRAWIONE: Dodano formChange.emit() żeby change tracking wykrył zmianę
         this.formChange.emit(transformedData);
         this.validationChange.emit(this.isValid);
     }
@@ -851,7 +783,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     }
 
     onDocumentControlContactValidationChange(isValid: boolean): void {
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     getDocumentNumberErrorMessage(): string | null {
@@ -917,7 +849,6 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
                 },
                 error: (error) => {
                     this.documentNumberCheckInProgress = false;
-                    console.error('Error checking document number:', error);
                 },
             });
     }

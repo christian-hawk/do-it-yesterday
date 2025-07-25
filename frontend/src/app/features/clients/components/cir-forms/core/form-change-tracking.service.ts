@@ -16,11 +16,6 @@ export class FormChangeTrackingService {
             this.originalData.set(key, this.deepClone(value));
             this.changeTracker.set(key, false);
         });
-
-        console.log(
-            'FormChangeTrackingService.setBaselineData() - baseline data set for change tracking:',
-            this.originalData,
-        );
     }
 
     trackSectionChange(sectionId: string, currentData: any): void {
@@ -28,22 +23,9 @@ export class FormChangeTrackingService {
         const hasChanged = !this.deepEqual(originalData, currentData);
 
         this.changeTracker.set(sectionId, hasChanged);
-
-        // console.log(`🔍 FormChangeTrackingService.trackSectionChange() - Section ${sectionId}:`, {
-        //     hasChanged: hasChanged,
-        //     original: originalData,
-        //     current: currentData,
-        // });
-
-        // if (hasChanged) {
-        //     console.log(`✅ FormChangeTrackingService.trackSectionChange() - Section ${sectionId} has changes`);
-        // } else {
-        //     console.log(`❌ FormChangeTrackingService.trackSectionChange() - Section ${sectionId} has NO changes`);
-        // }
     }
 
     trackSectionRemoval(sectionId: string, sectionData: any): void {
-        console.log(`FormChangeTrackingService.trackSectionRemoval() - Section ${sectionId} removed:`, sectionData);
         this.removedSections.set(sectionId, sectionData);
     }
 
@@ -61,44 +43,14 @@ export class FormChangeTrackingService {
         return changedSections;
     }
 
-    getRemovedSections(): Map<string, any> {
-        return new Map(this.removedSections);
-    }
-
     hasAnyChanges(): boolean {
         return Array.from(this.changeTracker.values()).some((changed) => changed);
     }
 
     resetChangeTracking(): void {
-        console.log('FormChangeTrackingService.resetChangeTracking() - clearing change tracking');
         this.originalData.clear();
         this.changeTracker.clear();
         this.removedSections.clear();
-    }
-
-    getOriginalData(sectionId: string): any {
-        return this.originalData.get(sectionId);
-    }
-
-    getAllOriginalData(): Map<string, any> {
-        return new Map(this.originalData);
-    }
-
-    getChangeTracker(): Map<string, boolean> {
-        return new Map(this.changeTracker);
-    }
-
-    getChangeSummary(): {
-        totalSections: number;
-        changedSections: number;
-        changedSectionIds: string[];
-    } {
-        const changedSectionIds = this.getChangedSections();
-        return {
-            totalSections: this.changeTracker.size,
-            changedSections: changedSectionIds.length,
-            changedSectionIds,
-        };
     }
 
     private deepClone(obj: any): any {

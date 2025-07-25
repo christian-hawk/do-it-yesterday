@@ -88,7 +88,6 @@ export class ContactsTabComponent implements OnInit {
                 this.isLoading.set(false);
             },
             error: (error) => {
-                console.error('Error loading contacts:', error);
                 this.contacts.set([]);
                 this.isLoading.set(false);
             },

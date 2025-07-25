@@ -1,6 +1,6 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup, AbstractControl, ValidationErrors } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -8,7 +8,10 @@ import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ProductFormComponent, ProductFormMode } from '../../../../../features/mpd/components/product-forms';
-import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
+import {
+    MultiContactManagerComponent,
+    ContactWithType,
+} from '../../../../../shared/components/entity-selection/multi-contact-manager.component';
 
 @Component({
     selector: 'qc-disposition-process-form',
@@ -21,7 +24,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
         CheckboxModule,
         TextareaModule,
         ProductFormComponent,
-        ContactSelectorComponent,
+        MultiContactManagerComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -30,7 +33,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                     <qc-product-form
                         [mode]="ProductFormMode.SELECTOR"
                         label="Product"
-                        [required]="true"
+                        [required]="false"
                         [disabled]="isReadOnly"
                         [initialProduct]="initialProduct"
                         (productSelected)="onProductSelected($event)"
@@ -41,46 +44,40 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                 </div>
 
                 <div class="pt-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="form-field">
-                            <qc-contact-selector
-                                label="QA Doc Package Provider Contact"
-                                [required]="true"
-                                [showCreateButton]="true"
+                    <div class="space-y-6">
+                        <div>
+                            <qc-multi-contact-manager
+                                label="QA Doc Package Provider Contacts"
+                                contactType="QA_DOC_PACKAGE_PROVIDER"
+                                [required]="false"
                                 [disabled]="isReadOnly"
-                                [initialValue]="initialQaDocContact"
-                                (contactSelected)="onQaDocContactSelected($event)"
-                                (contactCleared)="onQaDocContactCleared()"
-                                (validationChange)="onQaDocContactValidationChange($event)"
-                                #qaDocContactSelector
+                                [initialContacts]="qaDocContacts"
+                                (contactsChange)="onQaDocContactsChange($event)"
+                                (validationChange)="onQaDocContactsValidationChange($event)"
                             />
                         </div>
 
-                        <div class="form-field">
-                            <qc-contact-selector
-                                label="Receiving Docs Provider Contact"
-                                [required]="true"
-                                [showCreateButton]="true"
+                        <div>
+                            <qc-multi-contact-manager
+                                label="Receiving Docs Provider Contacts"
+                                contactType="RECEIVING_DOCS_PROVIDER"
+                                [required]="false"
                                 [disabled]="isReadOnly"
-                                [initialValue]="initialReceivingDocsContact"
-                                (contactSelected)="onReceivingDocsContactSelected($event)"
-                                (contactCleared)="onReceivingDocsContactCleared()"
-                                (validationChange)="onReceivingDocsContactValidationChange($event)"
-                                #receivingDocsContactSelector
+                                [initialContacts]="receivingDocsContacts"
+                                (contactsChange)="onReceivingDocsContactsChange($event)"
+                                (validationChange)="onReceivingDocsContactsValidationChange($event)"
                             />
                         </div>
 
-                        <div class="form-field">
-                            <qc-contact-selector
-                                label="Temperature Data Logger Contact"
-                                [required]="true"
-                                [showCreateButton]="true"
+                        <div>
+                            <qc-multi-contact-manager
+                                label="Temperature Data Logger Contacts"
+                                contactType="TEMP_DATA_LOGGER"
+                                [required]="false"
                                 [disabled]="isReadOnly"
-                                [initialValue]="initialTempDataLoggerContact"
-                                (contactSelected)="onTempDataLoggerContactSelected($event)"
-                                (contactCleared)="onTempDataLoggerContactCleared()"
-                                (validationChange)="onTempDataLoggerContactValidationChange($event)"
-                                #tempDataLoggerContactSelector
+                                [initialContacts]="tempDataLoggerContacts"
+                                (contactsChange)="onTempDataLoggerContactsChange($event)"
+                                (validationChange)="onTempDataLoggerContactsValidationChange($event)"
                             />
                         </div>
                     </div>
@@ -98,7 +95,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             <label for="samplingRequired"> Sampling Required </label>
                         </div>
 
-                        <div *ngIf="form.get('samplingRequired')?.value" class="form-field">
+                        <div class="form-field">
                             <textarea
                                 pTextarea
                                 formControlName="samplingNotes"
@@ -121,7 +118,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             <label for="packagingInspectionByQnc"> Packaging Inspection Performed by Q&C </label>
                         </div>
 
-                        <div *ngIf="form.get('packagingInspectionByQnc')?.value" class="form-field">
+                        <div class="form-field">
                             <textarea
                                 pTextarea
                                 formControlName="packagingInspectionByQncComments"
@@ -144,7 +141,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             <label for="testSampleRequiresDatalogger"> Test Sample Requires Data Logger </label>
                         </div>
 
-                        <div *ngIf="form.get('testSampleRequiresDatalogger')?.value" class="form-field">
+                        <div class="form-field">
                             <textarea
                                 pTextarea
                                 formControlName="testSampleRequiresDataloggerComments"
@@ -163,14 +160,14 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                     <div class="space-y-6">
                         <div>
                             <h5 class="text-lg font-bold mb-3">Sample Request Emails</h5>
+                            <div class="text-xs text-gray-500 mb-3">Separate multiple email addresses with commas</div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="form-field">
                                     <label class="block text-sm mb-1"> To Email </label>
                                     <input
                                         pInputText
                                         formControlName="sampleRequestEmailTo"
-                                        type="email"
-                                        placeholder="samples@example.com"
+                                        placeholder="samples@example.com, backup@example.com"
                                         class="w-full"
                                         [readonly]="isReadOnly"
                                     />
@@ -191,14 +188,14 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
 
                         <div>
                             <h5 class="text-lg font-bold mb-3">Approval Emails</h5>
+                            <div class="text-xs text-gray-500 mb-3">Separate multiple email addresses with commas</div>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="form-field">
                                     <label class="block text-sm mb-1"> To Email </label>
                                     <input
                                         pInputText
                                         formControlName="approvalEmailTo"
-                                        type="email"
-                                        placeholder="approval@example.com"
+                                        placeholder="approval@example.com, manager@example.com"
                                         class="w-full"
                                         [readonly]="isReadOnly"
                                     />
@@ -268,97 +265,127 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
         </div>
     `,
 })
-export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit {
+export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.DISPOSITION_PROCESS;
     readonly ProductFormMode = ProductFormMode;
 
     @ViewChild('productSelector') productSelector!: ProductFormComponent;
-    @ViewChild('qaDocContactSelector') qaDocContactSelector!: ContactSelectorComponent;
-    @ViewChild('receivingDocsContactSelector') receivingDocsContactSelector!: ContactSelectorComponent;
-    @ViewChild('tempDataLoggerContactSelector') tempDataLoggerContactSelector!: ContactSelectorComponent;
+
+    qaDocContacts: ContactWithType[] = [];
+    receivingDocsContacts: ContactWithType[] = [];
+    tempDataLoggerContacts: ContactWithType[] = [];
+
+    private contactChangeDebounceTimer?: number;
 
     private cachedInitialProduct: any = null;
-    private cachedInitialQaDocContact: any = null;
-    private cachedInitialReceivingDocsContact: any = null;
-    private cachedInitialTempDataLoggerContact: any = null;
     private lastInitialDataHash: string = '';
 
-    // Use getters instead of methods to avoid constant calls from template
+    static multiEmailValidator(control: AbstractControl): ValidationErrors | null {
+        const value = control.value;
+        if (!value || value.trim() === '') {
+            return null;
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const emails = value
+            .split(',')
+            .map((email: string) => email.trim())
+            .filter((email: string) => email.length > 0);
+
+        for (const email of emails) {
+            if (!emailRegex.test(email)) {
+                return { invalidEmail: { value: email } };
+            }
+        }
+
+        return null;
+    }
+
     get initialProduct(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
+            this.cachedInitialProduct = this.buildInitialProduct();
             this.lastInitialDataHash = currentHash;
         }
         return this.cachedInitialProduct;
     }
 
-    get initialQaDocContact(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
-        }
-        return this.cachedInitialQaDocContact;
-    }
-
-    get initialReceivingDocsContact(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
-        }
-        return this.cachedInitialReceivingDocsContact;
-    }
-
-    get initialTempDataLoggerContact(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
-        }
-        return this.cachedInitialTempDataLoggerContact;
-    }
-
     createForm(): FormGroup {
         return this.fb.group({
-            id: [null], // ✅ Dodałem pole ID!
-            productId: ['', [Validators.required]],
+            id: [null],
+            productId: [''],
             productName: [''],
-            qaDocPackageProviderContactId: ['', [Validators.required]],
-            receivingDocsProviderContactId: ['', [Validators.required]],
-            tempDataLoggerContactId: [''],
             samplingRequired: [false],
             samplingNotes: [''],
             packagingInspectionByQnc: [false],
             packagingInspectionByQncComments: [''],
             testSampleRequiresDatalogger: [false],
             testSampleRequiresDataloggerComments: [''],
-            sampleRequestEmailTo: ['', [Validators.email]],
-            sampleRequestEmailCc: [''],
+            sampleRequestEmailTo: ['', [DispositionProcessFormComponent.multiEmailValidator]],
+            sampleRequestEmailCc: ['', [DispositionProcessFormComponent.multiEmailValidator]],
             releaseNotificationFormat: [''],
-            approvalEmailTo: ['', [Validators.email]],
-            approvalEmailCc: [''],
+            approvalEmailTo: ['', [DispositionProcessFormComponent.multiEmailValidator]],
+            approvalEmailCc: ['', [DispositionProcessFormComponent.multiEmailValidator]],
             assessmentNotes: [''],
             notes: [''],
+            contacts: [[] as ContactWithType[]],
         });
     }
 
     override ngOnInit(): void {
         super.ngOnInit();
 
+        const currentHash = this.getInitialDataHash();
+        if (this.lastInitialDataHash !== currentHash) {
+            this.lastInitialDataHash = currentHash;
+
+            if (this.initialData?.productId) {
+                this.form.patchValue({
+                    productId: this.initialData.productId,
+                    productName: this.initialData.productName || '',
+                });
+            }
+        }
+
         if (!this.initialData?.releaseNotificationFormat) {
             this.form.patchValue({
-                releaseNotificationFormat: 'Release Notification: {ProductName}',
+                releaseNotificationFormat: 'Release Notification: (ProductName)',
             });
         }
+
+        // Always initialize contact arrays on component load
+        this.initializeContactArrays();
     }
 
-    private refreshCachedValues(): void {
-        this.cachedInitialProduct = this.buildInitialProduct();
-        this.cachedInitialQaDocContact = this.buildInitialQaDocContact();
-        this.cachedInitialReceivingDocsContact = this.buildInitialReceivingDocsContact();
-        this.cachedInitialTempDataLoggerContact = this.buildInitialTempDataLoggerContact();
+    private initializeContactArrays(): void {
+        this.qaDocContacts = [];
+        this.receivingDocsContacts = [];
+        this.tempDataLoggerContacts = [];
+
+        if (this.initialData?.contacts) {
+            this.initialData.contacts.forEach((contact: any, index: number) => {
+                const contactWithType: ContactWithType = {
+                    contactId: contact.contactId,
+                    contactType: contact.contactType,
+                    fullName: contact.fullName || '',
+                    email: contact.email || '',
+                    phone: contact.phone || '',
+                    positionTitle: contact.positionTitle || '',
+                };
+
+                switch (contact.contactType) {
+                    case 'QA_DOC_PACKAGE_PROVIDER':
+                        this.qaDocContacts.push(contactWithType);
+                        break;
+                    case 'RECEIVING_DOCS_PROVIDER':
+                        this.receivingDocsContacts.push(contactWithType);
+                        break;
+                    case 'TEMP_DATA_LOGGER':
+                        this.tempDataLoggerContacts.push(contactWithType);
+                        break;
+                }
+            });
+        }
     }
 
     private getInitialDataHash(): string {
@@ -418,181 +445,82 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
                 control.setErrors({ required: true });
             }
         }
-        this.validationChange.emit(this.isValid);
+        // Emit form validation state after updating control errors
+        this.validationChange.emit(this.form.valid);
     }
 
-    private buildInitialQaDocContact(): any {
-        if (this.initialData && this.initialData.qaDocPackageProviderContactId) {
-            if (this.initialData.qaDocPackageProviderContactName) {
-                return {
-                    id: this.initialData.qaDocPackageProviderContactId,
-                    fullName: this.initialData.qaDocPackageProviderContactName,
-                };
-            } else {
-                return {
-                    id: this.initialData.qaDocPackageProviderContactId,
-                };
-            }
+    onQaDocContactsChange(contacts: ContactWithType[]): void {
+        this.qaDocContacts = contacts;
+        this.debouncedFormChange();
+    }
+
+    onQaDocContactsValidationChange(isValid: boolean): void {
+        // Calculate overall validation including contacts and form
+        const overallValid = this.form.valid; // Form is already valid since contacts are not required
+        this.validationChange.emit(overallValid);
+    }
+
+    onReceivingDocsContactsChange(contacts: ContactWithType[]): void {
+        this.receivingDocsContacts = contacts;
+        this.debouncedFormChange();
+    }
+
+    onReceivingDocsContactsValidationChange(isValid: boolean): void {
+        // Calculate overall validation including contacts and form
+        const overallValid = this.form.valid; // Form is already valid since contacts are not required
+        this.validationChange.emit(overallValid);
+    }
+
+    onTempDataLoggerContactsChange(contacts: ContactWithType[]): void {
+        this.tempDataLoggerContacts = contacts;
+        this.debouncedFormChange();
+    }
+
+    onTempDataLoggerContactsValidationChange(isValid: boolean): void {
+        // Calculate overall validation including contacts and form
+        const overallValid = this.form.valid; // Form is already valid since contacts are not required
+        this.validationChange.emit(overallValid);
+    }
+
+    private getAllContacts(): ContactWithType[] {
+        const allContacts = [...this.qaDocContacts, ...this.receivingDocsContacts, ...this.tempDataLoggerContacts];
+        return allContacts.filter((contact) => contact.contactId && contact.contactId.trim() !== '');
+    }
+
+    private debouncedFormChange(): void {
+        if (this.contactChangeDebounceTimer) {
+            clearTimeout(this.contactChangeDebounceTimer);
         }
-        return null;
-    }
 
-    onQaDocContactSelected(contact: any): void {
-        this.form.patchValue({
-            qaDocPackageProviderContactId: contact.id,
-        });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
-    }
-
-    onQaDocContactCleared(): void {
-        this.form.patchValue({
-            qaDocPackageProviderContactId: '',
-        });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
-    }
-
-    onQaDocContactValidationChange(isValid: boolean): void {
-        const control = this.form.get('qaDocPackageProviderContactId');
-        if (control) {
-            if (isValid) {
-                control.setErrors(null);
-            } else {
-                control.setErrors({ required: true });
-            }
-        }
-        this.validationChange.emit(this.isValid);
-    }
-
-    private buildInitialReceivingDocsContact(): any {
-        if (this.initialData && this.initialData.receivingDocsProviderContactId) {
-            if (this.initialData.receivingDocsProviderContactName) {
-                return {
-                    id: this.initialData.receivingDocsProviderContactId,
-                    fullName: this.initialData.receivingDocsProviderContactName,
-                };
-            } else {
-                return {
-                    id: this.initialData.receivingDocsProviderContactId,
-                };
-            }
-        }
-        return null;
-    }
-
-    onReceivingDocsContactSelected(contact: any): void {
-        this.form.patchValue({
-            receivingDocsProviderContactId: contact.id,
-        });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
-    }
-
-    onReceivingDocsContactCleared(): void {
-        this.form.patchValue({
-            receivingDocsProviderContactId: '',
-        });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
-    }
-
-    onReceivingDocsContactValidationChange(isValid: boolean): void {
-        const control = this.form.get('receivingDocsProviderContactId');
-        if (control) {
-            if (isValid) {
-                control.setErrors(null);
-            } else {
-                control.setErrors({ required: true });
-            }
-        }
-        this.validationChange.emit(this.isValid);
-    }
-
-    private buildInitialTempDataLoggerContact(): any {
-        if (this.initialData && this.initialData.tempDataLoggerContactId) {
-            if (this.initialData.tempDataLoggerContactName) {
-                return {
-                    id: this.initialData.tempDataLoggerContactId,
-                    fullName: this.initialData.tempDataLoggerContactName,
-                };
-            } else {
-                return {
-                    id: this.initialData.tempDataLoggerContactId,
-                };
-            }
-        }
-        return null;
-    }
-
-    onTempDataLoggerContactSelected(contact: any): void {
-        this.form.patchValue({
-            tempDataLoggerContactId: contact.id,
-        });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
-    }
-
-    onTempDataLoggerContactCleared(): void {
-        this.form.patchValue({
-            tempDataLoggerContactId: '',
-        });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
-    }
-
-    onTempDataLoggerContactValidationChange(isValid: boolean): void {
-        const control = this.form.get('tempDataLoggerContactId');
-        if (control) {
-            if (isValid) {
-                control.setErrors(null);
-            } else {
-                control.setErrors({ required: true });
-            }
-        }
-        this.validationChange.emit(this.isValid);
-    }
-
-    getInitialContact(label: string): any {
-        switch (label) {
-            case 'QA Doc Package Provider Contact':
-                return this.initialQaDocContact;
-            case 'Receiving Docs Provider Contact':
-                return this.initialReceivingDocsContact;
-            case 'Temperature Data Logger Contact':
-                return this.initialTempDataLoggerContact;
-            default:
-                return null;
-        }
+        this.contactChangeDebounceTimer = window.setTimeout(() => {
+            const formValue = this.form.value;
+            formValue.contacts = this.getAllContacts();
+            this.formChange.emit(formValue);
+            this.validationChange.emit(this.isValid);
+        }, 300);
     }
 
     validateAndShowErrors(): void {
-        console.log('Form validation - Status:', this.form.status);
-
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
-
-        // Mark selector components as touched to trigger validation
         this.productSelector?.markAsTouched();
-        this.qaDocContactSelector?.markAsTouched();
-        this.receivingDocsContactSelector?.markAsTouched();
-        this.tempDataLoggerContactSelector?.markAsTouched();
 
         if (this.form.invalid) {
-            console.log('Form contains errors');
-            // Scroll to first error field
             const firstErrorField = document.querySelector('.border-red-500');
             if (firstErrorField) {
                 firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-        } else {
-            console.log('Form is valid!');
         }
     }
 
     override validate(): boolean {
-        console.log('Disposition process form validate() called');
         this.validateAndShowErrors();
         return this.form.valid;
+    }
+
+    override ngOnDestroy(): void {
+        if (this.contactChangeDebounceTimer) {
+            clearTimeout(this.contactChangeDebounceTimer);
+        }
     }
 }

@@ -1,7 +1,8 @@
-import { IsString, IsOptional, IsBoolean, IsUUID, MaxLength } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 
 export class CreateComplaintsProcessConfigRequestDto {
     @IsOptional()
+    @ValidateIf((o) => o.intakeReportOrganizationId !== '' && o.intakeReportOrganizationId != null)
     @IsUUID()
     intakeReportOrganizationId?: string;
 

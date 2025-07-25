@@ -14,7 +14,6 @@ export class FormValidationService {
     }
 
     updateSectionValidation(sectionId: string, isValid: boolean): void {
-        // console.log(`FormValidationService.updateSectionValidation(${sectionId}):`, isValid);
         const currentValidation = this.validationState$.value;
         currentValidation.set(sectionId, isValid);
         this.validationState$.next(new Map(currentValidation));
@@ -22,13 +21,6 @@ export class FormValidationService {
 
     getSectionValidation(sectionId: string): boolean {
         return this.validationState$.value.get(sectionId) || false;
-    }
-
-    isFormValid(sections: FormSection[]): boolean {
-        const validationState = this.validationState$.value;
-        const requiredSections = sections.filter((s) => s.isRequired);
-
-        return requiredSections.every((section) => validationState.get(section.id) === true);
     }
 
     isFormValid$(sections$: Observable<FormSection[]>): Observable<boolean> {
@@ -41,12 +33,10 @@ export class FormValidationService {
     }
 
     resetValidation(): void {
-        // console.log('FormValidationService.resetValidation() - clearing all validation state');
         this.validationState$.next(new Map());
     }
 
     removeSectionValidation(sectionId: string): void {
-        // console.log(`FormValidationService.removeSectionValidation(${sectionId})`);
         const currentValidation = this.validationState$.value;
         currentValidation.delete(sectionId);
         this.validationState$.next(new Map(currentValidation));
@@ -54,15 +44,5 @@ export class FormValidationService {
 
     getValidationMap(): Map<string, boolean> {
         return new Map(this.validationState$.value);
-    }
-
-    hasValidationErrors(sections: FormSection[]): boolean {
-        const validationState = this.validationState$.value;
-        return sections.some((section) => validationState.get(section.id) === false);
-    }
-
-    getInvalidSections(sections: FormSection[]): string[] {
-        const validationState = this.validationState$.value;
-        return sections.filter((section) => validationState.get(section.id) === false).map((section) => section.id);
     }
 }

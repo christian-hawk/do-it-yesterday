@@ -158,7 +158,7 @@ import { ChallengeTimerComponent } from './challenge-timer.component';
                     </div>
                 </div>
             </div>
-            <p-toast></p-toast>
+            <p-toast position="bottom-right"></p-toast>
         </qc-auth-wrapper>
     `,
 })

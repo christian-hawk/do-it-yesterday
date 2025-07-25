@@ -14,6 +14,7 @@ import { OrganizationType } from '@qc/shared/enums';
 import { CreateOrganizationRequestDto, OrganizationResponseDto, UpdateOrganizationRequestDto } from '@qc/shared/dto';
 import { OrganizationContactsManagerComponent } from './organization-contacts-manager.component';
 import { ContactWithRole } from '../../interfaces/contact.interface';
+import { EntityCacheService } from '../../../core/services/entity-cache.service';
 
 @Component({
     selector: 'qc-organization-form',
@@ -343,6 +344,7 @@ import { ContactWithRole } from '../../interfaces/contact.interface';
 export class OrganizationFormComponent implements OnInit, OnDestroy {
     private fb = inject(FormBuilder);
     private clientRecordsService = inject(ClientRecordsService);
+    private entityCacheService = inject(EntityCacheService);
     private destroy$ = new Subject<void>();
 
     mode = input<'create' | 'edit'>('create');
@@ -502,41 +504,48 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
 
     private loadData() {
         if (this.mode() === 'edit' && this.organizationId()) {
-            this.loadOrganizationContacts();
+            this.loadContacts();
         }
     }
 
-    private loadOrganizationContacts() {
+    private loadContacts() {
         const organizationId = this.organizationId();
         if (!organizationId) return;
 
-        this.clientRecordsService
-            .getContactsForOrganization(organizationId)
+        this.entityCacheService
+            .getOrganizationContacts(organizationId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (contacts) => {
                     this.organizationContacts.set((contacts as ContactWithRole[]) || []);
                 },
                 error: (error) => {
-                    console.error('❌ Error loading organization contacts:', error);
                     this.organizationContacts.set([]);
                 },
             });
     }
 
-    onContactsUpdated() {
-        console.log('Contacts updated for organization');
-    }
+    onContactsUpdated() {}
 
     onContactAdded(contact: ContactWithRole) {
         this.organizationContacts.update((contacts) => {
             const updated = [...contacts, contact];
             return updated;
         });
+
+        const organizationId = this.organizationId();
+        if (organizationId) {
+            this.entityCacheService.invalidateOrganizationContacts(organizationId);
+        }
     }
 
     onContactRemoved(contactId: string) {
         this.organizationContacts.update((contacts) => contacts.filter((c) => c.id !== contactId));
+
+        const organizationId = this.organizationId();
+        if (organizationId) {
+            this.entityCacheService.invalidateOrganizationContacts(organizationId);
+        }
     }
 
     hasFieldError(fieldName: string): boolean {
@@ -597,13 +606,11 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
                 const updateData: UpdateOrganizationRequestDto = organizationData;
                 this.clientRecordsService.updateOrganization(organizationId, updateData).subscribe({
                     next: async (updatedOrganization) => {
-                        // Create entity_contacts in database immediately for edited organization
                         const contacts = this.organizationContacts();
                         if (contacts && contacts.length > 0) {
                             await this.createOrganizationContactsInDatabase(organizationId, contacts);
                         }
 
-                        // Emit updated organization with contacts for form data
                         const organizationWithContacts = {
                             ...updatedOrganization,
                             organizationContacts: contacts || [],
@@ -613,7 +620,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
                         this.isSubmitting.set(false);
                     },
                     error: (error) => {
-                        console.error('Error updating organization:', error);
                         this.isSubmitting.set(false);
                     },
                 });
@@ -622,7 +628,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
                     next: async (newOrganization) => {
                         const contacts = this.organizationContacts();
 
-                        // Create entity_contacts in database for new organization
                         if (contacts && contacts.length > 0) {
                             await this.createOrganizationContactsInDatabase(newOrganization.id, contacts);
                         }
@@ -635,7 +640,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
                         this.isSubmitting.set(false);
                     },
                     error: (error) => {
-                        console.error('Error creating organization:', error);
                         this.isSubmitting.set(false);
                     },
                 });
@@ -657,12 +661,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
                     await this.clientRecordsService
                         .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
                         .toPromise();
-                } catch (error) {
-                    console.error(
-                        `Failed to create entity_contact for contact ${contact.id} in organization ${organizationId}:`,
-                        error,
-                    );
-                }
+                } catch (error) {}
             }
         }
     }

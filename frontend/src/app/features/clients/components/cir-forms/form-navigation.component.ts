@@ -8,7 +8,7 @@ import { NavigationItem } from './core/form-section.interface';
     imports: [CommonModule],
     template: `
         <div
-            class="form-nav fixed right-0 h-full w-72 bg-neutral-50 border-l border-neutral-150 z-30 pt-8 px-2"
+            class="form-nav fixed right-0 h-full pb-20 w-72 bg-neutral-50 border-l border-neutral-150 z-30 pt-8 px-2 overflow-y-auto"
             [style.top.px]="topOffset"
         >
             <div class="p-6">

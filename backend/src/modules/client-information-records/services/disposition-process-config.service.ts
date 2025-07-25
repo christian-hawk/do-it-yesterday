@@ -1,11 +1,29 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DispositionProcessConfigRepository } from '../repositories/disposition-process-config.repository';
+import { DispositionProcessContactRepository } from '../repositories/disposition-process-contact.repository';
 import { DispositionProcessConfigEntity } from '../entities/disposition-process-config.entity';
+import { DispositionProcessContactEntity } from '../entities/disposition-process-contact.entity';
 import { PaginatedResult } from '@qc/modules/common';
+
+interface ContactInput {
+    contactId: string;
+    contactType: string;
+}
+
+interface CreateDispositionConfigData extends Omit<Partial<DispositionProcessConfigEntity>, 'contacts'> {
+    contacts?: ContactInput[];
+}
+
+interface UpdateDispositionConfigData extends Omit<Partial<DispositionProcessConfigEntity>, 'contacts'> {
+    contacts?: ContactInput[];
+}
 
 @Injectable()
 export class DispositionProcessConfigService {
-    constructor(private readonly dispositionProcessConfigRepository: DispositionProcessConfigRepository) {}
+    constructor(
+        private readonly dispositionProcessConfigRepository: DispositionProcessConfigRepository,
+        private readonly dispositionProcessContactRepository: DispositionProcessContactRepository,
+    ) {}
 
     /**
      * Creates a new disposition process configuration
@@ -13,9 +31,39 @@ export class DispositionProcessConfigService {
      * @returns Promise<DispositionProcessConfigEntity> - The created disposition process configuration
      * @throws BadRequestException - When validation fails
      */
-    async create(createData: Partial<DispositionProcessConfigEntity>): Promise<DispositionProcessConfigEntity> {
-        const dispositionConfig = this.dispositionProcessConfigRepository.create(createData);
-        return await this.dispositionProcessConfigRepository.save(dispositionConfig);
+    async create(createData: CreateDispositionConfigData): Promise<DispositionProcessConfigEntity> {
+        const { contacts, ...configData } = createData;
+
+        // Use transaction to ensure atomicity
+        const savedConfig = await this.dispositionProcessConfigRepository.manager.transaction(async (manager) => {
+            // Create the config first
+            const dispositionConfig = manager.create(DispositionProcessConfigEntity, configData);
+            const savedConfig = await manager.save(dispositionConfig);
+
+            // Handle contacts if provided
+            if (contacts && contacts.length > 0) {
+                // Filter out contacts with empty contactId
+                const validContacts = contacts.filter(
+                    (contact) => contact.contactId && contact.contactId.trim() !== '',
+                );
+
+                if (validContacts.length > 0) {
+                    const contactEntities = validContacts.map((contact) =>
+                        manager.create(DispositionProcessContactEntity, {
+                            dispositionProcessConfigId: savedConfig.id,
+                            contactId: contact.contactId,
+                            contactType: contact.contactType as any,
+                        }),
+                    );
+                    await manager.save(contactEntities);
+                }
+            }
+
+            return savedConfig;
+        });
+
+        // Return config with relations
+        return this.findOne(savedConfig.id);
     }
 
     /**
@@ -57,6 +105,7 @@ export class DispositionProcessConfigService {
     async findOne(id: string): Promise<DispositionProcessConfigEntity> {
         const dispositionConfig = await this.dispositionProcessConfigRepository.findOne({
             where: { id },
+            relations: ['contacts', 'contacts.contact'],
         });
 
         if (!dispositionConfig) {
@@ -73,13 +122,73 @@ export class DispositionProcessConfigService {
      * @returns Promise<DispositionProcessConfigEntity> - The updated disposition process configuration
      * @throws NotFoundException - When disposition process configuration is not found
      */
-    async update(
-        id: string,
-        updateData: Partial<DispositionProcessConfigEntity>,
-    ): Promise<DispositionProcessConfigEntity> {
+    async update(id: string, updateData: UpdateDispositionConfigData): Promise<DispositionProcessConfigEntity> {
+        const { contacts, ...configUpdateData } = updateData;
+
         const dispositionConfig = await this.findOne(id);
-        Object.assign(dispositionConfig, updateData);
-        return await this.dispositionProcessConfigRepository.save(dispositionConfig);
+        Object.assign(dispositionConfig, configUpdateData);
+
+        // Handle contacts update if provided
+        if (contacts !== undefined) {
+            // Get current contacts from database
+            const currentContacts = await this.dispositionProcessContactRepository.findByConfigId(id);
+
+            // Filter out contacts with empty contactId
+            const validContacts = contacts.filter((contact) => contact.contactId && contact.contactId.trim() !== '');
+
+            // Find contacts to add and remove
+            const contactsToAdd = validContacts.filter(
+                (newContact) =>
+                    !currentContacts.some(
+                        (current) =>
+                            current.contactId === newContact.contactId &&
+                            current.contactType === newContact.contactType,
+                    ),
+            );
+
+            const contactsToRemove = currentContacts.filter(
+                (current) =>
+                    !validContacts.some(
+                        (newContact) =>
+                            newContact.contactId === current.contactId &&
+                            newContact.contactType === current.contactType,
+                    ),
+            );
+
+            if (contactsToAdd.length > 0 || contactsToRemove.length > 0) {
+                // Use transaction for atomic operations
+                await this.dispositionProcessConfigRepository.manager.transaction(async (manager) => {
+                    // Update the config
+                    await manager.save(dispositionConfig);
+
+                    // Remove specific contacts
+                    if (contactsToRemove.length > 0) {
+                        const idsToRemove = contactsToRemove.map((c) => c.id);
+                        await manager.delete(DispositionProcessContactEntity, idsToRemove);
+                    }
+
+                    // Add new contacts
+                    if (contactsToAdd.length > 0) {
+                        const contactEntities = contactsToAdd.map((contact) =>
+                            manager.create(DispositionProcessContactEntity, {
+                                dispositionProcessConfigId: id,
+                                contactId: contact.contactId,
+                                contactType: contact.contactType as any,
+                            }),
+                        );
+                        await manager.save(contactEntities);
+                    }
+                });
+            } else {
+                // Only update the config, contacts remain the same
+                await this.dispositionProcessConfigRepository.save(dispositionConfig);
+            }
+        } else {
+            // Only update the config
+            await this.dispositionProcessConfigRepository.save(dispositionConfig);
+        }
+
+        return this.findOne(id);
     }
 
     /**
@@ -90,6 +199,11 @@ export class DispositionProcessConfigService {
      */
     async remove(id: string): Promise<void> {
         const dispositionConfig = await this.findOne(id);
+
+        // Remove associated contacts first
+        await this.dispositionProcessContactRepository.deleteByConfigId(id);
+
+        // Remove the configuration
         await this.dispositionProcessConfigRepository.delete(id);
     }
 }

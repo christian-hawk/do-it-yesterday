@@ -32,6 +32,7 @@ export class DispositionProcessConfigRepository extends BaseRepository<Dispositi
     ): Promise<{ data: DispositionProcessConfigEntity[]; total: number }> {
         const [data, total] = await this.findAndCount({
             where: { clientInformationRecordId },
+            relations: ['contacts', 'contacts.contact'],
             order: { createdAt: 'DESC' },
             skip: (page - 1) * limit,
             take: limit,

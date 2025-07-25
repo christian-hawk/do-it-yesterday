@@ -141,7 +141,6 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.CONTACTS;
     @Output() contactSelected = new EventEmitter<ContactWithRoleResponseDto>();
 
-    private clientRecordsService = inject(ClientRecordsService);
     private contactFormService = inject(ContactFormService);
 
     @ViewChild('contactSelectorWrapper') contactSelectorWrapper!: ContactSelectorWrapperComponent;
@@ -329,26 +328,20 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
     }
 
     validateAndShowErrors(): void {
-        console.log('Form validation - Status:', this.form.status);
-
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
 
         this.contactSelectorWrapper?.markAsTouched();
 
         if (this.form.invalid) {
-            console.log('Form contains errors');
             const firstErrorField = document.querySelector('.border-rose-500');
             if (firstErrorField) {
                 firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-        } else {
-            console.log('Form is valid!');
         }
     }
 
     override validate(): boolean {
-        console.log('Contacts form validate() called');
         this.validateAndShowErrors();
         return this.isFormValid();
     }

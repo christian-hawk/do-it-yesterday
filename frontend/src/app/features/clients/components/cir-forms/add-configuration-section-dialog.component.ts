@@ -115,9 +115,6 @@ export class AddConfigurationSectionDialogComponent extends DialogBaseComponent 
 
     constructor() {
         super();
-        console.log('AddConfigurationSectionDialogComponent initialized');
-        console.log('Dialog data:', this.data);
-        console.log('Available sections:', this.availableSections);
     }
 
     selectSection(sectionId: string): void {

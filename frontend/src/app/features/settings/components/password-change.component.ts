@@ -117,7 +117,7 @@ import { finalize } from 'rxjs/operators';
             </div>
         </div>
 
-        <p-toast></p-toast>
+        <p-toast position="bottom-right"></p-toast>
     `,
 })
 export class PasswordChangeComponent {

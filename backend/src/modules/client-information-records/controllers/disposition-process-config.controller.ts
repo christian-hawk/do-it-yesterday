@@ -58,9 +58,15 @@ export class DispositionProcessConfigController {
         clientRecordId: string,
         @Body() createDto: CreateDispositionProcessConfigRequestDto,
     ): Promise<DispositionProcessConfigResponseDto> {
+        const { contacts, ...restCreateDto } = createDto;
+
         const dispositionConfig = await this.dispositionProcessConfigService.create({
-            ...createDto,
+            ...restCreateDto,
             clientInformationRecordId: clientRecordId,
+            contacts: contacts?.map((contact) => ({
+                contactId: contact.contactId,
+                contactType: contact.contactType.toString(),
+            })),
         });
         return plainToInstance(DispositionProcessConfigResponseDto, dispositionConfig, {
             excludeExtraneousValues: true,
@@ -97,13 +103,14 @@ export class DispositionProcessConfigController {
             paginationQuery.page,
             paginationQuery.limit,
         );
+
         return {
-            ...result,
             items: result.items.map((config) =>
                 plainToInstance(DispositionProcessConfigResponseDto, config, {
                     excludeExtraneousValues: true,
                 }),
             ),
+            meta: result.meta,
         };
     }
 
@@ -177,7 +184,15 @@ export class DispositionProcessConfigController {
         id: string,
         @Body() updateDto: UpdateDispositionProcessConfigRequestDto,
     ): Promise<DispositionProcessConfigResponseDto> {
-        const config = await this.dispositionProcessConfigService.update(id, updateDto);
+        const { contacts, ...restUpdateDto } = updateDto;
+
+        const config = await this.dispositionProcessConfigService.update(id, {
+            ...restUpdateDto,
+            contacts: contacts?.map((contact) => ({
+                contactId: contact.contactId,
+                contactType: contact.contactType.toString(),
+            })),
+        });
         return plainToInstance(DispositionProcessConfigResponseDto, config, {
             excludeExtraneousValues: true,
         });

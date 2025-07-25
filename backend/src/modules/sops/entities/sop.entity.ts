@@ -61,7 +61,7 @@ export class SopEntity {
     syncStatus: string;
 
     @ApiProperty({ description: 'Foreign key to Warehouse Details' })
-    @Column({ type: 'uuid', name: 'warehouse_detail_id' })
+    @Column({ type: 'uuid', nullable: true, name: 'warehouse_detail_id' })
     warehouseDetailId: string;
 
     @ManyToOne('WarehouseDetailsEntity')

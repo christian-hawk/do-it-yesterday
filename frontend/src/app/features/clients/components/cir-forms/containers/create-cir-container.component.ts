@@ -1,5 +1,4 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { HeaderComponent } from '@/app/shared/components';
@@ -7,6 +6,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { Button } from 'primeng/button';
 import { Toast } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
+import { Tooltip } from 'primeng/tooltip';
 import { Subject } from 'rxjs';
 import { takeUntil, map, take } from 'rxjs/operators';
 
@@ -90,6 +90,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
         ComplaintsProcessFormComponent,
         DocumentApprovalsFormComponent,
         WarehouseDetailsFormComponent,
+        Tooltip,
     ],
     template: `
         <qc-header
@@ -101,7 +102,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                 <p-button
                     type="button"
                     (click)="saveRecord()"
-                    [disabled]="!canSave() || isSaving()"
+                    [disabled]="isSaving()"
                     [loading]="isSaving()"
                     severity="success"
                 >
@@ -209,7 +210,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                         <div
                             *ngFor="let section of dynamicSections(); let i = index"
                             [id]="'section-' + section.id"
-                            class="border-1 border-neutral-200 rounded-lg overflow-hidden shadow-qc transition-all duration-300"
+                            class="border-1 border-neutral-200 rounded-lg shadow-qc transition-all duration-300"
                             [class.ring-2]="formManagerService.getActiveSection() === section.id"
                             [class.ring-lime-300]="formManagerService.getActiveSection() === section.id"
                         >
@@ -243,8 +244,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         type="button"
                                         (click)="removeSection(i)"
                                         class="w-8 h-8 cursor-pointer rounded-full bg-red-100 hover:bg-red-200 flex items-center justify-center text-red-600 transition-colors"
+                                        pTooltip="Delete"
                                     >
-                                        <span class="material-symbols-outlined"> close </span>
+                                        <span class="material-symbols-outlined text-xl!"> delete </span>
                                     </button>
                                 </div>
                             </div>
@@ -258,6 +260,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         [showCreateButton]="true"
                                         [useInlineForm]="true"
                                         [initialValue]="getSectionData(section.id)"
+                                        [excludedOrganizationIds]="getSelectedOrganizationIds()"
                                         (organizationSelected)="onOrganizationSelected(section.id, $event)"
                                         (organizationCleared)="onOrganizationCleared(section.id)"
                                         (organizationCreatedWithContacts)="
@@ -495,7 +498,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                 </div>
             </div>
 
-            <p-toast></p-toast>
+            <p-toast position="bottom-right"></p-toast>
         </div>
     `,
 })
@@ -523,16 +526,27 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     editingRecordId = signal<string | null>(null);
     private formValidState = signal<boolean>(false);
 
-    canSave = computed(() => this.formValidState());
+    canSave = computed(() => this.formManagerService.hasChanges);
     creationMode = this.creationModeService.creationMode;
     dynamicSections = this.sectionOperationsService.getDynamicSections();
 
-    basicInformationData = toSignal(
-        this.formManagerService.formData$.pipe(
-            map((formDataMap: Map<string, any>) => formDataMap.get(FormSectionType.BASIC_INFORMATION) || null),
-        ),
-        { initialValue: null },
-    );
+    basicInformationData = signal<any>(null);
+
+    getSelectedOrganizationIds(): string[] {
+        const formData = this.formManagerService.getFormData();
+        const organizationIds: string[] = [];
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (sectionId.startsWith('organization') && sectionData && typeof sectionData === 'object') {
+                const orgData = sectionData as any;
+                if (orgData?.id) {
+                    organizationIds.push(orgData.id);
+                }
+            }
+        }
+
+        return organizationIds;
+    }
 
     ngOnInit(): void {
         this.checkEditMode();
@@ -576,7 +590,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             this.navigationService.setupScrollSpy(() => this.sectionOperationsService.getDynamicSections()());
             this.loadExistingRecord(id);
         } else {
-            // Set cache context for new record creation (use static context to avoid cache clearing)
             this.entityCacheService.setContext('create-new');
         }
     }
@@ -587,14 +600,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             this.sectionOperationsService.resetDynamicSections();
             await this.recordLoaderService.loadExistingRecord(id);
         } catch (error) {
-            console.error('Error loading record:', error);
             this.router.navigate(['/clients/records']);
         }
     }
 
     private setupSubscriptions(): void {
         this.formManagerService.formConfiguration$.pipe(takeUntil(this.destroy$)).subscribe((config) => {
-            //console.log('Form configuration updated:', config);
             this.sectionOperationsService.updateDynamicSections(config.sections);
             this.updateNavigationItems();
         });
@@ -602,8 +613,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.formManagerService.isFormValid$.pipe(takeUntil(this.destroy$)).subscribe((isValid) => {
             this.formValidState.set(isValid);
         });
-        this.formManagerService.formData$.pipe(takeUntil(this.destroy$)).subscribe(() => {
+        this.formManagerService.formData$.pipe(takeUntil(this.destroy$)).subscribe((formData) => {
             this.updateNavigationItems();
+
+            // Update basic information data signal
+            const basicInfoData = formData.get('basic-information');
+            this.basicInformationData.set(basicInfoData || null);
         });
 
         this.formManagerService.activeSection$.pipe(takeUntil(this.destroy$)).subscribe(() => {
@@ -674,13 +689,9 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     openAddSectionDialog(): void {
-        console.log('Opening add section dialog...');
         const config = this.formManagerService.getCurrentConfiguration();
-        console.log('Current configuration:', config);
-        console.log('Available sections:', config.allowedSections);
 
         if (!config.allowedSections || config.allowedSections.length === 0) {
-            console.warn('No available sections found!');
             return;
         }
 
@@ -693,7 +704,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         });
 
         dialogRef.closed.subscribe((selectedSectionId) => {
-            console.log('Dialog closed with selection:', selectedSectionId);
             if (selectedSectionId && typeof selectedSectionId === 'string') {
                 this.addSection(selectedSectionId);
             }
@@ -723,108 +733,55 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     onFormDataChange(data: { sectionId: string; data: any }): void {
         this.formManagerService.updateSectionData(data.sectionId, data.data);
 
-        if (
-            data.sectionId.startsWith('disposition-process') ||
-            data.sectionId.startsWith('recall-process') ||
-            data.sectionId.startsWith('complaints-process') ||
-            data.sectionId.startsWith('pv-process') ||
-            data.sectionId.startsWith('returns-process') ||
-            data.sectionId.startsWith('destruction-process') ||
-            data.sectionId.startsWith('shipping-process')
-        ) {
-            return;
-        }
-
-        // Trigger debounced auto-save when form data changes
+        // All sections now have auto-save enabled after fixes
         this.triggerDebouncedAutoSave();
     }
 
     onValidationChange(validation: { sectionId: string; isValid: boolean }): void {
-        // console.log(
-        //     'Container: onValidationChange received for section',
-        //     validation.sectionId,
-        //     '=',
-        //     validation.isValid,
-        // );
         this.formManagerService.updateSectionValidation(validation.sectionId, validation.isValid);
     }
 
     onOrganizationSelected(sectionId: string, organization: any): void {
         this.formManagerService.updateSectionData(sectionId, organization);
-        this.triggerAutoSave(); // Immediate auto-save for entity selection
+        this.triggerAutoSave();
     }
 
     onOrganizationCleared(sectionId: string): void {
         this.formManagerService.updateSectionData(sectionId, null);
-        this.triggerAutoSave(); // Immediate auto-save for entity selection
-    }
-
-    onOrganizationCreated(sectionId: string, organization: any): void {
-        // First update the form data
-        this.formManagerService.updateSectionData(sectionId, organization);
-
-        // Then associate the organization with the CIR if we have a record ID
-        const recordId = this.editingRecordId();
-        if (recordId) {
-            this.clientRecordsService.associateOrganization(recordId, organization.id).subscribe({
-                next: () => {
-                    console.log('Organization associated with CIR successfully');
-                },
-                error: (error) => {
-                    console.error('Failed to associate organization with CIR:', error);
-                },
-            });
-        }
-
-        this.triggerAutoSave(); // Immediate auto-save for entity selection
+        this.triggerAutoSave();
     }
 
     onOrganizationCreatedWithContacts(
         sectionId: string,
         data: { organization: OrganizationResponseDto; contacts: ContactWithRole[] },
     ): void {
-        // Prepare organization data with contacts for form data
         const organizationWithContacts = {
             ...data.organization,
             organizationContacts: data.contacts || [],
         };
-
-        // Update form data with organization + contacts
         this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
-
-        // Create entity_contacts in database immediately
         if (data.contacts && data.contacts.length > 0) {
             this.createOrganizationContactsInDatabase(data.organization.id, data.contacts);
         }
-
-        // Then associate the organization with the CIR if we have a record ID
         const recordId = this.editingRecordId();
         if (recordId) {
             this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
-                next: () => {
-                    console.log('Organization associated with CIR successfully');
-                },
-                error: (error) => {
-                    console.error('Failed to associate organization with CIR:', error);
-                },
+                next: () => {},
+                error: (error) => {},
             });
         }
 
-        this.triggerAutoSave(); // Immediate auto-save for entity selection
+        this.triggerAutoSave();
     }
 
     onOrganizationUpdated(sectionId: string, organization: any): void {
-        // Update the form data - organization is already associated with CIR
         this.formManagerService.updateSectionData(sectionId, organization);
 
-        // Note: For edited organizations, contacts should already be handled within the organization form itself
-        // This is because the user clicks "Save" in the organization section, not here
-        // However, if contacts were passed along, we should handle them here too
         if (organization.organizationContacts && organization.organizationContacts.length > 0) {
             this.createOrganizationContactsInDatabase(organization.id, organization.organizationContacts);
         }
 
-        this.triggerAutoSave(); // Immediate auto-save for entity selection
+        this.triggerAutoSave();
     }
 
     onProductSelected(sectionId: string, product: any): void {
@@ -833,7 +790,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     onContactSelected(sectionId: string, contact: any): void {
-        // Contact selection should trigger immediate auto-save
         this.triggerAutoSave();
     }
 
@@ -842,80 +798,58 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.triggerAutoSave();
     }
 
-    // Debounced auto-save for form data changes
     private triggerDebouncedAutoSave(): void {
-        // Clear existing timeout
         if (this.autoSaveTimeout) {
             clearTimeout(this.autoSaveTimeout);
         }
 
-        // Set new timeout
         this.autoSaveTimeout = setTimeout(() => {
             this.triggerAutoSave();
         }, this.autoSaveDelay);
     }
 
-    // Auto-save functionality
     private async triggerAutoSave(): Promise<void> {
-        // Clear any pending debounced auto-save
         if (this.autoSaveTimeout) {
             clearTimeout(this.autoSaveTimeout);
             this.autoSaveTimeout = null;
         }
-
-        // Only auto-save if we're in edit mode (not during creation)
         if (!this.isEditMode() || !this.editingRecordId()) {
             return;
         }
-
-        // Don't auto-save if we're already saving
         if (this.isSaving()) {
             return;
         }
 
         try {
-            console.log('Triggering auto-save...');
             this.isSaving.set(true);
-
             await this.saveService.saveRecord(false, this.editingRecordId());
 
-            console.log('Auto-save completed successfully');
+            // Show success toast after auto-save
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Auto-saved',
+                detail: 'Your changes have been automatically saved',
+                life: 2000,
+            });
         } catch (error) {
-            console.error('Auto-save failed:', error);
-            // Don't show error message for auto-save failures to avoid disrupting user experience
+            // Show error toast if auto-save fails
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Auto-save failed',
+                detail: 'Failed to save changes automatically',
+                life: 4000,
+            });
         } finally {
             this.isSaving.set(false);
         }
     }
 
     async saveRecord(): Promise<void> {
-        console.log('=== SAVE RECORD START ===');
-        console.log('canSave():', this.canSave());
-        console.log('formValidState:', this.formValidState());
-        console.log('Triggering global validation before save...');
         this.triggerGlobalValidation();
-
         await new Promise((resolve) => setTimeout(resolve, 200));
 
-        console.log('After validation - canSave():', this.canSave());
-        console.log('After validation - formValidState:', this.formValidState());
-
-        if (!this.canSave()) {
-            console.log('Required sections validation failed - showing error message');
-            this.messageService.add({
-                severity: 'error',
-                summary: 'Validation Error',
-                detail: 'Please correct the errors in required sections before saving.',
-                life: 5000,
-            });
-
-            return;
-        }
-
         const hasDataValidationErrors = this.checkSectionsWithDataForErrors();
-        console.log('Sections with data have validation errors:', hasDataValidationErrors);
         if (hasDataValidationErrors) {
-            console.log('Sections with data have validation errors - showing error message');
             this.messageService.add({
                 severity: 'error',
                 summary: 'Validation Error',
@@ -925,10 +859,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
             return;
         }
-
-        console.log('All validation passed - proceeding with save');
-
-        // Continue with save logic...
         this.isSaving.set(true);
 
         try {
@@ -958,7 +888,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 this.formManagerService.setBaselineData(formData);
             });
         } catch (error) {
-            console.error('Error saving client record:', error);
             this.messageService.add({
                 severity: 'error',
                 summary: 'Error',
@@ -994,9 +923,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         if (sectionData?.id && clientRecordId) {
             try {
                 await this.deleteSectionFromDatabase(sectionToRemove.id, sectionData.id, clientRecordId);
-                console.log(`Successfully deleted section ${sectionToRemove.id} from database`);
             } catch (error) {
-                console.error(`Error deleting section ${sectionToRemove.id}:`, error);
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
@@ -1062,8 +989,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             await this.clientRecordsService.disassociateOrganization(clientRecordId, configId).toPromise();
         } else if (sectionId.startsWith('products')) {
             await this.clientRecordsService.disassociateProduct(clientRecordId, configId).toPromise();
-        } else {
-            console.log('Unknown section type, no action taken:', sectionId);
         }
     }
 
@@ -1077,33 +1002,24 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     checkSectionsWithDataForErrors(): boolean {
-        console.log('Checking sections with data for errors...');
-
         const formData = this.formManagerService.getFormData();
         const validationState = this.validationService.getValidationMap();
-
-        console.log('Form data:', formData);
-        console.log('Validation state:', validationState);
 
         for (const [sectionId, data] of Object.entries(formData)) {
             if (sectionId === 'basic-information') {
                 continue;
             }
 
-            if (this.sectionHasMeaningfulData(sectionId, data)) {
-                console.log(`Section ${sectionId} has data:`, data);
+            const hasMeaningfulData = this.sectionHasMeaningfulData(sectionId, data);
+            const isValid = validationState.get(sectionId);
 
-                const isValid = validationState.get(sectionId);
-                console.log(`Section ${sectionId} validation state:`, isValid);
-
+            if (hasMeaningfulData) {
                 if (isValid === false) {
-                    console.log(`Section ${sectionId} has validation errors`);
                     return true;
                 }
             }
         }
 
-        console.log('No sections with data have validation errors');
         return false;
     }
 
@@ -1122,7 +1038,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     triggerGlobalValidation(): void {
-        console.log('Triggering global validation');
         const validateEvent = new CustomEvent('validateAllForms', {
             bubbles: true,
             detail: { source: 'globalSave' },
@@ -1159,12 +1074,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                     await this.clientRecordsService
                         .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
                         .toPromise();
-                } catch (error) {
-                    console.error(
-                        `Failed to create entity_contact for contact ${contact.id} in organization ${organizationId}:`,
-                        error,
-                    );
-                }
+                } catch (error) {}
             }
         }
     }

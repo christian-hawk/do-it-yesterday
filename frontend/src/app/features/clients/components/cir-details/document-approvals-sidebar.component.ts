@@ -39,23 +39,19 @@ export class DocumentApprovalsSidebarComponent implements OnInit {
     constructor(private clientRecordsService: ClientRecordsService) {}
 
     ngOnInit(): void {
-        console.log('DocumentApprovalsSidebarComponent: clientRecordId:', this.clientRecordId);
         if (this.clientRecordId) {
             this.loadDocumentApprovals();
         }
     }
 
     private loadDocumentApprovals(): void {
-        console.log('Loading document approvals for client:', this.clientRecordId);
         this.isLoading.set(true);
         this.clientRecordsService.getDocumentApprovals(this.clientRecordId).subscribe({
             next: (approvals) => {
-                console.log('Document approvals loaded:', approvals);
                 this.documentApprovals.set(approvals);
                 this.isLoading.set(false);
             },
             error: (error) => {
-                console.error('Error loading document approvals:', error);
                 this.documentApprovals.set([]);
                 this.isLoading.set(false);
             },

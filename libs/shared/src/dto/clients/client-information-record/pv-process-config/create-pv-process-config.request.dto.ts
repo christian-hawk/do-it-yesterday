@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID, ValidateIf } from 'class-validator';
 
 export class CreatePvProcessConfigRequestDto {
     /**
@@ -6,6 +6,7 @@ export class CreatePvProcessConfigRequestDto {
      * @example '123e4567-e89b-12d3-a456-426614174000'
      */
     @IsOptional()
+    @ValidateIf((o) => o.aeAssessmentOrganizationId !== '' && o.aeAssessmentOrganizationId != null)
     @IsUUID()
     aeAssessmentOrganizationId?: string;
 
@@ -14,6 +15,7 @@ export class CreatePvProcessConfigRequestDto {
      * @example 'ae.reports@example.com'
      */
     @IsOptional()
+    @ValidateIf((o) => o.aeReportingEmail !== '' && o.aeReportingEmail != null)
     @IsEmail()
     aeReportingEmail?: string;
 
@@ -22,6 +24,7 @@ export class CreatePvProcessConfigRequestDto {
      * @example '123e4567-e89b-12d3-a456-426614174001'
      */
     @IsOptional()
+    @ValidateIf((o) => o.pmsOrganizationId !== '' && o.pmsOrganizationId != null)
     @IsUUID()
     pmsOrganizationId?: string;
 
@@ -30,6 +33,7 @@ export class CreatePvProcessConfigRequestDto {
      * @example 'pms@example.com'
      */
     @IsOptional()
+    @ValidateIf((o) => o.pmsEmail !== '' && o.pmsEmail != null)
     @IsEmail()
     pmsEmail?: string;
 
@@ -38,6 +42,7 @@ export class CreatePvProcessConfigRequestDto {
      * @example '123e4567-e89b-12d3-a456-426614174002'
      */
     @IsOptional()
+    @ValidateIf((o) => o.literatureSearchOrganizationId !== '' && o.literatureSearchOrganizationId != null)
     @IsUUID()
     literatureSearchOrganizationId?: string;
 

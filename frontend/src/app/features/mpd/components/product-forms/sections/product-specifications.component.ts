@@ -223,7 +223,7 @@ import { MessageService } from 'primeng/api';
         </p-dialog>
 
         <p-confirmDialog></p-confirmDialog>
-        <p-toast></p-toast>
+        <p-toast position="bottom-right"></p-toast>
     `,
 })
 export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChanges {

@@ -48,11 +48,20 @@ import {
                     </div>
                     <div class="flex items-center space-x-2">
                         <p-button
+                            severity="secondary"
+                            variant="text"
+                            size="small"
+                            icon="pi pi-pencil"
+                            (click)="editContact(contact)"
+                            title="Edit contact"
+                        />
+                        <p-button
                             severity="danger"
                             variant="text"
                             size="small"
                             icon="pi pi-trash"
                             (click)="removeContact(contact.id)"
+                            title="Remove contact"
                         />
                     </div>
                 </div>
@@ -90,8 +99,20 @@ export class OrganizationContactsManagerComponent implements OnInit, OnDestroy {
     }
 
     showAddContactDialog() {
+        this.openContactDialog();
+    }
+
+    editContact(contact: ContactWithRole) {
+        this.openContactDialog(contact);
+    }
+
+    private openContactDialog(contactToEdit?: ContactWithRole) {
         const dialogRef = this.dialog.open(AddContactToOrganizationDialogComponent);
         const componentInstance = dialogRef.componentInstance! as AddContactToOrganizationDialogComponent;
+
+        if (contactToEdit) {
+            componentInstance.setEditMode(contactToEdit);
+        }
 
         componentInstance.contactAdded.subscribe((contactData: ContactToOrganizationData) => {
             const contactWithRole: ContactWithRole = {

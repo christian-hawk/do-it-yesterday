@@ -16,7 +16,7 @@ import { ToastModule } from 'primeng/toast';
     imports: [CommonModule, ButtonModule, CardModule, TableModule, ToastModule, ConfirmDialogModule, TagModule],
     providers: [ConfirmationService, MessageService],
     template: `
-        <p-toast></p-toast>
+        <p-toast position="bottom-right"></p-toast>
         <p-confirmDialog header="Confirmation" icon="pi pi-exclamation-triangle"></p-confirmDialog>
 
         <div class="flex justify-between items-center mb-6">

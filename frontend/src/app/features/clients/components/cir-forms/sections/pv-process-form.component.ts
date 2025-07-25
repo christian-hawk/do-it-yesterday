@@ -23,7 +23,6 @@ interface PvProcessConfig {
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
-                <!-- AE Assessment Configuration -->
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Adverse Event (AE) Assessment</h4>
 
@@ -56,8 +55,6 @@ interface PvProcessConfig {
                         </div>
                     </div>
                 </div>
-
-                <!-- PMS Configuration -->
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Post-Market Surveillance (PMS)</h4>
 
@@ -90,8 +87,6 @@ interface PvProcessConfig {
                         </div>
                     </div>
                 </div>
-
-                <!-- Literature Search Configuration -->
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Literature Search</h4>
 
@@ -106,8 +101,6 @@ interface PvProcessConfig {
                         (organizationCreated)="onLiteratureOrganizationSelected($event)"
                     />
                 </div>
-
-                <!-- Notes -->
                 <div class="form-field">
                     <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
@@ -129,11 +122,11 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
 
     createForm(): FormGroup {
         return this.fb.group({
-            id: [''],
+            id: [null],
             aeAssessmentOrganizationId: [''],
-            aeReportingEmail: ['', [Validators.email]],
+            aeReportingEmail: [''],
             pmsOrganizationId: [''],
-            pmsEmail: ['', [Validators.email]],
+            pmsEmail: [''],
             literatureSearchOrganizationId: [''],
             notes: [''],
         });
@@ -143,17 +136,14 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         super.ngOnInit();
 
         if (this.initialData) {
-            console.log('PV process form initializing with data:', this.initialData);
             this.form.patchValue(this.initialData);
         }
     }
 
-    // AE Assessment Organization getter
     get initialAeOrganization(): any {
         const organizationId = this.initialData?.aeAssessmentOrganizationId;
         if (organizationId) {
             if (this.initialData?.aeAssessmentOrganization) {
-                // Full organization object available
                 return {
                     id: organizationId,
                     organizationName: this.initialData.aeAssessmentOrganization.organizationName,
@@ -161,7 +151,6 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
                     address: this.initialData.aeAssessmentOrganization.address,
                 };
             } else {
-                // Only ID available - organization selector will load it
                 return { id: organizationId };
             }
         }
@@ -182,12 +171,10 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.formChange.emit(this.form.value);
     }
 
-    // PMS Organization getter
     get initialPmsOrganization(): any {
         const organizationId = this.initialData?.pmsOrganizationId;
         if (organizationId) {
             if (this.initialData?.pmsOrganization) {
-                // Full organization object available
                 return {
                     id: organizationId,
                     organizationName: this.initialData.pmsOrganization.organizationName,
@@ -195,7 +182,6 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
                     address: this.initialData.pmsOrganization.address,
                 };
             } else {
-                // Only ID available - organization selector will load it
                 return { id: organizationId };
             }
         }
@@ -216,12 +202,10 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.formChange.emit(this.form.value);
     }
 
-    // Literature Search Organization getter
     get initialLiteratureOrganization(): any {
         const organizationId = this.initialData?.literatureSearchOrganizationId;
         if (organizationId) {
             if (this.initialData?.literatureSearchOrganization) {
-                // Full organization object available
                 return {
                     id: organizationId,
                     organizationName: this.initialData.literatureSearchOrganization.organizationName,
@@ -229,7 +213,6 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
                     address: this.initialData.literatureSearchOrganization.address,
                 };
             } else {
-                // Only ID available - organization selector will load it
                 return { id: organizationId };
             }
         }

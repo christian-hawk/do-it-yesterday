@@ -25,21 +25,21 @@ export class MandatoryProblemReportingConfigEntity {
     @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
-    @ApiProperty({ description: 'Company Doing Assessment Organization ID' })
-    @Column({ type: 'uuid', nullable: true, name: 'company_doing_assessment_id' })
-    companyDoingAssessmentId: string;
+    @ApiProperty({ example: 'Jazz Pharmaceuticals', description: 'Assessment Organization Name' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    assessmentOrganization: string;
 
     @ApiProperty({ example: 'assessment@example.com', description: 'Email for assessment company' })
     @Column({ type: 'varchar', length: 255, nullable: true })
     assessmentEmail: string;
 
-    @ApiProperty({ description: 'Company Responsible for Reporting Organization ID' })
-    @Column({ type: 'uuid', nullable: true, name: 'company_responsible_for_reporting_id' })
-    companyResponsibleForReportingId: string;
-
-    @ApiProperty({ example: 'reporting@example.com', description: 'Email for reporting company' })
+    @ApiProperty({ example: 'Q&C', description: 'Reporting to HC Organization Name' })
     @Column({ type: 'varchar', length: 255, nullable: true })
-    reportingEmail: string;
+    reportingToHCOrganization: string;
+
+    @ApiProperty({ example: 'hc.reports@example.com', description: 'Email for reporting to HC' })
+    @Column({ type: 'varchar', length: 255, nullable: true })
+    reportingToHCEmail: string;
 
     @ApiProperty({ example: 'Process notes', description: 'Notes on the process' })
     @Column({ type: 'text', nullable: true })

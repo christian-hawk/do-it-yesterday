@@ -36,7 +36,7 @@ import { OrganizationFormComponent } from '../../../shared/components/entity-sel
     ],
     providers: [MessageService, ConfirmationService],
     template: `
-        <p-toast />
+        <p-toast position="bottom-right" />
         <p-confirmDialog />
 
         <div class="p-6">

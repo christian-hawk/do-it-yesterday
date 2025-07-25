@@ -260,7 +260,6 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                     this.isSearching = false;
                 },
                 error: (error) => {
-                    console.error('Error searching contacts:', error);
                     this.isSearching = false;
                 },
             });
@@ -275,9 +274,7 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                     this.allContacts.set(result.items);
                     this.filteredContacts = result.items;
                 },
-                error: (error) => {
-                    console.error('Error loading contacts:', error);
-                },
+                error: (error) => {},
             });
     }
 
@@ -286,7 +283,6 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     onDropdownShow(): void {
-        // Load contacts lazily when dropdown is opened
         if (this.allContacts().length === 0) {
             this.loadInitialContacts();
         }
@@ -346,7 +342,6 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                     this.emitValidationChange();
                 },
                 error: (error: any) => {
-                    console.error('Error loading contact:', error);
                     this.selectedContact.set(null);
                     this.emitValidationChange();
                 },
@@ -376,13 +371,10 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                         this.closeCreateModal();
                         this.allContacts.update((contacts) => [...contacts, contact]);
                         this.filteredContacts = [...this.filteredContacts, contact];
-                        // Invalidate cache since we created a new contact
                         this.entityCacheService.invalidateContactsCache();
                         this.emitValidationChange();
                     },
-                    error: (error: any) => {
-                        console.error('Error creating contact:', error);
-                    },
+                    error: (error: any) => {},
                 });
         }
     }

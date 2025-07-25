@@ -1,93 +1,41 @@
-import { IsBoolean, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsOptional, IsString, IsUUID, ValidateIf, MaxLength } from 'class-validator';
 
 export class CreateMandatoryProblemReportingConfigRequestDto {
     /**
-     * Product ID reference
-     * @example '123e4567-e89b-12d3-a456-426614174000'
-     */
-    @IsOptional()
-    @IsUUID()
-    productId?: string;
-
-    /**
-     * QCO Contact ID for regulatory compliance
-     * @example '123e4567-e89b-12d3-a456-426614174001'
-     */
-    @IsOptional()
-    @IsUUID()
-    qcoContactId?: string;
-
-    /**
-     * Client regulatory contact ID
-     * @example '123e4567-e89b-12d3-a456-426614174002'
-     */
-    @IsOptional()
-    @IsUUID()
-    clientRegulatoryContactId?: string;
-
-    /**
-     * Quality Person (QP) contact ID
-     * @example '123e4567-e89b-12d3-a456-426614174003'
-     */
-    @IsOptional()
-    @IsUUID()
-    qpContactId?: string;
-
-    /**
-     * Reporting timeline in days
-     * @example 15
+     * Assessment Organization (text field, not UUID)
+     * @example 'Jazz Pharmaceuticals'
      */
     @IsOptional()
     @IsString()
-    reportingTimelineDays?: string;
+    @MaxLength(255)
+    assessmentOrganization?: string;
 
     /**
-     * Is incident investigation required?
-     * @example true
-     */
-    @IsOptional()
-    @IsBoolean()
-    incidentInvestigationRequired?: boolean;
-
-    /**
-     * CAPA (Corrective and Preventive Action) required?
-     * @example true
-     */
-    @IsOptional()
-    @IsBoolean()
-    capaRequired?: boolean;
-
-    /**
-     * Regulatory notification required?
-     * @example true
-     */
-    @IsOptional()
-    @IsBoolean()
-    regulatoryNotificationRequired?: boolean;
-
-    /**
-     * Customer notification required?
-     * @example false
-     */
-    @IsOptional()
-    @IsBoolean()
-    customerNotificationRequired?: boolean;
-
-    /**
-     * Reference to mandatory reporting form
-     * @example 'MDR-FORM-2024-v1.2'
+     * Assessment Email
+     * @example 'assessment@client.com'
      */
     @IsOptional()
     @IsString()
-    reportingFormReference?: string;
+    @MaxLength(255)
+    assessmentEmail?: string;
 
     /**
-     * Applicable regulatory standards
-     * @example 'ISO 13485, 21 CFR 820'
+     * Reporting to HC Organization (text field, not UUID)
+     * @example 'Q&C'
      */
     @IsOptional()
     @IsString()
-    applicableStandards?: string;
+    @MaxLength(255)
+    reportingToHCOrganization?: string;
+
+    /**
+     * Reporting to HC Email
+     * @example 'hc.reports@qccompany.com'
+     */
+    @IsOptional()
+    @IsString()
+    @MaxLength(255)
+    reportingToHCEmail?: string;
 
     /**
      * Notes

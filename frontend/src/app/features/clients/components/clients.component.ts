@@ -28,7 +28,6 @@ interface ClientStatistics {
 
         <div class="p-10">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <!-- Client Information Records -->
                 <button
                     (click)="navigateTo('/clients/records')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
@@ -47,7 +46,6 @@ interface ClientStatistics {
                     </div>
                 </button>
 
-                <!-- Client Profiles -->
                 <button
                     (click)="comingSoon('Client Profiles')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
@@ -66,7 +64,6 @@ interface ClientStatistics {
                     </div>
                 </button>
 
-                <!-- Import & Export -->
                 <button
                     (click)="comingSoon('Import & Export')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
@@ -85,7 +82,6 @@ interface ClientStatistics {
                     </div>
                 </button>
 
-                <!-- Access Control -->
                 <button
                     (click)="comingSoon('Access Control')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
@@ -104,7 +100,6 @@ interface ClientStatistics {
                     </div>
                 </button>
 
-                <!-- Settings & Configuration -->
                 <button
                     (click)="comingSoon('Settings & Configuration')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
@@ -123,7 +118,6 @@ interface ClientStatistics {
                     </div>
                 </button>
 
-                <!-- Analytics & Reports -->
                 <button
                     (click)="comingSoon('Analytics & Reports')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
@@ -143,7 +137,6 @@ interface ClientStatistics {
                 </button>
             </div>
 
-            <!-- Quick Stats -->
             <div class="mt-8 border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
                 <div class="p-6">
                     <h3 class="text-xl font-bold mb-6">Quick Statistics</h3>

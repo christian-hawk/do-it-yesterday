@@ -4,6 +4,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { OrganizationResponseDto, ContactWithRoleResponseDto } from '@qc/shared';
+import { EntityCacheService } from '../../../../core/services/entity-cache.service';
 
 type ContactWithRole = ContactWithRoleResponseDto;
 
@@ -117,6 +118,7 @@ type ContactWithRole = ContactWithRoleResponseDto;
 })
 export class OrganizationsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
+    private entityCacheService = inject(EntityCacheService);
 
     @Input() clientRecordId!: string;
 
@@ -142,7 +144,7 @@ export class OrganizationsTabComponent implements OnInit {
                     }
 
                     const contactRequests = organizations.map((org) =>
-                        this.clientRecordsService.getContactsForOrganization(org.id).pipe(
+                        this.entityCacheService.getOrganizationContacts(org.id).pipe(
                             catchError(() => of([])),
                             switchMap((contacts) => of({ orgId: org.id, contacts })),
                         ),

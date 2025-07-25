@@ -18,13 +18,13 @@ import { PackagingComponentsService } from '../services/packaging-components.ser
 import { BatchRecordsService } from '../services/batch-records.service';
 import { ChangeControlFormsService } from '../services/change-control-forms.service';
 import { DeviationsService } from '../services/deviations.service';
-import { 
+import {
     ProductTestingRequirementsEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     BatchRecordsEntity,
     ChangeControlFormsEntity,
-    DeviationsEntity 
+    DeviationsEntity,
 } from '../entities';
 import { OrganizationType } from '@qc/shared/enums';
 

@@ -31,15 +31,15 @@ export interface OrganizationRoleData {
         CheckboxModule,
     ],
     template: `
-        <div class="dialog-container">
-            <div class="dialog-header">
+        <div class="w-[500px] max-w-[90vw] bg-white rounded-lg shadow-2xl">
+            <div class="flex justify-between items-center p-6 border-b border-gray-200">
                 <h2 class="text-xl font-semibold text-gray-900">Organization Role</h2>
                 <button type="button" class="p-2 hover:bg-gray-100 rounded-lg" (click)="close()">
                     <i class="pi pi-times text-gray-400"></i>
                 </button>
             </div>
 
-            <div class="dialog-content">
+            <div class="p-6">
                 <form [formGroup]="organizationRoleForm" class="space-y-4">
                     <div>
                         <qc-organization-selector
@@ -87,7 +87,7 @@ export interface OrganizationRoleData {
                 </form>
             </div>
 
-            <div *ngIf="!organizationSelectorInCreateMode" class="dialog-footer">
+            <div *ngIf="!organizationSelectorInCreateMode" class="flex justify-end gap-2 p-6 border-t border-gray-200">
                 <p-button label="Cancel" severity="secondary" variant="outlined" (onClick)="close()" />
                 <p-button
                     label="Save"
@@ -98,39 +98,6 @@ export interface OrganizationRoleData {
             </div>
         </div>
     `,
-    styles: [
-        `
-            .dialog-container {
-                width: 500px;
-                max-width: 90vw;
-                background: white;
-                border-radius: 8px;
-                box-shadow:
-                    0 20px 25px -5px rgba(0, 0, 0, 0.1),
-                    0 10px 10px -5px rgba(0, 0, 0, 0.04);
-            }
-
-            .dialog-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 1.5rem;
-                border-bottom: 1px solid #e5e7eb;
-            }
-
-            .dialog-content {
-                padding: 1.5rem;
-            }
-
-            .dialog-footer {
-                display: flex;
-                justify-content: flex-end;
-                gap: 0.5rem;
-                padding: 1.5rem;
-                border-top: 1px solid #e5e7eb;
-            }
-        `,
-    ],
 })
 export class AddOrganizationRoleDialogComponent extends DialogBaseComponent implements OnInit {
     @Output() organizationRoleAdded = new EventEmitter<OrganizationRoleData>();

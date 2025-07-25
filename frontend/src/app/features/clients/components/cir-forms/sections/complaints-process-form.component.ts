@@ -203,12 +203,12 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
     createForm(): FormGroup {
         return this.fb.group({
             intakeReportOrganizationId: [''],
-            id: [''],
-            intakeReportEmail: ['', [Validators.email]],
+            id: [null],
+            intakeReportEmail: [''],
             intakeReportPhone: [''],
-            firstProvidedToEmail: ['', [Validators.email]],
-            qncReceivesFromEmail: ['', [Validators.email]],
-            qncSendsToEmail: ['', [Validators.email]],
+            firstProvidedToEmail: [''],
+            qncReceivesFromEmail: [''],
+            qncSendsToEmail: [''],
             reconciliationRequired: [false],
             reconciliationFrequency: [''],
             investigationReportFrom: [''],

@@ -18,7 +18,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                     <div>
                         <qc-contact-selector
                             label="Emergency Contact 1"
-                            [required]="true"
+                            [required]="false"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
                             [initialValue]="initialEmergencyContact1"
@@ -32,7 +32,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                     <div>
                         <qc-contact-selector
                             label="Emergency Contact 2"
-                            [required]="true"
+                            [required]="false"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
                             [initialValue]="initialEmergencyContact2"
@@ -46,7 +46,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                     <div>
                         <qc-contact-selector
                             label="Reporting to HC Contact"
-                            [required]="true"
+                            [required]="false"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
                             [initialValue]="initialReportingToHcContact"
@@ -60,7 +60,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                     <div>
                         <qc-contact-selector
                             label="Follow-up to HC Contact"
-                            [required]="true"
+                            [required]="false"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
                             [initialValue]="initialFollowUpToHcContact"
@@ -98,10 +98,11 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
 
     createForm(): FormGroup {
         return this.fb.group({
-            emergencyContact1Id: ['', [Validators.required]],
-            emergencyContact2Id: ['', [Validators.required]],
-            reportingToHcContactId: ['', [Validators.required]],
-            followUpToHcContactId: ['', [Validators.required]],
+            id: [null],
+            emergencyContact1Id: [''],
+            emergencyContact2Id: [''],
+            reportingToHcContactId: [''],
+            followUpToHcContactId: [''],
             notes: ['', [Validators.maxLength(1000)]],
         });
     }
@@ -131,7 +132,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             emergencyContact1Id: contact.id,
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact1Cleared(): void {
@@ -139,7 +140,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             emergencyContact1Id: '',
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact2Selected(contact: any): void {
@@ -147,7 +148,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             emergencyContact2Id: contact.id,
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact2Cleared(): void {
@@ -155,7 +156,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             emergencyContact2Id: '',
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onReportingToHcContactSelected(contact: any): void {
@@ -163,7 +164,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             reportingToHcContactId: contact.id,
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onReportingToHcContactCleared(): void {
@@ -171,7 +172,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             reportingToHcContactId: '',
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onFollowUpToHcContactSelected(contact: any): void {
@@ -179,7 +180,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             followUpToHcContactId: contact.id,
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onFollowUpToHcContactCleared(): void {
@@ -187,7 +188,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             followUpToHcContactId: '',
         });
         this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact1ValidationChange(isValid: boolean): void {
@@ -199,7 +200,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
                 control.setErrors({ required: true });
             }
         }
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact2ValidationChange(isValid: boolean): void {
@@ -211,7 +212,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
                 control.setErrors({ required: true });
             }
         }
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onReportingToHcContactValidationChange(isValid: boolean): void {
@@ -223,7 +224,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
                 control.setErrors({ required: true });
             }
         }
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     onFollowUpToHcContactValidationChange(isValid: boolean): void {
@@ -235,36 +236,26 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
                 control.setErrors({ required: true });
             }
         }
-        this.validationChange.emit(this.isValid);
+        this.validationChange.emit(this.form.valid);
     }
 
     validateAndShowErrors(): void {
-        console.log('Form validation - Status:', this.form.status);
-
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
-
-        // Mark selector components as touched to trigger validation
         this.emergencyContact1Selector?.markAsTouched();
         this.emergencyContact2Selector?.markAsTouched();
         this.reportingToHcContactSelector?.markAsTouched();
         this.followUpToHcContactSelector?.markAsTouched();
 
         if (this.form.invalid) {
-            console.log('Form contains errors');
-            // Scroll to first error field
             const firstErrorField = document.querySelector('.border-red-500');
             if (firstErrorField) {
                 firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-        } else {
-            console.log('Form is valid!');
         }
     }
 
-    // BaseFormComponent interface method
     override validate(): boolean {
-        console.log('Recall process form validate() called');
         this.validateAndShowErrors();
         return this.form.valid;
     }

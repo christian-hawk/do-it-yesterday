@@ -30,17 +30,6 @@ import { ContactWithRole, ContactFormData, ContactFormConfig } from '../../inter
                 </div>
 
                 <div class="form-field">
-                    <label class="block text-sm mb-1">Position Title</label>
-                    <input
-                        pInputText
-                        formControlName="positionTitle"
-                        placeholder="Job title"
-                        class="w-full"
-                        [readonly]="readonly()"
-                    />
-                </div>
-
-                <div class="form-field">
                     <label class="block text-sm mb-1">Email *</label>
                     <input
                         pInputText
@@ -54,6 +43,17 @@ import { ContactWithRole, ContactFormData, ContactFormConfig } from '../../inter
                     <div *ngIf="getFieldError('email')" class="text-rose-500 text-sm mt-1">
                         {{ getFieldError('email') }}
                     </div>
+                </div>
+
+                <div class="form-field">
+                    <label class="block text-sm mb-1">Position Title</label>
+                    <input
+                        pInputText
+                        formControlName="positionTitle"
+                        placeholder="Job title"
+                        class="w-full"
+                        [readonly]="readonly()"
+                    />
                 </div>
 
                 <div class="form-field">
@@ -191,9 +191,16 @@ export class ContactFormComponent implements OnInit, OnDestroy {
         this.saving.set(true);
         const formData: ContactFormData = this.form.value;
 
+        const cleanFormData = {
+            fullName: formData.fullName,
+            positionTitle: formData.positionTitle,
+            email: formData.email,
+            phone: formData.phone,
+        };
+
         const operation = this.isEditMode()
-            ? this.contactFormService.updateContact(formData.id!, formData)
-            : this.contactFormService.createContact(formData);
+            ? this.contactFormService.updateContact(formData.id!, cleanFormData)
+            : this.contactFormService.createContact(cleanFormData);
 
         operation.pipe(takeUntil(this.destroy$)).subscribe({
             next: (result) => {
@@ -201,11 +208,9 @@ export class ContactFormComponent implements OnInit, OnDestroy {
                 if (result.success && result.contact) {
                     this.save.emit(result.contact);
                 } else {
-                    console.error('Contact operation failed:', result.error);
                 }
             },
             error: (error) => {
-                console.error('Contact operation error:', error);
                 this.saving.set(false);
             },
         });

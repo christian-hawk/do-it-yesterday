@@ -139,7 +139,7 @@ type ClientRecord = ClientInformationRecordResponseDto;
 
         <p-contextMenu #cm [model]="contextMenuItems" appendTo="body" />
         <p-confirmDialog />
-        <p-toast />
+        <p-toast position="bottom-right" />
     `,
 })
 export class ClientInformationRecordsComponent implements OnInit {

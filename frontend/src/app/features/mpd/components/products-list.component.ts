@@ -122,7 +122,7 @@ import { HeaderComponent } from '@/app/shared/components';
 
         <p-contextMenu #cm [model]="contextMenuItems" appendTo="body" />
         <p-confirmDialog />
-        <p-toast />
+        <p-toast position="bottom-right" />
     `,
 })
 export class ProductsListComponent implements OnInit {

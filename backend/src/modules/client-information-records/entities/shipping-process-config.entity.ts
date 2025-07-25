@@ -8,11 +8,11 @@ export class ShippingProcessConfigEntity {
     id: string;
 
     @ApiProperty({ description: 'Warehouse Detail ID reference' })
-    @Column({ type: 'uuid', name: 'warehouse_detail_id' })
+    @Column({ type: 'uuid', name: 'warehouse_detail_id', nullable: true })
     warehouseDetailId: string;
 
     @ApiProperty({ description: 'Product ID reference' })
-    @Column({ type: 'uuid', name: 'product_id' })
+    @Column({ type: 'uuid', name: 'product_id', nullable: true })
     productId: string;
 
     @ApiProperty({ example: 'Inbound', description: 'Shipping direction (Inbound or Outbound)' })

@@ -351,6 +351,7 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
 
     createForm(): FormGroup {
         return this.fb.group({
+            id: [null],
             warehouseDetailId: [''],
             productId: [''],
             direction: [''],
@@ -382,7 +383,6 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
 
     private loadWarehouseOptions(): void {
         if (!this.clientRecordId) {
-            console.log('No client record ID provided, cannot load warehouses');
             return;
         }
 
@@ -393,7 +393,6 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (warehouses) => {
-                    console.log('Loaded warehouses:', warehouses);
                     this.warehouseOptions = warehouses.map((warehouse) => ({
                         label: warehouse.warehouseName || `Warehouse ${warehouse.id}`,
                         value: warehouse.id,
@@ -401,7 +400,6 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
                     this.isLoadingWarehouses = false;
                 },
                 error: (error) => {
-                    console.error('Error loading warehouses:', error);
                     this.warehouseOptions = [];
                     this.isLoadingWarehouses = false;
                 },
@@ -409,29 +407,18 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
     }
 
     onWarehouseSelected(event: any): void {
-        console.log('Warehouse selected:', event.value);
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
     }
 
     createNewWarehouse(): void {
         if (!this.clientRecordId) {
-            console.error('Cannot create warehouse: no client record ID');
             return;
         }
 
-        // TODO: Open warehouse creation dialog or navigate to warehouse form
-        console.log('Creating new warehouse for client:', this.clientRecordId);
-
-        // For now, just show an alert - you can implement a proper dialog later
         alert(
             'Warehouse creation functionality will be implemented here. For now, please use the Warehouse Details section to create a new warehouse.',
         );
-    }
-
-    reloadWarehouseOptions(): void {
-        console.log('Reloading warehouse options...');
-        this.loadWarehouseOptions();
     }
 
     get initialLogisticsContact(): any {
@@ -512,12 +499,12 @@ export class ShippingProcessFormComponent extends BaseFormComponent implements O
     }
 
     onProductValidationChange(isValid: boolean): void {
-        // Product is not required in this form, but we track validation state for potential future use
-        this.validationChange.emit(this.isValid);
+        // Product validation doesn't affect overall form since it's not required
+        this.validationChange.emit(this.form.valid);
     }
 
     onLogisticsContactValidationChange(isValid: boolean): void {
-        // Logistics contact is not required in this form, but we track validation state for potential future use
-        this.validationChange.emit(this.isValid);
+        // Contact validation doesn't affect overall form since it's not required
+        this.validationChange.emit(this.form.valid);
     }
 }

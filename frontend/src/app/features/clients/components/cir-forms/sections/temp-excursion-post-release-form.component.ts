@@ -8,7 +8,6 @@ import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection';
 import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
 
 interface TempExcursionPostReleaseConfig {
     howEventLogged: string;
@@ -73,7 +72,6 @@ interface TempExcursionPostReleaseConfig {
                     />
                 </div>
 
-                <!-- Client QA Contact -->
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Client QA Contact</h4>
 
@@ -97,7 +95,6 @@ interface TempExcursionPostReleaseConfig {
                     </div>
                 </div>
 
-                <!-- Client Procedure -->
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Client Procedure</h4>
 
@@ -116,7 +113,6 @@ interface TempExcursionPostReleaseConfig {
                     </div>
                 </div>
 
-                <!-- Notes -->
                 <div class="form-field">
                     <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
@@ -145,9 +141,10 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
 
     createForm(): FormGroup {
         return this.fb.group({
+            id: [null],
             howEventLogged: [''],
             intakeOrganizationId: [''],
-            clientQaContactEmail: ['', [Validators.email]],
+            clientQaContactEmail: [''],
             clientProcedureRef: [''],
             notes: [''],
         });
@@ -166,7 +163,6 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
         const organizationId = this.initialData?.intakeOrganizationId;
         if (organizationId) {
             if (this.initialData?.intakeOrganization) {
-                // Full organization object available
                 return {
                     id: organizationId,
                     organizationName: this.initialData.intakeOrganization.organizationName,
@@ -174,7 +170,6 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
                     address: this.initialData.intakeOrganization.address,
                 };
             } else {
-                // Only ID available - organization selector will load it
                 return { id: organizationId };
             }
         }
@@ -182,7 +177,6 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
     }
 
     onOrganizationSelected(organization: any): void {
-        console.log('Organization selected:', organization);
         this.form.patchValue({
             intakeOrganizationId: organization.id,
         });
@@ -191,7 +185,6 @@ export class TempExcursionPostReleaseFormComponent extends BaseFormComponent imp
     }
 
     onOrganizationCleared(): void {
-        console.log('Organization cleared');
         this.form.patchValue({
             intakeOrganizationId: '',
         });

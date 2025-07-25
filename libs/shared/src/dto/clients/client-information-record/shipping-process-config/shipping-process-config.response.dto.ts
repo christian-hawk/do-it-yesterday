@@ -16,57 +16,99 @@ export class ShippingProcessConfigResponseDto {
     clientInformationRecordId: string;
 
     /**
-     * Shipping direction (INBOUND or OUTBOUND)
-     * @example 'INBOUND'
-     */
-    @Expose()
-    shippingDirection: string;
-
-    /**
-     * Shipping couriers used
-     * @example 'Lynden Logistics'
-     */
-    @Expose()
-    shippingCouriers?: string;
-
-    /**
-     * Client Logistics Contact ID
+     * Warehouse Detail ID reference
      * @example '123e4567-e89b-12d3-a456-426614174000'
      */
     @Expose()
-    clientLogisticsContactId?: string;
+    warehouseDetailId?: string;
 
     /**
-     * Shipment notification email
-     * @example 'derry.ofarrell@jazzpharma.com'
+     * Product ID reference
+     * @example '123e4567-e89b-12d3-a456-426614174000'
      */
     @Expose()
-    shipmentNotificationEmail?: string;
+    productId?: string;
 
     /**
-     * Advance notification requirements
-     * @example 'Standard advance notification required'
+     * Shipping direction (Inbound or Outbound)
+     * @example 'Inbound'
      */
     @Expose()
-    advanceNotificationReq?: string;
+    direction?: string;
 
     /**
-     * Delivery schedule restrictions
-     * @example 'Monday-Friday business hours'
+     * Is controlled temperature shipping used?
+     * @example true
      */
     @Expose()
-    deliveryScheduleRestrictions?: string;
+    controlledTempShippingUsed?: boolean;
 
     /**
-     * Special handling instructions
-     * @example 'Follow cold chain requirements for temperature-sensitive products'
+     * Type of container/vehicle
+     * @example 'Topa Thermal, CSafe RKN, Credo Cubes'
      */
     @Expose()
-    specialHandlingInstructions?: string;
+    containerOrVehicleType?: string;
+
+    /**
+     * Are temperature data loggers used?
+     * @example true
+     */
+    @Expose()
+    tempDataLoggersUsed?: boolean;
+
+    /**
+     * Type of logger
+     * @example 'LIBERO CB, Sensitech'
+     */
+    @Expose()
+    loggerType?: string;
+
+    /**
+     * Logger location (Internal, External for inbound)
+     * @example 'Internal'
+     */
+    @Expose()
+    loggerLocation?: string;
+
+    /**
+     * Is heated service required?
+     * @example false
+     */
+    @Expose()
+    heatedServiceRequired?: boolean;
+
+    /**
+     * Date range for heated service
+     * @example 'November-March'
+     */
+    @Expose()
+    heatedServiceDateRange?: string;
+
+    /**
+     * Protect from freezing required (for Outbound)
+     * @example true
+     */
+    @Expose()
+    protectFromFreezingRequired?: boolean;
+
+    /**
+     * Transportation provider name
+     * @example 'DHL Global Forwarding, FedEx Custom Critical, ATS'
+     */
+    @Expose()
+    transportationProviderName?: string;
+
+    /**
+     * Client logistics contact ID
+     * @example '123e4567-e89b-12d3-a456-426614174000'
+     */
+    @Expose()
+    logisticsContactId?: string;
 
     /**
      * Notes
-     * @example 'Jazz logistics managed through Lynden'
+     * @example 'Alternate providers, US-labelled product details'
      */
     @Expose()
     notes?: string;

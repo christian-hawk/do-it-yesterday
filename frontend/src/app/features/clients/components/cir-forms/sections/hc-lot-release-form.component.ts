@@ -26,7 +26,7 @@ interface HcLotReleaseConfig {
                     <qc-product-form
                         [mode]="ProductFormMode.SELECTOR"
                         label="Product"
-                        [required]="true"
+                        [required]="false"
                         [disabled]="isReadOnly"
                         [initialProduct]="initialProduct"
                         (productSelected)="onProductSelected($event)"
@@ -38,7 +38,7 @@ interface HcLotReleaseConfig {
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
                     <div class="form-field">
-                        <label class="block text-sm mb-1"> Submitted By * </label>
+                        <label class="block text-sm mb-1"> Submitted By </label>
                         <p-dropdown
                             formControlName="submittedBy"
                             [options]="submittedByOptions"
@@ -46,12 +46,8 @@ interface HcLotReleaseConfig {
                             optionValue="value"
                             placeholder="Select who submits to Health Canada"
                             styleClass="w-full"
-                            [class.border-red-500]="hasFieldError('submittedBy')"
                             [disabled]="isReadOnly"
                         />
-                        <div *ngIf="getFieldError('submittedBy')" class="text-rose-500 text-sm mt-1">
-                            {{ getFieldError('submittedBy') }}
-                        </div>
                     </div>
 
                     <div class="form-field">
@@ -105,8 +101,9 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
 
     createForm(): FormGroup {
         return this.fb.group({
-            productId: ['', [Validators.required]],
-            submittedBy: ['', [Validators.required]],
+            id: [null],
+            productId: [''],
+            submittedBy: [''],
             submissionEmailTo: ['', [Validators.email]],
             notes: [''],
         });
@@ -170,41 +167,23 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
     }
 
     onProductValidationChange(isValid: boolean): void {
-        const control = this.form.get('productId');
-        if (control) {
-            if (isValid) {
-                control.setErrors(null);
-            } else {
-                control.setErrors({ required: true });
-            }
-        }
-        this.validationChange.emit(this.isValid);
+        // Product validation doesn't affect overall form since it's not required
+        this.validationChange.emit(this.form.valid);
     }
 
     validateAndShowErrors(): void {
-        console.log('Form validation - Status:', this.form.status);
-
         this.form.markAllAsTouched();
         this.form.updateValueAndValidity();
 
-        // Mark selector components as touched to trigger validation
-        this.productSelector?.markAsTouched();
-
         if (this.form.invalid) {
-            console.log('Form contains errors');
-            // Scroll to first error field
             const firstErrorField = document.querySelector('.border-red-500');
             if (firstErrorField) {
                 firstErrorField.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
-        } else {
-            console.log('Form is valid!');
         }
     }
 
-    // BaseFormComponent interface method
     override validate(): boolean {
-        console.log('HC Lot Release form validate() called');
         this.validateAndShowErrors();
         return this.form.valid;
     }

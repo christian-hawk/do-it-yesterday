@@ -7,6 +7,7 @@ export * from './complaints-process-config.repository';
 export * from './shipping-process-config.repository';
 export * from './pv-process-config.repository';
 export * from './disposition-process-config.repository';
+export * from './disposition-process-contact.repository';
 export * from './recall-process-config.repository';
 export * from './returns-process-config.repository';
 export * from './destruction-process-config.repository';

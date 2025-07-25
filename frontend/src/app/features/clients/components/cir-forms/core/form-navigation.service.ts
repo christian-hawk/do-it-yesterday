@@ -117,7 +117,6 @@ export class FormNavigationService {
                     this.isScrollingProgrammatically = false;
                 }, 800);
             } else {
-                console.warn(`Element with ID 'section-${sectionId}' not found`);
                 this.isScrollingProgrammatically = false;
             }
         }, 100);

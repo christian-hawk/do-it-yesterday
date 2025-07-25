@@ -20,8 +20,6 @@ export class CirRecordLoaderService {
 
     async loadExistingRecord(id: string): Promise<void> {
         try {
-            console.log('Loading existing record with all related data for ID:', id);
-
             const [
                 record,
                 organizations,
@@ -108,43 +106,15 @@ export class CirRecordLoaderService {
                     .catch(() => []),
             ]);
 
-            console.log('All data loaded:', {
-                record,
-                organizations: organizations?.length || 0,
-                products: products?.length || 0,
-                contacts: contacts?.length || 0,
-                configs: {
-                    disposition: dispositionConfig?.length || 0,
-                    complaints: !!complaintsConfig,
-                    pv: !!pvConfig,
-                    recall: !!recallConfig,
-                    tempExcursion: !!tempExcursionConfig,
-                    returns: !!returnsConfig,
-                    destruction: !!destructionConfig,
-                    hcLotRelease: hcLotReleaseConfigs?.length || 0,
-                    medicalDevice: !!medicalDeviceReleaseConfig,
-                    mandatoryProblemReporting: !!mandatoryProblemReportingConfig,
-                    shipping: shippingProcessConfigs?.length || 0,
-                    warehouseDetails: !!warehouseDetails,
-                    documentApprovals: !!documentApprovals,
-                },
-            });
-
             if (record) {
                 const additionalProducts = await this.getAdditionalProductsFromConfigs(
                     dispositionConfig || [],
                     products || [],
                 );
 
-                // Enrich process configs with their organizations
                 const enrichedComplaintsConfig = await this.enrichComplaintsWithOrganization(complaintsConfig);
                 const enrichedPvConfig = await this.enrichPvWithOrganizations(pvConfig);
                 const enrichedTempExcursionConfig = await this.enrichTempExcursionWithOrganization(tempExcursionConfig);
-
-                console.log('Organization loading summary:', {
-                    complaintsOrgId: complaintsConfig?.intakeReportOrganizationId,
-                    cirOrgs: organizations?.length || 0,
-                });
 
                 const fullRecord = {
                     ...record,
@@ -171,16 +141,12 @@ export class CirRecordLoaderService {
                 this.populateFormWithRecord(fullRecord);
             }
         } catch (error) {
-            console.error('Error loading record:', error);
             throw error;
         }
     }
 
     private populateFormWithRecord(record: any): void {
-        console.log('Populating form with record:', record);
-
         if (!record) {
-            console.warn('No record provided for population');
             return;
         }
 
@@ -188,18 +154,14 @@ export class CirRecordLoaderService {
 
         try {
             this.formManagerService.populateFromRecord(record);
-            console.log('Form populated successfully');
-
             setTimeout(() => {
                 this.formManagerService.formData$
                     .subscribe((currentFormData) => {
                         this.formManagerService.setBaselineData(currentFormData);
-                        console.log('Baseline data set for change tracking');
                     })
                     .unsubscribe();
             }, 100);
         } catch (error) {
-            console.error('Error populating form:', error);
             throw error;
         }
     }
@@ -226,7 +188,6 @@ export class CirRecordLoaderService {
             const additionalProducts = await Promise.all(productRequests);
             return additionalProducts.filter((product) => product != null);
         } catch (error) {
-            console.error('Error fetching additional products:', error);
             return [];
         }
     }
@@ -246,7 +207,6 @@ export class CirRecordLoaderService {
                 intakeReportOrganizationName: organization?.organizationName || '',
             };
         } catch (error) {
-            console.warn('Failed to load complaints organization:', error);
             return complaintsConfig;
         }
     }
@@ -259,37 +219,23 @@ export class CirRecordLoaderService {
         const enriched = { ...pvConfig };
 
         if (pvConfig.aeAssessmentOrganizationId) {
-            try {
-                const org = await this.organizationService
-                    .getOrganization(pvConfig.aeAssessmentOrganizationId)
-                    .toPromise();
-                enriched.aeAssessmentOrganization = org;
-                enriched.aeAssessmentOrganizationName = org?.organizationName || '';
-            } catch (error) {
-                console.warn('Failed to load AE assessment organization:', error);
-            }
+            const org = await this.organizationService.getOrganization(pvConfig.aeAssessmentOrganizationId).toPromise();
+            enriched.aeAssessmentOrganization = org;
+            enriched.aeAssessmentOrganizationName = org?.organizationName || '';
         }
 
         if (pvConfig.pmsOrganizationId) {
-            try {
-                const org = await this.organizationService.getOrganization(pvConfig.pmsOrganizationId).toPromise();
-                enriched.pmsOrganization = org;
-                enriched.pmsOrganizationName = org?.organizationName || '';
-            } catch (error) {
-                console.warn('Failed to load PMS organization:', error);
-            }
+            const org = await this.organizationService.getOrganization(pvConfig.pmsOrganizationId).toPromise();
+            enriched.pmsOrganization = org;
+            enriched.pmsOrganizationName = org?.organizationName || '';
         }
 
         if (pvConfig.literatureSearchOrganizationId) {
-            try {
-                const org = await this.organizationService
-                    .getOrganization(pvConfig.literatureSearchOrganizationId)
-                    .toPromise();
-                enriched.literatureSearchOrganization = org;
-                enriched.literatureSearchOrganizationName = org?.organizationName || '';
-            } catch (error) {
-                console.warn('Failed to load literature search organization:', error);
-            }
+            const org = await this.organizationService
+                .getOrganization(pvConfig.literatureSearchOrganizationId)
+                .toPromise();
+            enriched.literatureSearchOrganization = org;
+            enriched.literatureSearchOrganizationName = org?.organizationName || '';
         }
 
         return enriched;
@@ -310,7 +256,6 @@ export class CirRecordLoaderService {
                 intakeOrganizationName: organization?.organizationName || '',
             };
         } catch (error) {
-            console.warn('Failed to load temp excursion organization:', error);
             return tempExcursionConfig;
         }
     }

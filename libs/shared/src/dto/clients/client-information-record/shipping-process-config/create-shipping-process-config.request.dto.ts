@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString, IsUUID, IsIn } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, IsIn, ValidateIf } from 'class-validator';
 
 export class CreateShippingProcessConfigRequestDto {
     /**
@@ -6,6 +6,7 @@ export class CreateShippingProcessConfigRequestDto {
      * @example '123e4567-e89b-12d3-a456-426614174000'
      */
     @IsOptional()
+    @ValidateIf((o) => o.warehouseDetailId !== '' && o.warehouseDetailId != null)
     @IsUUID()
     warehouseDetailId?: string;
 
@@ -14,71 +15,17 @@ export class CreateShippingProcessConfigRequestDto {
      * @example '123e4567-e89b-12d3-a456-426614174000'
      */
     @IsOptional()
+    @ValidateIf((o) => o.productId !== '' && o.productId != null)
     @IsUUID()
     productId?: string;
 
     /**
-     * Shipping direction (INBOUND or OUTBOUND)
-     * @example 'INBOUND'
-     */
-    @IsString()
-    shippingDirection: string;
-
-    /**
-     * Shipping couriers used
-     * @example 'Lynden Logistics'
+     * Shipping direction (Inbound or Outbound)
+     * @example 'Inbound'
      */
     @IsOptional()
     @IsString()
-    shippingCouriers?: string;
-
-    /**
-     * Client Logistics Contact ID
-     * @example '123e4567-e89b-12d3-a456-426614174000'
-     */
-    @IsOptional()
-    @IsUUID()
-    clientLogisticsContactId?: string;
-
-    /**
-     * Shipment notification email
-     * @example 'derry.ofarrell@jazzpharma.com'
-     */
-    @IsOptional()
-    @IsString()
-    shipmentNotificationEmail?: string;
-
-    /**
-     * Advance notification requirements
-     * @example 'Standard advance notification required'
-     */
-    @IsOptional()
-    @IsString()
-    advanceNotificationReq?: string;
-
-    /**
-     * Delivery schedule restrictions
-     * @example 'Monday-Friday business hours'
-     */
-    @IsOptional()
-    @IsString()
-    deliveryScheduleRestrictions?: string;
-
-    /**
-     * Special handling instructions
-     * @example 'Follow cold chain requirements for temperature-sensitive products'
-     */
-    @IsOptional()
-    @IsString()
-    specialHandlingInstructions?: string;
-
-    /**
-     * Notes
-     * @example 'Jazz logistics managed through Lynden'
-     */
-    @IsOptional()
-    @IsString()
-    notes?: string;
+    direction?: string;
 
     /**
      * Is controlled temperature shipping used?
@@ -117,6 +64,7 @@ export class CreateShippingProcessConfigRequestDto {
      * @example 'Internal'
      */
     @IsOptional()
+    @ValidateIf((o) => o.loggerLocation !== '' && o.loggerLocation != null)
     @IsString()
     @IsIn(['Internal', 'External'])
     loggerLocation?: string;
@@ -152,4 +100,21 @@ export class CreateShippingProcessConfigRequestDto {
     @IsOptional()
     @IsString()
     transportationProviderName?: string;
+
+    /**
+     * Client Logistics Contact ID
+     * @example '123e4567-e89b-12d3-a456-426614174000'
+     */
+    @IsOptional()
+    @ValidateIf((o) => o.logisticsContactId !== '' && o.logisticsContactId != null)
+    @IsUUID()
+    logisticsContactId?: string;
+
+    /**
+     * Notes
+     * @example 'Jazz logistics managed through Lynden'
+     */
+    @IsOptional()
+    @IsString()
+    notes?: string;
 }

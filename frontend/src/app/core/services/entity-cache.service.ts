@@ -46,7 +46,6 @@ interface ProductsCacheEntry {
     limit: number;
 }
 
-// Type aliases for API response types
 type ContactsSearchResult = { items: ContactResponseDto[]; meta: any };
 type OrganizationsSearchResult = {
     items: OrganizationResponseDto[];
@@ -74,27 +73,15 @@ export class EntityCacheService {
     private clientRecordsService = inject(ClientRecordsService);
     private organizationService = inject(OrganizationService);
     private productService = inject(ProductService);
-
-    // Cache TTL in milliseconds (5 minutes)
     private readonly CACHE_TTL = 5 * 60 * 1000;
-
-    // Cache storage
     private contactsCache = new Map<string, ContactsCacheEntry>();
     private organizationsCache = new Map<string, OrganizationsCacheEntry>();
     private productsCache = new Map<string, ProductsCacheEntry>();
-
-    // Loading states to prevent duplicate requests
     private loadingContacts = new Map<string, Observable<ContactsSearchResult>>();
     private loadingOrganizations = new Map<string, Observable<OrganizationsSearchResult>>();
     private loadingProducts = new Map<string, Observable<ProductsSearchResult>>();
-
-    // Generic ongoing requests tracker for any API call
     private ongoingRequests = new Map<string, Observable<any>>();
-
-    // Generic cache for any data with TTL
     private genericCache = new Map<string, { data: any; timestamp: number; ttl: number }>();
-
-    // Context tracking for cache invalidation
     private currentContext: string = '';
 
     /**
@@ -113,23 +100,17 @@ export class EntityCacheService {
      * Prevents multiple concurrent requests with the same key
      */
     getOrCreateRequest<T>(key: string, requestFactory: () => Observable<T>): Observable<T> {
-        // Check if we're already loading this request
         if (this.ongoingRequests.has(key)) {
-            console.log(`[EntityCache] Returning ongoing request for key "${key}"`);
             return this.ongoingRequests.get(key)!;
         }
 
-        // Create the request
-        console.log(`[EntityCache] Creating new request for key "${key}"`);
         const request$ = requestFactory().pipe(
             finalize(() => {
-                // Remove from ongoing requests when done (success or error)
                 this.ongoingRequests.delete(key);
             }),
-            share(), // Share the observable to prevent multiple executions
+            share(),
         );
 
-        // Store ongoing request to prevent duplicates
         this.ongoingRequests.set(key, request$);
         return request$;
     }
@@ -139,23 +120,18 @@ export class EntityCacheService {
      * Combines caching and request deduplication
      */
     getCachedRequest<T>(key: string, requestFactory: () => Observable<T>, ttl: number = this.CACHE_TTL): Observable<T> {
-        // Check cache first
         const cached = this.genericCache.get(key);
         if (cached && Date.now() - cached.timestamp < cached.ttl) {
-            console.log(`[EntityCache] Returning cached data for key "${key}"`);
             return of(cached.data);
         }
 
-        // Use request deduplication for API call
         return this.getOrCreateRequest(key, requestFactory).pipe(
             tap((result) => {
-                // Cache the result
                 this.genericCache.set(key, {
                     data: result,
                     timestamp: Date.now(),
                     ttl,
                 });
-                console.log(`[EntityCache] Cached data for key "${key}"`);
             }),
         );
     }
@@ -166,24 +142,17 @@ export class EntityCacheService {
     getContacts(searchTerm: string = '', page: number = 1, limit: number = 100): Observable<ContactsSearchResult> {
         const cacheKey = this.getCacheKey(searchTerm, page, limit);
 
-        // Check if we're already loading this request
         if (this.loadingContacts.has(cacheKey)) {
-            console.log(`[EntityCache] Returning ongoing request for contacts "${searchTerm}"`);
             return this.loadingContacts.get(cacheKey)!;
         }
 
-        // Check cache first
         const cached = this.contactsCache.get(cacheKey);
         if (cached && this.isCacheValidContacts(cached)) {
-            console.log(`[EntityCache] Returning cached contacts for "${searchTerm}"`);
             return of(cached.data);
         }
 
-        // Make API request
-        console.log(`[EntityCache] Fetching contacts from API for "${searchTerm}"`);
         const request$ = this.clientRecordsService.searchContacts(searchTerm, page, limit).pipe(
             tap((result) => {
-                // Cache the result
                 this.contactsCache.set(cacheKey, {
                     data: result,
                     searchTerm,
@@ -191,20 +160,16 @@ export class EntityCacheService {
                     page,
                     limit,
                 });
-                console.log(`[EntityCache] Cached ${result.items.length} contacts for "${searchTerm}"`);
             }),
             catchError((error) => {
-                console.error('[EntityCache] Error fetching contacts:', error);
                 throw error;
             }),
             finalize(() => {
-                // Remove from loading map when done (success or error)
                 this.loadingContacts.delete(cacheKey);
             }),
-            share(), // Share the observable to prevent multiple executions
+            share(),
         );
 
-        // Store loading observable to prevent duplicates
         this.loadingContacts.set(cacheKey, request$);
         return request$;
     }
@@ -219,24 +184,17 @@ export class EntityCacheService {
     ): Observable<OrganizationsSearchResult> {
         const cacheKey = this.getCacheKey(searchTerm, page, limit);
 
-        // Check if we're already loading this request
         if (this.loadingOrganizations.has(cacheKey)) {
-            console.log(`[EntityCache] Returning ongoing request for organizations "${searchTerm}"`);
             return this.loadingOrganizations.get(cacheKey)!;
         }
 
-        // Check cache first
         const cached = this.organizationsCache.get(cacheKey);
         if (cached && this.isCacheValidOrganizations(cached)) {
-            console.log(`[EntityCache] Returning cached organizations for "${searchTerm}"`);
             return of(cached.data);
         }
 
-        // Make API request
-        console.log(`[EntityCache] Fetching organizations from API for "${searchTerm}"`);
         const request$ = this.organizationService.searchOrganizations(searchTerm, page, limit).pipe(
             tap((result) => {
-                // Cache the result
                 this.organizationsCache.set(cacheKey, {
                     data: result,
                     searchTerm,
@@ -244,20 +202,16 @@ export class EntityCacheService {
                     page,
                     limit,
                 });
-                console.log(`[EntityCache] Cached ${result.items.length} organizations for "${searchTerm}"`);
             }),
             catchError((error) => {
-                console.error('[EntityCache] Error fetching organizations:', error);
                 throw error;
             }),
             finalize(() => {
-                // Remove from loading map when done (success or error)
                 this.loadingOrganizations.delete(cacheKey);
             }),
-            share(), // Share the observable to prevent multiple executions
+            share(),
         );
 
-        // Store loading observable to prevent duplicates
         this.loadingOrganizations.set(cacheKey, request$);
         return request$;
     }
@@ -268,24 +222,17 @@ export class EntityCacheService {
     getProducts(searchTerm: string = '', page: number = 1, limit: number = 100): Observable<ProductsSearchResult> {
         const cacheKey = this.getCacheKey(searchTerm, page, limit);
 
-        // Check if we're already loading this request
         if (this.loadingProducts.has(cacheKey)) {
-            console.log(`[EntityCache] Returning ongoing request for products "${searchTerm}"`);
             return this.loadingProducts.get(cacheKey)!;
         }
 
-        // Check cache first
         const cached = this.productsCache.get(cacheKey);
         if (cached && this.isCacheValidProducts(cached)) {
-            console.log(`[EntityCache] Returning cached products for "${searchTerm}"`);
             return of(cached.data);
         }
 
-        // Make API request
-        console.log(`[EntityCache] Fetching products from API for "${searchTerm}"`);
         const request$ = this.productService.searchProducts(searchTerm, page, limit).pipe(
             tap((result) => {
-                // Cache the result
                 this.productsCache.set(cacheKey, {
                     data: result,
                     searchTerm,
@@ -293,20 +240,16 @@ export class EntityCacheService {
                     page,
                     limit,
                 });
-                console.log(`[EntityCache] Cached ${result.items.length} products for "${searchTerm}"`);
             }),
             catchError((error) => {
-                console.error('[EntityCache] Error fetching products:', error);
                 throw error;
             }),
             finalize(() => {
-                // Remove from loading map when done (success or error)
                 this.loadingProducts.delete(cacheKey);
             }),
-            share(), // Share the observable to prevent multiple executions
+            share(),
         );
 
-        // Store loading observable to prevent duplicates
         this.loadingProducts.set(cacheKey, request$);
         return request$;
     }
@@ -352,32 +295,6 @@ export class EntityCacheService {
         this.clearOrganizationsCache();
     }
 
-    clearProductsCache(): void {
-        console.log('[EntityCache] Clearing products cache');
-        this.productsCache.clear();
-        this.loadingProducts.clear();
-    }
-
-    invalidateProductsCache(): void {
-        this.clearProductsCache();
-    }
-
-    /**
-     * Clear all ongoing requests
-     */
-    clearOngoingRequests(): void {
-        console.log('[EntityCache] Clearing ongoing requests');
-        this.ongoingRequests.clear();
-    }
-
-    /**
-     * Clear generic cache
-     */
-    clearGenericCache(): void {
-        console.log('[EntityCache] Clearing generic cache');
-        this.genericCache.clear();
-    }
-
     /**
      * Invalidate specific cache entry
      */
@@ -386,22 +303,28 @@ export class EntityCacheService {
         this.genericCache.delete(key);
     }
 
+    /**
+     * Get contacts for a specific organization with caching
+     */
+    getOrganizationContacts(organizationId: string): Observable<any[]> {
+        const cacheKey = this.getRelationCacheKey('organization', organizationId, 'contacts');
+        return this.getCachedRequest(
+            cacheKey,
+            () => this.clientRecordsService.getContactsForOrganization(organizationId),
+            this.CACHE_TTL,
+        );
+    }
+
+    /**
+     * Invalidate organization contacts cache for a specific organization
+     */
+    invalidateOrganizationContacts(organizationId: string): void {
+        const cacheKey = this.getRelationCacheKey('organization', organizationId, 'contacts');
+        this.invalidateCacheEntry(cacheKey);
+    }
+
     private getCacheKey(searchTerm: string, page: number, limit: number): string {
         return `${searchTerm}|${page}|${limit}`;
-    }
-
-    /**
-     * Generate cache key for entity by ID
-     */
-    getEntityCacheKey(entityType: string, id: string): string {
-        return `${entityType}:${id}`;
-    }
-
-    /**
-     * Generate cache key for search operations
-     */
-    getSearchCacheKey(entityType: string, searchTerm: string = '', page: number = 1, limit: number = 100): string {
-        return `${entityType}:search:${searchTerm}|${page}|${limit}`;
     }
 
     /**

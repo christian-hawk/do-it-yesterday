@@ -22,12 +22,10 @@ export class FormSectionManagerService {
     }
 
     addSection(sectionType: FormSectionType): void {
-        console.log(`FormSectionManagerService.addSection(${sectionType})`);
         const currentSections = this.formSections$.value;
         const sectionConfig = this.configService.getSectionConfiguration(sectionType);
 
         if (!sectionConfig.allowMultiple && currentSections.some((s) => s.id.startsWith(sectionConfig.id))) {
-            console.log(`Section ${sectionType} already exists and multiple not allowed`);
             return;
         }
 
@@ -51,7 +49,6 @@ export class FormSectionManagerService {
         };
 
         if (sectionConfig.allowMultiple && existingCount === 1) {
-            // Update first section to show numbering
             const updatedSections = currentSections.map((section) => {
                 if (section.id === sectionConfig.id) {
                     return {
@@ -65,17 +62,13 @@ export class FormSectionManagerService {
         } else {
             this.formSections$.next([...currentSections, newSection]);
         }
-
-        console.log(`Added section: ${sectionInstanceId}`, newSection);
     }
 
     removeSection(sectionId: string): void {
-        console.log(`FormSectionManagerService.removeSection(${sectionId})`);
         const currentSections = this.formSections$.value;
         const sectionToRemove = currentSections.find((s) => s.id === sectionId);
 
         if (!sectionToRemove || sectionToRemove.isRequired) {
-            console.log(`Cannot remove section ${sectionId} - not found or required`);
             return;
         }
 
@@ -109,8 +102,6 @@ export class FormSectionManagerService {
         } else {
             this.formSections$.next(sectionsAfterRemoval);
         }
-
-        console.log(`Removed section: ${sectionId}`);
     }
 
     updateSectionCompletion(sectionId: string, data: any, isValid: boolean): void {
@@ -121,7 +112,6 @@ export class FormSectionManagerService {
             const hasData = data && Object.keys(data).some((key) => data[key] !== null && data[key] !== '');
             const isCompleted = hasData && isValid;
 
-            // Only emit if the completion status actually changed
             const currentSection = currentSections[sectionIndex];
             if (currentSection.hasData !== hasData || currentSection.isCompleted !== isCompleted) {
                 currentSections[sectionIndex] = {
@@ -131,10 +121,6 @@ export class FormSectionManagerService {
                 };
 
                 this.formSections$.next([...currentSections]);
-                console.log(`Updated section completion for ${sectionId}:`, {
-                    hasData,
-                    isCompleted: hasData && isValid,
-                });
             }
         }
     }
@@ -150,38 +136,10 @@ export class FormSectionManagerService {
     }
 
     resetSections(): void {
-        console.log('FormSectionManagerService.resetSections() - resetting to default sections');
         this.initializeDefaultSections();
     }
 
-    findSection(sectionId: string): FormSection | undefined {
-        return this.formSections$.value.find((s) => s.id === sectionId);
-    }
-
-    updateSection(sectionId: string, updates: Partial<FormSection>): void {
-        const currentSections = this.formSections$.value;
-        const sectionIndex = currentSections.findIndex((s) => s.id === sectionId);
-
-        if (sectionIndex >= 0) {
-            currentSections[sectionIndex] = {
-                ...currentSections[sectionIndex],
-                ...updates,
-            };
-            this.formSections$.next([...currentSections]);
-            console.log(`Updated section ${sectionId}:`, updates);
-        }
-    }
-
-    hasSection(sectionType: FormSectionType): boolean {
-        return this.formSections$.value.some((s) => s.id.startsWith(sectionType));
-    }
-
-    getSectionsOfType(sectionType: FormSectionType): FormSection[] {
-        return this.formSections$.value.filter((s) => s.id.startsWith(sectionType));
-    }
-
     private initializeDefaultSections(): void {
-        console.log('FormSectionManagerService.initializeDefaultSections()');
         const defaultSections = this.configService.getDefaultSections();
         this.formSections$.next(defaultSections);
     }

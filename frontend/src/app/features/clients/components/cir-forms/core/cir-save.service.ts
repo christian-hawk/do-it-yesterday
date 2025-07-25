@@ -17,12 +17,8 @@ export class CirSaveService {
     ) {}
 
     async saveRecord(isCreating: boolean, editingRecordId?: string | null): Promise<any> {
-        console.log('=== SAVE RECORD START ===');
-
         const formData = this.formManagerService.getFormData();
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
-        console.log('Form data:', formData);
-        console.log('Basic info:', basicInfo);
 
         if (!basicInfo) {
             throw new Error('Basic information is required');
@@ -36,12 +32,10 @@ export class CirSaveService {
         if (requestData.asOfDate) {
             requestData.asOfDate = this.formatDateForApi(requestData.asOfDate);
         }
-        console.log('Request data:', requestData);
 
         let savedRecord: any;
 
         if (isCreating) {
-            console.log('Making POST request to create record...');
             savedRecord = await this.clientRecordsService.createClientRecord(requestData).toPromise();
         } else {
             const basicInfoChanged = this.formManagerService.isSectionChanged(FormSectionType.BASIC_INFORMATION);
@@ -64,7 +58,6 @@ export class CirSaveService {
                     this.formManagerService.formData$
                         .subscribe((currentFormData) => {
                             this.formManagerService.setBaselineData(currentFormData);
-                            console.log('Baseline data updated after save for future change tracking');
                         })
                         .unsubscribe();
                 }, 100);
@@ -75,37 +68,21 @@ export class CirSaveService {
     }
 
     async saveAdditionalSections(clientRecordId: string, formData: any): Promise<void> {
-        console.log('=== SAVE ADDITIONAL SECTIONS START ===');
-        console.log('Client Record ID:', clientRecordId);
-
         const changedSections = this.formManagerService.getChangedSections();
-        console.log('Changed sections detected:', changedSections);
-
-        // If no sections have changes, skip all save operations
         if (changedSections.length === 0) {
-            console.log('No changes detected in any section, skipping all save operations');
-            console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE (No Changes) ===');
             return;
         }
 
         const savePromises: Promise<any>[] = [];
-
-        // Get current form data to ensure we have the latest data with IDs
         const currentFormData = this.formManagerService.getFormData();
 
         for (const [sectionId, sectionData] of Object.entries(currentFormData)) {
             if (sectionId === FormSectionType.BASIC_INFORMATION) {
                 continue;
             }
-
-            // Check if this specific section has changes
             if (!changedSections.includes(sectionId)) {
-                console.log(`Skipping section ${sectionId} - no changes detected`);
                 continue;
             }
-
-            console.log(`Processing section: ${sectionId}`, sectionData);
-
             const promise = this.saveSectionByType(clientRecordId, sectionId, sectionData);
             if (promise) {
                 savePromises.push(promise);
@@ -113,11 +90,8 @@ export class CirSaveService {
         }
 
         if (savePromises.length > 0) {
-            console.log(`Executing ${savePromises.length} save operations in parallel...`);
             await Promise.all(savePromises);
-            console.log(`Successfully saved ${savePromises.length} sections`);
         }
-        console.log('=== SAVE ADDITIONAL SECTIONS COMPLETE ===');
     }
 
     private saveSectionByType(clientRecordId: string, sectionId: string, sectionData: any): Promise<any> | null {
@@ -155,31 +129,21 @@ export class CirSaveService {
             } else if (sectionId.startsWith('warehouse-details')) {
                 return this.saveWarehouseDetailsSection(clientRecordId, sectionId, sectionData);
             } else {
-                console.warn(`Unknown section type: ${sectionId}`);
                 return null;
             }
         } catch (error) {
-            console.error(`Error processing section ${sectionId}:`, error);
             throw error;
         }
     }
 
     private async saveOrganizationSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        console.log(`Saving organization section ${sectionId}:`, sectionData);
-
-        // Skip saving if organization data is empty/invalid
         if (!sectionData.organizationName || sectionData.organizationName.trim() === '') {
-            console.log(`Skipping save for section ${sectionId} - organizationName is empty`);
             return;
         }
 
         if (sectionData.id && this.associationService.isNewAssignment(sectionData, 'organizations')) {
-            console.log('Associating existing organization with ID:', sectionData.id);
             await this.clientRecordsService.associateOrganization(clientRecordId, sectionData.id).toPromise();
-
-            // Note: entity_contacts are now created directly in OrganizationFormComponent when user clicks Save
         } else if (sectionData.id && !this.associationService.isNewAssignment(sectionData, 'organizations')) {
-            console.log('Updating existing organization with ID:', sectionData.id);
             await this.clientRecordsService
                 .updateOrganization(sectionData.id, {
                     organizationName: sectionData.organizationName,
@@ -205,14 +169,9 @@ export class CirSaveService {
                     lotReleaseComments: sectionData.lotReleaseComments,
                 })
                 .toPromise();
-
-            // Note: entity_contacts are now created directly in OrganizationFormComponent when user clicks Save
         } else if (sectionData.id && sectionData.isAlreadyAssociated) {
-            console.log('Organization already exists and is associated with CIR, skipping creation:', sectionData.id);
-            // Organization was already created and associated by the organization form component
             return;
         } else {
-            console.log('Creating new organization...');
             const newOrg: any = await this.clientRecordsService
                 .createOrganization({
                     organizationName: sectionData.organizationName,
@@ -242,26 +201,18 @@ export class CirSaveService {
             const organizationId = newOrg?.id || newOrg?.data?.id;
             if (organizationId) {
                 await this.clientRecordsService.associateOrganization(clientRecordId, organizationId).toPromise();
-
-                // Note: entity_contacts are now created directly in OrganizationFormComponent when user clicks Save
             }
         }
     }
 
     private async saveProductSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        console.log(`Saving product section ${sectionId}:`, sectionData);
-
-        // Skip saving if product data is empty/invalid
         if (!sectionData.productName || sectionData.productName.trim() === '') {
-            console.log(`Skipping save for section ${sectionId} - productName is empty`);
             return;
         }
 
         if (sectionData.id && this.associationService.isNewAssignment(sectionData, 'products')) {
-            console.log('Associating existing product with ID:', sectionData.id);
             await this.clientRecordsService.associateProduct(clientRecordId, sectionData.id).toPromise();
         } else if (sectionData.id && !this.associationService.isNewAssignment(sectionData, 'products')) {
-            console.log('Updating existing product with ID:', sectionData.id);
             await this.clientRecordsService
                 .updateProduct(sectionData.id, {
                     productName: sectionData.productName,
@@ -271,7 +222,6 @@ export class CirSaveService {
                 })
                 .toPromise();
         } else {
-            console.log('Creating new product...');
             const newProduct: any = await this.clientRecordsService
                 .createProduct({
                     productName: sectionData.productName,
@@ -289,18 +239,17 @@ export class CirSaveService {
     }
 
     private async saveContactSection(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        console.log(`Saving contact section ${sectionId}:`, sectionData);
-
-        // Skip saving if contact data is empty/invalid
         if (!sectionData.fullName || sectionData.fullName.trim() === '') {
-            console.log(`Skipping save for section ${sectionId} - fullName is empty`);
+            return;
+        }
+
+        if (this.isContactPartOfOrganization(sectionData.id, sectionData.fullName, sectionData.email)) {
             return;
         }
 
         const isNewAssignment = this.associationService.isNewAssignment(sectionData, 'contacts');
 
         if (!sectionData.id) {
-            console.log('Creating new contact...');
             const newContact: any = await this.clientRecordsService
                 .createContact({
                     fullName: sectionData.fullName,
@@ -323,7 +272,6 @@ export class CirSaveService {
                     .toPromise();
             }
         } else if (isNewAssignment) {
-            console.log('Creating entity contact relationship for existing contact with ID:', sectionData.id);
             await this.clientRecordsService
                 .createEntityContact({
                     entityId: clientRecordId,
@@ -345,24 +293,62 @@ export class CirSaveService {
         }
     }
 
+    private isContactPartOfOrganization(contactId?: string, fullName?: string, email?: string): boolean {
+        const formData = this.formManagerService.getFormData();
+
+        for (const [sectionId, sectionData] of Object.entries(formData)) {
+            if (sectionId.startsWith('organization-') && sectionData && typeof sectionData === 'object') {
+                const orgData = sectionData as any;
+                if (orgData.organizationContacts && Array.isArray(orgData.organizationContacts)) {
+                    const isFound = orgData.organizationContacts.some((contact: any) => {
+                        if (contactId && contact.id === contactId) return true;
+                        if (fullName && email && contact.fullName === fullName && contact.email === email) return true;
+                        return false;
+                    });
+
+                    if (isFound) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     private async saveRecallProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+        const cleanedData = { ...sectionData };
+        if (cleanedData.emergencyContact1Id === '') {
+            cleanedData.emergencyContact1Id = null;
+        }
+        if (cleanedData.emergencyContact2Id === '') {
+            cleanedData.emergencyContact2Id = null;
+        }
+        if (cleanedData.reportingToHcContactId === '') {
+            cleanedData.reportingToHcContactId = null;
+        }
+        if (cleanedData.followUpToHcContactId === '') {
+            cleanedData.followUpToHcContactId = null;
+        }
+        if (cleanedData.notes === '') {
+            cleanedData.notes = null;
+        }
+
         let savedConfig: any;
-        if (sectionData.id) {
-            const { id, ...dataWithoutId } = sectionData;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
-                .updateRecallProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .updateRecallProcessConfig(clientRecordId, cleanedData.id, dataWithoutId)
                 .toPromise();
         } else {
-            const { id, ...dataWithoutId } = sectionData;
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
                 .createRecallProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            console.log(`Created recall process config with ID: ${savedConfig?.id}`);
         }
 
-        // Update form data with saved configuration (including ID)
         if (savedConfig) {
-            const updatedData = { ...sectionData, ...savedConfig };
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
             this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
@@ -372,8 +358,22 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
+        const cleanedData = { ...sectionData };
+        if (cleanedData.productId === '') {
+            cleanedData.productId = null;
+        }
+        if (cleanedData.qaDocPackageProviderContactId === '') {
+            cleanedData.qaDocPackageProviderContactId = null;
+        }
+        if (cleanedData.receivingDocsProviderContactId === '') {
+            cleanedData.receivingDocsProviderContactId = null;
+        }
+        if (cleanedData.tempDataLoggerContactId === '') {
+            cleanedData.tempDataLoggerContactId = null;
+        }
+
         let savedConfig: any;
-        if (sectionData.id) {
+        if (cleanedData.id) {
             const {
                 id,
                 productName,
@@ -381,9 +381,9 @@ export class CirSaveService {
                 receivingDocsProviderContactName,
                 tempDataLoggerContactName,
                 ...dataWithoutId
-            } = sectionData;
+            } = cleanedData;
             savedConfig = await this.clientRecordsService
-                .updateDispositionProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .updateDispositionProcessConfig(clientRecordId, cleanedData.id, dataWithoutId)
                 .toPromise();
         } else {
             const {
@@ -393,7 +393,7 @@ export class CirSaveService {
                 receivingDocsProviderContactName,
                 tempDataLoggerContactName,
                 ...dataWithoutId
-            } = sectionData;
+            } = cleanedData;
             savedConfig = await this.clientRecordsService
                 .createDispositionProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
@@ -401,7 +401,7 @@ export class CirSaveService {
 
         // Update form data with saved configuration (including ID)
         if (savedConfig) {
-            const updatedData = { ...sectionData, ...savedConfig };
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
             this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
@@ -411,99 +411,117 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
-        console.log(`Saving complaints process config ${sectionId}:`, sectionData);
+        const cleanedData = { ...sectionData };
+        if (cleanedData.intakeReportOrganizationId === '') {
+            cleanedData.intakeReportOrganizationId = null;
+        }
 
         let savedConfig: any;
-        if (sectionData.id) {
-            console.log(`Updating existing complaints process config with ID: ${sectionData.id}`);
-            const { id, ...dataWithoutId } = sectionData;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
-                .updateComplaintsProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .updateComplaintsProcessConfig(clientRecordId, cleanedData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new complaints process config for client: ${clientRecordId}`);
-            const { id, ...dataWithoutId } = sectionData;
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
                 .createComplaintsProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            sectionData.id = savedConfig?.data?.id || savedConfig?.id;
-            console.log(`Created complaints process config with ID: ${sectionData.id}`);
         }
 
-        // Load organizations to populate full data for display
+        if (savedConfig) {
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
+
         await this.enrichComplaintsConfigWithOrganizations(sectionId, savedConfig);
     }
 
     private async savePVProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        console.log(`Saving PV process config ${sectionId}:`, sectionData);
+        const cleanedData = { ...sectionData };
+        if (cleanedData.aeAssessmentOrganizationId === '') {
+            cleanedData.aeAssessmentOrganizationId = null;
+        }
+        if (cleanedData.aeReportingEmail === '') {
+            cleanedData.aeReportingEmail = null;
+        }
+        if (cleanedData.pmsOrganizationId === '') {
+            cleanedData.pmsOrganizationId = null;
+        }
+        if (cleanedData.pmsEmail === '') {
+            cleanedData.pmsEmail = null;
+        }
+        if (cleanedData.literatureSearchOrganizationId === '') {
+            cleanedData.literatureSearchOrganizationId = null;
+        }
+        if (cleanedData.notes === '') {
+            cleanedData.notes = null;
+        }
 
         let savedConfig: any;
-        if (sectionData.id) {
-            console.log(`Updating existing PV process config with ID: ${sectionData.id}`);
-            const { id, ...dataWithoutId } = sectionData;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
-                .updatePVProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .updatePVProcessConfig(clientRecordId, cleanedData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new PV process config for client: ${clientRecordId}`);
-            const { id, ...dataWithoutId } = sectionData;
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
                 .createPVProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            sectionData.id = savedConfig?.data?.id || savedConfig?.id;
-            console.log(`Created PV process config with ID: ${sectionData.id}`);
         }
 
-        // Load organizations to populate full data for display
+        if (savedConfig) {
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
+
         await this.enrichPVConfigWithOrganizations(sectionId, savedConfig);
     }
 
     private async saveTempExcursionConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        console.log(`Saving temp excursion config ${sectionId}:`, sectionData);
+        const cleanedData = { ...sectionData };
+        if (cleanedData.intakeOrganizationId === '') {
+            cleanedData.intakeOrganizationId = null;
+        }
 
         let savedConfig: any;
-        if (sectionData.id) {
-            console.log(`Updating existing temp excursion config with ID: ${sectionData.id}`);
-            const { id, ...dataWithoutId } = sectionData;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
-                .updateTempExcursionPostReleaseConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .updateTempExcursionPostReleaseConfig(clientRecordId, cleanedData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new temp excursion config for client: ${clientRecordId}`);
-            const { id, ...dataWithoutId } = sectionData;
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
                 .createTempExcursionPostReleaseConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            sectionData.id = savedConfig?.data?.id || savedConfig?.id;
-            console.log(`Created temp excursion config with ID: ${sectionData.id}`);
         }
 
-        // Load organizations to populate full data for display
+        if (savedConfig) {
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
+
         await this.enrichTempExcursionConfigWithOrganizations(sectionId, savedConfig);
     }
 
     private async saveReturnsProcessConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        console.log(`Saving returns process config ${sectionId}:`, sectionData);
-
         let savedConfig: any;
         if (sectionData.id) {
-            console.log(`Updating existing returns process config with ID: ${sectionData.id}`);
             const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
                 .updateReturnsProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new returns process config for client: ${clientRecordId}`);
             const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
                 .createReturnsProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            console.log(`Created returns process config with ID: ${savedConfig?.data?.id || savedConfig?.id}`);
         }
 
-        // Update form data with saved configuration (including ID)
         if (savedConfig) {
-            const updatedData = { ...sectionData, ...savedConfig };
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
             this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
@@ -513,53 +531,55 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
-        console.log(`Saving destruction process config ${sectionId}:`, sectionData);
-
         let savedConfig: any;
         if (sectionData.id) {
-            console.log(`Updating existing destruction process config with ID: ${sectionData.id}`);
             const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
                 .updateDestructionProcessConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new destruction process config for client: ${clientRecordId}`);
             const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
                 .createDestructionProcessConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            console.log(`Created destruction process config with ID: ${savedConfig?.data?.id || savedConfig?.id}`);
         }
 
-        // Update form data with saved configuration (including ID)
         if (savedConfig) {
-            const updatedData = { ...sectionData, ...savedConfig };
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
             this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
 
     private async saveHCLotReleaseConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        console.log(`Saving HC lot release config ${sectionId}:`, sectionData);
+        const cleanedData = { ...sectionData };
+        if (cleanedData.productId === '') {
+            cleanedData.productId = null;
+        }
+        if (cleanedData.submittedBy === '') {
+            cleanedData.submittedBy = null;
+        }
+        if (cleanedData.submissionEmailTo === '') {
+            cleanedData.submissionEmailTo = null;
+        }
+        if (cleanedData.notes === '') {
+            cleanedData.notes = null;
+        }
 
         let savedConfig: any;
-        if (sectionData.id) {
-            console.log(`Updating existing HC lot release config with ID: ${sectionData.id}`);
-            const { id, ...dataWithoutId } = sectionData;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
-                .updateHCLotReleaseConfig(clientRecordId, sectionData.id, dataWithoutId)
+                .updateHCLotReleaseConfig(clientRecordId, cleanedData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new HC lot release config for client: ${clientRecordId}`);
-            const { id, ...dataWithoutId } = sectionData;
+            const { id, ...dataWithoutId } = cleanedData;
             savedConfig = await this.clientRecordsService
                 .createHCLotReleaseConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            console.log(`Created HC lot release config with ID: ${savedConfig?.data?.id || savedConfig?.id}`);
         }
 
-        // Update form data with saved configuration (including ID)
         if (savedConfig) {
-            const updatedData = { ...sectionData, ...savedConfig };
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
             this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
@@ -569,23 +589,18 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
-        console.log(`Saving medical device release config ${sectionId}:`, sectionData);
-
         let savedConfig: any;
         if (sectionData.id) {
-            console.log(`Updating existing medical device release config with ID: ${sectionData.id}`);
             const { id, ...dataWithoutId } = sectionData;
-            savedConfig = await this.clientRecordsService
+            await this.clientRecordsService
                 .updateMedicalDeviceReleaseConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new medical device release config for client: ${clientRecordId}`);
             const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
                 .createMedicalDeviceReleaseConfig(clientRecordId, dataWithoutId)
                 .toPromise();
             sectionData.id = savedConfig?.data?.id || savedConfig?.id;
-            console.log(`Created medical device release config with ID: ${sectionData.id}`);
         }
     }
 
@@ -594,23 +609,22 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
-        console.log(`Saving mandatory problem reporting config ${sectionId}:`, sectionData);
-
         let savedConfig: any;
         if (sectionData.id) {
-            console.log(`Updating existing mandatory problem reporting config with ID: ${sectionData.id}`);
             const { id, ...dataWithoutId } = sectionData;
-            savedConfig = await this.clientRecordsService
+            await this.clientRecordsService
                 .updateMandatoryProblemReportingConfig(clientRecordId, sectionData.id, dataWithoutId)
                 .toPromise();
         } else {
-            console.log(`Creating new mandatory problem reporting config for client: ${clientRecordId}`);
             const { id, ...dataWithoutId } = sectionData;
             savedConfig = await this.clientRecordsService
                 .createMandatoryProblemReportingConfig(clientRecordId, dataWithoutId)
                 .toPromise();
-            sectionData.id = savedConfig?.data?.id || savedConfig?.id;
-            console.log(`Created mandatory problem reporting config with ID: ${sectionData.id}`);
+        }
+
+        if (savedConfig) {
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
 
@@ -619,7 +633,41 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
-        console.log(`Saving shipping process config ${sectionId}:`, sectionData);
+        const cleanedData = { ...sectionData };
+
+        // Clean UUID fields
+        if (cleanedData.warehouseDetailId === '') {
+            cleanedData.warehouseDetailId = null;
+        }
+        if (cleanedData.productId === '') {
+            cleanedData.productId = null;
+        }
+        if (cleanedData.logisticsContactId === '') {
+            cleanedData.logisticsContactId = null;
+        }
+
+        // Clean enum field
+        if (cleanedData.loggerLocation === '') {
+            cleanedData.loggerLocation = null;
+        }
+
+        let savedConfig: any;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
+            savedConfig = await this.clientRecordsService
+                .updateShippingProcessConfig(clientRecordId, cleanedData.id, dataWithoutId)
+                .toPromise();
+        } else {
+            const { id, ...dataWithoutId } = cleanedData;
+            savedConfig = await this.clientRecordsService
+                .createShippingProcessConfig(clientRecordId, dataWithoutId)
+                .toPromise();
+        }
+
+        if (savedConfig) {
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
     }
 
     private async saveDocumentApprovalSection(
@@ -669,9 +717,6 @@ export class CirSaveService {
         }
     }
 
-    // USUNIĘTE: saveDocumentControlContactFromBasicInfo()
-    // Document Control Contact jest teraz zapisywany jako pole dokumentControlToClientContactId w client_information_records
-
     private formatDateForApi(date: Date | string): string {
         if (!date) return '';
         const d = new Date(date);
@@ -683,15 +728,12 @@ export class CirSaveService {
             const config = savedConfig?.data || savedConfig;
             if (!config) return;
 
-            // Get all organizations to match by ID
             const allOrganizations = await this.clientRecordsService.getAllOrganizations().toPromise();
 
             if (!allOrganizations || !Array.isArray(allOrganizations)) {
-                console.warn('No organizations available for enrichment');
                 return;
             }
 
-            // Build enriched data with organization details
             const enrichedData: any = { ...config };
 
             if (config.aeAssessmentOrganizationId) {
@@ -715,12 +757,8 @@ export class CirSaveService {
                 }
             }
 
-            // Update form data with enriched information
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {
-            console.warn('Failed to enrich PV config with organization data:', error);
-            // Don't throw - this is enhancement, not critical
-        }
+        } catch (error) {}
     }
 
     private async enrichComplaintsConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -728,15 +766,12 @@ export class CirSaveService {
             const config = savedConfig?.data || savedConfig;
             if (!config) return;
 
-            // Get all organizations to match by ID
             const allOrganizations = await this.clientRecordsService.getAllOrganizations().toPromise();
 
             if (!allOrganizations || !Array.isArray(allOrganizations)) {
-                console.warn('No organizations available for enrichment');
                 return;
             }
 
-            // Build enriched data with organization details
             const enrichedData: any = { ...config };
 
             if (config.intakeReportOrganizationId) {
@@ -746,12 +781,8 @@ export class CirSaveService {
                 }
             }
 
-            // Update form data with enriched information
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {
-            console.warn('Failed to enrich complaints config with organization data:', error);
-            // Don't throw - this is enhancement, not critical
-        }
+        } catch (error) {}
     }
 
     private async enrichTempExcursionConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -759,7 +790,6 @@ export class CirSaveService {
             const config = savedConfig?.data || savedConfig;
             if (!config) return;
 
-            // Build enriched data with organization details
             const enrichedData: any = { ...config };
 
             if (config.intakeOrganizationId) {
@@ -770,16 +800,10 @@ export class CirSaveService {
                     if (org) {
                         enrichedData.intakeOrganization = org;
                     }
-                } catch (error) {
-                    console.warn('Failed to load intake organization:', error);
-                }
+                } catch (error) {}
             }
 
-            // Update form data with enriched information
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {
-            console.warn('Failed to enrich temp excursion config with organization data:', error);
-            // Don't throw - this is enhancement, not critical
-        }
+        } catch (error) {}
     }
 }

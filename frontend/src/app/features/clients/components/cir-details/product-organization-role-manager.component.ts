@@ -217,7 +217,7 @@ enum OrganizationSelectionMode {
             </ng-template>
         </p-dialog>
 
-        <p-toast></p-toast>
+        <p-toast position="bottom-right"></p-toast>
     `,
 })
 export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestroy {

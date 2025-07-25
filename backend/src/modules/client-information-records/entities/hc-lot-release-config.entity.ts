@@ -26,7 +26,7 @@ export class HcLotReleaseConfigEntity {
     clientInformationRecord: ClientInformationRecordEntity;
 
     @ApiProperty({ description: 'Product ID reference' })
-    @Column({ type: 'uuid', name: 'product_id' })
+    @Column({ type: 'uuid', name: 'product_id', nullable: true })
     productId: string;
 
     @ApiProperty({ example: 'Q&C', description: 'Who submits (Q&C, MAH, Client, Other)' })

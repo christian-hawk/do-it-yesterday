@@ -44,7 +44,7 @@ import { ProductFormComponent, ProductFormMode } from '../product-forms';
             />
         </div>
 
-        <p-toast />
+        <p-toast position="bottom-right" />
     `,
 })
 export class ProductEditComponent implements OnInit, AfterViewInit {

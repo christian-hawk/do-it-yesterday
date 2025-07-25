@@ -1,5 +1,6 @@
 export { HcLotReleaseConfigEntity } from './hc-lot-release-config.entity';
 export { DispositionProcessConfigEntity } from './disposition-process-config.entity';
+export { DispositionProcessContactEntity, DispositionProcessContactType } from './disposition-process-contact.entity';
 export { ComplaintsProcessConfigEntity } from './complaints-process-config.entity';
 export { PvProcessConfigEntity } from './pv-process-config.entity';
 export { RecallProcessConfigEntity } from './recall-process-config.entity';
