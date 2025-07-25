@@ -14,40 +14,50 @@ import { ShippingProcessConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm mb-1">Shipping Direction</label>
-                        <div class=" text-gray-900">{{ config.shippingDirection }}</div>
+                        <label class="block text-sm mb-1">Direction</label>
+                        <div class="text-gray-900">{{ config.direction || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">Shipping Couriers</label>
-                        <div class=" text-gray-900">{{ config.shippingCouriers || 'Not specified' }}</div>
+                        <label class="block text-sm mb-1">Controlled Temperature Shipping</label>
+                        <div class="text-gray-900">{{ config.controlledTempShippingUsed ? 'Yes' : 'No' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">Shipment Notification Email</label>
-                        <div class=" text-gray-900">{{ config.shipmentNotificationEmail || 'Not specified' }}</div>
+                        <label class="block text-sm mb-1">Container/Vehicle Type</label>
+                        <div class="text-gray-900">{{ config.containerOrVehicleType || 'Not specified' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">Advance Notification Requirements</label>
-                        <div class=" text-gray-900">{{ config.advanceNotificationReq || 'Not specified' }}</div>
+                        <label class="block text-sm mb-1">Temperature Data Loggers Used</label>
+                        <div class="text-gray-900">{{ config.tempDataLoggersUsed ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div *ngIf="config.tempDataLoggersUsed">
+                        <label class="block text-sm mb-1">Logger Type</label>
+                        <div class="text-gray-900">{{ config.loggerType || 'Not specified' }}</div>
+                    </div>
+                    <div *ngIf="config.tempDataLoggersUsed">
+                        <label class="block text-sm mb-1">Logger Location</label>
+                        <div class="text-gray-900">{{ config.loggerLocation || 'Not specified' }}</div>
+                    </div>
+                    <div>
+                        <label class="block text-sm mb-1">Heated Service Required</label>
+                        <div class="text-gray-900">{{ config.heatedServiceRequired ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div *ngIf="config.heatedServiceRequired">
+                        <label class="block text-sm mb-1">Heated Service Date Range</label>
+                        <div class="text-gray-900">{{ config.heatedServiceDateRange || 'Not specified' }}</div>
+                    </div>
+                    <div>
+                        <label class="block text-sm mb-1">Protect From Freezing Required</label>
+                        <div class="text-gray-900">{{ config.protectFromFreezingRequired ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div>
+                        <label class="block text-sm mb-1">Transportation Provider</label>
+                        <div class="text-gray-900">{{ config.transportationProviderName || 'Not specified' }}</div>
                     </div>
                 </div>
 
-                <div *ngIf="config.deliveryScheduleRestrictions" class="mt-6">
-                    <label class="block text-sm mb-1">Delivery Schedule Restrictions</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">
-                        {{ config.deliveryScheduleRestrictions }}
-                    </div>
-                </div>
-
-                <div *ngIf="config.specialHandlingInstructions" class="mt-4">
-                    <label class="block text-sm mb-1">Special Handling Instructions</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">
-                        {{ config.specialHandlingInstructions }}
-                    </div>
-                </div>
-
-                <div *ngIf="config.notes" class="mt-4">
+                <div *ngIf="config.notes" class="mt-6">
                     <label class="block text-sm mb-1">Notes</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
+                    <div class="text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
                 </div>
             </div>
         </div>
