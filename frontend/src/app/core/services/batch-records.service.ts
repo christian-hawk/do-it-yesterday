@@ -8,24 +8,13 @@ export interface BatchRecordsResponseDto {
     id: string;
     productId: string;
     batchNumber: string;
-    lotNumber: string;
-    manufacturingDate: Date;
+    manufactureDate: Date;
     expiryDate: Date;
-    batchSize: number;
-    manufacturingLocation: string;
-    manufacturingEquipment: string;
-    qualityControlResults: string;
-    releaseStatus: string;
-    releaseDate: Date;
-    releasedBy: string;
-    quarantineStatus: string;
-    quarantineReason: string;
-    quarantineDate: Date;
-    storageConditions: string;
-    packagingDetails: string;
-    labelingInformation: string;
-    distributionRecords: string;
-    additionalNotes: string;
+    quantity: string;
+    status: string;
+    releasedDate: Date;
+    releaseNotes: string;
+    qcOfficerId: string;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -33,46 +22,24 @@ export interface BatchRecordsResponseDto {
 export interface CreateBatchRecordsRequestDto {
     productId: string;
     batchNumber?: string;
-    lotNumber?: string;
-    manufacturingDate?: Date;
+    manufactureDate?: Date;
     expiryDate?: Date;
-    batchSize?: number;
-    manufacturingLocation?: string;
-    manufacturingEquipment?: string;
-    qualityControlResults?: string;
-    releaseStatus?: string;
-    releaseDate?: Date;
-    releasedBy?: string;
-    quarantineStatus?: string;
-    quarantineReason?: string;
-    quarantineDate?: Date;
-    storageConditions?: string;
-    packagingDetails?: string;
-    labelingInformation?: string;
-    distributionRecords?: string;
-    additionalNotes?: string;
+    quantity?: string;
+    status?: string;
+    releasedDate?: Date;
+    releaseNotes?: string;
+    qcOfficerId?: string;
 }
 
 export interface UpdateBatchRecordsRequestDto {
     batchNumber?: string;
-    lotNumber?: string;
-    manufacturingDate?: Date;
+    manufactureDate?: Date;
     expiryDate?: Date;
-    batchSize?: number;
-    manufacturingLocation?: string;
-    manufacturingEquipment?: string;
-    qualityControlResults?: string;
-    releaseStatus?: string;
-    releaseDate?: Date;
-    releasedBy?: string;
-    quarantineStatus?: string;
-    quarantineReason?: string;
-    quarantineDate?: Date;
-    storageConditions?: string;
-    packagingDetails?: string;
-    labelingInformation?: string;
-    distributionRecords?: string;
-    additionalNotes?: string;
+    quantity?: string;
+    status?: string;
+    releasedDate?: Date;
+    releaseNotes?: string;
+    qcOfficerId?: string;
 }
 
 @Injectable({

@@ -118,4 +118,5 @@ src/
         │   └── user.interface.ts
         └── permissions/
             ├── index.ts
-            └── user.permissions.ts
+            └── user.permissions.ts```
+

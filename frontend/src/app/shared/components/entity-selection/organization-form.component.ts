@@ -1,4 +1,15 @@
-import { Component, OnInit, OnDestroy, inject, signal, input, output } from '@angular/core';
+import {
+    Component,
+    OnInit,
+    OnDestroy,
+    inject,
+    signal,
+    input,
+    output,
+    effect,
+    OnChanges,
+    SimpleChanges,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, FormBuilder, Validators } from '@angular/forms';
 import { SampleRetentionAnnex } from '@qc/shared';
@@ -341,7 +352,7 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
         </div>
     `,
 })
-export class OrganizationFormComponent implements OnInit, OnDestroy {
+export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     private fb = inject(FormBuilder);
     private clientRecordsService = inject(ClientRecordsService);
     private entityCacheService = inject(EntityCacheService);
@@ -381,6 +392,21 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
     ngOnInit() {
         this.initializeForm();
         this.loadData();
+
+        if (this.organization() && this.mode() === 'edit' && this.form) {
+            console.log('ngOnInit: Loading organization data:', this.organization());
+            this.form.patchValue({
+                ...this.organization(),
+                hasNA: !this.organization()!.isLicenseAvailable,
+                sampleRetentionAnnex: this.organization()!.sampleRetentionAnnex,
+                testingServiceApi: this.organization()!.testingServiceApi || false,
+                testingServiceId: this.organization()!.testingServiceId || false,
+                testingServiceConfirmatory: this.organization()!.testingServiceConfirmatory || false,
+                specialLabNotes: this.organization()!.specialLabNotes || '',
+                lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
+                lotReleaseComments: this.organization()!.lotReleaseComments || '',
+            });
+        }
 
         this.form.get('sampleRetentionAnnex')?.valueChanges.subscribe((value) => {
             if (value !== 'Yes') {
@@ -663,6 +689,23 @@ export class OrganizationFormComponent implements OnInit, OnDestroy {
                         .toPromise();
                 } catch (error) {}
             }
+        }
+    }
+
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes['organization'] && this.organization() && this.mode() === 'edit' && this.form) {
+            console.log('ngOnChanges: Loading organization data:', this.organization());
+            this.form.patchValue({
+                ...this.organization(),
+                hasNA: !this.organization()!.isLicenseAvailable,
+                sampleRetentionAnnex: this.organization()!.sampleRetentionAnnex,
+                testingServiceApi: this.organization()!.testingServiceApi || false,
+                testingServiceId: this.organization()!.testingServiceId || false,
+                testingServiceConfirmatory: this.organization()!.testingServiceConfirmatory || false,
+                specialLabNotes: this.organization()!.specialLabNotes || '',
+                lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
+                lotReleaseComments: this.organization()!.lotReleaseComments || '',
+            });
         }
     }
 

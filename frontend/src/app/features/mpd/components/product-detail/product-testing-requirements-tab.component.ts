@@ -1,6 +1,16 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ProductTestingRequirementsService } from '@/app/core/services/product-testing-requirements.service';
+import { forkJoin, of } from 'rxjs';
+import { map, switchMap, catchError } from 'rxjs/operators';
+import {
+    ProductTestingRequirementsService,
+    ProductTestingRequirementsResponseDto,
+} from '@/app/core/services/product-testing-requirements.service';
+import { OrganizationService } from '@/app/core/services/organization.service';
+
+interface TestingRequirementWithOrganizationName extends ProductTestingRequirementsResponseDto {
+    organizationName?: string;
+}
 
 @Component({
     selector: 'qc-product-testing-requirements-tab',
@@ -8,43 +18,77 @@ import { ProductTestingRequirementsService } from '@/app/core/services/product-t
     imports: [CommonModule],
     template: `
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-xl font-semibold text-gray-800">Testing Requirements</h3>
-                <p class="text-gray-600 mt-1">Quality control testing requirements for this product</p>
-            </div>
             <div *ngIf="isLoading()" class="flex justify-center py-8">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
             </div>
             <div *ngIf="!isLoading()">
                 <div *ngIf="testingRequirements().length > 0; else noRequirements" class="divide-y divide-gray-200">
                     <div *ngFor="let requirement of testingRequirements()" class="p-6">
+                        <div class="mb-4">
+                            <h4 class="text-lg font-semibold text-gray-900">{{ requirement.testType }}</h4>
+                            <div class="flex gap-4 mt-2">
+                                <span
+                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                                    [class]="
+                                        requirement.isRequired
+                                            ? 'bg-green-100 text-green-800'
+                                            : 'bg-gray-100 text-gray-800'
+                                    "
+                                >
+                                    {{ requirement.isRequired ? 'Required' : 'Optional' }}
+                                </span>
+                                <span
+                                    *ngIf="requirement.uicRequired"
+                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
+                                >
+                                    UIC Required
+                                </span>
+                            </div>
+                        </div>
+
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
-                                <label class="block text-sm mb-1">Testing Method</label>
-                                <div class="text-gray-900">{{ requirement.testingMethod || 'Not specified' }}</div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Frequency</label>
+                                <div class="text-gray-900">{{ requirement.frequency || 'Not specified' }}</div>
                             </div>
                             <div>
-                                <label class="block text-sm mb-1">Testing Frequency</label>
-                                <div class="text-gray-900">{{ requirement.testingFrequency || 'Not specified' }}</div>
-                            </div>
-                            <div>
-                                <label class="block text-sm mb-1">Testing Location</label>
-                                <div class="text-gray-900">{{ requirement.testingLocation || 'Not specified' }}</div>
-                            </div>
-                            <div>
-                                <label class="block text-sm mb-1">Testing Contact ID</label>
-                                <div class="text-gray-900">{{ requirement.testingContactId || 'Not specified' }}</div>
-                            </div>
-                            <div class="md:col-span-2">
-                                <label class="block text-sm mb-1">Testing Requirements</label>
-                                <div class="bg-gray-50 p-3 rounded border text-gray-900 whitespace-pre-wrap">
-                                    {{ requirement.testingRequirements || 'Not specified' }}
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Testing Organization</label>
+                                <div class="text-gray-900">
+                                    {{
+                                        requirement.organizationName ||
+                                            requirement.testingOrganizationId ||
+                                            'Not specified'
+                                    }}
                                 </div>
                             </div>
-                            <div class="md:col-span-2">
-                                <label class="block text-sm mb-1">Acceptance Criteria</label>
-                                <div class="bg-gray-50 p-3 rounded border text-gray-900 whitespace-pre-wrap">
-                                    {{ requirement.acceptanceCriteria || 'Not specified' }}
+                            <div *ngIf="requirement.uiCertExpiryDate">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">UI Cert Expiry Date</label>
+                                <div class="text-gray-900">{{ requirement.uiCertExpiryDate | date: 'mediumDate' }}</div>
+                            </div>
+                            <div *ngIf="requirement.certificateValidationDate">
+                                <label class="block text-sm font-medium text-gray-700 mb-1"
+                                    >Certificate Validation Date</label
+                                >
+                                <div class="text-gray-900">
+                                    {{ requirement.certificateValidationDate | date: 'mediumDate' }}
+                                </div>
+                            </div>
+                            <div *ngIf="requirement.uicExemptReason" class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">UIC Exempt Reason</label>
+                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
+                                    {{ requirement.uicExemptReason }}
+                                </div>
+                            </div>
+                            <div *ngIf="requirement.exemptionNotes" class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Exemption Notes</label>
+                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
+                                    {{ requirement.exemptionNotes }}
+                                </div>
+                            </div>
+                            <div *ngIf="requirement.comments" class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Comments</label>
+                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
+                                    {{ requirement.comments }}
                                 </div>
                             </div>
                         </div>
@@ -59,11 +103,12 @@ import { ProductTestingRequirementsService } from '@/app/core/services/product-t
 })
 export class ProductTestingRequirementsTabComponent implements OnInit {
     private testingRequirementsService = inject(ProductTestingRequirementsService);
+    private organizationService = inject(OrganizationService);
 
     @Input() productId!: string;
 
     isLoading = signal<boolean>(false);
-    testingRequirements = signal<any[]>([]);
+    testingRequirements = signal<TestingRequirementWithOrganizationName[]>([]);
 
     ngOnInit(): void {
         this.loadTestingRequirements();
@@ -71,16 +116,57 @@ export class ProductTestingRequirementsTabComponent implements OnInit {
 
     private loadTestingRequirements() {
         this.isLoading.set(true);
-        this.testingRequirementsService.getByProductId(this.productId).subscribe({
-            next: (requirements) => {
-                this.testingRequirements.set(Array.isArray(requirements) ? requirements : []);
-                this.isLoading.set(false);
-            },
-            error: (error) => {
-                console.error('Error loading testing requirements:', error);
-                this.testingRequirements.set([]);
-                this.isLoading.set(false);
-            },
-        });
+        this.testingRequirementsService
+            .getByProductId(this.productId)
+            .pipe(
+                switchMap((requirements) => {
+                    const requirementsArray = Array.isArray(requirements) ? requirements : [];
+
+                    if (requirementsArray.length === 0) {
+                        return of([]);
+                    }
+
+                    // Load organization names for requirements that have testingOrganizationId
+                    const requirementsWithOrgNames$ = requirementsArray.map((requirement) => {
+                        if (requirement.testingOrganizationId) {
+                            return this.organizationService.getOrganization(requirement.testingOrganizationId).pipe(
+                                map(
+                                    (org) =>
+                                        ({
+                                            ...requirement,
+                                            organizationName: org.organizationName,
+                                        }) as TestingRequirementWithOrganizationName,
+                                ),
+                                catchError((error) => {
+                                    console.warn(
+                                        `Failed to load organization ${requirement.testingOrganizationId}:`,
+                                        error,
+                                    );
+                                    return of(requirement as TestingRequirementWithOrganizationName);
+                                }),
+                            );
+                        } else {
+                            return of(requirement as TestingRequirementWithOrganizationName);
+                        }
+                    });
+
+                    return forkJoin(requirementsWithOrgNames$);
+                }),
+                catchError((error) => {
+                    console.error('Error loading testing requirements:', error);
+                    return of([]);
+                }),
+            )
+            .subscribe({
+                next: (requirements) => {
+                    this.testingRequirements.set(requirements);
+                    this.isLoading.set(false);
+                },
+                error: (error) => {
+                    console.error('Error in testing requirements subscription:', error);
+                    this.testingRequirements.set([]);
+                    this.isLoading.set(false);
+                },
+            });
     }
 }

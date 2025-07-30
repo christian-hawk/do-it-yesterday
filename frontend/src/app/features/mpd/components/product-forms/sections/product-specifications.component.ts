@@ -83,7 +83,7 @@ import { MessageService } from 'primeng/api';
                             ></i>
                         </td>
                         <td *ngIf="!readonly">
-                            <div class="flex gap-2">
+                            <div class="flex">
                                 <p-button
                                     icon="pi pi-pencil"
                                     size="small"

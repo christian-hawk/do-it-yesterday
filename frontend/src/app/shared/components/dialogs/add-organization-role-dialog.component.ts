@@ -13,7 +13,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 export interface OrganizationRoleData {
     organizationId: string;
     organizationName: string;
-    roleType: string;
+    roleType: OrganizationType;
     isPrimaryForRole: boolean;
     notes?: string;
 }
@@ -33,7 +33,7 @@ export interface OrganizationRoleData {
     template: `
         <div class="w-[500px] max-w-[90vw] bg-white rounded-lg shadow-2xl">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
-                <h2 class="text-xl font-semibold text-gray-900">Organization Role</h2>
+                <h2 class="text-xl font-semibold text-gray-900">{{ editMode ? 'Edit' : 'Add' }} Organization Role</h2>
                 <button type="button" class="p-2 hover:bg-gray-100 rounded-lg" (click)="close()">
                     <i class="pi pi-times text-gray-400"></i>
                 </button>
@@ -47,6 +47,7 @@ export interface OrganizationRoleData {
                             [required]="true"
                             [showCreateButton]="true"
                             [useInlineForm]="true"
+                            [useTaggedDisplay]="true"
                             [initialValue]="selectedOrganization"
                             (organizationSelected)="onOrganizationSelected($event)"
                             (organizationCleared)="onOrganizationCleared()"
@@ -90,7 +91,7 @@ export interface OrganizationRoleData {
             <div *ngIf="!organizationSelectorInCreateMode" class="flex justify-end gap-2 p-6 border-t border-gray-200">
                 <p-button label="Cancel" severity="secondary" variant="outlined" (onClick)="close()" />
                 <p-button
-                    label="Save"
+                    label="{{ editMode ? 'Update' : 'Save' }}"
                     severity="primary"
                     (onClick)="save()"
                     [disabled]="!organizationRoleForm.valid || !selectedOrganization"
@@ -98,9 +99,19 @@ export interface OrganizationRoleData {
             </div>
         </div>
     `,
+    styles: [
+        `
+            :host ::ng-deep .p-dropdown-panel {
+                z-index: 9999;
+            }
+        `,
+    ],
 })
 export class AddOrganizationRoleDialogComponent extends DialogBaseComponent implements OnInit {
+    @Input() editMode: boolean = false;
+    @Input() organizationRoleToEdit: OrganizationRoleData | null = null;
     @Output() organizationRoleAdded = new EventEmitter<OrganizationRoleData>();
+    @Output() organizationRoleUpdated = new EventEmitter<OrganizationRoleData>();
 
     private fb = inject(FormBuilder);
 
@@ -116,6 +127,9 @@ export class AddOrganizationRoleDialogComponent extends DialogBaseComponent impl
 
     ngOnInit(): void {
         this.initForm();
+        if (this.editMode && this.organizationRoleToEdit) {
+            this.populateFormForEdit();
+        }
     }
 
     private initForm(): void {
@@ -124,6 +138,22 @@ export class AddOrganizationRoleDialogComponent extends DialogBaseComponent impl
             isPrimaryForRole: [false],
             notes: [''],
         });
+    }
+
+    private populateFormForEdit(): void {
+        if (this.organizationRoleToEdit) {
+            this.organizationRoleForm.patchValue({
+                roleType: this.organizationRoleToEdit.roleType,
+                isPrimaryForRole: this.organizationRoleToEdit.isPrimaryForRole,
+                notes: this.organizationRoleToEdit.notes,
+            });
+
+            // Set the selected organization
+            this.selectedOrganization = {
+                id: this.organizationRoleToEdit.organizationId,
+                organizationName: this.organizationRoleToEdit.organizationName,
+            } as OrganizationResponseDto;
+        }
     }
 
     onOrganizationSelected(organization: OrganizationResponseDto): void {
@@ -148,7 +178,11 @@ export class AddOrganizationRoleDialogComponent extends DialogBaseComponent impl
                 notes: this.organizationRoleForm.value.notes,
             };
 
-            this.organizationRoleAdded.emit(roleData);
+            if (this.editMode) {
+                this.organizationRoleUpdated.emit(roleData);
+            } else {
+                this.organizationRoleAdded.emit(roleData);
+            }
             this.close(true);
         }
     }

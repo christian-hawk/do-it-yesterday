@@ -178,11 +178,19 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
             },
             error: (error) => {
                 console.error('Error creating product:', error);
-                this.messageService.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Failed to create product',
-                });
+
+                // Pass the error to the form component for detailed field-level error handling
+                if (this.productFormComponent?.detailFormComponent) {
+                    this.productFormComponent.detailFormComponent.handleServerError(error);
+                } else {
+                    // Fallback to generic toast if form component is not available
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: 'Failed to create product',
+                    });
+                }
+
                 this.isSaving.set(false);
             },
         });
@@ -200,11 +208,19 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
             },
             error: (error) => {
                 console.error('Error updating product:', error);
-                this.messageService.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Failed to update product',
-                });
+
+                // Pass the error to the form component for detailed field-level error handling
+                if (this.productFormComponent?.detailFormComponent) {
+                    this.productFormComponent.detailFormComponent.handleServerError(error);
+                } else {
+                    // Fallback to generic toast if form component is not available
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: 'Failed to update product',
+                    });
+                }
+
                 this.isSaving.set(false);
             },
         });

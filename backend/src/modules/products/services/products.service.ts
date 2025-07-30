@@ -129,7 +129,23 @@ export class ProductService {
      * @throws {NotFoundException} When product with the specified ID is not found
      */
     async remove(id: string): Promise<void> {
-        const product = await this.findOne(id);
-        await this.productRepository.remove(product);
+        const product = await this.productRepository.findOne({
+            where: { id },
+            relations: [
+                'productOrganizationRoles',
+                'testingRequirements',
+                'specifications',
+                'packagingComponents',
+                'changeControlForms',
+                'deviations',
+                'batchRecords',
+            ],
+        });
+
+        if (!product) {
+            throw new NotFoundException(`Product with ID "${id}" not found`);
+        }
+
+        await this.productRepository.softRemove(product);
     }
 }

@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
+import { map, switchMap, catchError } from 'rxjs/operators';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 import { ProductService } from '@/app/core/services/product.service';
@@ -9,6 +10,7 @@ import {
     ProductTestingRequirementsResponseDto,
 } from '@/app/core/services/product-testing-requirements.service';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
+import { OrganizationService } from '@/app/core/services/organization.service';
 import { LocalProductOrganizationRole, ProductFormData } from '../interfaces';
 
 @Injectable()
@@ -17,6 +19,7 @@ export class ProductFormService {
     private productService = inject(ProductService);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private clientRecordsService = inject(ClientRecordsService);
+    private organizationService = inject(OrganizationService);
 
     // Dropdown options
     readonly dosageFormOptions = [
@@ -115,7 +118,29 @@ export class ProductFormService {
         testingRequirements: ProductTestingRequirementsResponseDto[];
     }> {
         return forkJoin({
-            organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId),
+            organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId).pipe(
+                switchMap((roles) => {
+                    if (roles.length === 0) {
+                        return of([]);
+                    }
+
+                    // Load organization names for each role
+                    const roleWithOrgNames$ = roles.map((role) =>
+                        this.organizationService.getOrganization(role.organizationId).pipe(
+                            map((org) => ({
+                                ...role,
+                                organizationName: org.organizationName,
+                            })),
+                            catchError((error) => {
+                                console.warn(`Failed to load organization ${role.organizationId}:`, error);
+                                return of(role); // Return role without organizationName if loading fails
+                            }),
+                        ),
+                    );
+
+                    return forkJoin(roleWithOrgNames$);
+                }),
+            ),
             testingRequirements: this.testingRequirementsService.getByProductId(productId),
         });
     }

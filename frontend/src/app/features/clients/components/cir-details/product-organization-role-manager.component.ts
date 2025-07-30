@@ -295,11 +295,16 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (roles) => {
+                    console.log('Loaded roles from GET endpoint:', roles);
                     this.organizationRoles.set(
-                        roles.map((role) => ({
-                            ...role,
-                            organizationName: role.organization?.organizationName || 'Unknown Organization',
-                        })),
+                        roles.map((role) => {
+                            console.log('Processing role from GET:', role);
+                            console.log('Role organization:', role.organization);
+                            return {
+                                ...role,
+                                organizationName: role.organization?.organizationName || 'Unknown Organization',
+                            };
+                        }),
                     );
                 },
                 error: (error) => {
@@ -409,6 +414,7 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
     }
 
     saveRole(): void {
+        console.log('saveRole() called');
         if (!this.canSave()) return;
 
         const roleData = {
@@ -421,14 +427,36 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
             : this.clientRecordsService.addProductOrganizationRole(this.productId, roleData);
 
         operation.pipe(takeUntil(this.destroy$)).subscribe({
-            next: () => {
+            next: (response) => {
+                console.log('Full response from backend:', response);
+                console.log('Response.data:', response.data);
+                console.log('Response.data.organization:', response.data?.organization);
+
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Success',
                     detail: `Organization role ${this.isEditMode() ? 'updated' : 'added'} successfully`,
                 });
                 this.hideDialog();
-                this.loadOrganizationRoles();
+
+                // Use the response data directly instead of making a new GET request
+                if (this.isEditMode()) {
+                    // For edit mode, we need to refresh the list to get updated data
+                    this.loadOrganizationRoles();
+                } else {
+                    // For create mode, add the new role to the existing list
+                    const newRole = {
+                        ...response.data,
+                        organizationName: response.data?.organization?.organizationName || 'Unknown Organization',
+                    };
+                    console.log('New role to add:', newRole);
+                    this.organizationRoles.update((roles) => {
+                        console.log('Current roles:', roles);
+                        const updatedRoles = [...roles, newRole];
+                        console.log('Updated roles:', updatedRoles);
+                        return updatedRoles;
+                    });
+                }
             },
             error: (error) => {
                 console.error('Error saving organization role:', error);

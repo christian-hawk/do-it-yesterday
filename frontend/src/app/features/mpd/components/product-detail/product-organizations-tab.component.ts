@@ -21,10 +21,6 @@ interface OrganizationRoleWithDetails {
     imports: [CommonModule],
     template: `
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-xl font-semibold text-gray-800">Organizations</h3>
-                <p class="text-gray-600 mt-1">Organizations associated with this product</p>
-            </div>
             <div *ngIf="isLoading()" class="flex justify-center py-8">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-600"></div>
             </div>
@@ -58,21 +54,21 @@ interface OrganizationRoleWithDetails {
                     <div *ngIf="role.organization" class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                         <div *ngIf="role.organization.delNumber">
                             <span class="text-xs font-medium text-gray-500">DEL Number</span>
-                            <div class="font-mono text-gray-900">{{ role.organization.delNumber }}</div>
+                            <div>{{ role.organization.delNumber }}</div>
                         </div>
                         <div *ngIf="role.organization.nhpSiteLicence">
                             <span class="text-xs font-medium text-gray-500">NHP Site Licence</span>
-                            <div class="font-mono text-gray-900">
+                            <div>
                                 {{ role.organization.nhpSiteLicence }}
                             </div>
                         </div>
                         <div *ngIf="role.organization.mdelNumber">
                             <span class="text-xs font-medium text-gray-500">MDEL Number</span>
-                            <div class="font-mono text-gray-900">{{ role.organization.mdelNumber }}</div>
+                            <div>{{ role.organization.mdelNumber }}</div>
                         </div>
                         <div *ngIf="role.organization.dealersLicence">
                             <span class="text-xs font-medium text-gray-500">Dealers Licence</span>
-                            <div class="font-mono text-gray-900">
+                            <div>
                                 {{ role.organization.dealersLicence }}
                             </div>
                         </div>

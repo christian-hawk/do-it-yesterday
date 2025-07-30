@@ -1,16 +1,12 @@
 import { Component, OnInit, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { DropdownModule } from 'primeng/dropdown';
 import { ContactSelectorComponent } from '@/app/shared/components/entity-selection/contact-selector.component';
 import { ContactResponseDto } from '@qc/shared';
-import {
-    ProductTestingRequirementsResponseDto,
-    CreateProductTestingRequirementsRequestDto,
-    UpdateProductTestingRequirementsRequestDto,
-} from '@/app/core/services/product-testing-requirements.service';
+import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 
 @Component({
     selector: 'qc-testing-requirements-form',

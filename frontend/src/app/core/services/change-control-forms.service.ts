@@ -7,63 +7,30 @@ import { APP_CONFIG } from '@environments/environment';
 export interface ChangeControlFormsResponseDto {
     id: string;
     productId: string;
-    changeControlNumber: string;
-    changeDescription: string;
-    changeJustification: string;
-    changeType: string;
-    changeCategory: string;
-    changeImpactAssessment: string;
-    requesterName: string;
-    requesterDepartment: string;
-    requestDate: Date;
-    targetImplementationDate: Date;
-    actualImplementationDate: Date;
-    approvalStatus: string;
-    approverName: string;
-    approvalDate: Date;
-    implementationNotes: string;
-    additionalDocuments: string;
+    ccfNumber: string;
+    description: string;
+    status: string;
+    dateOpened: Date;
+    dateClosed: Date;
     createdAt: Date;
     updatedAt: Date;
 }
 
 export interface CreateChangeControlFormsRequestDto {
     productId: string;
-    changeControlNumber?: string;
-    changeDescription?: string;
-    changeJustification?: string;
-    changeType?: string;
-    changeCategory?: string;
-    changeImpactAssessment?: string;
-    requesterName?: string;
-    requesterDepartment?: string;
-    requestDate?: Date;
-    targetImplementationDate?: Date;
-    actualImplementationDate?: Date;
-    approvalStatus?: string;
-    approverName?: string;
-    approvalDate?: Date;
-    implementationNotes?: string;
-    additionalDocuments?: string;
+    ccfNumber?: string;
+    description?: string;
+    status?: string;
+    dateOpened?: Date;
+    dateClosed?: Date;
 }
 
 export interface UpdateChangeControlFormsRequestDto {
-    changeControlNumber?: string;
-    changeDescription?: string;
-    changeJustification?: string;
-    changeType?: string;
-    changeCategory?: string;
-    changeImpactAssessment?: string;
-    requesterName?: string;
-    requesterDepartment?: string;
-    requestDate?: Date;
-    targetImplementationDate?: Date;
-    actualImplementationDate?: Date;
-    approvalStatus?: string;
-    approverName?: string;
-    approvalDate?: Date;
-    implementationNotes?: string;
-    additionalDocuments?: string;
+    ccfNumber?: string;
+    description?: string;
+    status?: string;
+    dateOpened?: Date;
+    dateClosed?: Date;
 }
 
 @Injectable({

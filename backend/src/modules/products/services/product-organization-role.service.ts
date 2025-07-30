@@ -26,7 +26,10 @@ export class ProductOrganizationRoleService {
         }
 
         const productOrganizationRole = this.productOrganizationRoleRepository.create(data);
-        return await this.productOrganizationRoleRepository.save(productOrganizationRole);
+        const savedRole = await this.productOrganizationRoleRepository.save(productOrganizationRole);
+
+        // Return the saved role with organization relation
+        return await this.findOne(savedRole.id);
     }
 
     async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ProductOrganizationRoleEntity>> {
@@ -92,7 +95,10 @@ export class ProductOrganizationRoleService {
         }
 
         Object.assign(productOrganizationRole, data);
-        return await this.productOrganizationRoleRepository.save(productOrganizationRole);
+        const savedRole = await this.productOrganizationRoleRepository.save(productOrganizationRole);
+
+        // Return the saved role with organization relation
+        return await this.findOne(savedRole.id);
     }
 
     async remove(id: string): Promise<void> {

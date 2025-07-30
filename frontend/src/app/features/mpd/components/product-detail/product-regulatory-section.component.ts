@@ -31,7 +31,9 @@ import { ProductResponseDto } from '@qc/shared/dto';
                     </div>
                     <div *ngIf="product.approvalLaunchNotes" class="md:col-span-2">
                         <label class="block opacity-50 mb-1">Approval & Launch Notes</label>
-                        <div class="bg-green-50 p-3 rounded border">{{ product.approvalLaunchNotes }}</div>
+                        <div class="bg-gray-50 p-3 rounded border border-gray-200">
+                            {{ product.approvalLaunchNotes }}
+                        </div>
                     </div>
                     <div *ngIf="product.generalComments" class="md:col-span-2">
                         <label class="block opacity-50 mb-1">General Comments</label>

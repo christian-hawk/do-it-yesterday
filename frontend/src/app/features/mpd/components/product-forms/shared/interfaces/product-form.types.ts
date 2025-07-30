@@ -36,7 +36,7 @@ export interface ProductFormData {
     localTestingRequirements: ProductTestingRequirementsResponseDto[];
     localOrganizationRoles: LocalProductOrganizationRole[];
     serverTestingRequirements: ProductTestingRequirementsResponseDto[];
-    serverOrganizationRoles: ProductOrganizationRoleResponseDto[];
+    serverOrganizationRoles: LocalProductOrganizationRole[];
 }
 
 export interface ProductSaveOperation {

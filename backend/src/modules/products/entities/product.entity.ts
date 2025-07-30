@@ -27,7 +27,7 @@ export class ProductEntity {
     id: string;
 
     @ApiProperty({ example: 'MediProduct', description: 'Official name of the product' })
-    @Column({ type: 'varchar', length: 255, unique: true, name: 'product_name' })
+    @Column({ type: 'varchar', length: 255, name: 'product_name' })
     productName: string;
 
     @ApiProperty({ example: 'MPD-123', description: 'Alternate name or research code' })
@@ -137,25 +137,29 @@ export class ProductEntity {
     @Column({ type: 'varchar', length: 100, nullable: true, name: 'last_updated_by' })
     lastUpdatedBy: string;
 
-    @OneToMany(() => ProductOrganizationRoleEntity, (productOrganizationRole) => productOrganizationRole.product)
+    @OneToMany(() => ProductOrganizationRoleEntity, (productOrganizationRole) => productOrganizationRole.product, {
+        cascade: true,
+    })
     productOrganizationRoles: ProductOrganizationRoleEntity[];
 
-    @OneToMany(() => ProductTestingRequirementsEntity, (testingRequirement) => testingRequirement.product)
+    @OneToMany(() => ProductTestingRequirementsEntity, (testingRequirement) => testingRequirement.product, {
+        cascade: true,
+    })
     testingRequirements: ProductTestingRequirementsEntity[];
 
-    @OneToMany(() => SpecificationsEntity, (specification) => specification.product)
+    @OneToMany(() => SpecificationsEntity, (specification) => specification.product, { cascade: true })
     specifications: SpecificationsEntity[];
 
-    @OneToMany(() => PackagingComponentsEntity, (packagingComponent) => packagingComponent.product)
+    @OneToMany(() => PackagingComponentsEntity, (packagingComponent) => packagingComponent.product, { cascade: true })
     packagingComponents: PackagingComponentsEntity[];
 
-    @OneToMany(() => ChangeControlFormsEntity, (changeControlForm) => changeControlForm.product)
+    @OneToMany(() => ChangeControlFormsEntity, (changeControlForm) => changeControlForm.product, { cascade: true })
     changeControlForms: ChangeControlFormsEntity[];
 
-    @OneToMany(() => DeviationsEntity, (deviation) => deviation.product)
+    @OneToMany(() => DeviationsEntity, (deviation) => deviation.product, { cascade: true })
     deviations: DeviationsEntity[];
 
-    @OneToMany(() => BatchRecordsEntity, (batchRecord) => batchRecord.product)
+    @OneToMany(() => BatchRecordsEntity, (batchRecord) => batchRecord.product, { cascade: true })
     batchRecords: BatchRecordsEntity[];
 
     @ApiProperty({ description: 'Timestamp when the record was created' })

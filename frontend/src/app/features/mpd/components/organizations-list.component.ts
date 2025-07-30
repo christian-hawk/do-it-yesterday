@@ -1,7 +1,7 @@
 import { Component, OnInit, signal, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { InputTextModule } from 'primeng/inputtext';
@@ -15,6 +15,7 @@ import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { OrganizationService } from '@/app/core/services/organization.service';
 import { OrganizationResponseDto } from '@qc/shared/dto';
 import { OrganizationFormComponent } from '../../../shared/components/entity-selection';
+import { HeaderComponent } from '../../../shared/components/header.component';
 
 @Component({
     selector: 'qc-organizations-list',
@@ -33,145 +34,134 @@ import { OrganizationFormComponent } from '../../../shared/components/entity-sel
         ToolbarModule,
         DialogModule,
         OrganizationFormComponent,
+        HeaderComponent,
+        RouterLink,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
-        <p-toast position="bottom-right" />
-        <p-confirmDialog />
+        <qc-header title="Organizations">
+            <div class="flex gap-4">
+                <p-button label="New Organization" [routerLink]="['/mpd/organizations/new']" />
+            </div>
+        </qc-header>
 
-        <div class="p-6">
-            <p-toolbar styleClass="mb-4">
-                <div class="flex flex-wrap gap-2">
-                    <p-button
-                        label="New Organization"
-                        icon="pi pi-plus"
-                        (click)="openCreateDialog()"
-                        severity="success"
-                        size="small"
-                    />
+        <div class="p-10">
+            <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                <div class="p-6">
+                    <div class="mb-6">
+                        <input
+                            pInputText
+                            type="text"
+                            placeholder="Search organizations..."
+                            [(ngModel)]="searchTerm"
+                            (input)="filterOrganizations()"
+                            class="w-full"
+                            pSize="large"
+                        />
+                    </div>
+                    <p-table
+                        [value]="filteredOrganizations()"
+                        [loading]="loading()"
+                        [paginator]="true"
+                        [rows]="10"
+                        [showCurrentPageReport]="true"
+                        currentPageReportTemplate="Showing {first} to {last} of {totalRecords} organizations"
+                        styleClass="p-datatable-sm"
+                        responsiveLayout="scroll"
+                        [rowHover]="true"
+                    >
+                        <ng-template pTemplate="header">
+                            <tr>
+                                <th>Organization Name</th>
+                                <th>Type</th>
+                                <th>Address</th>
+                                <th>Country</th>
+                                <th>Licenses</th>
+                                <th>Updated</th>
+                                <th></th>
+                            </tr>
+                        </ng-template>
+                        <ng-template pTemplate="body" let-organization>
+                            <tr>
+                                <td>
+                                    <a
+                                        [routerLink]="['/mpd/organizations', organization.id]"
+                                        class="text-lime-600 hover:underline font-medium"
+                                    >
+                                        {{ organization.organizationName }}
+                                    </a>
+                                </td>
+                                <td>
+                                    <p-tag [value]="organization.organizationType" severity="info" />
+                                </td>
+                                <td>
+                                    <div class="text-sm">{{ organization.address || '-' }}</div>
+                                </td>
+                                <td>{{ organization.address || '-' }}</td>
+                                <td>
+                                    <div class="flex flex-wrap gap-1">
+                                        <p-tag
+                                            *ngIf="organization.hasDel"
+                                            value="DEL"
+                                            severity="success"
+                                            size="small"
+                                        />
+                                        <p-tag
+                                            *ngIf="organization.hasNhpSiteLicence"
+                                            value="NHP"
+                                            severity="success"
+                                            size="small"
+                                        />
+                                        <p-tag
+                                            *ngIf="organization.hasMdel"
+                                            value="MDEL"
+                                            severity="success"
+                                            size="small"
+                                        />
+                                        <p-tag
+                                            *ngIf="organization.hasDealersLicence"
+                                            value="Dealers"
+                                            severity="success"
+                                            size="small"
+                                        />
+                                        <span
+                                            *ngIf="
+                                                !organization.hasDel &&
+                                                !organization.hasNhpSiteLicence &&
+                                                !organization.hasMdel &&
+                                                !organization.hasDealersLicence
+                                            "
+                                        >
+                                            -
+                                        </span>
+                                    </div>
+                                </td>
+                                <td>{{ organization.updatedAt | date: 'short' }}</td>
+                                <td>
+                                    <p-button
+                                        icon="pi pi-ellipsis-v"
+                                        variant="text"
+                                        severity="secondary"
+                                        size="small"
+                                        (click)="onContextMenu($event, organization)"
+                                    />
+                                </td>
+                            </tr>
+                        </ng-template>
+                        <ng-template pTemplate="emptymessage">
+                            <tr>
+                                <td colspan="7" class="text-center p-6">
+                                    <div *ngIf="loading()">Loading organizations...</div>
+                                    <div *ngIf="!loading() && filteredOrganizations().length === 0">
+                                        No organizations found
+                                    </div>
+                                </td>
+                            </tr>
+                        </ng-template>
+                    </p-table>
                 </div>
-            </p-toolbar>
-
-            <div class="mb-4">
-                <span class="p-input-icon-left">
-                    <i class="pi pi-search"></i>
-                    <input
-                        pInputText
-                        type="text"
-                        placeholder="Search organizations..."
-                        [(ngModel)]="searchTerm"
-                        (input)="filterOrganizations()"
-                        class="w-full"
-                    />
-                </span>
             </div>
-
-            <p-table
-                [value]="filteredOrganizations()"
-                [loading]="loading()"
-                [paginator]="true"
-                [rows]="10"
-                [showCurrentPageReport]="true"
-                currentPageReportTemplate="Showing {first} to {last} of {totalRecords} organizations"
-                styleClass="p-datatable-sm"
-                responsiveLayout="scroll"
-                [rowHover]="true"
-            >
-                <ng-template pTemplate="header">
-                    <tr>
-                        <th>Organization Name</th>
-                        <th>Type</th>
-                        <th>Address</th>
-                        <th>Country</th>
-                        <th>Licenses</th>
-                        <th>Updated</th>
-                        <th></th>
-                    </tr>
-                </ng-template>
-                <ng-template pTemplate="body" let-organization>
-                    <tr>
-                        <td>
-                            <div class="font-medium">{{ organization.organizationName }}</div>
-                        </td>
-                        <td>
-                            <p-tag [value]="organization.organizationType" severity="info" />
-                        </td>
-                        <td>
-                            <div class="text-sm">{{ organization.address || '-' }}</div>
-                        </td>
-                        <td>{{ organization.address || '-' }}</td>
-                        <td>
-                            <div class="flex flex-wrap gap-1">
-                                <p-tag *ngIf="organization.hasDel" value="DEL" severity="success" size="small" />
-                                <p-tag
-                                    *ngIf="organization.hasNhpSiteLicence"
-                                    value="NHP"
-                                    severity="success"
-                                    size="small"
-                                />
-                                <p-tag *ngIf="organization.hasMdel" value="MDEL" severity="success" size="small" />
-                                <p-tag
-                                    *ngIf="organization.hasDealersLicence"
-                                    value="Dealers"
-                                    severity="success"
-                                    size="small"
-                                />
-                                <span
-                                    *ngIf="
-                                        !organization.hasDel &&
-                                        !organization.hasNhpSiteLicence &&
-                                        !organization.hasMdel &&
-                                        !organization.hasDealersLicence
-                                    "
-                                >
-                                    -
-                                </span>
-                            </div>
-                        </td>
-                        <td>{{ organization.updatedAt | date: 'short' }}</td>
-                        <td>
-                            <p-button
-                                icon="pi pi-ellipsis-v"
-                                variant="text"
-                                severity="secondary"
-                                size="small"
-                                (click)="onContextMenu($event, organization)"
-                            />
-                        </td>
-                    </tr>
-                </ng-template>
-                <ng-template pTemplate="emptymessage">
-                    <tr>
-                        <td colspan="7" class="text-center p-6">
-                            <div *ngIf="loading()">Loading organizations...</div>
-                            <div *ngIf="!loading() && filteredOrganizations().length === 0">No organizations found</div>
-                        </td>
-                    </tr>
-                </ng-template>
-            </p-table>
         </div>
-
-        <p-dialog
-            [(visible)]="showCreateDialog"
-            [modal]="true"
-            [style]="{ width: '70vw' }"
-            [draggable]="false"
-            [resizable]="false"
-            header="Create New Organization"
-        >
-            <div class="p-6">
-                <qc-organization-form
-                    #createForm
-                    mode="create"
-                    [organization]="null"
-                    (save)="onCreateOrganization($event)"
-                    (cancel)="closeCreateDialog()"
-                />
-            </div>
-            <div class="flex justify-end gap-2 mt-6 p-6 border-t" style="display: none;">
-                <!-- Buttons are now handled by the form component -->
-            </div>
-        </p-dialog>
 
         <p-dialog
             [(visible)]="showEditDialog"
@@ -197,11 +187,12 @@ import { OrganizationFormComponent } from '../../../shared/components/entity-sel
         </p-dialog>
 
         <p-contextMenu #cm [model]="contextMenuItems" />
+        <p-toast position="bottom-right" />
+        <p-confirmDialog />
     `,
 })
 export class OrganizationsListComponent implements OnInit {
     @ViewChild('cm') cm!: ContextMenu;
-    @ViewChild('createForm') createForm!: OrganizationFormComponent;
     @ViewChild('editForm') editForm!: OrganizationFormComponent;
 
     private organizationService = inject(OrganizationService);
@@ -214,7 +205,6 @@ export class OrganizationsListComponent implements OnInit {
     loading = signal(false);
     selectedOrganization = signal<OrganizationResponseDto | null>(null);
 
-    showCreateDialog = signal(false);
     showEditDialog = signal(false);
 
     searchTerm = '';
@@ -253,15 +243,8 @@ export class OrganizationsListComponent implements OnInit {
         this.filteredOrganizations.set(filtered);
     }
 
-    openCreateDialog() {
-        this.showCreateDialog.set(true);
-    }
-
-    closeCreateDialog() {
-        this.showCreateDialog.set(false);
-    }
-
     openEditDialog(organization: OrganizationResponseDto) {
+        console.log('Opening edit dialog for organization:', organization);
         this.selectedOrganization.set(organization);
         this.showEditDialog.set(true);
     }
@@ -269,27 +252,6 @@ export class OrganizationsListComponent implements OnInit {
     closeEditDialog() {
         this.showEditDialog.set(false);
         this.selectedOrganization.set(null);
-    }
-
-    onCreateOrganization(organizationData: any) {
-        this.organizationService.createOrganization(organizationData).subscribe({
-            next: () => {
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Success',
-                    detail: 'Organization created successfully',
-                });
-                this.loadOrganizations();
-                this.closeCreateDialog();
-            },
-            error: (error: any) => {
-                this.messageService.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Failed to create organization',
-                });
-            },
-        });
     }
 
     onUpdateOrganization(organizationData: any) {

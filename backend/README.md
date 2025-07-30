@@ -9,6 +9,7 @@ Comprehensive development guidelines, architectural overviews, and coding standa
 **Start here: [Development Guidelines](./docs/00-DEVELOPMENT_GUIDELINES.md)**
 
 This documentation covers:
+
 - Core principles and best practices
 - Project structure and module development
 - Guidelines for controllers, services, repositories, DTOs, and interfaces
@@ -19,10 +20,10 @@ This documentation covers:
 
 It is crucial for all developers working on this project to familiarize themselves with these guidelines to ensure code consistency and maintainability.
 
-## Project setup   
+## Project setup
 
-```bash 
-$ npm install 
+```bash
+$ npm install
 ```
 
 ## Compile and run the project

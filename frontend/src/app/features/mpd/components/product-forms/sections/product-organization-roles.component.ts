@@ -8,8 +8,7 @@ import {
     Output,
     EventEmitter,
     inject,
-    signal,
-    computed,
+    effect,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TableModule } from 'primeng/table';
@@ -20,6 +19,7 @@ import { ConfirmationService } from 'primeng/api';
 import { MessageService } from 'primeng/api';
 import { Dialog } from '@angular/cdk/dialog';
 import { Subject, takeUntil } from 'rxjs';
+import { ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
 import { ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { OrganizationType } from '@qc/shared/enums';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
@@ -34,6 +34,7 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
     standalone: true,
     imports: [CommonModule, TableModule, ButtonModule, ConfirmDialogModule, ToastModule],
     providers: [ConfirmationService, MessageService],
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="p-6 border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div class="flex justify-between items-center mb-4">
@@ -61,15 +62,19 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                 </ng-template>
                 <ng-template pTemplate="body" let-item>
                     <tr>
-                        <td>{{ item.organization.organizationName || item.organizationId }}</td>
-                        <td>{{ item.roleType }}</td>
+                        <td>{{ item.organizationName || item.organizationId }}</td>
+                        <td>{{ item.roleType || item?.data.roleType }}</td>
                         <td>
                             <i
                                 class="pi"
-                                [ngClass]="item.isPrimaryForRole ? 'pi-check text-green-500' : 'pi-times text-red-500'"
+                                [ngClass]="
+                                    item.isPrimaryForRole || item?.data.isPrimaryForRole
+                                        ? 'pi-check text-green-500'
+                                        : 'pi-times text-red-500'
+                                "
                             ></i>
                         </td>
-                        <td>{{ item.notes || '-' }}</td>
+                        <td>{{ item.notes || item.data.notes || '-' }}</td>
                         <td>
                             <p-button
                                 icon="pi pi-pencil"
@@ -81,7 +86,7 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                                 icon="pi pi-trash"
                                 size="small"
                                 class="p-button-text p-button-danger"
-                                (onClick)="removeOrganizationRole(item.id)"
+                                (onClick)="removeOrganizationRole(item.id || item?.data.id)"
                             />
                         </td>
                     </tr>
@@ -98,16 +103,18 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
         <p-confirmDialog />
     `,
 })
-export class ProductOrganizationRolesComponent implements OnInit, OnDestroy, OnChanges {
+export class ProductOrganizationRolesComponent implements OnDestroy {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
     @Input() localRoles: LocalProductOrganizationRole[] = [];
-    @Input() serverRoles: ProductOrganizationRoleResponseDto[] = [];
+    @Input() serverRoles: LocalProductOrganizationRole[] = [];
     @Input() loading: boolean = false;
 
     @Output() localRoleAdded = new EventEmitter<LocalProductOrganizationRole>();
+    @Output() localRoleUpdated = new EventEmitter<LocalProductOrganizationRole>();
     @Output() localRoleRemoved = new EventEmitter<string>();
-    @Output() serverRoleAdded = new EventEmitter<ProductOrganizationRoleResponseDto>();
+    @Output() serverRoleAdded = new EventEmitter<LocalProductOrganizationRole>();
+    @Output() serverRoleUpdated = new EventEmitter<LocalProductOrganizationRole>();
     @Output() serverRoleRemoved = new EventEmitter<string>();
 
     private dialog = inject(Dialog);
@@ -116,16 +123,9 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy, OnC
     private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
 
-    get displayedRoles(): (LocalProductOrganizationRole | ProductOrganizationRoleResponseDto)[] {
-        return this.isCreateMode ? this.localRoles : this.serverRoles;
-    }
-
-    ngOnInit(): void {
-        // Component initialization
-    }
-
-    ngOnChanges(changes: SimpleChanges): void {
-        // Handle input changes if needed
+    get displayedRoles(): LocalProductOrganizationRole[] {
+        const roles = this.isCreateMode ? this.localRoles : this.serverRoles;
+        return roles;
     }
 
     ngOnDestroy(): void {
@@ -139,7 +139,6 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy, OnC
 
         componentInstance.organizationRoleAdded.subscribe((roleData: OrganizationRoleData) => {
             if (this.isCreateMode) {
-                // Create mode: add to local array (will be saved when product is created)
                 const newOrganizationRole: LocalProductOrganizationRole = {
                     id: 'temp-' + Date.now(),
                     productId: '',
@@ -155,7 +154,6 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy, OnC
                 this.localRoleAdded.emit(newOrganizationRole);
                 dialogRef.close();
             } else if (this.productId) {
-                // Edit mode: save immediately to database
                 const roleRequest = {
                     productId: this.productId,
                     organizationId: roleData.organizationId,
@@ -169,11 +167,14 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy, OnC
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
                         next: (savedRole: ProductOrganizationRoleResponseDto) => {
-                            // Add organization name to the saved role
+                            console.log('Response from backend:', savedRole);
+                            console.log('Role data from dialog:', roleData);
+                            // Use organization name from dialog since backend DTO doesn't include organization
                             const roleWithOrgName = {
                                 ...savedRole,
                                 organizationName: roleData.organizationName,
                             };
+                            console.log('Role with org name:', roleWithOrgName);
 
                             this.serverRoleAdded.emit(roleWithOrgName);
                             dialogRef.close();
@@ -187,13 +188,81 @@ export class ProductOrganizationRolesComponent implements OnInit, OnDestroy, OnC
         });
     }
 
-    editOrganizationRole(item: LocalProductOrganizationRole | ProductOrganizationRoleResponseDto): void {
-        // TODO: Implement edit with CDK Dialog
-        console.log('Edit organization role:', item);
+    editOrganizationRole(item: LocalProductOrganizationRole): void {
+        if (!item || !item.roleType) {
+            console.error('Invalid item or missing roleType:', item);
+            return;
+        }
+
+        const dialogRef = this.dialog.open(AddOrganizationRoleDialogComponent, {
+            data: {
+                editMode: true,
+                organizationRoleToEdit: {
+                    organizationId: item.organizationId,
+                    organizationName: item.organizationName,
+                    roleType: item.roleType,
+                    isPrimaryForRole: item.isPrimaryForRole,
+                    notes: item.notes,
+                },
+            },
+        });
+        const componentInstance = dialogRef.componentInstance! as AddOrganizationRoleDialogComponent;
+
+        componentInstance.editMode = true;
+        componentInstance.organizationRoleToEdit = {
+            organizationId: item.organizationId,
+            organizationName: item.organizationName || '',
+            roleType: item.roleType,
+            isPrimaryForRole: item.isPrimaryForRole,
+            notes: item.notes,
+        };
+
+        componentInstance.organizationRoleUpdated.subscribe((roleData: OrganizationRoleData) => {
+            if (this.isCreateMode) {
+                const updatedOrganizationRole: LocalProductOrganizationRole = {
+                    ...item,
+                    organizationId: roleData.organizationId,
+                    organizationName: roleData.organizationName,
+                    roleType: roleData.roleType as OrganizationType,
+                    isPrimaryForRole: roleData.isPrimaryForRole,
+                    notes: roleData.notes,
+                    updatedAt: new Date(),
+                };
+
+                this.localRoleUpdated.emit(updatedOrganizationRole);
+                dialogRef.close();
+            } else if (this.productId) {
+                const roleRequest = {
+                    productId: this.productId,
+                    organizationId: roleData.organizationId,
+                    roleType: roleData.roleType,
+                    isPrimaryForRole: roleData.isPrimaryForRole,
+                    notes: roleData.notes,
+                };
+
+                this.clientRecordsService
+                    .updateProductOrganizationRole(this.productId, item.id, roleRequest)
+                    .pipe(takeUntil(this.destroy$))
+                    .subscribe({
+                        next: (savedRole: ProductOrganizationRoleResponseDto) => {
+                            const roleWithOrgName = {
+                                ...savedRole,
+                                organizationName: roleData.organizationName,
+                            };
+
+                            this.serverRoleUpdated.emit(roleWithOrgName);
+                            dialogRef.close();
+                        },
+                        error: (error: any) => {
+                            console.error('Error updating organization role:', error);
+                        },
+                    });
+            }
+        });
     }
 
     removeOrganizationRole(id: string): void {
-        const role = this.displayedRoles.find((r) => r.id === id);
+        const role = this.displayedRoles.find((r: LocalProductOrganizationRole) => r.id === id);
         const roleName =
             role && 'organizationName' in role ? role.organizationName : role?.organizationId || 'this role';
 

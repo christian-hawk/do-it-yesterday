@@ -8,25 +8,13 @@ export interface DeviationsResponseDto {
     id: string;
     productId: string;
     deviationNumber: string;
-    deviationDescription: string;
-    deviationType: string;
-    deviationCategory: string;
-    reportedBy: string;
-    reportedDate: Date;
-    affectedBatchLots: string;
-    investigationRequired: boolean;
-    investigationAssignedTo: string;
-    investigationDueDate: Date;
-    investigationStatus: string;
-    investigationSummary: string;
-    rootCauseAnalysis: string;
-    correctiveActions: string;
-    preventiveActions: string;
-    approvalStatus: string;
-    approvedBy: string;
-    approvalDate: Date;
-    closureDate: Date;
-    additionalNotes: string;
+    description: string;
+    referenceNote: string;
+    dateOpened: Date;
+    dateClosed: Date;
+    status: string;
+    impact: string;
+    resolution: string;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -34,48 +22,24 @@ export interface DeviationsResponseDto {
 export interface CreateDeviationsRequestDto {
     productId: string;
     deviationNumber?: string;
-    deviationDescription?: string;
-    deviationType?: string;
-    deviationCategory?: string;
-    reportedBy?: string;
-    reportedDate?: Date;
-    affectedBatchLots?: string;
-    investigationRequired?: boolean;
-    investigationAssignedTo?: string;
-    investigationDueDate?: Date;
-    investigationStatus?: string;
-    investigationSummary?: string;
-    rootCauseAnalysis?: string;
-    correctiveActions?: string;
-    preventiveActions?: string;
-    approvalStatus?: string;
-    approvedBy?: string;
-    approvalDate?: Date;
-    closureDate?: Date;
-    additionalNotes?: string;
+    description?: string;
+    referenceNote?: string;
+    dateOpened?: Date;
+    dateClosed?: Date;
+    status?: string;
+    impact?: string;
+    resolution?: string;
 }
 
 export interface UpdateDeviationsRequestDto {
     deviationNumber?: string;
-    deviationDescription?: string;
-    deviationType?: string;
-    deviationCategory?: string;
-    reportedBy?: string;
-    reportedDate?: Date;
-    affectedBatchLots?: string;
-    investigationRequired?: boolean;
-    investigationAssignedTo?: string;
-    investigationDueDate?: Date;
-    investigationStatus?: string;
-    investigationSummary?: string;
-    rootCauseAnalysis?: string;
-    correctiveActions?: string;
-    preventiveActions?: string;
-    approvalStatus?: string;
-    approvedBy?: string;
-    approvalDate?: Date;
-    closureDate?: Date;
-    additionalNotes?: string;
+    description?: string;
+    referenceNote?: string;
+    dateOpened?: Date;
+    dateClosed?: Date;
+    status?: string;
+    impact?: string;
+    resolution?: string;
 }
 
 @Injectable({

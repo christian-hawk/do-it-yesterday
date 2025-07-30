@@ -19,7 +19,9 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
 import { ButtonModule } from 'primeng/button';
+import { MessageModule } from 'primeng/message';
 import { Subject, takeUntil } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
@@ -27,6 +29,9 @@ import { ProductOrganizationRolesComponent } from '../sections/product-organizat
 import { ProductTestingRequirementsComponent } from '../sections/product-testing-requirements.component';
 import { ProductSpecificationsComponent } from '../sections/product-specifications.component';
 import { ProductPackagingComponentsComponent } from '../sections/product-packaging-components.component';
+import { ProductBatchRecordsComponent } from '../sections/product-batch-records.component';
+import { ProductDeviationsComponent } from '../sections/product-deviations.component';
+import { ProductChangeControlFormsComponent } from '../sections/product-change-control-forms.component';
 import { ProductFormService } from '../shared/services/product-form.service';
 import { ProductValidationService } from '../shared/services/product-validation.service';
 import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfaces';
@@ -42,14 +47,22 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
         DropdownModule,
         TextareaModule,
         ButtonModule,
+        MessageModule,
         ProductOrganizationRolesComponent,
         ProductTestingRequirementsComponent,
         ProductSpecificationsComponent,
         ProductPackagingComponentsComponent,
+        ProductBatchRecordsComponent,
+        ProductDeviationsComponent,
+        ProductChangeControlFormsComponent,
     ],
     providers: [ProductFormService, ProductValidationService],
     template: `
         <form [formGroup]="form" class="space-y-6">
+            <div *ngIf="serverError()" class="mb-4">
+                <p-message severity="error" [text]="serverError()" [closable]="true" (onClose)="clearServerError()" />
+            </div>
+
             <div class="border border-neutral-150 rounded-lg overflow-hidden shadow-qc">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-2xl font-semibold">Basic Information</h3>
@@ -64,13 +77,19 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                 formControlName="productName"
                                 placeholder="Enter product name"
                                 class="w-full"
-                                [class.border-rose-500]="validationService.hasFieldErrorByName(form, 'productName')"
+                                [class.ng-invalid]="
+                                    validationService.hasFieldErrorByName(form, 'productName') ||
+                                    hasServerFieldError('productName')
+                                "
                             />
                             <div
                                 *ngIf="validationService.hasFieldErrorByName(form, 'productName')"
                                 class="text-rose-500 text-sm mt-1"
                             >
                                 {{ validationService.getFieldErrorByName(form, 'productName') }}
+                            </div>
+                            <div *ngIf="hasServerFieldError('productName')" class="text-rose-500 text-sm mt-1">
+                                {{ getServerFieldError('productName') }}
                             </div>
                         </div>
 
@@ -81,7 +100,11 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                 formControlName="alternateName"
                                 placeholder="Research code or alternate name"
                                 class="w-full"
+                                [class.border-rose-500]="hasServerFieldError('alternateName')"
                             />
+                            <div *ngIf="hasServerFieldError('alternateName')" class="text-rose-500 text-sm mt-1">
+                                {{ getServerFieldError('alternateName') }}
+                            </div>
                         </div>
                         <ng-container *ngIf="!basicMode">
                             <div>
@@ -264,8 +287,10 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                             [serverRoles]="formData().serverOrganizationRoles"
                             [loading]="loading"
                             (localRoleAdded)="onLocalRoleAdded($event)"
+                            (localRoleUpdated)="onLocalRoleUpdated($event)"
                             (localRoleRemoved)="onLocalRoleRemoved($event)"
                             (serverRoleAdded)="onServerRoleAdded($event)"
+                            (serverRoleUpdated)="onServerRoleUpdated($event)"
                             (serverRoleRemoved)="onServerRoleRemoved($event)"
                         />
                     </div>
@@ -288,6 +313,15 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                     </div>
                     <div>
                         <qc-product-packaging-components [productId]="productId!" [readonly]="false" />
+                    </div>
+                    <div>
+                        <qc-product-batch-records [productId]="productId!" [readonly]="false" />
+                    </div>
+                    <div>
+                        <qc-product-deviations [productId]="productId!" [readonly]="false" />
+                    </div>
+                    <div>
+                        <qc-product-change-control-forms [productId]="productId!" [readonly]="false" />
                     </div>
                 </div>
             </ng-container>
@@ -315,6 +349,8 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     form!: FormGroup;
     formData = signal<ProductFormData>(this.formService.initializeFormData());
     saving = signal(false);
+    serverError = signal<string | undefined>(undefined);
+    serverFieldErrors = signal<Record<string, string>>({});
 
     get productId(): string | null {
         return this.initialProduct?.id || null;
@@ -333,6 +369,23 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
             this.validationChange.emit(this.form.valid);
+        });
+
+        this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((currentValue) => {
+            const currentErrors = this.serverFieldErrors();
+            const updatedErrors = { ...currentErrors };
+
+            // Only clear server errors for fields that have actually changed
+            Object.keys(currentErrors).forEach((fieldName) => {
+                const control = this.form.get(fieldName);
+                if (control && control.dirty) {
+                    delete updatedErrors[fieldName];
+                }
+            });
+
+            if (Object.keys(updatedErrors).length !== Object.keys(currentErrors).length) {
+                this.serverFieldErrors.set(updatedErrors);
+            }
         });
     }
 
@@ -369,8 +422,8 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                         serverTestingRequirements: data.testingRequirements,
                     }));
                 },
-                error: (error) => {
-                    console.error('Error loading product data:', error);
+                error: (error: HttpErrorResponse) => {
+                    this.handleServerError(error);
                 },
             });
     }
@@ -389,11 +442,40 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         }));
     }
 
-    onServerRoleAdded(role: ProductOrganizationRoleResponseDto): void {
+    onLocalRoleUpdated(updatedRole: LocalProductOrganizationRole): void {
         this.formData.update((current) => ({
             ...current,
-            serverOrganizationRoles: [...current.serverOrganizationRoles, role],
+            localOrganizationRoles: current.localOrganizationRoles.map((role) =>
+                role.id === updatedRole.id ? updatedRole : role,
+            ),
         }));
+    }
+
+    onServerRoleAdded(role: LocalProductOrganizationRole): void {
+        console.log('onServerRoleAdded called with role:', role);
+        this.formData.update((current) => {
+            const updated = {
+                ...current,
+                serverOrganizationRoles: [...current.serverOrganizationRoles, role],
+            };
+            console.log('Updated formData:', updated);
+            return updated;
+        });
+        this.cdr.detectChanges();
+    }
+
+    onServerRoleUpdated(updatedRole: LocalProductOrganizationRole): void {
+        console.log('onServerRoleUpdated called with role:', updatedRole);
+        this.formData.update((current) => {
+            const updated = {
+                ...current,
+                serverOrganizationRoles: current.serverOrganizationRoles.map((role) =>
+                    role.id === updatedRole.id ? updatedRole : role,
+                ),
+            };
+            console.log('Updated formData:', updated);
+            return updated;
+        });
         this.cdr.detectChanges();
     }
 
@@ -460,6 +542,8 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     }
 
     onSave(): void {
+        this.clearAllServerErrors();
+
         if (this.form.valid) {
             if (this.basicMode) {
                 this.saving.set(true);
@@ -474,9 +558,9 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                                 this.saving.set(false);
                                 this.productCreated.emit(product);
                             },
-                            error: (error) => {
+                            error: (error: HttpErrorResponse) => {
                                 this.saving.set(false);
-                                console.error('Error creating product:', error);
+                                this.handleServerError(error);
                             },
                         });
                 } else {
@@ -490,9 +574,9 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                                     this.saving.set(false);
                                     this.productUpdated.emit(product);
                                 },
-                                error: (error) => {
+                                error: (error: HttpErrorResponse) => {
                                     this.saving.set(false);
-                                    console.error('Error updating product:', error);
+                                    this.handleServerError(error);
                                 },
                             });
                     }
@@ -523,5 +607,48 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
             ...current,
             serverOrganizationRoles: roles,
         }));
+    }
+
+    handleServerError(error: HttpErrorResponse): void {
+        this.clearAllServerErrors();
+
+        if (error.status === 409) {
+            this.serverFieldErrors.update((errors) => ({
+                ...errors,
+                productName:
+                    'A product with this name already exists. Please choose a different name to create a new product.',
+            }));
+        } else if (error.status === 400 && error.error?.validationErrors) {
+            const validationErrors = error.error.validationErrors;
+            const fieldErrors: Record<string, string> = {};
+
+            for (const [field, messages] of Object.entries(validationErrors)) {
+                if (Array.isArray(messages) && messages.length > 0) {
+                    fieldErrors[field] = messages[0];
+                }
+            }
+
+            this.serverFieldErrors.set(fieldErrors);
+        } else {
+            const message = error.error?.message || 'An unexpected error occurred.';
+            this.serverError.set(message);
+        }
+    }
+
+    clearServerError(): void {
+        this.serverError.set(undefined);
+    }
+
+    clearAllServerErrors(): void {
+        this.serverError.set(undefined);
+        this.serverFieldErrors.set({});
+    }
+
+    hasServerFieldError(fieldName: string): boolean {
+        return !!this.serverFieldErrors()[fieldName];
+    }
+
+    getServerFieldError(fieldName: string): string {
+        return this.serverFieldErrors()[fieldName] || '';
     }
 }
