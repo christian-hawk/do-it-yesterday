@@ -281,6 +281,7 @@ export class FormDataTransformService {
                     reconciliationFrequency: configs.complaints.reconciliationFrequency || '',
                     investigationReportFrom: configs.complaints.investigationReportFrom || '',
                     notes: configs.complaints.notes || '',
+                    sops: configs.complaints.sops || [],
                 };
             }
 
@@ -296,6 +297,7 @@ export class FormDataTransformService {
                     literatureSearchOrganizationId: configs.pv.literatureSearchOrganizationId || '',
                     literatureSearchOrganizationName: configs.pv.literatureSearchOrganizationName || '',
                     notes: configs.pv.notes || '',
+                    sops: configs.pv.sops || [],
                 };
             }
 

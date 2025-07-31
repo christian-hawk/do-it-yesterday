@@ -8,8 +8,10 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
+    OneToMany,
 } from 'typeorm';
 import { ClientInformationRecordEntity } from './client-information-record.entity';
+import { PvProcessConfigSopEntity } from './pv-process-config-sop.entity';
 
 @Entity('pv_process_configs')
 export class PvProcessConfigEntity {
@@ -60,4 +62,7 @@ export class PvProcessConfigEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
+
+    @OneToMany(() => PvProcessConfigSopEntity, (configSop) => configSop.pvProcessConfig)
+    pvProcessConfigSops: PvProcessConfigSopEntity[];
 }

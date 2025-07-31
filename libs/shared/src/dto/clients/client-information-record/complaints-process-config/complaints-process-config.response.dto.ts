@@ -1,4 +1,5 @@
 import { Expose, Type } from 'class-transformer';
+import { SopWithRelationshipResponseDto } from './sop-relationship.dto';
 
 export class ComplaintsProcessConfigResponseDto {
     /**
@@ -100,4 +101,11 @@ export class ComplaintsProcessConfigResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
+
+    /**
+     * Associated SOPs for this complaints process configuration
+     */
+    @Expose()
+    @Type(() => SopWithRelationshipResponseDto)
+    sops?: SopWithRelationshipResponseDto[];
 }

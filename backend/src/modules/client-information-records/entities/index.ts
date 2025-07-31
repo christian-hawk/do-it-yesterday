@@ -2,6 +2,8 @@ export { HcLotReleaseConfigEntity } from './hc-lot-release-config.entity';
 export { DispositionProcessConfigEntity } from './disposition-process-config.entity';
 export { DispositionProcessContactEntity, DispositionProcessContactType } from './disposition-process-contact.entity';
 export { ComplaintsProcessConfigEntity } from './complaints-process-config.entity';
+export { ComplaintsProcessConfigSopEntity } from './complaints-process-config-sop.entity';
+export { PvProcessConfigSopEntity } from './pv-process-config-sop.entity';
 export { PvProcessConfigEntity } from './pv-process-config.entity';
 export { RecallProcessConfigEntity } from './recall-process-config.entity';
 export { TempExcursionPostReleaseConfigEntity } from './temp-excursion-post-release-config.entity';

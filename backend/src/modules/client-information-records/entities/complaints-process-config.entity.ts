@@ -8,8 +8,10 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
+    OneToMany,
 } from 'typeorm';
 import { ClientInformationRecordEntity } from './client-information-record.entity';
+import { ComplaintsProcessConfigSopEntity } from './complaints-process-config-sop.entity';
 
 @Entity('complaints_process_configs')
 export class ComplaintsProcessConfigEntity {
@@ -79,4 +81,7 @@ export class ComplaintsProcessConfigEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
+
+    @OneToMany(() => ComplaintsProcessConfigSopEntity, (configSop) => configSop.complaintsProcessConfig)
+    complaintsProcessConfigSops: ComplaintsProcessConfigSopEntity[];
 }

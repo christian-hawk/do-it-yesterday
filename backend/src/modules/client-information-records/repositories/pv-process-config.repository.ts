@@ -30,6 +30,7 @@ export class PvProcessConfigRepository extends BaseRepository<PvProcessConfigEnt
     ): Promise<{ data: PvProcessConfigEntity[]; total: number }> {
         const [data, total] = await this.findAndCount({
             where: { clientInformationRecordId },
+            relations: ['clientInformationRecord', 'pvProcessConfigSops', 'pvProcessConfigSops.sop'],
             order: { createdAt: 'DESC' },
             skip: (page - 1) * limit,
             take: limit,

@@ -8,7 +8,10 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
+    OneToMany,
 } from 'typeorm';
+import { ComplaintsProcessConfigSopEntity } from '../../client-information-records/entities/complaints-process-config-sop.entity';
+import { PvProcessConfigSopEntity } from '../../client-information-records/entities/pv-process-config-sop.entity';
 
 @Entity('sops')
 export class SopEntity {
@@ -17,7 +20,7 @@ export class SopEntity {
     id: string;
 
     @ApiProperty({ example: 'ZEN-5432', description: 'Unique identifier from ZenQMS' })
-    @Column({ type: 'varchar', length: 100, unique: true, nullable: true, name: 'zenqms_id' })
+    @Column({ type: 'varchar', length: 100, nullable: true, name: 'zenqms_id' })
     zenqmsId: string;
 
     @ApiProperty({ example: 'ACME-QA-SOP-042', description: 'SOP Number' })
@@ -79,4 +82,10 @@ export class SopEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
+
+    @OneToMany(() => ComplaintsProcessConfigSopEntity, (configSop) => configSop.sop)
+    complaintsProcessConfigSops: ComplaintsProcessConfigSopEntity[];
+
+    @OneToMany(() => PvProcessConfigSopEntity, (configSop) => configSop.sop)
+    pvProcessConfigSops: PvProcessConfigSopEntity[];
 }

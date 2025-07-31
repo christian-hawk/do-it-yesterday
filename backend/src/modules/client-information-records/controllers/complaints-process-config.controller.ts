@@ -15,12 +15,12 @@ import {
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { ComplaintsProcessConfigService } from '../services/complaints-process-config.service';
+import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import {
-    PaginationQueryDto,
     CreateComplaintsProcessConfigRequestDto,
     UpdateComplaintsProcessConfigRequestDto,
     ComplaintsProcessConfigResponseDto,
-} from '@qc/shared/dto/backend';
+} from '@qc/shared';
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
@@ -62,7 +62,7 @@ export class ComplaintsProcessConfigController {
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return plainToInstance(ComplaintsProcessConfigResponseDto, complaintsConfig, {
+        return plainToInstance(ComplaintsProcessConfigResponseDto, this.transformEntityToDto(complaintsConfig), {
             excludeExtraneousValues: true,
         });
     }
@@ -100,7 +100,7 @@ export class ComplaintsProcessConfigController {
         return {
             ...result,
             items: result.items.map((config) =>
-                plainToInstance(ComplaintsProcessConfigResponseDto, config, {
+                plainToInstance(ComplaintsProcessConfigResponseDto, this.transformEntityToDto(config), {
                     excludeExtraneousValues: true,
                 }),
             ),
@@ -139,7 +139,7 @@ export class ComplaintsProcessConfigController {
         id: string,
     ): Promise<ComplaintsProcessConfigResponseDto> {
         const config = await this.complaintsProcessConfigService.findOne(id);
-        return plainToInstance(ComplaintsProcessConfigResponseDto, config, {
+        return plainToInstance(ComplaintsProcessConfigResponseDto, this.transformEntityToDto(config), {
             excludeExtraneousValues: true,
         });
     }
@@ -178,7 +178,7 @@ export class ComplaintsProcessConfigController {
         @Body() updateDto: UpdateComplaintsProcessConfigRequestDto,
     ): Promise<ComplaintsProcessConfigResponseDto> {
         const config = await this.complaintsProcessConfigService.update(id, updateDto);
-        return plainToInstance(ComplaintsProcessConfigResponseDto, config, {
+        return plainToInstance(ComplaintsProcessConfigResponseDto, this.transformEntityToDto(config), {
             excludeExtraneousValues: true,
         });
     }
@@ -213,5 +213,17 @@ export class ComplaintsProcessConfigController {
         id: string,
     ): Promise<void> {
         await this.complaintsProcessConfigService.remove(id);
+    }
+
+    private transformEntityToDto(entity: any): any {
+        const transformed = { ...entity };
+        if (entity.complaintsProcessConfigSops) {
+            transformed.sops = entity.complaintsProcessConfigSops.map((configSop: any) => ({
+                sop: configSop.sop,
+                relationshipId: configSop.id,
+            }));
+            delete transformed.complaintsProcessConfigSops;
+        }
+        return transformed;
     }
 }

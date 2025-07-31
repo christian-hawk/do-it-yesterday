@@ -15,12 +15,12 @@ import {
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { PvProcessConfigService } from '../services/pv-process-config.service';
+import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import {
-    PaginationQueryDto,
     CreatePvProcessConfigRequestDto,
     UpdatePvProcessConfigRequestDto,
     PvProcessConfigResponseDto,
-} from '@qc/shared/dto/backend';
+} from '@qc/shared';
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 
@@ -62,7 +62,7 @@ export class PvProcessConfigController {
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return plainToInstance(PvProcessConfigResponseDto, pvConfig, {
+        return plainToInstance(PvProcessConfigResponseDto, this.transformEntityToDto(pvConfig), {
             excludeExtraneousValues: true,
         });
     }
@@ -100,7 +100,7 @@ export class PvProcessConfigController {
         return {
             ...result,
             items: result.items.map((config) =>
-                plainToInstance(PvProcessConfigResponseDto, config, {
+                plainToInstance(PvProcessConfigResponseDto, this.transformEntityToDto(config), {
                     excludeExtraneousValues: true,
                 }),
             ),
@@ -139,7 +139,7 @@ export class PvProcessConfigController {
         id: string,
     ): Promise<PvProcessConfigResponseDto> {
         const config = await this.pvProcessConfigService.findOne(id);
-        return plainToInstance(PvProcessConfigResponseDto, config, {
+        return plainToInstance(PvProcessConfigResponseDto, this.transformEntityToDto(config), {
             excludeExtraneousValues: true,
         });
     }
@@ -178,7 +178,7 @@ export class PvProcessConfigController {
         @Body() updateDto: UpdatePvProcessConfigRequestDto,
     ): Promise<PvProcessConfigResponseDto> {
         const config = await this.pvProcessConfigService.update(id, updateDto);
-        return plainToInstance(PvProcessConfigResponseDto, config, {
+        return plainToInstance(PvProcessConfigResponseDto, this.transformEntityToDto(config), {
             excludeExtraneousValues: true,
         });
     }
@@ -213,5 +213,17 @@ export class PvProcessConfigController {
         id: string,
     ): Promise<void> {
         await this.pvProcessConfigService.remove(id);
+    }
+
+    private transformEntityToDto(entity: any): any {
+        const transformed = { ...entity };
+        if (entity.pvProcessConfigSops) {
+            transformed.sops = entity.pvProcessConfigSops.map((configSop: any) => ({
+                sop: configSop.sop,
+                relationshipId: configSop.id,
+            }));
+            delete transformed.pvProcessConfigSops;
+        }
+        return transformed;
     }
 }

@@ -1,11 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { ComplaintsProcessConfigRepository } from '../repositories/complaints-process-config.repository';
-import { ComplaintsProcessConfigEntity } from '../entities';
+import { ComplaintsProcessConfigEntity, ComplaintsProcessConfigSopEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
+
+interface SopRelationshipDto {
+    sopId: string;
+    relationshipId?: string;
+}
 
 @Injectable()
 export class ComplaintsProcessConfigService {
-    constructor(private readonly complaintsProcessConfigRepository: ComplaintsProcessConfigRepository) {}
+    constructor(
+        private readonly complaintsProcessConfigRepository: ComplaintsProcessConfigRepository,
+        private readonly dataSource: DataSource,
+    ) {}
 
     /**
      * Creates a new complaints process configuration.
@@ -13,9 +22,36 @@ export class ComplaintsProcessConfigService {
      * @param data - Partial complaints process config entity data to create the configuration
      * @returns Promise containing the newly created complaints process config entity
      */
-    async create(data: Partial<ComplaintsProcessConfigEntity>): Promise<ComplaintsProcessConfigEntity> {
-        const complaintsConfig = this.complaintsProcessConfigRepository.create(data);
-        return await this.complaintsProcessConfigRepository.save(complaintsConfig);
+    async create(
+        data: Partial<ComplaintsProcessConfigEntity> & { sops?: SopRelationshipDto[] },
+    ): Promise<ComplaintsProcessConfigEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            // Extract sops from data
+            const { sops, ...configData } = data;
+
+            // Create the complaints config
+            const complaintsConfig = this.complaintsProcessConfigRepository.create(configData);
+            const savedConfig = await queryRunner.manager.save(complaintsConfig);
+
+            // Create SOP relationships if provided
+            if (sops && sops.length > 0) {
+                await this.manageSopRelationships(queryRunner, savedConfig.id, sops);
+            }
+
+            await queryRunner.commitTransaction();
+
+            // Return config with SOPs loaded
+            return await this.findOne(savedConfig.id);
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
     }
 
     /**
@@ -34,6 +70,7 @@ export class ComplaintsProcessConfigService {
         const offset = (page - 1) * limit;
         const [items, totalCount] = await this.complaintsProcessConfigRepository.findAndCountExtended({
             where: { clientInformationRecordId },
+            relations: ['clientInformationRecord', 'complaintsProcessConfigSops', 'complaintsProcessConfigSops.sop'],
             orderBy: { field: 'createdAt', direction: 'DESC' },
             limit,
             offset,
@@ -60,7 +97,7 @@ export class ComplaintsProcessConfigService {
     async findOne(id: string): Promise<ComplaintsProcessConfigEntity> {
         const complaintsConfig = await this.complaintsProcessConfigRepository.findOneExtended({
             where: { id },
-            relations: ['clientInformationRecord'],
+            relations: ['clientInformationRecord', 'complaintsProcessConfigSops', 'complaintsProcessConfigSops.sop'],
         });
 
         if (!complaintsConfig) {
@@ -78,10 +115,38 @@ export class ComplaintsProcessConfigService {
      * @returns Promise containing the updated complaints process config entity
      * @throws {NotFoundException} When complaints process configuration with the specified ID is not found
      */
-    async update(id: string, data: Partial<ComplaintsProcessConfigEntity>): Promise<ComplaintsProcessConfigEntity> {
-        const complaintsConfig = await this.findOne(id);
-        Object.assign(complaintsConfig, data);
-        return await this.complaintsProcessConfigRepository.save(complaintsConfig);
+    async update(
+        id: string,
+        data: Partial<ComplaintsProcessConfigEntity> & { sops?: SopRelationshipDto[] },
+    ): Promise<ComplaintsProcessConfigEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            // Extract sops from data
+            const { sops, ...configData } = data;
+
+            // Update the complaints config
+            const complaintsConfig = await this.findOne(id);
+            Object.assign(complaintsConfig, configData);
+            await queryRunner.manager.save(complaintsConfig);
+
+            // Update SOP relationships if provided
+            if (sops !== undefined) {
+                await this.manageSopRelationships(queryRunner, id, sops);
+            }
+
+            await queryRunner.commitTransaction();
+
+            // Return config with SOPs loaded
+            return await this.findOne(id);
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
     }
 
     /**
@@ -94,5 +159,26 @@ export class ComplaintsProcessConfigService {
     async remove(id: string): Promise<void> {
         const complaintsConfig = await this.findOne(id);
         await this.complaintsProcessConfigRepository.remove(complaintsConfig);
+    }
+
+    /**
+     * Manages SOP relationships for a complaints process configuration
+     */
+    private async manageSopRelationships(
+        queryRunner: any,
+        configId: string,
+        sops: SopRelationshipDto[],
+    ): Promise<void> {
+        // Remove existing relationships
+        await queryRunner.manager.delete(ComplaintsProcessConfigSopEntity, { complaintsProcessConfigId: configId });
+
+        // Create new relationships
+        for (const sopRel of sops) {
+            const relationship = queryRunner.manager.create(ComplaintsProcessConfigSopEntity, {
+                complaintsProcessConfigId: configId,
+                sopId: sopRel.sopId,
+            });
+            await queryRunner.manager.save(relationship);
+        }
     }
 }

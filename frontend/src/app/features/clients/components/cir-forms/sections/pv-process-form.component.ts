@@ -1,11 +1,13 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
+import { takeUntil } from 'rxjs/operators';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { SopManagerComponent } from '../../../../../shared/components';
 
 interface PvProcessConfig {
     aeAssessmentOrganizationId: string;
@@ -14,12 +16,25 @@ interface PvProcessConfig {
     pmsEmail: string;
     literatureSearchOrganizationId: string;
     notes: string;
+    sops: any[];
+}
+
+interface SopWithRelationship {
+    sop: any;
+    relationshipId?: string;
 }
 
 @Component({
     selector: 'qc-pv-process-form',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, OrganizationSelectorComponent],
+    imports: [
+        CommonModule,
+        ReactiveFormsModule,
+        InputTextModule,
+        TextareaModule,
+        OrganizationSelectorComponent,
+        SopManagerComponent,
+    ],
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
@@ -101,6 +116,19 @@ interface PvProcessConfig {
                         (organizationCreated)="onLiteratureOrganizationSelected($event)"
                     />
                 </div>
+                <div class="border-b border-b-gray-200 pb-6">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Associated SOPs</h4>
+
+                    <qc-sop-manager
+                        [label]="'PV Process SOPs'"
+                        [required]="false"
+                        [disabled]="isReadOnly"
+                        [initialSops]="form.get('sops')?.value || []"
+                        (sopsUpdated)="onSopsUpdated($event)"
+                        (sopAdded)="onSopAdded($event)"
+                        (sopRemoved)="onSopRemoved($event)"
+                    />
+                </div>
                 <div class="form-field">
                     <label class="block text-sm mb-1"> Process Notes </label>
                     <textarea
@@ -129,6 +157,7 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
             pmsEmail: [''],
             literatureSearchOrganizationId: [''],
             notes: [''],
+            sops: [[]],
         });
     }
 
@@ -161,14 +190,14 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.form.patchValue({
             aeAssessmentOrganizationId: organization.id,
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onAeOrganizationCleared(): void {
         this.form.patchValue({
             aeAssessmentOrganizationId: '',
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     get initialPmsOrganization(): any {
@@ -192,14 +221,14 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.form.patchValue({
             pmsOrganizationId: organization.id,
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onPmsOrganizationCleared(): void {
         this.form.patchValue({
             pmsOrganizationId: '',
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     get initialLiteratureOrganization(): any {
@@ -223,13 +252,73 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.form.patchValue({
             literatureSearchOrganizationId: organization.id,
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onLiteratureOrganizationCleared(): void {
         this.form.patchValue({
             literatureSearchOrganizationId: '',
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
+    }
+
+    onSopsUpdated(sops: SopWithRelationship[]): void {
+        this.form.patchValue({
+            sops: sops,
+        });
+        // formChange will be emitted automatically by setupFormSubscriptions
+    }
+
+    onSopAdded(sopWithRel: SopWithRelationship): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = [...currentSops, sopWithRel];
+        this.form.patchValue({
+            sops: updatedSops,
+        });
+        // formChange will be emitted automatically by setupFormSubscriptions
+    }
+
+    onSopRemoved(sopId: string): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = currentSops.filter((sopWithRel: SopWithRelationship) => {
+            return sopWithRel?.sop?.id && sopWithRel.sop.id !== sopId;
+        });
+        this.form.patchValue({
+            sops: updatedSops,
+        });
+        // formChange will be emitted automatically by setupFormSubscriptions
+    }
+
+    protected override setupFormSubscriptions(): void {
+        this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((formData) => {
+            const transformedData = { ...formData } as any;
+
+            if (transformedData.sops && Array.isArray(transformedData.sops)) {
+                transformedData.sops = transformedData.sops
+                    .map((sopWithRel: any) => {
+                        // Check if already in backend DTO format (has sopId)
+                        if (sopWithRel.sopId) {
+                            return sopWithRel;
+                        }
+
+                        // Transform from frontend format to backend format
+                        const sop = sopWithRel.sop?.data || sopWithRel.sop;
+                        if (sop?.id) {
+                            return {
+                                sopId: sop.id,
+                                relationshipId: sopWithRel.relationshipId,
+                            };
+                        }
+                        return null;
+                    })
+                    .filter(Boolean);
+            }
+
+            this.formChange.emit(transformedData);
+        });
+
+        this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe((status) => {
+            this.validationChange.emit(status === 'VALID');
+        });
     }
 }

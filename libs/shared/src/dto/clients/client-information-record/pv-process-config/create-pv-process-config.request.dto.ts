@@ -1,4 +1,5 @@
-import { IsEmail, IsOptional, IsString, IsUUID, ValidateIf } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID, ValidateIf, IsArray } from 'class-validator';
+import { SopRelationshipDto } from '../complaints-process-config/sop-relationship.dto';
 
 export class CreatePvProcessConfigRequestDto {
     /**
@@ -53,4 +54,8 @@ export class CreatePvProcessConfigRequestDto {
     @IsOptional()
     @IsString()
     notes?: string;
+
+    @IsOptional()
+    @IsArray()
+    sops?: SopRelationshipDto[];
 }

@@ -5,10 +5,15 @@ import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
+import { takeUntil } from 'rxjs/operators';
 
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection';
+import {
+    SopManagerComponent,
+    SopWithRelationship,
+} from '../../../../../shared/components/sop-manager/sop-manager.component';
 
 interface ComplaintsProcessConfig {
     intakeReportOrganizationId: string;
@@ -21,6 +26,7 @@ interface ComplaintsProcessConfig {
     reconciliationFrequency: string;
     investigationReportFrom: string;
     notes: string;
+    sops?: SopWithRelationship[];
 }
 
 @Component({
@@ -34,6 +40,7 @@ interface ComplaintsProcessConfig {
         CheckboxModule,
         TextareaModule,
         OrganizationSelectorComponent,
+        SopManagerComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -186,6 +193,19 @@ interface ComplaintsProcessConfig {
                     >
                     </textarea>
                 </div>
+
+                <!-- SOPs -->
+                <div class="border-b border-b-gray-200 pb-6">
+                    <qc-sop-manager
+                        label="Related SOPs"
+                        [required]="false"
+                        [disabled]="isReadOnly"
+                        [initialSops]="initialSops"
+                        (sopsUpdated)="onSopsUpdated($event)"
+                        (sopAdded)="onSopAdded($event)"
+                        (sopRemoved)="onSopRemoved($event)"
+                    />
+                </div>
             </form>
         </div>
     `,
@@ -213,6 +233,7 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
             reconciliationFrequency: [''],
             investigationReportFrom: [''],
             notes: [''],
+            sops: [[]],
         });
     }
 
@@ -220,8 +241,43 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         super.ngOnInit();
 
         if (this.initialData) {
+            console.log('ComplaintsProcessForm initialData:', this.initialData);
+            console.log('SOPs in initialData:', this.initialData.sops);
             this.form.patchValue(this.initialData);
         }
+    }
+
+    protected override setupFormSubscriptions(): void {
+        this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((value) => {
+            const formData = { ...value } as any;
+
+            if (formData.sops && Array.isArray(formData.sops) && formData.sops.length > 0) {
+                const transformedSops = formData.sops
+                    .map((sopWithRel: any) => {
+                        const sopData = sopWithRel.sop?.data || sopWithRel.sop;
+                        if (sopData?.id) {
+                            return {
+                                sopId: sopData.id,
+                                relationshipId: sopWithRel.relationshipId || undefined,
+                            };
+                        }
+                        if (sopWithRel.sopId && !sopWithRel.sop) {
+                            return {
+                                sopId: sopWithRel.sopId,
+                                relationshipId: sopWithRel.relationshipId || undefined,
+                            };
+                        }
+                        return null;
+                    })
+                    .filter(Boolean);
+                formData.sops = transformedSops;
+            }
+            this.formChange.emit(formData);
+        });
+
+        this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe((status) => {
+            this.validationChange.emit(status === 'VALID');
+        });
     }
 
     private cachedInitialOrganization: any = null;
@@ -260,20 +316,87 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.patchValue({
             intakeReportOrganizationId: organization.id,
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onOrganizationCleared(): void {
         this.form.patchValue({
             intakeReportOrganizationId: '',
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onOrganizationCreated(organization: any): void {
         this.form.patchValue({
             intakeReportOrganizationId: organization.id,
         });
-        this.formChange.emit(this.form.value);
+        // formChange will be emitted automatically by setupFormSubscriptions
+    }
+
+    private _cachedInitialSops: SopWithRelationship[] = [];
+    private _initialDataProcessed = false;
+
+    get initialSops(): SopWithRelationship[] {
+        if (!this._initialDataProcessed) {
+            const sops = this.initialData?.sops || [];
+            console.log('initialSops first call, initialData:', this.initialData);
+            console.log('initialSops first call, returning:', sops);
+            this._cachedInitialSops = sops;
+            this._initialDataProcessed = true;
+        }
+        return this._cachedInitialSops;
+    }
+
+    onSopsUpdated(sops: SopWithRelationship[]): void {
+        this.form.patchValue({
+            sops: sops,
+        });
+        // formChange will be emitted automatically by setupFormSubscriptions
+    }
+
+    onSopAdded(sopWithRel: SopWithRelationship): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = [...currentSops, sopWithRel];
+        this.form.patchValue({
+            sops: updatedSops,
+        });
+
+        // Manually trigger formChange since patchValue might not trigger valueChanges
+        const formData = { ...this.form.value } as any;
+        if (formData.sops && Array.isArray(formData.sops) && formData.sops.length > 0) {
+            const transformedSops = formData.sops
+                .map((sopWithRel: any) => {
+                    const sopData = sopWithRel.sop?.data || sopWithRel.sop;
+                    if (sopData?.id) {
+                        return {
+                            sopId: sopData.id,
+                            relationshipId: sopWithRel.relationshipId || undefined,
+                        };
+                    }
+                    if (sopWithRel.sopId && !sopWithRel.sop) {
+                        return {
+                            sopId: sopWithRel.sopId,
+                            relationshipId: sopWithRel.relationshipId || undefined,
+                        };
+                    }
+                    return null;
+                })
+                .filter(Boolean);
+            formData.sops = transformedSops;
+        }
+        console.log('Manual formChange emission with:', formData);
+        this.formChange.emit(formData);
+    }
+
+    onSopRemoved(sopId: string): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = currentSops.filter((sopWithRel: SopWithRelationship) => {
+            // Safe check to avoid undefined errors
+            return sopWithRel?.sop?.id && sopWithRel.sop.id !== sopId;
+        });
+        this.form.patchValue({
+            sops: updatedSops,
+        });
+        // formChange will be emitted automatically by setupFormSubscriptions
     }
 }

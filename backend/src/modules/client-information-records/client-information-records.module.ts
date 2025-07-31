@@ -15,7 +15,9 @@ import {
     DispositionProcessConfigEntity,
     DispositionProcessContactEntity,
     ComplaintsProcessConfigEntity,
+    ComplaintsProcessConfigSopEntity,
     PvProcessConfigEntity,
+    PvProcessConfigSopEntity,
     RecallProcessConfigEntity,
     TempExcursionPostReleaseConfigEntity,
     ShippingProcessConfigEntity,
@@ -25,6 +27,7 @@ import {
     MandatoryProblemReportingConfigEntity,
 } from './entities';
 import { ContactEntity } from '../contacts/entities/contact.entity';
+import { SopEntity } from '../sops/entities/sop.entity';
 import {
     ClientInformationRecordRepository,
     ClientInformationRecordGeneralOverviewRepository,
@@ -86,7 +89,9 @@ import {
             DispositionProcessConfigEntity,
             DispositionProcessContactEntity,
             ComplaintsProcessConfigEntity,
+            ComplaintsProcessConfigSopEntity,
             PvProcessConfigEntity,
+            PvProcessConfigSopEntity,
             RecallProcessConfigEntity,
             TempExcursionPostReleaseConfigEntity,
             ShippingProcessConfigEntity,
@@ -95,6 +100,7 @@ import {
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
             ContactEntity,
+            SopEntity,
         ]),
         ProductsModule,
         OrganizationsModule,

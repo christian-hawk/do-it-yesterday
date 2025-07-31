@@ -1,11 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { PvProcessConfigRepository } from '../repositories/pv-process-config.repository';
-import { PvProcessConfigEntity } from '../entities/pv-process-config.entity';
+import { PvProcessConfigEntity, PvProcessConfigSopEntity } from '../entities';
+
+interface SopRelationshipDto {
+    sopId: string;
+    relationshipId?: string;
+}
 import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class PvProcessConfigService {
-    constructor(private readonly pvProcessConfigRepository: PvProcessConfigRepository) {}
+    constructor(
+        private readonly pvProcessConfigRepository: PvProcessConfigRepository,
+        private readonly dataSource: DataSource,
+    ) {}
 
     /**
      * Creates a new PV process configuration
@@ -13,9 +22,30 @@ export class PvProcessConfigService {
      * @returns Promise<PvProcessConfigEntity> - The created PV process configuration
      * @throws BadRequestException - When validation fails
      */
-    async create(createData: Partial<PvProcessConfigEntity>): Promise<PvProcessConfigEntity> {
-        const pvProcessConfig = this.pvProcessConfigRepository.create(createData);
-        return await this.pvProcessConfigRepository.save(pvProcessConfig);
+    async create(
+        data: Partial<PvProcessConfigEntity> & { sops?: SopRelationshipDto[] },
+    ): Promise<PvProcessConfigEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            const { sops, ...pvProcessConfigData } = data;
+            const pvProcessConfig = this.pvProcessConfigRepository.create(pvProcessConfigData);
+            const savedConfig = await queryRunner.manager.save(pvProcessConfig);
+
+            if (sops && sops.length > 0) {
+                await this.manageSopRelationships(queryRunner, savedConfig.id, sops);
+            }
+
+            await queryRunner.commitTransaction();
+            return this.findOne(savedConfig.id);
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
     }
 
     /**
@@ -54,8 +84,9 @@ export class PvProcessConfigService {
      * @throws NotFoundException - When PV process configuration is not found
      */
     async findOne(id: string): Promise<PvProcessConfigEntity> {
-        const pvProcessConfig = await this.pvProcessConfigRepository.findOne({
+        const pvProcessConfig = await this.pvProcessConfigRepository.findOneExtended({
             where: { id },
+            relations: ['clientInformationRecord', 'pvProcessConfigSops', 'pvProcessConfigSops.sop'],
         });
 
         if (!pvProcessConfig) {
@@ -72,10 +103,32 @@ export class PvProcessConfigService {
      * @returns Promise<PvProcessConfigEntity> - The updated PV process configuration
      * @throws NotFoundException - When PV process configuration is not found
      */
-    async update(id: string, updateData: Partial<PvProcessConfigEntity>): Promise<PvProcessConfigEntity> {
-        const pvProcessConfig = await this.findOne(id);
-        Object.assign(pvProcessConfig, updateData);
-        return await this.pvProcessConfigRepository.save(pvProcessConfig);
+    async update(
+        id: string,
+        data: Partial<PvProcessConfigEntity> & { sops?: SopRelationshipDto[] },
+    ): Promise<PvProcessConfigEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            const { sops, ...updateData } = data;
+            const pvProcessConfig = await this.findOne(id);
+            Object.assign(pvProcessConfig, updateData);
+            await queryRunner.manager.save(pvProcessConfig);
+
+            if (sops !== undefined) {
+                await this.manageSopRelationships(queryRunner, id, sops);
+            }
+
+            await queryRunner.commitTransaction();
+            return this.findOne(id);
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
     }
 
     /**
@@ -87,5 +140,22 @@ export class PvProcessConfigService {
     async remove(id: string): Promise<void> {
         await this.findOne(id);
         await this.pvProcessConfigRepository.delete(id);
+    }
+
+    private async manageSopRelationships(
+        queryRunner: any,
+        configId: string,
+        sops: SopRelationshipDto[],
+    ): Promise<void> {
+        await queryRunner.manager.delete(PvProcessConfigSopEntity, { pvProcessConfigId: configId });
+
+        if (sops && sops.length > 0) {
+            const sopRelationships = sops.map((sop) => ({
+                pvProcessConfigId: configId,
+                sopId: sop.sopId,
+            }));
+
+            await queryRunner.manager.save(PvProcessConfigSopEntity, sopRelationships);
+        }
     }
 }

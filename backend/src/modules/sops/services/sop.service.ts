@@ -37,11 +37,6 @@ export class SopService {
     constructor(private readonly sopRepository: SopRepository) {}
 
     async create(createSopDto: CreateSopRequestDto): Promise<SopEntity> {
-        const existingSop = await this.sopRepository.findBySopNumber(createSopDto.sopNumber);
-        if (existingSop) {
-            throw new ConflictException(`SOP with number ${createSopDto.sopNumber} already exists`);
-        }
-
         if (createSopDto.zenqmsId) {
             const existingZenqmsSop = await this.sopRepository.findByZenqmsId(createSopDto.zenqmsId);
             if (existingZenqmsSop) {
