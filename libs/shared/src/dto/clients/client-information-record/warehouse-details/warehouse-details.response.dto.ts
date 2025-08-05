@@ -30,6 +30,13 @@ export class WarehouseDetailsResponseDto {
     warehouseName: string;
 
     /**
+     * Type of storage arrangement
+     * @example 'OWN_WAREHOUSE'
+     */
+    @Expose()
+    storageType: string;
+
+    /**
      * Physical address of the warehouse
      * @example '123 Industrial Ave, Toronto, ON M1B 2C3'
      */

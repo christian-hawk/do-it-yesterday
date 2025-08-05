@@ -11,7 +11,6 @@ export * from './global-error-handler.service';
 export * from './logging.service';
 export * from './mfa.service';
 export * from './notification.service';
-export * from './sse.service';
 export * from './token-storage.service';
 export * from './user.service';
 export * from './admin-user.service';

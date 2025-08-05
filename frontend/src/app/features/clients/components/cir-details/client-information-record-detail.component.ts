@@ -16,7 +16,6 @@ import { ProductsTabComponent } from './products-tab.component';
 import { OrganizationsTabComponent } from './organizations-tab.component';
 import { ContactsTabComponent } from './contacts-tab.component';
 import { WarehouseTabComponent } from './warehouse-tab.component';
-import { SopsTabComponent } from './sops-tab.component';
 import { ProcessConfigsTabComponent } from './process-configs-tab.component';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
@@ -42,16 +41,12 @@ import { Router } from '@angular/router';
         OrganizationsTabComponent,
         ContactsTabComponent,
         WarehouseTabComponent,
-        SopsTabComponent,
         ProcessConfigsTabComponent,
     ],
     template: `
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
                 <p-button [routerLink]="['/clients/records', recordId(), 'edit']"> Edit Record </p-button>
-                <p-button class="opacity-50" variant="outlined" severity="contrast" (click)="exportToPdf()">
-                    Export PDF
-                </p-button>
             </div>
         </qc-header>
 
@@ -88,8 +83,6 @@ import { Router } from '@angular/router';
 
                     <app-warehouse-tab *ngIf="activeTab() === 'warehouse'" [clientRecordId]="clientRecordId()">
                     </app-warehouse-tab>
-
-                    <qc-sops-tab *ngIf="activeTab() === 'sops'" [clientRecordId]="clientRecordId()"> </qc-sops-tab>
 
                     <qc-process-configs-tab
                         *ngIf="activeTab() === 'processes'"
@@ -165,7 +158,6 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         { id: 'organizations', label: 'Organizations' },
         { id: 'contacts', label: 'Contacts' },
         { id: 'warehouse', label: 'Warehouse' },
-        { id: 'sops', label: 'SOPs' },
         { id: 'processes', label: 'Process Configs' },
     ];
 
@@ -178,22 +170,18 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     ngOnInit(): void {
         this.route.paramMap.subscribe((params) => {
             const id = params.get('id');
-            console.log('ClientInformationRecordDetailComponent: Route param id:', id);
             if (id) {
                 this.recordId.set(id);
                 this.clientRecordId.set(id);
-                console.log('ClientInformationRecordDetailComponent: Set clientRecordId to:', id);
                 this.loadClientRecord(id);
                 this.loadAllConfigurations(id);
                 this.loadStatistics(id);
             }
         });
 
-        // Check if there's a tab parameter in the URL query params
         this.route.queryParamMap.subscribe((params) => {
             const tab = params.get('tab');
             if (tab && this.tabs.find((t) => t.id === tab)) {
-                console.log('Setting active tab from URL:', tab);
                 this.activeTab.set(tab);
             }
         });
@@ -201,10 +189,8 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     private loadClientRecord(id: string): void {
         this.loadingMainRecord.set(true);
-        console.log('Loading client record for ID:', id);
         this.clientRecordsService.getClientRecord(id).subscribe({
             next: (record) => {
-                console.log('Client record loaded:', record);
                 this.clientRecord.set(record);
                 this.loadingMainRecord.set(false);
             },
@@ -363,9 +349,6 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         return 'Product Name';
     }
 
-    exportToPdf(): void {
-        console.log('Export to PDF functionality not implemented yet');
-    }
 
     getOrganizationName(orgId: string): string {
         if (!orgId) return 'N/A';
@@ -373,10 +356,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     }
 
     onTabChange(tab: string): void {
-        console.log('Tab changed to:', tab);
         this.activeTab.set(tab);
-
-        // Update URL with the current tab
         this.router.navigate([], {
             relativeTo: this.route,
             queryParams: { tab },

@@ -295,11 +295,8 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (roles) => {
-                    console.log('Loaded roles from GET endpoint:', roles);
                     this.organizationRoles.set(
                         roles.map((role) => {
-                            console.log('Processing role from GET:', role);
-                            console.log('Role organization:', role.organization);
                             return {
                                 ...role,
                                 organizationName: role.organization?.organizationName || 'Unknown Organization',
@@ -309,8 +306,6 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
                 },
                 error: (error) => {
                     console.error('Error loading organization roles:', error);
-
-                    // If it's a 404, just set empty array (no roles exist yet)
                     if (error.status === 404) {
                         this.organizationRoles.set([]);
                     } else {
@@ -414,7 +409,6 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
     }
 
     saveRole(): void {
-        console.log('saveRole() called');
         if (!this.canSave()) return;
 
         const roleData = {
@@ -428,10 +422,6 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
 
         operation.pipe(takeUntil(this.destroy$)).subscribe({
             next: (response) => {
-                console.log('Full response from backend:', response);
-                console.log('Response.data:', response.data);
-                console.log('Response.data.organization:', response.data?.organization);
-
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Success',
@@ -439,21 +429,15 @@ export class ProductOrganizationRoleManagerComponent implements OnInit, OnDestro
                 });
                 this.hideDialog();
 
-                // Use the response data directly instead of making a new GET request
                 if (this.isEditMode()) {
-                    // For edit mode, we need to refresh the list to get updated data
                     this.loadOrganizationRoles();
                 } else {
-                    // For create mode, add the new role to the existing list
                     const newRole = {
                         ...response.data,
                         organizationName: response.data?.organization?.organizationName || 'Unknown Organization',
                     };
-                    console.log('New role to add:', newRole);
                     this.organizationRoles.update((roles) => {
-                        console.log('Current roles:', roles);
                         const updatedRoles = [...roles, newRole];
-                        console.log('Updated roles:', updatedRoles);
                         return updatedRoles;
                     });
                 }

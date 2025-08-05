@@ -24,7 +24,6 @@ export class FingerprintService {
             const result = await agent.get();
             this.fingerprint$.next(result.visitorId);
         } catch (error) {
-            console.error('Error initializing fingerprint:', error);
             this.fingerprint$.next(null);
         }
     }

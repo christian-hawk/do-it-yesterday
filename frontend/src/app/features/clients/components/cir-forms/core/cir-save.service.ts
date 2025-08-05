@@ -703,17 +703,30 @@ export class CirSaveService {
         sectionId: string,
         sectionData: any,
     ): Promise<void> {
-        if (sectionData.id) {
-            const { id, ...dataWithoutId } = sectionData;
-            await this.clientRecordsService
-                .updateWarehouseDetails(clientRecordId, sectionData.id, dataWithoutId)
+        const cleanedData = { ...sectionData };
+        if (cleanedData.organizationId === '') {
+            cleanedData.organizationId = null;
+        }
+        if (cleanedData.warehouseContactId === '') {
+            cleanedData.warehouseContactId = null;
+        }
+
+        let savedConfig: any;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
+            savedConfig = await this.clientRecordsService
+                .updateWarehouseDetails(clientRecordId, cleanedData.id, dataWithoutId)
                 .toPromise();
         } else {
-            const { id, ...dataWithoutId } = sectionData;
-            const newWarehouse = await this.clientRecordsService
+            const { id, ...dataWithoutId } = cleanedData;
+            savedConfig = await this.clientRecordsService
                 .createWarehouseDetails(clientRecordId, dataWithoutId)
                 .toPromise();
-            sectionData.id = newWarehouse?.id;
+        }
+
+        if (savedConfig) {
+            const updatedData = { ...sectionData, id: savedConfig?.data?.id || savedConfig?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
         }
     }
 

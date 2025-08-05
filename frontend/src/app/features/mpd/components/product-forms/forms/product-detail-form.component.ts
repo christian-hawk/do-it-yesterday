@@ -452,20 +452,17 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     }
 
     onServerRoleAdded(role: LocalProductOrganizationRole): void {
-        console.log('onServerRoleAdded called with role:', role);
         this.formData.update((current) => {
             const updated = {
                 ...current,
                 serverOrganizationRoles: [...current.serverOrganizationRoles, role],
             };
-            console.log('Updated formData:', updated);
             return updated;
         });
         this.cdr.detectChanges();
     }
 
     onServerRoleUpdated(updatedRole: LocalProductOrganizationRole): void {
-        console.log('onServerRoleUpdated called with role:', updatedRole);
         this.formData.update((current) => {
             const updated = {
                 ...current,
@@ -473,7 +470,6 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                     role.id === updatedRole.id ? updatedRole : role,
                 ),
             };
-            console.log('Updated formData:', updated);
             return updated;
         });
         this.cdr.detectChanges();

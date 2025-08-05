@@ -21,12 +21,16 @@ export class WarehouseDetailsEntity {
     clientInformationRecordId: string;
 
     @ApiProperty({ description: 'Organization ID reference (3PL/warehouse operator)' })
-    @Column({ type: 'uuid', name: 'organization_id' })
+    @Column({ type: 'uuid', name: 'organization_id', nullable: true })
     organizationId: string;
 
     @ApiProperty({ example: 'Main Distribution Center', description: 'Name of the warehouse facility' })
     @Column({ type: 'varchar', length: 255, nullable: true })
     warehouseName: string;
+
+    @ApiProperty({ example: 'OWN_WAREHOUSE', description: 'Type of storage arrangement' })
+    @Column({ type: 'varchar', length: 50, nullable: true })
+    storageType: string;
 
     @ApiProperty({
         example: '123 Industrial Ave, Toronto, ON M1B 2C3',

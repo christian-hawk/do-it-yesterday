@@ -230,10 +230,6 @@ export class ProductDetailComponent implements OnInit {
         return `Product Details - ${this.product()?.productName || 'Loading...'}`;
     }
 
-    exportToPdf(): void {
-        console.log('Export to PDF functionality not implemented yet');
-    }
-
     onTabChange(tab: string): void {
         this.activeTab.set(tab);
         this.router.navigate([], {

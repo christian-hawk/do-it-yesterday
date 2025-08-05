@@ -1,6 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -14,20 +14,6 @@ import {
     SopManagerComponent,
     SopWithRelationship,
 } from '../../../../../shared/components/sop-manager/sop-manager.component';
-
-interface ComplaintsProcessConfig {
-    intakeReportOrganizationId: string;
-    intakeReportEmail: string;
-    intakeReportPhone: string;
-    firstProvidedToEmail: string;
-    qncReceivesFromEmail: string;
-    qncSendsToEmail: string;
-    reconciliationRequired: boolean;
-    reconciliationFrequency: string;
-    investigationReportFrom: string;
-    notes: string;
-    sops?: SopWithRelationship[];
-}
 
 @Component({
     selector: 'qc-complaints-process-form',
@@ -241,8 +227,6 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         super.ngOnInit();
 
         if (this.initialData) {
-            console.log('ComplaintsProcessForm initialData:', this.initialData);
-            console.log('SOPs in initialData:', this.initialData.sops);
             this.form.patchValue(this.initialData);
         }
     }
@@ -283,7 +267,6 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
     private cachedInitialOrganization: any = null;
     private lastInitialDataHash: string = '';
 
-    // Use getter instead of method to avoid constant calls from template
     get initialOrganization(): any {
         const currentHash = this.getInitialDataHash();
         if (currentHash !== this.lastInitialDataHash) {
@@ -316,21 +299,18 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.patchValue({
             intakeReportOrganizationId: organization.id,
         });
-        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onOrganizationCleared(): void {
         this.form.patchValue({
             intakeReportOrganizationId: '',
         });
-        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onOrganizationCreated(organization: any): void {
         this.form.patchValue({
             intakeReportOrganizationId: organization.id,
         });
-        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     private _cachedInitialSops: SopWithRelationship[] = [];
@@ -339,18 +319,15 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
     get initialSops(): SopWithRelationship[] {
         if (!this._initialDataProcessed) {
             const sops = this.initialData?.sops || [];
-            console.log('initialSops first call, initialData:', this.initialData);
-            console.log('initialSops first call, returning:', sops);
-            
-            // Validate and filter SOPs to ensure they have proper structure
-            const validSops = (Array.isArray(sops) ? sops : []).filter(sopWithRel => 
-                sopWithRel && 
-                typeof sopWithRel === 'object' && 
-                sopWithRel.sop && 
-                typeof sopWithRel.sop === 'object' &&
-                sopWithRel.sop.id
+            const validSops = (Array.isArray(sops) ? sops : []).filter(
+                (sopWithRel) =>
+                    sopWithRel &&
+                    typeof sopWithRel === 'object' &&
+                    sopWithRel.sop &&
+                    typeof sopWithRel.sop === 'object' &&
+                    sopWithRel.sop.id,
             );
-            
+
             this._cachedInitialSops = validSops;
             this._initialDataProcessed = true;
         }
@@ -361,7 +338,6 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.patchValue({
             sops: sops,
         });
-        // formChange will be emitted automatically by setupFormSubscriptions
     }
 
     onSopAdded(sopWithRel: SopWithRelationship): void {
@@ -371,7 +347,6 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
             sops: updatedSops,
         });
 
-        // Manually trigger formChange since patchValue might not trigger valueChanges
         const formData = { ...this.form.value } as any;
         if (formData.sops && Array.isArray(formData.sops) && formData.sops.length > 0) {
             const transformedSops = formData.sops
@@ -394,19 +369,16 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
                 .filter(Boolean);
             formData.sops = transformedSops;
         }
-        console.log('Manual formChange emission with:', formData);
         this.formChange.emit(formData);
     }
 
     onSopRemoved(sopId: string): void {
         const currentSops = this.form.get('sops')?.value || [];
         const updatedSops = currentSops.filter((sopWithRel: SopWithRelationship) => {
-            // Safe check to avoid undefined errors
             return sopWithRel?.sop?.id && sopWithRel.sop.id !== sopId;
         });
         this.form.patchValue({
             sops: updatedSops,
         });
-        // formChange will be emitted automatically by setupFormSubscriptions
     }
 }

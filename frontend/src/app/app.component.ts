@@ -9,7 +9,6 @@ import { AsyncPipe } from '@angular/common';
 import { UserRole } from '@qc/shared';
 import { take, filter } from 'rxjs';
 import { TokenStorageService } from './core/services';
-import { APP_CONFIG } from '@environments/environment';
 
 @Component({
     selector: 'qc-root',
@@ -98,7 +97,6 @@ export class AppComponent implements OnInit {
         const refreshToken = this.#tokenStorage.getRefreshToken();
 
         if (accessToken && refreshToken) {
-            console.log('Synchronizing tokens from localStorage to store');
             this.#store.dispatch(
                 AuthActions.refreshTokenSuccess({
                     accessToken,
@@ -107,7 +105,6 @@ export class AppComponent implements OnInit {
             );
         }
 
-        // Global error handler to catch ɵcmp errors
         window.addEventListener('error', (event) => {
             console.error('GLOBAL ERROR CAUGHT - ɵcmp error:', event.error);
             console.error('Stack trace:', event.error.stack);

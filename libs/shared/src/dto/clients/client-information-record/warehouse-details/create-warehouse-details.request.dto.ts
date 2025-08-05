@@ -6,18 +6,18 @@ export class CreateWarehouseDetailsRequestDto {
      * Reference to the organization that owns the warehouse
      * @example '123e4567-e89b-12d3-a456-426614174000'
      */
-    @IsNotEmpty()
+    @IsOptional()
     @IsUUID()
-    organizationId: string;
+    organizationId?: string;
 
     /**
      * Name of the warehouse facility
      * @example 'Main Distribution Center'
      */
-    @IsNotEmpty()
+    @IsOptional()
     @IsString()
     @MaxLength(255)
-    warehouseName: string;
+    warehouseName?: string;
 
     /**
      * Physical address of the warehouse
@@ -49,9 +49,9 @@ export class CreateWarehouseDetailsRequestDto {
      * Type of storage arrangement (own warehouse, 3PL, etc.)
      * @example 'OWN_WAREHOUSE'
      */
-    @IsNotEmpty()
+    @IsOptional()
     @IsEnum(StorageType)
-    storageType: StorageType;
+    storageType?: StorageType;
 
     /**
      * Whether the warehouse has security measures in place

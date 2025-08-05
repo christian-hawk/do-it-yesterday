@@ -79,30 +79,23 @@ export class ChallengeProcessorService {
 
         switch (type) {
             case ChallengeType.MFA.toUpperCase():
-                console.log('Navigating to MFA verification');
                 this.#router.navigate(['/auth/mfa-verify']);
                 break;
-            case ChallengeType.MFA_CONFIG.toUpperCase():
-                console.log('Navigating to MFA setup');
+            case ChallengeType.MFA_CONFIG.toUpperCase():;
                 this.#router.navigate(['/auth/mfa-setup']);
                 break;
             case ChallengeType.DEVICE_VERIFICATION.toUpperCase():
-                console.log('Navigating to device verification');
                 this.#router.navigate(['/auth/device-verify']);
                 break;
             case ChallengeType.PASSWORD_CHANGE.toUpperCase():
-                console.log('Navigating to password change');
                 this.#router.navigate(['/auth/password-change']);
                 break;
             default:
-                console.warn(`Unknown challenge type: ${challengeType}, navigating to profile`);
                 this.#router.navigate(['/profile']);
         }
     }
 
     submitChallenge<T, R>(action: (request: T) => Observable<{ data: R }>, request: T): Observable<ChallengeResult> {
-        console.log('Submitting challenge request:', request);
-
         return action.call(this.#authChallengeService, request).pipe(
             tap((response) => console.log('Challenge response:', response?.data)),
             switchMap(({ data }) => {

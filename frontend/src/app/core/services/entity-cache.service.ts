@@ -258,7 +258,6 @@ export class EntityCacheService {
      * Clear all cache
      */
     clearAllCache(): void {
-        console.log('[EntityCache] Clearing all cache');
         this.contactsCache.clear();
         this.organizationsCache.clear();
         this.productsCache.clear();
@@ -273,13 +272,11 @@ export class EntityCacheService {
      * Clear specific entity cache
      */
     clearContactsCache(): void {
-        console.log('[EntityCache] Clearing contacts cache');
         this.contactsCache.clear();
         this.loadingContacts.clear();
     }
 
     clearOrganizationsCache(): void {
-        console.log('[EntityCache] Clearing organizations cache');
         this.organizationsCache.clear();
         this.loadingOrganizations.clear();
     }
@@ -299,7 +296,6 @@ export class EntityCacheService {
      * Invalidate specific cache entry
      */
     invalidateCacheEntry(key: string): void {
-        console.log(`[EntityCache] Invalidating cache entry for key "${key}"`);
         this.genericCache.delete(key);
     }
 

@@ -5,7 +5,7 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { ChallengeDto } from '@qc/shared/dto';
 import { MfaType } from '@qc/shared/enums';
 import { of, EMPTY, Observable } from 'rxjs';
-import { map, exhaustMap, catchError, tap, withLatestFrom, switchMap, filter } from 'rxjs/operators';
+import { map, exhaustMap, catchError, tap, withLatestFrom, switchMap } from 'rxjs/operators';
 import { Action, Store } from '@ngrx/store';
 
 import * as AuthActions from './auth.actions';
@@ -400,8 +400,7 @@ export class AuthEffects {
                     console.error('No refresh token found in store when attempting token refresh');
                     return of(AuthActions.refreshTokenFailure({ error: 'No refresh token available' }));
                 }
-
-                console.log('Refreshing token with refreshToken');
+                ;
                 return this.#authService.refreshToken(refreshToken).pipe(
                     map(({ data: { accessToken, refreshToken } }) =>
                         AuthActions.refreshTokenSuccess({

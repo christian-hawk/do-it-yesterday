@@ -395,7 +395,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
         this.loadData();
 
         if (this.organization() && this.mode() === 'edit' && this.form) {
-            console.log('ngOnInit: Loading organization data:', this.organization());
             this.form.patchValue({
                 ...this.organization(),
                 hasNA: !this.organization()!.isLicenseAvailable,
@@ -695,7 +694,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
 
     ngOnChanges(changes: SimpleChanges) {
         if (changes['organization'] && this.organization() && this.mode() === 'edit' && this.form) {
-            console.log('ngOnChanges: Loading organization data:', this.organization());
             this.form.patchValue({
                 ...this.organization(),
                 hasNA: !this.organization()!.isLicenseAvailable,

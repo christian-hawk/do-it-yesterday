@@ -26,7 +26,6 @@ export class TokenInterceptor implements HttpInterceptor {
         const accessToken = this.tokenStorage.getAccessToken();
         const refreshToken = this.tokenStorage.getRefreshToken();
         if (accessToken && refreshToken && !this.stateInitialized) {
-            console.log('TokenInterceptor: Synchronizing tokens to store');
             this.store.dispatch(
                 AuthActions.refreshTokenSuccess({
                     accessToken,

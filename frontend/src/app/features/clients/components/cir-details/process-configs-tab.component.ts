@@ -101,17 +101,14 @@ export class ProcessConfigsTabComponent implements OnInit {
     shippingProcessConfig = signal<ShippingProcessConfigResponseDto | null>(null);
 
     ngOnInit(): void {
-        console.log('ProcessConfigsTabComponent ngOnInit called with clientRecordId:', this.clientRecordId);
         this.loadProcessConfigurations();
     }
 
     private loadProcessConfigurations(): void {
         if (!this.clientRecordId) {
-            console.log('No clientRecordId provided, skipping load');
             return;
         }
 
-        console.log('Loading process configurations for clientRecordId:', this.clientRecordId);
         this.isLoading.set(true);
 
         const processConfigs$ = forkJoin({

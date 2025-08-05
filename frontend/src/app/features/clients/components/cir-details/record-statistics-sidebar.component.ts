@@ -5,7 +5,6 @@ interface Statistics {
     products: number;
     organizations: number;
     contacts: number;
-    sops: number;
     processConfigs: {
         total: number;
         disposition: number;
@@ -44,10 +43,6 @@ interface Statistics {
                 <div class="flex justify-between">
                     <span class=" text-gray-600">Contacts</span>
                     <span class=" font-medium text-gray-900">{{ statistics.contacts }}</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class=" text-gray-600">SOPs</span>
-                    <span class=" font-medium text-gray-900">{{ statistics.sops }}</span>
                 </div>
 
                 <div class="border-t border-gray-200 pt-3">
@@ -103,7 +98,6 @@ export class RecordStatisticsSidebarComponent {
         products: 0,
         organizations: 0,
         contacts: 0,
-        sops: 0,
         processConfigs: {
             total: 0,
             disposition: 0,

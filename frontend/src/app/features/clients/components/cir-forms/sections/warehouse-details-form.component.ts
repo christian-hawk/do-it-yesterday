@@ -39,6 +39,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             [required]="true"
                             [disabled]="isReadOnly"
                             [useInlineForm]="true"
+                            [useTaggedDisplay]="true"
                             [showCreateButton]="true"
                             [initialValue]="initialOrganization"
                             (organizationSelected)="onOrganizationSelected($event)"
@@ -446,12 +447,12 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
     createForm(): FormGroup {
         return this.fb.group({
             id: [''],
-            organizationId: ['', Validators.required],
-            warehouseName: ['', Validators.required],
+            organizationId: [''],
+            warehouseName: [''],
             warehouseAddress: [''],
             warehouseWebsite: [''],
             warehouseContactId: [null],
-            storageType: ['', Validators.required],
+            storageType: [''],
             clientImporterDelAnnex: [false],
             hasOwnQms: [false],
             usesQncQms: [false],
@@ -624,16 +625,25 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             control?.markAsTouched();
         });
 
-        const requiredFields = ['organizationId', 'warehouseName', 'storageType'];
         let isValid = true;
 
-        requiredFields.forEach((field) => {
-            const control = this.form.get(field);
-            if (!control?.value) {
-                control?.setErrors({ required: true });
-                isValid = false;
-            }
-        });
+        // Only validate if form has meaningful data (not empty initial state)
+        const hasData = this.form.get('organizationId')?.value || 
+                       this.form.get('warehouseName')?.value || 
+                       this.form.get('warehouseAddress')?.value ||
+                       this.form.get('warehouseWebsite')?.value ||
+                       this.form.get('warehouseContactId')?.value;
+
+        if (hasData) {
+            const requiredFields = ['organizationId', 'warehouseName', 'storageType'];
+            requiredFields.forEach((field) => {
+                const control = this.form.get(field);
+                if (!control?.value) {
+                    control?.setErrors({ required: true });
+                    isValid = false;
+                }
+            });
+        }
 
         const contactId = this.form.get('warehouseContactId')?.value;
         if (contactId) {

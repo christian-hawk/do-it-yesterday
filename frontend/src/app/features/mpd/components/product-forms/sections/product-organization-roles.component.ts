@@ -167,21 +167,15 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
                         next: (savedRole: ProductOrganizationRoleResponseDto) => {
-                            console.log('Response from backend:', savedRole);
-                            console.log('Role data from dialog:', roleData);
-                            // Use organization name from dialog since backend DTO doesn't include organization
                             const roleWithOrgName = {
                                 ...savedRole,
                                 organizationName: roleData.organizationName,
                             };
-                            console.log('Role with org name:', roleWithOrgName);
-
                             this.serverRoleAdded.emit(roleWithOrgName);
                             dialogRef.close();
                         },
                         error: (error: any) => {
                             console.error('Error saving organization role:', error);
-                            // TODO: Show error toast to user
                         },
                     });
             }

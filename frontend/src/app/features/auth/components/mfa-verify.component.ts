@@ -202,7 +202,6 @@ export class MfaVerifyComponent implements OnInit {
     ngOnInit(): void {
         this.#hasChallenge$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((hasChallenge) => {
             if (!hasChallenge) {
-                console.log('MFA Verify: No challenge token, redirecting to login');
                 this.#router.navigate(['/auth/login']);
             } else {
                 this.loadMfaMethods();
@@ -210,10 +209,7 @@ export class MfaVerifyComponent implements OnInit {
         });
 
         this.#challengeInfo$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe((challengeInfo) => {
-            console.log('MFA Verify: Challenge info', challengeInfo);
-
             if (!challengeInfo || challengeInfo.type !== 'MFA') {
-                console.log('MFA Verify: Not an MFA challenge');
                 return;
             }
 
@@ -259,7 +255,6 @@ export class MfaVerifyComponent implements OnInit {
             )
             .subscribe({
                 next: (methods) => {
-                    console.log('MFA methods:', methods);
                     this.availableMfaMethods = methods;
                 },
                 error: (error) => {
@@ -309,7 +304,6 @@ export class MfaVerifyComponent implements OnInit {
         }
 
         const code = this.otpForm.get('code')?.value;
-        console.log('MFA Verify: Submitting verification code:', code);
 
         this.#store.dispatch(
             AuthActions.verifyMfaCode({
