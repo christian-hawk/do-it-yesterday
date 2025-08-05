@@ -44,7 +44,7 @@ import { Subject, BehaviorSubject } from 'rxjs';
             <div *ngIf="!selectedContact()" class="space-y-3">
                 <p-dropdown
                     [options]="filteredContacts"
-                    [(ngModel)]="selectedContact"
+                    [(ngModel)]="selectedContactForModel"
                     optionLabel="fullName"
                     placeholder="Select a contact..."
                     (onChange)="onContactSelected($event)"
@@ -54,7 +54,7 @@ import { Subject, BehaviorSubject } from 'rxjs';
                     filterBy="fullName"
                     (onFilter)="onSearchChange($event.filter)"
                     styleClass="w-full"
-                    panelStyleClass="dropdown-panel"
+                    panelStyleClass="dropdown-panel-overflow-visible"
                     scrollHeight="200px"
                     [class.border-rose-500]="hasValidationError()"
                     [disabled]="disabled"
@@ -202,6 +202,7 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     private searchTerms$ = new BehaviorSubject<string>('');
 
     selectedContact = signal<ContactResponseDto | null>(null);
+    selectedContactForModel: ContactResponseDto | null = null;
     allContacts = signal<ContactResponseDto[]>([]);
     filteredContacts: ContactResponseDto[] = [];
     isSearching = false;
@@ -293,9 +294,11 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
         const contact = event.value;
         if (contact) {
             this.selectedContact.set(contact);
+            this.selectedContactForModel = contact;
             this.contactSelected.emit(contact);
         } else {
             this.selectedContact.set(null);
+            this.selectedContactForModel = null;
             this.contactCleared.emit();
         }
         this.emitValidationChange();
@@ -303,6 +306,7 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
 
     clearSelection(): void {
         this.selectedContact.set(null);
+        this.selectedContactForModel = null;
         this.contactCleared.emit();
         this.emitValidationChange();
     }
@@ -317,14 +321,17 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     private handleInitialValue(): void {
-        if (this.initialValue) {
+        if (this.initialValue && typeof this.initialValue === 'object') {
             if (this.initialValue.fullName) {
-                this.selectedContact.set(this.initialValue as ContactResponseDto);
+                const contact = this.initialValue as ContactResponseDto;
+                this.selectedContact.set(contact);
+                this.selectedContactForModel = contact;
             } else if (this.initialValue.id && this.loadedContactId !== this.initialValue.id) {
                 this.loadContactById(this.initialValue.id);
             }
         } else {
             this.selectedContact.set(null);
+            this.selectedContactForModel = null;
             this.loadedContactId = null;
         }
         this.emitValidationChange();
@@ -338,11 +345,13 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
             .subscribe({
                 next: (contact: ContactResponseDto) => {
                     this.selectedContact.set(contact);
+                    this.selectedContactForModel = contact;
                     this.contactSelected.emit(contact);
                     this.emitValidationChange();
                 },
                 error: (error: any) => {
                     this.selectedContact.set(null);
+                    this.selectedContactForModel = null;
                     this.emitValidationChange();
                 },
             });
@@ -367,6 +376,7 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                 .subscribe({
                     next: (contact: ContactResponseDto) => {
                         this.selectedContact.set(contact);
+                        this.selectedContactForModel = contact;
                         this.contactSelected.emit(contact);
                         this.closeCreateModal();
                         this.allContacts.update((contacts) => [...contacts, contact]);

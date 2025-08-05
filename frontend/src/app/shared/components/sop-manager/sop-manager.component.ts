@@ -52,7 +52,7 @@ export interface SopWithRelationship {
                 *ngFor="let sopWithRel of sops(); let i = index"
                 class="border border-gray-200 rounded-lg p-4 bg-white"
             >
-                <div class="flex items-start justify-between">
+                <div *ngIf="sopWithRel.sop" class="flex items-start justify-between">
                     <div class="flex-1">
                         <h4 class="font-medium text-gray-900">{{ sopWithRel.sop.sopNumber }}</h4>
                         <p *ngIf="sopWithRel.sop.sopTitle" class="text-sm text-gray-600">
@@ -86,6 +86,9 @@ export interface SopWithRelationship {
                         />
                     </div>
                 </div>
+                <div *ngIf="!sopWithRel.sop" class="p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
+                    Invalid SOP data - unable to display
+                </div>
             </div>
         </div>
 
@@ -112,7 +115,10 @@ export class SopManagerComponent implements OnInit, OnDestroy {
 
     ngOnInit() {
         if (this.initialSops() && this.initialSops().length > 0) {
-            this.sops.set([...this.initialSops()]);
+            const validSops = this.initialSops().filter(sopWithRel => 
+                sopWithRel && sopWithRel.sop && typeof sopWithRel.sop === 'object'
+            );
+            this.sops.set([...validSops]);
         }
     }
 
@@ -155,6 +161,11 @@ export class SopManagerComponent implements OnInit, OnDestroy {
     }
 
     private addSopToList(sopWithRel: SopWithRelationship) {
+        if (!sopWithRel || !sopWithRel.sop) {
+            console.warn('Attempted to add invalid SOP data');
+            return;
+        }
+        
         const currentSops = this.sops();
         const updatedSops = [...currentSops, sopWithRel];
         this.sops.set(updatedSops);
@@ -165,7 +176,7 @@ export class SopManagerComponent implements OnInit, OnDestroy {
     private updateSopInList(oldSopId: string, newSop: SopResponseDto) {
         const currentSops = this.sops();
         const updatedSops = currentSops.map((sopWithRel) =>
-            sopWithRel.sop.id === oldSopId ? { ...sopWithRel, sop: newSop } : sopWithRel,
+            sopWithRel.sop && sopWithRel.sop.id === oldSopId ? { ...sopWithRel, sop: newSop } : sopWithRel,
         );
         this.sops.set(updatedSops);
         this.sopsUpdated.emit(updatedSops);
@@ -173,9 +184,9 @@ export class SopManagerComponent implements OnInit, OnDestroy {
 
     removeSop(sopId: string) {
         const currentSops = this.sops();
-        const sopToRemove = currentSops.find((sopWithRel) => sopWithRel.sop.id === sopId);
+        const sopToRemove = currentSops.find((sopWithRel) => sopWithRel.sop && sopWithRel.sop.id === sopId);
 
-        if (!sopToRemove) return;
+        if (!sopToRemove || !sopToRemove.sop) return;
 
         this.confirmationService.confirm({
             message: `Are you sure you want to delete SOP "${sopToRemove.sop.sopNumber}"? This action cannot be undone.`,
@@ -188,7 +199,7 @@ export class SopManagerComponent implements OnInit, OnDestroy {
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
                         next: () => {
-                            const updatedSops = currentSops.filter((sopWithRel) => sopWithRel.sop.id !== sopId);
+                            const updatedSops = currentSops.filter((sopWithRel) => sopWithRel.sop && sopWithRel.sop.id !== sopId);
                             this.sops.set(updatedSops);
                             this.sopRemoved.emit(sopId);
                             this.sopsUpdated.emit(updatedSops);

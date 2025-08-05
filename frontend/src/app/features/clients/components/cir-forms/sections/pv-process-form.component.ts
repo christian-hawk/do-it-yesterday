@@ -8,6 +8,7 @@ import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection';
 import { SopManagerComponent } from '../../../../../shared/components';
+import { SopWithRelationship } from '../../../../../shared/components/sop-manager/sop-manager.component';
 
 interface PvProcessConfig {
     aeAssessmentOrganizationId: string;
@@ -19,10 +20,7 @@ interface PvProcessConfig {
     sops: any[];
 }
 
-interface SopWithRelationship {
-    sop: any;
-    relationshipId?: string;
-}
+
 
 @Component({
     selector: 'qc-pv-process-form',
@@ -123,7 +121,7 @@ interface SopWithRelationship {
                         [label]="'PV Process SOPs'"
                         [required]="false"
                         [disabled]="isReadOnly"
-                        [initialSops]="form.get('sops')?.value || []"
+                        [initialSops]="getValidSops()"
                         (sopsUpdated)="onSopsUpdated($event)"
                         (sopAdded)="onSopAdded($event)"
                         (sopRemoved)="onSopRemoved($event)"
@@ -320,5 +318,16 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe((status) => {
             this.validationChange.emit(status === 'VALID');
         });
+    }
+
+    getValidSops(): SopWithRelationship[] {
+        const sops = this.form.get('sops')?.value || [];
+        return (Array.isArray(sops) ? sops : []).filter(sopWithRel => 
+            sopWithRel && 
+            typeof sopWithRel === 'object' && 
+            sopWithRel.sop && 
+            typeof sopWithRel.sop === 'object' &&
+            sopWithRel.sop.id
+        );
     }
 }

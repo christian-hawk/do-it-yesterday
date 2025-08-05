@@ -341,7 +341,17 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
             const sops = this.initialData?.sops || [];
             console.log('initialSops first call, initialData:', this.initialData);
             console.log('initialSops first call, returning:', sops);
-            this._cachedInitialSops = sops;
+            
+            // Validate and filter SOPs to ensure they have proper structure
+            const validSops = (Array.isArray(sops) ? sops : []).filter(sopWithRel => 
+                sopWithRel && 
+                typeof sopWithRel === 'object' && 
+                sopWithRel.sop && 
+                typeof sopWithRel.sop === 'object' &&
+                sopWithRel.sop.id
+            );
+            
+            this._cachedInitialSops = validSops;
             this._initialDataProcessed = true;
         }
         return this._cachedInitialSops;

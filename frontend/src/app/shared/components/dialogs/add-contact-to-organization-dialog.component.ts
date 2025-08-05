@@ -29,7 +29,7 @@ export interface ContactToOrganizationData {
         InputTextModule,
     ],
     template: `
-        <div class="w-[500px] max-w-[90vw] bg-white rounded-lg shadow-2xl">
+        <div class="w-[500px] max-w-[90vw] bg-white rounded-lg shadow-2xl overflow-visible">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
                 <h2 class="text-xl font-semibold text-gray-900">
                     {{ isEditMode ? 'Edit Contact' : 'Add Contact to Organization' }}
@@ -39,7 +39,7 @@ export interface ContactToOrganizationData {
                 </button>
             </div>
 
-            <div class="p-6 max-h-[70vh] overflow-y-auto">
+            <div class="p-6 max-h-[70vh] soverflow-x-visible">
                 <div *ngIf="!showCreateForm" class="space-y-4">
                     <div>
                         <qc-contact-selector

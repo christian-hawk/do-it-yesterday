@@ -397,7 +397,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     private handleInitialValue(): void {
-        if (this.initialValue) {
+        if (this.initialValue && typeof this.initialValue === 'object') {
             if (this.initialValue.organizationName) {
                 this.selectedOrganization.set(this.initialValue as OrganizationResponseDto);
                 // Load contacts only if they will be displayed (not in tagged mode)

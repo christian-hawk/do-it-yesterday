@@ -10,11 +10,9 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
-import { DialogModule } from 'primeng/dialog';
 import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { OrganizationService } from '@/app/core/services/organization.service';
 import { OrganizationResponseDto } from '@qc/shared/dto';
-import { OrganizationFormComponent } from '../../../shared/components/entity-selection';
 import { HeaderComponent } from '../../../shared/components/header.component';
 
 @Component({
@@ -32,8 +30,6 @@ import { HeaderComponent } from '../../../shared/components/header.component';
         ToastModule,
         TagModule,
         ToolbarModule,
-        DialogModule,
-        OrganizationFormComponent,
         HeaderComponent,
         RouterLink,
     ],
@@ -163,28 +159,7 @@ import { HeaderComponent } from '../../../shared/components/header.component';
             </div>
         </div>
 
-        <p-dialog
-            [(visible)]="showEditDialog"
-            [modal]="true"
-            [style]="{ width: '70vw' }"
-            [draggable]="false"
-            [resizable]="false"
-            header="Edit Organization"
-        >
-            <div class="p-6">
-                <qc-organization-form
-                    #editForm
-                    mode="edit"
-                    [organization]="selectedOrganization()"
-                    [organizationId]="selectedOrganization()?.id || null"
-                    (save)="onUpdateOrganization($event)"
-                    (cancel)="closeEditDialog()"
-                />
-            </div>
-            <div class="flex justify-end gap-2 mt-6 p-6 border-t" style="display: none;">
-                <!-- Buttons are now handled by the form component -->
-            </div>
-        </p-dialog>
+
 
         <p-contextMenu #cm [model]="contextMenuItems" />
         <p-toast position="bottom-right" />
@@ -193,7 +168,6 @@ import { HeaderComponent } from '../../../shared/components/header.component';
 })
 export class OrganizationsListComponent implements OnInit {
     @ViewChild('cm') cm!: ContextMenu;
-    @ViewChild('editForm') editForm!: OrganizationFormComponent;
 
     private organizationService = inject(OrganizationService);
     private messageService = inject(MessageService);
@@ -204,8 +178,6 @@ export class OrganizationsListComponent implements OnInit {
     filteredOrganizations = signal<OrganizationResponseDto[]>([]);
     loading = signal(false);
     selectedOrganization = signal<OrganizationResponseDto | null>(null);
-
-    showEditDialog = signal(false);
 
     searchTerm = '';
     contextMenuItems: MenuItem[] = [];
@@ -243,40 +215,7 @@ export class OrganizationsListComponent implements OnInit {
         this.filteredOrganizations.set(filtered);
     }
 
-    openEditDialog(organization: OrganizationResponseDto) {
-        console.log('Opening edit dialog for organization:', organization);
-        this.selectedOrganization.set(organization);
-        this.showEditDialog.set(true);
-    }
 
-    closeEditDialog() {
-        this.showEditDialog.set(false);
-        this.selectedOrganization.set(null);
-    }
-
-    onUpdateOrganization(organizationData: any) {
-        const organizationId = this.selectedOrganization()?.id;
-        if (organizationId) {
-            this.organizationService.updateOrganization(organizationId, organizationData).subscribe({
-                next: () => {
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Success',
-                        detail: 'Organization updated successfully',
-                    });
-                    this.loadOrganizations();
-                    this.closeEditDialog();
-                },
-                error: (error: any) => {
-                    this.messageService.add({
-                        severity: 'error',
-                        summary: 'Error',
-                        detail: 'Failed to update organization',
-                    });
-                },
-            });
-        }
-    }
 
     deleteOrganization(organization: OrganizationResponseDto) {
         this.confirmationService.confirm({
@@ -319,7 +258,7 @@ export class OrganizationsListComponent implements OnInit {
             {
                 label: 'Edit',
                 icon: 'pi pi-pencil',
-                command: () => this.openEditDialog(organization),
+                command: () => this.router.navigate(['/mpd/organizations', organization.id, 'edit']),
             },
             {
                 label: 'Delete',

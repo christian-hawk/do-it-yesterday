@@ -333,7 +333,7 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
                 />
             </div>
 
-            <div class="flex justify-end gap-2 mt-6">
+            <div *ngIf="showButtons()" class="flex justify-end gap-2 mt-6">
                 <p-button
                     label="Cancel"
                     icon="pi pi-times"
@@ -362,6 +362,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     organization = input<OrganizationResponseDto | null>(null);
     organizationId = input<string | null>(null);
     showContactsManager = input<boolean>(true);
+    showButtons = input<boolean>(true);
 
     save = output<OrganizationResponseDto>();
     cancel = output<void>();

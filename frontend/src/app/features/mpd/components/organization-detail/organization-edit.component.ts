@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -36,6 +36,7 @@ import { OrganizationFormComponent } from '@/app/shared/components/entity-select
                 [mode]="isCreateMode() ? 'create' : 'edit'"
                 [organization]="organization()"
                 [organizationId]="organizationId()"
+                [showButtons]="false"
                 (save)="onFormSubmit($event)"
                 (cancel)="onCancel()"
             />
@@ -45,6 +46,8 @@ import { OrganizationFormComponent } from '@/app/shared/components/entity-select
     `,
 })
 export class OrganizationEditComponent implements OnInit {
+    @ViewChild('organizationForm') organizationForm!: OrganizationFormComponent;
+
     private organizationService = inject(OrganizationService);
     private messageService = inject(MessageService);
     private route = inject(ActivatedRoute);
@@ -144,11 +147,13 @@ export class OrganizationEditComponent implements OnInit {
     }
 
     saveOrganization(): void {
-        // This will be handled by the form component's save event
+        if (this.organizationForm) {
+            this.organizationForm.onSubmit();
+        }
     }
 
     canSave(): boolean {
-        return true;
+        return this.organizationForm?.form?.valid ?? false;
     }
 
     getHeaderTitle(): string {

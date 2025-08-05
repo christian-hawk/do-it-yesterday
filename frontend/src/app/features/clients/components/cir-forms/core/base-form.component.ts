@@ -96,8 +96,12 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
     }
 
     protected initializeFormData(): void {
-        if (this.initialData) {
-            this.form.patchValue(this.initialData);
+        if (this.initialData && typeof this.initialData === 'object') {
+            try {
+                this.form.patchValue(this.initialData);
+            } catch (error) {
+                console.warn('Error initializing form data:', error);
+            }
         }
     }
 

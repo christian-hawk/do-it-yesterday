@@ -22,6 +22,9 @@ export class FormDataService {
     }
 
     getSectionData(sectionId: string): any {
+        if (!sectionId) {
+            return null;
+        }
         return this._formData$.value.get(sectionId) || null;
     }
 
