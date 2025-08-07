@@ -100,7 +100,10 @@ export class TokenInterceptor implements HttpInterceptor {
                     }
                 }),
                 catchError((error) => {
-                    console.error('Refresh token request failed', error);
+                    if (error instanceof HttpErrorResponse && error.status === 403) {
+                        this.tokenStorage.clearTokens();
+                        this.store.dispatch(AuthActions.logout());
+                    }
                     return throwError(() => error);
                 }),
                 finalize(() => {
