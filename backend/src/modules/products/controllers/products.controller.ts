@@ -1,4 +1,20 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, ParseUUIDPipe, UseGuards } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    Post,
+    Patch,
+    Delete,
+    Body,
+    Param,
+    Query,
+    ParseUUIDPipe,
+    UseGuards,
+    UseInterceptors,
+    UploadedFile,
+    HttpCode,
+    HttpStatus,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard } from '@qc/modules/auth/guards';
@@ -52,6 +68,48 @@ export class ProductController {
     async create(@Body() createProductDto: CreateProductRequestDto): Promise<ProductResponseDto> {
         const product = await this.productService.create(createProductDto);
         return plainToInstance(ProductResponseDto, product);
+    }
+
+    @Post('upload-pdf')
+    @HttpCode(HttpStatus.OK)
+    @UseInterceptors(FileInterceptor('pdfFile'))
+    @ApiOperation({ summary: 'Upload PDF for AI processing' })
+    @ApiBody({
+        description: 'PDF file upload',
+        schema: {
+            type: 'object',
+            properties: {
+                pdfFile: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @ApiResponse({ status: 200, description: 'File uploaded successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<{ message: string; filename: string }> {
+        if (!file) {
+            throw new Error('No file uploaded');
+        }
+
+        if (file.mimetype !== 'application/pdf') {
+            throw new Error('Only PDF files are allowed');
+        }
+
+        // TODO: Implement AI processing logic here
+        // For now, just return a success response
+        console.log('PDF uploaded:', {
+            originalname: file.originalname,
+            mimetype: file.mimetype,
+            size: file.size,
+        });
+
+        return {
+            message: 'File uploaded successfully. AI processing is coming soon.',
+            filename: file.originalname,
+        };
     }
 
     @Get()

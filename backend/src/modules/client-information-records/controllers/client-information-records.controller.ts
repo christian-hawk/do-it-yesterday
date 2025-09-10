@@ -12,7 +12,10 @@ import {
     HttpCode,
     HttpStatus,
     ParseUUIDPipe,
+    UseInterceptors,
+    UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { JWTAuthGuard } from '@qc/modules/auth';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { ClientInformationRecordService } from '../services';
@@ -311,5 +314,47 @@ export class ClientInformationRecordsController {
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     async getStatistics(): Promise<any> {
         return await this.clientInformationRecordService.getStatistics();
+    }
+
+    @Post('upload-pdf')
+    @HttpCode(HttpStatus.OK)
+    @UseInterceptors(FileInterceptor('pdfFile'))
+    @ApiOperation({ summary: 'Upload PDF for AI processing' })
+    @ApiBody({
+        description: 'PDF file upload',
+        schema: {
+            type: 'object',
+            properties: {
+                pdfFile: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @ApiResponse({ status: 200, description: 'File uploaded successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<{ message: string; filename: string }> {
+        if (!file) {
+            throw new Error('No file uploaded');
+        }
+
+        if (file.mimetype !== 'application/pdf') {
+            throw new Error('Only PDF files are allowed');
+        }
+
+        // TODO: Implement AI processing logic here
+        // For now, just return a success response
+        console.log('PDF uploaded:', {
+            originalname: file.originalname,
+            mimetype: file.mimetype,
+            size: file.size,
+        });
+
+        return {
+            message: 'File uploaded successfully. AI processing is coming soon.',
+            filename: file.originalname,
+        };
     }
 }
