@@ -23,6 +23,8 @@ import { ClientRecordsService } from '@/app/core/services/client-records.service
 import { EntityCacheService } from '@/app/core/services/entity-cache.service';
 import { ContactWithRole } from '@/app/shared/interfaces/contact.interface';
 import { OrganizationResponseDto } from '@qc/shared';
+import { HttpClient, HttpEventType } from '@angular/common/http';
+import { APP_CONFIG } from '@environments/environment';
 
 import { FormNavigationComponent } from '../form-navigation.component';
 import { AddConfigurationSectionDialogComponent } from '../add-configuration-section-dialog.component';
@@ -483,11 +485,72 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                     (addSection)="openAddSectionDialog()"
                 />
             </div>
+        </div>
 
-            <div *ngIf="creationMode() === 'ai_assisted'" class="p-8">
-                <div class="bg-white rounded-lg shadow-lg p-8 max-w-4xl mx-auto">
-                    <h3 class="text-xl font-semibold mb-4">AI-Assisted Creation</h3>
-                    <p class="text-gray-600 mb-6">This feature is coming soon. Please use manual creation for now.</p>
+        <div *ngIf="creationMode() === 'ai_assisted'" class="p-8">
+            <div class="bg-white rounded-lg shadow-lg p-8 max-w-4xl mx-auto">
+                <h3 class="text-xl font-semibold mb-4">AI-Assisted Creation</h3>
+                <p class="text-gray-600 mb-6">
+                    Upload a Client Information Record PDF to automatically extract data using AI.
+                </p>
+
+                <div class="mb-6">
+                    <input
+                        #fileInput
+                        type="file"
+                        accept=".pdf"
+                        (change)="onFileSelected($event)"
+                        style="display: none"
+                    />
+                    <button type="button" (click)="fileInput.click()" class="p-button">Choose PDF</button>
+
+                    <div *ngIf="selectedFile" class="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <span class="material-symbols-outlined text-green-600 mr-2">description</span>
+                                <span class="text-sm font-medium text-green-800">{{ selectedFile.name }}</span>
+                                <span class="text-xs text-green-600 ml-2"
+                                    >({{ formatFileSize(selectedFile.size) }})</span
+                                >
+                            </div>
+                            <button type="button" (click)="removeFile()" class="text-red-500 hover:text-red-700">
+                                <span class="material-symbols-outlined">close</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div *ngIf="uploadProgress > 0 && uploadProgress < 100" class="mt-4">
+                        <div class="bg-gray-200 rounded-full h-2">
+                            <div
+                                class="bg-lime-500 h-2 rounded-full transition-all duration-300"
+                                [style.width.%]="uploadProgress"
+                            ></div>
+                        </div>
+                        <p class="text-sm text-gray-600 mt-2">Uploading... {{ uploadProgress }}%</p>
+                    </div>
+
+                    <div class="mt-4 flex gap-3">
+                        <button
+                            type="button"
+                            (click)="uploadFile()"
+                            [disabled]="!selectedFile || isUploading"
+                            class="p-button"
+                        >
+                            <span *ngIf="isUploading">Uploading...</span>
+                            <span *ngIf="!isUploading">Upload PDF</span>
+                        </button>
+                        <button
+                            type="button"
+                            (click)="removeFile()"
+                            *ngIf="selectedFile"
+                            class="p-button p-button-secondary"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex gap-4">
                     <button
                         type="button"
                         class="bg-lime-500 hover:bg-lime-600 text-white px-4 py-2 rounded-lg font-medium transition-colors"
@@ -497,9 +560,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                     </button>
                 </div>
             </div>
-
-            <p-toast position="bottom-right"></p-toast>
         </div>
+
+        <p-toast position="bottom-right"></p-toast>
     `,
 })
 export class CreateCirContainerComponent implements OnInit, OnDestroy, CanComponentDeactivate {
@@ -517,6 +580,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     private route = inject(ActivatedRoute);
     private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
+    private http = inject(HttpClient);
 
     readonly ProductFormMode = ProductFormMode;
 
@@ -525,6 +589,11 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     isEditMode = signal<boolean>(false);
     editingRecordId = signal<string | null>(null);
     private formValidState = signal<boolean>(false);
+    
+    // File upload properties
+    selectedFile: File | null = null;
+    isUploading = false;
+    uploadProgress = 0;
 
     canSave = computed(() => this.formManagerService.hasChanges);
     creationMode = this.creationModeService.creationMode;
@@ -1076,6 +1145,117 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                         .toPromise();
                 } catch (error) {}
             }
+        }
+    }
+
+    onFileSelected(event: any): void {
+        const file = event.target.files[0];
+        if (file) {
+            if (file.type !== 'application/pdf') {
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Invalid File Type',
+                    detail: 'Please select a PDF file.',
+                    life: 5000,
+                });
+                return;
+            }
+            
+            if (file.size > 10 * 1024 * 1024) { // 10MB
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'File Too Large',
+                    detail: 'File size must be less than 10MB.',
+                    life: 5000,
+                });
+                return;
+            }
+            
+            this.selectedFile = file;
+        }
+    }
+
+    removeFile(): void {
+        this.selectedFile = null;
+        this.uploadProgress = 0;
+        this.isUploading = false;
+    }
+
+    formatFileSize(bytes: number): string {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    async uploadFile(): Promise<void> {
+        if (!this.selectedFile) return;
+
+        this.isUploading = true;
+        this.uploadProgress = 0;
+
+        try {
+            const formData = new FormData();
+            formData.append('pdfFile', this.selectedFile);
+
+            this.http
+                .post(`${APP_CONFIG.apiUrl}/client-information-records/upload-pdf`, formData, {
+                    reportProgress: true,
+                    observe: 'events',
+                })
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (event) => {
+                        if (event.type === HttpEventType.UploadProgress) {
+                            this.uploadProgress = Math.round((100 * event.loaded) / (event.total || 1));
+                        } else if (event.type === HttpEventType.Response) {
+                            const result = event.body as any;
+                            this.messageService.add({
+                                severity: 'success',
+                                summary: 'Upload Successful',
+                                detail: result.message || 'PDF uploaded successfully. Processing with AI...',
+                                life: 3000,
+                            });
+
+                            // TODO: Process the uploaded PDF and extract data
+                            // For now, just show a message that this feature is coming soon
+                            setTimeout(() => {
+                                this.messageService.add({
+                                    severity: 'info',
+                                    summary: 'AI Processing',
+                                    detail: 'AI processing is coming soon. Please use manual creation for now.',
+                                    life: 5000,
+                                });
+                            }, 2000);
+                        }
+                    },
+                    error: (error) => {
+                        console.error('Upload error:', error);
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Upload Failed',
+                            detail: error.error.message || 'Failed to upload PDF. Please try again.',
+                            life: 5000,
+                        });
+                        this.isUploading = false;
+                        this.uploadProgress = 0;
+                    },
+                    complete: () => {
+                        this.isUploading = false;
+                        this.uploadProgress = 0;
+                    },
+                });
+        } catch (error) {
+            console.error('Upload error:', error);
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Upload Failed',
+                detail: 'Failed to upload PDF. Please try again.',
+                life: 5000,
+            });
+            this.isUploading = false;
+            this.uploadProgress = 0;
         }
     }
 }
