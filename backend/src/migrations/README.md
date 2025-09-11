@@ -1,18 +1,18 @@
 # 📦 Database Migration System
 
-A streamlined and robust migration system for your backend, featuring production safety checks, automated backups, and full rollback support.
+A streamlined and robust migration system for the backend, featuring production safety checks, automated backups, and full rollback support.
 
 ## 🚀 Quick Start
 
-First, ensure your `.env` file is correctly configured with your database credentials.
+First, ensure the `.env` file is correctly configured with database credentials.
 
 | Command                     | Description                                    |
 | --------------------------- | ---------------------------------------------- |
-| `npm run migration:create <name>` | Create a new, timestamped migration file.      |
-| `npm run migration:run`         | Execute all pending migrations.                |
-| `npm run migration:rollback`      | Roll back the most recent migration.           |
-| `npm run migration:status`      | Show which migrations have run and are pending.|
-| `npm run migration:backup`      | Create an immediate backup of the database.    |
+| `npm run migration:create <name>` | Creates a new, timestamped migration file.      |
+| `npm run migration:run`         | Executes all pending migrations.                |
+| `npm run migration:rollback`      | Rolls back the most recent migration.           |
+| `npm run migration:status`      | Shows which migrations have run and are pending.|
+| `npm run migration:backup`      | Creates an immediate backup of the database.    |
 
 ---
 
@@ -22,7 +22,7 @@ It is **critical** to understand the difference between running migrations in de
 
 ### Development
 
-In development, you should use the standard commands. They use **`ts-node`** to compile and run your TypeScript migration files on the fly.
+In development, the standard commands should be used. These commands use **`ts-node`** to compile and run TypeScript migration files on the fly.
 
 ```bash
 # In development, run against .ts source files
@@ -31,17 +31,17 @@ npm run migration:run
 
 ### Production
 
-In a production environment, your application should run from compiled JavaScript code. Your migration scripts must do the same. **Do not install `ts-node` or other `devDependencies` in production.**
+In a production environment, the application should run from compiled JavaScript code. The migration scripts must do the same. **Do not install `ts-node` or other `devDependencies` in production.**
 
-**Step 1: Build Your Project**
-First, compile your TypeScript project to JavaScript. This command typically creates a `dist` folder.
+**Step 1: Build the Project**
+First, compile the TypeScript project to JavaScript. This command typically creates a `dist` folder.
 
 ```bash
 npm run build
 ```
 
 **Step 2: Add Production-Specific Scripts**
-Add the following scripts to your `package.json`. These use `node` to execute the compiled `.js` files from the `dist` folder.
+Add the following scripts to the `package.json`. These use `node` to execute the compiled `.js` files from the `dist` folder.
 
 ```json
 "scripts": {
@@ -62,7 +62,7 @@ npm run migration:run:prod
 
 ## 🛡️ Best Practices & Safety
 
-* **Always Backup:** Before running migrations in production, always create a backup. You can use the built-in command:
+* **Always Backup:** Before running migrations in production, always create a backup. The built-in command can be used:
     ```bash
     npm run migration:backup -- --description "pre-release-v1.2"
     ```
@@ -76,7 +76,7 @@ npm run migration:run:prod
 
 ### Rollback Multiple Steps
 
-You can roll back more than one migration at a time using the `--steps` option.
+Multiple migrations can be rolled back at once using the `--steps` option.
 
 ```bash
 # Roll back the last 3 migrations
@@ -85,7 +85,7 @@ npm run migration:rollback -- --steps=3
 
 ### Architecture
 
-This migration system is built with:
+The migration system is built with:
 -   **TypeORM** for database schema management and query execution.
 -   **Commander.js** for a clean and extensible command-line interface.
 -   **NestJS ConfigModule** as the single source of truth for all configurations.
