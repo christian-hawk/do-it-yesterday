@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execSync } from 'node:child_process';
 import { DataSourceOptions } from 'typeorm';
+import { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
 
 const BACKUP_PATH = process.env.NODE_ENV === 'production' ? '/var/backups/qc/migrations' : './backups/migrations';
 
@@ -12,13 +13,14 @@ const BACKUP_PATH = process.env.NODE_ENV === 'production' ? '/var/backups/qc/mig
  * @returns A string containing the pg_dump command.
  */
 function buildPgDumpCommand(config: DataSourceOptions, outputPath: string): string {
-    const host = config.host || 'localhost';
-    const port = config.port || 5432;
-    const username = config.username || 'postgres';
-    const database = config.database;
+    const pgConfig = config as PostgresConnectionOptions;
+    const host = pgConfig.host || 'localhost';
+    const port = pgConfig.port || 5432;
+    const username = pgConfig.username || 'postgres';
+    const database = pgConfig.database;
 
     // Use an environment variable for the password to avoid warnings
-    process.env.PGPASSWORD = config.password as string;
+    process.env.PGPASSWORD = pgConfig.password as string;
 
     let command = `pg_dump`;
     command += ` --host=${host}`;
