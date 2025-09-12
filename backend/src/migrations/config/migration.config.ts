@@ -29,13 +29,34 @@ export function createDataSourceOptions(configService: ConfigService, environmen
     const isProduction = environment === 'production';
     const certPath = getSslCertPath();
 
+    // Get database configuration values with validation
+    const dbHost = configService.get<string>(ConfigKey.DB_HOST);
+    const dbPort = configService.get<number>(ConfigKey.DB_PORT);
+    const dbUsername = configService.get<string>(ConfigKey.DB_USERNAME);
+    const dbPassword = configService.get<string>(ConfigKey.DB_PASSWORD);
+    const dbDatabase = configService.get<string>(ConfigKey.DB_DATABASE);
+
+    // Validate required database configuration
+    if (!dbHost || !dbPort || !dbUsername || !dbPassword || !dbDatabase) {
+        console.error('Missing required database configuration:');
+        console.error(`DB_HOST: ${dbHost ? '✓' : '✗'}`);
+        console.error(`DB_PORT: ${dbPort ? '✓' : '✗'}`);
+        console.error(`DB_USERNAME: ${dbUsername ? '✓' : '✗'}`);
+        console.error(`DB_PASSWORD: ${dbPassword ? '✓' : '✗'}`);
+        console.error(`DB_DATABASE: ${dbDatabase ? '✓' : '✗'}`);
+        throw new Error('Database configuration is incomplete. Please check your environment variables.');
+    }
+
+    // Ensure password is a string
+    const passwordString = String(dbPassword);
+
     const baseConfig: Partial<DataSourceOptions> = {
         type: 'postgres',
-        host: configService.get<string>(ConfigKey.DB_HOST),
-        port: configService.get<number>(ConfigKey.DB_PORT),
-        username: configService.get<string>(ConfigKey.DB_USERNAME),
-        password: configService.get<string>(ConfigKey.DB_PASSWORD),
-        database: configService.get<string>(ConfigKey.DB_DATABASE),
+        host: dbHost,
+        port: dbPort,
+        username: dbUsername,
+        password: passwordString,
+        database: dbDatabase,
         migrationsTableName: 'migration_history',
         namingStrategy: new SnakeNamingStrategy(),
         synchronize: false, // Should always be false for migrations
@@ -44,7 +65,7 @@ export function createDataSourceOptions(configService: ConfigService, environmen
     if (isProduction) {
         return {
             ...baseConfig,
-            entities: ['dist/modules/**/*.entity.js'],
+            entities: [], // Don't load entities for migrations CLI
             migrations: ['dist/migrations/generated/*.js'], // For production builds
             logging: false,
             ssl: certPath
@@ -58,7 +79,7 @@ export function createDataSourceOptions(configService: ConfigService, environmen
         // Development or other environments
         return {
             ...baseConfig,
-            entities: ['src/modules/**/*.entity.ts'],
+            entities: [], // Don't load entities for migrations CLI
             migrations: ['src/migrations/generated/*.ts'], // For ts-node
             logging: ['query', 'error'],
         } as DataSourceOptions;

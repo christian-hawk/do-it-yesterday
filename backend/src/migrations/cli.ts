@@ -8,30 +8,36 @@
  */
 
 import { Command } from 'commander';
-import { DataSource, DataSourceOptions } from 'typeorm';
+import { DataSource } from 'typeorm';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ConfigService } from '@nestjs/config';
-import { ConfigModule } from '@nestjs/config';
 import { createDataSourceOptions } from './config/migration.config';
-import { createBackup, restoreBackup as performRestore } from './scripts/backup';
+import { createBackup } from './scripts/backup';
+import appConfig from '../core/config/app.config';
 
 // Load environment variables first from .env file
-require('dotenv').config();
+const dotenvResult = require('dotenv').config({ path: '.env' });
+if (dotenvResult.error) {
+    console.error('Error loading .env file:', dotenvResult.error);
+} else {
+    console.log('✅ Environment variables loaded from .env file');
+}
 
 const program = new Command();
 
 // Unified configuration loader using NestJS ConfigService
-async function loadConfiguration(): Promise<{ dataSource: DataSource; configService: ConfigService; environment: string }> {
+async function loadConfiguration(): Promise<{
+    dataSource: DataSource;
+    configService: ConfigService;
+    environment: string;
+}> {
     const environment = process.env.NODE_ENV || 'development';
     console.log(`🔧 Loading configuration for environment: ${environment}`);
 
-    // Bootstrap NestJS ConfigModule to read .env and apply logic
-    const configModule = await ConfigModule.forRoot({
-        isGlobal: true,
-        envFilePath: process.env.ENV_FILE || '.env',
-    });
-    const configService = new ConfigService();
+    // Use the app configuration directly
+    const config = await appConfig();
+    const configService = new ConfigService(config);
 
     const dataSourceOptions = createDataSourceOptions(configService, environment);
     const dataSource = new DataSource(dataSourceOptions);
@@ -154,8 +160,24 @@ export class ${this.toPascalCase(name)}${timestamp} implements MigrationInterfac
     }
 
     private async getExecutedMigrations(): Promise<MigrationInfo[]> {
-        // TypeORM's internal method is more reliable
-        return this.dataSource.migrations.filter((m) => this.dataSource.isInitialized && this.dataSource.manager.queryResultCache!.has(m.name));
+        // Get executed migrations from the database using TypeORM's migration table
+        try {
+            const executedMigrations = await this.dataSource.query('SELECT * FROM migration_history ORDER BY timestamp DESC');
+            return executedMigrations.map((migration: any) => ({
+                name: migration.name,
+                timestamp: migration.timestamp.toString(),
+                executed: true,
+                executedAt: new Date(migration.timestamp),
+            }));
+        } catch (error) {
+            // If migrations table doesn't exist yet, return empty array
+            return [];
+        }
+    }
+
+    private extractTimestampFromName(name: string): string {
+        const match = name.match(/(\d{14})/);
+        return match ? match[1] : '';
     }
 
     private async getPendingMigrations(): Promise<MigrationInfo[]> {

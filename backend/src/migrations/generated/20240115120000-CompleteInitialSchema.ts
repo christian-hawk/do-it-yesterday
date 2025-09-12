@@ -6,7 +6,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<void> {
         // Create users table
         await queryRunner.query(`
-            CREATE TABLE "users" (
+            CREATE TABLE IF NOT EXISTS "users" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "email" varchar(255) NOT NULL,
                 "password" varchar(255) NOT NULL,
@@ -26,7 +26,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create organizations table
         await queryRunner.query(`
-            CREATE TABLE "organizations" (
+            CREATE TABLE IF NOT EXISTS "organizations" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "organization_name" varchar(255) NOT NULL,
                 "address" text,
@@ -44,7 +44,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create contacts table
         await queryRunner.query(`
-            CREATE TABLE "contacts" (
+            CREATE TABLE IF NOT EXISTS "contacts" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "full_name" varchar(255) NOT NULL,
                 "position_title" varchar(255),
@@ -59,7 +59,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create entity_contacts table
         await queryRunner.query(`
-            CREATE TABLE "entity_contacts" (
+            CREATE TABLE IF NOT EXISTS "entity_contacts" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "contact_id" uuid NOT NULL,
                 "entity_id" uuid NOT NULL,
@@ -75,7 +75,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create products table
         await queryRunner.query(`
-            CREATE TABLE "products" (
+            CREATE TABLE IF NOT EXISTS "products" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_name" varchar(255) NOT NULL,
                 "alternate_name" varchar(255),
@@ -99,7 +99,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create product_organization_roles table
         await queryRunner.query(`
-            CREATE TABLE "product_organization_roles" (
+            CREATE TABLE IF NOT EXISTS "product_organization_roles" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
                 "organization_id" uuid NOT NULL,
@@ -113,7 +113,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create sops table
         await queryRunner.query(`
-            CREATE TABLE "sops" (
+            CREATE TABLE IF NOT EXISTS "sops" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "zenqms_id" varchar(255),
                 "sop_number" varchar(255),
@@ -135,7 +135,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create warehouse_details table
         await queryRunner.query(`
-            CREATE TABLE "warehouse_details" (
+            CREATE TABLE IF NOT EXISTS "warehouse_details" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "warehouse_id" uuid NOT NULL,
                 "contact_person" varchar(255),
@@ -153,7 +153,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create warehouse_product_management table
         await queryRunner.query(`
-            CREATE TABLE "warehouse_product_management" (
+            CREATE TABLE IF NOT EXISTS "warehouse_product_management" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "warehouse_detail_id" uuid NOT NULL,
                 "status_control_primary" varchar(50),
@@ -173,7 +173,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create client_information_records table
         await queryRunner.query(`
-            CREATE TABLE "client_information_records" (
+            CREATE TABLE IF NOT EXISTS "client_information_records" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "client_name" varchar(255) NOT NULL,
                 "product_id" uuid,
@@ -192,7 +192,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create disposition_process_configs table
         await queryRunner.query(`
-            CREATE TABLE "disposition_process_configs" (
+            CREATE TABLE IF NOT EXISTS "disposition_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -208,7 +208,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create disposition_process_contacts table
         await queryRunner.query(`
-            CREATE TABLE "disposition_process_contacts" (
+            CREATE TABLE IF NOT EXISTS "disposition_process_contacts" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "config_id" uuid NOT NULL,
                 "contact_id" uuid NOT NULL,
@@ -223,7 +223,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create auth_devices table
         await queryRunner.query(`
-            CREATE TABLE "auth_devices" (
+            CREATE TABLE IF NOT EXISTS "auth_devices" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "user_id" uuid NOT NULL,
                 "user_agent_id" uuid NOT NULL,
@@ -243,7 +243,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create mfa_methods table (instead of mfa)
         await queryRunner.query(`
-            CREATE TABLE "mfa_methods" (
+            CREATE TABLE IF NOT EXISTS "mfa_methods" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "user_id" uuid NOT NULL,
                 "method_type" varchar(50) NOT NULL,
@@ -263,7 +263,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create auth_logs table
         await queryRunner.query(`
-            CREATE TABLE "auth_logs" (
+            CREATE TABLE IF NOT EXISTS "auth_logs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "user_id" uuid,
                 "action" varchar(100) NOT NULL,
@@ -278,7 +278,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create user_agents table
         await queryRunner.query(`
-            CREATE TABLE "user_agents" (
+            CREATE TABLE IF NOT EXISTS "user_agents" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "user_agent_string" text NOT NULL,
                 "browser" varchar(100),
@@ -295,7 +295,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create password_history table
         await queryRunner.query(`
-            CREATE TABLE "password_history" (
+            CREATE TABLE IF NOT EXISTS "password_history" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "user_id" uuid NOT NULL,
                 "password_hash" varchar(255) NOT NULL,
@@ -306,7 +306,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create batch_records table
         await queryRunner.query(`
-            CREATE TABLE "batch_records" (
+            CREATE TABLE IF NOT EXISTS "batch_records" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
                 "batch_number" varchar(100) NOT NULL,
@@ -324,7 +324,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create change_control_forms table
         await queryRunner.query(`
-            CREATE TABLE "change_control_forms" (
+            CREATE TABLE IF NOT EXISTS "change_control_forms" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
                 "change_type" varchar(100) NOT NULL,
@@ -343,7 +343,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create deviations table
         await queryRunner.query(`
-            CREATE TABLE "deviations" (
+            CREATE TABLE IF NOT EXISTS "deviations" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
                 "deviation_type" varchar(100) NOT NULL,
@@ -362,7 +362,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create packaging_components table
         await queryRunner.query(`
-            CREATE TABLE "packaging_components" (
+            CREATE TABLE IF NOT EXISTS "packaging_components" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
                 "component_name" varchar(255) NOT NULL,
@@ -379,7 +379,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create specifications table
         await queryRunner.query(`
-            CREATE TABLE "specifications" (
+            CREATE TABLE IF NOT EXISTS "specifications" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
                 "specification_type" varchar(100) NOT NULL,
@@ -396,7 +396,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create product_testing_requirements table
         await queryRunner.query(`
-            CREATE TABLE "product_testing_requirements" (
+            CREATE TABLE IF NOT EXISTS "product_testing_requirements" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
                 "test_type" varchar(100) NOT NULL,
@@ -413,7 +413,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create client_information_record_* tables
         await queryRunner.query(`
-            CREATE TABLE "client_information_record_document_approvals" (
+            CREATE TABLE IF NOT EXISTS "client_information_record_document_approvals" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "document_type" varchar(100) NOT NULL,
@@ -429,7 +429,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "client_information_record_general_overview" (
+            CREATE TABLE IF NOT EXISTS "client_information_record_general_overview" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "overview_text" text,
@@ -441,7 +441,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "client_information_record_licensable_activities" (
+            CREATE TABLE IF NOT EXISTS "client_information_record_licensable_activities" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "activity_type" varchar(100) NOT NULL,
@@ -454,7 +454,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "client_information_record_organizations" (
+            CREATE TABLE IF NOT EXISTS "client_information_record_organizations" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "organization_id" uuid NOT NULL,
@@ -466,7 +466,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "client_information_record_product_storage" (
+            CREATE TABLE IF NOT EXISTS "client_information_record_product_storage" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "storage_condition" varchar(255) NOT NULL,
@@ -480,7 +480,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "client_information_record_products" (
+            CREATE TABLE IF NOT EXISTS "client_information_record_products" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "product_id" uuid NOT NULL,
@@ -493,7 +493,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create process config tables
         await queryRunner.query(`
-            CREATE TABLE "complaints_process_configs" (
+            CREATE TABLE IF NOT EXISTS "complaints_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -507,7 +507,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "complaints_process_config_sops" (
+            CREATE TABLE IF NOT EXISTS "complaints_process_config_sops" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "config_id" uuid NOT NULL,
                 "sop_id" uuid NOT NULL,
@@ -519,7 +519,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "destruction_process_configs" (
+            CREATE TABLE IF NOT EXISTS "destruction_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -533,7 +533,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "hc_lot_release_configs" (
+            CREATE TABLE IF NOT EXISTS "hc_lot_release_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -547,7 +547,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "mandatory_problem_reporting_configs" (
+            CREATE TABLE IF NOT EXISTS "mandatory_problem_reporting_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -561,7 +561,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "medical_device_release_configs" (
+            CREATE TABLE IF NOT EXISTS "medical_device_release_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -575,7 +575,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "pv_process_configs" (
+            CREATE TABLE IF NOT EXISTS "pv_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -589,7 +589,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "pv_process_config_sops" (
+            CREATE TABLE IF NOT EXISTS "pv_process_config_sops" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "config_id" uuid NOT NULL,
                 "sop_id" uuid NOT NULL,
@@ -601,7 +601,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "recall_process_configs" (
+            CREATE TABLE IF NOT EXISTS "recall_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -615,7 +615,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "returns_process_configs" (
+            CREATE TABLE IF NOT EXISTS "returns_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -629,7 +629,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "shipping_process_configs" (
+            CREATE TABLE IF NOT EXISTS "shipping_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -643,7 +643,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         `);
 
         await queryRunner.query(`
-            CREATE TABLE "temp_excursion_post_release_configs" (
+            CREATE TABLE IF NOT EXISTS "temp_excursion_post_release_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "cir_id" uuid NOT NULL,
                 "process_name" varchar(255) NOT NULL,
@@ -658,193 +658,178 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         // Create foreign key constraints
         await queryRunner.query(`
-            ALTER TABLE "entity_contacts" 
+            ALTER TABLE IF EXISTS "entity_contacts" 
             ADD CONSTRAINT "FK_entity_contacts_contact_id" 
             FOREIGN KEY ("contact_id") REFERENCES "contacts"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "product_organization_roles" 
+            ALTER TABLE IF EXISTS "product_organization_roles" 
             ADD CONSTRAINT "FK_product_organization_roles_product_id" 
             FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "product_organization_roles" 
+            ALTER TABLE IF EXISTS "product_organization_roles" 
             ADD CONSTRAINT "FK_product_organization_roles_organization_id" 
             FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "client_information_records" 
-            ADD CONSTRAINT "FK_client_information_records_product_id" 
-            FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE SET NULL
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "client_information_records" 
-            ADD CONSTRAINT "FK_client_information_records_organization_id" 
-            FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE SET NULL
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "disposition_process_configs" 
-            ADD CONSTRAINT "FK_disposition_process_configs_cir_id" 
-            FOREIGN KEY ("cir_id") REFERENCES "client_information_records"("id") ON DELETE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "disposition_process_contacts" 
-            ADD CONSTRAINT "FK_disposition_process_contacts_config_id" 
-            FOREIGN KEY ("config_id") REFERENCES "disposition_process_configs"("id") ON DELETE CASCADE
-        `);
-
-        await queryRunner.query(`
-            ALTER TABLE "disposition_process_contacts" 
+            ALTER TABLE IF EXISTS "disposition_process_contacts" 
             ADD CONSTRAINT "FK_disposition_process_contacts_contact_id" 
             FOREIGN KEY ("contact_id") REFERENCES "contacts"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "auth_devices" 
+            ALTER TABLE IF EXISTS "auth_devices" 
             ADD CONSTRAINT "FK_auth_devices_user_id" 
             FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "auth_devices" 
+            ALTER TABLE IF EXISTS "auth_devices" 
             ADD CONSTRAINT "FK_auth_devices_user_agent_id" 
             FOREIGN KEY ("user_agent_id") REFERENCES "user_agents"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "mfa_methods" 
+            ALTER TABLE IF EXISTS "mfa_methods" 
             ADD CONSTRAINT "FK_mfa_methods_user_id" 
             FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "auth_logs" 
+            ALTER TABLE IF EXISTS "auth_logs" 
             ADD CONSTRAINT "FK_auth_logs_user_id" 
             FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE SET NULL
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "password_history" 
+            ALTER TABLE IF EXISTS "password_history" 
             ADD CONSTRAINT "FK_password_history_user_id" 
             FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "batch_records" 
+            ALTER TABLE IF EXISTS "batch_records" 
             ADD CONSTRAINT "FK_batch_records_product_id" 
             FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "change_control_forms" 
+            ALTER TABLE IF EXISTS "change_control_forms" 
             ADD CONSTRAINT "FK_change_control_forms_product_id" 
             FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "deviations" 
+            ALTER TABLE IF EXISTS "deviations" 
             ADD CONSTRAINT "FK_deviations_product_id" 
             FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "packaging_components" 
+            ALTER TABLE IF EXISTS "packaging_components" 
             ADD CONSTRAINT "FK_packaging_components_product_id" 
             FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "specifications" 
+            ALTER TABLE IF EXISTS "specifications" 
             ADD CONSTRAINT "FK_specifications_product_id" 
             FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE
         `);
 
         await queryRunner.query(`
-            ALTER TABLE "product_testing_requirements" 
+            ALTER TABLE IF EXISTS "product_testing_requirements" 
             ADD CONSTRAINT "FK_product_testing_requirements_product_id" 
             FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE
         `);
 
         // Create additional indexes for performance
-        await queryRunner.query(`CREATE INDEX "IDX_users_email" ON "users" ("email")`);
-        await queryRunner.query(`CREATE INDEX "IDX_entity_contacts_entity_id" ON "entity_contacts" ("entity_id")`);
-        await queryRunner.query(`CREATE INDEX "IDX_entity_contacts_entity_type" ON "entity_contacts" ("entity_type")`);
-        await queryRunner.query(`CREATE INDEX "IDX_products_product_name" ON "products" ("product_name")`);
-        await queryRunner.query(`CREATE INDEX "IDX_products_din" ON "products" ("din")`);
-        await queryRunner.query(`CREATE INDEX "IDX_products_npn" ON "products" ("npn")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_users_email" ON "users" ("email")`);
         await queryRunner.query(
-            `CREATE INDEX "IDX_client_information_records_status" ON "client_information_records" ("status")`,
+            `CREATE INDEX IF NOT EXISTS "IDX_entity_contacts_entity_id" ON "entity_contacts" ("entity_id")`,
         );
         await queryRunner.query(
-            `CREATE INDEX "IDX_client_information_records_submission_date" ON "client_information_records" ("submission_date")`,
+            `CREATE INDEX IF NOT EXISTS "IDX_entity_contacts_entity_type" ON "entity_contacts" ("entity_type")`,
         );
-        await queryRunner.query(`CREATE INDEX "IDX_auth_devices_user_id" ON "auth_devices" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX "IDX_mfa_methods_user_id" ON "mfa_methods" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX "IDX_auth_logs_user_id" ON "auth_logs" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX "IDX_auth_logs_action" ON "auth_logs" ("action")`);
-        await queryRunner.query(`CREATE INDEX "IDX_password_history_user_id" ON "password_history" ("user_id")`);
-        await queryRunner.query(`CREATE INDEX "IDX_batch_records_product_id" ON "batch_records" ("product_id")`);
-        await queryRunner.query(`CREATE INDEX "IDX_batch_records_batch_number" ON "batch_records" ("batch_number")`);
         await queryRunner.query(
-            `CREATE INDEX "IDX_change_control_forms_product_id" ON "change_control_forms" ("product_id")`,
+            `CREATE INDEX IF NOT EXISTS "IDX_products_product_name" ON "products" ("product_name")`,
         );
-        await queryRunner.query(`CREATE INDEX "IDX_deviations_product_id" ON "deviations" ("product_id")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_products_din" ON "products" ("din")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_products_npn" ON "products" ("npn")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_auth_devices_user_id" ON "auth_devices" ("user_id")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_mfa_methods_user_id" ON "mfa_methods" ("user_id")`);
+        await queryRunner.query(`CREATE INDEX IF NOT EXISTS "IDX_auth_logs_user_id" ON "auth_logs" ("user_id")`);
         await queryRunner.query(
-            `CREATE INDEX "IDX_packaging_components_product_id" ON "packaging_components" ("product_id")`,
+            `CREATE INDEX IF NOT EXISTS "IDX_password_history_user_id" ON "password_history" ("user_id")`,
         );
-        await queryRunner.query(`CREATE INDEX "IDX_specifications_product_id" ON "specifications" ("product_id")`);
         await queryRunner.query(
-            `CREATE INDEX "IDX_product_testing_requirements_product_id" ON "product_testing_requirements" ("product_id")`,
+            `CREATE INDEX IF NOT EXISTS "IDX_batch_records_product_id" ON "batch_records" ("product_id")`,
+        );
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS "IDX_batch_records_batch_number" ON "batch_records" ("batch_number")`,
+        );
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS "IDX_change_control_forms_product_id" ON "change_control_forms" ("product_id")`,
+        );
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS "IDX_deviations_product_id" ON "deviations" ("product_id")`,
+        );
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS "IDX_packaging_components_product_id" ON "packaging_components" ("product_id")`,
+        );
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS "IDX_specifications_product_id" ON "specifications" ("product_id")`,
+        );
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS "IDX_product_testing_requirements_product_id" ON "product_testing_requirements" ("product_id")`,
         );
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         // Drop foreign key constraints first
         await queryRunner.query(
-            `ALTER TABLE "product_testing_requirements" DROP CONSTRAINT "FK_product_testing_requirements_product_id"`,
-        );
-        await queryRunner.query(`ALTER TABLE "specifications" DROP CONSTRAINT "FK_specifications_product_id"`);
-        await queryRunner.query(
-            `ALTER TABLE "packaging_components" DROP CONSTRAINT "FK_packaging_components_product_id"`,
-        );
-        await queryRunner.query(`ALTER TABLE "deviations" DROP CONSTRAINT "FK_deviations_product_id"`);
-        await queryRunner.query(
-            `ALTER TABLE "change_control_forms" DROP CONSTRAINT "FK_change_control_forms_product_id"`,
-        );
-        await queryRunner.query(`ALTER TABLE "batch_records" DROP CONSTRAINT "FK_batch_records_product_id"`);
-        await queryRunner.query(`ALTER TABLE "password_history" DROP CONSTRAINT "FK_password_history_user_id"`);
-        await queryRunner.query(`ALTER TABLE "auth_logs" DROP CONSTRAINT "FK_auth_logs_user_id"`);
-        await queryRunner.query(`ALTER TABLE "mfa_methods" DROP CONSTRAINT "FK_mfa_methods_user_id"`);
-        await queryRunner.query(`ALTER TABLE "auth_devices" DROP CONSTRAINT "FK_auth_devices_user_agent_id"`);
-        await queryRunner.query(`ALTER TABLE "auth_devices" DROP CONSTRAINT "FK_auth_devices_user_id"`);
-        await queryRunner.query(
-            `ALTER TABLE "disposition_process_contacts" DROP CONSTRAINT "FK_disposition_process_contacts_contact_id"`,
+            `ALTER TABLE IF EXISTS "product_testing_requirements" DROP CONSTRAINT "FK_product_testing_requirements_product_id"`,
         );
         await queryRunner.query(
-            `ALTER TABLE "disposition_process_contacts" DROP CONSTRAINT "FK_disposition_process_contacts_config_id"`,
+            `ALTER TABLE IF EXISTS "specifications" DROP CONSTRAINT "FK_specifications_product_id"`,
         );
         await queryRunner.query(
-            `ALTER TABLE "disposition_process_configs" DROP CONSTRAINT "FK_disposition_process_configs_cir_id"`,
+            `ALTER TABLE IF EXISTS "packaging_components" DROP CONSTRAINT "FK_packaging_components_product_id"`,
+        );
+        await queryRunner.query(`ALTER TABLE IF EXISTS "deviations" DROP CONSTRAINT "FK_deviations_product_id"`);
+        await queryRunner.query(
+            `ALTER TABLE IF EXISTS "change_control_forms" DROP CONSTRAINT "FK_change_control_forms_product_id"`,
+        );
+        await queryRunner.query(`ALTER TABLE IF EXISTS "batch_records" DROP CONSTRAINT "FK_batch_records_product_id"`);
+        await queryRunner.query(
+            `ALTER TABLE IF EXISTS "password_history" DROP CONSTRAINT "FK_password_history_user_id"`,
+        );
+        await queryRunner.query(`ALTER TABLE IF EXISTS "auth_logs" DROP CONSTRAINT "FK_auth_logs_user_id"`);
+        await queryRunner.query(`ALTER TABLE IF EXISTS "mfa_methods" DROP CONSTRAINT "FK_mfa_methods_user_id"`);
+        await queryRunner.query(`ALTER TABLE IF EXISTS "auth_devices" DROP CONSTRAINT "FK_auth_devices_user_agent_id"`);
+        await queryRunner.query(`ALTER TABLE IF EXISTS "auth_devices" DROP CONSTRAINT "FK_auth_devices_user_id"`);
+        await queryRunner.query(
+            `ALTER TABLE IF EXISTS "disposition_process_contacts" DROP CONSTRAINT "FK_disposition_process_contacts_contact_id"`,
         );
         await queryRunner.query(
-            `ALTER TABLE "client_information_records" DROP CONSTRAINT "FK_client_information_records_organization_id"`,
+            `ALTER TABLE IF EXISTS "disposition_process_contacts" DROP CONSTRAINT "FK_disposition_process_contacts_config_id"`,
         );
         await queryRunner.query(
-            `ALTER TABLE "client_information_records" DROP CONSTRAINT "FK_client_information_records_product_id"`,
+            `ALTER TABLE IF EXISTS "disposition_process_configs" DROP CONSTRAINT "FK_disposition_process_configs_cir_id"`,
         );
         await queryRunner.query(
-            `ALTER TABLE "product_organization_roles" DROP CONSTRAINT "FK_product_organization_roles_organization_id"`,
+            `ALTER TABLE IF EXISTS "product_organization_roles" DROP CONSTRAINT "FK_product_organization_roles_organization_id"`,
         );
         await queryRunner.query(
-            `ALTER TABLE "product_organization_roles" DROP CONSTRAINT "FK_product_organization_roles_product_id"`,
+            `ALTER TABLE IF EXISTS "product_organization_roles" DROP CONSTRAINT "FK_product_organization_roles_product_id"`,
         );
-        await queryRunner.query(`ALTER TABLE "entity_contacts" DROP CONSTRAINT "FK_entity_contacts_contact_id"`);
+        await queryRunner.query(
+            `ALTER TABLE IF EXISTS "entity_contacts" DROP CONSTRAINT "FK_entity_contacts_contact_id"`,
+        );
 
         // Drop indexes
         await queryRunner.query(`DROP INDEX "IDX_product_testing_requirements_product_id"`);
@@ -855,12 +840,9 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         await queryRunner.query(`DROP INDEX "IDX_batch_records_batch_number"`);
         await queryRunner.query(`DROP INDEX "IDX_batch_records_product_id"`);
         await queryRunner.query(`DROP INDEX "IDX_password_history_user_id"`);
-        await queryRunner.query(`DROP INDEX "IDX_auth_logs_action"`);
         await queryRunner.query(`DROP INDEX "IDX_auth_logs_user_id"`);
         await queryRunner.query(`DROP INDEX "IDX_mfa_methods_user_id"`);
         await queryRunner.query(`DROP INDEX "IDX_auth_devices_user_id"`);
-        await queryRunner.query(`DROP INDEX "IDX_client_information_records_submission_date"`);
-        await queryRunner.query(`DROP INDEX "IDX_client_information_records_status"`);
         await queryRunner.query(`DROP INDEX "IDX_products_npn"`);
         await queryRunner.query(`DROP INDEX "IDX_products_din"`);
         await queryRunner.query(`DROP INDEX "IDX_products_product_name"`);
