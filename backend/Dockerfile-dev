@@ -63,7 +63,6 @@ EXPOSE 3000
 
 # Copy entrypoint script
 COPY backend/entrypoint.sh ./entrypoint.sh
-RUN chmod +x ./entrypoint.sh
 
 # Start the application with entrypoint (runs migrations first)
 ENTRYPOINT ["./entrypoint.sh"]
