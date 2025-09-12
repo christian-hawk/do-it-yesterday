@@ -61,5 +61,10 @@ USER nestjs
 # Expose port
 EXPOSE 3000
 
-# Start the application
-CMD ["dumb-init", "node", "backend/dist/main"] 
+# Copy entrypoint script
+COPY backend/entrypoint.sh ./entrypoint.sh
+RUN chmod +x ./entrypoint.sh
+
+# Start the application with entrypoint (runs migrations first)
+ENTRYPOINT ["./entrypoint.sh"]
+CMD ["dumb-init", "node", "backend/dist/main"]
