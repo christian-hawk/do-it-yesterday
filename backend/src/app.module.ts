@@ -59,8 +59,11 @@ import { NotificationsModule } from '@qc/modules/notifications';
                     password: configService.get<string>(ConfigKey.DB_PASSWORD),
                     database: configService.get<string>(ConfigKey.DB_DATABASE),
                     entities: [UserEntity],
-                    synchronize: true,
+                    synchronize: false, // Disabled for production safety - use migrations instead
                     autoLoadEntities: true,
+                    migrations: ['dist/migrations/generated/*.js'],
+                    migrationsRun: false, // Manual migration control
+                    migrationsTableName: 'migration_history',
                     namingStrategy: new SnakeNamingStrategy(),
                     ssl: isProduction
                         ? {
