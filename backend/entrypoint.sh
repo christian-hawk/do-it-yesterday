@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-cat package.json
+# cat package.json
 
-npm run migration:run
+# npm run migration:run
 exec "$@"
