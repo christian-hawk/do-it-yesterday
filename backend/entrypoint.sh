@@ -2,6 +2,6 @@
 set -e
 
 # cat package.json
-
-# npm run migration:run
+cd /app/backend
+npm run migration:run
 exec "$@"

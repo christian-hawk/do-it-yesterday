@@ -42,19 +42,26 @@ COPY tsconfig.base.json ./
 # Copy shared libraries built code
 COPY --from=build /app/libs/ ./libs/
 
+# Copy backend source code (for migrations)
+COPY backend/ ./backend/
+
+
+
 # Copy backend package.json
 COPY backend/package*.json ./backend/
 
-# Install only production dependencies
-RUN npm ci --only=production --legacy-peer-deps && npm cache clean --force
+# Install all dependencies (including migration deps)
+WORKDIR /app/backend
+RUN npm ci --legacy-peer-deps && npm cache clean --force
 
 # Copy built application
-COPY --from=build /app/backend/dist ./backend/dist
+COPY --from=build /app/backend/dist ./dist
 
 # Copy SSL certificate
-COPY --from=build /app/backend/cert ./backend/cert
+COPY --from=build /app/backend/cert ./cert
 
 # Change ownership of the app directory
+WORKDIR /app
 RUN chown -R nestjs:nodejs /app
 USER nestjs
 
@@ -66,4 +73,4 @@ COPY backend/entrypoint.sh ./entrypoint.sh
 
 # Start the application with entrypoint (runs migrations first)
 ENTRYPOINT ["./entrypoint.sh"]
-CMD ["dumb-init", "node", "backend/dist/main"]
+CMD ["dumb-init", "node", "dist/main"]
