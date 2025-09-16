@@ -14,6 +14,6 @@ export const userRulesProvider = { provide: 'UserRules', useValue: defineUserAbi
     imports: [TypeOrmModule.forFeature([UserEntity]), EventsModule, NotificationsModule],
     controllers: [UsersController],
     providers: [UserService, UserRepository, userRulesProvider],
-    exports: [UserService, userRulesProvider],
+    exports: [UserService, UserRepository, userRulesProvider],
 })
 export class UsersModule {}

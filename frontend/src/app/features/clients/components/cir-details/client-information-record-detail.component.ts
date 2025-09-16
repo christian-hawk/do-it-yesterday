@@ -49,7 +49,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
     template: `
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
-                <div *canAccess="'update'; canAccessSubject: 'clients'">
+                <div *canAccess="'update'" canAccessSubject="'clients'">
                     <p-button [routerLink]="['/clients/records', recordId(), 'edit']"> Edit Record </p-button>
                 </div>
             </div>

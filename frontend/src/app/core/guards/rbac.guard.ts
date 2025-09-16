@@ -120,6 +120,12 @@ export const canCreateUsersGuard: CanActivateFn = createRbacGuard(
     '/admin/users'
 );
 
+export const canReadUsersGuard: CanActivateFn = createRbacGuard(
+    CaslAction.Read, 
+    RbacSubjects.USERS, 
+    '/admin/users'
+);
+
 export const canUpdateUsersGuard: CanActivateFn = createRbacGuard(
     CaslAction.Update, 
     RbacSubjects.USERS, 
@@ -128,6 +134,12 @@ export const canUpdateUsersGuard: CanActivateFn = createRbacGuard(
 
 export const canDeleteUsersGuard: CanActivateFn = createRbacGuard(
     CaslAction.Delete, 
+    RbacSubjects.USERS, 
+    '/admin/users'
+);
+
+export const canManageUsersGuard: CanActivateFn = createRbacGuard(
+    CaslAction.Manage, 
     RbacSubjects.USERS, 
     '/admin/users'
 );

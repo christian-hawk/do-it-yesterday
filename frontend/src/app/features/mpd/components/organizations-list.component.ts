@@ -40,7 +40,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
     template: `
         <qc-header title="Organizations">
             <div class="flex gap-4">
-                <div *canAccess="'create'; canAccessSubject: 'organizations'">
+                <div *canAccess="'create'" canAccessSubject="'organizations'">
                     <p-button label="New Organization" [routerLink]="['/mpd/organizations/new']" />
                 </div>
             </div>

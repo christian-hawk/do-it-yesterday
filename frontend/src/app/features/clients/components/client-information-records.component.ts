@@ -39,7 +39,7 @@ type ClientRecord = ClientInformationRecordResponseDto;
     template: `
         <qc-header title="Client Information Records">
             <div class="flex gap-4">
-                <div *canAccess="'create'; canAccessSubject: 'clients'">
+                <div *canAccess="'create'" canAccessSubject="'clients'">
                     <p-button label="Create New Record" (click)="createNewRecord()" />
                 </div>
             </div>

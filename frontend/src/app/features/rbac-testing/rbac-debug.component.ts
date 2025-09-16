@@ -60,16 +60,16 @@ import { UserRole } from '@qc/shared';
                         <div>
                             <h4>Products Buttons:</h4>
                             <div class="flex flex-col gap-2">
-                                <div *canAccess="'create'; canAccessSubject: 'products'">
+                                <div *canAccess="'create'" canAccessSubject="'products'">
                                     <p-button label="✅ Create Products" severity="success" size="small" />
                                 </div>
-                                <div *canAccess="'read'; canAccessSubject: 'products'">
+                                <div *canAccess="'read'" canAccessSubject="'products'">
                                     <p-button label="✅ Read Products" severity="info" size="small" />
                                 </div>
-                                <div *canAccess="'update'; canAccessSubject: 'products'">
+                                <div *canAccess="'update'" canAccessSubject="'products'">
                                     <p-button label="✅ Update Products" severity="secondary" size="small" />
                                 </div>
-                                <div *canAccess="'delete'; canAccessSubject: 'products'">
+                                <div *canAccess="'delete'" canAccessSubject="'products'">
                                     <p-button label="✅ Delete Products" severity="danger" size="small" />
                                 </div>
                             </div>
@@ -77,16 +77,16 @@ import { UserRole } from '@qc/shared';
                         <div>
                             <h4>Organizations Buttons:</h4>
                             <div class="flex flex-col gap-2">
-                                <div *canAccess="'create'; canAccessSubject: 'organizations'">
+                                <div *canAccess="'create'" canAccessSubject="'organizations'">
                                     <p-button label="✅ Create Organizations" severity="success" size="small" />
                                 </div>
-                                <div *canAccess="'read'; canAccessSubject: 'organizations'">
+                                <div *canAccess="'read'" canAccessSubject="'organizations'">
                                     <p-button label="✅ Read Organizations" severity="info" size="small" />
                                 </div>
-                                <div *canAccess="'update'; canAccessSubject: 'organizations'">
+                                <div *canAccess="'update'" canAccessSubject="'organizations'">
                                     <p-button label="✅ Update Organizations" severity="secondary" size="small" />
                                 </div>
-                                <div *canAccess="'delete'; canAccessSubject: 'organizations'">
+                                <div *canAccess="'delete'" canAccessSubject="'organizations'">
                                     <p-button label="✅ Delete Organizations" severity="danger" size="small" />
                                 </div>
                             </div>

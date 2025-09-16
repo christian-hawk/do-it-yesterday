@@ -57,7 +57,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
     template: `
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
-                <div *canAccess="'update'; canAccessSubject: 'products'">
+                <div *canAccess="'update'" canAccessSubject="'products'">
                     <p-button [routerLink]="['/mpd/products', productId(), 'edit']"> Edit Product </p-button>
                 </div>
             </div>

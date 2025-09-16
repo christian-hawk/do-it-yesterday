@@ -40,7 +40,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
     template: `
         <qc-header title="Master Product Database">
             <div class="flex gap-4">
-                <div *canAccess="'create'; canAccessSubject: 'products'">
+                <div *canAccess="'create'" canAccessSubject="'products'">
                     <p-button label="Create New Product" (click)="createNewProduct()" />
                 </div>
             </div>
