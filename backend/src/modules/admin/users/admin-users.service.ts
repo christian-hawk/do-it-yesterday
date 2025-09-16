@@ -40,7 +40,7 @@ export class AdminUsersService {
             throw new NotFoundException(`User with ID "${userId}" not found`);
         }
 
-        if (!ability.can(CaslAction.Read, user)) {
+        if (!(await ability).can(CaslAction.Read, user)) {
             throw new ForbiddenException('You do not have permission to perform this action on this user.');
         }
 

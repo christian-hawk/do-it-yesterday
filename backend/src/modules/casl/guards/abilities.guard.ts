@@ -12,7 +12,7 @@ export class CaslAbilityGuard implements CanActivate {
         private caslAbilityFactory: CaslAbilityFactory,
     ) {}
 
-    canActivate(context: ExecutionContext): boolean {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
         const rules = this.reflector.get<RequiredRule[]>(CHECK_ABILITIES_KEY, context.getHandler()) || [];
 
         if (!rules || rules.length === 0) {
@@ -25,7 +25,7 @@ export class CaslAbilityGuard implements CanActivate {
             throw new UnauthorizedException('Authentication is required to access this resource.');
         }
 
-        const ability: MongoAbility = this.caslAbilityFactory.createForUser(user);
+        const ability: MongoAbility = await this.caslAbilityFactory.createForUser(user);
 
         const allChecksPassed = rules.every((rule) => {
             return ability.can(rule.action, rule.subject);

@@ -9,7 +9,7 @@ import { UserBasicInfo } from '../interfaces';
 export function defineUserAbilities(user: UserBasicInfo, builder: AbilityBuilder<AppAbility>): void {
     const { can } = builder;
 
-    if (user.role === UserRole.ADMIN) {
+    if (user.role === UserRole.SYSTEM_ADMIN) {
         can(CaslAction.Manage, UserSubjects.USERS_LIST);
         can(CaslAction.Manage, UserSubjects.USER_DETAILS);
     } else {

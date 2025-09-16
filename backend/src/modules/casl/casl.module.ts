@@ -2,6 +2,7 @@ import { DynamicModule, Global, Module, Provider } from '@nestjs/common';
 import { CaslAbilityFactory } from './casl-ability.factory';
 import { CaslPermissionRule } from '@qc/modules/casl/types';
 import { CASL_RULES_PROVIDER } from '@qc/modules/casl/casl.contants';
+import { RbacModule } from '@qc/modules/rbac/rbac.module';
 
 @Global()
 @Module({})
@@ -17,6 +18,7 @@ export class CaslModule {
 
         return {
             module: CaslModule,
+            imports: [RbacModule],
             providers: [CaslAbilityFactory, ...ruleProviders, aggregatedRulesProvider],
             exports: [CaslAbilityFactory],
         };

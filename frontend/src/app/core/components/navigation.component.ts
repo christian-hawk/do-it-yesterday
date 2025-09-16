@@ -177,6 +177,12 @@ export class NavigationComponent {
                 link: ['compliance'],
                 hasPermission: true,
             },
+            {
+                icon: 'check-square',
+                title: 'RBAC Testing',
+                link: ['rbac-testing'],
+                hasPermission: true,
+            },
         ];
     }
 

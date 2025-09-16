@@ -15,7 +15,7 @@ export const adminGuard: CanActivateFn = () => {
         switchMap(() => store.select(AuthSelectors.selectUser)),
         take(1),
         map((user) => {
-            if (user && user.role === UserRole.ADMIN) {
+            if (user && user.role === UserRole.SYSTEM_ADMIN) {
                 return true;
             }
             if (user) {

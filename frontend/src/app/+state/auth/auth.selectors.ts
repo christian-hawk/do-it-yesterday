@@ -26,5 +26,5 @@ export const selectTotpData = createSelector(selectAuthState, (state: AuthState)
     secretKey: state.challenge?.secretKey,
 }));
 export const selectUserRole = createSelector(selectUser, (user) => user?.role);
-export const selectIsAdmin = createSelector(selectUserRole, (role) => role === UserRole.ADMIN);
+export const selectIsAdmin = createSelector(selectUserRole, (role) => role === UserRole.SYSTEM_ADMIN);
 export const selectAuthInitialized = createSelector(selectAuthState, (state: AuthState) => state.initialized);

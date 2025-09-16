@@ -30,11 +30,11 @@ export class UserEntity implements User {
     @Column({ type: 'varchar', length: 255, select: false })
     password: string;
 
-    @ApiProperty({ enum: UserRole, example: UserRole.USER, description: 'User role' })
+    @ApiProperty({ enum: UserRole, example: UserRole.AUDITOR, description: 'User role' })
     @Column({
         type: 'enum',
         enum: UserRole,
-        default: UserRole.USER,
+        default: UserRole.AUDITOR,
     })
     role: UserRole;
 
