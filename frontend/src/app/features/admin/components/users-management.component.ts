@@ -13,6 +13,8 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { AdminUserService } from '@/app/core/services';
 import { UserService } from '@/app/core/services';
 import { UserResponseDto } from '@qc/shared/dto';
+import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
+import { CanAccessDirective } from '@/app/shared/directives';
 
 @Component({
     selector: 'app-users-management',
@@ -28,6 +30,7 @@ import { UserResponseDto } from '@qc/shared/dto';
         TagModule,
         ToastModule,
         ConfirmDialogModule,
+        CanAccessDirective,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
@@ -90,27 +93,36 @@ import { UserResponseDto } from '@qc/shared/dto';
                             </td>
                             <td>{{ user.createdAt | date }}</td>
                             <td>
-                                <p-button
-                                    type="button"
-                                    icon="pi pi-eye"
-                                    class="p-button-text p-button-sm"
-                                    title="View Details"
-                                    (click)="viewUserDetails(user)"
-                                />
-                                <p-button
-                                    type="button"
-                                    icon="pi pi-user-edit"
-                                    class="p-button-text p-button-sm"
-                                    title="Edit User"
-                                />
-                                <p-button
-                                    *ngIf="user.status !== 'Blocked'"
-                                    type="button"
-                                    icon="pi pi-ban"
-                                    class="p-button-text p-button-danger p-button-sm"
-                                    title="Block User"
-                                    (click)="confirmBlockUser(user)"
-                                />
+                                <!-- Always show view button for users with read access -->
+                                <div *canAccess="'read'; canAccessSubject: 'users'">
+                                    <p-button
+                                        type="button"
+                                        icon="pi pi-eye"
+                                        class="p-button-text p-button-sm"
+                                        title="View Details"
+                                        (click)="viewUserDetails(user)"
+                                    />
+                                </div>
+                                <!-- Show edit button only if user can update users -->
+                                <div *canAccess="'update'; canAccessSubject: 'users'">
+                                    <p-button
+                                        type="button"
+                                        icon="pi pi-user-edit"
+                                        class="p-button-text p-button-sm"
+                                        title="Edit User"
+                                    />
+                                </div>
+                                <!-- Show block button only if user can delete/manage users -->
+                                <div *canAccess="'delete'; canAccessSubject: 'users'">
+                                    <p-button
+                                        *ngIf="user.status !== 'Blocked'"
+                                        type="button"
+                                        icon="pi pi-ban"
+                                        class="p-button-text p-button-danger p-button-sm"
+                                        title="Block User"
+                                        (click)="confirmBlockUser(user)"
+                                    />
+                                </div>
                             </td>
                         </tr>
                     </ng-template>
@@ -141,6 +153,7 @@ export class UsersManagementComponent implements OnInit {
     readonly #userService = inject(UserService);
     readonly #messageService = inject(MessageService);
     readonly #confirmationService = inject(ConfirmationService);
+    readonly #permissionsService = inject(PermissionsService);
 
     users: UserResponseDto[] = [];
     loading = true;

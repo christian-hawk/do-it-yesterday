@@ -5,6 +5,8 @@ import { Button } from 'primeng/button';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
+import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
+import { CanAccessDirective } from '@/app/shared/directives';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsService } from '@/app/core/services/product-testing-requirements.service';
 import { SpecificationsService } from '@/app/core/services/specifications.service';
@@ -50,11 +52,14 @@ import { ProductResponseDto } from '@qc/shared/dto';
         ProductDeviationsTabComponent,
         ProductSpecificationsTabComponent,
         ProductChangeControlTabComponent,
+        CanAccessDirective,
     ],
     template: `
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
-                <p-button [routerLink]="['/mpd/products', productId(), 'edit']"> Edit Product </p-button>
+                <div *canAccess="'update'; canAccessSubject: 'products'">
+                    <p-button [routerLink]="['/mpd/products', productId(), 'edit']"> Edit Product </p-button>
+                </div>
             </div>
         </qc-header>
 

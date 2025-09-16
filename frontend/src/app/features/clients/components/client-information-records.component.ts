@@ -14,6 +14,8 @@ import { MenuItem, ConfirmationService, MessageService } from 'primeng/api';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
 import { ClientInformationRecordResponseDto } from '@qc/shared';
 import { ServicesProvidedLabels } from '@qc/shared/enums';
+import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
+import { CanAccessDirective } from '@/app/shared/directives';
 
 type ClientRecord = ClientInformationRecordResponseDto;
 
@@ -32,11 +34,14 @@ type ClientRecord = ClientInformationRecordResponseDto;
         RouterLink,
         ConfirmDialogModule,
         ToastModule,
+        CanAccessDirective,
     ],
     template: `
         <qc-header title="Client Information Records">
             <div class="flex gap-4">
-                <p-button label="Create New Record" (click)="createNewRecord()" />
+                <div *canAccess="'create'; canAccessSubject: 'clients'">
+                    <p-button label="Create New Record" (click)="createNewRecord()" />
+                </div>
             </div>
         </qc-header>
 
@@ -165,6 +170,7 @@ export class ClientInformationRecordsComponent implements OnInit {
 
     private confirmationService = inject(ConfirmationService);
     private messageService = inject(MessageService);
+    private permissionsService = inject(PermissionsService);
 
     constructor(
         private router: Router,
@@ -263,30 +269,40 @@ export class ClientInformationRecordsComponent implements OnInit {
         event.preventDefault();
         event.stopPropagation();
 
-        this.contextMenuItems = [
-            {
-                label: 'View',
-                icon: 'pi pi-eye',
-                command: () => {
-                    this.router.navigate(['/clients/records', record.id]);
-                },
+        const menuItems: MenuItem[] = [];
+
+        // Always show View option (everyone can read)
+        menuItems.push({
+            label: 'View',
+            icon: 'pi pi-eye',
+            command: () => {
+                this.router.navigate(['/clients/records', record.id]);
             },
-            {
+        });
+
+        // Show Edit option if user can update clients
+        if (this.permissionsService.can(CaslAction.Update, RbacSubjects.CLIENTS)) {
+            menuItems.push({
                 label: 'Edit',
                 icon: 'pi pi-pencil',
                 command: () => {
                     this.router.navigate(['/clients/records', record.id, 'edit']);
                 },
-            },
-            {
+            });
+        }
+
+        // Show Delete option if user can delete clients
+        if (this.permissionsService.can(CaslAction.Delete, RbacSubjects.CLIENTS)) {
+            menuItems.push({
                 label: 'Delete',
                 icon: 'pi pi-trash',
                 command: () => {
                     this.deleteRecord(record);
                 },
-            },
-        ];
+            });
+        }
 
+        this.contextMenuItems = menuItems;
         this.cm.show(event);
     }
 }

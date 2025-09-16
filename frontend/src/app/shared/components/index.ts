@@ -17,9 +17,11 @@ export * from './header.component';
 export * from './mfa-method-selector.component';
 export * from './otp-verification.component';
 export * from './password-form.component';
+export * from './permissions-demo.component';
 export * from './sms-setup.component';
 export * from './sop-form/sop-form.component';
 export * from './sop-manager/sop-manager.component';
 export * from './totp-setup.component';
+export * from './unauthorized.component';
 // ProductFormComponent moved to features/mpd/components/product-forms/
 // export * from './forms/product-form.component';
