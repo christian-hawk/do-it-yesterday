@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { ComplaintsProcessConfigService } from '../services/complaints-process-config.service';
 import { PaginationQueryDto } from '@qc/shared/dto/backend';
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Complaints Process Config')
 @Controller('client-information-records/:clientRecordId/complaints-process-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class ComplaintsProcessConfigController {
     constructor(private readonly complaintsProcessConfigService: ComplaintsProcessConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new complaints process configuration' })
     @ApiParam({
@@ -68,6 +70,7 @@ export class ComplaintsProcessConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all complaints process configurations for a client record' })
     @ApiParam({
@@ -108,6 +111,7 @@ export class ComplaintsProcessConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a complaints process configuration by ID' })
     @ApiParam({
@@ -145,6 +149,7 @@ export class ComplaintsProcessConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a complaints process configuration' })
     @ApiParam({
@@ -184,6 +189,7 @@ export class ComplaintsProcessConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a complaints process configuration' })
     @ApiParam({

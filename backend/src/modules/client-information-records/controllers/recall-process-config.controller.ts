@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { RecallProcessConfigService } from '../services/recall-process-config.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Recall Process Config')
 @Controller('client-information-records/:clientRecordId/recall-process-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class RecallProcessConfigController {
     constructor(private readonly recallProcessConfigService: RecallProcessConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new recall process configuration' })
     @ApiParam({
@@ -68,6 +70,7 @@ export class RecallProcessConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all recall process configurations for a client record' })
     @ApiParam({
@@ -108,6 +111,7 @@ export class RecallProcessConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a recall process configuration by ID' })
     @ApiParam({
@@ -145,6 +149,7 @@ export class RecallProcessConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a recall process configuration' })
     @ApiParam({
@@ -184,6 +189,7 @@ export class RecallProcessConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a recall process configuration' })
     @ApiParam({

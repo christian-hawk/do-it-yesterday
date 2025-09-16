@@ -5,6 +5,7 @@ import { OrganizationsModule } from '@qc/modules/organizations';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { SopsModule } from '../sops/sops.module';
 import { ContactsModule } from '../contacts/contacts.module';
+import { RbacModule } from '../rbac/rbac.module';
 import {
     ClientInformationRecordEntity,
     ClientInformationRecordLicensableActivityEntity,
@@ -107,6 +108,7 @@ import {
         WarehousesModule,
         SopsModule,
         ContactsModule,
+        RbacModule,
     ],
     controllers: [
         ClientInformationRecordsController,

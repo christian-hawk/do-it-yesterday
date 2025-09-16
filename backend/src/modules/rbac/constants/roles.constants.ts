@@ -12,7 +12,8 @@ export const ROLE_HIERARCHY = {
 export const ROLE_DESCRIPTIONS = {
     [UserRole.SYSTEM_ADMIN]: 'Full system access with administrative privileges',
     [UserRole.QC_OFFICER]: 'Creates and manages clients, oversees disposition processes, assigns tasks to consultants',
-    [UserRole.DISPOSITION_CONSULTANT]: 'Reviews documentation for release decisions, makes product release determinations',
+    [UserRole.DISPOSITION_CONSULTANT]:
+        'Reviews documentation for release decisions, makes product release determinations',
     [UserRole.AUDITOR]: 'Read-only access to system data for compliance reporting and process review',
 } as const;
 

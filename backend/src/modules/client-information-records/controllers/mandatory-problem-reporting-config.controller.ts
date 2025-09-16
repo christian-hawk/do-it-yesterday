@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { MandatoryProblemReportingConfigService } from '../services/mandatory-problem-reporting-config.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Mandatory Problem Reporting Config')
 @Controller('client-information-records/:clientRecordId/mandatory-problem-reporting-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class MandatoryProblemReportingConfigController {
     constructor(private readonly mandatoryProblemReportingConfigService: MandatoryProblemReportingConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new mandatory problem reporting configuration' })
     @ApiParam({
@@ -68,6 +70,7 @@ export class MandatoryProblemReportingConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all mandatory problem reporting configurations for a client record' })
     @ApiParam({
@@ -108,6 +111,7 @@ export class MandatoryProblemReportingConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a mandatory problem reporting configuration by ID' })
     @ApiParam({
@@ -145,6 +149,7 @@ export class MandatoryProblemReportingConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a mandatory problem reporting configuration' })
     @ApiParam({
@@ -184,6 +189,7 @@ export class MandatoryProblemReportingConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a mandatory problem reporting configuration' })
     @ApiParam({

@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { ClientInformationRecordService } from '../services';
 
@@ -33,12 +34,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records')
 @Controller('client-information-records')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class ClientInformationRecordsController {
     constructor(private readonly clientInformationRecordService: ClientInformationRecordService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new client record' })
     @ApiBody({ type: CreateClientInformationRecordRequestDto })
@@ -65,6 +67,7 @@ export class ClientInformationRecordsController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all client records with pagination and optional filtering' })
     @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)', example: 1 })
@@ -99,6 +102,7 @@ export class ClientInformationRecordsController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a client record by ID with optional related data' })
     @ApiParam({
@@ -134,6 +138,7 @@ export class ClientInformationRecordsController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a client record' })
     @ApiParam({
@@ -171,6 +176,7 @@ export class ClientInformationRecordsController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a client record' })
     @ApiParam({
@@ -197,6 +203,7 @@ export class ClientInformationRecordsController {
     }
 
     @Get(':id/products')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all products associated with a client record' })
     @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
@@ -211,6 +218,7 @@ export class ClientInformationRecordsController {
     }
 
     @Put(':id/products/:productId')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Associate a product with a client record' })
     @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
@@ -228,6 +236,7 @@ export class ClientInformationRecordsController {
     }
 
     @Delete(':id/products/:productId')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Remove a product association from a client record' })
     @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
@@ -245,6 +254,7 @@ export class ClientInformationRecordsController {
     }
 
     @Get(':id/organizations')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all organizations associated with a client record' })
     @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
@@ -259,6 +269,7 @@ export class ClientInformationRecordsController {
     }
 
     @Put(':id/organizations/:organizationId')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Associate an organization with a client record' })
     @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })
@@ -276,6 +287,7 @@ export class ClientInformationRecordsController {
     }
 
     @Delete(':id/organizations/:organizationId')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Remove an organization association from a client record' })
     @ApiParam({ name: 'id', description: 'Client Record ID', type: 'string', format: 'uuid' })

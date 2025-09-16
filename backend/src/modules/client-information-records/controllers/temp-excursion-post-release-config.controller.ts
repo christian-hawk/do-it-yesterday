@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { TempExcursionPostReleaseConfigService } from '../services/temp-excursion-post-release-config.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Temp Excursion Post Release Config')
 @Controller('client-information-records/:clientRecordId/temp-excursion-post-release-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class TempExcursionPostReleaseConfigController {
     constructor(private readonly tempExcursionPostReleaseConfigService: TempExcursionPostReleaseConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new temp excursion post release configuration' })
     @ApiParam({
@@ -68,6 +70,7 @@ export class TempExcursionPostReleaseConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all temp excursion post release configurations for a client record' })
     @ApiParam({
@@ -108,6 +111,7 @@ export class TempExcursionPostReleaseConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a temp excursion post release configuration by ID' })
     @ApiParam({
@@ -145,6 +149,7 @@ export class TempExcursionPostReleaseConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a temp excursion post release configuration' })
     @ApiParam({
@@ -184,6 +189,7 @@ export class TempExcursionPostReleaseConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a temp excursion post release configuration' })
     @ApiParam({

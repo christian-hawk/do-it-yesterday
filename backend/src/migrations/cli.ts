@@ -162,7 +162,9 @@ export class ${this.toPascalCase(name)}${timestamp} implements MigrationInterfac
     private async getExecutedMigrations(): Promise<MigrationInfo[]> {
         // Get executed migrations from the database using TypeORM's migration table
         try {
-            const executedMigrations = await this.dataSource.query('SELECT * FROM migration_history ORDER BY timestamp DESC');
+            const executedMigrations = await this.dataSource.query(
+                'SELECT * FROM migration_history ORDER BY timestamp DESC',
+            );
             return executedMigrations.map((migration: any) => ({
                 name: migration.name,
                 timestamp: migration.timestamp.toString(),
