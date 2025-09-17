@@ -17,7 +17,6 @@ export * from './header.component';
 export * from './mfa-method-selector.component';
 export * from './otp-verification.component';
 export * from './password-form.component';
-export * from './permissions-demo.component';
 export * from './sms-setup.component';
 export * from './sop-form/sop-form.component';
 export * from './sop-manager/sop-manager.component';

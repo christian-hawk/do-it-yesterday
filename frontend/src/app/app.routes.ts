@@ -62,12 +62,6 @@ export const routes: Routes = [
         canMatch: [authGuard, adminGuard],
     },
     {
-        path: 'rbac-testing',
-        loadChildren: () => import('./features/rbac-testing/rbac-testing.routes').then((r) => r.rbacTestingRoutes),
-        canActivate: [authGuard],
-        canMatch: [authGuard],
-    },
-    {
         path: 'unauthorized',
         component: UnauthorizedComponent,
         title: 'Access Denied'
