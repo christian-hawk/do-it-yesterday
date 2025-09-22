@@ -14,9 +14,10 @@ import {
     ParseUUIDPipe,
     UseInterceptors,
     UploadedFile,
+    NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JWTAuthGuard } from '@qc/modules/auth';
+import { JWTAuthGuard, GetCurrentUser } from '@qc/modules/auth';
 import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { ClientInformationRecordService } from '../services';
@@ -26,11 +27,11 @@ import {
     UpdateClientInformationRecordRequestDto,
     ClientInformationRecordResponseDto,
     PaginationQueryDto,
-    ContactResponseDto,
 } from '@qc/shared/dto/backend';
 
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
+import { UserBasicInfo } from '@qc/modules/users/interfaces';
 
 @ApiTags('Client Information Records')
 @Controller('client-information-records')
@@ -85,11 +86,14 @@ export class ClientInformationRecordsController {
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     async findAll(
         @Query() paginationQuery: PaginationQueryDto,
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<PaginatedResult<ClientInformationRecordResponseDto>> {
         const result = await this.clientInformationRecordService.findAll(
             paginationQuery.page,
             paginationQuery.limit,
             paginationQuery.documentNumber,
+            user.id,
+            user.role,
         );
         return {
             ...result,
@@ -99,6 +103,47 @@ export class ClientInformationRecordsController {
                 }),
             ),
         };
+    }
+
+    @Get('access-control')
+    @RequireOperation('read', 'clients')
+    @ApiOperation({ summary: 'Get all user-client access permissions' })
+    @ApiResponse({
+        status: 200,
+        description: 'Access control list retrieved successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: {
+                    type: 'array',
+                    items: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'string' },
+                            userId: { type: 'string' },
+                            clientId: { type: 'string' },
+                            userName: { type: 'string' },
+                            userEmail: { type: 'string' },
+                            userRole: { type: 'string' },
+                            clientName: { type: 'string' },
+                            clientDocumentNumber: { type: 'string' },
+                            grantedAt: { type: 'string' },
+                        },
+                    },
+                },
+                meta: {
+                    type: 'object',
+                    properties: {
+                        requestId: { type: 'string' },
+                        processingTime: { type: 'number' },
+                    },
+                },
+            },
+        },
+    })
+    async getAccessControlList(): Promise<any[]> {
+        const accessList = await this.clientInformationRecordService.getAccessControlList();
+        return accessList;
     }
 
     @Get(':id')
@@ -130,7 +175,18 @@ export class ClientInformationRecordsController {
             }),
         )
         id: string,
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<any> {
+        // Check if user has access to this client
+        try {
+            const hasAccess: boolean = await this.clientInformationRecordService.hasUserAccess(user.id, id, user.role);
+            if (!hasAccess) {
+                throw new NotFoundException('Client record not found or access denied');
+            }
+        } catch {
+            throw new NotFoundException('Client record not found or access denied');
+        }
+
         const clientRecord = await this.clientInformationRecordService.findOne(id);
         return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
             excludeExtraneousValues: true,
@@ -165,7 +221,7 @@ export class ClientInformationRecordsController {
         id: string,
         @Body() updateDto: UpdateClientInformationRecordRequestDto,
     ): Promise<ClientInformationRecordResponseDto> {
-        const updateData: any = { ...updateDto };
+        const updateData: Record<string, any> = { ...updateDto };
         if (updateDto.asOfDate) {
             updateData.asOfDate = new Date(updateDto.asOfDate);
         }
@@ -347,7 +403,7 @@ export class ClientInformationRecordsController {
     @ApiResponse({ status: 200, description: 'File uploaded successfully' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<{ message: string; filename: string }> {
+    uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<{ message: string; filename: string }> {
         if (!file) {
             throw new Error('No file uploaded');
         }
@@ -364,9 +420,107 @@ export class ClientInformationRecordsController {
             size: file.size,
         });
 
-        return {
+        return Promise.resolve({
             message: 'File uploaded successfully. AI processing is coming soon.',
             filename: file.originalname,
-        };
+        });
+    }
+
+    @Post(':id/grant-access')
+    @RequireOperation('update', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Grant user access to a client record' })
+    @ApiParam({
+        name: 'id',
+        description: 'Client Record ID',
+        type: 'string',
+        format: 'uuid',
+    })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                userId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'User ID to grant access to',
+                },
+            },
+            required: ['userId'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'Access granted successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record or user not found.' })
+    async grantAccess(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        clientId: string,
+        @Body() body: { userId: string },
+    ): Promise<{ message: string }> {
+        try {
+            await this.clientInformationRecordService.grantUserAccess(body.userId, clientId);
+            return { message: 'Access granted successfully' };
+        } catch (error) {
+            if (error instanceof NotFoundException) {
+                throw error;
+            }
+            throw new NotFoundException('Client record or user not found');
+        }
+    }
+
+    @Delete(':id/revoke-access')
+    @RequireOperation('update', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Revoke user access from a client record' })
+    @ApiParam({
+        name: 'id',
+        description: 'Client Record ID',
+        type: 'string',
+        format: 'uuid',
+    })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                userId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'User ID to revoke access from',
+                },
+            },
+            required: ['userId'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'Access revoked successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record not found.' })
+    async revokeAccess(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        clientId: string,
+        @Body() body: { userId: string },
+    ): Promise<{ message: string }> {
+        try {
+            await this.clientInformationRecordService.revokeUserAccess(body.userId, clientId);
+            return { message: 'Access revoked successfully' };
+        } catch (error) {
+            if (error instanceof NotFoundException) {
+                throw error;
+            }
+            throw new NotFoundException('Client record not found');
+        }
     }
 }

@@ -83,7 +83,7 @@ interface ClientStatistics {
                 </button>
 
                 <button
-                    (click)="comingSoon('Access Control')"
+                    (click)="navigateTo('/clients/access-control')"
                     class="cursor-pointer border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc hover:shadow-xl/5 transition-all duration-200 hover:border-lime-300 text-left w-full"
                 >
                     <div class="p-6">
