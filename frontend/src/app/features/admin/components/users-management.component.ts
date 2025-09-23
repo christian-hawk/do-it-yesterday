@@ -281,6 +281,9 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     staticBlockedUsers = 0;
     staticAdminUsers = 0;
 
+    // Expose enums to template
+    UserStatus = UserStatus;
+
     // Dialog states
     selectedUser = signal<UserResponseDto | null>(null);
     showUserDetailsDialog = signal<boolean>(false);
