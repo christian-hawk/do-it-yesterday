@@ -105,9 +105,6 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
                 <div class="p-4 border-b flex justify-between items-center">
                     <div class="flex items-center space-x-4">
                         <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                                <i class="pi pi-search text-gray-400"></i>
-                            </span>
                             <input
                                 type="text"
                                 pInputText
