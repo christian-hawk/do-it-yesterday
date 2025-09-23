@@ -15,7 +15,7 @@ import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 import { AdminUserService } from '@/app/core/services';
 import { UserService } from '@/app/core/services';
 import { UserResponseDto } from '@qc/shared/dto';
-import { UserRole } from '@qc/shared/enums';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
 import { CanAccessDirective } from '@/app/shared/directives';
 import { UserRoleAssignmentDialogComponent } from './user-role-assignment-dialog.component';
@@ -61,7 +61,7 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
                         </div>
                         <div class="ml-3">
                             <p class="text-sm font-medium text-gray-600">Total Users</p>
-                            <p class="text-2xl font-bold text-gray-900">{{ totalRecords }}</p>
+                            <p class="text-2xl font-bold text-gray-900">{{ staticTotalUsers }}</p>
                         </div>
                     </div>
                 </div>
@@ -72,7 +72,7 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
                         </div>
                         <div class="ml-3">
                             <p class="text-sm font-medium text-gray-600">Active Users</p>
-                            <p class="text-2xl font-bold text-gray-900">{{ getActiveUsersCount() }}</p>
+                            <p class="text-2xl font-bold text-gray-900">{{ staticActiveUsers }}</p>
                         </div>
                     </div>
                 </div>
@@ -83,7 +83,7 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
                         </div>
                         <div class="ml-3">
                             <p class="text-sm font-medium text-gray-600">Blocked Users</p>
-                            <p class="text-2xl font-bold text-gray-900">{{ getBlockedUsersCount() }}</p>
+                            <p class="text-2xl font-bold text-gray-900">{{ staticBlockedUsers }}</p>
                         </div>
                     </div>
                 </div>
@@ -94,7 +94,7 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
                         </div>
                         <div class="ml-3">
                             <p class="text-sm font-medium text-gray-600">Admins</p>
-                            <p class="text-2xl font-bold text-gray-900">{{ getAdminUsersCount() }}</p>
+                            <p class="text-2xl font-bold text-gray-900">{{ staticAdminUsers }}</p>
                         </div>
                     </div>
                 </div>
@@ -169,7 +169,7 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
                             </td>
                             <td>
                                 <p-tag 
-                                    [value]="user.status || 'Active'" 
+                                    [value]="user.status || UserStatus.ACTIVE" 
                                     [severity]="getStatusSeverity(user.status)"
                                     [rounded]="true"
                                 />
@@ -203,9 +203,9 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
                                     <div *canAccess="'delete'" canAccessSubject="'users'">
                                         <p-button
                                             type="button"
-                                            [icon]="user.status === 'Blocked' ? 'pi pi-unlock' : 'pi pi-ban'"
-                                            [class]="user.status === 'Blocked' ? 'p-button-text p-button-sm p-button-success' : 'p-button-text p-button-sm p-button-danger'"
-                                            [title]="user.status === 'Blocked' ? 'Unblock User' : 'Block User'"
+                                            [icon]="user.status === UserStatus.BLOCKED ? 'pi pi-unlock' : 'pi pi-ban'"
+                                            [class]="user.status === UserStatus.BLOCKED ? 'p-button-text p-button-sm p-button-success' : 'p-button-text p-button-sm p-button-danger'"
+                                            [title]="user.status === UserStatus.BLOCKED ? 'Unblock User' : 'Block User'"
                                             (click)="toggleUserStatus(user)"
                                         />
                                     </div>
@@ -265,6 +265,7 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     readonly #permissionsService = inject(PermissionsService);
 
     users: UserResponseDto[] = [];
+    allUsers: UserResponseDto[] = []; // Store all users for statistics
     loading = true;
     userEmail = '';
 
@@ -273,6 +274,12 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     totalRecords = 0;
     searchTerm = '';
     selectedRoleFilter: UserRole | null = null;
+
+    // Static statistics - only updated on initial load
+    staticTotalUsers = 0;
+    staticActiveUsers = 0;
+    staticBlockedUsers = 0;
+    staticAdminUsers = 0;
 
     // Dialog states
     selectedUser = signal<UserResponseDto | null>(null);
@@ -330,6 +337,11 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 this.users = response.users;
                 this.totalRecords = response.totalCount;
                 this.loading = false;
+                
+                // Load all users for statistics only when no filters are applied
+                if (!this.searchTerm && !this.selectedRoleFilter) {
+                    this.loadAllUsersForStatistics();
+                }
             },
             error: () => {
                 this.loading = false;
@@ -340,6 +352,27 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 });
             },
         });
+    }
+
+    private loadAllUsersForStatistics(): void {
+        // Load all users without pagination for statistics
+        this.#adminUserService.getUsers(1, 1000, '', null).subscribe({
+            next: (response) => {
+                this.allUsers = response.users;
+                this.calculateStaticStatistics();
+            },
+            error: () => {
+                // If loading all users fails, we'll still show the current page data
+                console.warn('Failed to load all users for statistics');
+            },
+        });
+    }
+
+    private calculateStaticStatistics(): void {
+        this.staticTotalUsers = this.allUsers.length;
+        this.staticActiveUsers = this.allUsers.filter(user => !user.status || user.status === UserStatus.ACTIVE).length;
+        this.staticBlockedUsers = this.allUsers.filter(user => user.status === UserStatus.BLOCKED).length;
+        this.staticAdminUsers = this.allUsers.filter(user => user.role === UserRole.SYSTEM_ADMIN).length;
     }
 
     onPageChange(event: any): void {
@@ -369,18 +402,7 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
         return filtered;
     }
 
-    // Statistics methods
-    getActiveUsersCount(): number {
-        return this.users.filter(user => !user.status || user.status === 'Active').length;
-    }
-
-    getBlockedUsersCount(): number {
-        return this.users.filter(user => user.status === 'Blocked').length;
-    }
-
-    getAdminUsersCount(): number {
-        return this.users.filter(user => user.role === UserRole.SYSTEM_ADMIN).length;
-    }
+    // Statistics methods - now using static values calculated from allUsers
 
     // User actions
     viewUserDetails(user: UserResponseDto): void {
@@ -394,8 +416,8 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     }
 
     toggleUserStatus(user: UserResponseDto): void {
-        const action = user.status === 'Blocked' ? 'unblock' : 'block';
-        const actionText = user.status === 'Blocked' ? 'Unblock' : 'Block';
+        const action = user.status === UserStatus.BLOCKED ? 'unblock' : 'block';
+        const actionText = user.status === UserStatus.BLOCKED ? 'Unblock' : 'Block';
         
         this.#confirmationService.confirm({
             message: `Are you sure you want to ${action} ${user.email}?`,
@@ -419,6 +441,17 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                     summary: `User ${action === 'block' ? 'Blocked' : 'Unblocked'}`,
                     detail: `${user.email} has been ${action}ed`,
                 });
+                
+                // Update the user in allUsers array for statistics
+                const userIndex = this.allUsers.findIndex(u => u.id === user.id);
+                if (userIndex !== -1) {
+                    this.allUsers[userIndex] = {
+                        ...this.allUsers[userIndex],
+                        status: action === 'block' ? UserStatus.BLOCKED : UserStatus.ACTIVE
+                    };
+                    this.calculateStaticStatistics();
+                }
+                
                 this.loadUsers();
             },
             error: () => {
@@ -460,6 +493,17 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
 
     onRoleAssigned(event: { userId: string; newRole: UserRole }): void {
         this.closeRoleAssignmentDialog();
+        
+        // Update the user in allUsers array for statistics
+        const userIndex = this.allUsers.findIndex(u => u.id === event.userId);
+        if (userIndex !== -1) {
+            this.allUsers[userIndex] = {
+                ...this.allUsers[userIndex],
+                role: event.newRole
+            };
+            this.calculateStaticStatistics();
+        }
+        
         this.loadUsers(); // Refresh the user list
     }
 
