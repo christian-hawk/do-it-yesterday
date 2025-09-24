@@ -29,6 +29,7 @@ import { MandatoryProblemReportingConfigEntity } from './mandatory-problem-repor
 import { ShippingProcessConfigEntity } from './shipping-process-config.entity';
 import { ProductEntity } from '@qc/modules/products/entities';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
+import { UserEntity } from '@qc/modules/users/entities';
 
 @Entity('client_information_records')
 export class ClientInformationRecordEntity {
@@ -119,6 +120,14 @@ export class ClientInformationRecordEntity {
         inverseJoinColumn: { name: 'organization_id', referencedColumnName: 'id' },
     })
     organizations: OrganizationEntity[];
+
+    @ApiProperty({ 
+        description: 'Users who have access to this client information record',
+        type: () => UserEntity,
+        isArray: true
+    })
+    @ManyToMany(() => UserEntity, (user) => user.accessibleClients)
+    accessibleUsers: UserEntity[];
 
     @OneToMany(() => ClientInformationRecordLicensableActivityEntity, (activity) => activity.clientInformationRecord)
     licensableActivities: ClientInformationRecordLicensableActivityEntity[];
