@@ -16,6 +16,9 @@ export default async () => {
         [ConfigKey.DB_DATABASE]: env.DB_DATABASE,
         [ConfigKey.SECRET]: env.SECRET,
         [ConfigKey.SALT_ROUNDS]: env.SALT_ROUNDS,
+        [ConfigKey.ARGON2_MEMORY_COST]: env.ARGON2_MEMORY_COST || '65536',
+        [ConfigKey.ARGON2_TIME_COST]: env.ARGON2_TIME_COST || '3',
+        [ConfigKey.ARGON2_PARALLELISM]: env.ARGON2_PARALLELISM || '1',
         [ConfigKey.JWT_ACCESS_EXPIRATION]: env.JWT_ACCESS_EXPIRATION || '5m',
         [ConfigKey.JWT_REFRESH_SHORT_EXPIRATION]: env.JWT_REFRESH_SHORT_EXPIRATION || '15m',
         [ConfigKey.JWT_REFRESH_LONG_EXPIRATION]: env.JWT_REFRESH_LONG_EXPIRATION || '7d',
@@ -42,6 +45,7 @@ export default async () => {
         [ConfigKey.LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID]: env.LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID,
         [ConfigKey.LOOPS_PASSWORD_RESET_TEMPLATE_ID]: env.LOOPS_PASSWORD_RESET_TEMPLATE_ID,
         [ConfigKey.FRONTEND_URL]: env.FRONTEND_URL,
+        [ConfigKey.HSTS_MAX_AGE]: env.HSTS_MAX_AGE || '31536000', // 1 year default
     };
 
     const appConfigInstance = plainToInstance(AppConfigDto, appConfig);

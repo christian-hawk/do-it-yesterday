@@ -9,6 +9,9 @@ export enum ConfigKey {
     DB_DATABASE = 'dbDatabase',
     SECRET = 'secret',
     SALT_ROUNDS = 'saltRounds',
+    ARGON2_MEMORY_COST = 'argon2MemoryCost',
+    ARGON2_TIME_COST = 'argon2TimeCost',
+    ARGON2_PARALLELISM = 'argon2Parallelism',
     JWT_ACCESS_EXPIRATION = 'jwtAccessExpiration',
     JWT_REFRESH_SHORT_EXPIRATION = 'jwtRefreshShortExpiration',
     JWT_REFRESH_LONG_EXPIRATION = 'jwtRefreshLongExpiration',
@@ -36,4 +39,5 @@ export enum ConfigKey {
     LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID = 'loopsEmailVerificationTemplateId',
     LOOPS_PASSWORD_RESET_TEMPLATE_ID = 'loopsPasswordResetTemplateId',
     FRONTEND_URL = 'frontendUrl',
+    HSTS_MAX_AGE = 'hstsMaxAge',
 }

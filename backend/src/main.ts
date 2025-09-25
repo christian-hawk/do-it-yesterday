@@ -4,13 +4,33 @@ import { AppModule } from './app.module';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ResponseTransformInterceptor } from '@qc/modules/common/interceptors/response-transform.interceptor';
+import { ConfigService } from '@nestjs/config';
+import { ConfigKey } from './core/enums';
 import express from 'express';
 
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
+    const configService = app.get(ConfigService);
 
     const expressApp = app.getHttpAdapter().getInstance() as express.Application;
     expressApp.set('trust proxy', true);
+
+    // Add security headers including HSTS
+    expressApp.use((req, res, next) => {
+        // Add HSTS header for HTTPS enforcement
+        if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+            const hstsMaxAge = configService.get<string>(ConfigKey.HSTS_MAX_AGE) || '31536000';
+            res.setHeader('Strict-Transport-Security', `max-age=${hstsMaxAge}; includeSubDomains; preload`);
+        }
+
+        // Add other security headers
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Frame-Options', 'DENY');
+        res.setHeader('X-XSS-Protection', '1; mode=block');
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+        next();
+    });
 
     app.enableCors({
         origin: process.env.CORS_ORIGIN?.split(',') || [

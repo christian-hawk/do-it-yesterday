@@ -21,6 +21,7 @@ import {
     DeviceService,
     MfaService,
     PasswordHistoryService,
+    PasswordHashingService,
     PasswordService,
     TokenService,
     UserAgentService,
@@ -44,6 +45,7 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         DeviceService,
         PasswordService,
         PasswordHistoryService,
+        PasswordHashingService,
         ChallengeService,
         AuthLogService,
         UserAgentService,
@@ -57,6 +59,6 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         UserAgentRepository,
         AuthLogRepository,
     ],
-    exports: [PasswordHistoryService, PasswordService],
+    exports: [PasswordHistoryService, PasswordService, PasswordHashingService],
 })
 export class AuthModule {}

@@ -1,4 +1,11 @@
-import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+    BadRequestException,
+    forwardRef,
+    Inject,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JWTService } from '@qc/modules/common';
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
@@ -64,6 +71,22 @@ export class AuthService {
                 );
             }
             return null;
+        }
+
+        // Handle gradual password migration from bcrypt to Argon2id
+        if (
+            user.password?.startsWith('$2a$') ||
+            user.password?.startsWith('$2b$') ||
+            user.password?.startsWith('$2y$')
+        ) {
+            try {
+                // Migrate the password to Argon2id
+                await this.userService.migratePasswordToArgon2id(user.id, password);
+                console.log(`✅ Migrated user ${user.email} password to Argon2id`);
+            } catch (error) {
+                console.error(`Failed to migrate password for user ${user.email}:`, error);
+                // Continue with login even if migration fails
+            }
         }
 
         await this.userService.resetFailedLoginAttempts(user.id);
@@ -179,11 +202,26 @@ export class AuthService {
      */
     public async resetPassword({ token, req }: PasswordResetPayload): Promise<ChallengeOutput> {
         try {
-            await this.jwtService.verifyAsync(token);
+            // First validate JWT token expiration and structure
+            const decodedToken = await this.jwtService.verifyAsync<{ sub: string; email: string; purpose: string }>(
+                token,
+            );
+
+            // Verify the token purpose is for password reset
+            if (decodedToken.purpose !== 'password-reset') {
+                throw new BadRequestException('Invalid token purpose');
+            }
+
             const user = await this.userService.findForPasswordReset(token);
             if (!user || user.passwordResetToken !== token) {
-                throw new BadRequestException('Invalid password reset token');
+                throw new BadRequestException('Invalid or expired password reset token');
             }
+
+            // Verify the token belongs to the user
+            if (decodedToken.sub !== user.id) {
+                throw new BadRequestException('Token does not match user');
+            }
+
             return this.challengeService.processNextChallenge({
                 userId: user.id,
                 token: null,

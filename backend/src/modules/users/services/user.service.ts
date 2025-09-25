@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKey } from '@qc/core/enums';
-import { PasswordHistoryService } from '@qc/modules/auth/services/password-history.service';
+import { PasswordHistoryService, PasswordHashingService } from '@qc/modules/auth/services';
 import { LoopsService } from '@qc/modules/notifications';
 import { DataSource } from 'typeorm';
 
@@ -33,6 +33,7 @@ export class UserService {
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
         private readonly passwordHistoryService: PasswordHistoryService,
+        private readonly passwordHashingService: PasswordHashingService,
         private readonly dataSource: DataSource,
         private readonly loopsService: LoopsService,
     ) {}
@@ -46,15 +47,24 @@ export class UserService {
      */
     async create(user: User): Promise<UserEntity> {
         return this.dataSource.transaction(async (transactionalEntityManager) => {
+            // Hash password before creating user
+            const hashedPassword = user.password
+                ? await this.passwordHashingService.hashPassword(user.password)
+                : undefined;
+
             const newUser = this.userRepository.create({
                 ...user,
+                password: hashedPassword,
             });
             const userEntity = await transactionalEntityManager.save(newUser);
-            await this.passwordHistoryService.addToPasswordHistory(
-                userEntity.id,
-                userEntity.password,
-                transactionalEntityManager,
-            );
+
+            if (hashedPassword) {
+                await this.passwordHistoryService.addToPasswordHistory(
+                    userEntity.id,
+                    hashedPassword,
+                    transactionalEntityManager,
+                );
+            }
             return userEntity;
         });
     }
@@ -137,30 +147,107 @@ export class UserService {
     }
 
     /**
+     * Updates a user's password with proper hashing.
+     *
+     * @param userId - The user's unique identifier
+     * @param password - The new plain text password
+     * @returns Promise containing the updated user entity
+     */
+    async updateUserPassword(userId: string, password: string): Promise<UserEntity> {
+        const hashedPassword = await this.passwordHashingService.hashPassword(password);
+        await this.userRepository.update(userId, { password: hashedPassword });
+        return this.userRepository.findOne({ where: { id: userId } }) as Promise<UserEntity>;
+    }
+
+    /**
+     * Migrates a user's password from bcrypt to Argon2id during login.
+     * This enables gradual migration without breaking existing logins.
+     *
+     * @param userId - The user's unique identifier
+     * @param plainPassword - The plain text password (verified to be correct)
+     * @returns Promise that resolves when migration is complete
+     */
+    async migratePasswordToArgon2id(userId: string, plainPassword: string): Promise<void> {
+        const hashedPassword = await this.passwordHashingService.hashPassword(plainPassword);
+        await this.userRepository.update(userId, { password: hashedPassword });
+
+        // Add to password history
+        await this.passwordHistoryService.addToPasswordHistory(userId, hashedPassword);
+    }
+
+    /**
      * Verifies a user's email address using the verification token.
      * Activates the user account and clears the verification token.
+     * Ensures single-use verification links.
      *
      * @param token - The email verification token
      * @returns Promise that resolves when verification is complete
-     * @throws {BadRequestException} When verification token is invalid or expired
+     * @throws {BadRequestException} When verification token is invalid, expired, or already used
      */
     async verify(token: string): Promise<void> {
         try {
+            // First validate JWT token expiration and structure
+            const decodedToken = await this.jwtService.verifyAsync<{ sub: string; email: string; purpose: string }>(
+                token,
+            );
+
+            // Verify the token purpose is for verification
+            if (decodedToken.purpose !== 'verification') {
+                throw new BadRequestException('Invalid token purpose');
+            }
+
+            // Find user by ID first to check current status
             const user = await this.userRepository.findOneExtended({
-                where: { verificationToken: token },
+                where: { id: decodedToken.sub },
                 include: ['verificationToken'],
             });
 
-            if (!user || user.verificationToken !== token) {
-                throw new BadRequestException('Invalid verification token');
+            if (!user) {
+                throw new BadRequestException('User not found');
             }
 
-            await this.userRepository.update(user.id, {
-                status: UserStatus.ACTIVE,
-                verificationToken: null,
+            // Check if user is already verified (single-use protection)
+            if (user.status === UserStatus.ACTIVE) {
+                throw new BadRequestException('Email address has already been verified');
+            }
+
+            // Verify the token matches and user is in PENDING status
+            if (user.status !== UserStatus.PENDING || user.verificationToken !== token) {
+                throw new BadRequestException('Invalid or expired verification token');
+            }
+
+            // Verify the token belongs to the user
+            if (decodedToken.sub !== user.id) {
+                throw new BadRequestException('Token does not match user');
+            }
+
+            // Use a transaction to ensure atomicity and prevent race conditions
+            await this.dataSource.transaction(async (manager) => {
+                // Double-check the user status within the transaction
+                const currentUser = await manager.findOne(UserEntity, {
+                    where: { id: user.id },
+                    select: ['id', 'status', 'verificationToken'],
+                });
+
+                if (
+                    !currentUser ||
+                    currentUser.status !== UserStatus.PENDING ||
+                    currentUser.verificationToken !== token
+                ) {
+                    throw new BadRequestException('Verification token has already been used or is invalid');
+                }
+
+                // Update user status and clear verification token atomically
+                await manager.update(UserEntity, user.id, {
+                    status: UserStatus.ACTIVE,
+                    verificationToken: null,
+                });
             });
         } catch (error) {
-            console.error('Invalid or expired verification token', error);
+            console.error('Email verification error:', error);
+            if (error instanceof BadRequestException) {
+                throw error;
+            }
             throw new BadRequestException('Invalid or expired verification token');
         }
     }

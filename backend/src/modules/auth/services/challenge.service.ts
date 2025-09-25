@@ -1,4 +1,11 @@
-import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+    BadRequestException,
+    forwardRef,
+    Inject,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JWTService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
@@ -218,7 +225,13 @@ export class ChallengeService {
         } catch {
             throw new UnauthorizedException('Invalid or expired challenge token.');
         }
+
+        // Set the new password
         await this.passwordService.setPassword({ userId, newPassword, confirmPassword });
+
+        // Clear the password reset token to ensure single-use
+        await this.userService.savePasswordResetToken(userId, null);
+
         delete incomingPayload.exp;
         delete incomingPayload.iat;
         const updatedPayload = {

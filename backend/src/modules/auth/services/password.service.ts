@@ -7,6 +7,7 @@ import { UserService } from '@qc/modules/users';
 import { UserStatus } from '@qc/shared/enums';
 import { ConfigKey } from 'src/core/enums';
 import { PasswordHistoryService } from './password-history.service';
+import { PasswordHashingService } from './password-hashing.service';
 
 @Injectable()
 export class PasswordService {
@@ -17,6 +18,7 @@ export class PasswordService {
         @Inject(forwardRef(() => UserService))
         private readonly userService: UserService,
         private readonly passwordHistoryService: PasswordHistoryService,
+        private readonly passwordHashingService: PasswordHashingService,
         private readonly configService: ConfigService,
         private readonly loopsService: LoopsService,
     ) {
@@ -105,11 +107,15 @@ export class PasswordService {
         }
         this.validatePasswordStrength(newPassword);
         await this.passwordHistoryService.checkPasswordHistory(userId, newPassword);
+
+        // Hash the password using Argon2id
+        const hashedPassword = await this.passwordHashingService.hashPassword(newPassword);
+
         const userEntity = await this.userService.updateUser(userId, {
-            password: newPassword,
+            password: hashedPassword,
         });
         if (userEntity) {
-            await this.passwordHistoryService.addToPasswordHistory(userId, userEntity.password);
+            await this.passwordHistoryService.addToPasswordHistory(userId, hashedPassword);
         }
     }
 
