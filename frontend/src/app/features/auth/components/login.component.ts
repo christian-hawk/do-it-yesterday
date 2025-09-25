@@ -129,11 +129,6 @@ import { AuthSelectors, AuthActions } from '@/app/+state/auth';
                                 styleClass="w-full"
                             />
                         </div>
-
-                        <div class="text-center ">
-                            <span class="opacity-50">Don't have an account yet?</span>
-                            <a routerLink="/auth/register" class="font-bold hover:underline ml-1">Sign up</a>
-                        </div>
                     </form>
                 </div>
             </div>

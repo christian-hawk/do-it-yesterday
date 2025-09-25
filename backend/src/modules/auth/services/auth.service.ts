@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JWTService } from '@qc/modules/common';
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
@@ -21,6 +21,7 @@ import { ChallengeService } from './challenge.service';
 @Injectable()
 export class AuthService {
     constructor(
+        @Inject(forwardRef(() => UserService))
         private readonly userService: UserService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,

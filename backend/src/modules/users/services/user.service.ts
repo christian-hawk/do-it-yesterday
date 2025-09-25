@@ -104,6 +104,39 @@ export class UserService {
     }
 
     /**
+     * Registers a new user for admin-created accounts.
+     * Creates user account in ACTIVE status (no email verification required).
+     *
+     * @param data - Registration data including email and password
+     * @returns Promise containing the created user entity
+     * @throws {ConflictException} When email is already registered
+     * @throws {InternalServerErrorException} When user creation fails
+     */
+    async registerAdminUser(data: RegisterPayload): Promise<UserEntity> {
+        const existingUser = await this.findForEmailCheck(data.email);
+        if (existingUser) {
+            throw new ConflictException('Email already registered');
+        }
+
+        try {
+            const userId = uuid();
+
+            const user = await this.create({
+                ...data,
+                id: userId,
+                verificationToken: null, // No verification needed for admin-created users
+                role: UserRole.AUDITOR,
+                status: UserStatus.ACTIVE, // Activate immediately
+            });
+
+            return user;
+        } catch (error) {
+            console.error('Could not register admin user', error);
+            throw new InternalServerErrorException('Could not register admin user');
+        }
+    }
+
+    /**
      * Verifies a user's email address using the verification token.
      * Activates the user account and clears the verification token.
      *

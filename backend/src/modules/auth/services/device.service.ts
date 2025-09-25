@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DeviceEntity } from '@qc/modules/auth/entities';
 import { HelpersService, PaginatedResult } from '@qc/modules/common';
@@ -26,6 +26,7 @@ export class DeviceService {
         private readonly userAgentService: UserAgentService,
         private readonly helpersService: HelpersService,
         private readonly loopsService: LoopsService,
+        @Inject(forwardRef(() => UserService))
         private readonly userService: UserService,
         private readonly configService: ConfigService,
     ) {}

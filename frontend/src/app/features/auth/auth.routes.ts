@@ -24,11 +24,6 @@ export const AUTH_ROUTES: Routes = [
         canActivate: [publicGuard],
     },
     {
-        path: 'register',
-        component: RegisterComponent,
-        canActivate: [publicGuard],
-    },
-    {
         path: 'verify-email/:token',
         component: VerifyEmailComponent,
         canActivate: [publicGuard],

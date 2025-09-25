@@ -132,9 +132,9 @@ export class RegisterComponent {
 
         this.isLoading = true;
 
-        const { email, password } = this.registerForm.value;
+        const { email } = this.registerForm.value;
 
-        this.#userService.register(email, password).subscribe({
+        this.#userService.register(email).subscribe({
             next: () => {
                 this.isLoading = false;
                 this.registrationSuccessful = true;

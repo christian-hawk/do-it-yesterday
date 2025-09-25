@@ -13,8 +13,8 @@ export class UserService extends ApiService {
         return this.get<UserResponseDto>('me');
     }
 
-    register(email: string, password: string): Observable<void> {
-        return this.postVoid('register', { email, password });
+    register(email: string) {
+        return this.post<{ message: string; user: UserResponseDto }>('register', { email });
     }
 
     verifyEmail(token: string): Observable<void> {

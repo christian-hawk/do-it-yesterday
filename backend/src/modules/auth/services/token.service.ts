@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, forwardRef, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JWTService } from '@qc/modules/common';
 import { UserService } from '@qc/modules/users';
@@ -10,6 +10,7 @@ import { AuthTokens, GetTokensPayload, JwtPayload, RefreshTokenPayload } from '.
 @Injectable()
 export class TokenService {
     constructor(
+        @Inject(forwardRef(() => UserService))
         private readonly usersService: UserService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
