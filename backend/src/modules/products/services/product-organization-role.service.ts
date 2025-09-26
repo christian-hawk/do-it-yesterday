@@ -21,7 +21,7 @@ export class ProductOrganizationRoleService {
             );
         }
 
-        if (data.isPrimaryForRole) {
+        if (data.isPrimaryForRole && data.roleType) {
             await this.clearPrimaryForRole(data.productId!, data.roleType);
         }
 
