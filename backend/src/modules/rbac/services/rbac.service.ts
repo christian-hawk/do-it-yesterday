@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserEntity } from '@qc/modules/users/entities';
@@ -24,10 +24,10 @@ export class RbacService {
      * Get all available roles
      */
     getAllRoles(): Array<{ role: UserRole; description: string; hierarchy: number }> {
-        return Object.values(UserRole).map((role) => ({
+        return Object.values(UserRole).map((role: UserRole) => ({
             role,
-            description: ROLE_DESCRIPTIONS[role],
-            hierarchy: ROLE_HIERARCHY[role],
+            description: ROLE_DESCRIPTIONS[role as keyof typeof ROLE_DESCRIPTIONS],
+            hierarchy: ROLE_HIERARCHY[role as keyof typeof ROLE_HIERARCHY],
         }));
     }
 
@@ -59,12 +59,12 @@ export class RbacService {
      */
     async assignRoleToUser(userId: string, role: UserRole): Promise<UserEntity> {
         if (!this.isValidRole(role)) {
-            throw new Error(`Invalid role: ${role}`);
+            throw new BadRequestException(`Invalid role: ${role}`);
         }
 
         const user = await this.userRepository.findOne({ where: { id: userId } });
         if (!user) {
-            throw new Error(`User with ID ${userId} not found`);
+            throw new NotFoundException(`User with ID ${userId} not found`);
         }
 
         user.role = role;
@@ -119,6 +119,75 @@ export class RbacService {
     }
 
     // =================== PERMISSION HELPERS ===================
+
+    /**
+     * Get comprehensive user permission data in a single query
+     * This optimizes the N+1 query problem by fetching all data at once
+     */
+    async getUserPermissionData(userId: string): Promise<{
+        role: UserRole | null;
+        dataAccessLevel: 'FULL' | 'LIMITED' | 'READ_ONLY' | 'NONE';
+        isSystemAdmin: boolean;
+        hasAdminPrivileges: boolean;
+        canManageUsers: boolean;
+        canAssignRoles: boolean;
+        canReadSystemConfig: boolean;
+        canModifySystemConfig: boolean;
+    }> {
+        const user = await this.userRepository.findOne({
+            where: { id: userId },
+            select: ['id', 'role'],
+        });
+
+        if (!user || !user.role) {
+            return {
+                role: null,
+                dataAccessLevel: 'NONE',
+                isSystemAdmin: false,
+                hasAdminPrivileges: false,
+                canManageUsers: false,
+                canAssignRoles: false,
+                canReadSystemConfig: false,
+                canModifySystemConfig: false,
+            };
+        }
+
+        const role = user.role;
+        const isSystemAdmin = role === UserRole.SYSTEM_ADMIN;
+        const hasAdminPrivileges = [UserRole.SYSTEM_ADMIN, UserRole.QC_OFFICER].includes(role);
+        const canManageUsers = isSystemAdmin;
+        const canAssignRoles = isSystemAdmin;
+        const canReadSystemConfig = role !== UserRole.DISPOSITION_CONSULTANT;
+        const canModifySystemConfig = isSystemAdmin;
+
+        // Determine data access level
+        let dataAccessLevel: 'FULL' | 'LIMITED' | 'READ_ONLY' | 'NONE';
+        switch (role) {
+            case UserRole.SYSTEM_ADMIN:
+                dataAccessLevel = 'FULL';
+                break;
+            case UserRole.QC_OFFICER:
+            case UserRole.DISPOSITION_CONSULTANT:
+                dataAccessLevel = 'LIMITED';
+                break;
+            case UserRole.AUDITOR:
+                dataAccessLevel = 'READ_ONLY';
+                break;
+            default:
+                dataAccessLevel = 'NONE';
+        }
+
+        return {
+            role,
+            dataAccessLevel,
+            isSystemAdmin,
+            hasAdminPrivileges,
+            canManageUsers,
+            canAssignRoles,
+            canReadSystemConfig,
+            canModifySystemConfig,
+        };
+    }
 
     /**
      * Check if user is System Admin

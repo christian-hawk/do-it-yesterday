@@ -500,11 +500,11 @@ export class ClientInformationRecordService {
     async grantUserAccess(userId: string, clientId: string): Promise<void> {
         try {
             console.log(`Attempting to grant access for userId: ${userId}, clientId: ${clientId}`);
-            
+
             // Check if client exists
             const client = await this.findOne(clientId);
             console.log(`Client found: ${client ? 'Yes' : 'No'}`);
-            
+
             // Check if user exists
             const user = await this.clientInformationRecordRepository.manager
                 .getRepository('UserEntity')
@@ -528,7 +528,7 @@ export class ClientInformationRecordService {
                 .where('uca.user_id = :userId', { userId })
                 .andWhere('uca.client_information_record_id = :clientId', { clientId })
                 .getRawOne();
-            
+
             if (existingAccess) {
                 console.log('Access already exists, skipping...');
                 return; // Access already exists
@@ -544,7 +544,7 @@ export class ClientInformationRecordService {
                     client_information_record_id: clientId,
                 })
                 .execute();
-                
+
             console.log('Access granted successfully');
         } catch (error) {
             console.error('Error in grantUserAccess:', error);
@@ -565,11 +565,11 @@ export class ClientInformationRecordService {
     async revokeUserAccess(userId: string, clientId: string): Promise<void> {
         try {
             console.log(`Attempting to revoke access for userId: ${userId}, clientId: ${clientId}`);
-            
+
             // Check if client exists
             const client = await this.findOne(clientId);
             console.log(`Client found: ${client ? 'Yes' : 'No'}`);
-            
+
             // Check if user exists
             const user = await this.clientInformationRecordRepository.manager
                 .getRepository('UserEntity')
@@ -587,7 +587,7 @@ export class ClientInformationRecordService {
                 .where('uca.user_id = :userId', { userId })
                 .andWhere('uca.client_information_record_id = :clientId', { clientId })
                 .getRawOne();
-            
+
             if (!existingAccess) {
                 console.log('Access does not exist, nothing to revoke');
                 throw new NotFoundException('Access relationship not found');
@@ -601,9 +601,9 @@ export class ClientInformationRecordService {
                 .where('user_id = :userId', { userId })
                 .andWhere('client_information_record_id = :clientId', { clientId })
                 .execute();
-                
+
             console.log(`Access revoked successfully, deleted ${result.affected} rows`);
-            
+
             if (result.affected === 0) {
                 throw new NotFoundException('Access relationship not found');
             }
@@ -708,18 +708,20 @@ export class ClientInformationRecordService {
                     'u.role as "userRole"',
                     'cir.client_name as "clientName"',
                     'cir.document_number as "clientDocumentNumber"',
-                    'uca.created_at as "grantedAt"'
+                    'uca.created_at as "grantedAt"',
                 ])
                 .from('user_client_access', 'uca')
                 .leftJoin('users', 'u', 'u.id = uca.user_id')
                 .leftJoin('client_information_records', 'cir', 'cir.id = uca.client_information_record_id')
                 .where('u.deleted_at IS NULL')
                 .andWhere('cir.deleted_at IS NULL')
-                .andWhere('u.role NOT IN (:...adminRoles)', { adminRoles: ['System Administrator', 'Quality Control Officer'] })
+                .andWhere('u.role NOT IN (:...adminRoles)', {
+                    adminRoles: ['System Administrator', 'Quality Control Officer'],
+                })
                 .orderBy('uca.created_at', 'DESC');
 
             const results = await query.getRawMany();
-            
+
             return results.map((row, index) => ({
                 id: `${row.userId}-${row.clientId}`,
                 userId: row.userId,
@@ -729,7 +731,7 @@ export class ClientInformationRecordService {
                 userRole: row.userRole,
                 clientName: row.clientName,
                 clientDocumentNumber: row.clientDocumentNumber,
-                grantedAt: row.grantedAt
+                grantedAt: row.grantedAt,
             }));
         } catch (error) {
             console.error('Error in getAccessControlList:', error);

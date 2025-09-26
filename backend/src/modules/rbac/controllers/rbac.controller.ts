@@ -63,22 +63,11 @@ export class RbacController {
         isSystemAdmin: boolean;
         hasAdminPrivileges: boolean;
         canManageUsers: boolean;
+        canAssignRoles: boolean;
+        canReadSystemConfig: boolean;
+        canModifySystemConfig: boolean;
     }> {
-        const [role, dataAccessLevel, isSystemAdmin, hasAdminPrivileges, canManageUsers] = await Promise.all([
-            this.rbacService.getUserRole(userId),
-            this.rbacService.getUserDataAccessLevel(userId),
-            this.rbacService.isSystemAdmin(userId),
-            this.rbacService.hasAdminPrivileges(userId),
-            this.rbacService.canManageUsers(userId),
-        ]);
-
-        return {
-            role,
-            dataAccessLevel,
-            isSystemAdmin,
-            hasAdminPrivileges,
-            canManageUsers,
-        };
+        return this.rbacService.getUserPermissionData(userId);
     }
 
     @Get('my-permissions')
@@ -90,22 +79,11 @@ export class RbacController {
         isSystemAdmin: boolean;
         hasAdminPrivileges: boolean;
         canManageUsers: boolean;
+        canAssignRoles: boolean;
+        canReadSystemConfig: boolean;
+        canModifySystemConfig: boolean;
     }> {
-        const [role, dataAccessLevel, isSystemAdmin, hasAdminPrivileges, canManageUsers] = await Promise.all([
-            this.rbacService.getUserRole(userId),
-            this.rbacService.getUserDataAccessLevel(userId),
-            this.rbacService.isSystemAdmin(userId),
-            this.rbacService.hasAdminPrivileges(userId),
-            this.rbacService.canManageUsers(userId),
-        ]);
-
-        return {
-            role,
-            dataAccessLevel,
-            isSystemAdmin,
-            hasAdminPrivileges,
-            canManageUsers,
-        };
+        return this.rbacService.getUserPermissionData(userId);
     }
 
     @Get('users/:userId/can-perform/:operation/:resource')

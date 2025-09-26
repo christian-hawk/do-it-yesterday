@@ -429,7 +429,7 @@ export class MfaService {
         }
 
         if (mfaMethod.type === MfaType.SMS) {
-            await this.twilioService.sendVerificationCode(mfaMethod.identifier!);
+            await this.twilioService.sendVerificationCode(mfaMethod.identifier);
             await this.mfaRepository.update(mfaMethodId, { otpGeneratedAt: new Date() });
         } else {
             throw new BadRequestException(`Unsupported MFA method: ${String(mfaMethod.type)}`);

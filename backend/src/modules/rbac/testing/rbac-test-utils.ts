@@ -1,6 +1,6 @@
 /**
  * RBAC Testing Utilities
- * 
+ *
  * This file contains utility functions and examples for testing the RBAC system.
  * You can use these in your development environment or tests.
  */
@@ -45,7 +45,7 @@ export const TEST_SCENARIOS = [
             { operation: 'create', resource: 'users', expected: true },
             { operation: 'read', resource: 'system_config', expected: true },
             { operation: 'update', resource: 'system_config', expected: true },
-        ]
+        ],
     },
     // QC Officer scenarios
     {
@@ -61,7 +61,7 @@ export const TEST_SCENARIOS = [
             { operation: 'create', resource: 'users', expected: false }, // Should not be able to create users
             { operation: 'read', resource: 'system_config', expected: true },
             { operation: 'update', resource: 'system_config', expected: false }, // Should not be able to update system config
-        ]
+        ],
     },
     // Disposition Consultant scenarios
     {
@@ -77,7 +77,7 @@ export const TEST_SCENARIOS = [
             { operation: 'read', resource: 'documents', expected: true },
             { operation: 'update', resource: 'documents', expected: true },
             { operation: 'read', resource: 'system_config', expected: false }, // No system config access
-        ]
+        ],
     },
     // Auditor scenarios
     {
@@ -93,7 +93,7 @@ export const TEST_SCENARIOS = [
             { operation: 'create', resource: 'clients', expected: false },
             { operation: 'update', resource: 'products', expected: false },
             { operation: 'delete', resource: 'documents', expected: false },
-        ]
+        ],
     },
 ];
 
@@ -106,7 +106,10 @@ export const EXPECTED_DATA_ACCESS_LEVELS = {
 };
 
 // Helper function to generate test curl commands
-export function generateCurlCommands(baseUrl: string = 'http://localhost:3000/api', authToken: string = 'YOUR_JWT_TOKEN') {
+export function generateCurlCommands(
+    baseUrl: string = 'http://localhost:3000/api',
+    authToken: string = 'YOUR_JWT_TOKEN',
+) {
     const commands = [
         // Get my permissions
         `curl -X GET "${baseUrl}/rbac/my-permissions" \\
@@ -162,7 +165,7 @@ export function generateTestPlan() {
             '5. Test role assignment (System Admin only)',
             '6. Test permission checks',
             '7. Verify error handling for unauthorized access',
-        ]
+        ],
     };
 }
 
@@ -180,15 +183,15 @@ export const POSTMAN_EXAMPLES = {
                         name: 'Get All Roles',
                         method: 'GET',
                         url: '{{baseUrl}}/rbac/roles',
-                        headers: { Authorization: 'Bearer {{authToken}}' }
+                        headers: { Authorization: 'Bearer {{authToken}}' },
                     },
                     {
                         name: 'Get My Permissions',
                         method: 'GET',
                         url: '{{baseUrl}}/rbac/my-permissions',
-                        headers: { Authorization: 'Bearer {{authToken}}' }
-                    }
-                ]
+                        headers: { Authorization: 'Bearer {{authToken}}' },
+                    },
+                ],
             },
             {
                 name: 'User Role Operations',
@@ -197,21 +200,21 @@ export const POSTMAN_EXAMPLES = {
                         name: 'Assign Role to User',
                         method: 'POST',
                         url: '{{baseUrl}}/rbac/users/{{userId}}/roles',
-                        headers: { 
+                        headers: {
                             Authorization: 'Bearer {{authToken}}',
-                            'Content-Type': 'application/json'
+                            'Content-Type': 'application/json',
                         },
                         body: {
-                            role: UserRole.QC_OFFICER
-                        }
+                            role: UserRole.QC_OFFICER,
+                        },
                     },
                     {
                         name: 'Get User Role',
                         method: 'GET',
                         url: '{{baseUrl}}/rbac/users/{{userId}}/roles',
-                        headers: { Authorization: 'Bearer {{authToken}}' }
-                    }
-                ]
+                        headers: { Authorization: 'Bearer {{authToken}}' },
+                    },
+                ],
             },
             {
                 name: 'Permission Checks',
@@ -220,23 +223,23 @@ export const POSTMAN_EXAMPLES = {
                         name: 'Check Create Clients Permission',
                         method: 'GET',
                         url: '{{baseUrl}}/rbac/users/{{userId}}/can-perform/create/clients',
-                        headers: { Authorization: 'Bearer {{authToken}}' }
+                        headers: { Authorization: 'Bearer {{authToken}}' },
                     },
                     {
                         name: 'Check Read Products Permission',
                         method: 'GET',
                         url: '{{baseUrl}}/rbac/users/{{userId}}/can-perform/read/products',
-                        headers: { Authorization: 'Bearer {{authToken}}' }
-                    }
-                ]
-            }
-        ]
+                        headers: { Authorization: 'Bearer {{authToken}}' },
+                    },
+                ],
+            },
+        ],
     },
     variables: {
         baseUrl: 'http://localhost:3000/api',
         authToken: 'your-jwt-token-here',
-        userId: 'user-id-to-test'
-    }
+        userId: 'user-id-to-test',
+    },
 };
 
 export default {
@@ -245,5 +248,5 @@ export default {
     EXPECTED_DATA_ACCESS_LEVELS,
     generateCurlCommands,
     generateTestPlan,
-    POSTMAN_EXAMPLES
+    POSTMAN_EXAMPLES,
 };

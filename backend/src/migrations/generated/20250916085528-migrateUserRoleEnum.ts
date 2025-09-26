@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class UpdateUserRoleEnum1678886400000 implements MigrationInterface {
+export class MigrateUserRoleEnum20250916085528 implements MigrationInterface {
+    name = 'MigrateUserRoleEnum20250916085528';
+
     public async up(queryRunner: QueryRunner): Promise<void> {
         // Step 0: Drop the old default value
         await queryRunner.query('ALTER TABLE "users" ALTER COLUMN "role" DROP DEFAULT;');

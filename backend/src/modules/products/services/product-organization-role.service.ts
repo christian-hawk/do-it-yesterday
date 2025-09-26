@@ -22,7 +22,7 @@ export class ProductOrganizationRoleService {
         }
 
         if (data.isPrimaryForRole) {
-            await this.clearPrimaryForRole(data.productId!, data.roleType!);
+            await this.clearPrimaryForRole(data.productId!, data.roleType);
         }
 
         const productOrganizationRole = this.productOrganizationRoleRepository.create(data);

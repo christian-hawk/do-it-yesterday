@@ -121,10 +121,10 @@ export class ClientInformationRecordEntity {
     })
     organizations: OrganizationEntity[];
 
-    @ApiProperty({ 
+    @ApiProperty({
         description: 'Users who have access to this client information record',
         type: () => UserEntity,
-        isArray: true
+        isArray: true,
     })
     @ManyToMany(() => UserEntity, (user) => user.accessibleClients)
     accessibleUsers: UserEntity[];
