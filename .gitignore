@@ -1,7 +1,9 @@
 ***internal_docs***
 **/.claude/settings.local.json
 ***wip***
+# macOS system files
 .DS_Store
+**/.DS_Store
 .idea
 ***.env
 *.zip
