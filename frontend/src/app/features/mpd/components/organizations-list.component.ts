@@ -14,6 +14,8 @@ import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { OrganizationService } from '@/app/core/services/organization.service';
 import { OrganizationResponseDto } from '@qc/shared/dto';
 import { HeaderComponent } from '../../../shared/components/header.component';
+import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
+import { CanAccessDirective } from '@/app/shared/directives';
 
 @Component({
     selector: 'qc-organizations-list',
@@ -32,12 +34,15 @@ import { HeaderComponent } from '../../../shared/components/header.component';
         ToolbarModule,
         HeaderComponent,
         RouterLink,
+        CanAccessDirective,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
         <qc-header title="Organizations">
             <div class="flex gap-4">
-                <p-button label="New Organization" [routerLink]="['/mpd/organizations/new']" />
+                <div *canAccess="'create'" canAccessSubject="'organizations'">
+                    <p-button label="New Organization" [routerLink]="['/mpd/organizations/new']" />
+                </div>
             </div>
         </qc-header>
 
@@ -134,6 +139,7 @@ import { HeaderComponent } from '../../../shared/components/header.component';
                                 </td>
                                 <td>{{ organization.updatedAt | date: 'short' }}</td>
                                 <td>
+                                    <!-- Always show ellipsis button, context menu will filter options -->
                                     <p-button
                                         icon="pi pi-ellipsis-v"
                                         variant="text"
@@ -173,6 +179,7 @@ export class OrganizationsListComponent implements OnInit {
     private messageService = inject(MessageService);
     private confirmationService = inject(ConfirmationService);
     private router = inject(Router);
+    private permissionsService = inject(PermissionsService);
 
     organizations = signal<OrganizationResponseDto[]>([]);
     filteredOrganizations = signal<OrganizationResponseDto[]>([]);
@@ -249,24 +256,34 @@ export class OrganizationsListComponent implements OnInit {
         event.preventDefault();
         this.selectedOrganization.set(organization);
 
-        this.contextMenuItems = [
-            {
-                label: 'View Details',
-                icon: 'pi pi-eye',
-                command: () => this.router.navigate(['/mpd/organizations', organization.id]),
-            },
-            {
+        const menuItems: MenuItem[] = [];
+
+        // Always show View option (everyone can read)
+        menuItems.push({
+            label: 'View Details',
+            icon: 'pi pi-eye',
+            command: () => this.router.navigate(['/mpd/organizations', organization.id]),
+        });
+
+        // Show Edit option if user can update organizations
+        if (this.permissionsService.can(CaslAction.Update, RbacSubjects.ORGANIZATIONS)) {
+            menuItems.push({
                 label: 'Edit',
                 icon: 'pi pi-pencil',
                 command: () => this.router.navigate(['/mpd/organizations', organization.id, 'edit']),
-            },
-            {
+            });
+        }
+
+        // Show Delete option if user can delete organizations
+        if (this.permissionsService.can(CaslAction.Delete, RbacSubjects.ORGANIZATIONS)) {
+            menuItems.push({
                 label: 'Delete',
                 icon: 'pi pi-trash',
                 command: () => this.deleteOrganization(organization),
-            },
-        ];
+            });
+        }
 
+        this.contextMenuItems = menuItems;
         this.cm.show(event);
     }
 }

@@ -1,5 +1,6 @@
 import { adminGuard, authGuard, publicGuard } from '@/app/core/guards';
 import { Routes } from '@angular/router';
+import { UnauthorizedComponent } from '@/app/shared/components';
 
 export const routes: Routes = [
     {
@@ -59,6 +60,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/admin/admin.routes').then((r) => r.ADMIN_ROUTES),
         canActivate: [authGuard, adminGuard],
         canMatch: [authGuard, adminGuard],
+    },
+    {
+        path: 'unauthorized',
+        component: UnauthorizedComponent,
+        title: 'Access Denied'
     },
     {
         path: '**',

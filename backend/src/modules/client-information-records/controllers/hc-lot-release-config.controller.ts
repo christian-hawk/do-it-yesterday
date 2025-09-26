@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { HcLotReleaseConfigService } from '../services/hc-lot-release-config.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - HC Lot Release Config')
 @Controller('client-information-records/:clientRecordId/hc-lot-release-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class HcLotReleaseConfigController {
     constructor(private readonly hcLotReleaseConfigService: HcLotReleaseConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new HC lot release configuration' })
     @ApiParam({
@@ -68,6 +70,7 @@ export class HcLotReleaseConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all HC lot release configurations for a client record' })
     @ApiParam({
@@ -108,6 +111,7 @@ export class HcLotReleaseConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a HC lot release configuration by ID' })
     @ApiParam({
@@ -145,6 +149,7 @@ export class HcLotReleaseConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a HC lot release configuration' })
     @ApiParam({
@@ -184,6 +189,7 @@ export class HcLotReleaseConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a HC lot release configuration' })
     @ApiParam({

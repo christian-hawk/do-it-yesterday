@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { DestructionProcessConfigService } from '../services/destruction-process-config.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Destruction Process Config')
 @Controller('client-information-records/:clientRecordId/destruction-process-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class DestructionProcessConfigController {
     constructor(private readonly destructionProcessConfigService: DestructionProcessConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new destruction process configuration' })
     @ApiParam({
@@ -68,6 +70,7 @@ export class DestructionProcessConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all destruction process configurations for a client record' })
     @ApiParam({
@@ -108,6 +111,7 @@ export class DestructionProcessConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a destruction process configuration by ID' })
     @ApiParam({
@@ -145,6 +149,7 @@ export class DestructionProcessConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a destruction process configuration' })
     @ApiParam({
@@ -184,6 +189,7 @@ export class DestructionProcessConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a destruction process configuration' })
     @ApiParam({

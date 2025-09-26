@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { MedicalDeviceReleaseConfigService } from '../services/medical-device-release-config.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Medical Device Release Config')
 @Controller('client-information-records/:clientRecordId/medical-device-release-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class MedicalDeviceReleaseConfigController {
     constructor(private readonly medicalDeviceReleaseConfigService: MedicalDeviceReleaseConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new medical device release configuration' })
     @ApiParam({
@@ -68,6 +70,7 @@ export class MedicalDeviceReleaseConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all medical device release configurations for a client record' })
     @ApiParam({
@@ -108,6 +111,7 @@ export class MedicalDeviceReleaseConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a medical device release configuration by ID' })
     @ApiParam({
@@ -145,6 +149,7 @@ export class MedicalDeviceReleaseConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a medical device release configuration' })
     @ApiParam({
@@ -184,6 +189,7 @@ export class MedicalDeviceReleaseConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a medical device release configuration' })
     @ApiParam({

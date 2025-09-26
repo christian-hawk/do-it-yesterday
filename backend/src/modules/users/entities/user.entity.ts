@@ -9,11 +9,14 @@ import {
     DeleteDateColumn,
     Entity,
     Index,
+    ManyToMany,
+    JoinTable,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from 'typeorm';
 import { UserRole, UserStatus } from '@qc/shared/enums';
 import { User } from '../interfaces';
+import { ClientInformationRecordEntity } from '@qc/modules/client-information-records/entities';
 
 @Entity('users')
 export class UserEntity implements User {
@@ -30,11 +33,11 @@ export class UserEntity implements User {
     @Column({ type: 'varchar', length: 255, select: false })
     password: string;
 
-    @ApiProperty({ enum: UserRole, example: UserRole.USER, description: 'User role' })
+    @ApiProperty({ enum: UserRole, example: UserRole.AUDITOR, description: 'User role' })
     @Column({
         type: 'enum',
         enum: UserRole,
-        default: UserRole.USER,
+        default: UserRole.AUDITOR,
     })
     role: UserRole;
 
@@ -73,6 +76,19 @@ export class UserEntity implements User {
     @ApiProperty({ description: 'Timestamp when the record was deleted' })
     @DeleteDateColumn({ type: 'timestamp' })
     deletedAt: Date;
+
+    @ApiProperty({
+        description: 'Client information records that this user has access to',
+        type: () => ClientInformationRecordEntity,
+        isArray: true,
+    })
+    @ManyToMany(() => ClientInformationRecordEntity)
+    @JoinTable({
+        name: 'user_client_access',
+        joinColumn: { name: 'user_id', referencedColumnName: 'id' },
+        inverseJoinColumn: { name: 'client_information_record_id', referencedColumnName: 'id' },
+    })
+    accessibleClients: ClientInformationRecordEntity[];
 
     @BeforeInsert()
     @BeforeUpdate()

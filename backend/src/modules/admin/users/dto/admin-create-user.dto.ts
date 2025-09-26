@@ -40,7 +40,7 @@ export class AdminCreateUserDto {
     @ApiProperty({
         required: false,
         enum: UserRole,
-        example: UserRole.USER,
+        example: UserRole.AUDITOR,
         description: 'User role',
     })
     @IsEnum(UserRole)

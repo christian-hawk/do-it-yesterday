@@ -1,6 +1,6 @@
 export const APP_CONFIG = {
     production: false,
-    apiUrl: 'http://localhost:3000/api/v1',
+    apiUrl: 'http://localhost:8000/api/v1',
     appUrl: 'http://localhost:4200',
     debug: true,
 };

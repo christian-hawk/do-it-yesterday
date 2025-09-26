@@ -42,7 +42,10 @@ function buildPgDumpCommand(config: DataSourceOptions, outputPath: string): stri
  * @param description - An optional description to include in the backup filename.
  */
 export async function createBackup(dataSourceOptions: DataSourceOptions, description?: string): Promise<void> {
-    const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+    const timestamp = new Date()
+        .toISOString()
+        .replace(/[-:T.]/g, '')
+        .slice(0, 14);
     const descSuffix = description ? `-${description.replace(/[^a-zA-Z0-9]/g, '-')}` : '';
     const backupFileName = `backup-${timestamp}${descSuffix}.sql`;
     const backupFilePath = path.join(BACKUP_PATH, backupFileName);

@@ -13,6 +13,7 @@ import {
     Query,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { DocumentApprovalService } from '../services/document-approval.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Document Approvals')
 @Controller('client-information-records/:clientRecordId/document-approvals')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class DocumentApprovalsController {
     constructor(private readonly documentApprovalService: DocumentApprovalService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new document approval for a client record' })
     @ApiParam({
@@ -65,6 +67,7 @@ export class DocumentApprovalsController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all document approvals for a client record' })
     @ApiParam({
@@ -105,6 +108,7 @@ export class DocumentApprovalsController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a document approval by ID' })
     @ApiParam({
@@ -142,6 +146,7 @@ export class DocumentApprovalsController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a document approval' })
     @ApiParam({
@@ -181,6 +186,7 @@ export class DocumentApprovalsController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a document approval' })
     @ApiParam({

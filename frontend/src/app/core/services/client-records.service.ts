@@ -841,4 +841,34 @@ export class ClientRecordsService {
         this.organizationService.clearAllOrganizationsCache();
         this.productService.clearAllProductsCache();
     }
+
+    // Access Control Methods
+    grantUserAccess(clientId: string, userId: string): Observable<{ message: string }> {
+        return this.http.post<{ message: string }>(`${this.apiUrl}/${clientId}/grant-access`, { userId });
+    }
+
+    revokeUserAccess(clientId: string, userId: string): Observable<{ message: string }> {
+        return this.http.delete<{ message: string }>(`${this.apiUrl}/${clientId}/revoke-access`, { 
+            body: { userId } 
+        });
+    }
+
+    getUserClientAccess(): Observable<UserClientAccess[]> {
+        return this.http.get<{ data: UserClientAccess[] }>(`${this.apiUrl}/access-control`).pipe(
+            map(response => response.data || [])
+        );
+    }
+}
+
+// Interface for User-Client Access
+interface UserClientAccess {
+    id: string;
+    userId: string;
+    clientId: string;
+    userName: string;
+    userEmail: string;
+    userRole: string;
+    clientName: string;
+    clientDocumentNumber: string;
+    grantedAt: string;
 }

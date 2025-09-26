@@ -8,15 +8,19 @@ import { HeaderComponent } from '@/app/shared/components';
 import { OrganizationResponseDto } from '@qc/shared/dto';
 import { EntityCacheService } from '@/app/core/services/entity-cache.service';
 import { ContactWithRole } from '@/app/shared/interfaces/contact.interface';
+import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
+import { CanAccessDirective } from '@/app/shared/directives';
 
 @Component({
     selector: 'qc-organization-detail',
     standalone: true,
-    imports: [HeaderComponent, CommonModule, RouterLink, Button],
+    imports: [HeaderComponent, CommonModule, RouterLink, Button, CanAccessDirective],
     template: `
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
-                <p-button [routerLink]="['/mpd/organizations', organizationId(), 'edit']"> Edit Organization </p-button>
+                <div *canAccess="'update'" canAccessSubject="'organizations'">
+                    <p-button [routerLink]="['/mpd/organizations', organizationId(), 'edit']"> Edit Organization </p-button>
+                </div>
             </div>
         </qc-header>
 

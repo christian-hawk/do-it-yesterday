@@ -86,7 +86,7 @@ export class UserService {
                 ...data,
                 id: userId,
                 verificationToken,
-                role: UserRole.USER,
+                role: UserRole.AUDITOR,
                 status: UserStatus.PENDING,
             });
 

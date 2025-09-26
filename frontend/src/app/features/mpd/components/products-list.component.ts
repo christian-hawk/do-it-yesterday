@@ -14,6 +14,8 @@ import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductResponseDto } from '@qc/shared/dto';
 import { HeaderComponent } from '@/app/shared/components';
+import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
+import { CanAccessDirective } from '@/app/shared/directives';
 
 @Component({
     selector: 'qc-products-list',
@@ -32,12 +34,15 @@ import { HeaderComponent } from '@/app/shared/components';
         ToolbarModule,
         RouterLink,
         HeaderComponent,
+        CanAccessDirective,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
         <qc-header title="Master Product Database">
             <div class="flex gap-4">
-                <p-button label="Create New Product" (click)="createNewProduct()" />
+                <div *canAccess="'create'" canAccessSubject="'products'">
+                    <p-button label="Create New Product" (click)="createNewProduct()" />
+                </div>
             </div>
         </qc-header>
 
@@ -104,6 +109,7 @@ import { HeaderComponent } from '@/app/shared/components';
                                 <td>{{ formatDate(product.updatedAt) }}</td>
                                 <td>
                                     <div class="min-h-[48px] flex items-center justify-end">
+                                        <!-- Always show ellipsis button, context menu will filter options -->
                                         <p-button
                                             variant="text"
                                             severity="secondary"
@@ -133,6 +139,7 @@ export class ProductsListComponent implements OnInit {
     private confirmationService = inject(ConfirmationService);
     private router = inject(Router);
     private fb = inject(FormBuilder);
+    private permissionsService = inject(PermissionsService);
 
     products = signal<ProductResponseDto[]>([]);
     filteredProducts = signal<ProductResponseDto[]>([]);
@@ -229,30 +236,40 @@ export class ProductsListComponent implements OnInit {
         event.preventDefault();
         event.stopPropagation();
 
-        this.contextMenuItems = [
-            {
-                label: 'View',
-                icon: 'pi pi-eye',
-                command: () => {
-                    this.router.navigate(['/mpd/products', product.id]);
-                },
+        const menuItems: MenuItem[] = [];
+
+        // Always show View option (everyone can read)
+        menuItems.push({
+            label: 'View',
+            icon: 'pi pi-eye',
+            command: () => {
+                this.router.navigate(['/mpd/products', product.id]);
             },
-            {
+        });
+
+        // Show Edit option if user can update products
+        if (this.permissionsService.can(CaslAction.Update, RbacSubjects.PRODUCTS)) {
+            menuItems.push({
                 label: 'Edit',
                 icon: 'pi pi-pencil',
                 command: () => {
                     this.router.navigate(['/mpd/products', product.id, 'edit']);
                 },
-            },
-            {
+            });
+        }
+
+        // Show Delete option if user can delete products
+        if (this.permissionsService.can(CaslAction.Delete, RbacSubjects.PRODUCTS)) {
+            menuItems.push({
                 label: 'Delete',
                 icon: 'pi pi-trash',
                 command: () => {
                     this.deleteProduct(product);
                 },
-            },
-        ];
+            });
+        }
 
+        this.contextMenuItems = menuItems;
         this.cm.show(event);
     }
 

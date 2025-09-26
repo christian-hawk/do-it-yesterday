@@ -9,7 +9,7 @@ export class AdminUserResponseDto implements UserBasicInfo {
     @ApiProperty({ example: 'user@example.com' })
     email: string;
 
-    @ApiProperty({ enum: UserRole, example: UserRole.USER })
+    @ApiProperty({ enum: UserRole, example: UserRole.AUDITOR })
     role: UserRole;
 
     @ApiProperty({ enum: UserStatus, example: UserStatus.ACTIVE })

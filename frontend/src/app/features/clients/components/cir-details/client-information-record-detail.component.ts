@@ -20,6 +20,8 @@ import { ProcessConfigsTabComponent } from './process-configs-tab.component';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
+import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
+import { CanAccessDirective } from '@/app/shared/directives';
 
 @Component({
     selector: 'qc-client-information-record-detail',
@@ -42,11 +44,14 @@ import { Router } from '@angular/router';
         ContactsTabComponent,
         WarehouseTabComponent,
         ProcessConfigsTabComponent,
+        CanAccessDirective,
     ],
     template: `
         <qc-header [title]="getHeaderTitle()">
             <div class="flex gap-4">
-                <p-button [routerLink]="['/clients/records', recordId(), 'edit']"> Edit Record </p-button>
+                <div *canAccess="'update'" canAccessSubject="'clients'">
+                    <p-button [routerLink]="['/clients/records', recordId(), 'edit']"> Edit Record </p-button>
+                </div>
             </div>
         </qc-header>
 

@@ -54,6 +54,14 @@ export abstract class ApiService {
         });
     }
 
+    protected putVoid(endpoint: string, body?: any): Observable<void> {
+        return this.http
+            .put(this.buildUrl(endpoint), body, {
+                withCredentials: true,
+            })
+            .pipe(map(() => undefined));
+    }
+
     protected patch<T>(endpoint: string, body?: any): SingleResponse<T> {
         return this.http.patch<ResponseSingleWrapper<T>>(this.buildUrl(endpoint), body, {
             withCredentials: true,

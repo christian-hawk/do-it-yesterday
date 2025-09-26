@@ -1,4 +1,5 @@
 import { UserRole, UserStatus } from '@qc/shared/enums';
+import { ClientInformationRecordEntity } from '@qc/modules/client-information-records/entities';
 
 export interface User {
     id: string;
@@ -12,6 +13,7 @@ export interface User {
     verificationToken?: string | null;
     createdAt?: Date;
     updatedAt?: Date;
+    accessibleClients?: ClientInformationRecordEntity[];
 }
 
 export type UserBasicInfo = Pick<User, 'id' | 'email' | 'role' | 'status'>;

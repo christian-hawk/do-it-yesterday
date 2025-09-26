@@ -13,6 +13,7 @@ import {
     ParseUUIDPipe,
 } from '@nestjs/common';
 import { JWTAuthGuard } from '@qc/modules/auth';
+import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody } from '@nestjs/swagger';
 import { DispositionProcessConfigService } from '../services/disposition-process-config.service';
 import {
@@ -26,12 +27,13 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 
 @ApiTags('Client Information Records - Disposition Process Config')
 @Controller('client-information-records/:clientRecordId/disposition-process-config')
-@UseGuards(JWTAuthGuard)
+@UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class DispositionProcessConfigController {
     constructor(private readonly dispositionProcessConfigService: DispositionProcessConfigService) {}
 
     @Post()
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.CREATED)
     @ApiOperation({ summary: 'Create a new disposition process configuration' })
     @ApiParam({
@@ -74,6 +76,7 @@ export class DispositionProcessConfigController {
     }
 
     @Get()
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all disposition process configurations for a client record' })
     @ApiParam({
@@ -115,6 +118,7 @@ export class DispositionProcessConfigController {
     }
 
     @Get(':id')
+    @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get a disposition process configuration by ID' })
     @ApiParam({
@@ -152,6 +156,7 @@ export class DispositionProcessConfigController {
     }
 
     @Patch(':id')
+    @RequireOperation('update', 'clients')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Update a disposition process configuration' })
     @ApiParam({
@@ -199,6 +204,7 @@ export class DispositionProcessConfigController {
     }
 
     @Delete(':id')
+    @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Delete a disposition process configuration' })
     @ApiParam({

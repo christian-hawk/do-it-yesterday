@@ -6,6 +6,7 @@ import { NgIf } from '@angular/common';
 import { Store } from '@ngrx/store';
 import { AuthSelectors } from '@/app/+state/auth';
 import { SvgIconComponent } from 'angular-svg-icon';
+import { UserRole } from '@qc/shared';
 
 interface LinkItem {
     icon?: string;
@@ -176,6 +177,12 @@ export class NavigationComponent {
                 title: 'Compliance',
                 link: ['compliance'],
                 hasPermission: true,
+            },
+            {
+                icon: 'briefcase',
+                title: 'Users Management',
+                link: ['admin/users'],
+                hasPermission: this.user?.role === UserRole.SYSTEM_ADMIN,
             },
         ];
     }

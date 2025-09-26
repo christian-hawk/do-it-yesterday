@@ -1,4 +1,6 @@
 export enum UserRole {
-    USER = 'User',
-    ADMIN = 'Admin',
+    SYSTEM_ADMIN = 'System Administrator',
+    QC_OFFICER = 'Quality Control Officer',
+    DISPOSITION_CONSULTANT = 'Disposition Consultant',
+    AUDITOR = 'Auditor',
 }
