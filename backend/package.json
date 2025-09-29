@@ -18,7 +18,7 @@
         "test:cov": "jest --coverage",
         "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
         "test:e2e": "jest --config ./test/jest-e2e.json",
-        "migration:passwords": "ts-node src/migrations/scripts/run-password-migration.ts",
+        "migration:passwords": "ts-node -r tsconfig-paths/register -r dotenv/config src/migrations/scripts/run-password-migration.ts",
         "docs": "npx @compodoc/compodoc -p tsconfig.json -s",
         "migration:create": "ts-node -r tsconfig-paths/register -r dotenv/config src/migrations/cli.ts create",
         "migration:run": "ts-node -r tsconfig-paths/register -r dotenv/config src/migrations/cli.ts run",
