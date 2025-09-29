@@ -7,7 +7,6 @@ import {
     PasswordChallengeComponent,
     PasswordRemindComponent,
     PasswordResetComponent,
-    RegisterComponent,
     VerifyEmailComponent,
 } from './components';
 import { LoginComponent } from './components/login.component';

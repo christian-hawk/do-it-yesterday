@@ -3,14 +3,13 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nes
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
 import { ApiResourceResponse } from '@qc/modules/common';
-import { ResendVerificationRequestDto, UserResponseDto } from '@qc/shared/dto/backend';
+import { UserResponseDto } from '@qc/shared/dto/backend';
 import { AdminRegisterRequestDto } from '../dto/admin-register-request.dto';
 import { plainToInstance } from 'class-transformer';
 import { UserBasicInfo } from '../interfaces';
 import { UserSubjects } from '../enums';
 import { UserService } from '../services';
 import { PasswordService } from '@qc/modules/auth';
-import * as crypto from 'crypto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -33,8 +32,8 @@ export class UsersController {
     @ApiResponse({ status: 403, description: 'Forbidden - Requires System Admin role.' })
     @ApiResponse({ status: 409, description: 'Conflict (email already exists).' })
     async register(@Body() { email }: AdminRegisterRequestDto): Promise<{ message: string; user: UserResponseDto }> {
-        // Generate a temporary password
-        const tempPassword = this.generateTemporaryPassword();
+        // Generate a temporary password using the PasswordService
+        const tempPassword = this.passwordService.generateTemporaryPassword();
 
         // Register user with temporary password and activate immediately (admin-created users)
         const user = await this.userService.registerAdminUser({ email, password: tempPassword });
@@ -50,17 +49,6 @@ export class UsersController {
         };
     }
 
-    private generateTemporaryPassword(): string {
-        // Generate a cryptographically secure temporary password
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-        const randomBytes = crypto.randomBytes(16);
-        let password = '';
-        for (let i = 0; i < 16; i++) {
-            password += chars[randomBytes[i] % chars.length];
-        }
-        return password;
-    }
-
     @Public()
     @Get('register/verify-email/:token')
     @HttpCode(HttpStatus.OK)
@@ -69,16 +57,6 @@ export class UsersController {
     @ApiResponse({ status: 400, description: 'Bad Request (invalid or expired token).' })
     async verifyEmail(@Param('token') token: string): Promise<void> {
         await this.userService.verify(token);
-    }
-
-    @Public()
-    @Post('register/resend-verification')
-    @HttpCode(HttpStatus.NO_CONTENT)
-    @ApiOperation({ summary: 'Resend verification email' })
-    @ApiBody({ type: ResendVerificationRequestDto })
-    @ApiResponse({ status: 204, description: 'If pending account exists, verification email sent.' })
-    async resendVerification(@Body() { email }: ResendVerificationRequestDto): Promise<void> {
-        await this.userService.resendVerification({ email });
     }
 
     @Get('me')

@@ -20,8 +20,4 @@ export class UserService extends ApiService {
     verifyEmail(token: string): Observable<void> {
         return this.getVoid(`register/verify-email/${token}`);
     }
-
-    resendVerification(email: string): Observable<void> {
-        return this.postVoid('register/resend-verification', { email });
-    }
 }

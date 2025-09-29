@@ -14,9 +14,9 @@ export class PasswordHashingService {
      * @returns Promise containing the hashed password
      */
     async hashPassword(password: string): Promise<string> {
-        const memoryCost = this.configService.get<number>(ConfigKey.ARGON2_MEMORY_COST) || 65536; // 64 MB
-        const timeCost = this.configService.get<number>(ConfigKey.ARGON2_TIME_COST) || 3; // 3 iterations
-        const parallelism = this.configService.get<number>(ConfigKey.ARGON2_PARALLELISM) || 1; // 1 thread
+        const memoryCost = this.configService.get<number>(ConfigKey.ARGON2_MEMORY_COST);
+        const timeCost = this.configService.get<number>(ConfigKey.ARGON2_TIME_COST);
+        const parallelism = this.configService.get<number>(ConfigKey.ARGON2_PARALLELISM);
 
         return argon2.hash(password, {
             type: argon2.argon2id,

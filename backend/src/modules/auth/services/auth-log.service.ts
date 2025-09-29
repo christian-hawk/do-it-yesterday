@@ -45,6 +45,29 @@ export class AuthLogService {
     }
 
     /**
+     * Logs a password migration failure for monitoring and alerting.
+     *
+     * @param userId - The user ID whose password migration failed
+     * @param req - Express request object containing client information
+     * @param error - The error that caused the migration to fail
+     * @returns Promise that resolves when the log entry is created
+     */
+    async logPasswordMigrationFailure(userId: string, req: Request, error: Error): Promise<void> {
+        await this.createAuthLog(userId, req, AuthLogType.PASSWORD_MIGRATION_FAILED, {
+            error: {
+                message: error.message,
+                stack: error.stack,
+                name: error.name,
+            },
+            migrationContext: {
+                timestamp: new Date().toISOString(),
+                userAgent: req.headers['user-agent'],
+                ipAddress: req.ip,
+            },
+        });
+    }
+
+    /**
      * Creates an authentication log entry with device and request information.
      *
      * @param userId - The user ID (null if user not found)

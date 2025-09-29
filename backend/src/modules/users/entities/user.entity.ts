@@ -95,25 +95,24 @@ export class UserEntity implements User {
         if (!this.password) {
             throw new Error('Password field not loaded for comparison.');
         }
-        
+
         try {
             // Check if password is Argon2id hash
             if (this.password.startsWith('$argon2id$')) {
                 return await argon2.verify(this.password, attempt);
             }
-            
+
             // Check if password is bcrypt hash (backward compatibility)
-            if (this.password.startsWith('$2a$') || this.password.startsWith('$2b$') || this.password.startsWith('$2y$')) {
+            if (
+                this.password.startsWith('$2a$') ||
+                this.password.startsWith('$2b$') ||
+                this.password.startsWith('$2y$')
+            ) {
                 const bcrypt = require('bcrypt');
                 return await bcrypt.compare(attempt, this.password);
             }
-            
+
             // Check if password needs migration
-            if (this.password.startsWith('$bcrypt_migration_')) {
-                console.log(`User ${this.email} needs password migration`);
-                return false; // Force password reset
-            }
-            
             console.error('Unknown password hash format:', this.password.substring(0, 20) + '...');
             return false;
         } catch (error) {

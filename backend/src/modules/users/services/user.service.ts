@@ -17,7 +17,6 @@ import { v4 as uuid } from 'uuid';
 import { UserEntity } from '../entities';
 import {
     RegisterPayload,
-    ResendVerificationPayload,
     User,
     UserBasicInfo,
     UserWithAuthFields,
@@ -250,44 +249,6 @@ export class UserService {
             }
             throw new BadRequestException('Invalid or expired verification token');
         }
-    }
-
-    /**
-     * Resends email verification token to a user.
-     * Only works for users with PENDING status.
-     *
-     * @param payload - Contains the email address to resend verification to
-     * @param payload.email - The email address of the user
-     * @returns Promise that resolves when verification email is sent
-     * @throws {BadRequestException} When account is already active or has invalid status
-     */
-    async resendVerification({ email }: ResendVerificationPayload): Promise<void> {
-        const user = await this.findForEmailCheck(email);
-        if (!user) return;
-
-        if (user.status !== UserStatus.PENDING) {
-            throw new BadRequestException(
-                user.status === UserStatus.ACTIVE
-                    ? 'Account is already active'
-                    : `Cannot activate account with status: ${user.status}`,
-            );
-        }
-
-        const expiration = this.configService.get<string>(ConfigKey.VERIFICATION_TOKEN_EXPIRATION);
-        const verificationToken = await this.jwtService.signAsync(
-            { sub: user.id, email, purpose: 'verification' },
-            `${expiration}`,
-        );
-
-        await this.userRepository.update(user.id, {
-            verificationToken,
-        });
-
-        const verificationLink = `${this.configService.get<string>(ConfigKey.FRONTEND_URL)}/auth/verify-email/${verificationToken}`;
-        const templateId = this.configService.get<string>(ConfigKey.LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID) || '';
-        await this.loopsService.sendTransactionalEmail(templateId, email, {
-            verificationLink,
-        });
     }
 
     /**

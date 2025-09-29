@@ -26,10 +26,22 @@ async function bootstrap() {
         // Add other security headers
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('X-Frame-Options', 'DENY');
-        res.setHeader(
-            'Content-Security-Policy',
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;",
-        );
+
+        // Default strict CSP
+        let csp = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;`;
+
+        // Relax style-src for Swagger UI
+        if (req.path.startsWith('/api-docs')) {
+            // Swagger UI requires 'unsafe-inline' for styles.
+            // This is a scoped risk for the developer documentation page.
+            // TODO: For enhanced security, consider self-hosting Swagger UI assets
+            // and removing 'unsafe-inline' completely. This would involve serving
+            // the Swagger UI static files from our own domain and adjusting the CSP
+            // to only allow scripts and styles from 'self'.
+            csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;`;
+        }
+
+        res.setHeader('Content-Security-Policy', csp);
         res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         next();

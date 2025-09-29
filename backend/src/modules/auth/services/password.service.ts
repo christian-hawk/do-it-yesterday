@@ -8,6 +8,7 @@ import { UserStatus } from '@qc/shared/enums';
 import { ConfigKey } from 'src/core/enums';
 import { PasswordHistoryService } from './password-history.service';
 import { PasswordHashingService } from './password-hashing.service';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class PasswordService {
@@ -117,6 +118,29 @@ export class PasswordService {
         if (userEntity) {
             await this.passwordHistoryService.addToPasswordHistory(userId, hashedPassword);
         }
+    }
+
+    /**
+     * Generates a cryptographically secure temporary password.
+     * Used for admin-created user accounts that require initial password setup.
+     *
+     * @param length - The length of the password to generate (default: 16)
+     * @returns A secure temporary password string
+     */
+    public generateTemporaryPassword(length: number = 16): string {
+        // Character set for password generation (excluding ambiguous characters)
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+        
+        // Generate cryptographically secure random bytes
+        const randomBytes = crypto.randomBytes(length);
+        let password = '';
+        
+        // Convert random bytes to password characters
+        for (let i = 0; i < length; i++) {
+            password += chars[randomBytes[i] % chars.length];
+        }
+        
+        return password;
     }
 
     /**
