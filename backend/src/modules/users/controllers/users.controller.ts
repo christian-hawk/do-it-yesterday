@@ -10,6 +10,7 @@ import { UserBasicInfo } from '../interfaces';
 import { UserSubjects } from '../enums';
 import { UserService } from '../services';
 import { PasswordService } from '@qc/modules/auth';
+import * as crypto from 'crypto';
 
 @ApiTags('Users')
 @Controller('users')
@@ -50,11 +51,12 @@ export class UsersController {
     }
 
     private generateTemporaryPassword(): string {
-        // Generate a secure temporary password
+        // Generate a cryptographically secure temporary password
         const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+        const randomBytes = crypto.randomBytes(16);
         let password = '';
         for (let i = 0; i < 16; i++) {
-            password += chars.charAt(Math.floor(Math.random() * chars.length));
+            password += chars[randomBytes[i] % chars.length];
         }
         return password;
     }
