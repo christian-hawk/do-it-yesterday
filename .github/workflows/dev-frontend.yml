@@ -12,6 +12,16 @@ permissions:
   id-token: write
   contents: read
 
+env:
+  AWS_REGION: eu-central-1
+  ECR_REPO: qc/frontend
+  CLUSTER_NAME: dev-qc-ecs-cluster
+  SERVICE_NAME: frontend
+  TIMEOUT_SECONDS: 900   # Timeout for ECS deployment wait (in seconds)
+  SLEEP_INTERVAL: 15     # Polling interval in seconds
+  APP_ENV: dev
+  IMAGE_TAG: latest
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
@@ -40,11 +50,44 @@ jobs:
           context: .
           file: frontend/Dockerfile-dev
           push: true
-          tags: ${{ steps.ecr-login.outputs.registry }}/qc/frontend:latest
+          tags: ${{ steps.ecr-login.outputs.registry }}/${{ env.ECR_REPO }}:${{ env.IMAGE_TAG }}
 
-      - name: Deploy to Amazon ECS
+      - name: Update ECS service
         run: |
-          aws ecs update-service --cluster dev-qc-ecs-cluster --service frontend --force-new-deployment
+          aws ecs update-service \
+            --cluster ${{ env.CLUSTER_NAME }} \
+            --service ${{ env.SERVICE_NAME }} \
+            --force-new-deployment
 
       - name: Logout from Amazon ECR
         run: docker logout ${{ steps.ecr-login.outputs.registry }}
+
+      - name: Wait for ECS deployment to complete
+        run: |
+          echo "Waiting for ECS deployment to stabilize..."
+
+          START_TIME=$(date +%s)
+          while true; do
+            DEPLOYMENTS=$(aws ecs describe-services --cluster $CLUSTER_NAME --services $SERVICE_NAME \
+              --query 'services[0].deployments[?status==`PRIMARY`]' --output json)
+
+            PRIMARY_STATUS=$(echo "$DEPLOYMENTS" | jq -r '.[0].rolloutState')
+            DESIRED_COUNT=$(echo "$DEPLOYMENTS" | jq -r '.[0].desiredCount')
+            RUNNING_COUNT=$(echo "$DEPLOYMENTS" | jq -r '.[0].runningCount')
+
+            echo "Status: $PRIMARY_STATUS | Running: $RUNNING_COUNT / $DESIRED_COUNT"
+
+            if [[ "$PRIMARY_STATUS" == "COMPLETED" && "$RUNNING_COUNT" == "$DESIRED_COUNT" ]]; then
+              echo "ECS deployment completed successfully"
+              break
+            fi
+
+            CURRENT_TIME=$(date +%s)
+            ELAPSED_TIME=$((CURRENT_TIME - START_TIME))
+            if (( ELAPSED_TIME > TIMEOUT_SECONDS )); then
+              echo "ECS deployment timed out after $TIMEOUT_SECONDS seconds"
+              exit 1
+            fi
+
+            sleep $SLEEP_INTERVAL
+          done
