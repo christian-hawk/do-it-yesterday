@@ -4,13 +4,48 @@ import { AppModule } from './app.module';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ResponseTransformInterceptor } from '@qc/modules/common/interceptors/response-transform.interceptor';
+import { ConfigService } from '@nestjs/config';
+import { ConfigKey } from './core/enums';
 import express from 'express';
 
 async function bootstrap() {
     const app = await NestFactory.create(AppModule);
+    const configService = app.get(ConfigService);
 
     const expressApp = app.getHttpAdapter().getInstance() as express.Application;
     expressApp.set('trust proxy', true);
+
+    // Add security headers including HSTS
+    expressApp.use((req, res, next) => {
+        // Add HSTS header for HTTPS enforcement
+        if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+            const hstsMaxAge = configService.get<string>(ConfigKey.HSTS_MAX_AGE) || '31536000';
+            res.setHeader('Strict-Transport-Security', `max-age=${hstsMaxAge}; includeSubDomains; preload`);
+        }
+
+        // Add other security headers
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('X-Frame-Options', 'DENY');
+
+        // Default strict CSP
+        let csp = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;`;
+
+        // Relax style-src for Swagger UI
+        if (req.path.startsWith('/api-docs')) {
+            // Swagger UI requires 'unsafe-inline' for styles.
+            // This is a scoped risk for the developer documentation page.
+            // TODO: For enhanced security, consider self-hosting Swagger UI assets
+            // and removing 'unsafe-inline' completely. This would involve serving
+            // the Swagger UI static files from our own domain and adjusting the CSP
+            // to only allow scripts and styles from 'self'.
+            csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;`;
+        }
+
+        res.setHeader('Content-Security-Policy', csp);
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+        next();
+    });
 
     app.enableCors({
         origin: process.env.CORS_ORIGIN?.split(',') || [

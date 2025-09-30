@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, forwardRef, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PasswordChangePayload, PasswordRemindPayload } from '@qc/modules/auth/interfaces';
 import { JWTService } from '@qc/modules/common';
@@ -7,6 +7,8 @@ import { UserService } from '@qc/modules/users';
 import { UserStatus } from '@qc/shared/enums';
 import { ConfigKey } from 'src/core/enums';
 import { PasswordHistoryService } from './password-history.service';
+import { PasswordHashingService } from './password-hashing.service';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class PasswordService {
@@ -14,8 +16,10 @@ export class PasswordService {
 
     constructor(
         private readonly jwtService: JWTService,
+        @Inject(forwardRef(() => UserService))
         private readonly userService: UserService,
         private readonly passwordHistoryService: PasswordHistoryService,
+        private readonly passwordHashingService: PasswordHashingService,
         private readonly configService: ConfigService,
         private readonly loopsService: LoopsService,
     ) {
@@ -104,12 +108,39 @@ export class PasswordService {
         }
         this.validatePasswordStrength(newPassword);
         await this.passwordHistoryService.checkPasswordHistory(userId, newPassword);
+
+        // Hash the password using Argon2id
+        const hashedPassword = await this.passwordHashingService.hashPassword(newPassword);
+
         const userEntity = await this.userService.updateUser(userId, {
-            password: newPassword,
+            password: hashedPassword,
         });
         if (userEntity) {
-            await this.passwordHistoryService.addToPasswordHistory(userId, userEntity.password);
+            await this.passwordHistoryService.addToPasswordHistory(userId, hashedPassword);
         }
+    }
+
+    /**
+     * Generates a cryptographically secure temporary password.
+     * Used for admin-created user accounts that require initial password setup.
+     *
+     * @param length - The length of the password to generate (default: 16)
+     * @returns A secure temporary password string
+     */
+    public generateTemporaryPassword(length: number = 16): string {
+        // Character set for password generation (excluding ambiguous characters)
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
+        
+        // Generate cryptographically secure random bytes
+        const randomBytes = crypto.randomBytes(length);
+        let password = '';
+        
+        // Convert random bytes to password characters
+        for (let i = 0; i < length; i++) {
+            password += chars[randomBytes[i] % chars.length];
+        }
+        
+        return password;
     }
 
     /**

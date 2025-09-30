@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as bcrypt from 'bcrypt';
+import * as argon2 from 'argon2';
 import { ConfigKey } from 'src/core/enums';
 import { PasswordHistoryRepository } from '../repositories';
 import { addDays, differenceInDays, isAfter } from 'date-fns';
@@ -73,11 +73,30 @@ export class PasswordHistoryService {
         });
 
         for (const historyEntry of passwordHistory) {
-            const passwordMatches = await bcrypt.compare(newPassword, historyEntry.hashedPassword);
-            if (passwordMatches) {
-                throw new BadRequestException(
-                    `This password has been used recently. You must use a password that hasn't been used in the last ${this.passwordHistoryLimit} changes.`,
-                );
+            try {
+                let passwordMatches = false;
+                
+                // Check if it's an Argon2id hash
+                if (historyEntry.hashedPassword.startsWith('$argon2id$')) {
+                    passwordMatches = await argon2.verify(historyEntry.hashedPassword, newPassword);
+                }
+                // Check if it's a bcrypt hash (backward compatibility)
+                else if (historyEntry.hashedPassword.startsWith('$2a$') || 
+                         historyEntry.hashedPassword.startsWith('$2b$') || 
+                         historyEntry.hashedPassword.startsWith('$2y$')) {
+                    const bcrypt = require('bcrypt');
+                    passwordMatches = await bcrypt.compare(newPassword, historyEntry.hashedPassword);
+                }
+                
+                if (passwordMatches) {
+                    throw new BadRequestException(
+                        `This password has been used recently. You must use a password that hasn't been used in the last ${this.passwordHistoryLimit} changes.`,
+                    );
+                }
+            } catch (error) {
+                console.error('Password verification failed:', error);
+                // If verification fails, continue checking other entries
+                continue;
             }
         }
 

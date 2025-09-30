@@ -7,7 +7,6 @@ import {
     PasswordChallengeComponent,
     PasswordRemindComponent,
     PasswordResetComponent,
-    RegisterComponent,
     VerifyEmailComponent,
 } from './components';
 import { LoginComponent } from './components/login.component';
@@ -21,11 +20,6 @@ export const AUTH_ROUTES: Routes = [
     {
         path: 'login',
         component: LoginComponent,
-        canActivate: [publicGuard],
-    },
-    {
-        path: 'register',
-        component: RegisterComponent,
         canActivate: [publicGuard],
     },
     {

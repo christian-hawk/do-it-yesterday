@@ -6,6 +6,5 @@ export * from './login.component';
 export * from './mfa-setup.component';
 export * from './mfa-verify.component';
 export * from './password-challenge.component';
-export * from './register.component';
 export * from './password-reset.component';
 export * from './verify-email.component';

@@ -39,6 +39,18 @@ export class AppConfigDto {
     @Type(() => Number)
     saltRounds: number;
 
+    @IsInt()
+    @Type(() => Number)
+    argon2MemoryCost: number;
+
+    @IsInt()
+    @Type(() => Number)
+    argon2TimeCost: number;
+
+    @IsInt()
+    @Type(() => Number)
+    argon2Parallelism: number;
+
     @IsString()
     @Type(() => String)
     jwtAccessExpiration: string;

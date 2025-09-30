@@ -21,6 +21,7 @@ import {
     DeviceService,
     MfaService,
     PasswordHistoryService,
+    PasswordHashingService,
     PasswordService,
     TokenService,
     UserAgentService,
@@ -31,7 +32,7 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
 @Module({
     imports: [
         TypeOrmModule.forFeature([DeviceEntity, MfaEntity, PasswordHistoryEntity, UserAgentEntity, AuthLogEntity]),
-        UsersModule,
+        forwardRef(() => UsersModule),
         PassportModule.register({ defaultStrategy: 'jwt' }),
         EventEmitterModule,
         EventsModule,
@@ -44,6 +45,7 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         DeviceService,
         PasswordService,
         PasswordHistoryService,
+        PasswordHashingService,
         ChallengeService,
         AuthLogService,
         UserAgentService,
@@ -57,6 +59,6 @@ import { JwtRefreshStrategy, JwtStrategy, LocalStrategy } from './strategies';
         UserAgentRepository,
         AuthLogRepository,
     ],
-    exports: [PasswordHistoryService],
+    exports: [PasswordHistoryService, PasswordService, PasswordHashingService],
 })
 export class AuthModule {}

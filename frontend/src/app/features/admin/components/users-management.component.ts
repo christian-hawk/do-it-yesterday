@@ -20,6 +20,7 @@ import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/servi
 import { CanAccessDirective } from '@/app/shared/directives';
 import { UserRoleAssignmentDialogComponent } from './user-role-assignment-dialog.component';
 import { UserDetailsDialogComponent } from './user-details-dialog.component';
+import { AddUserDialogComponent } from './add-user-dialog.component';
 
 @Component({
     selector: 'app-users-management',
@@ -39,6 +40,7 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
         CanAccessDirective,
         UserRoleAssignmentDialogComponent,
         UserDetailsDialogComponent,
+        AddUserDialogComponent,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
@@ -47,9 +49,19 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <!-- Header Section -->
-            <div class="mb-6">
-                <h1 class="text-2xl font-bold text-gray-900">User Management</h1>
-                <p class="text-gray-600 mt-1">Manage user accounts, roles, and permissions</p>
+            <div class="mb-6 flex justify-between items-start">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-900">User Management</h1>
+                    <p class="text-gray-600 mt-1">Manage user accounts, roles, and permissions</p>
+                </div>
+                <div *canAccess="'create'" canAccessSubject="'users'">
+                    <p-button
+                        label="Add User"
+                        icon="pi pi-user-plus"
+                        severity="primary"
+                        (click)="openAddUserDialog()"
+                    />
+                </div>
             </div>
 
             <!-- Statistics Cards -->
@@ -252,6 +264,13 @@ import { UserDetailsDialogComponent } from './user-details-dialog.component';
             (roleAssigned)="onRoleAssigned($event)"
             (cancelled)="closeRoleAssignmentDialog()"
         />
+
+        <!-- Add User Dialog -->
+        <qc-add-user-dialog
+            [visible]="showAddUserDialog()"
+            (userAdded)="onUserAdded($event)"
+            (cancelled)="closeAddUserDialog()"
+        />
     `,
 })
 export class UsersManagementComponent implements OnInit, OnDestroy {
@@ -285,6 +304,7 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     selectedUser = signal<UserResponseDto | null>(null);
     showUserDetailsDialog = signal<boolean>(false);
     showRoleAssignmentDialog = signal<boolean>(false);
+    showAddUserDialog = signal<boolean>(false);
 
     // Role filter options
     roleFilterOptions = [
@@ -491,6 +511,14 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
         this.selectedUser.set(null);
     }
 
+    openAddUserDialog(): void {
+        this.showAddUserDialog.set(true);
+    }
+
+    closeAddUserDialog(): void {
+        this.showAddUserDialog.set(false);
+    }
+
     onRoleAssigned(event: { userId: string; newRole: UserRole }): void {
         this.closeRoleAssignmentDialog();
         
@@ -505,6 +533,12 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
         }
         
         this.loadUsers(); // Refresh the user list
+    }
+
+    onUserAdded(event: { email: string; password: string }): void {
+        this.closeAddUserDialog();
+        this.loadUsers(); // Refresh the user list to show the new user
+        this.loadAllUsersForStatistics(); // Refresh statistics
     }
 
     // Utility methods

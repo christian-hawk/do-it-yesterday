@@ -39,10 +39,14 @@ import { AuthWrapperComponent } from './auth-wrapper.component';
                             />
                         </ng-container>
                         <ng-container *ngIf="errorMessage">
-                            <div class="text-rose-500 mb-6">
+                            <div class="text-rose-500 mb-6" *ngIf="!errorMessage.includes('already been verified')">
                                 <i class="pi pi-times-circle" style="font-size: 3.5rem"></i>
                             </div>
-                            <h1 class="text-2xl font-bold">Verification Failed</h1>
+                            <div class="text-amber-500 mb-6" *ngIf="errorMessage.includes('already been verified')">
+                                <i class="pi pi-check-circle" style="font-size: 3.5rem"></i>
+                            </div>
+                            <h1 class="text-2xl font-bold" *ngIf="!errorMessage.includes('already been verified')">Verification Failed</h1>
+                            <h1 class="text-2xl font-bold" *ngIf="errorMessage.includes('already been verified')">Already Verified</h1>
                             <p class="opacity-50 mt-2">
                                 {{ errorMessage }}
                             </p>
@@ -85,8 +89,16 @@ export class VerifyEmailComponent implements OnInit {
             error: (error) => {
                 this.isLoading = false;
                 if (error.status === 400) {
-                    this.errorMessage =
-                        'The verification link is invalid or has expired. Please request a new verification email.';
+                    // Check the specific error message from the backend
+                    const errorMessage = error.error?.message || error.message || '';
+                    
+                    if (errorMessage.includes('already been verified')) {
+                        this.errorMessage = 'This email address has already been verified. You can now log in to your account.';
+                    } else if (errorMessage.includes('already been used')) {
+                        this.errorMessage = 'This verification link has already been used. Please request a new verification email.';
+                    } else {
+                        this.errorMessage = 'The verification link is invalid or has expired. Please request a new verification email.';
+                    }
                 } else {
                     this.errorMessage = 'An error occurred during verification. Please try again.';
                 }

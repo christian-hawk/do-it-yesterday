@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+    BadRequestException,
+    forwardRef,
+    Inject,
+    Injectable,
+    NotFoundException,
+    UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JWTService } from '@qc/modules/common';
 import { User, UserBasicInfo, UserService } from '@qc/modules/users';
@@ -17,16 +24,20 @@ import {
 import { AuthLogService } from './auth-log.service';
 import { TokenService } from './token.service';
 import { ChallengeService } from './challenge.service';
+import { EventsService } from '@qc/modules/events/events.service';
+import { PasswordMigrationFailureEvent, PasswordMigrationSuccessEvent } from '../interfaces/password-migration-event.interface';
 
 @Injectable()
 export class AuthService {
     constructor(
+        @Inject(forwardRef(() => UserService))
         private readonly userService: UserService,
         private readonly jwtService: JWTService,
         private readonly configService: ConfigService,
         private readonly authLogService: AuthLogService,
         private readonly tokenService: TokenService,
         private readonly challengeService: ChallengeService,
+        private readonly eventsService: EventsService,
     ) {}
 
     /**
@@ -63,6 +74,67 @@ export class AuthService {
                 );
             }
             return null;
+        }
+
+        // Handle gradual password migration from bcrypt to Argon2id
+        if (
+            user.password?.startsWith('$2a$') ||
+            user.password?.startsWith('$2b$') ||
+            user.password?.startsWith('$2y$')
+        ) {
+            try {
+                // Migrate the password to Argon2id
+                await this.userService.migratePasswordToArgon2id(user.id, password);
+                
+                // Log successful migration
+                console.log(`✅ Migrated user ${user.email} password to Argon2id`);
+                
+                // Emit success event for monitoring
+                const successEvent: PasswordMigrationSuccessEvent = {
+                    userId: user.id,
+                    userEmail: user.email,
+                    migrationContext: {
+                        timestamp: new Date().toISOString(),
+                        userAgent: req.headers['user-agent'],
+                        ipAddress: req.ip,
+                    },
+                };
+                this.eventsService.sendEvent({
+                    data: { type: 'PASSWORD_MIGRATION_SUCCESS', ...successEvent },
+                });
+            } catch (error) {
+                // Enhanced error logging with structured data
+                console.error(`Failed to migrate password for user ${user.email}:`, {
+                    userId: user.id,
+                    userEmail: user.email,
+                    error: error.message,
+                    stack: error.stack,
+                });
+                
+                // Log migration failure for monitoring and alerting
+                await this.authLogService.logPasswordMigrationFailure(user.id, req, error as Error);
+                
+                // Emit failure event for real-time monitoring
+                const failureEvent: PasswordMigrationFailureEvent = {
+                    userId: user.id,
+                    userEmail: user.email,
+                    error: {
+                        message: (error as Error).message,
+                        name: (error as Error).name,
+                        stack: (error as Error).stack,
+                    },
+                    migrationContext: {
+                        timestamp: new Date().toISOString(),
+                        userAgent: req.headers['user-agent'],
+                        ipAddress: req.ip,
+                    },
+                };
+                this.eventsService.sendEvent({
+                    data: { type: 'PASSWORD_MIGRATION_FAILURE', ...failureEvent },
+                });
+                
+                // Continue with login even if migration fails
+            }
         }
 
         await this.userService.resetFailedLoginAttempts(user.id);
@@ -178,11 +250,26 @@ export class AuthService {
      */
     public async resetPassword({ token, req }: PasswordResetPayload): Promise<ChallengeOutput> {
         try {
-            await this.jwtService.verifyAsync(token);
+            // First validate JWT token expiration and structure
+            const decodedToken = await this.jwtService.verifyAsync<{ sub: string; email: string; purpose: string }>(
+                token,
+            );
+
+            // Verify the token purpose is for password reset
+            if (decodedToken.purpose !== 'password-reset') {
+                throw new BadRequestException('Invalid token purpose');
+            }
+
             const user = await this.userService.findForPasswordReset(token);
             if (!user || user.passwordResetToken !== token) {
-                throw new BadRequestException('Invalid password reset token');
+                throw new BadRequestException('Invalid or expired password reset token');
             }
+
+            // Verify the token belongs to the user
+            if (decodedToken.sub !== user.id) {
+                throw new BadRequestException('Token does not match user');
+            }
+
             return this.challengeService.processNextChallenge({
                 userId: user.id,
                 token: null,

@@ -2,6 +2,8 @@ import {
     BadRequestException,
     ConflictException,
     ForbiddenException,
+    forwardRef,
+    Inject,
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
@@ -26,6 +28,7 @@ export class MfaService {
     private readonly totpOptions: Parameters<typeof authenticator.create>[0];
 
     constructor(
+        @Inject(forwardRef(() => UserService))
         private readonly userService: UserService,
         private readonly mfaRepository: MfaRepository,
         private readonly configService: ConfigService,
