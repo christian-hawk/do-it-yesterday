@@ -94,7 +94,7 @@ export class AuditLogListener {
                 actorUserId: event.userId,
                 actorType: event.userId ? AuditActorType.USER : AuditActorType.ANONYMOUS,
                 subjectType: 'user',
-                subjectId: event.userId ?? event.email,
+                subjectId: event.userId ?? event.email ?? '',
                 action: event.failureType,
                 outcome: AuditOutcome.FAILURE,
                 ipAddress: event.ipAddress,

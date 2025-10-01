@@ -136,7 +136,7 @@ export class AuthLogService {
         await this.authLogRepository.createAuthLog({
             userId,
             userAgentId: userAgentEntity.id,
-            ipAddress,
+            ipAddress: ipAddress ?? undefined,
             fingerprint: deviceSignature.identifierType === 'fingerprint' ? deviceSignature.value : null,
             type,
             details,

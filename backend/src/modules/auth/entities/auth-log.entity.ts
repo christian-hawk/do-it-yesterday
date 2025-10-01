@@ -41,8 +41,8 @@ export class AuthLogEntity {
     userAgent: UserAgentEntity;
 
     @ApiProperty({ description: 'IP address from which the attempt was made' })
-    @Column({ type: 'varchar', length: 45 })
-    ipAddress: string;
+    @Column({ type: 'varchar', length: 45, nullable: true })
+    ipAddress: string | null;
 
     @ApiProperty({ description: 'Device fingerprint hash' })
     @Column({ type: 'varchar', length: 255, nullable: true })
