@@ -112,7 +112,6 @@ export class UserEntity implements User {
                 return await bcrypt.compare(attempt, this.password);
             }
 
-            // Check if password needs migration
             console.error('Unknown password hash format:', this.password.substring(0, 20) + '...');
             return false;
         } catch (error) {

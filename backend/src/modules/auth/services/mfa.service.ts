@@ -12,7 +12,6 @@ import { HelpersService, PaginatedResult } from '@qc/modules/common';
 import { TwilioService } from '@qc/modules/notifications';
 import { UserService } from '@qc/modules/users';
 import { MfaStatus, MfaType } from '@qc/shared/enums';
-import * as bcrypt from 'bcrypt';
 import { addMinutes, differenceInSeconds, isAfter } from 'date-fns';
 import { authenticator } from 'otplib';
 import { ConfigKey } from 'src/core/enums';

@@ -1,47 +1,93 @@
 import { Injectable } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Request } from 'express';
 import { AuthLogRepository } from '../repositories/auth-log.repository';
 import { AuthLogType } from '../enums/auth-log-type.enum';
 import { UserAgentService } from './user-agent.service';
+import { AuthFailedEvent } from '../../audit/events';
+import { AuditAction } from '../../audit/enums';
 
 @Injectable()
 export class AuthLogService {
     constructor(
         private readonly authLogRepository: AuthLogRepository,
         private readonly userAgentService: UserAgentService,
+        private readonly eventEmitter: EventEmitter2,
     ) {}
 
     /**
      * Logs a failed login attempt for security monitoring.
      *
      * @param userId - The user ID (null if user not found)
+     * @param email - The email used in the login attempt
      * @param req - Express request object containing client information
      * @returns Promise that resolves when the log entry is created
      */
-    async logFailedLogin(userId: string | null, req: Request): Promise<void> {
+    async logFailedLogin(userId: string | null, email: string, req: Request): Promise<void> {
         await this.createAuthLog(userId, req, AuthLogType.INVALID_PASSWORD);
+
+        // Emit audit event
+        this.eventEmitter.emit(
+            'auth.failed',
+            new AuthFailedEvent(
+                userId,
+                email,
+                AuditAction.LOGIN_FAILED,
+                'Invalid password',
+                req.ip ?? null,
+                req.headers['user-agent'] || 'Unknown',
+            ),
+        );
     }
 
     /**
      * Logs an invalid MFA code attempt for security monitoring.
      *
      * @param userId - The user's unique identifier
+     * @param email - The email of the user
      * @param req - Express request object containing client information
      * @returns Promise that resolves when the log entry is created
      */
     async logInvalidMfaCode(userId: string, req: Request): Promise<void> {
         await this.createAuthLog(userId, req, AuthLogType.INVALID_MFA_CODE);
+
+        // Emit audit event
+        this.eventEmitter.emit(
+            'auth.failed',
+            new AuthFailedEvent(
+                userId,
+                null,
+                AuditAction.MFA_FAILED,
+                'Invalid MFA code',
+                req.ip ?? null,
+                req.headers['user-agent'] || 'Unknown',
+            ),
+        );
     }
 
     /**
      * Logs an invalid device verification attempt for security monitoring.
      *
      * @param userId - The user's unique identifier
+     * @param email - The email of the user
      * @param req - Express request object containing client information
      * @returns Promise that resolves when the log entry is created
      */
     async logInvalidDeviceVerification(userId: string, req: Request): Promise<void> {
         await this.createAuthLog(userId, req, AuthLogType.INVALID_DEVICE_VERIFICATION);
+
+        // Emit audit event
+        this.eventEmitter.emit(
+            'auth.failed',
+            new AuthFailedEvent(
+                userId,
+                null,
+                AuditAction.DEVICE_VERIFICATION_FAILED,
+                'Invalid device verification',
+                req.ip ?? null,
+                req.headers['user-agent'] || 'Unknown',
+            ),
+        );
     }
 
     /**
@@ -83,7 +129,7 @@ export class AuthLogService {
         details?: Record<string, any>,
     ): Promise<void> {
         const userAgent = req.headers['user-agent'] || 'Unknown';
-        const ipAddress = req.ip || '0.0.0.0';
+        const ipAddress = req.ip ?? null;
         const deviceSignature = this.userAgentService.createDeviceSignature(req);
         const userAgentEntity = await this.userAgentService.findOrCreateUserAgent(userAgent);
 

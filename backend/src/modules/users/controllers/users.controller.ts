@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
@@ -6,6 +6,7 @@ import { ApiResourceResponse } from '@qc/modules/common';
 import { UserResponseDto } from '@qc/shared/dto/backend';
 import { AdminRegisterRequestDto } from '../dto/admin-register-request.dto';
 import { plainToInstance } from 'class-transformer';
+import { Request } from 'express';
 import { UserBasicInfo } from '../interfaces';
 import { UserSubjects } from '../enums';
 import { UserService } from '../services';
@@ -31,12 +32,16 @@ export class UsersController {
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
     @ApiResponse({ status: 403, description: 'Forbidden - Requires System Admin role.' })
     @ApiResponse({ status: 409, description: 'Conflict (email already exists).' })
-    async register(@Body() { email }: AdminRegisterRequestDto): Promise<{ message: string; user: UserResponseDto }> {
-        // Generate a temporary password using the PasswordService
+    async register(
+        @Body() { email }: AdminRegisterRequestDto,
+        @Req() req: Request & { user?: UserBasicInfo },
+        @GetCurrentUser() currentUser: UserBasicInfo,
+    ): Promise<{ message: string; user: UserResponseDto }> {
+        // Generate a temporary password
         const tempPassword = this.passwordService.generateTemporaryPassword();
 
         // Register user with temporary password and activate immediately (admin-created users)
-        const user = await this.userService.registerAdminUser({ email, password: tempPassword });
+        const user = await this.userService.registerAdminUser({ email, password: tempPassword }, req, currentUser.id);
 
         // Send password setup email (like password reset but for initial setup)
         await this.passwordService.remindPassword({ email });

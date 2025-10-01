@@ -27,6 +27,7 @@ import { WarehousesModule } from './modules/warehouses/warehouses.module';
 import { SopsModule } from './modules/sops/sops.module';
 import { NotificationsModule } from '@qc/modules/notifications';
 import { RbacModule } from './modules/rbac/rbac.module';
+import { AuditModule } from './modules/audit/audit.module';
 
 @Module({
     imports: [
@@ -99,6 +100,7 @@ import { RbacModule } from './modules/rbac/rbac.module';
         ClientInformationRecordsModule,
         NotificationsModule,
         RbacModule,
+        AuditModule,
     ],
     controllers: [AppController],
     providers: [

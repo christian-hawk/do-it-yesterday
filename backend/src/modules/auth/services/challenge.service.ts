@@ -414,7 +414,7 @@ export class ChallengeService {
         }
         const isValid = await bcrypt.compare(code, device.verificationCode);
         if (!isValid) {
-            if (req) {
+            if (req && userId) {
                 await this.authLogService.logInvalidDeviceVerification(userId, req);
             }
             throw new BadRequestException('Invalid verification code.');

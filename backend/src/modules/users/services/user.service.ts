@@ -6,10 +6,12 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigKey } from '@qc/core/enums';
 import { PasswordHistoryService, PasswordHashingService } from '@qc/modules/auth/services';
 import { LoopsService } from '@qc/modules/notifications';
 import { DataSource } from 'typeorm';
+import { Request } from 'express';
 
 import { JWTService } from '@qc/modules/common';
 import { UserRole, UserStatus } from '@qc/shared/enums';
@@ -24,6 +26,7 @@ import {
     UserWithResetTokenFields,
 } from '../interfaces';
 import { UserRepository } from '../repositories';
+import { UserCreatedEvent, UserActivatedEvent } from '../../audit/events';
 
 @Injectable()
 export class UserService {
@@ -35,6 +38,7 @@ export class UserService {
         private readonly passwordHashingService: PasswordHashingService,
         private readonly dataSource: DataSource,
         private readonly loopsService: LoopsService,
+        private readonly eventEmitter: EventEmitter2,
     ) {}
 
     /**
@@ -73,11 +77,12 @@ export class UserService {
      * Creates user account in PENDING status and generates verification token.
      *
      * @param data - Registration data including email, password, and other user details
+     * @param req - Express request object for audit context (IP address, user agent)
      * @returns Promise containing the created user entity
      * @throws {ConflictException} When email is already registered
      * @throws {InternalServerErrorException} When user creation fails
      */
-    async register(data: RegisterPayload): Promise<UserEntity> {
+    async register(data: RegisterPayload, req?: Request): Promise<UserEntity> {
         const existingUser = await this.findForEmailCheck(data.email);
         if (existingUser) {
             throw new ConflictException('Email already registered');
@@ -105,6 +110,19 @@ export class UserService {
                 verificationLink,
             });
 
+            // Emit audit event for user creation
+            this.eventEmitter.emit(
+                'user.created',
+                new UserCreatedEvent(
+                    user.id,
+                    user.email,
+                    undefined, // organizationId not available in this context
+                    undefined, // createdBy (self-registration)
+                    req?.ip || undefined, // IP address from request
+                    req?.headers['user-agent'] || 'Unknown', // User agent from request
+                ),
+            );
+
             return user;
         } catch (error) {
             console.error('Could not register user', error);
@@ -117,11 +135,13 @@ export class UserService {
      * Creates user account in ACTIVE status (no email verification required).
      *
      * @param data - Registration data including email and password
+     * @param req - Express request object for audit context (IP address, user agent)
+     * @param createdBy - ID of the admin user who created this account
      * @returns Promise containing the created user entity
      * @throws {ConflictException} When email is already registered
      * @throws {InternalServerErrorException} When user creation fails
      */
-    async registerAdminUser(data: RegisterPayload): Promise<UserEntity> {
+    async registerAdminUser(data: RegisterPayload, req?: Request, createdBy?: string): Promise<UserEntity> {
         const existingUser = await this.findForEmailCheck(data.email);
         if (existingUser) {
             throw new ConflictException('Email already registered');
@@ -137,6 +157,31 @@ export class UserService {
                 role: UserRole.AUDITOR,
                 status: UserStatus.ACTIVE, // Activate immediately
             });
+
+            // Emit audit events for admin-created user
+            this.eventEmitter.emit(
+                'user.created',
+                new UserCreatedEvent(
+                    user.id,
+                    user.email,
+                    undefined, // organizationId not available in this context
+                    createdBy, // ID of the admin user who created this account
+                    req?.ip || undefined, // IP address from request
+                    req?.headers['user-agent'] || 'Unknown', // User agent from request
+                ),
+            );
+
+            // Admin-created users are immediately activated
+            this.eventEmitter.emit(
+                'user.activated',
+                new UserActivatedEvent(
+                    user.id,
+                    'admin',
+                    createdBy, // ID of the admin user who activated this account
+                    req?.ip || undefined, // IP address from request
+                    req?.headers['user-agent'] || 'Unknown', // User agent from request
+                ),
+            );
 
             return user;
         } catch (error) {

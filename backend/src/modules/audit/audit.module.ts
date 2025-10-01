@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AuditLogEntity } from './entities';
+import { AuditLogRepository } from './repositories';
+import { AuditLogService } from './services';
+import { AuditLogListener } from './listeners';
+import { AuditInterceptor } from './interceptors';
+import { AuthModule } from '../auth/auth.module';
+
+@Module({
+    imports: [
+        TypeOrmModule.forFeature([AuditLogEntity]),
+        AuthModule, // For UserAgentService dependency
+    ],
+    providers: [
+        AuditLogRepository,
+        AuditLogService,
+        AuditLogListener,
+        {
+            provide: APP_INTERCEPTOR,
+            useClass: AuditInterceptor,
+        },
+    ],
+    exports: [AuditLogService],
+})
+export class AuditModule {}

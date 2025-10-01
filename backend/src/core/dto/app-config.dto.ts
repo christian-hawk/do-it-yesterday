@@ -72,11 +72,11 @@ export class AppConfigDto {
     passwordResetExpirationMinutes: number;
 
     @IsBoolean()
-    @Transform(({ value }) => boolString(value))
+    @Transform(({ value }) => boolString(String(value)))
     mfaRequired: boolean;
 
     @IsBoolean()
-    @Transform(({ value }) => boolString(value))
+    @Transform(({ value }) => boolString(String(value)))
     deviceVerificationRequired: boolean;
 
     @IsInt()
@@ -108,7 +108,7 @@ export class AppConfigDto {
     passwordExpirationDays: number;
 
     @IsBoolean()
-    @Transform(({ value }) => boolString(value))
+    @Transform(({ value }) => boolString(String(value)))
     debug: boolean;
 
     @IsOptional()

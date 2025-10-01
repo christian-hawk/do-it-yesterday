@@ -65,7 +65,7 @@ export class AuthService {
         }
         const isPasswordValid = await user.comparePassword(password);
         if (!isPasswordValid) {
-            await this.authLogService.logFailedLogin(user.id, req);
+            await this.authLogService.logFailedLogin(user.id, user.email, req);
             const failedAttempts = await this.userService.incrementFailedLoginAttempts(user.id);
             if (failedAttempts >= this.configService.get<number>(ConfigKey.MAX_FAILED_LOGIN_ATTEMPTS, 10)) {
                 await this.userService.blockUserAccount(user.id);

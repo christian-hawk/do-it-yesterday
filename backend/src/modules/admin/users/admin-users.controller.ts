@@ -15,12 +15,13 @@ import { GetCurrentUser, JWTAuthGuard } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { UserSubjects, UserBasicInfo } from '@qc/modules/users';
+import { Audited } from '../../audit/decorators';
+import { AuditAction } from '../../audit/enums';
 import { AdminUsersService } from './admin-users.service';
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
 import { AssignRoleDto, UserPaginationQueryDto } from './dto';
 import { UserResponseDto } from '@qc/shared/dto/backend';
-import { UserRole } from '@qc/shared/enums';
 
 @ApiTags('Admin - Users')
 @Controller('admin/users')
@@ -87,6 +88,12 @@ export class AdminUsersController {
         return plainToInstance(UserResponseDto, data);
     }
 
+    @Audited({
+        action: AuditAction.ADMIN_ROLE_ASSIGNED,
+        subjectType: 'user',
+        subjectIdParam: 'id',
+        includeRequestBody: true,
+    })
     @Put(':id/role')
     @CheckAbilities({ action: CaslAction.Update, subject: UserSubjects.USER_DETAILS })
     @HttpCode(HttpStatus.OK)
@@ -117,6 +124,12 @@ export class AdminUsersController {
         return this.adminUsersService.assignUserRole(userId, assignRoleDto, currentUser);
     }
 
+    @Audited({
+        action: AuditAction.ACCOUNT_DEACTIVATED,
+        subjectType: 'user',
+        subjectIdParam: 'id',
+        includeRequestBody: false,
+    })
     @Post(':id/block')
     @CheckAbilities({ action: CaslAction.Update, subject: UserSubjects.USER_DETAILS })
     @HttpCode(HttpStatus.OK)
@@ -146,6 +159,12 @@ export class AdminUsersController {
         return this.adminUsersService.blockUser(userId, currentUser);
     }
 
+    @Audited({
+        action: AuditAction.ACCOUNT_ACTIVATED,
+        subjectType: 'user',
+        subjectIdParam: 'id',
+        includeRequestBody: false,
+    })
     @Post(':id/unblock')
     @CheckAbilities({ action: CaslAction.Update, subject: UserSubjects.USER_DETAILS })
     @HttpCode(HttpStatus.OK)
