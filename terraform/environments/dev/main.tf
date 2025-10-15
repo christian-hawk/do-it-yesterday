@@ -261,19 +261,19 @@ module "ec2_bastion" {
   additional_tags        = var.additional_tags
 }
 
-# module "s3" {
-#   source = "../../modules/s3"
+module "s3" {
+  source = "../../modules/s3"
 
-#   environment = var.environment
-#   name        = var.name
-#   buckets = {
-#     "qc-public" = {
-#       versioning = true
-#       public     = true
-#     },
-#   }
-#   additional_tags = var.additional_tags
-# }
+  environment = var.environment
+  name        = var.name
+  buckets = {
+    "qc-documents" = {
+      versioning = false
+      public     = false
+    },
+  }
+  additional_tags = var.additional_tags
+}
 
 # module "ses" {
 #   source = "../../modules/ses"
