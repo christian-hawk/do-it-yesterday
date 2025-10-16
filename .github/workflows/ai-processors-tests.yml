@@ -1,0 +1,124 @@
+name: AI Processors Tests
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'ai-processors/**'
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'ai-processors/**'
+  workflow_dispatch:
+
+jobs:
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      JOBS_TABLE_NAME: test-jobs-table
+      BUCKET_NAME: test-bucket
+      STATE_MACHINE_ARN: arn:aws:states:us-east-1:000000000000:stateMachine:test
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+          cache-dependency-path: 'ai-processors/requirements.txt'
+
+      - name: Install dependencies
+        working-directory: ai-processors
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        working-directory: ai-processors
+        run: |
+          python -m pytest tests/unit/ -v --tb=short --cov=src --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage report
+        uses: codecov/codecov-action@v4
+        if: always()
+        with:
+          files: ./ai-processors/coverage.xml
+          flags: unit-tests
+          name: unit-tests-coverage
+        continue-on-error: true
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_ENDPOINT_URL: http://localhost:4566
+      JOBS_TABLE_NAME: JobsTable
+      BUCKET_NAME: doc-pipe-poc-bucket
+
+    services:
+      localstack:
+        image: localstack/localstack:4.9
+        ports:
+          - 4566:4566
+        env:
+          SERVICES: iam,logs,apigateway,s3,dynamodb,stepfunctions,lambda
+          DEBUG: 1
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+          cache-dependency-path: 'ai-processors/requirements.txt'
+
+      - name: Install dependencies
+        working-directory: ai-processors
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Wait for LocalStack
+        run: |
+          timeout 60 bash -c 'until curl -s --fail http://localhost:4566/_localstack/health > /dev/null 2>&1; do echo "Waiting for LocalStack..."; sleep 2; done'
+          echo "LocalStack is ready!"
+
+      - name: Deploy infrastructure to LocalStack
+        working-directory: ai-processors
+        run: |
+          chmod +x scripts/deploy_all.sh
+          ./scripts/deploy_all.sh
+
+      - name: Run integration tests
+        working-directory: ai-processors
+        run: |
+          python -m pytest tests/integration/ -v --tb=short
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-test-results
+          path: ai-processors/test-results/
+        continue-on-error: true

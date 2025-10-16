@@ -1,0 +1,189 @@
+"""Persistence Task Lambda - Final workflow step for success and failure paths.
+
+Updates DynamoDB with final job status, metrics, and results.
+"""
+
+import os
+from decimal import Decimal
+from botocore.exceptions import ClientError
+
+from src.shared.models import JobStatus, LLMTokenUsage
+from src.shared.services import DynamoDBService
+from src.shared.utils import get_logger, get_current_timestamp
+
+# Initialize logger
+logger = get_logger("persistence_task")
+
+# Initialize services
+BUCKET_NAME = os.environ['BUCKET_NAME']
+JOBS_TABLE_NAME = os.environ['JOBS_TABLE_NAME']
+ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
+
+dynamodb_service = DynamoDBService(table_name=JOBS_TABLE_NAME, endpoint_url=ENDPOINT_URL)
+
+
+def lambda_handler(event, context):
+    """Lambda handler for persistence task.
+
+    Handles TWO scenarios:
+    - SUCCESS: Receives jobId, ocrResult, llmResult
+    - FAILURE: Receives jobId, workflowStatus='FAILED', error
+
+    Args:
+        event: Step Functions input.
+        context: Lambda context object.
+
+    Returns:
+        Simple response dict with jobId and status.
+    """
+    job_id = event['jobId']
+
+    # Check if this is failure path
+    is_failure = event.get('workflowStatus') == 'FAILED'
+
+    if is_failure:
+        return handle_failure(event, job_id)
+    else:
+        return handle_success(event, job_id)
+
+
+def handle_success(event, job_id):
+    """Handle success path - update DynamoDB with all metrics.
+
+    Args:
+        event: Step Functions event with ocrResult and llmResult.
+        job_id: Job identifier.
+
+    Returns:
+        Response dict with jobId and status.
+    """
+    logger.info(f"Persisting successful job", extra={"job_id": job_id})
+
+    try:
+        # Extract metadata from OCR result
+        ocr_result = event['ocrResult']
+        confidence = ocr_result['confidence']
+        ocr_processing_time = ocr_result['ocr_processing_time_seconds']
+
+        # Extract metadata from LLM result
+        llm_result = event['llmResult']
+        result_s3_key = llm_result['s3_result_key']
+        llm_processing_time = llm_result['llm_processing_time_seconds']
+        token_usage = llm_result['token_usage']
+
+        # Format S3 result URL
+        result_url = f"s3://{BUCKET_NAME}/{result_s3_key}"
+
+        # Get current timestamp
+        updated_at = get_current_timestamp()
+
+        # Prepare DynamoDB updates (convert floats to Decimal for DynamoDB)
+        updates = {
+            'status': JobStatus.COMPLETED,
+            'confidence': Decimal(str(confidence)),
+            'result_url': result_url,
+            'updated_at': updated_at,
+            'ocr_processing_time_seconds': Decimal(str(ocr_processing_time)),
+            'llm_processing_time_seconds': Decimal(str(llm_processing_time)),
+            'llm_token_usage': token_usage
+        }
+
+        logger.info(
+            f"Persisting job completion - confidence: {confidence:.2f}%, "
+            f"OCR: {ocr_processing_time:.2f}s, LLM: {llm_processing_time:.2f}s",
+            extra={"job_id": job_id}
+        )
+
+        # Update DynamoDB
+        dynamodb_service.update_job(job_id, updates)
+
+        logger.info(
+            f"Job completed successfully - confidence: {confidence:.2f}%, "
+            f"OCR: {ocr_processing_time:.2f}s, LLM: {llm_processing_time:.2f}s, "
+            f"tokens: {token_usage['prompt_tokens']} + {token_usage['completion_tokens']}",
+            extra={"job_id": job_id}
+        )
+
+        response = {
+            "jobId": job_id,
+            "status": "COMPLETED",
+            "resultUrl": result_url,
+            "message": "Job persisted successfully"
+        }
+
+        logger.info(
+            f"Returning response to Step Functions: {response}",
+            extra={"job_id": job_id}
+        )
+
+        return response
+
+    except ClientError as e:
+        logger.error(
+            f"DynamoDB error persisting job: {str(e)}",
+            extra={"job_id": job_id},
+            exc_info=True
+        )
+        raise
+
+    except Exception as e:
+        logger.error(
+            f"Unexpected error persisting job: {str(e)}",
+            extra={"job_id": job_id},
+            exc_info=True
+        )
+        raise
+
+
+def handle_failure(event, job_id):
+    """Handle failure path - update DynamoDB with error details.
+
+    Args:
+        event: Step Functions event with error object.
+        job_id: Job identifier.
+
+    Returns:
+        Response dict with jobId and status.
+    """
+    logger.info(f"Persisting failed job", extra={"job_id": job_id})
+
+    try:
+        # Extract error details
+        error = event.get('error', {})
+        error_type = error.get('Error', 'Unknown')
+        error_cause = error.get('Cause', 'No details')
+
+        # Get current timestamp
+        updated_at = get_current_timestamp()
+
+        # Prepare DynamoDB updates
+        updates = {
+            'status': JobStatus.FAILED,
+            'error_message': f"{error_type}: {error_cause}",
+            'updated_at': updated_at
+        }
+
+        # Update DynamoDB
+        dynamodb_service.update_job(job_id, updates)
+
+        logger.error(
+            f"Job marked as failed - error: {error_type}: {error_cause}",
+            extra={"job_id": job_id}
+        )
+
+        return {
+            "jobId": job_id,
+            "status": "FAILED",
+            "errorMessage": f"{error_type}: {error_cause}",
+            "message": "Job marked as failed"
+        }
+
+    except Exception as e:
+        # For failure path, log error but allow workflow to proceed to terminal Fail state
+        logger.error(
+            f"Error persisting failure (will proceed to Fail state): {str(e)}",
+            extra={"job_id": job_id},
+            exc_info=True
+        )
+        # Re-raise to let Step Functions handle it
+        raise

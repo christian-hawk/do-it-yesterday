@@ -1,0 +1,67 @@
+locals {
+  state_machine_name              = "${var.environment}-${var.name}-pdf-parser-sfn"
+  step_functions_role_name        = "${var.environment}-${var.name}-sfn-role"
+  definition_template             = "state_machine.json.tpl"         
+  step_functions_managed_policies = []
+}
+
+
+
+data "aws_iam_policy_document" "sfn_trust" {
+  statement {
+    effect = "Allow"
+    principals {
+      type        = "Service"
+      identifiers = ["states.amazonaws.com"]
+    }
+    actions = ["sts:AssumeRole"]
+  }
+}
+
+resource "aws_iam_role" "step_functions" {
+  name               = local.step_functions_role_name
+  assume_role_policy = data.aws_iam_policy_document.sfn_trust.json
+  tags               = try(var.additional_tags, null) != null ? merge(var.additional_tags, { Name = local.step_functions_role_name }) : { Name = local.step_functions_role_name }
+}
+
+resource "aws_iam_role_policy_attachment" "sfn_managed" {
+  for_each   = toset(local.step_functions_managed_policies)
+  role       = aws_iam_role.step_functions.name
+  policy_arn = each.value
+}
+
+resource "aws_sfn_state_machine" "pipeline" {
+  name     = local.state_machine_name
+  role_arn = aws_iam_role.step_functions.arn
+
+  definition = templatefile("${path.module}/${local.definition_template}", {
+    ocr_lambda_arn         = aws_lambda_function.ocr_task.arn
+    llm_lambda_arn         = aws_lambda_function.llm_task.arn
+    persistence_lambda_arn = aws_lambda_function.persistence_task.arn
+    webhook_lambda_arn     = aws_lambda_function.webhook_task.arn
+  })
+
+  tags = merge(var.additional_tags, { Name = local.state_machine_name })
+}
+
+data "aws_iam_policy_document" "sfn_invoke_lambda" {
+  statement {
+    effect = "Allow"
+    actions = [
+      "lambda:InvokeFunction",
+      "lambda:InvokeAsync"
+    ]
+    resources = [
+      aws_lambda_function.ocr_task.arn,
+      aws_lambda_function.llm_task.arn,
+      aws_lambda_function.persistence_task.arn,
+      aws_lambda_function.webhook_task.arn
+    ]
+  }
+}
+
+resource "aws_iam_role_policy" "sfn_invoke_lambda" {
+  name   = "${local.state_machine_name}-invoke-lambda"
+  role   = aws_iam_role.step_functions.id
+  policy = data.aws_iam_policy_document.sfn_invoke_lambda.json
+}

@@ -1,0 +1,148 @@
+#!/bin/bash
+set -e
+
+# Deploy all Lambda functions to LocalStack
+# Requires: STATE_MACHINE_ARN environment variable
+
+# Load .env file if it exists
+if [ -f .env ]; then
+    echo "Loading environment variables from .env file..."
+    export $(grep -v '^#' .env | xargs)
+    echo "✓ Environment variables loaded"
+else
+    echo "No .env file found, using system environment variables"
+fi
+
+ENDPOINT_URL="http://localhost:4566"
+REGION="us-east-1"
+ACCOUNT_ID="000000000000"
+RUNTIME="python3.13"
+HANDLER="handler.lambda_handler"
+ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/lambda-execution-role"
+
+TABLE_NAME="JobsTable"
+BUCKET_NAME="doc-pipe-poc-bucket"
+# Note: Don't set AWS_ENDPOINT_URL - LocalStack will automatically configure it for Lambda execution
+BASE_ENV="JOBS_TABLE_NAME=${TABLE_NAME},BUCKET_NAME=${BUCKET_NAME},AWS_REGION=${REGION},LOG_LEVEL=DEBUG,IS_LOCAL_DEV=${IS_LOCAL_DEV:-false}"
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+[ -z "$STATE_MACHINE_ARN" ] && echo -e "${YELLOW}Warning: STATE_MACHINE_ARN not set${NC}"
+
+deploy_lambda() {
+    local function_name="$1"
+    local zip_name="$2"
+    local timeout="$3"
+    local memory="${4:-128}"
+    local extra_env="${5:-}"
+    local layer_arns="${6:-}"
+
+    local zip_file="dist/${zip_name}.zip"
+    local env_vars="$BASE_ENV"
+    [ -n "$extra_env" ] && env_vars="${env_vars},${extra_env}"
+
+    echo "Deploying ${function_name}..."
+    echo "  Zip: ${zip_file}"
+    echo "  Timeout: ${timeout}s, Memory: ${memory}MB"
+    [ -n "$layer_arns" ] && echo "  Layers: ${layer_arns}"
+
+    if aws --endpoint-url="$ENDPOINT_URL" lambda get-function --function-name "$function_name" &>/dev/null; then
+        echo "  Updating existing function..."
+        aws --endpoint-url="$ENDPOINT_URL" lambda update-function-code \
+            --function-name "$function_name" \
+            --zip-file "fileb://${zip_file}" > /dev/null
+
+        # Update configuration with optional layers
+        local update_args=()
+        [ -n "$layer_arns" ] && update_args+=(--layers "$layer_arns")
+
+        aws --endpoint-url="$ENDPOINT_URL" lambda update-function-configuration \
+            --function-name "$function_name" \
+            --timeout "$timeout" \
+            --memory-size "$memory" \
+            --environment Variables="{${env_vars}}" \
+            "${update_args[@]}" > /dev/null
+    else
+        echo "  Creating new function..."
+        local create_args=()
+        [ -n "$layer_arns" ] && create_args+=(--layers "$layer_arns")
+
+        aws --endpoint-url="$ENDPOINT_URL" lambda create-function \
+            --function-name "$function_name" \
+            --runtime "$RUNTIME" \
+            --role "$ROLE_ARN" \
+            --handler "$HANDLER" \
+            --zip-file "fileb://${zip_file}" \
+            --timeout "$timeout" \
+            --memory-size "$memory" \
+            --environment Variables="{${env_vars}}" \
+            "${create_args[@]}" > /dev/null
+    fi
+
+    echo -e "${GREEN}✓ ${function_name} deployed successfully${NC}"
+}
+
+echo "=========================================="
+echo "Packaging Lambda functions..."
+echo "=========================================="
+./scripts/package_lambda.sh api_handler
+./scripts/package_lambda.sh ocr_task
+./scripts/package_lambda.sh llm_task
+./scripts/package_lambda.sh persistence_task
+./scripts/package_lambda.sh webhook_task
+echo ""
+
+echo "=========================================="
+echo "Deploying Lambda functions to LocalStack"
+echo "Endpoint: ${ENDPOINT_URL}"
+echo "=========================================="
+deploy_lambda "api-handler" "api_handler" 60 128 "STATE_MACHINE_ARN=${STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:ocr-llm-pipeline}"
+
+# Create Lambda Function URL for api-handler
+echo "Creating Lambda Function URL for api-handler..."
+if aws --endpoint-url="$ENDPOINT_URL" lambda get-function-url-config --function-name api-handler &>/dev/null; then
+    echo -e "${YELLOW}✓ Lambda Function URL already exists${NC}"
+    FUNCTION_URL=$(aws --endpoint-url="$ENDPOINT_URL" lambda get-function-url-config --function-name api-handler --query 'FunctionUrl' --output text)
+else
+    FUNCTION_URL=$(aws --endpoint-url="$ENDPOINT_URL" lambda create-function-url-config \
+        --function-name api-handler \
+        --auth-type NONE \
+        --cors '{"AllowOrigins":["*"],"AllowMethods":["*"],"AllowHeaders":["*"]}' \
+        --query 'FunctionUrl' --output text)
+    echo -e "${GREEN}✓ Lambda Function URL created${NC}"
+fi
+echo "  Function URL: ${FUNCTION_URL}"
+echo ""
+
+# OCR Task with Textractor Layer (required for to_markdown() support)
+# Note: Don't set AWS_ENDPOINT_URL - LocalStack automatically configures it for Lambda execution
+OCR_EXTRA_ENV="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
+if [ "${IS_LOCAL_DEV}" = "true" ]; then
+    # Add AWS bridge bucket and credentials for real Textract
+    OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
+    OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
+    OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+    echo -e "${YELLOW}Using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
+else
+    echo "Using LocalStack Textract"
+fi
+
+# Verify Textractor Layer ARN is set (required)
+if [ -z "${TEXTRACTOR_LAYER_ARN}" ]; then
+    echo -e "\033[0;31mError: TEXTRACTOR_LAYER_ARN is required but not set${NC}"
+    echo "Deploy the layer first with: ./scripts/deploy_textractor_layer.sh"
+    exit 1
+fi
+
+deploy_lambda "ocr-task" "ocr_task" 300 512 "${OCR_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
+
+deploy_lambda "llm-task" "llm_task" 720 512 "GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-us-east-1}"
+deploy_lambda "persistence-task" "persistence_task" 120
+
+deploy_lambda "webhook-task" "webhook_task" 60 256
+
+echo ""
+echo "=========================================="
+echo -e "${GREEN}All Lambda functions deployed successfully!${NC}"
+echo "=========================================="

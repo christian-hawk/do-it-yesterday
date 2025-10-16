@@ -1,0 +1,52 @@
+# Tests Directory
+
+## Purpose
+
+Contains all test suites for the OCR + LLM Document Processing Pipeline.
+
+## Structure
+
+tests/
+├── unit/              # Fast, isolated unit tests (mocked dependencies)
+├── integration/       # Integration tests with AWS services via LocalStack
+├── e2e/              # End-to-end pipeline tests (full workflow)
+└── fixtures/         # Test data
+    ├── pdfs/         # Sample PDF documents
+    ├── schemas/      # JSON schemas for testing
+    └── upload_fixtures.sh
+
+## Test Categories
+
+- **unit/**: Test individual functions/classes in isolation. Very fast.
+- **integration/**: Test with real LocalStack services. Requires LocalStack running.
+- **e2e/**: Test complete workflows from API to results. Slowest, most comprehensive.
+
+## Test Fixtures
+
+PDFs:
+- client_record_small.pdf (804KB) - Fast tests
+- client_record_full.pdf (1.8MB, 73 pages) - Real-world testing
+- sample_invoice.pdf - Basic schema tests
+
+Schemas:
+- client_record_full.json - Complete schema (used for both PDFs)
+- invoice.json - Simple invoice schema
+
+Upload to S3:
+  ./tests/fixtures/upload_fixtures.sh
+
+## Running Tests
+
+pytest tests/ -v                    # All tests
+pytest tests/unit/ -v               # Unit tests only
+pytest tests/e2e/ -v                # E2E tests only
+pytest tests/ --cov=src             # With coverage
+
+See ../TESTING.md for comprehensive guide.
+
+## Developer Notes
+
+- LocalStack must be running on localhost:4566 for integration/e2e tests
+- E2E tests poll every 5s with 3min timeout (configurable in test_full_pipeline.py)
+- All PDFs stored locally in fixtures/pdfs/ and uploaded to S3 via script
+- E2E webhook tests validate API contract only (HTTP delivery tested in unit tests)

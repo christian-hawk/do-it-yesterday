@@ -1,0 +1,7 @@
+# LLM Task Lambda dependencies
+# Note: boto3 is pre-installed in AWS Lambda runtime, but listed here for local development
+# Using requests for direct Gemini API calls (avoids 80MB grpc dependency)
+
+boto3>=1.40.0
+pydantic>=2.9.0
+requests>=2.32.0

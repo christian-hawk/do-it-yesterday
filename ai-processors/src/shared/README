@@ -1,0 +1,119 @@
+# Shared Modules
+
+## Purpose
+
+Common code shared across all Lambda functions to ensure consistency and reduce duplication.
+
+## Modules
+
+### models.py
+**Purpose**: Pydantic data models (contracts) for type safety and validation
+
+**Key Models**:
+- `JobStatus` - Enum: PENDING, RUNNING, COMPLETED, FAILED
+- `CreateJobRequest` - API input (fileUrl, schema)
+- `CreateJobResponse` - API output (jobId, status)
+- `GetJobResponse` - Job status response with metadata
+- `OCRResult` - OCR task output (rawText, confidence, processingTime)
+- `LLMResult` - LLM task output (extractedData, confidence, tokenUsage)
+
+**Why Pydantic**:
+- Automatic validation
+- Type hints
+- JSON serialization
+- Clear contracts between Lambda functions
+
+---
+
+### services.py
+**Purpose**: AWS service clients (S3, DynamoDB) with consistent configuration
+
+**Classes**:
+- `S3Service` - Upload/download files, handles LocalStack endpoint
+- `DynamoDBService` - CRUD operations on JobsTable
+
+**Key Methods**:
+```python
+# S3
+s3.upload_json(bucket, key, data)
+s3.download_json(bucket, key)
+s3.upload_file(bucket, key, file_path)
+
+# DynamoDB
+dynamo.create_job(job_id, file_url, schema, schema_checksum)
+dynamo.update_job_status(job_id, status)
+dynamo.get_job(job_id)
+dynamo.update_job_results(job_id, result_url, confidence, ...)
+```
+
+**Configuration**:
+- Automatically detects LocalStack via AWS_ENDPOINT_URL env var
+- Handles credential management for real AWS vs LocalStack
+
+---
+
+### utils.py
+**Purpose**: Utility functions used across all Lambdas
+
+**Functions**:
+- `setup_logger(name)` - Configures structured JSON logging
+- `calculate_schema_checksum(schema)` - SHA256 hash for schema versioning
+- `format_iso_timestamp()` - ISO 8601 timestamps for DynamoDB
+
+**Logging**:
+All Lambdas use structured logging:
+```python
+logger = setup_logger(__name__)
+logger.info("Processing job", extra={"job_id": job_id, "status": "running"})
+```
+
+Output format:
+```json
+{
+  "timestamp": "2025-10-01T10:00:00Z",
+  "level": "INFO",
+  "message": "Processing job",
+  "job_id": "abc123",
+  "status": "running"
+}
+```
+
+---
+
+## Usage in Lambdas
+
+### Import Shared Modules
+```python
+from shared.models import OCRResult, JobStatus
+from shared.services import S3Service, DynamoDBService
+from shared.utils import setup_logger, calculate_schema_checksum
+```
+
+### Example: OCR Task
+```python
+def lambda_handler(event, context):
+    logger = setup_logger(__name__)
+    s3 = S3Service()
+
+    # Use models for type safety
+    file_url = event['fileUrl']
+
+    # Download from S3
+    file_data = s3.download_file(bucket, key)
+
+    # Return typed result
+    return OCRResult(
+        rawText=extracted_text,
+        confidence=confidence_score,
+        ocrProcessingTimeSeconds=processing_time
+    ).dict()
+```
+
+## Developer Notes
+
+- **models.py**: Add new models when introducing new Lambda contracts
+- **services.py**: Add new service clients (e.g., SQS, SNS) here
+- **utils.py**: Keep utility functions pure and stateless
+- All modules are packaged with each Lambda (included in zip)
+- Changes to shared/ require repackaging ALL Lambdas
+- Use type hints everywhere for better IDE support and validation

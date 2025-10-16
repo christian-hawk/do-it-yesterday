@@ -1,0 +1,212 @@
+# Step Functions
+
+## Purpose
+
+AWS Step Functions state machine definition that orchestrates the document processing pipeline.
+
+## Structure
+
+```
+step_functions/
+└── definitions/
+    └── ocr_llm_pipeline.json
+```
+
+## State Machine: ocr-llm-pipeline
+
+**Purpose**: Coordinates sequential execution of OCR → LLM → Persistence tasks
+
+**Workflow**:
+```
+START
+  ↓
+OCRTask (invoke ocr-task Lambda)
+  ↓
+LLMTask (invoke llm-task Lambda)
+  ↓
+PersistenceTask (invoke persistence-task Lambda)
+  ↓
+END
+```
+
+### States
+
+**OCRTask**
+- Type: Task (Lambda invoke)
+- Function: ocr-task
+- Input: `{ fileUrl, jobId }`
+- Output: `OCRResult` (rawText, confidence, processingTime)
+- Timeout: 5 minutes
+- Retry: None (single-pass for POC)
+
+**LLMTask**
+- Type: Task (Lambda invoke)
+- Function: llm-task
+- Input: `OCRResult + { schema, jobId }`
+- Output: `LLMResult` (extractedData, tokenUsage, confidence)
+- Timeout: 12 minutes
+- Retry: None
+
+**PersistenceTask**
+- Type: Task (Lambda invoke)
+- Function: persistence-task
+- Input: `LLMResult + { jobId }`
+- Output: Success/Failure
+- Timeout: 2 minutes
+- Retry: None
+
+### Error Handling
+
+Currently: **No automatic retries**
+- All errors propagate to Step Functions execution
+- Job status updated to FAILED in DynamoDB
+- Error details logged to CloudWatch
+
+**Future Enhancement**: Add retry logic with exponential backoff
+
+### Data Flow
+
+**Input (from API Handler)**:
+```json
+{
+  "jobId": "abc123...",
+  "fileUrl": "s3://bucket/file.pdf",
+  "schema": { ... }
+}
+```
+
+**Between States**:
+Step Functions automatically passes output of one state as input to next:
+```
+OCRTask output → LLMTask input
+LLMTask output → PersistenceTask input
+```
+
+**Output Transformation** (if needed):
+Use `ResultPath`, `OutputPath` to reshape data between states.
+
+## Deployment
+
+### Deploy State Machine
+```bash
+./scripts/deploy_state_machine.sh
+```
+
+**What it does**:
+1. Reads `definitions/ocr_llm_pipeline.json`
+2. Replaces placeholder ARNs with actual Lambda ARNs
+3. Creates/updates state machine in LocalStack/AWS
+4. Returns state machine ARN
+
+### Update Definition
+1. Edit `definitions/ocr_llm_pipeline.json`
+2. Run `./scripts/deploy_state_machine.sh`
+3. Test with: `./scripts/test_pipeline.sh`
+
+## State Machine Definition Format
+
+**Key Sections**:
+```json
+{
+  "Comment": "Description",
+  "StartAt": "FirstStateName",
+  "States": {
+    "StateName": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:...:function:function-name",
+      "Next": "NextStateName",
+      "TimeoutSeconds": 300,
+      "Catch": [ ... ],    // Error handling
+      "Retry": [ ... ]     // Retry logic
+    }
+  }
+}
+```
+
+## Developer Notes
+
+### Adding a New State
+1. Add state definition to `definitions/ocr_llm_pipeline.json`
+2. Update `Next` field of previous state
+3. Create corresponding Lambda function
+4. Update deployment script to replace ARN placeholder
+5. Redeploy: `./scripts/deploy_state_machine.sh`
+
+### Adding Retry Logic
+```json
+"Retry": [
+  {
+    "ErrorEquals": ["States.TaskFailed"],
+    "IntervalSeconds": 2,
+    "MaxAttempts": 3,
+    "BackoffRate": 2.0
+  }
+]
+```
+
+### Adding Error Handling
+```json
+"Catch": [
+  {
+    "ErrorEquals": ["States.ALL"],
+    "Next": "ErrorHandlerState"
+  }
+]
+```
+
+### Adding Choice State (Conditional Logic)
+```json
+{
+  "Type": "Choice",
+  "Choices": [
+    {
+      "Variable": "$.confidence",
+      "NumericLessThan": 95,
+      "Next": "ManualReviewState"
+    }
+  ],
+  "Default": "NextState"
+}
+```
+
+### Human-in-the-Loop Example
+Add after LLMTask to review low-confidence extractions:
+```json
+"CheckConfidence": {
+  "Type": "Choice",
+  "Choices": [{
+    "Variable": "$.confidence",
+    "NumericLessThan": 95,
+    "Next": "ManualReview"
+  }],
+  "Default": "PersistenceTask"
+}
+```
+
+## Testing
+
+### View Executions
+```bash
+aws --endpoint-url=http://localhost:4566 stepfunctions list-executions \
+  --state-machine-arn arn:aws:states:us-east-1:000000000000:stateMachine:ocr-llm-pipeline
+```
+
+### Get Execution Details
+```bash
+aws --endpoint-url=http://localhost:4566 stepfunctions describe-execution \
+  --execution-arn <execution-arn>
+```
+
+### Visualize (AWS Console)
+In real AWS: Step Functions console provides visual workflow editor and execution history.
+
+## Modular Design
+
+The state machine is designed for easy modification:
+- **Replace OCR**: Point OCRTask to different Lambda
+- **Replace LLM**: Point LLMTask to different Lambda
+- **Add preprocessing**: Insert new state before OCRTask
+- **Add validation**: Insert Choice state after LLMTask
+- **Add notifications**: Add SNS publish state after PersistenceTask
+
+All without changing Lambda code!

@@ -1,0 +1,128 @@
+# Lambda Functions
+
+## Purpose
+
+Contains all AWS Lambda function handlers for the document processing pipeline.
+
+## Lambda Functions
+
+### api_handler/
+**Purpose**: API Gateway integration and job orchestration
+**Trigger**: API Gateway (POST /jobs, GET /jobs/{jobId})
+**Key Responsibilities**:
+- Validates incoming API requests (fileUrl, schema)
+- Generates unique job IDs
+- Creates DynamoDB records
+- Starts Step Functions execution
+- Returns job status on GET requests
+
+**Configuration**:
+- Timeout: 60s
+- Memory: 128MB
+- Environment: STATE_MACHINE_ARN, DYNAMODB_TABLE, S3_BUCKET
+
+**Contract**:
+- Input: CreateJobRequest (fileUrl, schema)
+- Output: CreateJobResponse (jobId, status)
+
+---
+
+### ocr_task/
+**Purpose**: Extract text from PDF documents using AWS Textract
+**Trigger**: Step Functions (invoked by state machine)
+**Key Responsibilities**:
+- Downloads PDF from S3
+- Calls Textract async API (handles pagination for large documents)
+- Extracts raw text using Textractor library
+- Calculates OCR confidence score
+- Returns OCRResult to Step Functions
+
+**Configuration**:
+- Timeout: 300s (5 minutes)
+- Memory: 512MB
+- Features: TABLES, FORMS (no LAYOUT to avoid pandas)
+- Environment: AWS_REGION, USE_REAL_TEXTRACT
+
+**Important**:
+- Uses Textractor with get_text() (not to_markdown() - requires pandas)
+- Handles 73-page documents (~190s processing time)
+- Automatically handles Textract pagination via Textractor
+
+---
+
+### llm_task/
+**Purpose**: Extract structured data using Google Gemini LLM
+**Trigger**: Step Functions (receives OCRResult)
+**Key Responsibilities**:
+- Constructs extraction prompt with JSON Schema
+- Calls Google Gemini 2.5 Pro API
+- Validates LLM output against schema
+- Tracks token usage (prompt + completion)
+- Returns LLMResult with extracted data
+
+**Configuration**:
+- Timeout: 720s (12 minutes)
+- Memory: 512MB
+- Model: gemini-2.0-flash-exp
+- Temperature: 0 (deterministic)
+- Environment: GEMINI_API_KEY (required)
+
+**Important**:
+- Prompt explicitly instructs: NO schema keywords in output
+- Uses responseMimeType='application/json' for structured output
+- System instruction separates schema blueprint from extraction task
+- Handles large documents (40K+ tokens)
+
+---
+
+### persistence_task/
+**Purpose**: Save extraction results and update job status
+**Trigger**: Step Functions (receives LLMResult)
+**Key Responsibilities**:
+- Saves extracted JSON to S3
+- Updates DynamoDB with completion metadata
+- Records processing times, confidence, token usage
+- Marks job as COMPLETED or FAILED
+
+**Configuration**:
+- Timeout: 120s (2 minutes)
+- Memory: 128MB
+- Environment: DYNAMODB_TABLE, S3_BUCKET
+
+**Output S3 Path**:
+`s3://{bucket}/results/{jobId}/extracted-data.json`
+
+## Lambda Development
+
+### Shared Code
+All Lambdas use shared modules from `../shared/`:
+- models.py - Pydantic contracts (OCRResult, LLMResult, etc.)
+- services.py - S3/DynamoDB clients
+- utils.py - Logging, schema checksum
+
+### Adding Dependencies
+1. Add to `<lambda>/requirements.txt`
+2. Run `./scripts/package_lambda.sh <lambda_name>`
+3. Deploy: `aws lambda update-function-code ...`
+
+### Environment Variables
+Set in `deploy_lambdas.sh`:
+- Common: AWS_REGION, S3_BUCKET, DYNAMODB_TABLE
+- Specific: GEMINI_API_KEY (llm_task), STATE_MACHINE_ARN (api_handler)
+
+### Local Testing
+```python
+# Unit test with mocked dependencies
+pytest tests/unit/test_<lambda>_task.py -v
+
+# Integration test with LocalStack
+pytest tests/integration/test_<lambda>_task.py -v
+```
+
+## Developer Notes
+
+- All handlers follow lambda_handler(event, context) signature
+- Use structured logging via setup_logger() from shared/utils.py
+- Errors are caught and returned as Step Functions task failures
+- OCR and LLM tasks are invoked by Step Functions, not API Gateway directly
+- API handler is the only Lambda with API Gateway integration
