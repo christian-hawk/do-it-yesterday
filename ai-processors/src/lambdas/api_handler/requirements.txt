@@ -1,0 +1,5 @@
+# API Handler Lambda dependencies
+# Note: boto3 is pre-installed in AWS Lambda runtime, but listed here for local development
+
+boto3>=1.40.0
+pydantic>=2.9.0

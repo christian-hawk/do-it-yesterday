@@ -1,0 +1,478 @@
+openapi: 3.1.0
+info:
+  title: Document Processing Pipeline API
+  description: |
+    OCR + LLM document processing pipeline for extracting structured data from documents.
+
+    **Architecture:**
+    - OCR: AWS Textract (async analysis with TABLES and FORMS features)
+    - LLM: Google Gemini 2.5 Pro (structured extraction)
+    - Storage: S3 + DynamoDB
+    - Orchestration: AWS Step Functions
+
+    **Workflow:**
+    1. Submit document URL, JSON Schema, and webhook callback URL
+    2. OCR extracts text from document (73 pages ~90s)
+    3. LLM extracts structured data matching schema (~220s)
+    4. Results saved to S3
+    5. Webhook notification sent to your callback URL on completion/failure
+    6. Poll job status via GET endpoint (optional if using webhooks)
+  version: 1.0.0
+  contact:
+    name: API Support
+
+servers:
+  - url: 'http://{host}:{port}/restapis/{apiId}/{stage}/_user_request_'
+    description: API Gateway endpoint (configurable for LocalStack or AWS)
+    variables:
+      host:
+        default: localhost
+        description: API host (localhost for LocalStack, AWS API Gateway domain for production)
+      port:
+        default: '4566'
+        description: Port (4566 for LocalStack, 443 for AWS)
+      apiId:
+        default: your-api-id-here
+        description: API Gateway ID (replaced during deployment)
+      stage:
+        default: dev
+        enum:
+          - dev
+          - prod
+        description: API stage
+
+paths:
+  /jobs:
+    post:
+      summary: Create document processing job
+      description: |
+        Submit a document for OCR + LLM processing. Returns immediately with job ID.
+        Poll the GET /jobs/{jobId} endpoint to check status.
+      operationId: createJob
+      tags:
+        - Jobs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateJobRequest'
+            examples:
+              invoice:
+                summary: Invoice extraction
+                value:
+                  fileUrl: s3://bucket/invoices/invoice-001.pdf
+                  callbackUrl: https://api.example.com/webhooks/job-complete
+                  schema:
+                    type: object
+                    properties:
+                      invoice_number:
+                        type: string
+                      date:
+                        type: string
+                        format: date
+                      total:
+                        type: number
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            description:
+                              type: string
+                            quantity:
+                              type: integer
+                            price:
+                              type: number
+              client_record:
+                summary: Client record extraction (complex schema)
+                value:
+                  fileUrl: s3://bucket/documents/client-record.pdf
+                  callbackUrl: https://api.example.com/webhooks/job-complete
+                  schema:
+                    $schema: https://json-schema.org/draft/2020-12/schema
+                    type: object
+                    properties:
+                      overview:
+                        type: object
+                        properties:
+                          services_information:
+                            type: object
+                            properties:
+                              client_name:
+                                type: string
+                              address:
+                                type: string
+                              main_contacts:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    name:
+                                      type: string
+                                    position:
+                                      type: string
+                                    email:
+                                      type: string
+                                      format: email
+      responses:
+        '202':
+          description: Job created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateJobResponse'
+              example:
+                jobId: abc123def456
+                status: PENDING
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_json:
+                  summary: Malformed JSON
+                  value:
+                    errorCode: INVALID_REQUEST
+                    message: "Invalid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+                invalid_schema:
+                  summary: Invalid JSON Schema
+                  value:
+                    errorCode: INVALID_REQUEST
+                    message: "Schema must be a JSON object (dictionary)"
+                missing_field:
+                  summary: Missing required field
+                  value:
+                    errorCode: INVALID_REQUEST
+                    message: "Field required: fileUrl"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                errorCode: INTERNAL_ERROR
+                message: AWS service error
+
+  /jobs/{jobId}:
+    get:
+      summary: Get job status
+      description: |
+        Retrieve the current status and results of a processing job.
+
+        **Job Lifecycle:**
+        - PENDING: Job queued, not started
+        - RUNNING: OCR or LLM processing in progress
+        - COMPLETED: Processing finished, results available
+        - FAILED: Processing failed, error message available
+      operationId: getJob
+      tags:
+        - Jobs
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          description: Unique job identifier returned by POST /jobs
+          schema:
+            type: string
+          example: abc123def456
+      responses:
+        '200':
+          description: Job found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetJobResponse'
+              examples:
+                pending:
+                  summary: Job pending
+                  value:
+                    jobId: abc123def456
+                    status: PENDING
+                running:
+                  summary: Job running
+                  value:
+                    jobId: abc123def456
+                    status: RUNNING
+                completed:
+                  summary: Job completed
+                  value:
+                    jobId: abc123def456
+                    status: COMPLETED
+                    callbackUrl: https://api.example.com/webhooks/job-complete
+                    webhookDelivered: true
+                    webhookDeliveredAt: "2025-10-03T14:32:15Z"
+                    confidence: 98.97
+                    resultUrl: s3://bucket/results/abc123def456/extracted-data.json
+                    ocrProcessingTimeSeconds: 92.5
+                    llmProcessingTimeSeconds: 221.4
+                    llmTokenUsage:
+                      prompt_tokens: 38967
+                      completion_tokens: 22827
+                failed:
+                  summary: Job failed
+                  value:
+                    jobId: abc123def456
+                    status: FAILED
+                    callbackUrl: https://api.example.com/webhooks/job-complete
+                    webhookDelivered: true
+                    webhookDeliveredAt: "2025-10-03T14:30:45Z"
+                    errorMessage: "Textract analysis failed: Invalid document format"
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                errorCode: JOB_NOT_FOUND
+                message: Job not found
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                errorCode: INTERNAL_ERROR
+                message: AWS service error
+
+components:
+  schemas:
+    CreateJobRequest:
+      type: object
+      required:
+        - fileUrl
+        - schema
+        - callbackUrl
+      properties:
+        fileUrl:
+          type: string
+          description: S3 URL of the document to process (must be accessible)
+          example: s3://my-bucket/documents/invoice.pdf
+        schema:
+          type: object
+          description: |
+            JSON Schema (draft 2020-12) defining the structure of data to extract.
+            The LLM will extract data matching this schema from the OCR text.
+          additionalProperties: true
+          example:
+            type: object
+            properties:
+              invoice_number:
+                type: string
+              total:
+                type: number
+        callbackUrl:
+          type: string
+          format: uri
+          description: |
+            HTTPS webhook URL to receive job completion/failure notifications.
+            Must be publicly accessible and accept POST requests.
+            The webhook will be called when job status reaches COMPLETED or FAILED.
+          example: https://api.example.com/webhooks/job-complete
+
+    CreateJobResponse:
+      type: object
+      required:
+        - jobId
+        - status
+      properties:
+        jobId:
+          type: string
+          description: Unique job identifier (hex UUID)
+          example: abc123def456
+        status:
+          type: string
+          enum:
+            - PENDING
+          description: Initial job status (always PENDING)
+          example: PENDING
+
+    GetJobResponse:
+      type: object
+      required:
+        - jobId
+        - status
+        - callbackUrl
+      properties:
+        jobId:
+          type: string
+          description: Unique job identifier
+          example: abc123def456
+        status:
+          type: string
+          enum:
+            - PENDING
+            - RUNNING
+            - COMPLETED
+            - FAILED
+          description: Current job status
+          example: COMPLETED
+        callbackUrl:
+          type: string
+          format: uri
+          description: Webhook URL for job notifications
+          example: https://api.example.com/webhooks/job-complete
+        webhookDelivered:
+          type: boolean
+          description: Whether webhook notification was successfully delivered (only present when COMPLETED or FAILED)
+          example: true
+        webhookDeliveredAt:
+          type: string
+          format: date-time
+          description: ISO 8601 timestamp when webhook was delivered (only present if webhookDelivered=true)
+          example: "2025-10-03T14:32:15Z"
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          description: OCR confidence score (0-100%) - only present when COMPLETED
+          example: 98.97
+        resultUrl:
+          type: string
+          description: S3 URL of extracted JSON data - only present when COMPLETED
+          example: s3://bucket/results/abc123def456/extracted-data.json
+        errorMessage:
+          type: string
+          description: Error description - only present when FAILED
+          example: Textract analysis failed
+        ocrProcessingTimeSeconds:
+          type: number
+          format: float
+          description: OCR processing duration in seconds - only present when COMPLETED
+          example: 92.5
+        llmProcessingTimeSeconds:
+          type: number
+          format: float
+          description: LLM processing duration in seconds - only present when COMPLETED
+          example: 221.4
+        llmTokenUsage:
+          type: object
+          description: LLM token consumption metrics - only present when COMPLETED
+          properties:
+            prompt_tokens:
+              type: integer
+              description: Number of tokens in the prompt (OCR text + schema)
+              example: 38967
+            completion_tokens:
+              type: integer
+              description: Number of tokens in the LLM response
+              example: 22827
+
+    ErrorResponse:
+      type: object
+      required:
+        - errorCode
+        - message
+      properties:
+        errorCode:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - JOB_NOT_FOUND
+            - INTERNAL_ERROR
+            - NOT_FOUND
+          description: Machine-readable error code
+          example: INVALID_REQUEST
+        message:
+          type: string
+          description: Human-readable error message
+          example: Schema must be a JSON object
+
+    WebhookSuccessPayload:
+      type: object
+      required:
+        - jobId
+        - status
+        - timestamp
+        - confidence
+        - resultUrl
+        - ocrProcessingTimeSeconds
+        - llmProcessingTimeSeconds
+        - llmTokenUsage
+      properties:
+        jobId:
+          type: string
+          example: abc123def456
+        status:
+          type: string
+          enum: [COMPLETED]
+          example: COMPLETED
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-10-03T14:30:00Z"
+        confidence:
+          type: number
+          example: 98.97
+        resultUrl:
+          type: string
+          example: s3://bucket/results/abc123def456/extracted-data.json
+        ocrProcessingTimeSeconds:
+          type: number
+          example: 92.5
+        llmProcessingTimeSeconds:
+          type: number
+          example: 221.4
+        llmTokenUsage:
+          type: object
+          properties:
+            prompt_tokens:
+              type: integer
+              example: 38967
+            completion_tokens:
+              type: integer
+              example: 22827
+
+    WebhookFailurePayload:
+      type: object
+      required:
+        - jobId
+        - status
+        - timestamp
+        - errorMessage
+      properties:
+        jobId:
+          type: string
+          example: abc123def456
+        status:
+          type: string
+          enum: [FAILED]
+          example: FAILED
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-10-03T14:25:00Z"
+        errorMessage:
+          type: string
+          example: "Textract analysis failed: Invalid document format"
+
+tags:
+  - name: Jobs
+    description: Document processing job management
+
+webhooks:
+  jobCompleted:
+    post:
+      summary: Job Completion Webhook
+      description: |
+        Called when a job reaches COMPLETED or FAILED status.
+        Retry policy: Up to 3 attempts with 5-second intervals.
+
+        **Note:** This webhook is sent TO your callbackUrl, not called by you.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/WebhookSuccessPayload'
+                - $ref: '#/components/schemas/WebhookFailurePayload'
+      responses:
+        '2XX':
+          description: Webhook received successfully (any 2xx status code)

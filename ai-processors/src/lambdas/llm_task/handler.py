@@ -1,0 +1,232 @@
+"""LLM Task Lambda - Gemini-based structured data extraction.
+
+Uses Google Gemini REST API to extract structured data from OCR text.
+Note: Using direct REST API calls instead of google-generativeai SDK to avoid 80MB grpc dependency.
+"""
+
+import json
+import os
+import time
+import requests
+
+from src.shared.models import LLMResult, LLMTokenUsage
+from src.shared.services import S3Service
+from src.shared.utils import get_logger
+
+# Initialize logger
+logger = get_logger("llm_task")
+
+# Gemini API configuration
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
+GEMINI_MODEL = 'gemini-2.5-pro'  
+GEMINI_API_URL = f'https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent'
+
+# Initialize services
+BUCKET_NAME = os.environ['BUCKET_NAME']
+ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
+
+s3_service = S3Service(endpoint_url=ENDPOINT_URL)
+
+
+def _clean_markdown_json(text: str) -> str:
+    """Remove markdown code blocks from LLM response.
+
+    Args:
+        text: Raw LLM response text
+
+    Returns:
+        Cleaned JSON string without markdown formatting
+    """
+    cleaned = text.strip()
+
+    # Remove markdown code blocks (```json ... ``` or ``` ... ```)
+    if cleaned.startswith('```'):
+        lines = cleaned.split('\n')
+        # Remove first line (```json or ```)
+        if lines[0].startswith('```'):
+            lines = lines[1:]
+        # Remove last line (```)
+        if lines and lines[-1].strip() == '```':
+            lines = lines[:-1]
+        cleaned = '\n'.join(lines).strip()
+
+    return cleaned
+
+
+def lambda_handler(event, context):
+    """Lambda handler for LLM extraction task.
+
+    Args:
+        event: Step Functions input with jobId, schema, ocrResult.
+        context: Lambda context object.
+
+    Returns:
+        LLMResult dictionary with metadata and S3 reference (no extracted_data).
+    """
+    job_id = event['jobId']
+    schema = event['schema']
+    ocr_result = event['ocrResult']
+
+    logger.info(f"Starting LLM extraction task", extra={"job_id": job_id})
+
+    try:
+        # Record start time for processing metric
+        start_time = time.time()
+
+        # Validate required inputs
+        if not job_id:
+            raise ValueError("jobId is required")
+        if not schema:
+            raise ValueError("schema is required")
+        if not ocr_result or 's3_raw_result_key' not in ocr_result:
+            raise ValueError("Document reference is required")
+
+        # Download OCR raw data from S3
+        s3_key = ocr_result['s3_raw_result_key']
+        logger.info(f"Reading OCR data from S3: {s3_key}", extra={"job_id": job_id})
+
+        ocr_data_json = s3_service.download(bucket=BUCKET_NAME, key=s3_key)
+        ocr_data = json.loads(ocr_data_json)
+
+        # Extract markdown_text from OCR data
+        markdown_text = ocr_data['markdown_text']
+
+        # Construct system and user prompts
+        system_prompt = f"""You are an expert data extraction engine. Your task is to extract information from a markdown document and create a JSON **instance** based on the provided JSON Schema.
+
+                            **CRITICAL Instructions:**
+                            1.  Use the JSON Schema below only as a **blueprint** for the structure of your output.
+                            2.  Your output must be a single, clean JSON **object** containing the extracted data.
+                            3.  **DO NOT** include any JSON Schema keywords in your final output. The output MUST NOT contain keys like "type", "properties", "title", "description", "$ref", "definitions", or "items".
+                            4.  If a value is not found in the document, use `null` for that field. Do not omit the key.
+                            5.  Your response must contain ONLY the JSON object and nothing else.
+
+                            <JSON Schema>
+                            {json.dumps(schema, indent=2)}
+                            </JSON Schema>"""
+
+        user_prompt = f"""
+                        <Document>
+                        {markdown_text}
+                        </Document>
+                        """
+
+        logger.info(f"Calling Gemini API for extraction", extra={"job_id": job_id})
+
+        # Call Gemini REST API
+        headers = {'Content-Type': 'application/json'}
+        payload = {
+            'system_instruction': {
+                'parts': [{'text': system_prompt}]
+            },
+            'contents': [{
+                'parts': [{'text': user_prompt}]
+            }],
+            'generationConfig': {
+                'temperature': 0,
+                'responseMimeType': 'application/json'
+            }
+        }
+
+        # Log payload for debugging (excluding document content for brevity)
+        logger.info(
+            f"Gemini API payload config",
+            extra={
+                "job_id": job_id,
+                "generationConfig": payload['generationConfig'],
+                "has_system_instruction": 'system_instruction' in payload,
+                "document_length": len(markdown_text)
+            }
+        )
+
+        response = requests.post(
+            f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
+            headers=headers,
+            json=payload,
+            timeout=600  # 10 minute timeout for LLM
+        )
+
+        if response.status_code != 200:
+            error_msg = f"Gemini API error: {response.status_code} - {response.text}"
+            logger.error(error_msg, extra={"job_id": job_id, "status_code": response.status_code})
+            raise Exception(error_msg)
+
+        api_response = response.json()
+
+        # Extract generated text from response
+        try:
+            llm_response_text = api_response['candidates'][0]['content']['parts'][0]['text']
+        except (KeyError, IndexError) as e:
+            logger.error(
+                f"Unexpected Gemini API response structure: {api_response}",
+                extra={"job_id": job_id},
+                exc_info=True
+            )
+            raise Exception(f"Invalid Gemini API response: {str(e)}")
+
+        # Parse LLM response as JSON
+        cleaned_response = _clean_markdown_json(llm_response_text)
+        try:
+            extracted_data = json.loads(cleaned_response)
+            logger.info(f"Successfully parsed JSON with {len(extracted_data)} top-level fields", extra={"job_id": job_id})
+        except json.JSONDecodeError as e:
+            logger.error(
+                f"LLM returned invalid JSON: {llm_response_text}",
+                extra={
+                    "job_id": job_id, 
+                    "response_length": len(llm_response_text),
+                    "json_error": str(e),
+                    "error_position": getattr(e, 'pos', 'unknown')
+                },
+                exc_info=True
+            )
+            raise Exception(f"Invalid JSON from LLM: {str(e)}")
+
+        # Extract token usage metrics
+        usage_metadata = api_response.get('usageMetadata', {})
+        token_usage = LLMTokenUsage(
+            prompt_tokens=usage_metadata.get('promptTokenCount', 0),
+            completion_tokens=usage_metadata.get('candidatesTokenCount', 0)
+        )
+
+        # Calculate LLM processing time
+        llm_processing_time = time.time() - start_time
+
+        # Save extracted JSON to S3
+        result_s3_key = f"results/{job_id}/extracted-data.json"
+        result_json = json.dumps(extracted_data, indent=2)
+        
+        s3_service.upload(
+            bucket=BUCKET_NAME,
+            key=result_s3_key,
+            content=result_json
+        )
+
+        logger.info(
+            f"Saved extraction results to S3: {result_s3_key}",
+            extra={"job_id": job_id}
+        )
+
+        # Construct LLMResult contract (without extracted_data)
+        llm_result = LLMResult(
+            job_id=job_id,
+            s3_result_key=result_s3_key,
+            llm_processing_time_seconds=llm_processing_time,
+            token_usage=token_usage
+        )
+
+        logger.info(
+            f"LLM extraction completed - tokens: {token_usage.prompt_tokens + token_usage.completion_tokens}",
+            extra={"job_id": job_id}
+        )
+
+        # Return LLMResult as dictionary (no extracted_data to avoid Step Functions payload limits)
+        return llm_result.model_dump()
+
+    except Exception as e:
+        logger.error(
+            f"Error in LLM task: {str(e)}",
+            extra={"job_id": job_id},
+            exc_info=True
+        )
+        raise

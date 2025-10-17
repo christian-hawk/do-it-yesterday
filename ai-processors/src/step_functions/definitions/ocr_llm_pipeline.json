@@ -1,0 +1,126 @@
+{
+  "Comment": "OCR + LLM Pipeline - Processes documents through Textract OCR, Gemini LLM extraction, persistence to S3/DynamoDB, and webhook notification. Failures are routed through persistence to ensure DynamoDB is always updated and webhook callbacks are delivered.",
+  "StartAt": "OCRTask",
+  "States": {
+    "OCRTask": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:ocr-task",
+      "ResultPath": "$.ocrResult",
+      "Next": "LLMTask",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "HandleFailure"
+        }
+      ]
+    },
+    "LLMTask": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:llm-task",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "schema.$": "$.schema",
+        "ocrResult.$": "$.ocrResult"
+      },
+      "ResultPath": "$.llmResult",
+      "Next": "PersistSuccess",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "HandleFailure"
+        }
+      ]
+    },
+    "PersistSuccess": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:persistence-task",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "ocrResult.$": "$.ocrResult",
+        "llmResult.$": "$.llmResult"
+      },
+      "ResultPath": "$.persistenceResult",
+      "Next": "DeliverSuccessWebhook",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "HandleFailure"
+        }
+      ]
+    },
+    "DeliverSuccessWebhook": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:webhook-task",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "status": "COMPLETED",
+        "resultUrl.$": "$.persistenceResult.resultUrl",
+        "confidence.$": "$.ocrResult.confidence",
+        "ocrProcessingTimeSeconds.$": "$.ocrResult.ocr_processing_time_seconds",
+        "llmProcessingTimeSeconds.$": "$.llmResult.llm_processing_time_seconds",
+        "llmTokenUsage.$": "$.llmResult.token_usage"
+      },
+      "ResultPath": "$.webhookResult",
+      "Next": "SuccessState",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.webhookError",
+          "Next": "SuccessState"
+        }
+      ]
+    },
+    "HandleFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:persistence-task",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "workflowStatus": "FAILED",
+        "error.$": "$.error"
+      },
+      "ResultPath": "$.persistenceResult",
+      "Next": "DeliverFailureWebhook"
+    },
+    "DeliverFailureWebhook": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:webhook-task",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "status": "FAILED",
+        "errorMessage.$": "$.persistenceResult.errorMessage"
+      },
+      "ResultPath": "$.webhookResult",
+      "Next": "FailureState",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.webhookError",
+          "Next": "FailureState"
+        }
+      ]
+    },
+    "SuccessState": {
+      "Type": "Succeed"
+    },
+    "FailureState": {
+      "Type": "Fail",
+      "Error": "WorkflowFailed",
+      "Cause": "Pipeline execution failed - job record updated with error details"
+    }
+  }
+}

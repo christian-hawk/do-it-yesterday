@@ -1,0 +1,490 @@
+# OCR + LLM Document Processing Pipeline
+
+An automated document processing pipeline that combines OCR (AWS Textract) with LLM-based structured data extraction (Google Gemini 2.5 Pro).
+
+## Overview
+
+This system processes PDF documents through a serverless pipeline that:
+1. Extracts text using AWS Textract OCR (handles 73-page documents in ~90s)
+2. Extracts structured data matching a user-provided JSON Schema using Google Gemini 2.5 Pro (~220s)
+3. Stores results in S3 and provides status tracking via DynamoDB
+4. Exposes a REST API for asynchronous job management
+
+**Key Features:**
+- ✅ Async processing with AWS Step Functions orchestration
+- ✅ Modular architecture (swap OCR or LLM providers easily)
+- ✅ JSON Schema-driven extraction
+- ✅ Markdown extraction with Textractor Lambda Layer (preserves tables, headers, structure)
+- ✅ Real-time job status polling
+- ✅ Webhook notifications for job completion/failure
+- ✅ Comprehensive error handling and observability
+- ✅ LocalStack support for local development
+
+## Architecture
+
+```
+┌─────────────┐
+│  API Client │
+└──────┬──────┘
+       │ POST /jobs {fileUrl, schema}
+       ▼
+┌─────────────────┐
+│  API Gateway    │
+│  (REST API)     │
+└─────┬───────────┘
+      │
+      ▼
+┌─────────────────┐       ┌──────────────┐
+│  API Handler    │──────▶│  DynamoDB    │
+│  Lambda         │       │  (JobsTable) │
+└─────┬───────────┘       └──────────────┘
+      │ Start execution
+      ▼
+┌──────────────────────────────────────────────────────┐
+│  Step Functions State Machine                        │
+│  (ocr-llm-pipeline)                                  │
+│                                                      │
+│  ┌──────┐  ┌─────┐  ┌────────┐  ┌──────────┐      │
+│  │ OCR  │─▶│ LLM │─▶│Persist │─▶│ Webhook  │      │
+│  │ Task │  │Task │  │  Task  │  │   Task   │      │
+│  └──────┘  └─────┘  └────────┘  └──────────┘      │
+└──────────────────────────────────────────────────────┘
+     │          │         │              │
+     ▼          ▼         ▼              ▼
+┌────────┐ ┌────────┐ ┌────────┐  ┌─────────────┐
+│   S3   │ │Gemini  │ │   S3   │  │Client Webhook│
+│ (PDF)  │ │  API   │ │ (JSON) │  │   Endpoint  │
+└────────┘ └────────┘ └────────┘  └─────────────┘
+```
+
+**Components:**
+- **API Handler**: Validates requests, creates jobs, starts Step Functions
+- **OCR Task**: Uses AWS Textract (async API) with Textractor library for markdown extraction
+  - Lambda Layer: Textractor + pandas (~32MB) for `to_markdown()` support
+  - Features: TABLES, FORMS, LAYOUT, SIGNATURES for structured text extraction
+- **LLM Task**: Calls Google Gemini 2.5 Pro with markdown-formatted document text
+- **Persistence Task**: Saves extracted JSON to S3 and updates DynamoDB with results
+- **Webhook Task**: Delivers HTTP POST notification to client endpoint with job results
+
+## Prerequisites
+
+- **Python 3.13+**
+- **Docker** (for LocalStack)
+- **AWS CLI** configured
+- **Google Gemini API Key** ([Get one here](https://ai.google.dev/))
+
+## Quick Start
+
+> 📖 **For detailed deployment instructions, see the [Deployment Guide](docs/deployment-guide.md)**
+
+### 1. Clone and Setup
+
+```bash
+git clone <repository-url>
+cd tai-quality-and-compliance/ai-processors
+
+# Create virtual environment
+python3.13 -m venv venv
+source venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+### 2. Configure Environment
+
+```bash
+# Copy example environment file
+cp .env.example .env
+
+# Edit .env and add your Gemini API key
+# GEMINI_API_KEY=your-actual-api-key-here
+```
+
+### 3. Start LocalStack
+
+```bash
+# Start LocalStack with required services
+docker-compose up -d localstack
+```
+
+### 4. Deploy Everything
+
+```bash
+# One command to deploy the entire pipeline
+./scripts/deploy_all.sh
+```
+
+This script will:
+- ✅ Create S3 bucket and DynamoDB table
+- ✅ Deploy IAM roles
+- ✅ Deploy Step Functions state machine
+- ✅ Deploy Lambda Layers (Textractor with pandas support)
+- ✅ Package and deploy all Lambda functions
+- ✅ Deploy API Gateway
+
+### 5. Test the Pipeline
+
+```bash
+# Run end-to-end pipeline test
+./scripts/test_pipeline.sh
+
+# Or validate everything
+./scripts/validate_poc.sh
+```
+
+## Usage
+
+### API Endpoints
+
+**Base URL (Lambda Function URL - Primary):**
+```bash
+aws --endpoint-url=http://localhost:4566 lambda get-function-url-config \
+  --function-name api-handler --query 'FunctionUrl' --output text
+```
+
+**Base URL (API Gateway - Fallback):** `http://localhost:4566/restapis/{api-id}/dev/_user_request_`
+
+To get your API ID:
+```bash
+aws --endpoint-url=http://localhost:4566 apigateway get-rest-apis \
+  --query 'items[0].id' --output text
+```
+
+### Create a Job
+
+```bash
+# Get the API endpoint
+API_ENDPOINT=$(aws --endpoint-url=http://localhost:4566 lambda get-function-url-config \
+  --function-name api-handler --query 'FunctionUrl' --output text 2>/dev/null | sed 's:/*$::')
+
+# Create a job
+curl -X POST "${API_ENDPOINT}/jobs" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fileUrl": "s3://doc-pipe-poc-bucket/test-docs/client_record_small.pdf",
+    "callbackUrl": "https://webhook.site/your-unique-id",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "client_name": {"type": "string"},
+        "address": {"type": "string"},
+        "main_contacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "email": {"type": "string", "format": "email"},
+              "position": {"type": "string"}
+            }
+          }
+        }
+      }
+    }
+  }'
+```
+
+**Note:** The `callbackUrl` is **required**. Get a test webhook URL from [webhook.site](https://webhook.site).
+
+**Response (202 Accepted):**
+```json
+{
+  "jobId": "abc123def456",
+  "status": "PENDING"
+}
+```
+
+### Get Job Status
+
+```bash
+# Get job status (use JOB_ID from previous response)
+curl "${API_ENDPOINT}/jobs/abc123def456"
+```
+
+**Response (200 OK):**
+```json
+{
+  "jobId": "abc123def456",
+  "status": "COMPLETED",
+  "callbackUrl": "https://webhook.site/your-unique-id",
+  "webhookDelivered": true,
+  "webhookDeliveredAt": "2025-10-03T14:32:15Z",
+  "confidence": 98.97,
+  "resultUrl": "s3://doc-pipe-poc-bucket/results/abc123def456/extracted-data.json",
+  "ocrProcessingTimeSeconds": 92.5,
+  "llmProcessingTimeSeconds": 221.4,
+  "llmTokenUsage": {
+    "prompt_tokens": 38967,
+    "completion_tokens": 22827
+  }
+}
+```
+
+**Status Values:**
+- `PENDING`: Job queued, not started
+- `RUNNING`: OCR or LLM processing in progress
+- `COMPLETED`: Processing finished, results available
+- `FAILED`: Processing failed, see `errorMessage`
+
+### Retrieve Results
+
+```bash
+# Download result from S3
+aws --endpoint-url=http://localhost:4566 s3 cp \
+  s3://doc-pipe-poc-bucket/results/abc123def456/extracted-data.json \
+  ./result.json
+
+# Pretty print
+cat result.json | jq .
+```
+
+### Webhook Notifications
+
+When your job completes or fails, the system automatically POSTs to your `callbackUrl`:
+
+**Success Payload:**
+```json
+{
+  "jobId": "abc123def456",
+  "status": "COMPLETED",
+  "timestamp": "2025-10-03T14:32:15Z",
+  "confidence": 98.97,
+  "resultUrl": "s3://bucket/results/abc123def456/extracted-data.json",
+  "ocrProcessingTimeSeconds": 92.5,
+  "llmProcessingTimeSeconds": 221.4,
+  "llmTokenUsage": {
+    "prompt_tokens": 38967,
+    "completion_tokens": 22827
+  }
+}
+```
+
+**Failure Payload:**
+```json
+{
+  "jobId": "abc123def456",
+  "status": "FAILED",
+  "timestamp": "2025-10-03T14:25:00Z",
+  "errorMessage": "Textract analysis failed: Invalid document format"
+}
+```
+
+**Webhook Requirements:**
+- Must accept POST requests with `Content-Type: application/json`
+- Should respond with 2xx status within 30 seconds
+- System retries up to 3 times with 5-second intervals
+- HTTPS recommended (HTTP allowed for localhost testing)
+
+## Testing
+
+See [TESTING.md](TESTING.md) for detailed testing documentation.
+
+```bash
+# Run all tests
+pytest tests/ -v
+
+# Run unit tests only
+pytest tests/unit/ -v
+
+# Run E2E tests only
+pytest tests/e2e/ -v
+
+# Run with coverage
+pytest tests/ --cov=src --cov-report=html
+```
+
+## Deployment
+
+### LocalStack (Development)
+
+```bash
+# Full deployment
+./scripts/deploy_all.sh
+
+# Update single Lambda
+./scripts/package_lambda.sh llm_task
+aws --endpoint-url=http://localhost:4566 lambda update-function-code \
+  --function-name llm-task \
+  --zip-file fileb://dist/llm_task.zip
+```
+
+### Development / Production AWS
+
+**Key differences:**
+- Remove `AWS_ENDPOINT_URL` environment variable
+- Use real AWS credentials and region
+- Configure API Gateway custom domain and authentication
+- Set up CloudWatch alarms and monitoring
+- Enable X-Ray tracing for distributed tracing
+
+## Modular Architecture
+
+The system is designed for easy extensibility:
+
+### Replace OCR Module
+
+Edit `src/lambdas/ocr_task/handler.py`:
+
+```python
+# Instead of Textract
+from your_ocr_provider import OCRClient
+
+def lambda_handler(event, context):
+    client = OCRClient()
+    result = client.process_document(file_url)
+    # Return same OCRResult contract
+```
+
+### Replace LLM Module
+
+Edit `src/lambdas/llm_task/handler.py`:
+
+```python
+# Instead of Gemini
+from your_llm_provider import LLMClient
+
+def lambda_handler(event, context):
+    client = LLMClient()
+    result = client.extract_structured_data(raw_text, schema)
+    # Return same LLMResult contract
+```
+
+### Add Human-in-the-Loop
+
+Edit `src/step_functions/definitions/ocr_llm_pipeline.json`:
+
+```json
+{
+  "Comment": "Add Choice state after LLM",
+  "States": {
+    "LLMTask": {...},
+    "CheckConfidence": {
+      "Type": "Choice",
+      "Choices": [{
+        "Variable": "$.confidence",
+        "NumericLessThan": 95,
+        "Next": "ManualReview"
+      }],
+      "Default": "PersistenceTask"
+    },
+    "ManualReview": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      ...
+    }
+  }
+}
+```
+
+### Common Issues
+
+**LocalStack not responding:**
+```bash
+docker restart localstack
+# Wait 10s for services to initialize
+```
+
+**Lambda timeout:**
+```bash
+# Increase timeout
+aws --endpoint-url=http://localhost:4566 lambda update-function-configuration \
+  --function-name llm-task \
+  --timeout 900
+```
+
+**API Gateway 502 error:**
+```bash
+# Check Lambda logs
+aws --endpoint-url=http://localhost:4566 logs tail \
+  /aws/lambda/api-handler --follow
+```
+
+**Job stuck in RUNNING:**
+```bash
+# Check Step Functions execution
+aws --endpoint-url=http://localhost:4566 stepfunctions list-executions \
+  --state-machine-arn arn:aws:states:us-east-1:000000000000:stateMachine:ocr-llm-pipeline
+
+# Get execution details
+aws --endpoint-url=http://localhost:4566 stepfunctions describe-execution \
+  --execution-arn <execution-arn>
+```
+
+**Lambda Layer issues:**
+```bash
+# Verify layer exists
+aws --endpoint-url=http://localhost:4566 lambda list-layer-versions \
+  --layer-name textractor-pandas-layer
+
+# Check if layer attached to ocr-task
+aws --endpoint-url=http://localhost:4566 lambda get-function-configuration \
+  --function-name ocr-task --query 'Layers[*].Arn'
+
+# Rebuild and redeploy layer
+./scripts/build_textractor_layer.sh
+./scripts/deploy_textractor_layer.sh
+```
+
+## Performance Benchmarks
+
+Based on testing with Client Record document (73 pages):
+
+| Metric | Value |
+|--------|-------|
+| **OCR Time** | 189.8s (~2.6s/page) |
+| **LLM Time** | 213.5s (40K tokens) |
+| **Total** | 403.3s (~6.7 minutes) |
+| **Confidence** | 98.97% |
+| **Prompt Tokens** | 40,018 |
+| **Completion Tokens** | 23,174 |
+
+Small documents (1-5 pages) typically complete in under 60 seconds.
+
+**Markdown Extraction Benefits:**
+- Preserves document structure (tables, headers, lists)
+- Improves LLM extraction accuracy for structured data
+- Better handling of multi-column layouts and forms
+
+## Known Limitations
+
+- **LocalStack Textract**: May mock responses; use real AWS for production
+- **No Authentication**: Beyond API key (future enhancement)
+- **No Retry Logic**: Single-pass processing (future enhancement)
+- **No Feedback Loop**: Cannot correct extraction errors programmatically
+
+## Project Structure
+
+```
+ai-processors/
+├── src/
+│   ├── lambdas/
+│   │   ├── api_handler/       # API Gateway integration
+│   │   ├── ocr_task/          # Textract OCR processing (uses Layer)
+│   │   ├── llm_task/          # Gemini LLM extraction
+│   │   ├── persistence_task/  # Result storage
+│   │   └── webhook_task/      # Webhook delivery
+│   ├── shared/                # Shared modules
+│   │   ├── models.py          # Pydantic contracts
+│   │   ├── services.py        # S3/DynamoDB clients
+│   │   └── utils.py           # Logging, checksum
+│   └── step_functions/
+│       └── definitions/       # State machine JSON
+├── tests/
+│   ├── unit/                  # Unit tests
+│   ├── integration/           # Integration tests (layer validation)
+│   ├── e2e/                   # End-to-end tests
+│   └── fixtures/              # Test data
+├── scripts/
+│   ├── deploy_all.sh          # Full deployment
+│   ├── build_textractor_layer.sh   # Build Lambda Layer
+│   ├── deploy_textractor_layer.sh  # Deploy Layer
+│   └── ...                    # Other deployment scripts
+├── docs/                       # Documentation
+└── README.md
+```
+
+## Documentation
+
+- [TESTING.md](TESTING.md) - Testing guide
+- [deployment-guide.md](docs/deployment-guide.md) - Local and production deployment guide

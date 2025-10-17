@@ -1,0 +1,272 @@
+"""Unit tests for LLM Task Lambda."""
+
+import json
+import pytest
+from unittest.mock import Mock, patch, MagicMock
+
+
+@pytest.fixture
+def mock_env(monkeypatch):
+    """Set up environment variables for tests."""
+    monkeypatch.setenv("BUCKET_NAME", "test-bucket")
+    monkeypatch.setenv("AWS_REGION", "us-east-1")
+    monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:4566")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
+
+
+@pytest.fixture
+def mock_aws_services():
+    """Mock AWS services in the handler module."""
+    with patch('src.lambdas.llm_task.handler.s3_service') as mock_s3:
+        yield {'s3': mock_s3}
+
+
+@pytest.fixture
+def mock_gemini_api():
+    """Mock Gemini REST API requests."""
+    with patch('src.lambdas.llm_task.handler.requests.post') as mock_post:
+        yield mock_post
+
+
+@pytest.fixture
+def sample_ocr_s3_data():
+    """Sample OCR data from S3 (Textract response + markdown_text)."""
+    return {
+        'Blocks': [
+            {'BlockType': 'LINE', 'Text': 'John Doe', 'Confidence': 99.0},
+            {'BlockType': 'LINE', 'Text': 'Age: 30', 'Confidence': 98.0}
+        ],
+        'markdown_text': '# John Doe\n\n**Age:** 30'
+    }
+
+
+@pytest.fixture
+def sample_llm_response():
+    """Sample Gemini REST API response."""
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        'candidates': [{
+            'content': {
+                'parts': [{'text': '{"name": "John Doe", "age": 30}'}]
+            }
+        }],
+        'usageMetadata': {
+            'promptTokenCount': 150,
+            'candidatesTokenCount': 20
+        }
+    }
+    return mock_response
+
+
+@pytest.fixture
+def step_functions_event():
+    """Sample Step Functions input event."""
+    return {
+        'jobId': 'test-job-123',
+        'schema': {
+            'name': {'type': 'string'},
+            'age': {'type': 'number'}
+        },
+        'ocrResult': {
+            'job_id': 'test-job-123',
+            'confidence': 98.5,
+            's3_raw_result_key': 'ocr-results/test-job-123/textract-raw.json',
+            'ocr_processing_time_seconds': 2.5
+        }
+    }
+
+
+def test_llm_reads_ocr_markdown_from_s3(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+    """Test that LLM reads OCR markdown_text from S3."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    # Mock S3 download to return OCR data with markdown_text
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    lambda_handler(step_functions_event, {})
+
+    # Verify S3 download was called with correct key
+    mock_aws_services['s3'].download.assert_called_once_with(
+        bucket='test-bucket',
+        key='ocr-results/test-job-123/textract-raw.json'
+    )
+
+
+def test_llm_constructs_prompt_correctly(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+    """Test that prompt includes schema and markdown_text."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    lambda_handler(step_functions_event, {})
+
+    # Verify Gemini API was called with schema in system_instruction and markdown_text in user prompt
+    assert mock_gemini_api.called
+    call_kwargs = mock_gemini_api.call_args[1]
+    request_payload = call_kwargs['json']
+
+    # Check system instruction contains schema
+    system_prompt = request_payload['system_instruction']['parts'][0]['text']
+    assert '"name"' in system_prompt  # schema
+    assert '"age"' in system_prompt  # schema
+    assert 'Extract' in system_prompt or 'extract' in system_prompt  # instruction
+    assert 'JSON' in system_prompt  # format instruction
+
+    # Check user prompt contains markdown_text
+    user_prompt = request_payload['contents'][0]['parts'][0]['text']
+    assert '# John Doe' in user_prompt  # markdown_text
+    assert '**Age:** 30' in user_prompt  # markdown_text
+
+
+def test_llm_uses_markdown_text_field(mock_env, mock_aws_services, mock_gemini_api, sample_llm_response, step_functions_event):
+    """Test that LLM correctly extracts markdown_text field from OCR data."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    # OCR data with markdown_text
+    ocr_data = {
+        'Blocks': [],
+        'markdown_text': '# Invoice\n\n| Item | Price |\n|------|-------|\n| Product A | $100 |\n| Product B | $200 |\n\n**Total:** $300'
+    }
+    mock_aws_services['s3'].download.return_value = json.dumps(ocr_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    lambda_handler(step_functions_event, {})
+
+    # Verify Gemini API was called with markdown table in user prompt
+    call_kwargs = mock_gemini_api.call_args[1]
+    request_payload = call_kwargs['json']
+    user_prompt = request_payload['contents'][0]['parts'][0]['text']
+
+    # Verify markdown formatting is preserved
+    assert '# Invoice' in user_prompt
+    assert '| Item | Price |' in user_prompt
+    assert '**Total:**' in user_prompt
+
+
+def test_llm_fails_if_markdown_text_missing(mock_env, mock_aws_services, mock_gemini_api, step_functions_event):
+    """Test that LLM raises exception if markdown_text is missing from OCR data."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    # OCR data WITHOUT markdown_text
+    ocr_data = {
+        'Blocks': [],
+        'raw_text': 'Old format'  # Wrong field name
+    }
+    mock_aws_services['s3'].download.return_value = json.dumps(ocr_data)
+
+    # Should raise KeyError when trying to access markdown_text
+    with pytest.raises(KeyError):
+        lambda_handler(step_functions_event, {})
+
+
+def test_llm_saves_extracted_json_to_s3(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+    """Test that extracted JSON is saved to S3."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    lambda_handler(step_functions_event, {})
+
+    # Verify S3 upload was called
+    upload_calls = mock_aws_services['s3'].upload.call_args_list
+
+    # Should upload extracted data
+    assert len(upload_calls) == 1
+    upload_call = upload_calls[0]
+
+    # Verify S3 key format: results/{jobId}/extracted-data.json
+    assert upload_call[1]['key'] == 'results/test-job-123/extracted-data.json'
+    assert upload_call[1]['bucket'] == 'test-bucket'
+
+    # Verify content is the extracted JSON
+    uploaded_json = json.loads(upload_call[1]['content'])
+    assert uploaded_json == {"name": "John Doe", "age": 30}
+
+
+def test_llm_tracks_token_usage(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+    """Test that token usage is correctly tracked from Gemini response."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    response = lambda_handler(step_functions_event, {})
+
+    # Verify token usage is in response
+    assert 'token_usage' in response
+    assert response['token_usage']['prompt_tokens'] == 150
+    assert response['token_usage']['completion_tokens'] == 20
+
+
+def test_llm_result_does_not_contain_extracted_data(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+    """Test that LLMResult return value does NOT include extracted_data (only S3 reference)."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    response = lambda_handler(step_functions_event, {})
+
+    # Spec: Return must NOT include extracted_data (avoid Step Functions payload limit)
+    assert 'extracted_data' not in response
+    assert 's3_result_key' in response
+    assert response['s3_result_key'] == 'results/test-job-123/extracted-data.json'
+    assert response['job_id'] == 'test-job-123'
+
+
+def test_llm_includes_processing_time(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+    """Test that LLM result includes processing time metric."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    response = lambda_handler(step_functions_event, {})
+
+    assert 'llm_processing_time_seconds' in response
+    assert response['llm_processing_time_seconds'] > 0
+
+
+def test_llm_error_handling_invalid_json_response(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, step_functions_event):
+    """Test that invalid JSON response from LLM raises exception."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+
+    # Mock LLM returning invalid JSON
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        'candidates': [{
+            'content': {
+                'parts': [{'text': 'This is not valid JSON!'}]
+            }
+        }],
+        'usageMetadata': {'promptTokenCount': 100, 'candidatesTokenCount': 10}
+    }
+    mock_gemini_api.return_value = mock_response
+
+    # Should raise exception so Step Functions can catch it
+    with pytest.raises(Exception):
+        lambda_handler(step_functions_event, {})
+
+
+def test_llm_error_handling_gemini_api_error(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, step_functions_event):
+    """Test that Gemini API errors are properly handled and raised."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+
+    # Simulate Gemini API HTTP error
+    mock_response = Mock()
+    mock_response.status_code = 429
+    mock_response.text = "API rate limit exceeded"
+    mock_gemini_api.return_value = mock_response
+
+    # Should raise exception so Step Functions can catch it
+    with pytest.raises(Exception):
+        lambda_handler(step_functions_event, {})

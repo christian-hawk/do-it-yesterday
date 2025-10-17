@@ -271,6 +271,10 @@ module "s3" {
       versioning = false
       public     = false
     },
+    "qc-pdf-parser" = {
+      versioning = false
+      public     = false
+    },
   }
   additional_tags = var.additional_tags
 }
@@ -543,4 +547,17 @@ module "sqs" {
       tags = var.additional_tags
     }
   }
+}
+module "pdf_parser" {
+  source = "../../modules/pdf_parser"
+
+  name               = var.name
+  environment        = var.environment
+  region             = var.region
+
+  ddb_table_name     = "jobs-table"
+  bucket_name = module.s3.bucket_ids[0]  # "qc-pdf-parser"
+  gemini_api_key = local.secrets["GEMINI_API_KEY"]
+
+  additional_tags = var.additional_tags
 }
