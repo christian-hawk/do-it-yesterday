@@ -556,7 +556,7 @@ module "pdf_parser" {
   region             = var.region
 
   ddb_table_name     = "jobs-table"
-  bucket_name = module.s3.bucket_ids[0]  # "qc-pdf-parser"
+  bucket_name = module.s3.bucket_ids[1]  # "qc-pdf-parser"
   gemini_api_key = local.secrets["GEMINI_API_KEY"]
 
   additional_tags = var.additional_tags
