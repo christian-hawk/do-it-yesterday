@@ -106,6 +106,14 @@ data "aws_iam_policy_document" "api_handler_lambda_inline" {
   }
 
   statement {
+    effect = "Allow"
+    actions = ["states:StartExecution"]
+    resources = [
+      "${aws_sfn_state_machine.pipeline.arn}"
+    ]
+  }
+
+  statement {
     effect    = "Allow"
     actions   = ["sts:AssumeRole"]
     resources = ["*"]
