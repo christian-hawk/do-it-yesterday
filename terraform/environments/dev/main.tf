@@ -528,3 +528,19 @@ module "shutdown_lambda" {
 
   additional_tags = var.additional_tags
 }
+
+module "sqs" {
+  source = "../../modules/sqs"
+  region = var.region
+
+  queues = {
+    "dev-qc-notifications.fifo" = {
+      fifo                         = true   # optional; inferred from .fifo
+      content_based_deduplication  = true
+      max_receive_count            = 7
+      visibility_timeout_seconds   = 120
+      dlq_suffix                 = "-dlq"
+      tags = var.additional_tags
+    }
+  }
+}
