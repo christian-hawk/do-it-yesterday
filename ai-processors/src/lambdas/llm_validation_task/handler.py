@@ -26,3 +26,12 @@ def validate_against_schema(data: dict, schema: dict) -> tuple[bool, list[dict[s
         })
 
     return len(validation_errors) == 0, validation_errors
+
+
+def update_session_validation_result(
+    session_data: dict,
+    validation_result: dict
+) -> dict:
+    if session_data.get("attempts"):
+        session_data["attempts"][-1]["validationResult"] = validation_result
+    return session_data

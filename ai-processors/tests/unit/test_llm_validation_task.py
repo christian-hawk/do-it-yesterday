@@ -1,4 +1,8 @@
-from src.lambdas.llm_validation_task.handler import validate_against_schema, format_validation_errors
+from src.lambdas.llm_validation_task.handler import (
+    validate_against_schema,
+    format_validation_errors,
+    update_session_validation_result
+)
 
 
 def test_format_single_error():
@@ -101,3 +105,25 @@ def test_validate_against_schema_missing_required():
     assert len(errors) == 1
     assert errors[0]["path"] == "$"
     assert "name" in errors[0]["message"].lower() and "required" in errors[0]["message"].lower()
+
+
+def test_update_session_validation_result():
+    session_data = {
+        "jobId": "test123",
+        "attempts": [
+            {
+                "attemptNumber": 1,
+                "response": {"name": "Test"}
+            }
+        ]
+    }
+
+    validation_result = {
+        "isValid": False,
+        "errors": [{"path": "$.email", "message": "Missing required field"}]
+    }
+
+    updated = update_session_validation_result(session_data, validation_result)
+
+    assert "validationResult" in updated["attempts"][0]
+    assert updated["attempts"][0]["validationResult"]["isValid"] is False
