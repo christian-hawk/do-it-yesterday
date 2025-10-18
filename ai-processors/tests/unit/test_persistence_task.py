@@ -278,3 +278,95 @@ def test_handle_failure_with_missing_error_details(mock_env, mock_dynamodb_servi
     # Should use defaults
     assert 'errorMessage' in response
     assert response['errorMessage'] == 'Unknown: No details'
+
+
+def test_handle_success_stores_validation_result(mock_env, mock_dynamodb_service):
+    """Test persistence stores validation_result in DynamoDB."""
+    from src.lambdas.persistence_task.handler import lambda_handler
+
+    event = {
+        'jobId': 'test-job-123',
+        'ocrResult': {
+            'job_id': 'test-job-123',
+            'confidence': 98.5,
+            's3_raw_result_key': 'ocr-results/test-job-123/textract-raw.json',
+            'ocr_processing_time_seconds': 90.0,
+            'page_count': 1
+        },
+        'llmResult': {
+            'job_id': 'test-job-123',
+            's3_result_key': 'results/test-job-123/data.json',
+            's3_session_key': 'sessions/test-job-123/conversation.json',
+            'llm_processing_time_seconds': 220.0,
+            'token_usage': {
+                'prompt_tokens': 1000,
+                'completion_tokens': 500
+            },
+            'validation_result': {
+                'validation_status': 'VALID',
+                'validation_error': None
+            }
+        }
+    }
+
+    response = lambda_handler(event, {})
+
+    # Verify DynamoDB update was called
+    assert mock_dynamodb_service.update_job.called
+    update_call = mock_dynamodb_service.update_job.call_args
+
+    # Verify validation_result was included in the update
+    updates = update_call[0][1]
+    assert 'validation_result' in updates
+    assert updates['validation_result']['validation_status'] == 'VALID'
+    assert updates['validation_result']['validation_error'] is None
+
+    # Check response still returns successfully
+    assert response['jobId'] == 'test-job-123'
+    assert response['status'] == 'COMPLETED'
+
+
+def test_handle_success_stores_low_confidence(mock_env, mock_dynamodb_service):
+    """Test persistence stores LOW_CONFIDENCE validation status."""
+    from src.lambdas.persistence_task.handler import lambda_handler
+
+    event = {
+        'jobId': 'test-job-456',
+        'ocrResult': {
+            'job_id': 'test-job-456',
+            'confidence': 95.0,
+            's3_raw_result_key': 'ocr-results/test-job-456/textract-raw.json',
+            'ocr_processing_time_seconds': 85.0,
+            'page_count': 1
+        },
+        'llmResult': {
+            'job_id': 'test-job-456',
+            's3_result_key': 'results/test-job-456/data.json',
+            's3_session_key': 'sessions/test-job-456/conversation.json',
+            'llm_processing_time_seconds': 250.0,
+            'token_usage': {
+                'prompt_tokens': 1200,
+                'completion_tokens': 600
+            },
+            'validation_result': {
+                'validation_status': 'LOW_CONFIDENCE',
+                'validation_error': 'Multiple validation failures after 2 retries'
+            }
+        }
+    }
+
+    response = lambda_handler(event, {})
+
+    # Verify DynamoDB update was called
+    assert mock_dynamodb_service.update_job.called
+    update_call = mock_dynamodb_service.update_job.call_args
+
+    # Verify LOW_CONFIDENCE validation_result was stored correctly
+    updates = update_call[0][1]
+    assert 'validation_result' in updates
+    assert updates['validation_result']['validation_status'] == 'LOW_CONFIDENCE'
+    assert updates['validation_result']['validation_error'] == 'Multiple validation failures after 2 retries'
+
+    # Check response still returns successfully (even with LOW_CONFIDENCE)
+    assert response['jobId'] == 'test-job-456'
+    assert response['status'] == 'COMPLETED'
