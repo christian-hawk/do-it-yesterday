@@ -1,3 +1,5 @@
+import json
+from unittest.mock import patch
 from src.lambdas.llm_validation_task.handler import (
     validate_against_schema,
     format_validation_errors,
@@ -145,3 +147,34 @@ def test_finalize_session():
 
     assert "finalResult" in finalized
     assert finalized["finalResult"]["validation_status"] == "LOW_CONFIDENCE"
+
+
+def test_lambda_handler_valid_data(mock_s3_service):
+    """Test handler returns VALID for valid data."""
+    from src.lambdas.llm_validation_task.handler import lambda_handler
+
+    valid_data = {"name": "John", "age": 30}
+    mock_s3_service.download.return_value = json.dumps(valid_data)
+
+    event = {
+        "jobId": "test123",
+        "schema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "age": {"type": "number"}
+            },
+            "required": ["name"]
+        },
+        "llmResult": {
+            "s3_result_key": "results/test123/data.json"
+        },
+        "retryCount": 0
+    }
+
+    with patch('src.lambdas.llm_validation_task.handler.S3Service', return_value=mock_s3_service):
+        result = lambda_handler(event, None)
+
+    assert result["validation_status"] == "VALID"
+    assert result["shouldRetry"] is False
+    assert result.get("validation_error") is None
