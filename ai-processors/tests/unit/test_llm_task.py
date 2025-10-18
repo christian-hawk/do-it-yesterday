@@ -324,3 +324,30 @@ def test_build_system_prompt_limits_validation_errors(mock_env):
 
     # Should show truncation message
     assert "5 more" in prompt or "more errors" in prompt
+
+
+def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response):
+    """Test handler accepts retryCount and validationErrors."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    event = {
+        "jobId": "test123",
+        "schema": {"type": "object", "properties": {"name": {"type": "string"}}},
+        "ocrResult": {
+            "s3_raw_result_key": "ocr/test123/raw-ocr.json"
+        },
+        "retryCount": 1,
+        "validationErrors": [
+            {"path": "$.name", "message": "Missing required field"}
+        ]
+    }
+
+    # Mock S3 and Gemini
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    result = lambda_handler(event, None)
+
+    # Handler should not crash with retry params
+    assert "job_id" in result
+    assert "s3_result_key" in result

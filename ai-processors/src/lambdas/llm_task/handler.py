@@ -102,6 +102,7 @@ def lambda_handler(event, context):
 
     Args:
         event: Step Functions input with jobId, schema, ocrResult.
+               Optional: retryCount (int), validationErrors (list[dict]).
         context: Lambda context object.
 
     Returns:
@@ -110,8 +111,17 @@ def lambda_handler(event, context):
     job_id = event['jobId']
     schema = event['schema']
     ocr_result = event['ocrResult']
+    retry_count = event.get('retryCount', 0)
+    validation_errors = event.get('validationErrors', [])
 
-    logger.info(f"Starting LLM extraction task", extra={"job_id": job_id})
+    logger.info(
+        f"Starting LLM extraction task",
+        extra={
+            "job_id": job_id,
+            "retry_count": retry_count,
+            "validation_error_count": len(validation_errors)
+        }
+    )
 
     try:
         # Record start time for processing metric
@@ -136,18 +146,7 @@ def lambda_handler(event, context):
         markdown_text = ocr_data['markdown_text']
 
         # Construct system and user prompts
-        system_prompt = f"""You are an expert data extraction engine. Your task is to extract information from a markdown document and create a JSON **instance** based on the provided JSON Schema.
-
-                            **CRITICAL Instructions:**
-                            1.  Use the JSON Schema below only as a **blueprint** for the structure of your output.
-                            2.  Your output must be a single, clean JSON **object** containing the extracted data.
-                            3.  **DO NOT** include any JSON Schema keywords in your final output. The output MUST NOT contain keys like "type", "properties", "title", "description", "$ref", "definitions", or "items".
-                            4.  If a value is not found in the document, use `null` for that field. Do not omit the key.
-                            5.  Your response must contain ONLY the JSON object and nothing else.
-
-                            <JSON Schema>
-                            {json.dumps(schema, indent=2)}
-                            </JSON Schema>"""
+        system_prompt = build_system_prompt(schema, retry_count, validation_errors)
 
         user_prompt = f"""
                         <Document>
