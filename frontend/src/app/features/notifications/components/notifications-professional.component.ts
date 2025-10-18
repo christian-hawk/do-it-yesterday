@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NotificationsService } from '@/app/core/services/notifications.service';
 import { Notification, NotificationType, NotificationCategory, NotificationStats } from '@/app/shared/interfaces/notification.interface';
+import { NotificationHelpers } from '@/app/shared/utils';
 import { HeaderComponent } from '@/app/shared/components';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -1215,18 +1216,29 @@ export class NotificationsProfessionalComponent implements OnInit {
                 distinctUntilChanged(),
                 takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe(query => {
-                if (query) {
-                    this.isSearching.set(true);
-                    this.notificationsService.searchNotifications(query).subscribe(results => {
-                        this.filteredNotifications = results;
-                        this.groupNotifications();
+            .subscribe({
+                next: (query) => {
+                    if (query) {
+                        this.isSearching.set(true);
+                        this.notificationsService.searchNotifications(query).subscribe({
+                            next: (results) => {
+                                this.filteredNotifications = results;
+                                this.groupNotifications();
+                                this.isSearching.set(false);
+                            },
+                            error: (error) => {
+                                console.error('Error searching notifications:', error);
+                                this.isSearching.set(false);
+                            },
+                        });
+                    } else {
+                        this.applyFilter();
                         this.isSearching.set(false);
-                    });
-                } else {
-                    this.applyFilter();
-                    this.isSearching.set(false);
-                }
+                    }
+                },
+                error: (error) => {
+                    console.error('Error in search query stream:', error);
+                },
             });
     }
 
@@ -1235,11 +1247,17 @@ export class NotificationsProfessionalComponent implements OnInit {
         this.notificationsService
             .getNotifications()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(notifications => {
-                this.allNotifications = notifications;
-                this.updateCategoryTabs();
-                this.applyFilter();
-                this.loading.set(false);
+            .subscribe({
+                next: (notifications) => {
+                    this.allNotifications = notifications;
+                    this.updateCategoryTabs();
+                    this.applyFilter();
+                    this.loading.set(false);
+                },
+                error: (error) => {
+                    console.error('Error loading notifications:', error);
+                    this.loading.set(false);
+                },
             });
     }
 
@@ -1247,8 +1265,13 @@ export class NotificationsProfessionalComponent implements OnInit {
         this.notificationsService
             .getStats()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(stats => {
-                this.stats.set(stats);
+            .subscribe({
+                next: (stats) => {
+                    this.stats.set(stats);
+                },
+                error: (error) => {
+                    console.error('Error loading stats:', error);
+                },
             });
     }
 
@@ -1352,28 +1375,50 @@ export class NotificationsProfessionalComponent implements OnInit {
     }
 
     markAllAsRead(): void {
-        this.notificationsService.markAllAsRead().subscribe(() => {
-            this.messageService.add({
-                severity: 'success',
-                summary: 'Success',
-                detail: 'All notifications marked as read',
-                life: 3000
-            });
-            this.loadNotifications();
-            this.loadStats();
+        this.notificationsService.markAllAsRead().subscribe({
+            next: () => {
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Success',
+                    detail: 'All notifications marked as read',
+                    life: 3000
+                });
+                this.loadNotifications();
+                this.loadStats();
+            },
+            error: (error) => {
+                console.error('Error marking all as read:', error);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Failed to mark all as read',
+                    life: 3000
+                });
+            },
         });
     }
 
     markAsRead(notification: Notification, event: Event): void {
         event.stopPropagation();
-        this.notificationsService.markAsRead(notification.id).subscribe(() => {
-            this.messageService.add({
-                severity: 'success',
-                summary: 'Marked as read',
-                life: 2000
-            });
-            this.loadNotifications();
-            this.loadStats();
+        this.notificationsService.markAsRead(notification.id).subscribe({
+            next: () => {
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Marked as read',
+                    life: 2000
+                });
+                this.loadNotifications();
+                this.loadStats();
+            },
+            error: (error) => {
+                console.error('Error marking notification as read:', error);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Failed to mark as read',
+                    life: 2000
+                });
+            },
         });
     }
 
@@ -1388,15 +1433,26 @@ export class NotificationsProfessionalComponent implements OnInit {
             acceptButtonStyleClass: 'p-button-danger p-button-rounded',
             rejectButtonStyleClass: 'p-button-text p-button-rounded',
             accept: () => {
-                this.notificationsService.deleteNotification(notification.id).subscribe(() => {
-                    this.messageService.add({
-                        severity: 'info',
-                        summary: 'Deleted',
-                        detail: 'Notification removed',
-                        life: 2000
-                    });
-                    this.loadNotifications();
-                    this.loadStats();
+                this.notificationsService.deleteNotification(notification.id).subscribe({
+                    next: () => {
+                        this.messageService.add({
+                            severity: 'info',
+                            summary: 'Deleted',
+                            detail: 'Notification removed',
+                            life: 2000
+                        });
+                        this.loadNotifications();
+                        this.loadStats();
+                    },
+                    error: (error) => {
+                        console.error('Error deleting notification:', error);
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to delete notification',
+                            life: 2000
+                        });
+                    },
                 });
             },
         });
@@ -1407,9 +1463,14 @@ export class NotificationsProfessionalComponent implements OnInit {
         this.isDetailVisible = true;
         
         if (!notification.isRead) {
-            this.notificationsService.markAsRead(notification.id).subscribe(() => {
-                this.loadNotifications();
-                this.loadStats();
+            this.notificationsService.markAsRead(notification.id).subscribe({
+                next: () => {
+                    this.loadNotifications();
+                    this.loadStats();
+                },
+                error: (error) => {
+                    console.error('Error marking notification as read:', error);
+                },
             });
         }
     }
@@ -1443,31 +1504,20 @@ export class NotificationsProfessionalComponent implements OnInit {
     }
 
     getNotificationIcon(type: NotificationType): string {
-        const iconMap: Record<string, string> = {
-            DOCUMENT_UPLOAD: 'pi pi-upload',
-            DOCUMENT_APPROVED: 'pi pi-check-circle',
-            DOCUMENT_REJECTED: 'pi pi-times-circle',
-            DOCUMENT_VERSION_UPDATE: 'pi pi-refresh',
-            DOCUMENT_REVIEW_REQUEST: 'pi pi-eye',
-            DOCUMENT_COMMENT: 'pi pi-comment',
-            FAILED_LOGIN_ATTEMPT: 'pi pi-exclamation-circle',
-            PERMISSION_CHANGE: 'pi pi-key',
-            PROJECT_DEADLINE_WARNING: 'pi pi-clock',
-            TASK_ASSIGNED: 'pi pi-clipboard',
-            TEST_RESULT_AVAILABLE: 'pi pi-check-square',
-            MENTION: 'pi pi-at',
-        };
-        return iconMap[type] || 'pi pi-bell';
+        return NotificationHelpers.getNotificationIcon(type);
     }
 
     getPrioritySeverity(priority: string): 'success' | 'info' | 'warning' | 'danger' {
-        const map: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
-            low: 'info',
-            normal: 'success',
-            high: 'warning',
-            urgent: 'danger',
+        // Map to PrimeNG's severity values
+        const severity = NotificationHelpers.getPrioritySeverity(priority);
+        const severityMap: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
+            danger: 'danger',
+            warning: 'warning',
+            info: 'info',
+            success: 'success',
+            secondary: 'info',
         };
-        return map[priority] || 'info';
+        return severityMap[severity] || 'info';
     }
 
     getCategoryLabel(category: NotificationCategory): string {
@@ -1475,14 +1525,7 @@ export class NotificationsProfessionalComponent implements OnInit {
     }
 
     getTimeAgo(date: Date): string {
-        const now = new Date();
-        const seconds = Math.floor((now.getTime() - new Date(date).getTime()) / 1000);
-
-        if (seconds < 60) return 'Just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-        if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-        return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return NotificationHelpers.getTimeAgo(date);
     }
 }
 

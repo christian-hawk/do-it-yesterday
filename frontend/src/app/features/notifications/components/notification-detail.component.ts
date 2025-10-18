@@ -2,6 +2,7 @@ import { Component, inject, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { Notification, NotificationType } from '@/app/shared/interfaces/notification.interface';
+import { NotificationHelpers } from '@/app/shared/utils';
 import { NotificationsService } from '@/app/core/services/notifications.service';
 import { ButtonModule } from 'primeng/button';
 import { RippleModule } from 'primeng/ripple';
@@ -563,30 +564,7 @@ export class NotificationDetailComponent {
     }
 
     getNotificationIcon(type: NotificationType): string {
-        const iconMap: Record<string, string> = {
-            DOCUMENT_UPLOAD: 'pi pi-upload',
-            DOCUMENT_APPROVED: 'pi pi-check-circle',
-            DOCUMENT_REJECTED: 'pi pi-times-circle',
-            CLIENT_ACCESS_GRANTED: 'pi pi-key',
-            CONSULTANT_ASSIGNED: 'pi pi-user-plus',
-            DISPOSITION_CREATED: 'pi pi-exclamation-triangle',
-            DISPOSITION_FINISHED: 'pi pi-check-square',
-            DISPOSITION_UPDATED: 'pi pi-pencil',
-            TEMPLATE_INGESTED: 'pi pi-file-plus',
-            TEMPLATE_UPDATED: 'pi pi-file-edit',
-            WAREHOUSE_ALERT: 'pi pi-warehouse',
-            LAB_ALERT: 'pi pi-shield',
-            BATCH_RELEASED: 'pi pi-check',
-            BATCH_REJECTED: 'pi pi-ban',
-            PRODUCT_UPDATED: 'pi pi-box',
-            DEVIATION_CREATED: 'pi pi-flag',
-            CHANGE_CONTROL_CREATED: 'pi pi-cog',
-            SYSTEM_ANNOUNCEMENT: 'pi pi-megaphone',
-            TASK_ASSIGNED: 'pi pi-clipboard',
-            MENTION: 'pi pi-at',
-        };
-
-        return iconMap[type] || 'pi pi-bell';
+        return NotificationHelpers.getNotificationIcon(type);
     }
 
     getIconClasses(notification: Notification): string {
@@ -602,32 +580,28 @@ export class NotificationDetailComponent {
     }
 
     getPriorityLabel(priority: string): string {
-        return priority.toUpperCase();
+        return NotificationHelpers.getPriorityLabel(priority);
     }
 
     getPrioritySeverity(priority: string): 'success' | 'info' | 'warn' | 'danger' {
+        // Map to PrimeNG's badge severity values
+        const severity = NotificationHelpers.getPrioritySeverity(priority);
         const severityMap: Record<string, 'success' | 'info' | 'warn' | 'danger'> = {
-            low: 'info',
-            normal: 'success',
-            high: 'warn',
-            urgent: 'danger',
+            danger: 'danger',
+            warning: 'warn',
+            info: 'info',
+            success: 'success',
+            secondary: 'info',
         };
-        return severityMap[priority] || 'info';
+        return severityMap[severity] || 'info';
     }
 
     getTypeLabel(type: NotificationType): string {
-        return type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+        return NotificationHelpers.getTypeLabel(type);
     }
 
     getTimeAgo(date: Date): string {
-        const now = new Date();
-        const seconds = Math.floor((now.getTime() - new Date(date).getTime()) / 1000);
-
-        if (seconds < 60) return 'Just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes ago`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`;
-        if (seconds < 604800) return `${Math.floor(seconds / 86400)} days ago`;
-        return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return NotificationHelpers.getTimeAgo(date);
     }
 
     getFullTimestamp(date: Date): string {

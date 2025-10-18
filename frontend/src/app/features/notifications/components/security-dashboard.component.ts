@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { NotificationsService } from '@/app/core/services/notifications.service';
 import { SecurityEvent, Notification, NotificationCategory } from '@/app/shared/interfaces/notification.interface';
+import { NotificationHelpers } from '@/app/shared/utils';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -64,13 +65,6 @@ import { TabViewModule, TabView, TabPanel } from 'primeng/tabview';
                         >
                             <i class="pi pi-download"></i>
                             <span>Export</span>
-                        </button>
-                        <button 
-                            class="header-btn icon-only"
-                            pTooltip="Dashboard settings"
-                            tooltipPosition="bottom"
-                        >
-                            <i class="pi pi-cog"></i>
                         </button>
                     </div>
                 </div>
@@ -1842,28 +1836,24 @@ export class SecurityDashboardComponent implements OnInit {
     }
 
     getPriorityLabel(priority: string): string {
-        return priority.toUpperCase();
+        return NotificationHelpers.getPriorityLabel(priority);
     }
 
     getPrioritySeverity(priority: string): 'success' | 'info' | 'warning' | 'danger' {
-        const map: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
-            low: 'info',
-            normal: 'success',
-            high: 'warning',
-            urgent: 'danger',
+        // Map to PrimeNG's severity values
+        const severity = NotificationHelpers.getPrioritySeverity(priority);
+        const severityMap: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
+            danger: 'danger',
+            warning: 'warning',
+            info: 'info',
+            success: 'success',
+            secondary: 'info',
         };
-        return map[priority] || 'info';
+        return severityMap[severity] || 'info';
     }
 
     getTimeAgo(date: Date): string {
-        const now = new Date();
-        const seconds = Math.floor((now.getTime() - new Date(date).getTime()) / 1000);
-
-        if (seconds < 60) return 'Just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-        if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-        return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return NotificationHelpers.getTimeAgo(date);
     }
 
     getDetailsEntries(details: Record<string, any>): [string, any][] {

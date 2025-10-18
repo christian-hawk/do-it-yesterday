@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NotificationsService } from '@/app/core/services/notifications.service';
 import { Notification } from '@/app/shared/interfaces/notification.interface';
+import { NotificationHelpers } from '@/app/shared/utils';
 import { OverlayPanelModule } from 'primeng/overlaypanel';
 import { ButtonModule } from 'primeng/button';
 import { RippleModule } from 'primeng/ripple';
@@ -870,8 +871,13 @@ export class NotificationBellComponent implements OnInit {
         this.notificationsService
             .getNotifications()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((notifications: Notification[]) => {
-                this.recentNotifications = notifications.slice(0, 5);
+            .subscribe({
+                next: (notifications: Notification[]) => {
+                    this.recentNotifications = notifications.slice(0, 5);
+                },
+                error: (error) => {
+                    console.error('Error loading notifications:', error);
+                },
             });
     }
 
@@ -882,7 +888,9 @@ export class NotificationBellComponent implements OnInit {
     handleNotificationClick(notification: Notification, overlay: any): void {
         // Mark as read
         if (!notification.isRead) {
-            this.notificationsService.markAsRead(notification.id).subscribe();
+            this.notificationsService.markAsRead(notification.id).subscribe({
+                error: (error) => console.error('Error marking notification as read:', error),
+            });
         }
 
         // Navigate if action URL exists
@@ -894,41 +902,11 @@ export class NotificationBellComponent implements OnInit {
     }
 
     getNotificationIcon(type: string): string {
-        const iconMap: Record<string, string> = {
-            DOCUMENT_UPLOAD: 'pi pi-file-upload text-blue-500',
-            DOCUMENT_APPROVED: 'pi pi-check-circle text-green-500',
-            DOCUMENT_REJECTED: 'pi pi-times-circle text-red-500',
-            CLIENT_ACCESS_GRANTED: 'pi pi-key text-purple-500',
-            CONSULTANT_ASSIGNED: 'pi pi-user-plus text-indigo-500',
-            DISPOSITION_CREATED: 'pi pi-exclamation-triangle text-orange-500',
-            DISPOSITION_FINISHED: 'pi pi-check-square text-green-500',
-            DISPOSITION_UPDATED: 'pi pi-pencil text-yellow-500',
-            TEMPLATE_INGESTED: 'pi pi-file-import text-cyan-500',
-            TEMPLATE_UPDATED: 'pi pi-file-edit text-cyan-500',
-            WAREHOUSE_ALERT: 'pi pi-warehouse text-red-500',
-            LAB_ALERT: 'pi pi-shield text-red-500',
-            BATCH_RELEASED: 'pi pi-check text-green-500',
-            BATCH_REJECTED: 'pi pi-ban text-red-500',
-            PRODUCT_UPDATED: 'pi pi-box text-blue-500',
-            DEVIATION_CREATED: 'pi pi-flag text-red-500',
-            CHANGE_CONTROL_CREATED: 'pi pi-cog text-gray-500',
-            SYSTEM_ANNOUNCEMENT: 'pi pi-megaphone text-purple-500',
-            TASK_ASSIGNED: 'pi pi-clipboard text-blue-500',
-            MENTION: 'pi pi-at text-indigo-500',
-        };
-
-        return iconMap[type] || 'pi pi-bell text-gray-500';
+        return NotificationHelpers.getNotificationIcon(type);
     }
 
     getTimeAgo(date: Date): string {
-        const now = new Date();
-        const seconds = Math.floor((now.getTime() - new Date(date).getTime()) / 1000);
-
-        if (seconds < 60) return 'Just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-        if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-        return new Date(date).toLocaleDateString();
+        return NotificationHelpers.getTimeAgo(date);
     }
 }
 

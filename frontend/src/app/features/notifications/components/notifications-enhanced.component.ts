@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NotificationsService } from '@/app/core/services/notifications.service';
 import { Notification, NotificationType, NotificationCategory, NotificationStats } from '@/app/shared/interfaces/notification.interface';
+import { NotificationHelpers } from '@/app/shared/utils';
 import { HeaderComponent } from '@/app/shared/components';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -644,107 +645,24 @@ export class NotificationsEnhancedComponent implements OnInit {
     }
 
     getNotificationIcon(type: NotificationType): string {
-        const iconMap: Record<string, string> = {
-            // Documents
-            DOCUMENT_UPLOAD: 'pi pi-upload',
-            DOCUMENT_APPROVED: 'pi pi-check-circle',
-            DOCUMENT_REJECTED: 'pi pi-times-circle',
-            DOCUMENT_VERSION_UPDATE: 'pi pi-refresh',
-            DOCUMENT_REVIEW_REQUEST: 'pi pi-eye',
-            DOCUMENT_COMMENT: 'pi pi-comment',
-            DOCUMENT_SHARED: 'pi pi-share-alt',
-            
-            // Access
-            CLIENT_ACCESS_GRANTED: 'pi pi-key',
-            CONSULTANT_ASSIGNED: 'pi pi-user-plus',
-            
-            // Dispositions
-            DISPOSITION_CREATED: 'pi pi-exclamation-triangle',
-            DISPOSITION_FINISHED: 'pi pi-check-square',
-            DISPOSITION_UPDATED: 'pi pi-pencil',
-            
-            // Templates
-            TEMPLATE_INGESTED: 'pi pi-file-plus',
-            TEMPLATE_UPDATED: 'pi pi-file-edit',
-            
-            // Warehouse & Lab
-            WAREHOUSE_ALERT: 'pi pi-warehouse',
-            LAB_ALERT: 'pi pi-shield',
-            
-            // Batches
-            BATCH_RELEASED: 'pi pi-check',
-            BATCH_REJECTED: 'pi pi-ban',
-            PRODUCT_UPDATED: 'pi pi-box',
-            
-            // Deviations
-            DEVIATION_CREATED: 'pi pi-flag',
-            DEVIATION_ALERT: 'pi pi-flag-fill',
-            CHANGE_CONTROL_CREATED: 'pi pi-cog',
-            QUALITY_EXCEPTION: 'pi pi-exclamation-circle',
-            
-            // Security
-            DEVICE_AUTH_ALERT: 'pi pi-mobile',
-            LOGIN_ACTIVITY: 'pi pi-sign-in',
-            PASSWORD_CHANGE: 'pi pi-lock',
-            PASSWORD_RESET: 'pi pi-lock-open',
-            FAILED_LOGIN_ATTEMPT: 'pi pi-times-circle',
-            PERMISSION_CHANGE: 'pi pi-key',
-            ACCOUNT_LOCKOUT: 'pi pi-ban',
-            USER_ROLE_MODIFIED: 'pi pi-user-edit',
-            SYSTEM_CONFIG_CHANGE: 'pi pi-cog',
-            SUSPICIOUS_ACTIVITY: 'pi pi-eye',
-            
-            // Projects
-            PROJECT_CREATED: 'pi pi-plus',
-            PROJECT_DRAFT_APPROVAL: 'pi pi-file',
-            PROJECT_STATUS_CHANGE: 'pi pi-sync',
-            PROJECT_TIMELINE_UPDATE: 'pi pi-calendar',
-            PROJECT_DEADLINE_WARNING: 'pi pi-clock',
-            PROJECT_COMPLETED: 'pi pi-check-circle',
-            
-            // Tasks
-            TASK_ASSIGNED: 'pi pi-clipboard',
-            TASK_REASSIGNED: 'pi pi-users',
-            TASK_PRIORITY_CHANGE: 'pi pi-arrow-up',
-            TASK_DUE_DATE_CHANGE: 'pi pi-calendar',
-            TASK_STATUS_UPDATE: 'pi pi-sync',
-            TASK_COMPLETED: 'pi pi-check',
-            TASK_COMMENT: 'pi pi-comment',
-            
-            // Test Results / Sample Management
-            SAMPLE_REQUEST: 'pi pi-send',
-            SAMPLE_COLLECTION: 'pi pi-inbox',
-            LAB_TEST_STATUS: 'pi pi-spinner',
-            TEST_RESULT_AVAILABLE: 'pi pi-check-square',
-            OUT_OF_SPEC_ALERT: 'pi pi-exclamation-triangle',
-            SAMPLE_READY_FOR_INSPECTION: 'pi pi-eye',
-            
-            // Collaboration
-            MENTION: 'pi pi-at',
-            DISCUSSION_THREAD_UPDATE: 'pi pi-comments',
-            COMMENT_REPLY: 'pi pi-reply',
-            COMMENT_REACTION: 'pi pi-heart',
-            TEAM_ASSIGNMENT: 'pi pi-users',
-            
-            // System
-            SYSTEM_ANNOUNCEMENT: 'pi pi-megaphone',
-        };
-
-        return iconMap[type] || 'pi pi-bell';
+        return NotificationHelpers.getNotificationIcon(type);
     }
 
     getPriorityLabel(priority: string): string {
-        return priority.toUpperCase();
+        return NotificationHelpers.getPriorityLabel(priority);
     }
 
     getPrioritySeverity(priority: string): 'success' | 'info' | 'warning' | 'danger' {
-        const map: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
-            low: 'info',
-            normal: 'success',
-            high: 'warning',
-            urgent: 'danger',
+        // Map to PrimeNG's severity values
+        const severity = NotificationHelpers.getPrioritySeverity(priority);
+        const severityMap: Record<string, 'success' | 'info' | 'warning' | 'danger'> = {
+            danger: 'danger',
+            warning: 'warning',
+            info: 'info',
+            success: 'success',
+            secondary: 'info',
         };
-        return map[priority] || 'info';
+        return severityMap[severity] || 'info';
     }
 
     getCategoryLabel(category: NotificationCategory): string {
@@ -752,14 +670,7 @@ export class NotificationsEnhancedComponent implements OnInit {
     }
 
     getTimeAgo(date: Date): string {
-        const now = new Date();
-        const seconds = Math.floor((now.getTime() - new Date(date).getTime()) / 1000);
-
-        if (seconds < 60) return 'Just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-        if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-        return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return NotificationHelpers.getTimeAgo(date);
     }
 }
 

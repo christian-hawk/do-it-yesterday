@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NotificationsService } from '@/app/core/services/notifications.service';
 import { Notification, NotificationType } from '@/app/shared/interfaces/notification.interface';
+import { NotificationHelpers } from '@/app/shared/utils';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
 import { TagModule } from 'primeng/tag';
@@ -289,10 +290,15 @@ export class NotificationsComponent implements OnInit {
         this.notificationsService
             .getNotifications()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((notifications: Notification[]) => {
-                this.allNotifications = notifications;
-                this.urgentCount = notifications.filter((n: Notification) => n.priority === 'urgent' && !n.isRead).length;
-                this.applyFilter();
+            .subscribe({
+                next: (notifications: Notification[]) => {
+                    this.allNotifications = notifications;
+                    this.urgentCount = notifications.filter((n: Notification) => n.priority === 'urgent' && !n.isRead).length;
+                    this.applyFilter();
+                },
+                error: (error) => {
+                    console.error('Error loading notifications:', error);
+                },
             });
     }
 
@@ -326,15 +332,25 @@ export class NotificationsComponent implements OnInit {
     }
 
     markAllAsRead(): void {
-        this.notificationsService.markAllAsRead().subscribe(() => {
-            this.loadNotifications();
+        this.notificationsService.markAllAsRead().subscribe({
+            next: () => {
+                this.loadNotifications();
+            },
+            error: (error) => {
+                console.error('Error marking all as read:', error);
+            },
         });
     }
 
     markAsRead(notification: Notification, event: Event): void {
         event.stopPropagation();
-        this.notificationsService.markAsRead(notification.id).subscribe(() => {
-            this.loadNotifications();
+        this.notificationsService.markAsRead(notification.id).subscribe({
+            next: () => {
+                this.loadNotifications();
+            },
+            error: (error) => {
+                console.error('Error marking notification as read:', error);
+            },
         });
     }
 
@@ -345,8 +361,13 @@ export class NotificationsComponent implements OnInit {
             message: 'Are you sure you want to delete this notification?',
             icon: 'pi pi-exclamation-triangle',
             accept: () => {
-                this.notificationsService.deleteNotification(notification.id).subscribe(() => {
-                    this.loadNotifications();
+                this.notificationsService.deleteNotification(notification.id).subscribe({
+                    next: () => {
+                        this.loadNotifications();
+                    },
+                    error: (error) => {
+                        console.error('Error deleting notification:', error);
+                    },
                 });
             },
         });
@@ -360,7 +381,11 @@ export class NotificationsComponent implements OnInit {
             acceptButtonStyleClass: 'p-button-danger',
             accept: () => {
                 this.allNotifications.forEach((n) => {
-                    this.notificationsService.deleteNotification(n.id).subscribe();
+                    this.notificationsService.deleteNotification(n.id).subscribe({
+                        error: (error) => {
+                            console.error('Error deleting notification:', error);
+                        },
+                    });
                 });
                 this.loadNotifications();
             },
@@ -384,30 +409,7 @@ export class NotificationsComponent implements OnInit {
     }
 
     getNotificationIcon(type: NotificationType): string {
-        const iconMap: Record<string, string> = {
-            DOCUMENT_UPLOAD: 'pi pi-upload',
-            DOCUMENT_APPROVED: 'pi pi-check-circle',
-            DOCUMENT_REJECTED: 'pi pi-times-circle',
-            CLIENT_ACCESS_GRANTED: 'pi pi-key',
-            CONSULTANT_ASSIGNED: 'pi pi-user-plus',
-            DISPOSITION_CREATED: 'pi pi-exclamation-triangle',
-            DISPOSITION_FINISHED: 'pi pi-check-square',
-            DISPOSITION_UPDATED: 'pi pi-pencil',
-            TEMPLATE_INGESTED: 'pi pi-file-plus',
-            TEMPLATE_UPDATED: 'pi pi-file-edit',
-            WAREHOUSE_ALERT: 'pi pi-warehouse',
-            LAB_ALERT: 'pi pi-shield',
-            BATCH_RELEASED: 'pi pi-check',
-            BATCH_REJECTED: 'pi pi-ban',
-            PRODUCT_UPDATED: 'pi pi-box',
-            DEVIATION_CREATED: 'pi pi-flag',
-            CHANGE_CONTROL_CREATED: 'pi pi-cog',
-            SYSTEM_ANNOUNCEMENT: 'pi pi-megaphone',
-            TASK_ASSIGNED: 'pi pi-clipboard',
-            MENTION: 'pi pi-at',
-        };
-
-        return iconMap[type] || 'pi pi-bell';
+        return NotificationHelpers.getNotificationIcon(type);
     }
 
     getIconClasses(notification: Notification): string {
@@ -423,32 +425,28 @@ export class NotificationsComponent implements OnInit {
     }
 
     getPriorityLabel(priority: string): string {
-        return priority.toUpperCase();
+        return NotificationHelpers.getPriorityLabel(priority);
     }
 
     getPrioritySeverity(priority: string): 'success' | 'info' | 'warn' | 'danger' {
+        // Map to PrimeNG's tag severity values
+        const severity = NotificationHelpers.getPrioritySeverity(priority);
         const severityMap: Record<string, 'success' | 'info' | 'warn' | 'danger'> = {
-            low: 'info',
-            normal: 'success',
-            high: 'warn',
-            urgent: 'danger',
+            danger: 'danger',
+            warning: 'warn',
+            info: 'info',
+            success: 'success',
+            secondary: 'info',
         };
-        return severityMap[priority] || 'info';
+        return severityMap[severity] || 'info';
     }
 
     getTypeLabel(type: NotificationType): string {
-        return type.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+        return NotificationHelpers.getTypeLabel(type);
     }
 
     getTimeAgo(date: Date): string {
-        const now = new Date();
-        const seconds = Math.floor((now.getTime() - new Date(date).getTime()) / 1000);
-
-        if (seconds < 60) return 'Just now';
-        if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-        if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-        if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-        return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        return NotificationHelpers.getTimeAgo(date);
     }
 }
 
