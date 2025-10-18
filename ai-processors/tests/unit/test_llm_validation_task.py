@@ -1,4 +1,51 @@
-from src.lambdas.llm_validation_task.handler import validate_against_schema
+from src.lambdas.llm_validation_task.handler import validate_against_schema, format_validation_errors
+
+
+def test_format_single_error():
+    errors = [{"path": "$.name", "message": "Missing required field"}]
+    formatted = format_validation_errors(errors)
+
+    assert "$.name" in formatted
+    assert "Missing required field" in formatted
+
+
+def test_format_multiple_errors():
+    errors = [
+        {"path": "$.name", "message": "Missing required field"},
+        {"path": "$.age", "message": "Expected number, got string"}
+    ]
+    formatted = format_validation_errors(errors)
+
+    assert "$.name" in formatted
+    assert "Missing required field" in formatted
+    assert "$.age" in formatted
+    assert "Expected number, got string" in formatted
+
+
+def test_format_more_than_five_errors():
+    errors = [
+        {"path": "$.field1", "message": "Error 1"},
+        {"path": "$.field2", "message": "Error 2"},
+        {"path": "$.field3", "message": "Error 3"},
+        {"path": "$.field4", "message": "Error 4"},
+        {"path": "$.field5", "message": "Error 5"},
+        {"path": "$.field6", "message": "Error 6"},
+        {"path": "$.field7", "message": "Error 7"}
+    ]
+    formatted = format_validation_errors(errors)
+
+    assert "$.field1" in formatted
+    assert "$.field5" in formatted
+    assert "$.field6" not in formatted
+    assert "$.field7" not in formatted
+    assert "... and 2 more errors" in formatted
+
+
+def test_format_empty_errors():
+    errors = []
+    formatted = format_validation_errors(errors)
+
+    assert formatted == ""
 
 
 def test_validate_against_schema_valid():

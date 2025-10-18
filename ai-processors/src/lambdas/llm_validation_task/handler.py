@@ -1,6 +1,18 @@
 from jsonschema import Draft7Validator
 
 
+def format_validation_errors(errors: list[dict[str, str]]) -> str:
+    if not errors:
+        return ""
+
+    formatted_lines = [f"{err['path']}: {err['message']}" for err in errors[:5]]
+
+    if len(errors) > 5:
+        formatted_lines.append(f"... and {len(errors) - 5} more errors")
+
+    return "\n".join(formatted_lines)
+
+
 def validate_against_schema(data: dict, schema: dict) -> tuple[bool, list[dict[str, str]]]:
     validator = Draft7Validator(schema)
     validation_errors = []
