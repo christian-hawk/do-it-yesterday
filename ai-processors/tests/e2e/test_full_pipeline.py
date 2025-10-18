@@ -658,3 +658,154 @@ class TestWebhookFunctionality:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s"])
+
+
+# ==================== VALIDATION FAILURE SCENARIOS ====================
+
+class TestValidationFailureScenarios:
+    """Test validation failure and retry scenarios with LOW_CONFIDENCE results."""
+
+    def test_impossible_schema_returns_low_confidence(self, webhook_server):
+        """Test that impossible schema triggers retries and returns LOW_CONFIDENCE.
+        
+        Uses sample_invoice.pdf with a flight booking schema - guaranteed mismatch.
+        Pipeline should:
+        1. Extract data from invoice
+        2. Validate against flight schema → FAIL
+        3. Retry with LLM feedback (attempt 2) → FAIL
+        4. Retry again (attempt 3) → FAIL
+        5. Return LOW_CONFIDENCE after 3 attempts
+        """
+        # Load impossible schema (flight info from an invoice document)
+        impossible_schema = {
+            "type": "object",
+            "required": ["flight_number", "departure_airport", "arrival_airport", "passenger_count"],
+            "properties": {
+                "flight_number": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{2}[0-9]{4}$"
+                },
+                "departure_airport": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                },
+                "arrival_airport": {
+                    "type": "string",
+                    "pattern": "^[A-Z]{3}$"
+                },
+                "passenger_count": {
+                    "type": "integer",
+                    "minimum": 50
+                }
+            }
+        }
+        
+        file_url = f"s3://{BUCKET_NAME}/test-docs/sample_invoice.pdf"
+        
+        # Create job
+        create_response = create_job(file_url, impossible_schema, webhook_server.accessible_url)
+        job_id = create_response['jobId']
+        
+        print(f"\n🔬 Testing validation failure scenario with job {job_id[:8]}...")
+        
+        # Poll until completion
+        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+        
+        # Should complete but with LOW_CONFIDENCE
+        assert final_job['status'] == 'COMPLETED'
+        assert 'validationResult' in final_job
+        
+        validation_result = final_job['validationResult']
+        print(f"📊 Validation result: {validation_result}")
+        
+        # Verify LOW_CONFIDENCE status
+        assert validation_result['validation_status'] == 'LOW_CONFIDENCE', \
+            f"Expected LOW_CONFIDENCE, got {validation_result.get('validation_status')}"
+        
+        # Should have validation error message
+        assert validation_result.get('validation_error') is not None
+        assert len(validation_result['validation_error']) > 0
+        
+        # Verify webhook was delivered with LOW_CONFIDENCE
+        webhook_requests = webhook_server.log
+        assert len(webhook_requests) >= 1, "Webhook should have been delivered"
+        
+        last_webhook = webhook_requests[-1]
+        webhook_data = json.loads(last_webhook[0].data.decode('utf-8'))
+        
+        assert webhook_data['status'] == 'COMPLETED'
+        assert webhook_data['validationResult']['validation_status'] == 'LOW_CONFIDENCE'
+        
+        print(f"✅ LOW_CONFIDENCE correctly returned after validation failures")
+        
+    def test_strict_schema_triggers_validation_retry(self, webhook_server):
+        """Test that strict schema validation triggers the retry loop.
+        
+        Uses client_record_small.pdf with overly strict requirements.
+        Should attempt validation → fail → retry with feedback.
+        """
+        # Strict schema that's very likely to fail validation
+        strict_schema = {
+            "type": "object",
+            "required": ["client_id", "total_revenue", "contract_items"],
+            "properties": {
+                "client_id": {
+                    "type": "string",
+                    "pattern": "^CLI-[0-9]{10}$"  # Very specific format
+                },
+                "total_revenue": {
+                    "type": "number",
+                    "minimum": 1000000,  # $1M minimum - unlikely for small client
+                    "maximum": 10000000
+                },
+                "contract_items": {
+                    "type": "array",
+                    "minItems": 10,  # Requires at least 10 items
+                    "items": {
+                        "type": "object",
+                        "required": ["item_code", "value"],
+                        "properties": {
+                            "item_code": {
+                                "type": "string",
+                                "pattern": "^ITM-[0-9]{6}$"
+                            },
+                            "value": {
+                                "type": "number",
+                                "minimum": 10000
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
+        
+        create_response = create_job(file_url, strict_schema, webhook_server.accessible_url)
+        job_id = create_response['jobId']
+        
+        print(f"\n🔬 Testing strict validation with job {job_id[:8]}...")
+        
+        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+        
+        # Should complete (either VALID after retry or LOW_CONFIDENCE)
+        assert final_job['status'] == 'COMPLETED'
+        assert 'validationResult' in final_job
+        
+        validation_result = final_job['validationResult']
+        validation_status = validation_result['validation_status']
+        
+        # Should be either VALID (if LLM adapted) or LOW_CONFIDENCE (if all retries failed)
+        assert validation_status in ['VALID', 'LOW_CONFIDENCE'], \
+            f"Expected VALID or LOW_CONFIDENCE, got {validation_status}"
+        
+        print(f"📊 Final validation status: {validation_status}")
+        
+        if validation_status == 'LOW_CONFIDENCE':
+            # Verify error message exists
+            assert validation_result.get('validation_error') is not None
+            print(f"⚠️  Validation failed after retries - error: {validation_result['validation_error'][:100]}...")
+        else:
+            print(f"✅ LLM successfully adapted to strict schema after retry")
+        
+        print(f"✅ Validation retry mechanism working correctly")

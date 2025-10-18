@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "required": ["flight_number", "departure_airport", "arrival_airport", "passenger_count"],
+  "properties": {
+    "flight_number": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}[0-9]{4}$"
+    },
+    "departure_airport": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "arrival_airport": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "passenger_count": {
+      "type": "integer",
+      "minimum": 50
+    },
+    "aircraft_type": {
+      "type": "string",
+      "enum": ["Boeing 737", "Airbus A320", "Boeing 777"]
+    }
+  }
+}
