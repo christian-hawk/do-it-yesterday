@@ -30,3 +30,20 @@ def test_validation_result_valid_status():
 
     assert result.validation_status == "VALID"
     assert result.validation_error is None
+
+
+def test_validation_result_low_confidence_status():
+    """Test ValidationResult with LOW_CONFIDENCE status."""
+    result = ValidationResult(
+        validation_status="LOW_CONFIDENCE",
+        validation_error="Schema validation failed: missing required field 'client_name'"
+    )
+
+    assert result.validation_status == "LOW_CONFIDENCE"
+    assert result.validation_error == "Schema validation failed: missing required field 'client_name'"
+
+
+def test_validation_result_rejects_invalid_status():
+    """Test ValidationResult rejects INVALID status - only VALID or LOW_CONFIDENCE allowed."""
+    with pytest.raises(ValueError, match="validation_status"):
+        ValidationResult(validation_status="INVALID")

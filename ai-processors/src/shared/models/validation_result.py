@@ -1,6 +1,6 @@
 """Validation result contract models."""
 
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -28,5 +28,11 @@ class ValidationResult(BaseModel):
     Contains validation status and optional error information.
     Only two statuses allowed: VALID or LOW_CONFIDENCE.
     """
-    validation_status: str = Field(..., description="Validation status: VALID or LOW_CONFIDENCE")
-    validation_error: Optional[str] = Field(None, description="Error message if validation failed")
+    validation_status: Literal["VALID", "LOW_CONFIDENCE"] = Field(
+        ...,
+        description="Validation status: VALID or LOW_CONFIDENCE"
+    )
+    validation_error: Optional[str] = Field(
+        None,
+        description="Error message if validation failed"
+    )
