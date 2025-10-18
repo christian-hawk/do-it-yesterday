@@ -1,6 +1,6 @@
 """Validation result contract models."""
 
-from typing import Literal, Optional
+from typing import Any, Dict, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -36,3 +36,22 @@ class ValidationResult(BaseModel):
         None,
         description="Error message if validation failed"
     )
+
+
+class ConversationAttempt(BaseModel):
+    """Single LLM extraction attempt with prompts and results.
+
+    Tracks one attempt to extract structured data, including:
+    - The prompts used (system and user separated)
+    - LLM response
+    - Validation outcome
+    - Performance metrics
+    """
+    attempt_number: int = Field(..., ge=1, le=3, description="Attempt number (1-3)")
+    timestamp: str = Field(..., description="ISO 8601 timestamp of attempt")
+    system_prompt: str = Field(..., description="System prompt for LLM")
+    user_prompt: str = Field(..., description="User prompt for LLM")
+    response: Dict[str, Any] = Field(..., description="LLM JSON response")
+    validation_result: Dict[str, Any] = Field(..., description="Validation outcome")
+    token_usage: Dict[str, int] = Field(..., description="Token usage statistics")
+    processing_time_seconds: float = Field(..., gt=0, description="Processing time in seconds")

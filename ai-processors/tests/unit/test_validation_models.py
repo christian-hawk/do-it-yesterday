@@ -1,7 +1,11 @@
 """Unit tests for validation models and contracts."""
 
 import pytest
-from src.shared.models.validation_result import ValidationError, ValidationResult
+from src.shared.models.validation_result import (
+    ValidationError,
+    ValidationResult,
+    ConversationAttempt,
+)
 
 
 def test_validation_error_structure():
@@ -47,3 +51,26 @@ def test_validation_result_rejects_invalid_status():
     """Test ValidationResult rejects INVALID status - only VALID or LOW_CONFIDENCE allowed."""
     with pytest.raises(ValueError, match="validation_status"):
         ValidationResult(validation_status="INVALID")
+
+
+def test_conversation_attempt_structure():
+    """Test ConversationAttempt with all fields creates model correctly."""
+    attempt = ConversationAttempt(
+        attempt_number=1,
+        timestamp="2025-10-18T10:00:00Z",
+        system_prompt="You are a helpful assistant that extracts structured data.",
+        user_prompt="Extract the client name from this document.",
+        response={"client_name": "Acme Corp"},
+        validation_result={"valid": True, "errors": []},
+        token_usage={"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150},
+        processing_time_seconds=1.5
+    )
+
+    assert attempt.attempt_number == 1
+    assert attempt.timestamp == "2025-10-18T10:00:00Z"
+    assert attempt.system_prompt == "You are a helpful assistant that extracts structured data."
+    assert attempt.user_prompt == "Extract the client name from this document."
+    assert attempt.response == {"client_name": "Acme Corp"}
+    assert attempt.validation_result == {"valid": True, "errors": []}
+    assert attempt.token_usage == {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}
+    assert attempt.processing_time_seconds == 1.5
