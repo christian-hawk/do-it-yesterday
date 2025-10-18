@@ -425,3 +425,47 @@ def test_update_conversation_session_creates_new(mock_env):
     assert uploaded_data["attempts"][0]["systemPrompt"] == system_prompt
     assert uploaded_data["attempts"][0]["userPrompt"] == user_prompt
     assert uploaded_data["totalTokenUsage"]["prompt_tokens"] == 100
+
+
+def test_update_conversation_session_appends(mock_env):
+    """Test appending to existing conversation session."""
+    from src.lambdas.llm_task.handler import update_conversation_session
+
+    # Mock existing session with 1 attempt
+    existing_session = {
+        "jobId": "test123",
+        "schema": {"type": "object"},
+        "attempts": [{
+            "attemptNumber": 1,
+            "timestamp": "2025-10-18T10:00:00Z",
+            "systemPrompt": "Prompt 1",
+            "userPrompt": "User 1",
+            "response": {"v": 1},
+            "tokenUsage": {"prompt_tokens": 100, "completion_tokens": 50},
+            "processingTimeSeconds": 5.0
+        }],
+        "totalProcessingTimeSeconds": 5.0,
+        "totalTokenUsage": {"prompt_tokens": 100, "completion_tokens": 50}
+    }
+
+    # Mock S3 service
+    mock_s3_service = Mock()
+    mock_s3_service.download.return_value = json.dumps(existing_session)
+
+    with patch('src.lambdas.llm_task.handler.S3Service', return_value=mock_s3_service):
+        update_conversation_session(
+            "test123", {"type": "object"}, 2,
+            "Prompt 2", "User 2", {"v": 2},
+            {"prompt_tokens": 120, "completion_tokens": 60},
+            6.0
+        )
+
+    # Verify upload was called
+    call_args = mock_s3_service.upload.call_args
+    uploaded_data = json.loads(call_args[1]['content'])
+
+    assert len(uploaded_data["attempts"]) == 2
+    assert uploaded_data["attempts"][1]["attemptNumber"] == 2
+    assert uploaded_data["totalProcessingTimeSeconds"] == 11.0
+    assert uploaded_data["totalTokenUsage"]["prompt_tokens"] == 220
+    assert uploaded_data["totalTokenUsage"]["completion_tokens"] == 110
