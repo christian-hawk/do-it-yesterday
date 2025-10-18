@@ -6,6 +6,7 @@ covering success and error scenarios.
 """
 
 import json
+import os
 import time
 import requests
 import boto3
@@ -20,13 +21,14 @@ BUCKET_NAME = "doc-pipe-poc-bucket"
 TABLE_NAME = "JobsTable"
 POLLING_INTERVAL = 5  # seconds
 POLLING_TIMEOUT = 600  # 3 minutes (for large documents)
+AWS_REGION = os.environ.get('AWS_REGION', 'us-east-1')
 
 # AWS clients for LocalStack
-s3_client = boto3.client('s3', endpoint_url=LOCALSTACK_ENDPOINT)
-dynamodb = boto3.resource('dynamodb', endpoint_url=LOCALSTACK_ENDPOINT)
+s3_client = boto3.client('s3', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
+dynamodb = boto3.resource('dynamodb', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
 table = dynamodb.Table(TABLE_NAME)
-lambda_client = boto3.client('lambda', endpoint_url=LOCALSTACK_ENDPOINT)
-apigateway_client = boto3.client('apigateway', endpoint_url=LOCALSTACK_ENDPOINT)
+lambda_client = boto3.client('lambda', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
+apigateway_client = boto3.client('apigateway', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
 
 # Dynamically get API base URL (Lambda Function URL or API Gateway)
 def get_api_base_url() -> str:
