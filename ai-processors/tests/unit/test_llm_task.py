@@ -270,3 +270,57 @@ def test_llm_error_handling_gemini_api_error(mock_env, mock_aws_services, mock_g
     # Should raise exception so Step Functions can catch it
     with pytest.raises(Exception):
         lambda_handler(step_functions_event, {})
+
+
+def test_build_system_prompt_no_retry(mock_env):
+    """Test system prompt without retry context."""
+    from src.lambdas.llm_task.handler import build_system_prompt
+
+    schema = {"type": "object", "properties": {"name": {"type": "string"}}}
+
+    prompt = build_system_prompt(schema, retry_count=0, validation_errors=[])
+
+    assert "JSON Schema" in prompt or "JSON" in prompt
+    assert "RETRY" not in prompt
+    assert json.dumps(schema) in prompt or '"name"' in prompt
+
+
+def test_build_system_prompt_with_retry(mock_env):
+    """Test system prompt includes validation errors on retry."""
+    from src.lambdas.llm_task.handler import build_system_prompt
+
+    schema = {"type": "object"}
+    errors = [
+        {"path": "$.name", "message": "Missing required field"},
+        {"path": "$.email", "message": "'invalid' is not a valid email"}
+    ]
+
+    prompt = build_system_prompt(schema, retry_count=1, validation_errors=errors)
+
+    assert "RETRY ATTEMPT 1" in prompt or "Attempt 2/3" in prompt or "RETRY" in prompt
+    assert "$.name" in prompt
+    assert "Missing required field" in prompt
+    assert "$.email" in prompt
+
+
+def test_build_system_prompt_limits_validation_errors(mock_env):
+    """Test system prompt limits validation errors to 5 with truncation message."""
+    from src.lambdas.llm_task.handler import build_system_prompt
+
+    schema = {"type": "object"}
+    errors = [
+        {"path": f"$.field{i}", "message": f"Error {i}"}
+        for i in range(10)
+    ]
+
+    prompt = build_system_prompt(schema, retry_count=1, validation_errors=errors)
+
+    # Should include first 5 errors
+    assert "$.field0" in prompt
+    assert "$.field4" in prompt
+
+    # Should NOT include errors 5-9 in detail
+    assert "$.field9" not in prompt
+
+    # Should show truncation message
+    assert "5 more" in prompt or "more errors" in prompt

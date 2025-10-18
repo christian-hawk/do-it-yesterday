@@ -53,6 +53,50 @@ def _clean_markdown_json(text: str) -> str:
     return cleaned
 
 
+def build_system_prompt(schema: dict, retry_count: int = 0, validation_errors: list[dict] = None) -> str:
+    """Build system prompt with optional retry context.
+
+    Args:
+        schema: JSON Schema for extraction
+        retry_count: Current retry attempt number (0 = first attempt)
+        validation_errors: List of validation error dicts with 'path' and 'message' keys
+
+    Returns:
+        System prompt string with retry context if applicable
+    """
+    if validation_errors is None:
+        validation_errors = []
+
+    base_prompt = f"""You are an expert data extraction engine. Your task is to extract information from a markdown document and create a JSON **instance** based on the provided JSON Schema.
+
+                            **CRITICAL Instructions:**
+                            1.  Use the JSON Schema below only as a **blueprint** for the structure of your output.
+                            2.  Your output must be a single, clean JSON **object** containing the extracted data.
+                            3.  **DO NOT** include any JSON Schema keywords in your final output. The output MUST NOT contain keys like "type", "properties", "title", "description", "$ref", "definitions", or "items".
+                            4.  If a value is not found in the document, use `null` for that field. Do not omit the key.
+                            5.  Your response must contain ONLY the JSON object and nothing else.
+
+                            <JSON Schema>
+                            {json.dumps(schema, indent=2)}
+                            </JSON Schema>"""
+
+    if retry_count > 0 and validation_errors:
+        retry_context = f"""
+
+**RETRY ATTEMPT {retry_count}/2:**
+Your previous response had validation errors. Please fix:
+"""
+        for error in validation_errors[:5]:
+            retry_context += f"\n- {error['path']}: {error['message']}"
+
+        if len(validation_errors) > 5:
+            retry_context += f"\n- ... and {len(validation_errors) - 5} more errors"
+
+        base_prompt += retry_context
+
+    return base_prompt
+
+
 def lambda_handler(event, context):
     """Lambda handler for LLM extraction task.
 
