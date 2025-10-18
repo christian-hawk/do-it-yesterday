@@ -114,6 +114,10 @@ def test_job_record_with_aliases():
         fileUrl="s3://bucket/doc.pdf",
         callbackUrl="https://api.example.com/webhook",
         schemaChecksum="sha256:abc123",
+        validationResult={
+            "validation_status": "VALID",
+            "validation_error": None
+        },
         confidence=92.5,
         resultUrl="s3://bucket/results/test123.json",
         createdAt="2025-09-30T10:00:00Z",
@@ -129,6 +133,7 @@ def test_job_record_with_aliases():
     assert data["fileUrl"] == "s3://bucket/doc.pdf"
     assert data["callbackUrl"] == "https://api.example.com/webhook"
     assert data["resultUrl"] == "s3://bucket/results/test123.json"
+    assert data["validationResult"]["validation_status"] == "VALID"
 
 
 def test_create_job_request_validation():
@@ -242,3 +247,56 @@ def test_llm_result_includes_validation_result():
 
     assert llm_result_low.validation_result.validation_status == "LOW_CONFIDENCE"
     assert llm_result_low.validation_result.validation_error == "Schema validation failed"
+
+
+def test_job_record_requires_validation_result():
+    """Test JobRecord with REQUIRED validation_result field."""
+    from pydantic import ValidationError as PydanticValidationError
+
+    # Should work with validation_result
+    job = JobRecord(
+        jobId="test123",
+        status="COMPLETED",
+        fileUrl="s3://bucket/doc.pdf",
+        callbackUrl="https://api.example.com/webhook",
+        schemaChecksum="sha256:abc123",
+        createdAt="2025-09-30T10:00:00Z",
+        updatedAt="2025-09-30T10:05:00Z",
+        validationResult={
+            "validation_status": "VALID",
+            "validation_error": None
+        }
+    )
+    assert job.validation_result["validation_status"] == "VALID"
+
+    # Test with LOW_CONFIDENCE
+    job_low = JobRecord(
+        jobId="test456",
+        status="COMPLETED",
+        fileUrl="s3://bucket/doc.pdf",
+        callbackUrl="https://api.example.com/webhook",
+        schemaChecksum="sha256:abc123",
+        createdAt="2025-09-30T10:00:00Z",
+        updatedAt="2025-09-30T10:05:00Z",
+        validationResult={
+            "validation_status": "LOW_CONFIDENCE",
+            "validation_error": "Missing required field: client_name"
+        }
+    )
+    assert job_low.validation_result["validation_status"] == "LOW_CONFIDENCE"
+    assert job_low.validation_result["validation_error"] == "Missing required field: client_name"
+
+    # Should fail without validation_result
+    with pytest.raises(PydanticValidationError) as exc_info:
+        JobRecord(
+            jobId="test789",
+            status="COMPLETED",
+            fileUrl="s3://bucket/doc.pdf",
+            callbackUrl="https://api.example.com/webhook",
+            schemaChecksum="sha256:abc123",
+            createdAt="2025-09-30T10:00:00Z",
+            updatedAt="2025-09-30T10:05:00Z"
+        )
+
+    # Verify error message mentions validationResult (the alias)
+    assert "validationresult" in str(exc_info.value).lower()

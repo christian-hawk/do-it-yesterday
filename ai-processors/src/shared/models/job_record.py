@@ -1,6 +1,6 @@
 """JobRecord model for DynamoDB schema."""
 
-from typing import Optional
+from typing import Any, Dict, Optional
 from pydantic import BaseModel, Field
 from .enums import JobStatus
 from .llm_result import LLMTokenUsage
@@ -11,12 +11,20 @@ class JobRecord(BaseModel):
 
     Represents the complete job state stored in DynamoDB.
     Matches the schema defined in PRD section 5.
+
+    Note: validation_result is REQUIRED to track the validation outcome
+    of LLM-extracted data.
     """
     job_id: str = Field(..., alias="jobId", description="Primary key - unique job identifier")
     status: JobStatus = Field(..., description="Job status (PENDING, RUNNING, COMPLETED, FAILED)")
     file_url: str = Field(..., alias="fileUrl", description="S3 URL of the input document")
     callback_url: str = Field(..., alias="callbackUrl", description="Webhook URL for job completion/failure notifications")
     schema_checksum: str = Field(..., alias="schemaChecksum", description="SHA-256 checksum of the schema")
+    validation_result: Dict[str, Any] = Field(
+        ...,
+        alias="validationResult",
+        description="Validation outcome: {validation_status: 'VALID'|'LOW_CONFIDENCE', validation_error: str|None}"
+    )
     confidence: Optional[float] = Field(None, ge=0.0, le=100.0, description="OCR confidence score (0-100)")
     result_url: Optional[str] = Field(None, alias="resultUrl", description="S3 URL of the extracted JSON result")
     created_at: str = Field(..., alias="createdAt", description="ISO 8601 timestamp when job was created")
@@ -61,6 +69,10 @@ class JobRecord(BaseModel):
                 "fileUrl": "s3://bucket/document.pdf",
                 "callbackUrl": "https://api.example.com/webhook/job-complete",
                 "schemaChecksum": "sha256:abcd123...",
+                "validationResult": {
+                    "validation_status": "VALID",
+                    "validation_error": None
+                },
                 "confidence": 92.5,
                 "resultUrl": "s3://bucket/results/abc123.json",
                 "createdAt": "2025-09-30T10:00:00Z",
