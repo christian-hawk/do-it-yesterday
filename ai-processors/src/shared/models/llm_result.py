@@ -1,7 +1,6 @@
 """LLM Result contract models."""
 
 from pydantic import BaseModel, Field
-from .validation_result import ValidationResult
 
 
 class LLMTokenUsage(BaseModel):
