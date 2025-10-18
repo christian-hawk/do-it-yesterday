@@ -6,7 +6,7 @@
       "Type": "Task",
       "Resource": "arn:aws:lambda:us-east-1:000000000000:function:ocr-task",
       "ResultPath": "$.ocrResult",
-      "Next": "LLMTask",
+      "Next": "InitializeRetryCounter",
       "Catch": [
         {
           "ErrorEquals": ["States.ALL"],
@@ -15,6 +15,18 @@
         }
       ]
     },
+    "InitializeRetryCounter": {
+      "Type": "Pass",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "schema.$": "$.schema",
+        "ocrResult.$": "$.ocrResult",
+        "retryCount": 0,
+        "validationErrors": []
+      },
+      "Next": "LLMTask"
+    },
     "LLMTask": {
       "Type": "Task",
       "Resource": "arn:aws:lambda:us-east-1:000000000000:function:llm-task",
@@ -22,10 +34,12 @@
         "jobId.$": "$.jobId",
         "callbackUrl.$": "$.callbackUrl",
         "schema.$": "$.schema",
-        "ocrResult.$": "$.ocrResult"
+        "ocrResult.$": "$.ocrResult",
+        "retryCount.$": "$.retryCount",
+        "validationErrors.$": "$.validationErrors"
       },
       "ResultPath": "$.llmResult",
-      "Next": "PersistSuccess",
+      "Next": "ValidationTask",
       "Catch": [
         {
           "ErrorEquals": ["States.ALL"],
@@ -33,6 +47,68 @@
           "Next": "HandleFailure"
         }
       ]
+    },
+    "ValidationTask": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:000000000000:function:llm-validation-task",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "schema.$": "$.schema",
+        "llmResult.$": "$.llmResult",
+        "retryCount.$": "$.retryCount"
+      },
+      "ResultPath": "$.validationResult",
+      "Next": "CheckValidationStatus",
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "ResultPath": "$.error",
+          "Next": "HandleFailure"
+        }
+      ]
+    },
+    "CheckValidationStatus": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.validationResult.shouldRetry",
+          "BooleanEquals": true,
+          "Next": "IncrementRetryCounter"
+        }
+      ],
+      "Default": "MergeValidationResult"
+    },
+    "IncrementRetryCounter": {
+      "Type": "Pass",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "schema.$": "$.schema",
+        "ocrResult.$": "$.ocrResult",
+        "retryCount.$": "States.MathAdd($.retryCount, 1)",
+        "validationErrors.$": "$.validationResult.errors"
+      },
+      "Next": "LLMTask"
+    },
+    "MergeValidationResult": {
+      "Type": "Pass",
+      "Parameters": {
+        "jobId.$": "$.jobId",
+        "callbackUrl.$": "$.callbackUrl",
+        "ocrResult.$": "$.ocrResult",
+        "llmResult": {
+          "job_id.$": "$.llmResult.job_id",
+          "s3_result_key.$": "$.llmResult.s3_result_key",
+          "s3_session_key.$": "$.llmResult.s3_session_key",
+          "llm_processing_time_seconds.$": "$.llmResult.llm_processing_time_seconds",
+          "token_usage.$": "$.llmResult.token_usage",
+          "validation_result": {
+            "validation_status.$": "$.validationResult.validation_status",
+            "validation_error.$": "$.validationResult.validation_error"
+          }
+        }
+      },
+      "Next": "PersistSuccess"
     },
     "PersistSuccess": {
       "Type": "Task",
@@ -71,7 +147,8 @@
         "confidence.$": "$.ocrResult.confidence",
         "ocrProcessingTimeSeconds.$": "$.ocrResult.ocr_processing_time_seconds",
         "llmProcessingTimeSeconds.$": "$.llmResult.llm_processing_time_seconds",
-        "llmTokenUsage.$": "$.llmResult.token_usage"
+        "llmTokenUsage.$": "$.llmResult.token_usage",
+        "validationResult.$": "$.llmResult.validation_result"
       },
       "ResultPath": "$.webhookResult",
       "Next": "SuccessState",
