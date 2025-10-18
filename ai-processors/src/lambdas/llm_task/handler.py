@@ -53,7 +53,7 @@ def _clean_markdown_json(text: str) -> str:
     return cleaned
 
 
-def build_system_prompt(schema: dict, retry_count: int = 0, validation_errors: list[dict] = None) -> str:
+def build_system_prompt(schema: dict, retry_count: int = 0, validation_errors: list[dict] | None = None) -> str:
     """Build system prompt with optional retry context.
 
     Args:
@@ -97,7 +97,7 @@ Your previous response had validation errors. Please fix:
     return base_prompt
 
 
-def lambda_handler(event, context):
+def lambda_handler(event, _context):
     """Lambda handler for LLM extraction task.
 
     Args:
