@@ -514,3 +514,48 @@ def test_completed_webhook_includes_validation_result(mock_env, mock_requests, m
     assert 'validationResult' in payload
     assert payload['validationResult']['validation_status'] == 'VALID'
     assert payload['validationResult']['validation_error'] is None
+
+
+def test_completed_webhook_includes_low_confidence(mock_env, mock_requests, mock_dynamodb_client):
+    """Test COMPLETED webhook includes LOW_CONFIDENCE status."""
+    from src.lambdas.webhook_task.handler import lambda_handler
+
+    event = {
+        "jobId": "test456",
+        "callbackUrl": "https://example.com/webhook",
+        "status": "COMPLETED",
+        "resultUrl": "s3://bucket/results/test456/data.json",
+        "confidence": 72.0,
+        "ocrProcessingTimeSeconds": 85.0,
+        "llmProcessingTimeSeconds": 195.0,
+        "llmTokenUsage": {
+            "prompt_tokens": 1200,
+            "completion_tokens": 400
+        },
+        "validationResult": {
+            "validation_status": "LOW_CONFIDENCE",
+            "validation_error": "Schema validation failed: multiple errors"
+        }
+    }
+
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_requests.post.return_value = mock_response
+
+    result = lambda_handler(event, None)
+
+    # Verify webhook POST was called
+    mock_requests.post.assert_called_once()
+    call_args = mock_requests.post.call_args
+
+    # Verify validationResult is in the payload with LOW_CONFIDENCE
+    payload = call_args[1]['json']
+    assert 'validationResult' in payload
+    assert payload['validationResult']['validation_status'] == 'LOW_CONFIDENCE'
+    assert payload['validationResult']['validation_error'] == 'Schema validation failed: multiple errors'
+
+    # Verify other fields are still present
+    assert payload['jobId'] == 'test456'
+    assert payload['status'] == 'COMPLETED'
+    assert payload['resultUrl'] == 's3://bucket/results/test456/data.json'
+    assert payload['confidence'] == 72.0
