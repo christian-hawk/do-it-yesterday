@@ -89,6 +89,7 @@ echo "=========================================="
 ./scripts/package_lambda.sh api_handler
 ./scripts/package_lambda.sh ocr_task
 ./scripts/package_lambda.sh llm_task
+./scripts/package_lambda.sh llm_validation_task
 ./scripts/package_lambda.sh persistence_task
 ./scripts/package_lambda.sh webhook_task
 echo ""
@@ -138,8 +139,8 @@ fi
 deploy_lambda "ocr-task" "ocr_task" 300 512 "${OCR_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
 
 deploy_lambda "llm-task" "llm_task" 720 512 "GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-us-east-1}"
+deploy_lambda "llm-validation-task" "llm_validation_task" 300 512
 deploy_lambda "persistence-task" "persistence_task" 120
-
 deploy_lambda "webhook-task" "webhook_task" 60 256
 
 echo ""
