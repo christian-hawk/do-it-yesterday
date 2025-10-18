@@ -1,7 +1,7 @@
 """Unit tests for validation models and contracts."""
 
 import pytest
-from src.shared.models.validation_result import ValidationError
+from src.shared.models.validation_result import ValidationError, ValidationResult
 
 
 def test_validation_error_structure():
@@ -22,3 +22,11 @@ def test_validation_error_required_fields():
 
     with pytest.raises(ValueError):
         ValidationError(message="Error message")  # Missing path
+
+
+def test_validation_result_valid_status():
+    """Test ValidationResult with VALID status."""
+    result = ValidationResult(validation_status="VALID")
+
+    assert result.validation_status == "VALID"
+    assert result.validation_error is None

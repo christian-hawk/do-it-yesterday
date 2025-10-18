@@ -1,5 +1,6 @@
 """Validation result contract models."""
 
+from typing import Optional
 from pydantic import BaseModel, Field
 
 
@@ -19,3 +20,13 @@ class ValidationError(BaseModel):
                 "message": "'invalid-email' is not a 'email'"
             }
         }
+
+
+class ValidationResult(BaseModel):
+    """Validation result for LLM-extracted JSON.
+
+    Contains validation status and optional error information.
+    Only two statuses allowed: VALID or LOW_CONFIDENCE.
+    """
+    validation_status: str = Field(..., description="Validation status: VALID or LOW_CONFIDENCE")
+    validation_error: Optional[str] = Field(None, description="Error message if validation failed")
