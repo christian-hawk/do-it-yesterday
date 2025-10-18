@@ -380,3 +380,48 @@ def test_lambda_handler_uses_build_system_prompt_on_retry(mock_env, mock_aws_ser
             1,
             [{"path": "$.name", "message": "Error"}]
         )
+
+
+def test_update_conversation_session_creates_new(mock_env):
+    """Test creating new conversation session."""
+    from src.lambdas.llm_task.handler import update_conversation_session
+    from botocore.exceptions import ClientError
+
+    # Mock S3 service
+    mock_s3_service = Mock()
+    mock_s3_service.download.side_effect = ClientError(
+        {"Error": {"Code": "NoSuchKey"}}, "GetObject"
+    )
+
+    job_id = "test123"
+    schema = {"type": "object"}
+    attempt_number = 1
+    system_prompt = "You are an expert"
+    user_prompt = "Extract from: Doc text"
+    response = {"name": "John"}
+    token_usage = {"prompt_tokens": 100, "completion_tokens": 50}
+    processing_time = 5.2
+
+    with patch('src.lambdas.llm_task.handler.S3Service', return_value=mock_s3_service):
+        s3_key = update_conversation_session(
+            job_id, schema, attempt_number,
+            system_prompt, user_prompt, response,
+            token_usage, processing_time
+        )
+
+    assert s3_key == f"sessions/{job_id}/conversation.json"
+
+    # Verify S3 upload was called
+    mock_s3_service.upload.assert_called_once()
+    call_args = mock_s3_service.upload.call_args
+
+    # Parse uploaded JSON
+    uploaded_data = json.loads(call_args[1]['content'])
+
+    assert uploaded_data["jobId"] == job_id
+    assert uploaded_data["schema"] == schema
+    assert len(uploaded_data["attempts"]) == 1
+    assert uploaded_data["attempts"][0]["attemptNumber"] == 1
+    assert uploaded_data["attempts"][0]["systemPrompt"] == system_prompt
+    assert uploaded_data["attempts"][0]["userPrompt"] == user_prompt
+    assert uploaded_data["totalTokenUsage"]["prompt_tokens"] == 100

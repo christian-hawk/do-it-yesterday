@@ -8,7 +8,9 @@ import json
 import os
 import time
 import requests
+from datetime import datetime, timezone
 
+from botocore.exceptions import ClientError
 from src.shared.models import LLMResult, LLMTokenUsage
 from src.shared.services import S3Service
 from src.shared.utils import get_logger
@@ -51,6 +53,76 @@ def _clean_markdown_json(text: str) -> str:
         cleaned = '\n'.join(lines).strip()
 
     return cleaned
+
+
+def update_conversation_session(
+    job_id: str,
+    schema: dict,
+    attempt_number: int,
+    system_prompt: str,
+    user_prompt: str,
+    response: dict,
+    token_usage: dict,
+    processing_time: float
+) -> str:
+    """Update conversation session in S3 with new attempt.
+
+    Creates new session if doesn't exist, otherwise appends to existing.
+
+    Args:
+        job_id: Job identifier
+        schema: JSON Schema used for extraction
+        attempt_number: Current attempt number (1, 2, etc.)
+        system_prompt: System prompt used in this attempt
+        user_prompt: User prompt used in this attempt
+        response: LLM response/extracted data
+        token_usage: Token usage dict with prompt_tokens and completion_tokens
+        processing_time: Processing time in seconds
+
+    Returns:
+        S3 key where session is stored
+    """
+    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
+    session_key = f"sessions/{job_id}/conversation.json"
+
+    # Try to load existing session
+    try:
+        session_json = s3_service.download(bucket=BUCKET_NAME, key=session_key)
+        session = json.loads(session_json)
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'NoSuchKey':
+            # Create new session
+            session = {
+                "jobId": job_id,
+                "schema": schema,
+                "attempts": [],
+                "totalProcessingTimeSeconds": 0.0,
+                "totalTokenUsage": {"prompt_tokens": 0, "completion_tokens": 0}
+            }
+        else:
+            raise
+
+    # Append new attempt
+    attempt = {
+        "attemptNumber": attempt_number,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "systemPrompt": system_prompt,
+        "userPrompt": user_prompt,
+        "response": response,
+        "tokenUsage": token_usage,
+        "processingTimeSeconds": processing_time
+    }
+    session["attempts"].append(attempt)
+
+    # Update aggregates
+    session["totalProcessingTimeSeconds"] += processing_time
+    session["totalTokenUsage"]["prompt_tokens"] += token_usage.get("prompt_tokens", 0)
+    session["totalTokenUsage"]["completion_tokens"] += token_usage.get("completion_tokens", 0)
+
+    # Upload to S3
+    s3_service.upload(bucket=BUCKET_NAME, key=session_key, content=json.dumps(session, indent=2))
+
+    return session_key
 
 
 def build_system_prompt(schema: dict, retry_count: int = 0, validation_errors: list[dict] | None = None) -> str:
