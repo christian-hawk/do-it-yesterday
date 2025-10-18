@@ -230,6 +230,33 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
   "llmTokenUsage": {
     "prompt_tokens": 38967,
     "completion_tokens": 22827
+  },
+  "validationResult": {
+    "validation_status": "VALID",
+    "validation_error": null
+  }
+}
+```
+
+**LOW_CONFIDENCE Example:**
+```json
+{
+  "jobId": "def789ghi012",
+  "status": "COMPLETED",
+  "callbackUrl": "https://webhook.site/your-unique-id",
+  "webhookDelivered": true,
+  "webhookDeliveredAt": "2025-10-03T14:35:20Z",
+  "confidence": 97.50,
+  "resultUrl": "s3://doc-pipe-poc-bucket/results/def789ghi012/extracted-data.json",
+  "ocrProcessingTimeSeconds": 88.3,
+  "llmProcessingTimeSeconds": 315.7,
+  "llmTokenUsage": {
+    "prompt_tokens": 45231,
+    "completion_tokens": 28945
+  },
+  "validationResult": {
+    "validation_status": "LOW_CONFIDENCE",
+    "validation_error": "$.client_name: Missing required field\n$.email: 'invalid-email' is not a valid email"
   }
 }
 ```
@@ -237,7 +264,7 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
 **Status Values:**
 - `PENDING`: Job queued, not started
 - `RUNNING`: OCR or LLM processing in progress
-- `COMPLETED`: Processing finished, results available
+- `COMPLETED`: Processing finished, results available (check `validationResult` for quality)
 - `FAILED`: Processing failed, see `errorMessage`
 
 ### Retrieve Results
@@ -269,6 +296,10 @@ When your job completes or fails, the system automatically POSTs to your `callba
   "llmTokenUsage": {
     "prompt_tokens": 38967,
     "completion_tokens": 22827
+  },
+  "validationResult": {
+    "validation_status": "VALID",
+    "validation_error": null
   }
 }
 ```

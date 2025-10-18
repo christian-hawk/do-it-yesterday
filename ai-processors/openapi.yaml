@@ -198,7 +198,7 @@ paths:
                     jobId: abc123def456
                     status: RUNNING
                 completed:
-                  summary: Job completed
+                  summary: Job completed with valid extraction
                   value:
                     jobId: abc123def456
                     status: COMPLETED
@@ -212,6 +212,27 @@ paths:
                     llmTokenUsage:
                       prompt_tokens: 38967
                       completion_tokens: 22827
+                    validationResult:
+                      validation_status: VALID
+                      validation_error: null
+                completed_low_confidence:
+                  summary: Job completed with validation failures (LOW_CONFIDENCE)
+                  value:
+                    jobId: def789ghi012
+                    status: COMPLETED
+                    callbackUrl: https://api.example.com/webhooks/job-complete
+                    webhookDelivered: true
+                    webhookDeliveredAt: "2025-10-03T14:35:20Z"
+                    confidence: 97.50
+                    resultUrl: s3://bucket/results/def789ghi012/extracted-data.json
+                    ocrProcessingTimeSeconds: 88.3
+                    llmProcessingTimeSeconds: 315.7
+                    llmTokenUsage:
+                      prompt_tokens: 45231
+                      completion_tokens: 28945
+                    validationResult:
+                      validation_status: LOW_CONFIDENCE
+                      validation_error: "$.client_name: Missing required field\n$.email: 'invalid-email' is not a valid email"
                 failed:
                   summary: Job failed
                   value:
@@ -363,6 +384,8 @@ components:
               type: integer
               description: Number of tokens in the LLM response
               example: 22827
+        validationResult:
+          $ref: '#/components/schemas/ValidationResult'
 
     ErrorResponse:
       type: object
@@ -428,6 +451,8 @@ components:
             completion_tokens:
               type: integer
               example: 22827
+        validationResult:
+          $ref: '#/components/schemas/ValidationResult'
 
     WebhookFailurePayload:
       type: object
@@ -451,6 +476,33 @@ components:
         errorMessage:
           type: string
           example: "Textract analysis failed: Invalid document format"
+
+    ValidationResult:
+      type: object
+      description: |-
+        JSON Schema validation result with feedback loop status.
+        Present in COMPLETED jobs to indicate validation outcome.
+      required:
+        - validation_status
+      properties:
+        validation_status:
+          type: string
+          enum:
+            - VALID
+            - LOW_CONFIDENCE
+          description: |-
+            Validation status:
+            - VALID: LLM output passed JSON Schema validation
+            - LOW_CONFIDENCE: Failed validation after 2 retries (3 total attempts)
+          example: VALID
+        validation_error:
+          type: string
+          nullable: true
+          description: |-
+            Detailed validation errors in JSON path format.
+            Only present when validation_status is LOW_CONFIDENCE.
+            Contains up to 5 validation errors with paths and messages.
+          example: "$.client_name: Missing required field\n$.email: 'test@' is not a valid email"
 
 tags:
   - name: Jobs
