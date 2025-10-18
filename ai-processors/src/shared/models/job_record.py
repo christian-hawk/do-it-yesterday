@@ -1,6 +1,6 @@
 """JobRecord model for DynamoDB schema."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 from pydantic import BaseModel, Field
 from .enums import JobStatus
 from .llm_result import LLMTokenUsage
@@ -20,7 +20,7 @@ class JobRecord(BaseModel):
     file_url: str = Field(..., alias="fileUrl", description="S3 URL of the input document")
     callback_url: str = Field(..., alias="callbackUrl", description="Webhook URL for job completion/failure notifications")
     schema_checksum: str = Field(..., alias="schemaChecksum", description="SHA-256 checksum of the schema")
-    validation_result: Dict[str, Any] = Field(
+    validation_result: dict[str, Any] = Field(
         ...,
         alias="validationResult",
         description="Validation outcome: {validation_status: 'VALID'|'LOW_CONFIDENCE', validation_error: str|None}"
