@@ -1,4 +1,4 @@
-import { NavigationComponent, UserMenuComponent } from '@/app/core/components';
+import { NavigationComponent, UserMenuComponent, NotificationBellComponent } from '@/app/core/components';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -21,6 +21,7 @@ import { TokenStorageService } from './core/services';
         NavigationComponent,
         NgOptimizedImage,
         UserMenuComponent,
+        NotificationBellComponent,
     ],
     template: `
         <ng-container *ngIf="appInitialized$ | async; else loading">
@@ -49,9 +50,9 @@ import { TokenStorageService } from './core/services';
                     </aside>
 
                     <main class="flex-grow pl-64">
-                        <header class="lg:hidden bg-lime-500 px-4 py-3 flex items-center justify-between">
-                            <button (click)="toggleMobileMenu()" class="p-2 text-gray-600" aria-label="Open menu">
-                                <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <header class="bg-white border-b px-4 py-3 flex items-center justify-between">
+                            <button (click)="toggleMobileMenu()" class="p-2 text-gray-600 lg:hidden" aria-label="Open menu">
+                                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path
                                         stroke-linecap="round"
                                         stroke-linejoin="round"
@@ -60,6 +61,8 @@ import { TokenStorageService } from './core/services';
                                     />
                                 </svg>
                             </button>
+                            <div class="flex-1"></div>
+                            <qc-notification-bell />
                         </header>
                         <router-outlet />
                     </main>

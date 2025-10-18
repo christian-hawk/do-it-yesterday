@@ -50,6 +50,12 @@ export const routes: Routes = [
         canActivate: [publicGuard],
     },
     {
+        path: 'notifications',
+        loadChildren: () => import('./features/notifications/notifications.routes').then((r) => r.NOTIFICATIONS_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
         path: 'settings',
         loadChildren: () => import('@/app/features/settings/settings.routes').then((r) => r.SETTINGS_ROUTES),
         canActivate: [authGuard],
