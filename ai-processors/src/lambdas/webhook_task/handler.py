@@ -10,7 +10,6 @@ import boto3
 import requests
 from requests.exceptions import Timeout, RequestException
 from typing import Dict, Any, Optional
-from decimal import Decimal
 
 from src.shared.utils import get_logger, get_current_timestamp
 
@@ -40,7 +39,7 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             - callbackUrl (str): Webhook URL
             - status (str): "COMPLETED" or "FAILED"
             - For COMPLETED: resultUrl, confidence, ocrProcessingTimeSeconds,
-              llmProcessingTimeSeconds, llmTokenUsage
+              llmProcessingTimeSeconds, llmTokenUsage, validationResult
             - For FAILED: errorMessage
         context: Lambda context object.
 
@@ -125,6 +124,7 @@ def build_webhook_payload(event: Dict[str, Any]) -> Dict[str, Any]:
         payload["ocrProcessingTimeSeconds"] = event.get('ocrProcessingTimeSeconds')
         payload["llmProcessingTimeSeconds"] = event.get('llmProcessingTimeSeconds')
         payload["llmTokenUsage"] = event.get('llmTokenUsage')
+        payload["validationResult"] = event.get('validationResult')
 
     elif status == "FAILED":
         # Add failure fields

@@ -475,3 +475,42 @@ def test_deliver_webhook_returns_failure_tuple(mock_env, mock_requests):
     assert success is False
     assert error is not None
     assert isinstance(error, str)
+
+
+def test_completed_webhook_includes_validation_result(mock_env, mock_requests, mock_dynamodb_client):
+    """Test COMPLETED webhook includes validationResult."""
+    from src.lambdas.webhook_task.handler import lambda_handler
+
+    event = {
+        "jobId": "test123",
+        "callbackUrl": "https://example.com/webhook",
+        "status": "COMPLETED",
+        "resultUrl": "s3://bucket/results/test123/data.json",
+        "confidence": 98.5,
+        "ocrProcessingTimeSeconds": 90.0,
+        "llmProcessingTimeSeconds": 220.0,
+        "llmTokenUsage": {
+            "prompt_tokens": 1000,
+            "completion_tokens": 500
+        },
+        "validationResult": {
+            "validation_status": "VALID",
+            "validation_error": None
+        }
+    }
+
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_requests.post.return_value = mock_response
+
+    result = lambda_handler(event, None)
+
+    # Verify webhook POST was called
+    mock_requests.post.assert_called_once()
+    call_args = mock_requests.post.call_args
+
+    # Verify validationResult is in the payload
+    payload = call_args[1]['json']
+    assert 'validationResult' in payload
+    assert payload['validationResult']['validation_status'] == 'VALID'
+    assert payload['validationResult']['validation_error'] is None
