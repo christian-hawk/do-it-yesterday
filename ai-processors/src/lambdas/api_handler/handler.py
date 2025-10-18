@@ -25,6 +25,88 @@ stepfunctions_client = boto3.client('stepfunctions', endpoint_url=ENDPOINT_URL)
 JOBS_TABLE_NAME = os.environ["JOBS_TABLE_NAME"]
 STATE_MACHINE_ARN = os.environ["STATE_MACHINE_ARN"]
 
+def _json_response(status_code: int, body: dict) -> dict:  # noqa: D401
+    """Return a JSON API Gateway-compatible response."""
+    return {
+        "statusCode": status_code,
+        "headers": {"Content-Type": "application/json"},
+        "body": json.dumps(body),
+    }
+
+
+def _error_response(error_code: str, message: str, status_code: int) -> dict:  # noqa: D401
+    """Shortcut to build standardised error responses."""
+    return _json_response(
+        status_code,
+        ErrorResponse(errorCode=error_code, message=message).model_dump(by_alias=True),
+    )
+
+
+def _extract_job_id(event) -> str | None:  # noqa: D401
+    """Extract jobId from pathParameters, rawPath ou requestContext.http.path."""
+    # API Gateway (HTTP API)
+    if (path_params := event.get("pathParameters")) and isinstance(path_params, dict):
+        if path_params.get("jobId"):
+            return path_params["jobId"]
+
+    # Lambda Function URLs or other proxies
+    path: str = event.get("rawPath") or event.get("requestContext", {}).get("http", {}).get("path", "")
+    if path.startswith("/jobs/"):
+        return path.split("/jobs/", 1)[1].split("/")[0]
+
+    return None
+
+
+def _map_dynamodb_item(item: dict) -> dict:  # noqa: D401
+    """Convert DynamoDB item structure to JSON-serialisable dict."""
+    job_data: dict[str, object] = {
+        "jobId": item["jobId"]["S"],
+        "status": item["status"]["S"],
+    }
+
+    numeric_fields = {
+        "confidence": float,
+        "ocrProcessingTimeSeconds": float,
+        "llmProcessingTimeSeconds": float,
+    }
+    string_fields = {
+        "resultUrl",
+        "errorMessage",
+        "callbackUrl",
+        "webhookDeliveredAt",
+    }
+
+    for key, caster in numeric_fields.items():
+        if key in item:
+            job_data[key] = caster(item[key]["N"])
+
+    for key in string_fields:
+        if key in item:
+            job_data[key] = item[key]["S"]
+
+    if "webhookDelivered" in item:
+        job_data["webhookDelivered"] = item["webhookDelivered"]["BOOL"]
+
+    if "llmTokenUsage" in item:
+        usage_map = item["llmTokenUsage"]["M"]
+        job_data["llmTokenUsage"] = {
+            "prompt_tokens": int(usage_map["prompt_tokens"]["N"]),
+            "completion_tokens": int(usage_map["completion_tokens"]["N"]),
+        }
+
+    if "validationResult" in item:
+        v_map = item["validationResult"]["M"]
+        validation_result = {}
+        if "validation_status" in v_map:
+            validation_result["validation_status"] = v_map["validation_status"]["S"]
+        if ("validation_error" in v_map) and ("S" in v_map["validation_error"]):
+            validation_result["validation_error"] = v_map["validation_error"]["S"]
+        job_data["validationResult"] = validation_result
+
+    return job_data
+
+# --------------------------------------------------------------------
+
 
 def lambda_handler(event, context):
 
@@ -179,134 +261,28 @@ def create_job(event):
         }
 
 
+# Updated implementation using helper functions (significantly fewer branches)
 def get_job(event):
-    """Handle GET /jobs/{jobId} request.
-
-    Retrieves job record from DynamoDB.
-
-    Args:
-        event: Lambda Function URL or API Gateway event.
-
-    Returns:
-        200 response with job data, or 404 if not found.
-    """
+    """Handle GET /jobs/{jobId} request."""
     try:
-        # Extract jobId from path parameters or rawPath
-        # Lambda Function URL uses rawPath, API Gateway uses pathParameters
-        job_id = None
-
-        # Try pathParameters first (API Gateway)
-        if "pathParameters" in event and event["pathParameters"]:
-            job_id = event["pathParameters"].get("jobId")
-
-        # If not found, parse from rawPath or requestContext.http.path (Lambda Function URL)
+        job_id = _extract_job_id(event)
         if not job_id:
-            path = event.get("rawPath") or event.get("requestContext", {}).get("http", {}).get("path", "")
-            # Parse /jobs/{jobId} pattern
-            if path.startswith("/jobs/"):
-                job_id = path.split("/jobs/", 1)[1].split("/")[0]
+            return _error_response("INVALID_REQUEST", "Missing jobId parameter", 400)
 
-        if not job_id:
-            return {
-                "statusCode": 400,
-                "headers": {"Content-Type": "application/json"},
-                "body": json.dumps(
-                    ErrorResponse(
-                        errorCode="INVALID_REQUEST",
-                        message="Missing jobId parameter"
-                    ).model_dump(by_alias=True)
-                )
-            }
-
-        # Get item from DynamoDB
         response = dynamodb_client.get_item(
             TableName=JOBS_TABLE_NAME,
-            Key={"jobId": {"S": job_id}}
+            Key={"jobId": {"S": job_id}},
         )
 
-        # Check if item exists
         if "Item" not in response:
-            logger.info(f"Job not found", extra={"job_id": job_id})
-            return {
-                "statusCode": 404,
-                "headers": {"Content-Type": "application/json"},
-                "body": json.dumps(
-                    ErrorResponse(
-                        errorCode="JOB_NOT_FOUND",
-                        message="Job not found"
-                    ).model_dump(by_alias=True)
-                )
-            }
+            logger.info("Job not found", extra={"job_id": job_id})
+            return _error_response("JOB_NOT_FOUND", "Job not found", 404)
 
-        # Map DynamoDB item to response format
-        item = response["Item"]
-        job_data = {
-            "jobId": item["jobId"]["S"],
-            "status": item["status"]["S"],
-        }
-
-        # Add optional fields if present
-        if "confidence" in item:
-            job_data["confidence"] = float(item["confidence"]["N"])
-
-        if "resultUrl" in item:
-            job_data["resultUrl"] = item["resultUrl"]["S"]
-
-        if "errorMessage" in item:
-            job_data["errorMessage"] = item["errorMessage"]["S"]
-
-        if "ocrProcessingTimeSeconds" in item:
-            job_data["ocrProcessingTimeSeconds"] = float(item["ocrProcessingTimeSeconds"]["N"])
-
-        if "llmProcessingTimeSeconds" in item:
-            job_data["llmProcessingTimeSeconds"] = float(item["llmProcessingTimeSeconds"]["N"])
-
-        if "llmTokenUsage" in item:
-            # Parse the nested Map structure from DynamoDB
-            token_usage_map = item["llmTokenUsage"]["M"]
-            job_data["llmTokenUsage"] = {
-                "prompt_tokens": int(token_usage_map["prompt_tokens"]["N"]),
-                "completion_tokens": int(token_usage_map["completion_tokens"]["N"])
-            }
-
-        # Add validation result fields if present
-        if "validationResult" in item:
-            validation_map = item["validationResult"]["M"]
-            validation_result = {}
-            if "validation_status" in validation_map:
-                validation_result["validation_status"] = validation_map["validation_status"]["S"]
-            if "validation_error" in validation_map and "S" in validation_map["validation_error"]:
-                validation_result["validation_error"] = validation_map["validation_error"]["S"]
-            job_data["validationResult"] = validation_result
-
-        # Add webhook fields if present
-        if "callbackUrl" in item:
-            job_data["callbackUrl"] = item["callbackUrl"]["S"]
-
-        if "webhookDelivered" in item:
-            job_data["webhookDelivered"] = item["webhookDelivered"]["BOOL"]
-
-        if "webhookDeliveredAt" in item:
-            job_data["webhookDeliveredAt"] = item["webhookDeliveredAt"]["S"]
-
-        logger.info(f"Retrieved job", extra={"job_id": job_id})
-
-        return {
-            "statusCode": 200,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(job_data)
-        }
+        job_data = _map_dynamodb_item(response["Item"])
+        logger.info("Retrieved job", extra={"job_id": job_id})
+        return _json_response(200, job_data)
 
     except ClientError as e:
-        error_code = e.response['Error']['Code']
-        logger.error(f"AWS ClientError: {error_code} - {str(e)}")
-        return {
-            "statusCode": 500,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INTERNAL_ERROR",
-                    message=f"AWS service error: {error_code}"
-                ).model_dump(by_alias=True)
-            )
-        }
+        error_code = e.response["Error"]["Code"]
+        logger.error("AWS ClientError: %s - %s", error_code, str(e))
+        return _error_response("INTERNAL_ERROR", f"AWS service error: {error_code}", 500)
