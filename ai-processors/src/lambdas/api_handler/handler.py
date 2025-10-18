@@ -269,6 +269,16 @@ def get_job(event):
                 "completion_tokens": int(token_usage_map["completion_tokens"]["N"])
             }
 
+        # Add validation result fields if present
+        if "validationResult" in item:
+            validation_map = item["validationResult"]["M"]
+            validation_result = {}
+            if "validation_status" in validation_map:
+                validation_result["validation_status"] = validation_map["validation_status"]["S"]
+            if "validation_error" in validation_map and "S" in validation_map["validation_error"]:
+                validation_result["validation_error"] = validation_map["validation_error"]["S"]
+            job_data["validationResult"] = validation_result
+
         # Add webhook fields if present
         if "callbackUrl" in item:
             job_data["callbackUrl"] = item["callbackUrl"]["S"]

@@ -145,8 +145,9 @@ def build_system_prompt(schema: dict, retry_count: int = 0, validation_errors: l
                             1.  Use the JSON Schema below only as a **blueprint** for the structure of your output.
                             2.  Your output must be a single, clean JSON **object** containing the extracted data.
                             3.  **DO NOT** include any JSON Schema keywords in your final output. The output MUST NOT contain keys like "type", "properties", "title", "description", "$ref", "definitions", or "items".
-                            4.  If a value is not found in the document, use `null` for that field. Do not omit the key.
-                            5.  Your response must contain ONLY the JSON object and nothing else.
+                            4.  **NEVER INVENT OR HALLUCINATE DATA.** If a value is not found in the document, use `null` for that field. Do not omit the key.
+                            5.  **ONLY extract data that explicitly exists in the document.** Do not make assumptions, infer missing data, or create placeholder values.
+                            6.  Your response must contain ONLY the JSON object and nothing else.
 
                             <JSON Schema>
                             {json.dumps(schema, indent=2)}
