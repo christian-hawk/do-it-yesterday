@@ -70,11 +70,18 @@ def test_llm_token_usage():
 
 def test_llm_result_validation():
     """Test LLMResult contract validation."""
+    from src.shared.models.validation_result import ValidationResult
+
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="results/test123/extracted-data.json",
+        s3_session_key="sessions/test123/conversation.json",
         llm_processing_time_seconds=5.8,
-        token_usage=LLMTokenUsage(prompt_tokens=1200, completion_tokens=350)
+        token_usage=LLMTokenUsage(prompt_tokens=1200, completion_tokens=350),
+        validation_result=ValidationResult(
+            validation_status="VALID",
+            validation_error=None
+        )
     )
     assert llm_result.job_id == "test123"
     assert llm_result.token_usage.prompt_tokens == 1200
@@ -82,11 +89,18 @@ def test_llm_result_validation():
 
 def test_llm_result_no_extracted_data():
     """Ensure LLMResult does NOT contain extracted_data field."""
+    from src.shared.models.validation_result import ValidationResult
+
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="key",
+        s3_session_key="sessions/test123/conversation.json",
         llm_processing_time_seconds=5.8,
-        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50)
+        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50),
+        validation_result=ValidationResult(
+            validation_status="VALID",
+            validation_error=None
+        )
     )
     # Verify extracted_data is not in the model
     assert not hasattr(llm_result, 'extracted_data')
@@ -186,3 +200,45 @@ def test_workflow_error():
     )
     assert error.error_type == "States.TaskFailed"
     assert error.failed_task == "LLM"
+
+
+def test_llm_result_includes_validation_result():
+    """Test LLMResult with validation_result and s3_session_key fields."""
+    from src.shared.models.validation_result import ValidationResult
+
+    # Create ValidationResult
+    validation_result = ValidationResult(
+        validation_status="VALID",
+        validation_error=None
+    )
+
+    # Create LLMResult with new fields
+    llm_result = LLMResult(
+        job_id="test123",
+        s3_result_key="results/test123/data.json",
+        s3_session_key="sessions/test123/conversation.json",
+        llm_processing_time_seconds=5.2,
+        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50),
+        validation_result=validation_result
+    )
+
+    assert llm_result.validation_result.validation_status == "VALID"
+    assert llm_result.s3_session_key == "sessions/test123/conversation.json"
+
+    # Test with LOW_CONFIDENCE
+    validation_low_conf = ValidationResult(
+        validation_status="LOW_CONFIDENCE",
+        validation_error="Schema validation failed"
+    )
+
+    llm_result_low = LLMResult(
+        job_id="test456",
+        s3_result_key="results/test456/data.json",
+        s3_session_key="sessions/test456/conversation.json",
+        llm_processing_time_seconds=12.5,
+        token_usage=LLMTokenUsage(prompt_tokens=200, completion_tokens=100),
+        validation_result=validation_low_conf
+    )
+
+    assert llm_result_low.validation_result.validation_status == "LOW_CONFIDENCE"
+    assert llm_result_low.validation_result.validation_error == "Schema validation failed"
