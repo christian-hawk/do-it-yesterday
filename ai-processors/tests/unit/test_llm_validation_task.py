@@ -1,7 +1,8 @@
 from src.lambdas.llm_validation_task.handler import (
     validate_against_schema,
     format_validation_errors,
-    update_session_validation_result
+    update_session_validation_result,
+    finalize_session
 )
 
 
@@ -127,3 +128,20 @@ def test_update_session_validation_result():
 
     assert "validationResult" in updated["attempts"][0]
     assert updated["attempts"][0]["validationResult"]["isValid"] is False
+
+
+def test_finalize_session():
+    session_data = {
+        "jobId": "test123",
+        "attempts": [{"attemptNumber": 1}]
+    }
+
+    final_result = {
+        "validation_status": "LOW_CONFIDENCE",
+        "validation_error": "Multiple validation failures"
+    }
+
+    finalized = finalize_session(session_data, final_result)
+
+    assert "finalResult" in finalized
+    assert finalized["finalResult"]["validation_status"] == "LOW_CONFIDENCE"

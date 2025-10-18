@@ -35,3 +35,8 @@ def update_session_validation_result(
     if session_data.get("attempts"):
         session_data["attempts"][-1]["validationResult"] = validation_result
     return session_data
+
+
+def finalize_session(session_data: dict, final_result: dict) -> dict:
+    session_data["finalResult"] = final_result
+    return session_data
