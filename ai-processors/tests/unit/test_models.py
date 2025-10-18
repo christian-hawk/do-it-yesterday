@@ -207,46 +207,29 @@ def test_workflow_error():
     assert error.failed_task == "LLM"
 
 
-def test_llm_result_includes_validation_result():
-    """Test LLMResult with validation_result and s3_session_key fields."""
-    from src.shared.models.validation_result import ValidationResult
+def test_llm_result_does_not_include_validation_result():
+    """Test LLMResult does NOT include validation_result field.
 
-    # Create ValidationResult
-    validation_result = ValidationResult(
-        validation_status="VALID",
-        validation_error=None
-    )
-
-    # Create LLMResult with new fields
+    validation_result is added to the Step Functions STATE by ValidationTask,
+    not returned by LLMResult. LLMResult only contains the LLM task output.
+    """
+    # Create LLMResult without validation_result or s3_session_key
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="results/test123/data.json",
-        s3_session_key="sessions/test123/conversation.json",
         llm_processing_time_seconds=5.2,
-        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50),
-        validation_result=validation_result
+        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50)
     )
 
-    assert llm_result.validation_result.validation_status == "VALID"
-    assert llm_result.s3_session_key == "sessions/test123/conversation.json"
+    # Verify LLMResult has correct fields
+    assert llm_result.job_id == "test123"
+    assert llm_result.s3_result_key == "results/test123/data.json"
+    assert llm_result.llm_processing_time_seconds == 5.2
+    assert llm_result.token_usage.prompt_tokens == 100
+    assert llm_result.token_usage.completion_tokens == 50
 
-    # Test with LOW_CONFIDENCE
-    validation_low_conf = ValidationResult(
-        validation_status="LOW_CONFIDENCE",
-        validation_error="Schema validation failed"
-    )
-
-    llm_result_low = LLMResult(
-        job_id="test456",
-        s3_result_key="results/test456/data.json",
-        s3_session_key="sessions/test456/conversation.json",
-        llm_processing_time_seconds=12.5,
-        token_usage=LLMTokenUsage(prompt_tokens=200, completion_tokens=100),
-        validation_result=validation_low_conf
-    )
-
-    assert llm_result_low.validation_result.validation_status == "LOW_CONFIDENCE"
-    assert llm_result_low.validation_result.validation_error == "Schema validation failed"
+    # Verify validation_result is NOT in LLMResult
+    assert not hasattr(llm_result, 'validation_result')
 
 
 def test_job_record_requires_validation_result():

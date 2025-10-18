@@ -25,30 +25,24 @@ class LLMResult(BaseModel):
     payload size limits (256KB). The extracted JSON is stored in S3 and only the
     S3 reference is passed through the workflow.
 
-    Includes validation_result and s3_session_key for tracking validation attempts
-    and storing conversation history.
+    Note: validation_result is NOT part of LLMResult - it's added to the Step Functions
+    state by the ValidationTask (Phase 2).
+    s3_session_key will be added in Phase 3 when retry logic is implemented.
     """
     job_id: str = Field(..., description="Unique job identifier")
     s3_result_key: str = Field(..., description="S3 key where extracted JSON is stored")
-    s3_session_key: str = Field(..., description="S3 key where conversation session JSON is stored")
     llm_processing_time_seconds: float = Field(..., gt=0, description="Time taken for LLM processing in seconds")
     token_usage: LLMTokenUsage = Field(..., description="Token usage metrics from LLM API")
-    validation_result: ValidationResult = Field(..., description="Validation outcome after retry attempts")
 
     class Config:
         json_schema_extra = {
             "example": {
                 "job_id": "abc123",
                 "s3_result_key": "results/abc123/extracted-data.json",
-                "s3_session_key": "sessions/abc123/conversation.json",
                 "llm_processing_time_seconds": 5.8,
                 "token_usage": {
                     "prompt_tokens": 1200,
                     "completion_tokens": 350
-                },
-                "validation_result": {
-                    "validation_status": "VALID",
-                    "validation_error": None
                 }
             }
         }
