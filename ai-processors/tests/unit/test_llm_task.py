@@ -351,3 +351,32 @@ def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_g
     # Handler should not crash with retry params
     assert "job_id" in result
     assert "s3_result_key" in result
+
+
+def test_lambda_handler_uses_build_system_prompt_on_retry(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response):
+    """Test handler calls build_system_prompt with retry context."""
+    from src.lambdas.llm_task.handler import lambda_handler
+
+    event = {
+        "jobId": "test123",
+        "schema": {"type": "object"},
+        "ocrResult": {"s3_raw_result_key": "ocr/test123/raw-ocr.json"},
+        "retryCount": 1,
+        "validationErrors": [{"path": "$.name", "message": "Error"}]
+    }
+
+    # Mock S3 and Gemini
+    mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
+    mock_gemini_api.return_value = sample_llm_response
+
+    with patch('src.lambdas.llm_task.handler.build_system_prompt') as mock_prompt:
+        mock_prompt.return_value = "Mocked prompt"
+
+        lambda_handler(event, None)
+
+        # Verify build_system_prompt was called with retry context
+        mock_prompt.assert_called_once_with(
+            event["schema"],
+            1,
+            [{"path": "$.name", "message": "Error"}]
+        )
