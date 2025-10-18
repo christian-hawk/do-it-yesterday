@@ -322,6 +322,22 @@ def lambda_handler(event, _context):
             extra={"job_id": job_id}
         )
 
+        # Update conversation session in S3
+        token_usage_dict = {
+            "prompt_tokens": token_usage.prompt_tokens,
+            "completion_tokens": token_usage.completion_tokens
+        }
+        s3_session_key = update_conversation_session(
+            job_id=job_id,
+            schema=schema,
+            attempt_number=retry_count + 1,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            response=extracted_data,
+            token_usage=token_usage_dict,
+            processing_time=llm_processing_time
+        )
+
         # Construct LLMResult contract (without extracted_data)
         llm_result = LLMResult(
             job_id=job_id,
@@ -335,8 +351,10 @@ def lambda_handler(event, _context):
             extra={"job_id": job_id}
         )
 
-        # Return LLMResult as dictionary (no extracted_data to avoid Step Functions payload limits)
-        return llm_result.model_dump()
+        # Return LLMResult as dictionary with session key
+        result_dict = llm_result.model_dump()
+        result_dict["s3_session_key"] = s3_session_key
+        return result_dict
 
     except Exception as e:
         logger.error(

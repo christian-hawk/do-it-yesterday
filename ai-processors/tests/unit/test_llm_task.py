@@ -29,6 +29,22 @@ def mock_gemini_api():
 
 
 @pytest.fixture
+def mock_session_s3():
+    """Mock S3Service for session tracking (used inside update_conversation_session)."""
+    from botocore.exceptions import ClientError
+
+    mock_s3 = Mock()
+    # Default: session doesn't exist yet (NoSuchKey)
+    mock_s3.download.side_effect = ClientError(
+        {"Error": {"Code": "NoSuchKey"}}, "GetObject"
+    )
+
+    # Patch S3Service constructor in handler module
+    with patch('src.lambdas.llm_task.handler.S3Service', return_value=mock_s3):
+        yield mock_s3
+
+
+@pytest.fixture
 def sample_ocr_s3_data():
     """Sample OCR data from S3 (Textract response + markdown_text)."""
     return {
@@ -77,7 +93,7 @@ def step_functions_event():
     }
 
 
-def test_llm_reads_ocr_markdown_from_s3(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+def test_llm_reads_ocr_markdown_from_s3(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response, step_functions_event):
     """Test that LLM reads OCR markdown_text from S3."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -94,7 +110,7 @@ def test_llm_reads_ocr_markdown_from_s3(mock_env, mock_aws_services, mock_gemini
     )
 
 
-def test_llm_constructs_prompt_correctly(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+def test_llm_constructs_prompt_correctly(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response, step_functions_event):
     """Test that prompt includes schema and markdown_text."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -121,7 +137,7 @@ def test_llm_constructs_prompt_correctly(mock_env, mock_aws_services, mock_gemin
     assert '**Age:** 30' in user_prompt  # markdown_text
 
 
-def test_llm_uses_markdown_text_field(mock_env, mock_aws_services, mock_gemini_api, sample_llm_response, step_functions_event):
+def test_llm_uses_markdown_text_field(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_llm_response, step_functions_event):
     """Test that LLM correctly extracts markdown_text field from OCR data."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -162,7 +178,7 @@ def test_llm_fails_if_markdown_text_missing(mock_env, mock_aws_services, mock_ge
         lambda_handler(step_functions_event, {})
 
 
-def test_llm_saves_extracted_json_to_s3(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+def test_llm_saves_extracted_json_to_s3(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response, step_functions_event):
     """Test that extracted JSON is saved to S3."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -187,7 +203,7 @@ def test_llm_saves_extracted_json_to_s3(mock_env, mock_aws_services, mock_gemini
     assert uploaded_json == {"name": "John Doe", "age": 30}
 
 
-def test_llm_tracks_token_usage(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+def test_llm_tracks_token_usage(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response, step_functions_event):
     """Test that token usage is correctly tracked from Gemini response."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -202,7 +218,7 @@ def test_llm_tracks_token_usage(mock_env, mock_aws_services, mock_gemini_api, sa
     assert response['token_usage']['completion_tokens'] == 20
 
 
-def test_llm_result_does_not_contain_extracted_data(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+def test_llm_result_does_not_contain_extracted_data(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response, step_functions_event):
     """Test that LLMResult return value does NOT include extracted_data (only S3 reference)."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -218,7 +234,7 @@ def test_llm_result_does_not_contain_extracted_data(mock_env, mock_aws_services,
     assert response['job_id'] == 'test-job-123'
 
 
-def test_llm_includes_processing_time(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response, step_functions_event):
+def test_llm_includes_processing_time(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response, step_functions_event):
     """Test that LLM result includes processing time metric."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -326,7 +342,7 @@ def test_build_system_prompt_limits_validation_errors(mock_env):
     assert "5 more" in prompt or "more errors" in prompt
 
 
-def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response):
+def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response):
     """Test handler accepts retryCount and validationErrors."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -353,7 +369,7 @@ def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_g
     assert "s3_result_key" in result
 
 
-def test_lambda_handler_uses_build_system_prompt_on_retry(mock_env, mock_aws_services, mock_gemini_api, sample_ocr_s3_data, sample_llm_response):
+def test_lambda_handler_uses_build_system_prompt_on_retry(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response):
     """Test handler calls build_system_prompt with retry context."""
     from src.lambdas.llm_task.handler import lambda_handler
 
@@ -469,3 +485,72 @@ def test_update_conversation_session_appends(mock_env):
     assert uploaded_data["totalProcessingTimeSeconds"] == 11.0
     assert uploaded_data["totalTokenUsage"]["prompt_tokens"] == 220
     assert uploaded_data["totalTokenUsage"]["completion_tokens"] == 110
+
+
+def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini_api):
+    """Test handler updates conversation session in S3."""
+    from src.lambdas.llm_task.handler import lambda_handler
+    from botocore.exceptions import ClientError
+
+    event = {
+        "jobId": "test123",
+        "schema": {"type": "object", "properties": {"name": {"type": "string"}}},
+        "ocrResult": {"s3_raw_result_key": "ocr/test123/raw-ocr.json"},
+        "retryCount": 0,
+        "validationErrors": []
+    }
+
+    # Mock S3 downloads for the main handler - OCR data
+    mock_aws_services['s3'].download.return_value = '{"markdown_text": "Document markdown"}'
+
+    # Mock Gemini API
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        "candidates": [{
+            "content": {
+                "parts": [{"text": '{"name": "John Doe"}'}]
+            }
+        }],
+        "usageMetadata": {
+            "promptTokenCount": 100,
+            "candidatesTokenCount": 50
+        }
+    }
+    mock_gemini_api.return_value = mock_response
+
+    # Create a separate mock for the session S3 service (inside update_conversation_session)
+    # This needs to handle download (NoSuchKey) and upload
+    mock_session_s3 = Mock()
+    mock_session_s3.download.side_effect = ClientError(
+        {"Error": {"Code": "NoSuchKey"}}, "GetObject"
+    )
+
+    # Patch S3Service constructor to return our mock when called inside update_conversation_session
+    # But NOT affect the module-level s3_service used by lambda_handler
+    original_s3_class = None
+    call_count = [0]
+
+    def s3_service_factory(*args, **kwargs):
+        call_count[0] += 1
+        # First call is from update_conversation_session (inside handler)
+        return mock_session_s3
+
+    with patch('src.lambdas.llm_task.handler.S3Service', side_effect=s3_service_factory):
+        result = lambda_handler(event, None)
+
+    # Verify session was uploaded to S3
+    assert mock_session_s3.upload.call_count == 1
+
+    # Verify session content
+    session_call = mock_session_s3.upload.call_args
+    session_content = session_call[1]['content']
+    session_data = json.loads(session_content)
+
+    assert session_data["jobId"] == "test123"
+    assert len(session_data["attempts"]) == 1
+    assert session_data["attempts"][0]["attemptNumber"] == 1
+
+    # Verify result includes s3_session_key
+    assert "s3_session_key" in result
+    assert result["s3_session_key"] == "sessions/test123/conversation.json"
