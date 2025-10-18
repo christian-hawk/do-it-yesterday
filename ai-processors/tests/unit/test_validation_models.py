@@ -5,6 +5,7 @@ from src.shared.models.validation_result import (
     ValidationError,
     ValidationResult,
     ConversationAttempt,
+    ConversationSession,
 )
 
 
@@ -74,3 +75,48 @@ def test_conversation_attempt_structure():
     assert attempt.validation_result == {"valid": True, "errors": []}
     assert attempt.token_usage == {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}
     assert attempt.processing_time_seconds == 1.5
+
+
+def test_conversation_session_structure():
+    """Test ConversationSession with job_id, schema, attempts, and aggregations."""
+    attempt1 = ConversationAttempt(
+        attempt_number=1,
+        timestamp="2025-10-18T10:00:00Z",
+        system_prompt="Extract data.",
+        user_prompt="Get client name.",
+        response={"client_name": "Invalid"},
+        validation_result={"valid": False, "errors": ["Type error"]},
+        token_usage={"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150},
+        processing_time_seconds=1.2
+    )
+
+    attempt2 = ConversationAttempt(
+        attempt_number=2,
+        timestamp="2025-10-18T10:00:05Z",
+        system_prompt="Extract data.",
+        user_prompt="Get client name. Previous error: Type error",
+        response={"client_name": "Acme Corp"},
+        validation_result={"valid": True, "errors": []},
+        token_usage={"prompt_tokens": 120, "completion_tokens": 60, "total_tokens": 180},
+        processing_time_seconds=1.3
+    )
+
+    final_result = ValidationResult(validation_status="VALID")
+
+    session = ConversationSession(
+        job_id="job123",
+        json_schema={"type": "object", "properties": {"client_name": {"type": "string"}}},
+        attempts=[attempt1, attempt2],
+        final_result=final_result,
+        total_processing_time_seconds=2.5,
+        total_token_usage={"prompt_tokens": 220, "completion_tokens": 110, "total_tokens": 330}
+    )
+
+    assert session.job_id == "job123"
+    assert session.json_schema == {"type": "object", "properties": {"client_name": {"type": "string"}}}
+    assert len(session.attempts) == 2
+    assert session.attempts[0].attempt_number == 1
+    assert session.attempts[1].attempt_number == 2
+    assert session.final_result.validation_status == "VALID"
+    assert session.total_processing_time_seconds == 2.5
+    assert session.total_token_usage["total_tokens"] == 330

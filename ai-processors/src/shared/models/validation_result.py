@@ -1,6 +1,6 @@
 """Validation result contract models."""
 
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -55,3 +55,20 @@ class ConversationAttempt(BaseModel):
     validation_result: Dict[str, Any] = Field(..., description="Validation outcome")
     token_usage: Dict[str, int] = Field(..., description="Token usage statistics")
     processing_time_seconds: float = Field(..., gt=0, description="Processing time in seconds")
+
+
+class ConversationSession(BaseModel):
+    """Complete conversation session tracking all LLM attempts.
+
+    Stores the full context of validation including:
+    - All retry attempts with their prompts and responses
+    - JSON schema used for validation
+    - Final validation result after all attempts
+    - Aggregated metrics (total tokens, total time)
+    """
+    job_id: str = Field(..., description="Job identifier")
+    json_schema: Dict[str, Any] = Field(..., description="JSON Schema used for validation")
+    attempts: List[ConversationAttempt] = Field(..., description="All extraction attempts")
+    final_result: ValidationResult = Field(..., description="Final validation outcome")
+    total_processing_time_seconds: float = Field(..., gt=0, description="Total processing time")
+    total_token_usage: Dict[str, int] = Field(..., description="Aggregated token usage")
