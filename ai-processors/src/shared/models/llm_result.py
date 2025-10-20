@@ -34,6 +34,7 @@ class LLMResult(BaseModel):
     token_usage: LLMTokenUsage = Field(..., description="Token usage metrics from LLM API")
 
     class Config:
+        extra = 'forbid'  # Reject extra fields to enforce contract integrity
         json_schema_extra = {
             "example": {
                 "job_id": "abc123",

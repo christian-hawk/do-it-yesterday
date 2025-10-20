@@ -69,38 +69,32 @@ def test_llm_token_usage():
 
 
 def test_llm_result_validation():
-    """Test LLMResult contract validation."""
-    from src.shared.models.validation_result import ValidationResult
+    """Test LLMResult contract validation.
 
+    Note: s3_session_key and validation_result are NOT part of LLMResult.
+    They are added to Step Functions state by downstream tasks.
+    """
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="results/test123/extracted-data.json",
-        s3_session_key="sessions/test123/conversation.json",
         llm_processing_time_seconds=5.8,
-        token_usage=LLMTokenUsage(prompt_tokens=1200, completion_tokens=350),
-        validation_result=ValidationResult(
-            validation_status="VALID",
-            validation_error=None
-        )
+        token_usage=LLMTokenUsage(prompt_tokens=1200, completion_tokens=350)
     )
     assert llm_result.job_id == "test123"
     assert llm_result.token_usage.prompt_tokens == 1200
 
+    # Verify extra fields are not in the model
+    assert not hasattr(llm_result, 'validation_result')
+    assert not hasattr(llm_result, 's3_session_key')
+
 
 def test_llm_result_no_extracted_data():
     """Ensure LLMResult does NOT contain extracted_data field."""
-    from src.shared.models.validation_result import ValidationResult
-
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="key",
-        s3_session_key="sessions/test123/conversation.json",
         llm_processing_time_seconds=5.8,
-        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50),
-        validation_result=ValidationResult(
-            validation_status="VALID",
-            validation_error=None
-        )
+        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50)
     )
     # Verify extracted_data is not in the model
     assert not hasattr(llm_result, 'extracted_data')
