@@ -31,36 +31,30 @@ This system processes PDF documents through a serverless pipeline that:
 └──────┬──────┘
        │ POST /jobs {fileUrl, schema}
        ▼
-┌─────────────────┐
-│  API Gateway    │
-│  (REST API)     │
-└─────┬───────────┘
-      │
-      ▼
 ┌─────────────────┐       ┌──────────────┐
 │  API Handler    │──────▶│  DynamoDB    │
 │  Lambda         │       │  (JobsTable) │
 └─────┬───────────┘       └──────────────┘
       │ Start execution
       ▼
-┌──────────────────────────────────────────────────────────────┐
-│  Step Functions State Machine (with Feedback Loop)          │
-│                                                              │
+┌──────────────────────────────────────────────────────────┐
+│  Step Functions State Machine (with Feedback Loop)       │
+│                                                          │
 │  ┌──────┐  ┌─────┐  ┌──────────┐  ┌────────┐  ┌────────┐ │
 │  │ OCR  │─▶│ LLM │─▶│Validation│─▶│Persist │─▶│Webhook │ │
 │  │ Task │  │Task │◀─│   Task   │  │  Task  │  │  Task  │ │
 │  └──────┘  └─────┘  └────┬─────┘  └────────┘  └────────┘ │
-│              ▲            │                                  │
-│              │            │ Invalid? Pass errors             │
-│              └────────────┘ (Feedback Loop)                  │
-│                   Max 2 retries                              │
-└──────────────────────────────────────────────────────────────┘
+│              ▲            │                              │
+│              │            │ Invalid? Pass errors         │
+│              └────────────┘ (Feedback Loop)              │
+│                   Max 2 retries                          │
+└──────────────────────────────────────────────────────────┘
      │          │         │              │
      ▼          ▼         ▼              ▼
-┌────────┐ ┌────────┐ ┌────────┐  ┌─────────────┐
+┌────────┐ ┌────────┐ ┌────────┐  ┌──────────────┐
 │   S3   │ │Gemini  │ │   S3   │  │Client Webhook│
-│ (PDF)  │ │  API   │ │ (JSON) │  │   Endpoint  │
-└────────┘ └────────┘ └────────┘  └─────────────┘
+│ (PDF)  │ │  API   │ │ (JSON) │  │   Endpoint   │
+└────────┘ └────────┘ └────────┘  └──────────────┘
 ```
 
 **Components:**
@@ -110,8 +104,50 @@ pip install -r requirements.txt
 # Copy example environment file
 cp .env.example .env
 
-# Edit .env and add your Gemini API key
-# GEMINI_API_KEY=your-actual-api-key-here
+# Edit .env and configure required variables
+```
+
+**Required Environment Variables:**
+
+| Variable | Description | Default | Required |
+|----------|-------------|---------|----------|
+| `GEMINI_API_KEY` | Google Gemini API key for LLM extraction | - | ✅ Yes |
+| `GEMINI_API_URL` | Gemini API endpoint URL (override for testing with mock) | `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent` | No |
+| `GEMINI_SSL_VERIFY` | Enable/disable SSL verification for Gemini API (`true`/`false`) | `true` | No |
+| `AWS_ENDPOINT_URL` | LocalStack endpoint for local development | `http://localhost:4566` | No |
+| `AWS_REGION` | AWS region | `us-east-1` | Yes |
+| `JOBS_TABLE_NAME` | DynamoDB table name for job tracking | `JobsTable` | Yes |
+| `BUCKET_NAME` | S3 bucket name for storing documents and results | `doc-pipe-poc-bucket` | Yes |
+| `IS_LOCAL_DEV` | Use real AWS Textract instead of LocalStack mock (`true`/`false`) | `false` | No |
+| `AWS_BRIDGE_BUCKET` | S3 bridge bucket for real Textract (required if `IS_LOCAL_DEV=true`) | - | Conditional |
+
+**Testing Variables** (for integration tests with mock Gemini API):
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `GEMINI_API_URL` | Set to `http://mock-gemini:5000/v1beta/models/gemini-2.5-pro:generateContent` for tests | - |
+| `GEMINI_SSL_VERIFY` | Set to `false` to accept mock server responses | `true` |
+
+**Example `.env` for local development:**
+```bash
+AWS_ENDPOINT_URL=http://localhost:4566
+AWS_REGION=us-east-1
+GEMINI_API_KEY=your-actual-api-key-here
+JOBS_TABLE_NAME=JobsTable
+BUCKET_NAME=doc-pipe-poc-bucket
+IS_LOCAL_DEV=true
+AWS_BRIDGE_BUCKET=your-real-aws-bucket
+```
+
+**Example `.env` for integration tests:**
+```bash
+AWS_ENDPOINT_URL=http://localhost:4566
+AWS_REGION=us-east-1
+GEMINI_API_KEY=test-key
+GEMINI_API_URL=http://mock-gemini:5000/v1beta/models/gemini-2.5-pro:generateContent
+GEMINI_SSL_VERIFY=false
+JOBS_TABLE_NAME=JobsTable
+BUCKET_NAME=doc-pipe-poc-bucket
 ```
 
 ### 3. Start LocalStack
@@ -386,17 +422,67 @@ Complete conversation history (all retry attempts) is stored in S3:
 
 See [TESTING.md](TESTING.md) for detailed testing documentation.
 
+### Unit Tests
+
+```bash
+# Run unit tests only (no external dependencies)
+pytest tests/unit/ -v
+
+# Run with coverage
+pytest tests/unit/ --cov=src --cov-report=html
+```
+
+### Integration Tests
+
+Integration tests use a **mock Gemini API server** to avoid real API calls and costs.
+
+**Setup:**
+1. Configure test environment variables in `.env`:
+   ```bash
+   GEMINI_API_URL=http://mock-gemini:5000/v1beta/models/gemini-2.5-pro:generateContent
+   GEMINI_SSL_VERIFY=false
+   ```
+
+2. Start test infrastructure (LocalStack + mock Gemini):
+   ```bash
+   docker compose -f docker-compose-tests.yml up -d
+   ```
+
+3. Deploy lambdas and infrastructure:
+   ```bash
+   ./scripts/deploy_all.sh
+   ```
+
+4. Run integration tests:
+   ```bash
+   pytest tests/integration/ -v
+   ```
+
+**Mock Gemini API:**
+- Flask server at `mock-gemini:5000` inside Docker network
+- Returns fixed JSON responses for testing
+- No real API calls or costs
+- Logs all requests for debugging
+
+**Clean up:**
+```bash
+docker compose -f docker-compose-tests.yml down -v
+```
+
+### End-to-End Tests
+
+```bash
+# Run E2E tests (requires real Gemini API key)
+pytest tests/e2e/ -v
+```
+
+### All Tests
+
 ```bash
 # Run all tests
 pytest tests/ -v
 
-# Run unit tests only
-pytest tests/unit/ -v
-
-# Run E2E tests only
-pytest tests/e2e/ -v
-
-# Run with coverage
+# Run with coverage report
 pytest tests/ --cov=src --cov-report=html
 ```
 
