@@ -12,6 +12,7 @@ import json
 import os
 import boto3
 import pytest
+from unittest.mock import patch, Mock
 from uuid import uuid4
 
 LOCALSTACK_ENDPOINT = os.environ.get('AWS_ENDPOINT_URL', 'http://localhost:4566')
@@ -20,6 +21,29 @@ AWS_REGION = os.environ.get('AWS_REGION', 'us-east-1')
 
 s3_client = boto3.client('s3', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
 lambda_client = boto3.client('lambda', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
+
+
+@pytest.fixture(autouse=True)
+def mock_gemini_api():
+    """Mock Gemini API responses for all tests in this module."""
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {
+        "candidates": [{
+            "content": {
+                "parts": [{
+                    "text": '{"invoice_number": "INV-001", "total": 100.00}'
+                }]
+            }
+        }],
+        "usageMetadata": {
+            "promptTokenCount": 100,
+            "candidatesTokenCount": 50
+        }
+    }
+
+    with patch('requests.post', return_value=mock_response):
+        yield
 
 
 @pytest.fixture
