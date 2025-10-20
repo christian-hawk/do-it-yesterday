@@ -28,7 +28,6 @@ export class NotificationsService {
             isRead: false,
             priority: 'high',
             createdAt: new Date(Date.now() - 1000 * 60 * 5), // 5 minutes ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 5),
         },
         {
             id: '2',
@@ -43,7 +42,6 @@ export class NotificationsService {
             isRead: false,
             priority: 'normal',
             createdAt: new Date(Date.now() - 1000 * 60 * 30), // 30 minutes ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 30),
         },
         {
             id: '3',
@@ -58,7 +56,6 @@ export class NotificationsService {
             isRead: false,
             priority: 'urgent',
             createdAt: new Date(Date.now() - 1000 * 60 * 60), // 1 hour ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 60),
         },
         {
             id: '4',
@@ -75,7 +72,6 @@ export class NotificationsService {
                 location: 'Unknown',
             },
             createdAt: new Date(Date.now() - 1000 * 60 * 45), // 45 minutes ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 45),
         },
         {
             id: '5',
@@ -90,7 +86,6 @@ export class NotificationsService {
             isRead: false,
             priority: 'high',
             createdAt: new Date(Date.now() - 1000 * 60 * 120), // 2 hours ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 120),
         },
         {
             id: '6',
@@ -105,7 +100,6 @@ export class NotificationsService {
             isRead: false,
             priority: 'normal',
             createdAt: new Date(Date.now() - 1000 * 60 * 15), // 15 minutes ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 15),
         },
         {
             id: '7',
@@ -120,7 +114,6 @@ export class NotificationsService {
             isRead: false,
             priority: 'high',
             createdAt: new Date(Date.now() - 1000 * 60 * 90), // 1.5 hours ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 90),
         },
         {
             id: '8',
@@ -136,7 +129,6 @@ export class NotificationsService {
             readAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
             priority: 'normal',
             createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3), // 3 hours ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
         },
         {
             id: '9',
@@ -152,7 +144,6 @@ export class NotificationsService {
             readAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
             priority: 'normal',
             createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3), // 3 hours ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
         },
         {
             id: '10',
@@ -165,7 +156,6 @@ export class NotificationsService {
             isRead: true,
             readAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
             createdAt: new Date(Date.now() - 1000 * 60 * 60 * 25), // 25 hours ago
-            updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
         },
     ];
 
