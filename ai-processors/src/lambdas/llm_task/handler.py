@@ -88,7 +88,7 @@ def update_conversation_session(
     Returns:
         S3 key where session is stored
     """
-    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
+    # Use module-level s3_service for connection reuse (Lambda optimization)
     session_key = f"sessions/{job_id}/conversation.json"
 
     # Try to load existing session

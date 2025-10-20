@@ -29,19 +29,33 @@ def mock_gemini_api():
 
 
 @pytest.fixture
-def mock_session_s3():
-    """Mock S3Service for session tracking (used inside update_conversation_session)."""
+def mock_session_s3(mock_aws_services):
+    """Mock module-level s3_service for session tracking.
+
+    This fixture extends mock_aws_services['s3'] to handle session downloads.
+    """
     from botocore.exceptions import ClientError
 
-    mock_s3 = Mock()
-    # Default: session doesn't exist yet (NoSuchKey)
-    mock_s3.download.side_effect = ClientError(
-        {"Error": {"Code": "NoSuchKey"}}, "GetObject"
-    )
+    # Get the existing S3 mock from mock_aws_services
+    mock_s3 = mock_aws_services['s3']
 
-    # Patch S3Service constructor in handler module
-    with patch('src.lambdas.llm_task.handler.S3Service', return_value=mock_s3):
-        yield mock_s3
+    # Store original download behavior
+    original_download = mock_s3.download
+
+    # Extend download to handle sessions
+    def download_side_effect(bucket, key):
+        if "sessions" in key:
+            # Session doesn't exist yet
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+        # For other downloads, use original behavior
+        return original_download.return_value if hasattr(original_download, 'return_value') else original_download(bucket, key)
+
+    mock_s3.download.side_effect = download_side_effect
+
+    yield mock_s3
+
+    # Reset to original
+    mock_s3.download.side_effect = None
 
 
 @pytest.fixture
@@ -103,8 +117,8 @@ def test_llm_reads_ocr_markdown_from_s3(mock_env, mock_aws_services, mock_gemini
 
     lambda_handler(step_functions_event, {})
 
-    # Verify S3 download was called with correct key
-    mock_aws_services['s3'].download.assert_called_once_with(
+    # Verify S3 download was called for OCR data (also calls for session)
+    mock_aws_services['s3'].download.assert_any_call(
         bucket='test-bucket',
         key='ocr-results/test-job-123/textract-raw.json'
     )
@@ -187,19 +201,23 @@ def test_llm_saves_extracted_json_to_s3(mock_env, mock_aws_services, mock_gemini
 
     lambda_handler(step_functions_event, {})
 
-    # Verify S3 upload was called
+    # Verify S3 upload was called for extracted data (also uploads session)
     upload_calls = mock_aws_services['s3'].upload.call_args_list
 
-    # Should upload extracted data
-    assert len(upload_calls) == 1
-    upload_call = upload_calls[0]
+    # Find the extracted data upload (not the session upload)
+    extracted_data_upload = None
+    for call in upload_calls:
+        if call[1]['key'] == 'results/test-job-123/extracted-data.json':
+            extracted_data_upload = call
+            break
+
+    assert extracted_data_upload is not None, "Extracted data upload not found"
 
     # Verify S3 key format: results/{jobId}/extracted-data.json
-    assert upload_call[1]['key'] == 'results/test-job-123/extracted-data.json'
-    assert upload_call[1]['bucket'] == 'test-bucket'
+    assert extracted_data_upload[1]['bucket'] == 'test-bucket'
 
     # Verify content is the extracted JSON
-    uploaded_json = json.loads(upload_call[1]['content'])
+    uploaded_json = json.loads(extracted_data_upload[1]['content'])
     assert uploaded_json == {"name": "John Doe", "age": 30}
 
 
@@ -403,7 +421,7 @@ def test_update_conversation_session_creates_new(mock_env):
     from src.lambdas.llm_task.handler import update_conversation_session
     from botocore.exceptions import ClientError
 
-    # Mock S3 service
+    # Mock module-level s3_service
     mock_s3_service = Mock()
     mock_s3_service.download.side_effect = ClientError(
         {"Error": {"Code": "NoSuchKey"}}, "GetObject"
@@ -418,7 +436,7 @@ def test_update_conversation_session_creates_new(mock_env):
     token_usage = {"prompt_tokens": 100, "completion_tokens": 50}
     processing_time = 5.2
 
-    with patch('src.lambdas.llm_task.handler.S3Service', return_value=mock_s3_service):
+    with patch('src.lambdas.llm_task.handler.s3_service', mock_s3_service):
         s3_key = update_conversation_session(
             job_id, schema, attempt_number,
             system_prompt, user_prompt, response,
@@ -464,11 +482,11 @@ def test_update_conversation_session_appends(mock_env):
         "totalTokenUsage": {"prompt_tokens": 100, "completion_tokens": 50}
     }
 
-    # Mock S3 service
+    # Mock module-level s3_service
     mock_s3_service = Mock()
     mock_s3_service.download.return_value = json.dumps(existing_session)
 
-    with patch('src.lambdas.llm_task.handler.S3Service', return_value=mock_s3_service):
+    with patch('src.lambdas.llm_task.handler.s3_service', mock_s3_service):
         update_conversation_session(
             "test123", {"type": "object"}, 2,
             "Prompt 2", "User 2", {"v": 2},
@@ -500,9 +518,6 @@ def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini
         "validationErrors": []
     }
 
-    # Mock S3 downloads for the main handler - OCR data
-    mock_aws_services['s3'].download.return_value = '{"markdown_text": "Document markdown"}'
-
     # Mock Gemini API
     mock_response = Mock()
     mock_response.status_code = 200
@@ -519,31 +534,27 @@ def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini
     }
     mock_gemini_api.return_value = mock_response
 
-    # Create a separate mock for the session S3 service (inside update_conversation_session)
-    # This needs to handle download (NoSuchKey) and upload
-    mock_session_s3 = Mock()
-    mock_session_s3.download.side_effect = ClientError(
-        {"Error": {"Code": "NoSuchKey"}}, "GetObject"
-    )
+    # Mock module-level s3_service to handle both OCR download and session operations
+    mock_s3 = Mock()
 
-    # Patch S3Service constructor to return our mock when called inside update_conversation_session
-    # But NOT affect the module-level s3_service used by lambda_handler
-    original_s3_class = None
-    call_count = [0]
+    def download_side_effect(bucket, key):
+        if "ocr" in key:
+            return '{"markdown_text": "Document markdown"}'
+        elif "sessions" in key:
+            # Session doesn't exist yet
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+        return ""
 
-    def s3_service_factory(*args, **kwargs):
-        call_count[0] += 1
-        # First call is from update_conversation_session (inside handler)
-        return mock_session_s3
+    mock_s3.download.side_effect = download_side_effect
 
-    with patch('src.lambdas.llm_task.handler.S3Service', side_effect=s3_service_factory):
+    with patch('src.lambdas.llm_task.handler.s3_service', mock_s3):
         result = lambda_handler(event, None)
 
     # Verify session was uploaded to S3
-    assert mock_session_s3.upload.call_count == 1
+    assert mock_s3.upload.call_count == 2  # OCR result + session
 
-    # Verify session content
-    session_call = mock_session_s3.upload.call_args
+    # Find the session upload call (second one)
+    session_call = [call for call in mock_s3.upload.call_args_list if 'sessions' in str(call)][0]
     session_content = session_call[1]['content']
     session_data = json.loads(session_content)
 
