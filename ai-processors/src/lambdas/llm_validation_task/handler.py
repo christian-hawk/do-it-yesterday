@@ -2,9 +2,12 @@ import json
 import os
 from jsonschema import Draft7Validator
 from src.shared.services import S3Service
+from src.shared.utils import get_logger
+
+logger = get_logger("llm_validation_task")
 
 MAX_RETRIES = 2
-BUCKET_NAME = os.getenv("BUCKET_NAME", "doc-pipe-poc-bucket")
+BUCKET_NAME = os.getenv("BUCKET_NAME", "qc-pdf-parser")
 
 
 def format_validation_errors(errors: list[dict[str, str]]) -> str:
@@ -58,33 +61,73 @@ def lambda_handler(event: dict, context) -> dict:
     Returns:
         Dictionary with validation_status, validation_error, and shouldRetry.
     """
+    job_id = event.get("jobId", "unknown")
     schema = event["schema"]
     llm_result = event["llmResult"]
     retry_count = event.get("retryCount", 0)
 
-    s3_service = S3Service()
+    logger.info(
+        f"Starting LLM validation task on job_id ${job_id}",
+        extra={"job_id": job_id, "retry_count": retry_count}
+    )
 
-    data_json = s3_service.download(BUCKET_NAME, llm_result["s3_result_key"])
-    data = json.loads(data_json)
+    try:
+        s3_service = S3Service()
 
-    is_valid, errors = validate_against_schema(data, schema)
+        logger.info(
+            f"Downloading LLM result from S3: {llm_result['s3_result_key']}",
+            extra={"job_id": job_id}
+        )
+        data_json = s3_service.download(BUCKET_NAME, llm_result["s3_result_key"])
+        data = json.loads(data_json)
 
-    if is_valid:
+        logger.info(
+            f"Running schema validation on job_id ${job_id}",
+            extra={"job_id": job_id}
+        )
+        is_valid, errors = validate_against_schema(data, schema)
+
+        if is_valid:
+            logger.info(
+                "Validation passed - schema is valid",
+                extra={"job_id": job_id}
+            )
+            return {
+                "validation_status": "VALID",
+                "validation_error": None,
+                "shouldRetry": False
+            }
+
+        logger.warning(
+            f"Validation failed - {len(errors)} error(s) found",
+            extra={"job_id": job_id, "error_count": len(errors)}
+        )
+
+        if retry_count < MAX_RETRIES:
+            logger.info(
+                f"Will retry - attempt {retry_count + 1}/{MAX_RETRIES + 1}",
+                extra={"job_id": job_id, "retry_count": retry_count}
+            )
+            return {
+                "shouldRetry": True,
+                "errors": errors
+            }
+
+        error_message = format_validation_errors(errors)
+        logger.warning(
+            f"Max retries reached - marking as LOW_CONFIDENCE",
+            extra={"job_id": job_id, "total_errors": len(errors)}
+        )
         return {
-            "validation_status": "VALID",
-            "validation_error": None,
+            "validation_status": "LOW_CONFIDENCE",
+            "validation_error": error_message,
             "shouldRetry": False
         }
 
-    if retry_count < MAX_RETRIES:
-        return {
-            "shouldRetry": True,
-            "errors": errors
-        }
-
-    error_message = format_validation_errors(errors)
-    return {
-        "validation_status": "LOW_CONFIDENCE",
-        "validation_error": error_message,
-        "shouldRetry": False
-    }
+    except Exception as e:
+        logger.error(
+            f"Validation task failed with exception: {str(e)}",
+            extra={"job_id": job_id},
+            exc_info=True
+        )
+        raise
