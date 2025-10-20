@@ -81,7 +81,7 @@ jobs:
         env:
           SERVICES: iam,logs,apigateway,s3,dynamodb,stepfunctions,lambda
           DEBUG: 1
-          LAMBDA_RUNTIME_EXECUTOR: local
+          LAMBDA_EXECUTOR: local
 
     steps:
       - name: Checkout repo
