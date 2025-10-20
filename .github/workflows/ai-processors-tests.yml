@@ -73,16 +73,6 @@ jobs:
       JOBS_TABLE_NAME: JobsTable
       BUCKET_NAME: doc-pipe-poc-bucket
 
-    services:
-      localstack:
-        image: localstack/localstack:4.9
-        ports:
-          - 4566:4566
-        env:
-          SERVICES: iam,logs,apigateway,s3,dynamodb,stepfunctions,lambda
-          DEBUG: 1
-          LAMBDA_EXECUTOR: local
-
     steps:
       - name: Checkout repo
         uses: actions/checkout@v3
@@ -99,6 +89,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Start LocalStack
+        run: |
+          docker run -d \
+            --name localstack \
+            -p 4566:4566 \
+            -e SERVICES=iam,logs,apigateway,s3,dynamodb,stepfunctions,lambda \
+            -e DEBUG=1 \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            localstack/localstack:4.9
 
       - name: Wait for LocalStack
         run: |
