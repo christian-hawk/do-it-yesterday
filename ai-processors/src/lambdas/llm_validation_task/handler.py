@@ -67,7 +67,7 @@ def lambda_handler(event: dict, context) -> dict:
     retry_count = event.get("retryCount", 0)
 
     logger.info(
-        f"Starting LLM validation task on job_id ${job_id}",
+        f"Starting LLM validation task on job_id {job_id}",
         extra={"job_id": job_id, "retry_count": retry_count}
     )
 
@@ -82,7 +82,7 @@ def lambda_handler(event: dict, context) -> dict:
         data = json.loads(data_json)
 
         logger.info(
-            f"Running schema validation on job_id ${job_id}",
+            f"Running schema validation on job_id {job_id}",
             extra={"job_id": job_id}
         )
         is_valid, errors = validate_against_schema(data, schema)
