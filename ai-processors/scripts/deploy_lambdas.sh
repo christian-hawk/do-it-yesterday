@@ -24,6 +24,22 @@ TABLE_NAME="JobsTable"
 BUCKET_NAME="doc-pipe-poc-bucket"
 # Note: Don't set AWS_ENDPOINT_URL - LocalStack will automatically configure it for Lambda execution
 BASE_ENV="JOBS_TABLE_NAME=${TABLE_NAME},BUCKET_NAME=${BUCKET_NAME},AWS_REGION=${REGION},LOG_LEVEL=DEBUG,IS_LOCAL_DEV=${IS_LOCAL_DEV:-false}"
+
+# Add SSL verification environment variables if set (for testing with mock APIs)
+if [ -n "${PYTHONHTTPSVERIFY}" ]; then
+    BASE_ENV="${BASE_ENV},PYTHONHTTPSVERIFY=${PYTHONHTTPSVERIFY}"
+fi
+if [ -n "${REQUESTS_CA_BUNDLE}" ]; then
+    BASE_ENV="${BASE_ENV},REQUESTS_CA_BUNDLE=${REQUESTS_CA_BUNDLE}"
+fi
+# Add HTTPS_PROXY for mitmproxy if set (for testing with mock APIs)
+if [ -n "${HTTPS_PROXY}" ]; then
+    BASE_ENV="${BASE_ENV},HTTPS_PROXY=${HTTPS_PROXY}"
+fi
+if [ -n "${HTTP_PROXY}" ]; then
+    BASE_ENV="${BASE_ENV},HTTP_PROXY=${HTTP_PROXY}"
+fi
+
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
@@ -138,7 +154,11 @@ fi
 
 deploy_lambda "ocr-task" "ocr_task" 300 512 "${OCR_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
 
-deploy_lambda "llm-task" "llm_task" 720 512 "GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-us-east-1}"
+# Build LLM task env vars with optional overrides
+LLM_EXTRA_ENV="GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-us-east-1}"
+[ -n "${GEMINI_API_URL}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_API_URL=${GEMINI_API_URL}"
+[ -n "${GEMINI_SSL_VERIFY}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_SSL_VERIFY=${GEMINI_SSL_VERIFY}"
+deploy_lambda "llm-task" "llm_task" 720 512 "${LLM_EXTRA_ENV}"
 deploy_lambda "llm-validation-task" "llm_validation_task" 300 512
 deploy_lambda "persistence-task" "persistence_task" 120
 deploy_lambda "webhook-task" "webhook_task" 60 256

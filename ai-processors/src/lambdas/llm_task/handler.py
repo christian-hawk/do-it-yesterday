@@ -20,8 +20,14 @@ logger = get_logger("llm_task")
 
 # Gemini API configuration
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
-GEMINI_MODEL = 'gemini-2.5-pro'  
-GEMINI_API_URL = f'https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent'
+GEMINI_MODEL = 'gemini-2.5-pro'
+# Allow URL override for testing (defaults to production URL)
+GEMINI_API_URL = os.environ.get(
+    'GEMINI_API_URL',
+    f'https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent'
+)
+# SSL verification (defaults to True for production)
+GEMINI_SSL_VERIFY = os.environ.get('GEMINI_SSL_VERIFY', 'true').lower() != 'false'
 
 # Initialize services
 BUCKET_NAME = os.environ['BUCKET_NAME']
@@ -259,7 +265,8 @@ def lambda_handler(event, _context):
             f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
             headers=headers,
             json=payload,
-            timeout=600  # 10 minute timeout for LLM
+            timeout=600,  # 10 minute timeout for LLM
+            verify=GEMINI_SSL_VERIFY
         )
 
         if response.status_code != 200:
