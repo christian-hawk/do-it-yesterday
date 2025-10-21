@@ -7,7 +7,7 @@ from src.shared.utils import get_logger
 logger = get_logger("llm_validation_task")
 
 MAX_RETRIES = 2
-BUCKET_NAME = os.getenv("BUCKET_NAME", "qc-pdf-parser")
+BUCKET_NAME = os.environ["BUCKET_NAME"]
 
 
 def format_validation_errors(errors: list[dict[str, str]]) -> str:
