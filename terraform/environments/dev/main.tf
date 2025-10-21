@@ -275,6 +275,10 @@ module "s3" {
       versioning = false
       public     = false
     },
+    "qc-exports" = {
+      versioning = false
+      public     = false
+    },
   }
   additional_tags = var.additional_tags
 }
@@ -431,6 +435,11 @@ module "ecs" {
         { name = "LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
+        { name = "BACKEND_URL", value = "https://${var.environment}-${var.name}-api.onteammateai.com" },
+        { name = "ML_PIPELINE_ENDPOINT", value = "${module.pdf_parser.api_handler_function_url}/jobs" },
+        { name = "AWS_S3_DOCUMENTS_BUCKET", value = module.s3.bucket_ids[1] }, # "dev-qc-pdf-parser"
+        { name = "AWS_S3_EXPORTS_BUCKET", value = module.s3.bucket_ids[2] }, # "dev-qc-exports"
+        { name = "AWS_REGION", value = var.region}, 
       ]
       port_mapping = [
         {
