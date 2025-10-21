@@ -107,6 +107,12 @@ jobs:
           chmod +x scripts/deploy_all.sh
           ./scripts/deploy_all.sh
 
+      - name: Upload test fixtures (S3)
+        working-directory: ai-processors
+        run: |
+          chmod +x tests/fixtures/upload_fixtures.sh
+          ./tests/fixtures/upload_fixtures.sh
+
       - name: Run integration tests
         working-directory: ai-processors
         run: |
