@@ -30,6 +30,13 @@ for pdf in "$FIXTURES_DIR/pdfs"/*.pdf; do
   fi
 done
 
+# Upload markdown as OCR JSON results
+echo ""
+echo "Uploading markdown OCR results..."
+python3 -c "import json; md=open('$FIXTURES_DIR/markdown/receipt.md').read(); print(json.dumps({'markdown_text': md}))" | \
+  aws --endpoint-url="$ENDPOINT_URL" s3 cp - "s3://$BUCKET/ocr-results/test-001/raw.json"
+echo "  ✅ Uploaded receipt.md as OCR JSON"
+
 echo ""
 echo "📋 Listing test documents:"
 aws --endpoint-url="$ENDPOINT_URL" s3 ls "s3://$BUCKET/test-docs/"
