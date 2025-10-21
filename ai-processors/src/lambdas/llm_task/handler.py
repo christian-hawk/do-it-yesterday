@@ -164,15 +164,35 @@ def lambda_handler(event, _context):
 
         logger.info(f"Calling Gemini API for extraction", extra={"job_id": job_id})
 
+        contents = []
+
+        try:
+            conversation_json = s3_service.download(bucket=BUCKET_NAME, key=f"conversations/{job_id}/conversation.json")
+            conversation = Conversation.model_validate_json(conversation_json)
+            for message in conversation.messages:
+                contents.append({'role': 'user', 'parts': [{'text': message.user}]})
+                contents.append({'role': 'model', 'parts': [{'text': message.model}]})
+            # adds current user prompt to contents
+            contents.append({'role': 'user', 'parts': [{'text': user_prompt}]})
+        except ClientError as e:
+            if e.response['Error']['Code'] == 'NoSuchKey':
+                # first interaction: only the current user prompt
+                contents = [{'role': 'user', 'parts': [{'text': user_prompt}]}]
+                conversation = Conversation(
+                    job_id=job_id,
+                    messages=[],
+                    total_processing_time_seconds=0,
+                    total_token_usage={"prompt_tokens": 0, "completion_tokens": 0}
+                )
+            else:
+                raise
         # Call Gemini REST API
         headers = {'Content-Type': 'application/json'}
         payload = {
             'system_instruction': {
                 'parts': [{'text': system_prompt}]
             },
-            'contents': [{
-                'parts': [{'text': user_prompt}]
-            }],
+            'contents': contents,
             'generationConfig': {
                 'temperature': 0,
                 'responseMimeType': 'application/json'
@@ -189,7 +209,7 @@ def lambda_handler(event, _context):
                 "document_length": len(markdown_text)
             }
         )
-
+   
         response = requests.post(
             f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
             headers=headers,
@@ -264,20 +284,7 @@ def lambda_handler(event, _context):
             "prompt_tokens": token_usage.prompt_tokens,
             "completion_tokens": token_usage.completion_tokens
         }
-        #check if conversation already exists
-        try:
-            conversation_json = s3_service.download(bucket=BUCKET_NAME, key=f"conversations/{job_id}/conversation.json")
-            conversation = Conversation.model_validate_json(conversation_json)
-        except ClientError as e:
-            if e.response['Error']['Code'] == 'NoSuchKey':
-                conversation = Conversation(
-                    job_id=job_id,
-                    messages=[],
-                    total_processing_time_seconds=0,
-                    total_token_usage={"prompt_tokens": 0, "completion_tokens": 0}
-                )
-            else:
-                raise
+
 
         conversation.messages.append(ConversationMessage(user=user_prompt, model=llm_response_text, processing_time_seconds=llm_processing_time, token_usage=token_usage_dict))
         conversation.total_processing_time_seconds += llm_processing_time
