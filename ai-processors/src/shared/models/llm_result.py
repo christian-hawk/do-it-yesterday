@@ -29,17 +29,20 @@ class LLMResult(BaseModel):
     s3_session_key will be added in Phase 3 when retry logic is implemented.
     """
     job_id: str = Field(..., description="Unique job identifier")
-    s3_result_key: str = Field(..., description="S3 key where extracted JSON is stored")
+    s3_result_key: str = Field(..., description="S3 key where the last (valid) extracted JSON is stored")
+    s3_conversation_key: str = Field(..., description="S3 key where the conversation is stored")
     llm_processing_time_seconds: float = Field(..., gt=0, description="Time taken for LLM processing in seconds")
     token_usage: LLMTokenUsage = Field(..., description="Token usage metrics from LLM API")
-
+    retry_count: int = Field(..., description="Number of retries used to extract the data")
     class Config:
         extra = 'forbid'  # Reject extra fields to enforce contract integrity
         json_schema_extra = {
             "example": {
                 "job_id": "abc123",
+                "s3_conversation_key": "conversations/abc123/conversation.json",
                 "s3_result_key": "results/abc123/extracted-data.json",
                 "llm_processing_time_seconds": 5.8,
+                "retry_count": 0,
                 "token_usage": {
                     "prompt_tokens": 1200,
                     "completion_tokens": 350

@@ -70,7 +70,9 @@ def handle_success(event, job_id):
         result_s3_key = llm_result['s3_result_key']
         llm_processing_time = llm_result['llm_processing_time_seconds']
         token_usage = llm_result['token_usage']
-        validation_result = llm_result.get('validation_result')
+
+        # Extract validation result from Step Functions state (added by ValidationTask)
+        validation_result = event.get('validationResult')
 
         # Format S3 result URL
         result_url = f"s3://{BUCKET_NAME}/{result_s3_key}"

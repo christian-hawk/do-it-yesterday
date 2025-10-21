@@ -301,11 +301,11 @@ def test_handle_success_stores_validation_result(mock_env, mock_dynamodb_service
             'token_usage': {
                 'prompt_tokens': 1000,
                 'completion_tokens': 500
-            },
-            'validation_result': {
-                'validation_status': 'VALID',
-                'validation_error': None
             }
+        },
+        'validationResult': {
+            'validation_status': 'VALID',
+            'validation_error': None
         }
     }
 
@@ -347,11 +347,11 @@ def test_handle_success_stores_low_confidence(mock_env, mock_dynamodb_service):
             'token_usage': {
                 'prompt_tokens': 1200,
                 'completion_tokens': 600
-            },
-            'validation_result': {
-                'validation_status': 'LOW_CONFIDENCE',
-                'validation_error': 'Multiple validation failures after 2 retries'
             }
+        },
+        'validationResult': {
+            'validation_status': 'LOW_CONFIDENCE',
+            'validation_error': 'Multiple validation failures after 2 retries'
         }
     }
 
