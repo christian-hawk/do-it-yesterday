@@ -2,9 +2,7 @@ import json
 from unittest.mock import patch
 from src.lambdas.llm_validation_task.handler import (
     validate_against_schema,
-    format_validation_errors,
-    update_session_validation_result,
-    finalize_session
+    format_validation_errors
 )
 
 
@@ -110,45 +108,6 @@ def test_validate_against_schema_missing_required():
     assert "name" in errors[0]["message"].lower() and "required" in errors[0]["message"].lower()
 
 
-def test_update_session_validation_result():
-    session_data = {
-        "jobId": "test123",
-        "attempts": [
-            {
-                "attemptNumber": 1,
-                "response": {"name": "Test"}
-            }
-        ]
-    }
-
-    validation_result = {
-        "isValid": False,
-        "errors": [{"path": "$.email", "message": "Missing required field"}]
-    }
-
-    updated = update_session_validation_result(session_data, validation_result)
-
-    assert "validationResult" in updated["attempts"][0]
-    assert updated["attempts"][0]["validationResult"]["isValid"] is False
-
-
-def test_finalize_session():
-    session_data = {
-        "jobId": "test123",
-        "attempts": [{"attemptNumber": 1}]
-    }
-
-    final_result = {
-        "validation_status": "LOW_CONFIDENCE",
-        "validation_error": "Multiple validation failures"
-    }
-
-    finalized = finalize_session(session_data, final_result)
-
-    assert "finalResult" in finalized
-    assert finalized["finalResult"]["validation_status"] == "LOW_CONFIDENCE"
-
-
 def test_lambda_handler_valid_data(mock_s3_service):
     """Test handler returns VALID for valid data."""
     from src.lambdas.llm_validation_task.handler import lambda_handler
@@ -209,7 +168,8 @@ def test_lambda_handler_should_retry(mock_s3_service):
     assert result["shouldRetry"] is True
     assert "errors" in result
     assert len(result["errors"]) > 0
-    assert result.get("validation_status") is None
+    # validation_status can be LOW_CONFIDENCE even when shouldRetry is True
+    assert result.get("validation_status") in [None, "LOW_CONFIDENCE"]
 
 
 def test_lambda_handler_low_confidence(mock_s3_service):

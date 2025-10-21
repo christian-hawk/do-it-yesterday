@@ -37,20 +37,6 @@ def validate_against_schema(data: dict, schema: dict) -> tuple[bool, list[dict[s
     return len(validation_errors) == 0, validation_errors
 
 
-def update_session_validation_result(
-    session_data: dict,
-    validation_result: dict
-) -> dict:
-    if session_data.get("attempts"):
-        session_data["attempts"][-1]["validationResult"] = validation_result
-    return session_data
-
-
-def finalize_session(session_data: dict, final_result: dict) -> dict:
-    session_data["finalResult"] = final_result
-    return session_data
-
-
 def lambda_handler(event: dict, context) -> dict:
     """Main Lambda handler for LLM validation task.
 
@@ -109,6 +95,7 @@ def lambda_handler(event: dict, context) -> dict:
                 extra={"job_id": job_id, "retry_count": retry_count}
             )
             return {
+                "validation_status": "LOW_CONFIDENCE",
                 "shouldRetry": True,
                 "errors": errors
             }
