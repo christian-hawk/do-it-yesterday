@@ -16,8 +16,17 @@ LOCALSTACK_ENDPOINT = os.environ.get('AWS_ENDPOINT_URL', 'http://localhost:4566'
 BUCKET_NAME = os.environ.get('BUCKET_NAME', 'doc-pipe-poc-bucket')
 AWS_REGION = os.environ.get('AWS_REGION', 'us-east-1')
 
-s3_client = boto3.client('s3', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
-lambda_client = boto3.client('lambda', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
+
+@pytest.fixture
+def s3_client():
+    """Create S3 client for integration tests."""
+    return boto3.client('s3', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
+
+
+@pytest.fixture
+def lambda_client():
+    """Create Lambda client for integration tests."""
+    return boto3.client('lambda', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
 
 
 @pytest.fixture
@@ -62,7 +71,7 @@ def strict_schema():
     }
 
 
-def test_validation_task_rejects_invalid_data(strict_schema):
+def test_validation_task_rejects_invalid_data(s3_client, lambda_client, strict_schema):
     """Test that validation task correctly identifies schema violations."""
     job_id = "test-validation-reject"
     
@@ -113,7 +122,7 @@ def test_validation_task_rejects_invalid_data(strict_schema):
     assert "$.line_items" in error_paths
 
 
-def test_validation_max_retries_returns_low_confidence(strict_schema):
+def test_validation_max_retries_returns_low_confidence(s3_client, lambda_client, strict_schema):
     """Test that after max retries, validation returns LOW_CONFIDENCE."""
     job_id = "test-max-retries"
     
@@ -157,7 +166,7 @@ def test_validation_max_retries_returns_low_confidence(strict_schema):
     assert "$." in result["validation_error"]  # Has JSON path format
 
 
-def test_validation_returns_correct_retry_decision(strict_schema):
+def test_validation_returns_correct_retry_decision(s3_client, lambda_client, strict_schema):
     """Test that validation makes correct retry decisions based on retry count."""
     job_id = "test-retry-decision"
 
@@ -227,7 +236,7 @@ def test_validation_returns_correct_retry_decision(strict_schema):
     assert result_final["validation_status"] == "LOW_CONFIDENCE"
 
 
-def test_validation_formats_errors_for_llm_retry(strict_schema):
+def test_validation_formats_errors_for_llm_retry(s3_client, lambda_client, strict_schema):
     """Test that validation errors are formatted for LLM consumption."""
     job_id = "test-error-format"
     
