@@ -105,6 +105,12 @@ export class NavigationComponent {
                 hasPermission: true,
             },
             {
+                icon: 'archive',
+                title: 'Release',
+                link: ['release'],
+                hasPermission: true,
+            },
+            {
                 icon: 'briefcase',
                 title: 'Clients',
                 link: ['clients'],

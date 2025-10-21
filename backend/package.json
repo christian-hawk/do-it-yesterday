@@ -8,10 +8,10 @@
     "scripts": {
         "build": "nest build",
         "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-        "start": "nest start",
-        "start:dev": "nest start --watch",
-        "start:debug": "nest start --debug --watch",
-        "start:prod": "node dist/main",
+        "start": "nest start --entryFile backend/src/main",
+        "start:dev": "nest start --watch --entryFile backend/src/main",
+        "start:debug": "nest start --debug --watch --entryFile backend/src/main",
+        "start:prod": "node dist/backend/src/main.js",
         "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
         "test": "jest",
         "test:watch": "jest --watch",
@@ -29,7 +29,10 @@
         "db:reset": "npm run migration:rollback -- --steps=999 && npm run migration:run"
     },
     "dependencies": {
+        "@aws-sdk/client-s3": "^3.908.0",
+        "@aws-sdk/s3-request-presigner": "^3.908.0",
         "@casl/ability": "^6.7.3",
+        "@nestjs/axios": "^4.0.1",
         "@nestjs/common": "^11.0.1",
         "@nestjs/config": "^4.0.2",
         "@nestjs/core": "^11.0.1",
@@ -43,6 +46,7 @@
         "@qc/shared": "*",
         "@types/multer": "^2.0.0",
         "argon2": "^0.44.0",
+        "axios": "^1.12.2",
         "bcrypt": "^5.1.1",
         "boolstring": "^2.0.1",
         "class-transformer": "^0.5.1",

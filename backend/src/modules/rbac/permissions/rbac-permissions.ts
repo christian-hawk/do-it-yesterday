@@ -12,6 +12,7 @@ export enum RbacSubjects {
     PRODUCTS = 'products',
     USERS = 'users',
     SYSTEM_CONFIG = 'system_config',
+    SHIPMENTS = 'shipments',
 }
 
 export interface UserWithRoleInfo extends UserBasicInfo {
@@ -38,6 +39,7 @@ export function defineRbacAbilities(user: UserWithRoleInfo, builder: AbilityBuil
             can(CaslAction.Manage, RbacSubjects.PRODUCTS);
             can(CaslAction.Manage, RbacSubjects.USERS);
             can(CaslAction.Manage, RbacSubjects.SYSTEM_CONFIG);
+            can(CaslAction.Manage, RbacSubjects.SHIPMENTS);
             break;
 
         case UserRole.QC_OFFICER:
@@ -48,6 +50,7 @@ export function defineRbacAbilities(user: UserWithRoleInfo, builder: AbilityBuil
             can([CaslAction.Create, CaslAction.Read, CaslAction.Update, CaslAction.Delete], RbacSubjects.PRODUCTS);
             can(CaslAction.Read, RbacSubjects.USERS);
             can(CaslAction.Read, RbacSubjects.SYSTEM_CONFIG);
+            can(CaslAction.Manage, RbacSubjects.SHIPMENTS);
             break;
 
         case UserRole.DISPOSITION_CONSULTANT:
@@ -58,6 +61,7 @@ export function defineRbacAbilities(user: UserWithRoleInfo, builder: AbilityBuil
             can([CaslAction.Read, CaslAction.Update], RbacSubjects.PRODUCTS);
             can(CaslAction.Read, RbacSubjects.USERS);
             // No system config access
+            can([CaslAction.Read, CaslAction.Update], RbacSubjects.SHIPMENTS);
             break;
 
         case UserRole.AUDITOR:
@@ -68,6 +72,7 @@ export function defineRbacAbilities(user: UserWithRoleInfo, builder: AbilityBuil
             can(CaslAction.Read, RbacSubjects.PRODUCTS);
             can(CaslAction.Read, RbacSubjects.USERS);
             can(CaslAction.Read, RbacSubjects.SYSTEM_CONFIG);
+            can(CaslAction.Read, RbacSubjects.SHIPMENTS);
             break;
 
         default:
