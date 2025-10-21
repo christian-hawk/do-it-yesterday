@@ -109,6 +109,163 @@ def build_system_prompt(schema: dict) -> str:
 
 
 
+def load_or_init_conversation(job_id: str) -> Conversation:
+    try:
+        conversation_json = s3_service.download(
+            bucket=BUCKET_NAME,
+            key=f"conversations/{job_id}/conversation.json"
+        )
+        return Conversation.model_validate_json(conversation_json)
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'NoSuchKey':
+            return Conversation(
+                job_id=job_id,
+                messages=[],
+                total_processing_time_seconds=0,
+                total_token_usage={"prompt_tokens": 0, "completion_tokens": 0}
+            )
+        raise
+
+
+def build_contents(conversation: Conversation, user_prompt: str) -> list[dict]:
+    contents: list[dict] = []
+    for message in conversation.messages:
+        contents.append({'role': 'user', 'parts': [{'text': message.user}]})
+        contents.append({'role': 'model', 'parts': [{'text': message.model}]})
+    contents.append({'role': 'user', 'parts': [{'text': user_prompt}]})
+    return contents
+
+
+def build_payload(system_prompt: str, contents: list[dict]) -> dict:
+    return {
+        'system_instruction': {
+            'parts': [{'text': system_prompt}]
+        },
+        'contents': contents,
+        'generationConfig': {
+            'temperature': 0,
+            'responseMimeType': 'application/json'
+        }
+    }
+
+
+def call_gemini(payload: dict) -> dict:
+    headers = {'Content-Type': 'application/json'}
+    response = requests.post(
+        f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
+        headers=headers,
+        json=payload,
+        timeout=600,
+        verify=GEMINI_SSL_VERIFY
+    )
+    if response.status_code != 200:
+        raise Exception(f"Gemini API error: {response.status_code} - {response.text}")
+    return response.json()
+
+
+def get_ocr_data(s3_key: str) -> dict:
+    ocr_data_json = s3_service.download(bucket=BUCKET_NAME, key=s3_key)
+    return json.loads(ocr_data_json)
+
+
+def extract_markdown(ocr_data: dict) -> str:
+    return ocr_data['markdown_text']
+
+
+def validate_required(job_id: str, schema: dict, ocr_result: dict) -> None:
+    if not job_id:
+        raise ValueError("jobId is required")
+    if not schema:
+        raise ValueError("schema is required")
+    if not ocr_result or 's3_raw_result_key' not in ocr_result:
+        raise ValueError("Document reference is required")
+
+
+def get_llm_response_text(api_response: dict) -> str:
+    try:
+        return api_response['candidates'][0]['content']['parts'][0]['text']
+    except (KeyError, IndexError) as e:
+        logger.error(
+            f"Unexpected Gemini API response structure: {api_response}",
+            exc_info=True
+        )
+        raise Exception(f"Invalid Gemini API response: {str(e)}")
+
+
+def validate_json(cleaned_response: str) -> None:
+    try:
+        json.loads(cleaned_response)
+    except json.JSONDecodeError as e:
+        logger.error(
+            f"LLM returned invalid JSON: {cleaned_response}",
+            extra={
+                "response_length": len(cleaned_response),
+                "json_error": str(e),
+                "error_position": getattr(e, 'pos', 'unknown')
+            },
+            exc_info=True
+        )
+        raise Exception(f"Invalid JSON from LLM: {str(e)}")
+
+
+def parse_usage(api_response: dict) -> LLMTokenUsage:
+    usage_metadata = api_response.get('usageMetadata', {})
+    return LLMTokenUsage(
+        prompt_tokens=usage_metadata.get('promptTokenCount', 0),
+        completion_tokens=usage_metadata.get('candidatesTokenCount', 0)
+    )
+
+
+def make_conversation_message(
+    user_prompt: str,
+    llm_response_text: str,
+    token_usage: LLMTokenUsage,
+    processing_time_seconds: float
+) -> ConversationMessage:
+    return ConversationMessage(
+        user=user_prompt,
+        model=llm_response_text,
+        processing_time_seconds=processing_time_seconds,
+        token_usage={
+            "prompt_tokens": token_usage.prompt_tokens,
+            "completion_tokens": token_usage.completion_tokens
+        }
+    )
+
+
+def make_updated_conversation(
+    conversation: Conversation,
+    message: ConversationMessage
+) -> Conversation:
+    return Conversation(
+        job_id=conversation.job_id,
+        messages=[*conversation.messages, message],
+        total_processing_time_seconds=conversation.total_processing_time_seconds + message.processing_time_seconds,
+        total_token_usage={
+            "prompt_tokens": conversation.total_token_usage["prompt_tokens"] + message.token_usage["prompt_tokens"],
+            "completion_tokens": conversation.total_token_usage["completion_tokens"] + message.token_usage["completion_tokens"]
+        }
+    )
+
+
+def save_extracted_result(job_id: str, extracted_data: dict) -> str:
+    result_s3_key = f"results/{job_id}/extracted-data.json"
+    result_json = json.dumps(extracted_data, indent=2)
+    s3_service.upload(bucket=BUCKET_NAME, key=result_s3_key, content=result_json)
+    return result_s3_key
+
+
+def save_conversation(job_id: str, conversation: Conversation) -> str:
+    key = f"conversations/{job_id}/conversation.json"
+    s3_service.upload(
+        bucket=BUCKET_NAME,
+        key=key,
+        content=conversation.model_dump_json()
+    )
+    return key
+
+
+
 def lambda_handler(event, _context):
     """Lambda handler for LLM extraction task.
 
@@ -136,70 +293,24 @@ def lambda_handler(event, _context):
     )
 
     try:
-        # Record start time for processing metric
         start_time = time.time()
-
-        # Validate required inputs
-        if not job_id:
-            raise ValueError("jobId is required")
-        if not schema:
-            raise ValueError("schema is required")
-        if not ocr_result or 's3_raw_result_key' not in ocr_result:
-            raise ValueError("Document reference is required")
-
-        # Download OCR raw data from S3
+        validate_required(job_id, schema, ocr_result)
         s3_key = ocr_result['s3_raw_result_key']
+
         logger.info(f"Reading OCR data from S3: {s3_key}", extra={"job_id": job_id})
 
-        ocr_data_json = s3_service.download(bucket=BUCKET_NAME, key=s3_key)
-        ocr_data = json.loads(ocr_data_json)
+        ocr_data = get_ocr_data(s3_key)
+        markdown_text = extract_markdown(ocr_data)
 
-        # Extract markdown_text from OCR data
-        markdown_text = ocr_data['markdown_text']
-
-        # Construct system and user prompts
         system_prompt = build_system_prompt(schema)
-
         user_prompt = build_user_prompt(markdown_text, retry_count, validation_errors)
 
         logger.info(f"Calling Gemini API for extraction", extra={"job_id": job_id})
 
-        contents = []
+        conversation = load_or_init_conversation(job_id)
+        contents = build_contents(conversation, user_prompt)
+        payload = build_payload(system_prompt, contents)
 
-        try:
-            conversation_json = s3_service.download(bucket=BUCKET_NAME, key=f"conversations/{job_id}/conversation.json")
-            conversation = Conversation.model_validate_json(conversation_json)
-            for message in conversation.messages:
-                contents.append({'role': 'user', 'parts': [{'text': message.user}]})
-                contents.append({'role': 'model', 'parts': [{'text': message.model}]})
-            # adds current user prompt to contents
-            contents.append({'role': 'user', 'parts': [{'text': user_prompt}]})
-        except ClientError as e:
-            if e.response['Error']['Code'] == 'NoSuchKey':
-                # first interaction: only the current user prompt
-                contents = [{'role': 'user', 'parts': [{'text': user_prompt}]}]
-                conversation = Conversation(
-                    job_id=job_id,
-                    messages=[],
-                    total_processing_time_seconds=0,
-                    total_token_usage={"prompt_tokens": 0, "completion_tokens": 0}
-                )
-            else:
-                raise
-        # Call Gemini REST API
-        headers = {'Content-Type': 'application/json'}
-        payload = {
-            'system_instruction': {
-                'parts': [{'text': system_prompt}]
-            },
-            'contents': contents,
-            'generationConfig': {
-                'temperature': 0,
-                'responseMimeType': 'application/json'
-            }
-        }
-
-        # Log payload for debugging (excluding document content for brevity)
         logger.info(
             f"Gemini API payload config",
             extra={
@@ -209,116 +320,50 @@ def lambda_handler(event, _context):
                 "document_length": len(markdown_text)
             }
         )
-   
-        response = requests.post(
-            f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
-            headers=headers,
-            json=payload,
-            timeout=600,  # 10 minute timeout for LLM
-            verify=GEMINI_SSL_VERIFY
-        )
 
-        if response.status_code != 200:
-            error_msg = f"Gemini API error: {response.status_code} - {response.text}"
-            logger.error(error_msg, extra={"job_id": job_id, "status_code": response.status_code})
-            raise Exception(error_msg)
-
-        api_response = response.json()
-
-        # Extract generated text from response
-        try:
-            llm_response_text = api_response['candidates'][0]['content']['parts'][0]['text']
-        except (KeyError, IndexError) as e:
-            logger.error(
-                f"Unexpected Gemini API response structure: {api_response}",
-                extra={"job_id": job_id},
-                exc_info=True
-            )
-            raise Exception(f"Invalid Gemini API response: {str(e)}")
-
-        # Parse LLM response as JSON
+        api_response = call_gemini(payload)
+        llm_response_text = get_llm_response_text(api_response)
         cleaned_response = _clean_markdown_json(llm_response_text)
-        try:
-            extracted_data = json.loads(cleaned_response)
-            logger.info(f"Successfully parsed JSON with {len(extracted_data)} top-level fields", extra={"job_id": job_id})
-        except json.JSONDecodeError as e:
-            logger.error(
-                f"LLM returned invalid JSON: {llm_response_text}",
-                extra={
-                    "job_id": job_id, 
-                    "response_length": len(llm_response_text),
-                    "json_error": str(e),
-                    "error_position": getattr(e, 'pos', 'unknown')
-                },
-                exc_info=True
-            )
-            raise Exception(f"Invalid JSON from LLM: {str(e)}")
-
-        # Extract token usage metrics
-        usage_metadata = api_response.get('usageMetadata', {})
-        token_usage = LLMTokenUsage(
-            prompt_tokens=usage_metadata.get('promptTokenCount', 0),
-            completion_tokens=usage_metadata.get('candidatesTokenCount', 0)
-        )
-
-        # Calculate LLM processing time
-        llm_processing_time = time.time() - start_time
-
-        # Save extracted JSON to S3
-        result_s3_key = f"results/{job_id}/extracted-data.json"
-        result_json = json.dumps(extracted_data, indent=2)
+        validate_json(cleaned_response)
+        extracted_data = json.loads(cleaned_response)
         
-        s3_service.upload(
-            bucket=BUCKET_NAME,
-            key=result_s3_key,
-            content=result_json
-        )
+        token_usage = parse_usage(api_response)
+        llm_processing_time = time.time() - start_time
+        result_s3_key = save_extracted_result(job_id, extracted_data)
 
         logger.info(
             f"Saved extraction results to S3: {result_s3_key}",
             extra={"job_id": job_id}
         )
 
-        # Update conversation session in S3
-        token_usage_dict = {
-            "prompt_tokens": token_usage.prompt_tokens,
-            "completion_tokens": token_usage.completion_tokens
-        }
-
-
-        conversation.messages.append(ConversationMessage(user=user_prompt, model=llm_response_text, processing_time_seconds=llm_processing_time, token_usage=token_usage_dict))
-        conversation.total_processing_time_seconds += llm_processing_time
-        conversation.total_token_usage["prompt_tokens"] += token_usage.prompt_tokens
-        conversation.total_token_usage["completion_tokens"] += token_usage.completion_tokens
-
-        s3_service.upload(
-            bucket=BUCKET_NAME,
-            key=f"conversations/{job_id}/conversation.json",
-            content=conversation.model_dump_json()
+        conversation_message = make_conversation_message(
+            user_prompt,
+            llm_response_text,
+            token_usage,
+            llm_processing_time
         )
+        conversation = make_updated_conversation(conversation, conversation_message)
+        conversation_s3_key = save_conversation(job_id, conversation)
 
         total_token_usage = LLMTokenUsage(
             prompt_tokens=conversation.total_token_usage["prompt_tokens"],
             completion_tokens=conversation.total_token_usage["completion_tokens"]
         )
         
-        # Construct LLMResult contract (without extracted_data)
         llm_result = LLMResult(
             job_id=job_id,
             s3_result_key=result_s3_key,
-            s3_conversation_key=f"conversations/{job_id}/conversation.json",
+            s3_conversation_key=conversation_s3_key,
             retry_count=retry_count,
             llm_processing_time_seconds=conversation.total_processing_time_seconds,
             token_usage= total_token_usage
         )
-
 
         logger.info(
             f"LLM extraction completed - retry_count: {retry_count} - tokens: {token_usage.prompt_tokens + token_usage.completion_tokens}",
             extra={"job_id": job_id}
         )
 
-        # Return LLMResult as dictionary with session key
         result_dict = llm_result.model_dump()
         return result_dict
 

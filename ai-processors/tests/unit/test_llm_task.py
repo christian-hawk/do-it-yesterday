@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch, MagicMock
 @pytest.fixture
 def mock_env(monkeypatch):
     """Set up environment variables for tests."""
-    monkeypatch.setenv("BUCKET_NAME", "test-bucket")
+    monkeypatch.setenv("BUCKET_NAME", "any-mocked-bucket")
     monkeypatch.setenv("AWS_REGION", "us-east-1")
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:4566")
     monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
@@ -121,7 +121,7 @@ def test_llm_reads_ocr_markdown_from_s3(mock_env, mock_aws_services, mock_gemini
 
     # Verify S3 download was called for OCR data (also calls for session)
     mock_aws_services['s3'].download.assert_any_call(
-        bucket='test-bucket',
+        bucket='any-mocked-bucket',
         key='ocr-results/test-job-123/textract-raw.json'
     )
 
@@ -216,7 +216,7 @@ def test_llm_saves_extracted_json_to_s3(mock_env, mock_aws_services, mock_gemini
     assert extracted_data_upload is not None, "Extracted data upload not found"
 
     # Verify S3 key format: results/{jobId}/extracted-data.json
-    assert extracted_data_upload[1]['bucket'] == 'test-bucket'
+    assert extracted_data_upload[1]['bucket'] == 'any-mocked-bucket'
 
     # Verify content is the extracted JSON
     uploaded_json = json.loads(extracted_data_upload[1]['content'])
