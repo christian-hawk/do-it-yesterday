@@ -8,10 +8,10 @@ import json
 import os
 import time
 import requests
-from datetime import datetime, timezone
 
 from botocore.exceptions import ClientError
 from src.shared.models import LLMResult, LLMTokenUsage
+from src.shared.models.session import Conversation, ConversationMessage
 from src.shared.services import S3Service
 from src.shared.utils import get_logger
 
@@ -61,91 +61,39 @@ def _clean_markdown_json(text: str) -> str:
     return cleaned
 
 
-def update_conversation_session(
-    job_id: str,
-    schema: dict,
-    attempt_number: int,
-    system_prompt: str,
-    user_prompt: str,
-    response: dict,
-    token_usage: dict,
-    processing_time: float
-) -> str:
-    """Update conversation session in S3 with new attempt.
-
-    Creates new session if doesn't exist, otherwise appends to existing.
-
-    Args:
-        job_id: Job identifier
-        schema: JSON Schema used for extraction
-        attempt_number: Current attempt number (1, 2, etc.)
-        system_prompt: System prompt used in this attempt
-        user_prompt: User prompt used in this attempt
-        response: LLM response/extracted data
-        token_usage: Token usage dict with prompt_tokens and completion_tokens
-        processing_time: Processing time in seconds
-
-    Returns:
-        S3 key where session is stored
+def build_user_prompt(markdown_text: str, retry_count: int = 0, validation_errors: list[dict] | None = None) -> str:
+    """Build user prompt with optional retry context.
     """
-    # Use module-level s3_service for connection reuse (Lambda optimization)
-    session_key = f"sessions/{job_id}/conversation.json"
+    if retry_count > 0 and validation_errors:
+        retry_context = f"""
+            **RETRY ATTEMPT {retry_count}/2:**
+            Your previous response had validation errors.  Fix the errors:
+            """
+        for error in validation_errors[:len(validation_errors)]:
+            retry_context += f"\n- {error['path']}: {error['message']}"
 
-    # Try to load existing session
-    try:
-        session_json = s3_service.download(bucket=BUCKET_NAME, key=session_key)
-        session = json.loads(session_json)
-    except ClientError as e:
-        if e.response['Error']['Code'] == 'NoSuchKey':
-            # Create new session
-            session = {
-                "jobId": job_id,
-                "schema": schema,
-                "attempts": [],
-                "totalProcessingTimeSeconds": 0.0,
-                "totalTokenUsage": {"prompt_tokens": 0, "completion_tokens": 0}
-            }
-        else:
-            raise
+        return f"""
+        {retry_context}
+        """
+    else:
+        return f"""
+                <Document>
+                {markdown_text}
+                </Document>
+                """
 
-    # Append new attempt
-    attempt = {
-        "attemptNumber": attempt_number,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "systemPrompt": system_prompt,
-        "userPrompt": user_prompt,
-        "response": response,
-        "tokenUsage": token_usage,
-        "processingTimeSeconds": processing_time
-    }
-    session["attempts"].append(attempt)
-
-    # Update aggregates
-    session["totalProcessingTimeSeconds"] += processing_time
-    session["totalTokenUsage"]["prompt_tokens"] += token_usage.get("prompt_tokens", 0)
-    session["totalTokenUsage"]["completion_tokens"] += token_usage.get("completion_tokens", 0)
-
-    # Upload to S3
-    s3_service.upload(bucket=BUCKET_NAME, key=session_key, content=json.dumps(session, indent=2))
-
-    return session_key
-
-
-def build_system_prompt(schema: dict, retry_count: int = 0, validation_errors: list[dict] | None = None) -> str:
+def build_system_prompt(schema: dict) -> str:
     """Build system prompt with optional retry context.
 
     Args:
         schema: JSON Schema for extraction
-        retry_count: Current retry attempt number (0 = first attempt)
-        validation_errors: List of validation error dicts with 'path' and 'message' keys
-
+    
     Returns:
-        System prompt string with retry context if applicable
+        System prompt 
     """
-    if validation_errors is None:
-        validation_errors = []
 
-    base_prompt = f"""You are an expert data extraction engine. Your task is to extract information from a markdown document and create a JSON **instance** based on the provided JSON Schema.
+
+    return f"""You are an expert data extraction engine. Your task is to extract information from a markdown document and create a JSON **instance** based on the provided JSON Schema.
 
                             **CRITICAL Instructions:**
                             1.  Use the JSON Schema below only as a **blueprint** for the structure of your output.
@@ -159,21 +107,6 @@ def build_system_prompt(schema: dict, retry_count: int = 0, validation_errors: l
                             {json.dumps(schema, indent=2)}
                             </JSON Schema>"""
 
-    if retry_count > 0 and validation_errors:
-        retry_context = f"""
-
-**RETRY ATTEMPT {retry_count}/2:**
-Your previous response had validation errors. Please fix:
-"""
-        for error in validation_errors[:5]:
-            retry_context += f"\n- {error['path']}: {error['message']}"
-
-        if len(validation_errors) > 5:
-            retry_context += f"\n- ... and {len(validation_errors) - 5} more errors"
-
-        base_prompt += retry_context
-
-    return base_prompt
 
 
 def lambda_handler(event, _context):
@@ -225,13 +158,9 @@ def lambda_handler(event, _context):
         markdown_text = ocr_data['markdown_text']
 
         # Construct system and user prompts
-        system_prompt = build_system_prompt(schema, retry_count, validation_errors)
+        system_prompt = build_system_prompt(schema)
 
-        user_prompt = f"""
-                        <Document>
-                        {markdown_text}
-                        </Document>
-                        """
+        user_prompt = build_user_prompt(markdown_text, retry_count, validation_errors)
 
         logger.info(f"Calling Gemini API for extraction", extra={"job_id": job_id})
 
@@ -335,33 +264,55 @@ def lambda_handler(event, _context):
             "prompt_tokens": token_usage.prompt_tokens,
             "completion_tokens": token_usage.completion_tokens
         }
-        s3_session_key = update_conversation_session(
-            job_id=job_id,
-            schema=schema,
-            attempt_number=retry_count + 1,
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            response=extracted_data,
-            token_usage=token_usage_dict,
-            processing_time=llm_processing_time
+        #check if conversation already exists
+        try:
+            conversation_json = s3_service.download(bucket=BUCKET_NAME, key=f"conversations/{job_id}/conversation.json")
+            conversation = Conversation.model_validate_json(conversation_json)
+        except ClientError as e:
+            if e.response['Error']['Code'] == 'NoSuchKey':
+                conversation = Conversation(
+                    job_id=job_id,
+                    messages=[],
+                    total_processing_time_seconds=0,
+                    total_token_usage={"prompt_tokens": 0, "completion_tokens": 0}
+                )
+            else:
+                raise
+
+        conversation.messages.append(ConversationMessage(user=user_prompt, model=llm_response_text, processing_time_seconds=llm_processing_time, token_usage=token_usage_dict))
+        conversation.total_processing_time_seconds += llm_processing_time
+        conversation.total_token_usage["prompt_tokens"] += token_usage.prompt_tokens
+        conversation.total_token_usage["completion_tokens"] += token_usage.completion_tokens
+
+        s3_service.upload(
+            bucket=BUCKET_NAME,
+            key=f"conversations/{job_id}/conversation.json",
+            content=conversation.model_dump_json()
         )
 
+        total_token_usage = LLMTokenUsage(
+            prompt_tokens=conversation.total_token_usage["prompt_tokens"],
+            completion_tokens=conversation.total_token_usage["completion_tokens"]
+        )
+        
         # Construct LLMResult contract (without extracted_data)
         llm_result = LLMResult(
             job_id=job_id,
             s3_result_key=result_s3_key,
-            llm_processing_time_seconds=llm_processing_time,
-            token_usage=token_usage
+            s3_conversation_key=f"conversations/{job_id}/conversation.json",
+            retry_count=retry_count,
+            llm_processing_time_seconds=conversation.total_processing_time_seconds,
+            token_usage= total_token_usage
         )
 
+
         logger.info(
-            f"LLM extraction completed - tokens: {token_usage.prompt_tokens + token_usage.completion_tokens}",
+            f"LLM extraction completed - retry_count: {retry_count} - tokens: {token_usage.prompt_tokens + token_usage.completion_tokens}",
             extra={"job_id": job_id}
         )
 
         # Return LLMResult as dictionary with session key
         result_dict = llm_result.model_dump()
-        result_dict["s3_session_key"] = s3_session_key
         return result_dict
 
     except Exception as e:

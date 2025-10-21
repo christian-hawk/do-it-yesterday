@@ -39,23 +39,25 @@ def mock_session_s3(mock_aws_services):
     # Get the existing S3 mock from mock_aws_services
     mock_s3 = mock_aws_services['s3']
 
-    # Store original download behavior
-    original_download = mock_s3.download
+    # Store original download side_effect
+    original_side_effect = mock_s3.download.side_effect
 
-    # Extend download to handle sessions
+    # Extend download to handle sessions and conversations
     def download_side_effect(bucket, key):
-        if "sessions" in key:
-            # Session doesn't exist yet
+        if "sessions" in key or "conversations" in key:
+            # Session/conversation doesn't exist yet (first attempt)
             raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
-        # For other downloads, use original behavior
-        return original_download.return_value if hasattr(original_download, 'return_value') else original_download(bucket, key)
+        # For other downloads (OCR data), use original behavior
+        if original_side_effect:
+            return original_side_effect(bucket, key)
+        return mock_s3.download.return_value if hasattr(mock_s3.download, 'return_value') else ""
 
     mock_s3.download.side_effect = download_side_effect
 
     yield mock_s3
 
-    # Reset to original
-    mock_s3.download.side_effect = None
+    # Reset to original side_effect
+    mock_s3.download.side_effect = original_side_effect
 
 
 @pytest.fixture
@@ -307,57 +309,48 @@ def test_llm_error_handling_gemini_api_error(mock_env, mock_aws_services, mock_g
 
 
 def test_build_system_prompt_no_retry(mock_env):
-    """Test system prompt without retry context."""
+    """Test system prompt contains schema and instructions."""
     from src.lambdas.llm_task.handler import build_system_prompt
 
     schema = {"type": "object", "properties": {"name": {"type": "string"}}}
 
-    prompt = build_system_prompt(schema, retry_count=0, validation_errors=[])
+    prompt = build_system_prompt(schema)
 
-    assert "JSON Schema" in prompt or "JSON" in prompt
+    assert "JSON Schema" in prompt
+    assert json.dumps(schema, indent=2) in prompt
+    assert "expert data extraction" in prompt.lower()
+
+
+def test_build_user_prompt_no_retry(mock_env):
+    """Test user prompt without retry contains document."""
+    from src.lambdas.llm_task.handler import build_user_prompt
+
+    markdown_text = "# Test Document\nSome content"
+
+    prompt = build_user_prompt(markdown_text, retry_count=0)
+
+    assert "<Document>" in prompt
+    assert markdown_text in prompt
     assert "RETRY" not in prompt
-    assert json.dumps(schema) in prompt or '"name"' in prompt
 
 
-def test_build_system_prompt_with_retry(mock_env):
-    """Test system prompt includes validation errors on retry."""
-    from src.lambdas.llm_task.handler import build_system_prompt
+def test_build_user_prompt_with_retry(mock_env):
+    """Test user prompt includes validation errors on retry."""
+    from src.lambdas.llm_task.handler import build_user_prompt
 
-    schema = {"type": "object"}
+    markdown_text = "# Test Document"
     errors = [
         {"path": "$.name", "message": "Missing required field"},
         {"path": "$.email", "message": "'invalid' is not a valid email"}
     ]
 
-    prompt = build_system_prompt(schema, retry_count=1, validation_errors=errors)
+    prompt = build_user_prompt(markdown_text, retry_count=1, validation_errors=errors)
 
-    assert "RETRY ATTEMPT 1" in prompt or "Attempt 2/3" in prompt or "RETRY" in prompt
+    assert "RETRY ATTEMPT 1" in prompt
     assert "$.name" in prompt
     assert "Missing required field" in prompt
     assert "$.email" in prompt
-
-
-def test_build_system_prompt_limits_validation_errors(mock_env):
-    """Test system prompt limits validation errors to 5 with truncation message."""
-    from src.lambdas.llm_task.handler import build_system_prompt
-
-    schema = {"type": "object"}
-    errors = [
-        {"path": f"$.field{i}", "message": f"Error {i}"}
-        for i in range(10)
-    ]
-
-    prompt = build_system_prompt(schema, retry_count=1, validation_errors=errors)
-
-    # Should include first 5 errors
-    assert "$.field0" in prompt
-    assert "$.field4" in prompt
-
-    # Should NOT include errors 5-9 in detail
-    assert "$.field9" not in prompt
-
-    # Should show truncation message
-    assert "5 more" in prompt or "more errors" in prompt
+    assert "<Document>" not in prompt
 
 
 def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response):
@@ -387,8 +380,8 @@ def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_g
     assert "s3_result_key" in result
 
 
-def test_lambda_handler_uses_build_system_prompt_on_retry(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response):
-    """Test handler calls build_system_prompt with retry context."""
+def test_lambda_handler_uses_build_user_prompt_on_retry(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response):
+    """Test handler calls build_user_prompt with retry context."""
     from src.lambdas.llm_task.handler import lambda_handler
 
     event = {
@@ -403,106 +396,17 @@ def test_lambda_handler_uses_build_system_prompt_on_retry(mock_env, mock_aws_ser
     mock_aws_services['s3'].download.return_value = json.dumps(sample_ocr_s3_data)
     mock_gemini_api.return_value = sample_llm_response
 
-    with patch('src.lambdas.llm_task.handler.build_system_prompt') as mock_prompt:
-        mock_prompt.return_value = "Mocked prompt"
+    with patch('src.lambdas.llm_task.handler.build_user_prompt') as mock_user_prompt:
+        mock_user_prompt.return_value = "Mocked user prompt"
 
         lambda_handler(event, None)
 
-        # Verify build_system_prompt was called with retry context
-        mock_prompt.assert_called_once_with(
-            event["schema"],
+        # Verify build_user_prompt was called with retry context
+        mock_user_prompt.assert_called_once_with(
+            sample_ocr_s3_data['markdown_text'],
             1,
             [{"path": "$.name", "message": "Error"}]
         )
-
-
-def test_update_conversation_session_creates_new(mock_env):
-    """Test creating new conversation session."""
-    from src.lambdas.llm_task.handler import update_conversation_session
-    from botocore.exceptions import ClientError
-
-    # Mock module-level s3_service
-    mock_s3_service = Mock()
-    mock_s3_service.download.side_effect = ClientError(
-        {"Error": {"Code": "NoSuchKey"}}, "GetObject"
-    )
-
-    job_id = "test123"
-    schema = {"type": "object"}
-    attempt_number = 1
-    system_prompt = "You are an expert"
-    user_prompt = "Extract from: Doc text"
-    response = {"name": "John"}
-    token_usage = {"prompt_tokens": 100, "completion_tokens": 50}
-    processing_time = 5.2
-
-    with patch('src.lambdas.llm_task.handler.s3_service', mock_s3_service):
-        s3_key = update_conversation_session(
-            job_id, schema, attempt_number,
-            system_prompt, user_prompt, response,
-            token_usage, processing_time
-        )
-
-    assert s3_key == f"sessions/{job_id}/conversation.json"
-
-    # Verify S3 upload was called
-    mock_s3_service.upload.assert_called_once()
-    call_args = mock_s3_service.upload.call_args
-
-    # Parse uploaded JSON
-    uploaded_data = json.loads(call_args[1]['content'])
-
-    assert uploaded_data["jobId"] == job_id
-    assert uploaded_data["schema"] == schema
-    assert len(uploaded_data["attempts"]) == 1
-    assert uploaded_data["attempts"][0]["attemptNumber"] == 1
-    assert uploaded_data["attempts"][0]["systemPrompt"] == system_prompt
-    assert uploaded_data["attempts"][0]["userPrompt"] == user_prompt
-    assert uploaded_data["totalTokenUsage"]["prompt_tokens"] == 100
-
-
-def test_update_conversation_session_appends(mock_env):
-    """Test appending to existing conversation session."""
-    from src.lambdas.llm_task.handler import update_conversation_session
-
-    # Mock existing session with 1 attempt
-    existing_session = {
-        "jobId": "test123",
-        "schema": {"type": "object"},
-        "attempts": [{
-            "attemptNumber": 1,
-            "timestamp": "2025-10-18T10:00:00Z",
-            "systemPrompt": "Prompt 1",
-            "userPrompt": "User 1",
-            "response": {"v": 1},
-            "tokenUsage": {"prompt_tokens": 100, "completion_tokens": 50},
-            "processingTimeSeconds": 5.0
-        }],
-        "totalProcessingTimeSeconds": 5.0,
-        "totalTokenUsage": {"prompt_tokens": 100, "completion_tokens": 50}
-    }
-
-    # Mock module-level s3_service
-    mock_s3_service = Mock()
-    mock_s3_service.download.return_value = json.dumps(existing_session)
-
-    with patch('src.lambdas.llm_task.handler.s3_service', mock_s3_service):
-        update_conversation_session(
-            "test123", {"type": "object"}, 2,
-            "Prompt 2", "User 2", {"v": 2},
-            {"prompt_tokens": 120, "completion_tokens": 60},
-            6.0
-        )
-
-    # Verify upload was called
-    call_args = mock_s3_service.upload.call_args
-    uploaded_data = json.loads(call_args[1]['content'])
-
-    assert len(uploaded_data["attempts"]) == 2
-    assert uploaded_data["attempts"][1]["attemptNumber"] == 2
-    assert uploaded_data["totalProcessingTimeSeconds"] == 11.0
-    assert uploaded_data["totalTokenUsage"]["prompt_tokens"] == 220
-    assert uploaded_data["totalTokenUsage"]["completion_tokens"] == 110
 
 
 def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini_api):
@@ -540,8 +444,8 @@ def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini
     def download_side_effect(bucket, key):
         if "ocr" in key:
             return '{"markdown_text": "Document markdown"}'
-        elif "sessions" in key:
-            # Session doesn't exist yet
+        elif "conversations" in key:
+            # Conversation doesn't exist yet
             raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
         return ""
 
@@ -550,18 +454,15 @@ def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini
     with patch('src.lambdas.llm_task.handler.s3_service', mock_s3):
         result = lambda_handler(event, None)
 
-    # Verify session was uploaded to S3
-    assert mock_s3.upload.call_count == 2  # OCR result + session
+    # Verify conversation was uploaded to S3
+    assert mock_s3.upload.call_count == 2  # OCR result + conversation
 
-    # Find the session upload call (second one)
-    session_call = [call for call in mock_s3.upload.call_args_list if 'sessions' in str(call)][0]
-    session_content = session_call[1]['content']
-    session_data = json.loads(session_content)
+    # Find the conversation upload call (second one)
+    conversation_call = [call for call in mock_s3.upload.call_args_list if 'conversations' in str(call)][0]
+    conversation_content = conversation_call[1]['content']
+    conversation_data = json.loads(conversation_content)
 
-    assert session_data["jobId"] == "test123"
-    assert len(session_data["attempts"]) == 1
-    assert session_data["attempts"][0]["attemptNumber"] == 1
-
-    # Verify result includes s3_session_key
-    assert "s3_session_key" in result
-    assert result["s3_session_key"] == "sessions/test123/conversation.json"
+    assert conversation_data["job_id"] == "test123"
+    assert len(conversation_data["messages"]) == 1
+    assert conversation_data["messages"][0]["user"]
+    assert conversation_data["messages"][0]["model"]

@@ -71,21 +71,24 @@ def test_llm_token_usage():
 def test_llm_result_validation():
     """Test LLMResult contract validation.
 
-    Note: s3_session_key and validation_result are NOT part of LLMResult.
-    They are added to Step Functions state by downstream tasks.
+    Note: validation_result is NOT part of LLMResult.
+    It is added to Step Functions state by the ValidationTask.
     """
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="results/test123/extracted-data.json",
+        s3_conversation_key="conversations/test123/conversation.json",
         llm_processing_time_seconds=5.8,
-        token_usage=LLMTokenUsage(prompt_tokens=1200, completion_tokens=350)
+        token_usage=LLMTokenUsage(prompt_tokens=1200, completion_tokens=350),
+        retry_count=0
     )
     assert llm_result.job_id == "test123"
     assert llm_result.token_usage.prompt_tokens == 1200
+    assert llm_result.s3_conversation_key == "conversations/test123/conversation.json"
+    assert llm_result.retry_count == 0
 
     # Verify extra fields are not in the model
     assert not hasattr(llm_result, 'validation_result')
-    assert not hasattr(llm_result, 's3_session_key')
 
 
 def test_llm_result_no_extracted_data():
@@ -93,8 +96,10 @@ def test_llm_result_no_extracted_data():
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="key",
+        s3_conversation_key="conversations/test123/conversation.json",
         llm_processing_time_seconds=5.8,
-        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50)
+        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50),
+        retry_count=0
     )
     # Verify extracted_data is not in the model
     assert not hasattr(llm_result, 'extracted_data')
@@ -207,20 +212,24 @@ def test_llm_result_does_not_include_validation_result():
     validation_result is added to the Step Functions STATE by ValidationTask,
     not returned by LLMResult. LLMResult only contains the LLM task output.
     """
-    # Create LLMResult without validation_result or s3_session_key
+    # Create LLMResult without validation_result
     llm_result = LLMResult(
         job_id="test123",
         s3_result_key="results/test123/data.json",
+        s3_conversation_key="conversations/test123/conversation.json",
         llm_processing_time_seconds=5.2,
-        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50)
+        token_usage=LLMTokenUsage(prompt_tokens=100, completion_tokens=50),
+        retry_count=1
     )
 
     # Verify LLMResult has correct fields
     assert llm_result.job_id == "test123"
     assert llm_result.s3_result_key == "results/test123/data.json"
+    assert llm_result.s3_conversation_key == "conversations/test123/conversation.json"
     assert llm_result.llm_processing_time_seconds == 5.2
     assert llm_result.token_usage.prompt_tokens == 100
     assert llm_result.token_usage.completion_tokens == 50
+    assert llm_result.retry_count == 1
 
     # Verify validation_result is NOT in LLMResult
     assert not hasattr(llm_result, 'validation_result')
