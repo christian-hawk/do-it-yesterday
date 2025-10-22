@@ -95,13 +95,17 @@ def _map_dynamodb_item(item: dict) -> dict:  # noqa: D401
         }
 
     if "validationResult" in item:
-        v_map = item["validationResult"]["M"]
-        validation_result = {}
-        if "validation_status" in v_map:
-            validation_result["validation_status"] = v_map["validation_status"]["S"]
-        if ("validation_error" in v_map) and ("S" in v_map["validation_error"]):
-            validation_result["validation_error"] = v_map["validation_error"]["S"]
-        job_data["validationResult"] = validation_result
+        # Check if it's NULL before trying to access as Map
+        if "NULL" in item["validationResult"] and item["validationResult"]["NULL"]:
+            job_data["validationResult"] = None
+        elif "M" in item["validationResult"]:
+            v_map = item["validationResult"]["M"]
+            validation_result = {}
+            if "validation_status" in v_map:
+                validation_result["validation_status"] = v_map["validation_status"]["S"]
+            if ("validation_error" in v_map) and ("S" in v_map["validation_error"]):
+                validation_result["validation_error"] = v_map["validation_error"]["S"]
+            job_data["validationResult"] = validation_result
 
     return job_data
 
