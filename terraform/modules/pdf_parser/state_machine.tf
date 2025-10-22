@@ -35,10 +35,11 @@ resource "aws_sfn_state_machine" "pipeline" {
   role_arn = aws_iam_role.step_functions.arn
 
   definition = templatefile("${path.module}/${local.definition_template}", {
-    ocr_lambda_arn         = aws_lambda_function.ocr_task.arn
-    llm_lambda_arn         = aws_lambda_function.llm_task.arn
-    persistence_lambda_arn = aws_lambda_function.persistence_task.arn
-    webhook_lambda_arn     = aws_lambda_function.webhook_task.arn
+    ocr_lambda_arn            = aws_lambda_function.ocr_task.arn
+    llm_lambda_arn            = aws_lambda_function.llm_task.arn
+    llm_validation_lambda_arn = aws_lambda_function.llm_validation_task.arn
+    persistence_lambda_arn    = aws_lambda_function.persistence_task.arn
+    webhook_lambda_arn        = aws_lambda_function.webhook_task.arn
   })
 
   tags = merge(var.additional_tags, { Name = local.state_machine_name })
