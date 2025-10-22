@@ -3,12 +3,12 @@
 import json
 import pytest
 from unittest.mock import Mock, patch, MagicMock
+import os
 
 
 @pytest.fixture
 def mock_env(monkeypatch):
     """Set up environment variables for tests."""
-    monkeypatch.setenv("BUCKET_NAME", "any-mocked-bucket")
     monkeypatch.setenv("AWS_REGION", "us-east-1")
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:4566")
     monkeypatch.setenv("GEMINI_API_KEY", "test-api-key")
@@ -216,7 +216,7 @@ def test_llm_saves_extracted_json_to_s3(mock_env, mock_aws_services, mock_gemini
     assert extracted_data_upload is not None, "Extracted data upload not found"
 
     # Verify S3 key format: results/{jobId}/extracted-data.json
-    assert extracted_data_upload[1]['bucket'] == 'any-mocked-bucket'
+    assert extracted_data_upload[1]['bucket'] == os.environ.get('BUCKET_NAME')
 
     # Verify content is the extracted JSON
     uploaded_json = json.loads(extracted_data_upload[1]['content'])
