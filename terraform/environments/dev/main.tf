@@ -437,8 +437,8 @@ module "ecs" {
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
         { name = "BACKEND_URL", value = "https://${var.environment}-${var.name}-api.onteammateai.com" },
         { name = "ML_PIPELINE_ENDPOINT", value = "${module.pdf_parser.api_handler_function_url}jobs" }, # the var has a trailing slash
-        { name = "AWS_S3_DOCUMENTS_BUCKET", value = module.s3.bucket_ids[1] }, # "dev-qc-pdf-parser"
-        { name = "AWS_S3_EXPORTS_BUCKET", value = module.s3.bucket_ids[2] }, # "dev-qc-exports"
+        { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser"] }, # "dev-qc-pdf-parser"
+        { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" }, # "dev-qc-exports"
         { name = "AWS_REGION", value = var.region}, 
       ]
       port_mapping = [
@@ -565,7 +565,7 @@ module "pdf_parser" {
   region             = var.region
 
   ddb_table_name     = "jobs-table"
-  bucket_name = module.s3.bucket_ids[1]  # "qc-pdf-parser"
+  bucket_name = "${var.environment}-${var.name}-pdf-parser"  # "dev-qc-pdf-parser"
   gemini_api_key = local.secrets["GEMINI_API_KEY"]
 
   additional_tags = var.additional_tags
