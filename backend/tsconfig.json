@@ -10,9 +10,7 @@
         "strictBindCallApply": false,
         "noFallthroughCasesInSwitch": false,
         "paths": {
-            "@qc/*": ["./src/*"],
-            "@qc/shared": ["../libs/shared/src/index.ts"],
-            "@qc/shared/*": ["../libs/shared/src/*"]
+            "@qc/*": ["./src/*"]
         }
     }
 }
