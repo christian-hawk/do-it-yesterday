@@ -437,7 +437,7 @@ module "ecs" {
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
         { name = "BACKEND_URL", value = "https://${var.environment}-${var.name}-api.onteammateai.com" },
         { name = "ML_PIPELINE_ENDPOINT", value = "${module.pdf_parser.api_handler_function_url}jobs" }, # the var has a trailing slash
-        { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser"] }, # "dev-qc-pdf-parser"
+        { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser" }, # "dev-qc-pdf-parser"
         { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" }, # "dev-qc-exports"
         { name = "AWS_REGION", value = var.region}, 
       ]
