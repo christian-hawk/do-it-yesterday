@@ -1,0 +1,77 @@
+import { ApiProperty } from '@nestjs/swagger';
+import {
+    Column,
+    CreateDateColumn,
+    DeleteDateColumn,
+    Entity,
+    JoinColumn,
+    ManyToOne,
+    OneToMany,
+    PrimaryGeneratedColumn,
+    UpdateDateColumn,
+} from 'typeorm';
+import { ShipmentEntity } from './shipment.entity';
+import { DocumentParsedFieldEntity } from './document-parsed-field.entity';
+import { DocumentTableEntity } from './document-table.entity';
+
+@Entity('shipment_documents')
+export class ShipmentDocumentEntity {
+    @ApiProperty()
+    @PrimaryGeneratedColumn('uuid')
+    id: string;
+
+    @Column({ type: 'uuid', name: 'shipment_id' })
+    shipmentId: string;
+
+    @ManyToOne(() => ShipmentEntity, (shipment) => shipment.documents, { onDelete: 'CASCADE' })
+    @JoinColumn({ name: 'shipment_id' })
+    shipment: ShipmentEntity;
+
+    @Column({ type: 'varchar', name: 'type' })
+    type: string;
+
+    @Column({ type: 'text', name: 'filename' })
+    filename: string;
+
+    @Column({ type: 'text', nullable: true, name: 'mime_type' })
+    mimeType: string | null;
+
+    @Column({ type: 'text', nullable: true, name: 'storage_uri' })
+    storageUri: string | null;
+
+    @Column({ type: 'text', nullable: true, name: 'sha256' })
+    sha256: string | null;
+
+    @Column({ type: 'timestamptz', nullable: true, name: 'uploaded_at' })
+    uploadedAt: Date | null;
+
+    @Column({ type: 'timestamptz', nullable: true, name: 'parsed_at' })
+    parsedAt: Date | null;
+
+    @Column({ type: 'text', nullable: true, name: 'parse_status' })
+    parseStatus: string | null; // 'Pending' | 'Parsing' | 'Parsed' | 'Failed' | 'Archived'
+
+    @Column({ type: 'text', nullable: true, name: 'ml_job_id' })
+    mlJobId: string | null;
+
+    @Column({ type: 'text', nullable: true, name: 'ml_error_message' })
+    mlErrorMessage: string | null;
+
+    @Column({ type: 'decimal', precision: 5, scale: 4, nullable: true, name: 'confidence' })
+    confidence: number | null; // Document-level confidence from ML pipeline (0-1 range)
+
+    @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
+    createdAt: Date;
+
+    @UpdateDateColumn({ type: 'timestamp', name: 'updated_at' })
+    updatedAt: Date;
+
+    @DeleteDateColumn({ type: 'timestamp', name: 'deleted_at', nullable: true })
+    deletedAt?: Date | null;
+
+    @OneToMany(() => DocumentParsedFieldEntity, (f) => f.document)
+    fields: DocumentParsedFieldEntity[];
+
+    @OneToMany(() => DocumentTableEntity, (t) => t.document)
+    tables: DocumentTableEntity[];
+}

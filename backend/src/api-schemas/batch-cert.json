@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/batch_certificate.schema.json",
+  "title": "Batch Certificate Schema",
+  "description": "Standardized schema for parsing and validating Batch Certificate documents, including alias extraction for LLM-based document interpretation.",
+  "type": "object",
+  "properties": {
+    "product_information": {
+      "type": "object",
+      "description": "Product identification and description fields.",
+      "properties": {
+        "product_name": {
+          "type": "string",
+          "description": "Name or description of the product as mentioned on the batch certificate.",
+          "aliases": ["Product Name", "Product Description", "Drug Product Name", "Description of Product"]
+        },
+        "batch_lot_number": {
+          "type": "string",
+          "description": "Unique identifier assigned to the batch for traceability.",
+          "aliases": ["Batch Number", "Lot Number", "Drug Product Lot Number"]
+        },
+        "manufacturing_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the batch was produced or manufactured.",
+          "aliases": ["Manufacturing Date", "Date of Manufacture", "Production Date"]
+        },
+        "expiry_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Expiry or shelf-life end date of the batch.",
+          "aliases": ["Expiry Date", "Shelf Life", "Expiration Date"]
+        },
+        "strength_potency_dosage": {
+          "type": "string",
+          "description": "Concentration, potency, or dosage details of the active ingredients.",
+          "aliases": ["Strength", "Potency", "Dosage", "Active Ingredient Concentration"]
+        },
+        "package_size_quantity": {
+          "type": "string",
+          "description": "Packaging information including size or pack count (e.g., 40 patches/box).",
+          "aliases": [
+            "Package Size",
+            "Pack Size",
+            "Pack Quantity",
+            "Quantity Released",
+            "Released Quantity"
+          ]
+        }
+      },
+      "required": ["product_name", "batch_lot_number"]
+    },
+    "manufacturer_information": {
+      "type": "object",
+      "description": "Manufacturer details and site information.",
+      "properties": {
+        "manufacturer_name": {
+          "type": "string",
+          "description": "Name of the manufacturing company or site.",
+          "aliases": ["Manufacturer", "Manufacturer Name", "Manufacturing Site Name", "Site Name"]
+        },
+        "manufacturer_address": {
+          "type": "string",
+          "description": "Full address of the manufacturer or production facility.",
+          "aliases": ["Manufacturer Address", "Manufacturing Site Address", "Site Address", "Facility Address"]
+        }
+      },
+      "required": ["manufacturer_name"]
+    },
+    "regulatory_and_customer_information": {
+      "type": "object",
+      "description": "Information about authorization, destination market, and intended recipient.",
+      "properties": {
+        "marketing_authorization_number": {
+          "type": "string",
+          "description": "Drug identification number or regulatory authorization number.",
+          "aliases": ["Marketing Authorization Number", "DIN", "NPN", "Drug Identification Number"]
+        },
+        "importing_country": {
+          "type": "string",
+          "description": "Country or market where the batch is intended to be distributed.",
+          "aliases": ["Importing Country", "Country of Import", "Destination Country"]
+        },
+        "customer_name_or_code": {
+          "type": "string",
+          "description": "Customer name, organization, or internal customer code.",
+          "aliases": ["Customer Name", "Customer Code", "Client Name", "Customer"]
+        }
+      }
+    },
+    "test_results_and_compliance": {
+      "type": "object",
+      "description": "Analytical testing and compliance confirmation.",
+      "properties": {
+        "test_results": {
+          "type": "string",
+          "description": "Indication or statement confirming batch compliance with product specifications or quality standards.",
+          "aliases": [
+            "Test Results",
+            "Results of Analysis",
+            "QC Release",
+            "Analysis Compliance",
+            "Complies with Specifications"
+          ]
+        },
+        "certificate_of_analysis_reference": {
+          "type": "string",
+          "description": "Reference to the associated Certificate of Analysis, if mentioned.",
+          "aliases": ["Reference CoA", "Attached CoA", "CoA Reference"]
+        }
+      }
+    },
+    "approval_and_certification": {
+      "type": "object",
+      "description": "Certification and authorization details for the batch.",
+      "properties": {
+        "approval_statement": {
+          "type": "string",
+          "description": "Formal approval or certification statement confirming product release.",
+          "aliases": ["Approval Statement", "Certification Statement", "Batch Release Statement"]
+        },
+        "authorized_signatory": {
+          "type": "object",
+          "description": "Authorized person certifying or approving the batch certificate.",
+          "properties": {
+            "name": { "type": "string", "description": "Name of authorized certifier." },
+            "title": { "type": "string", "description": "Job title or role (e.g., Qualified Person, QA Manager)." }
+          },
+          "aliases": [
+            "Approved By",
+            "Certified By",
+            "Authorized Signatory",
+            "Qualified Person",
+            "Authorized Person"
+          ]
+        },
+        "approval_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date when the batch certificate was signed or approved.",
+          "aliases": ["Approval Date", "Date of Certification", "Date of Signature"]
+        }
+      },
+      "required": ["authorized_signatory"]
+    },
+    "validation_checks": {
+      "type": "object",
+      "description": "Cross-validation checks performed post-ingestion with MPD, CIR, or shipment data.",
+      "properties": {
+        "product_name_match_with_mpd": {
+          "type": "boolean",
+          "description": "Whether product name matches MPD record."
+        },
+        "strength_potency_dosage_match_with_mpd": {
+          "type": "boolean",
+          "description": "Whether strength or potency matches MPD record."
+        },
+        "package_size_quantity_match_with_mpd": {
+          "type": "boolean",
+          "description": "Whether packaging details match MPD record."
+        },
+        "marketing_authorization_match_with_cir": {
+          "type": "boolean",
+          "description": "Whether DIN/NPN number matches CIR data."
+        },
+        "manufacturer_name_match_with_cir": {
+          "type": "boolean",
+          "description": "Whether manufacturer name matches CIR record."
+        },
+        "manufacturer_address_match_with_cir": {
+          "type": "boolean",
+          "description": "Whether manufacturer address matches CIR record."
+        },
+        "batch_lot_number_match_with_shipment": {
+          "type": "boolean",
+          "description": "Whether batch or lot number matches existing shipment parameters."
+        }
+      }
+    }
+  },
+  "required": [
+    "product_information",
+    "manufacturer_information",
+    "approval_and_certification"
+  ]
+}

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BaseRepository } from '@qc/core/base-repository';
 import { AuditLogEntity } from '../entities/audit-log.entity';
+import crypto from 'node:crypto';
 
 const AUDIT_LOG_ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof AuditLogEntity> = ['actorUser', 'userAgent'];
 
@@ -10,6 +11,7 @@ const AUDIT_LOG_ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof AuditLogEntity> = ['ac
 export class AuditLogRepository extends BaseRepository<AuditLogEntity> {
     protected entityAlias = 'auditLog';
     protected allowedIncludeKeys: ReadonlyArray<keyof AuditLogEntity> = AUDIT_LOG_ALLOWED_INCLUDE_KEYS;
+    private eventHashColumnExists: boolean | null = null;
 
     constructor(
         @InjectRepository(AuditLogEntity)
@@ -26,8 +28,95 @@ export class AuditLogRepository extends BaseRepository<AuditLogEntity> {
     async createAuditLog(
         data: Omit<AuditLogEntity, 'id' | 'createdAt' | 'actorUser' | 'userAgent'>,
     ): Promise<AuditLogEntity> {
-        const auditLog = this.repository.create(data);
-        return this.repository.save(auditLog);
+        // If DB has an event_hash NOT NULL column, include it during insert
+        const hasEventHash = await this.checkEventHashColumn();
+
+        if (!hasEventHash) {
+            const auditLog = this.repository.create(data);
+            return this.repository.save(auditLog);
+        }
+
+        const eventHash = this.computeEventHash(data);
+
+        const result = await this.repository.query(
+            `INSERT INTO audit_logs (
+                actor_user_id,
+                actor_type,
+                subject_type,
+                subject_id,
+                action,
+                outcome,
+                ip_address,
+                user_agent_id,
+                request_id,
+                correlation_id,
+                details,
+                event_hash
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            RETURNING *`,
+            [
+                data.actorUserId ?? null,
+                data.actorType,
+                data.subjectType,
+                data.subjectId,
+                data.action,
+                data.outcome,
+                data.ipAddress ?? null,
+                data.userAgentId ?? null,
+                data.requestId ?? null,
+                data.correlationId ?? null,
+                data.details ?? null,
+                eventHash,
+            ],
+        );
+
+        return this.mapRowToEntity(result[0]);
+    }
+
+    private computeEventHash(data: Omit<AuditLogEntity, 'id' | 'createdAt' | 'actorUser' | 'userAgent'>): string {
+        const payload = {
+            actorUserId: data.actorUserId ?? null,
+            actorType: data.actorType,
+            subjectType: data.subjectType,
+            subjectId: data.subjectId,
+            action: data.action,
+            outcome: data.outcome,
+            details: data.details ?? null,
+        };
+        const json = JSON.stringify(payload);
+        return crypto.createHash('sha256').update(json).digest('hex');
+    }
+
+    private async checkEventHashColumn(): Promise<boolean> {
+        if (this.eventHashColumnExists !== null) {
+            return this.eventHashColumnExists;
+        }
+        const rows = await this.repository.query(
+            `SELECT 1 FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name = 'event_hash' LIMIT 1`,
+        );
+        this.eventHashColumnExists = rows.length > 0;
+        return this.eventHashColumnExists;
+    }
+
+    private mapRowToEntity(row: any): AuditLogEntity {
+        return {
+            id: row.id,
+            createdAt: row.created_at ? new Date(row.created_at) : (undefined as any),
+            actorUserId: row.actor_user_id ?? null,
+            actorType: row.actor_type,
+            subjectType: row.subject_type,
+            subjectId: row.subject_id,
+            action: row.action,
+            outcome: row.outcome,
+            ipAddress: row.ip_address ?? null,
+            userAgentId: row.user_agent_id ?? null,
+            requestId: row.request_id ?? null,
+            correlationId: row.correlation_id ?? null,
+            details: row.details ?? null,
+            // Relations are not loaded in this raw insert path
+            actorUser: undefined as any,
+            userAgent: undefined as any,
+        } as AuditLogEntity;
     }
 
     /**

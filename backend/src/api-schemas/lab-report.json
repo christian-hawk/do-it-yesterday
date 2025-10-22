@@ -1,0 +1,86 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Third-Party Lab Report Data Extraction",
+    "version": "1.0.0"
+  },
+  "components": {
+    "schemas": {
+      "ThirdPartyLabReportExtraction": {
+        "type": "object",
+        "description": "Schema to extract results and identifiers from a Certificate of Analysis issued by a third-party testing laboratory.",
+        "properties": {
+          "testingLabDetails": {
+            "type": "object",
+            "description": "Information about the laboratory that performed the analysis.",
+            "properties": {
+              "labName": {
+                "type": "string",
+                "description": "The name of the testing laboratory."
+              },
+              "reportDate": {
+                "type": "string",
+                "format": "date",
+                "description": "The date the report was generated."
+              }
+            }
+          },
+          "productDetails": {
+            "type": "object",
+            "description": "Information about the product that was tested.",
+            "properties": {
+              "productName": {
+                "type": "string",
+                "description": "The name of the product tested."
+              },
+              "lotNumber": {
+                "type": "string",
+                "description": "The lot number of the sample that was tested."
+              }
+            }
+          },
+          "reportIdentifiers": {
+            "type": "object",
+            "description": "Unique tracking numbers associated with the report and sample.",
+            "properties": {
+              "srNumber": {
+                "type": "string",
+                "description": "The lab's internal sample or service request number."
+              },
+              "customerPoNumber": {
+                "type": "string",
+                "description": "The customer's Purchase Order number."
+              }
+            }
+          },
+          "analysisSummary": {
+            "type": "array",
+            "description": "A list of tests performed and their results.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "testName": {
+                  "type": "string",
+                  "description": "The name of the test performed."
+                },
+                "result": {
+                  "type": "string",
+                  "description": "The outcome of the test."
+                },
+                "method": {
+                  "type": "string",
+                  "description": "The testing method used (e.g., USP chapter)."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "testingLabDetails",
+          "productDetails",
+          "analysisSummary"
+        ]
+      }
+    }
+  }
+}

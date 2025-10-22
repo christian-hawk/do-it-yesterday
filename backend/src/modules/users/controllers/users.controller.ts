@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards, Req, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
@@ -11,6 +11,7 @@ import { UserBasicInfo } from '../interfaces';
 import { UserSubjects } from '../enums';
 import { UserService } from '../services';
 import { PasswordService } from '@qc/modules/auth';
+import { UserRole } from '@qc/shared/enums';
 
 @ApiTags('Users')
 @Controller('users')
@@ -77,5 +78,25 @@ export class UsersController {
         return plainToInstance(UserResponseDto, user, {
             excludeExtraneousValues: true,
         });
+    }
+
+    @UseGuards(JWTAuthGuard, CaslAbilityGuard)
+    @ApiBearerAuth()
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'List users (optionally filter by role)' })
+    @Get()
+    async listUsers(@Query('role') role?: string) {
+        console.log('Received role parameter:', JSON.stringify(role));
+        console.log('UserRole.DISPOSITION_CONSULTANT:', JSON.stringify(UserRole.DISPOSITION_CONSULTANT));
+        console.log('Role comparison result:', role === UserRole.DISPOSITION_CONSULTANT);
+
+        if (role === UserRole.DISPOSITION_CONSULTANT) {
+            const users = await this.userService.findByRole(UserRole.DISPOSITION_CONSULTANT);
+            console.log('Found users with role filter:', users.length);
+            return users;
+        }
+        const [users] = await this.userService.findAllWithPagination(0, 100);
+        console.log('Found all users:', users.length);
+        return users;
     }
 }

@@ -1,0 +1,72 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Regulatory Release Letter Data Extraction",
+    "version": "1.0.0"
+  },
+  "components": {
+    "schemas": {
+      "RegulatoryReleaseLetterExtraction": {
+        "type": "object",
+        "description": "Schema to extract key details from an official regulatory release letter (e.g., from Health Canada).",
+        "properties": {
+          "issuingAuthority": {
+            "type": "object",
+            "description": "Details of the government body issuing the release.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The name of the regulatory authority."
+              },
+              "directorate": {
+                "type": "string",
+                "description": "The specific directorate or division responsible."
+              }
+            }
+          },
+          "productDetails": {
+            "type": "object",
+            "description": "Information about the product lot being released.",
+            "properties": {
+              "productName": {
+                "type": "string",
+                "description": "The name of the product."
+              },
+              "lotNumber": {
+                "type": "string",
+                "description": "The specific lot number approved for release."
+              }
+            }
+          },
+          "releaseInformation": {
+            "type": "object",
+            "description": "Details of the release authorization.",
+            "properties": {
+              "releaseDate": {
+                "type": "string",
+                "format": "date",
+                "description": "The date the release letter was issued."
+              },
+              "releaseStatement": {
+                "type": "string",
+                "description": "The explicit statement confirming approval for sale."
+              }
+            }
+          },
+          "referenceNumbers": {
+            "type": "array",
+            "description": "Any reference or tracking numbers on the document.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "issuingAuthority",
+          "productDetails",
+          "releaseInformation"
+        ]
+      }
+    }
+  }
+}

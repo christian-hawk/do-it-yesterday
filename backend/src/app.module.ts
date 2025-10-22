@@ -28,6 +28,7 @@ import { SopsModule } from './modules/sops/sops.module';
 import { NotificationsModule } from '@qc/modules/notifications';
 import { RbacModule } from './modules/rbac/rbac.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { ShipmentsModule } from './modules/shipments/shipments.module';
 
 @Module({
     imports: [
@@ -101,6 +102,7 @@ import { AuditModule } from './modules/audit/audit.module';
         NotificationsModule,
         RbacModule,
         AuditModule,
+        ShipmentsModule,
     ],
     controllers: [AppController],
     providers: [
