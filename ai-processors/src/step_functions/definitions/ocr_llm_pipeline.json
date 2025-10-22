@@ -105,7 +105,7 @@
 				"llmResult": {
 					"job_id.$": "$.llmResult.job_id",
 					"s3_result_key.$": "$.llmResult.s3_result_key",
-					"s3_session_key.$": "$.llmResult.s3_session_key",
+					"s3_conversation_key.$": "$.llmResult.s3_conversation_key",
 					"llm_processing_time_seconds.$": "$.llmResult.llm_processing_time_seconds",
 					"token_usage.$": "$.llmResult.token_usage",
 					"validation_result": {
