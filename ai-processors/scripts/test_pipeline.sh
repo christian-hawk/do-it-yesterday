@@ -88,7 +88,7 @@ echo ""
 
 # Poll job status
 echo -e "${BLUE}[4/5] Polling job status...${NC}"
-MAX_ATTEMPTS=30
+MAX_ATTEMPTS=60
 ATTEMPT=0
 STATUS=""
 
