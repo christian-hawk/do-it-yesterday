@@ -121,7 +121,7 @@ def test_llm_reads_ocr_markdown_from_s3(mock_env, mock_aws_services, mock_gemini
 
     # Verify S3 download was called for OCR data (also calls for session)
     mock_aws_services['s3'].download.assert_any_call(
-        bucket='any-mocked-bucket',
+        bucket=os.environ.get('BUCKET_NAME'),
         key='ocr-results/test-job-123/textract-raw.json'
     )
 
