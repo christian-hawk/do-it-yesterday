@@ -38,7 +38,7 @@ data "aws_iam_policy_document" "llm_validation_task_lambda_trust" {
 }
 
 resource "aws_iam_role" "llm_validation_task_lambda_exec" {
-  name               = "${var.environment}-${var.name}-llm-lambda-exec-role"
+  name               = "${var.environment}-${var.name}-llm-validation-lambda-exec-role"
   assume_role_policy = data.aws_iam_policy_document.llm_validation_task_lambda_trust.json
 }
 
