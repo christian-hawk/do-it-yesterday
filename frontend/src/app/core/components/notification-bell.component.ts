@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, DestroyRef } from '@angular/core';
+import { Component, inject, OnInit, DestroyRef, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -22,17 +22,19 @@ export class NotificationBellComponent implements OnInit {
     private destroyRef = inject(DestroyRef);
 
     unreadCount = this.notificationsService.unreadCount;
-    recentNotifications: Notification[] = [];
+    
+    // Use computed signal for reactive updates when new notifications arrive via WebSocket
+    recentNotifications = computed(() => {
+        const notifications = this.notificationsService.notifications();
+        return notifications.slice(0, 5);
+    });
 
     ngOnInit(): void {
-        // Load recent notifications (last 5 unread or all if less than 5)
+        // Load initial notifications
         this.notificationsService
             .getNotifications()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: (notifications: Notification[]) => {
-                    this.recentNotifications = notifications.slice(0, 5);
-                },
                 error: (error: unknown) => {
                     console.error('Error loading notifications:', error);
                 },
@@ -40,7 +42,7 @@ export class NotificationBellComponent implements OnInit {
     }
 
     hasUrgentNotifications(): boolean {
-        return this.recentNotifications.some((n) => n.priority === 'urgent' && !n.isRead);
+        return this.recentNotifications().some((n: Notification) => n.priority === 'urgent' && !n.isRead);
     }
 
     handleNotificationClick(notification: Notification, overlay: any): void {
@@ -51,12 +53,11 @@ export class NotificationBellComponent implements OnInit {
             });
         }
 
-        // Navigate if action URL exists
-        if (notification.actionUrl) {
-            this.router.navigate([notification.actionUrl]);
-        }
-
+        // Close overlay first
         overlay.hide();
+
+        // Always navigate to notifications page
+        this.router.navigate(['/notifications']);
     }
 
     getNotificationIcon(type: string): string {

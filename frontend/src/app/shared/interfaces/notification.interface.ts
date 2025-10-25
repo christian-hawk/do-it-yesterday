@@ -1,87 +1,100 @@
+// Match backend NotificationType enum exactly
 export enum NotificationType {
-    // Document related
-    DOCUMENT_UPLOAD = 'DOCUMENT_UPLOAD',
-    DOCUMENT_APPROVED = 'DOCUMENT_APPROVED',
-    DOCUMENT_REJECTED = 'DOCUMENT_REJECTED',
-    DOCUMENT_VERSION_UPDATE = 'DOCUMENT_VERSION_UPDATE',
-    DOCUMENT_REVIEW_REQUEST = 'DOCUMENT_REVIEW_REQUEST',
-    DOCUMENT_COMMENT = 'DOCUMENT_COMMENT',
-    DOCUMENT_SHARED = 'DOCUMENT_SHARED',
-    
-    // Client/Consultant access related
-    CLIENT_ACCESS_GRANTED = 'CLIENT_ACCESS_GRANTED',
-    CONSULTANT_ASSIGNED = 'CONSULTANT_ASSIGNED',
-    
-    // Disposition related (for QCO)
-    DISPOSITION_CREATED = 'DISPOSITION_CREATED',
-    DISPOSITION_FINISHED = 'DISPOSITION_FINISHED',
-    DISPOSITION_UPDATED = 'DISPOSITION_UPDATED',
-    
-    // Template related
-    TEMPLATE_INGESTED = 'TEMPLATE_INGESTED',
-    TEMPLATE_UPDATED = 'TEMPLATE_UPDATED',
-    
-    // Warehouse & Lab related
-    WAREHOUSE_ALERT = 'WAREHOUSE_ALERT',
-    LAB_ALERT = 'LAB_ALERT',
-    
-    // Batch & Product related
-    BATCH_RELEASED = 'BATCH_RELEASED',
-    BATCH_REJECTED = 'BATCH_REJECTED',
-    PRODUCT_UPDATED = 'PRODUCT_UPDATED',
-    
-    // Deviation & Change Control
-    DEVIATION_CREATED = 'DEVIATION_CREATED',
-    DEVIATION_ALERT = 'DEVIATION_ALERT',
-    CHANGE_CONTROL_CREATED = 'CHANGE_CONTROL_CREATED',
-    QUALITY_EXCEPTION = 'QUALITY_EXCEPTION',
-    
-    // System Security
-    DEVICE_AUTH_ALERT = 'DEVICE_AUTH_ALERT',
+    // ============================================
+    // SYSTEM SECURITY
+    // ============================================
+    DEVICE_AUTHENTICATION_ALERT = 'DEVICE_AUTHENTICATION_ALERT',
     LOGIN_ACTIVITY = 'LOGIN_ACTIVITY',
-    PASSWORD_CHANGE = 'PASSWORD_CHANGE',
-    PASSWORD_RESET = 'PASSWORD_RESET',
+    LOGIN_SUCCESS = 'LOGIN_SUCCESS',
     FAILED_LOGIN_ATTEMPT = 'FAILED_LOGIN_ATTEMPT',
+    MULTIPLE_FAILED_LOGINS = 'MULTIPLE_FAILED_LOGINS',
+    PASSWORD_CHANGED = 'PASSWORD_CHANGED',
+    PASSWORD_RESET_REQUESTED = 'PASSWORD_RESET_REQUESTED',
     PERMISSION_CHANGE = 'PERMISSION_CHANGE',
     ACCOUNT_LOCKOUT = 'ACCOUNT_LOCKOUT',
     USER_ROLE_MODIFIED = 'USER_ROLE_MODIFIED',
     SYSTEM_CONFIG_CHANGE = 'SYSTEM_CONFIG_CHANGE',
-    SUSPICIOUS_ACTIVITY = 'SUSPICIOUS_ACTIVITY',
-    
-    // Project Lifecycle
+    SUSPICIOUS_ACTIVITY_DETECTED = 'SUSPICIOUS_ACTIVITY_DETECTED',
+    NEW_DEVICE_LOGIN = 'NEW_DEVICE_LOGIN',
+
+    // ============================================
+    // PROJECT LIFECYCLE
+    // ============================================
     PROJECT_CREATED = 'PROJECT_CREATED',
-    PROJECT_DRAFT_APPROVAL = 'PROJECT_DRAFT_APPROVAL',
-    PROJECT_STATUS_CHANGE = 'PROJECT_STATUS_CHANGE',
-    PROJECT_TIMELINE_UPDATE = 'PROJECT_TIMELINE_UPDATE',
-    PROJECT_DEADLINE_WARNING = 'PROJECT_DEADLINE_WARNING',
+    DRAFT_PROJECT_CREATED = 'DRAFT_PROJECT_CREATED',
+    DRAFT_PROJECT_APPROVAL_REQUEST = 'DRAFT_PROJECT_APPROVAL_REQUEST',
+    PROJECT_APPROVED = 'PROJECT_APPROVED',
+    PROJECT_REJECTED = 'PROJECT_REJECTED',
+    PROJECT_STATUS_CHANGED = 'PROJECT_STATUS_CHANGED',
+    PROJECT_TIMELINE_UPDATED = 'PROJECT_TIMELINE_UPDATED',
+    PROJECT_DEADLINE_APPROACHING_48H = 'PROJECT_DEADLINE_APPROACHING_48H',
+    PROJECT_DEADLINE_APPROACHING_24H = 'PROJECT_DEADLINE_APPROACHING_24H',
+    PROJECT_DEADLINE_APPROACHING_8H = 'PROJECT_DEADLINE_APPROACHING_8H',
+    PROJECT_OVERDUE = 'PROJECT_OVERDUE',
     PROJECT_COMPLETED = 'PROJECT_COMPLETED',
-    
-    // Task Management
+    PROJECT_ASSIGNED = 'PROJECT_ASSIGNED',
+
+    // ============================================
+    // TASK MANAGEMENT
+    // ============================================
     TASK_ASSIGNED = 'TASK_ASSIGNED',
     TASK_REASSIGNED = 'TASK_REASSIGNED',
-    TASK_PRIORITY_CHANGE = 'TASK_PRIORITY_CHANGE',
-    TASK_DUE_DATE_CHANGE = 'TASK_DUE_DATE_CHANGE',
-    TASK_STATUS_UPDATE = 'TASK_STATUS_UPDATE',
+    TASK_PRIORITY_CHANGED = 'TASK_PRIORITY_CHANGED',
+    TASK_DUE_DATE_MODIFIED = 'TASK_DUE_DATE_MODIFIED',
+    TASK_STATUS_UPDATED = 'TASK_STATUS_UPDATED',
     TASK_COMPLETED = 'TASK_COMPLETED',
-    TASK_COMMENT = 'TASK_COMMENT',
-    
-    // Sample Management
-    SAMPLE_REQUEST = 'SAMPLE_REQUEST',
-    SAMPLE_COLLECTION = 'SAMPLE_COLLECTION',
-    LAB_TEST_STATUS = 'LAB_TEST_STATUS',
+    TASK_COMMENT_ADDED = 'TASK_COMMENT_ADDED',
+    TASK_OVERDUE = 'TASK_OVERDUE',
+
+    // ============================================
+    // DOCUMENT WORKFLOW
+    // ============================================
+    DOCUMENT_UPLOADED = 'DOCUMENT_UPLOADED',
+    DOCUMENT_REVIEW_REQUEST = 'DOCUMENT_REVIEW_REQUEST',
+    DOCUMENT_APPROVAL_REQUEST = 'DOCUMENT_APPROVAL_REQUEST',
+    DOCUMENT_APPROVED = 'DOCUMENT_APPROVED',
+    DOCUMENT_REJECTED = 'DOCUMENT_REJECTED',
+    DOCUMENT_VERSION_UPDATED = 'DOCUMENT_VERSION_UPDATED',
+    DOCUMENT_COMMENT_ADDED = 'DOCUMENT_COMMENT_ADDED',
+    DOCUMENT_SHARED = 'DOCUMENT_SHARED',
+
+    // ============================================
+    // SAMPLE MANAGEMENT
+    // ============================================
+    SAMPLE_REQUEST_CREATED = 'SAMPLE_REQUEST_CREATED',
+    SAMPLE_COLLECTION_CONFIRMED = 'SAMPLE_COLLECTION_CONFIRMED',
+    SAMPLE_READY_FOR_INSPECTION = 'SAMPLE_READY_FOR_INSPECTION',
+    LAB_TEST_STATUS_UPDATED = 'LAB_TEST_STATUS_UPDATED',
     TEST_RESULT_AVAILABLE = 'TEST_RESULT_AVAILABLE',
     OUT_OF_SPEC_ALERT = 'OUT_OF_SPEC_ALERT',
-    SAMPLE_READY_FOR_INSPECTION = 'SAMPLE_READY_FOR_INSPECTION',
-    
-    // Collaboration
+    SAMPLE_INSPECTION_COMPLETED = 'SAMPLE_INSPECTION_COMPLETED',
+
+    // ============================================
+    // DEVIATION & COMPLIANCE
+    // ============================================
+    DEVIATION_DETECTED = 'DEVIATION_DETECTED',
+    QUALITY_EXCEPTION_ESCALATED = 'QUALITY_EXCEPTION_ESCALATED',
+    COMPLIANCE_VIOLATION_DETECTED = 'COMPLIANCE_VIOLATION_DETECTED',
+    DEVIATION_INVESTIGATION_STARTED = 'DEVIATION_INVESTIGATION_STARTED',
+    DEVIATION_RESOLVED = 'DEVIATION_RESOLVED',
+    REGULATORY_REPORTING_REQUIRED = 'REGULATORY_REPORTING_REQUIRED',
+
+    // ============================================
+    // COLLABORATION
+    // ============================================
     MENTION = 'MENTION',
-    DISCUSSION_THREAD_UPDATE = 'DISCUSSION_THREAD_UPDATE',
+    DISCUSSION_THREAD_UPDATED = 'DISCUSSION_THREAD_UPDATED',
     COMMENT_REPLY = 'COMMENT_REPLY',
     COMMENT_REACTION = 'COMMENT_REACTION',
-    TEAM_ASSIGNMENT = 'TEAM_ASSIGNMENT',
-    
-    // System notifications
+    TEAM_ASSIGNMENT_CHANGED = 'TEAM_ASSIGNMENT_CHANGED',
+    COLLABORATION_INVITE = 'COLLABORATION_INVITE',
+
+    // ============================================
+    // SYSTEM
+    // ============================================
     SYSTEM_ANNOUNCEMENT = 'SYSTEM_ANNOUNCEMENT',
+    MAINTENANCE_SCHEDULED = 'MAINTENANCE_SCHEDULED',
+    SYSTEM_UPDATE_AVAILABLE = 'SYSTEM_UPDATE_AVAILABLE',
 }
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
@@ -102,15 +115,15 @@ export interface Notification {
     userId: string;
     type: NotificationType;
     category: NotificationCategory;
+    priority: NotificationPriority;
     title: string;
     message: string;
-    relatedEntityId?: string;
-    relatedEntityType?: string;
-    actionUrl?: string;
+    metadata: Record<string, any>;
+    actionUrl: string | null;
+    relatedEntityId: string | null;
+    relatedEntityType: string | null;
     isRead: boolean;
-    readAt?: Date;
-    priority: NotificationPriority;
-    metadata?: Record<string, any>;
+    readAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -118,40 +131,75 @@ export interface Notification {
 export interface NotificationStats {
     total: number;
     unread: number;
+    read: number;
     byCategory: Record<NotificationCategory, number>;
-    byPriority: Record<NotificationPriority, number>;
+    byPriority: Record<string, number>;
+    recentActivity: {
+        last24Hours: number;
+        last7Days: number;
+        last30Days: number;
+    };
 }
 
 export interface NotificationPreferences {
+    id: string;
     userId: string;
     channels: {
         inApp: boolean;
         email: boolean;
         sms: boolean;
     };
-    enabledTypes: NotificationType[];
     enabledCategories: NotificationCategory[];
     quietHoursEnabled: boolean;
-    quietHoursStart?: string; // HH:mm format
-    quietHoursEnd?: string; // HH:mm format
+    quietHoursStart: string | null;
+    quietHoursEnd: string | null;
     groupByContext: boolean;
-    desktopNotifications: boolean;
+    desktopNotificationsEnabled: boolean;
     soundEnabled: boolean;
+    createdAt: Date;
+    updatedAt: Date;
 }
 
 export interface SecurityEvent {
     id: string;
-    type: string;
+    notificationId: string;
+    eventType: string;
     severity: 'low' | 'medium' | 'high' | 'critical';
-    userId?: string;
-    userEmail?: string;
-    ipAddress?: string;
-    userAgent?: string;
-    location?: string;
+    userId: string | null;
+    userEmail: string | null;
+    ipAddress: string | null;
+    userAgent: string | null;
+    location: string | null;
     description: string;
-    details: Record<string, any>;
+    additionalData: Record<string, any>;
     timestamp: Date;
-    relatedNotificationId?: string;
+    createdAt: Date;
+}
+
+export interface NotificationQueryParams {
+    page?: number;
+    limit?: number;
+    isRead?: boolean;
+    category?: NotificationCategory;
+    priority?: NotificationPriority;
+    startDate?: string;
+    endDate?: string;
+}
+
+export interface UpdatePreferencesDto {
+    channels?: {
+        inApp?: boolean;
+        email?: boolean;
+        sms?: boolean;
+    };
+    enabledCategories?: NotificationCategory[];
+    quietHoursEnabled?: boolean;
+    quietHoursStart?: string;
+    quietHoursEnd?: string;
+    groupByContext?: boolean;
+    desktopNotifications?: boolean;
+    soundEnabled?: boolean;
+    securityDigestEnabled?: boolean;
 }
 
 

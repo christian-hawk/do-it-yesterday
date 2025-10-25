@@ -191,6 +191,12 @@ export class NavigationComponent {
                         link: ['notifications/security'],
                         hasPermission: true,
                     },
+                    {
+                        title: 'Preferences',
+                        icon: 'pi pi-cog',
+                        link: ['notifications/preferences'],
+                        hasPermission: true,
+                    },
                 ],
             },
             {

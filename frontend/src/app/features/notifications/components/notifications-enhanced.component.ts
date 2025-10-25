@@ -390,7 +390,18 @@ export class NotificationsEnhancedComponent implements OnInit {
     private destroyRef = inject(DestroyRef);
 
     unreadCount = this.notificationsService.unreadCount;
-    stats = signal<NotificationStats>({ total: 0, unread: 0, byCategory: {} as any, byPriority: {} as any });
+    stats = signal<NotificationStats>({ 
+        total: 0, 
+        unread: 0, 
+        read: 0,
+        byCategory: {} as any, 
+        byPriority: {} as any,
+        recentActivity: {
+            last24Hours: 0,
+            last7Days: 0,
+            last30Days: 0
+        }
+    });
     isSearching = signal(false);
 
     allNotifications: Notification[] = [];
@@ -462,7 +473,7 @@ export class NotificationsEnhancedComponent implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(notifications => {
                 this.allNotifications = notifications;
-                this.updateCategoryTabs();
+                // Category tabs are updated from stats, not from loaded notifications
                 this.applyFilter();
             });
     }
@@ -473,22 +484,26 @@ export class NotificationsEnhancedComponent implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(stats => {
                 this.stats.set(stats);
+                // Update category tabs with actual backend counts
+                this.updateCategoryTabs();
             });
     }
 
+    /**
+     * Update category tabs with counts from backend stats
+     * Uses actual database counts, not just loaded notifications
+     */
     updateCategoryTabs(): void {
-        const categoryCounts: Record<string, number> = {};
-        
-        this.allNotifications.forEach(n => {
-            categoryCounts[n.category] = (categoryCounts[n.category] || 0) + 1;
-        });
+        const currentStats = this.stats();
+        const categoryCounts = currentStats.byCategory || {};
+        const totalCount = currentStats.total || 0;
 
         this.categoryTabs = [
             {
                 category: 'all',
                 label: 'All',
                 icon: 'pi pi-list',
-                count: this.allNotifications.length,
+                count: totalCount,
             },
             {
                 category: NotificationCategory.SYSTEM_SECURITY,

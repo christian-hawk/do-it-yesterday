@@ -3,7 +3,6 @@ import { NotificationsProfessionalComponent } from './components/notifications-p
 import { NotificationsEnhancedComponent } from './components/notifications-enhanced.component';
 import { NotificationPreferencesComponent } from './components/notification-preferences.component';
 import { SecurityDashboardComponent } from './components/security-dashboard.component';
-import { NotificationsComponent } from './components/notifications.component';
 
 export const NOTIFICATIONS_ROUTES: Routes = [
     {
@@ -25,11 +24,6 @@ export const NOTIFICATIONS_ROUTES: Routes = [
         path: 'security',
         component: SecurityDashboardComponent,
         title: 'Security Dashboard',
-    },
-    {
-        path: 'simple',
-        component: NotificationsComponent,
-        title: 'Notifications (Simple)',
     },
 ];
 

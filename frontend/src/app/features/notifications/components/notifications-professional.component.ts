@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, DestroyRef, signal } from '@angular/core';
+import { Component, inject, OnInit, DestroyRef, signal, computed, ViewChild, ElementRef, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -237,7 +237,7 @@ interface NotificationGroup {
                         <h3 class="empty-title">Searching...</h3>
                         <p class="empty-subtitle">Finding relevant notifications</p>
                     </div>
-                } @else if (notificationGroups.length === 0) {
+                } @else if (notificationGroups().length === 0) {
                     <div class="empty-state">
                         @if (searchQuery) {
                             <div class="empty-icon">
@@ -257,7 +257,7 @@ interface NotificationGroup {
                         }
                     </div>
                 } @else {
-                    @for (group of notificationGroups; track group.label) {
+                    @for (group of notificationGroups(); track group.label) {
                         <div class="notification-group">
                             <div class="group-header">
                                 <span class="group-label">{{ group.label }}</span>
@@ -340,12 +340,27 @@ interface NotificationGroup {
                         </div>
                     }
 
-                    @if (hasMore) {
-                        <div class="load-more-section">
-                            <button class="load-more-btn" (click)="loadMore()">
-                                <span>Load More Notifications</span>
-                                <i class="pi pi-arrow-down"></i>
-                            </button>
+                    <!-- Infinite scroll trigger -->
+                    @if (hasMorePages()) {
+                        <div class="load-more-section" #loadMoreTrigger>
+                            @if (loadingMore()) {
+                                <div class="loading-more">
+                                    <i class="pi pi-spin pi-spinner"></i>
+                                    <span>Loading more notifications...</span>
+                                </div>
+                            } @else {
+                                <button class="load-more-btn" (click)="loadMore()">
+                                    <span>Load More Notifications</span>
+                                    <i class="pi pi-arrow-down"></i>
+                                </button>
+                            }
+                        </div>
+                    }
+                    
+                    @if (!hasMorePages() && allNotifications().length > 0) {
+                        <div class="end-of-list">
+                            <i class="pi pi-check-circle"></i>
+                            <span>You've reached the end</span>
                         </div>
                     }
                 }
@@ -1090,6 +1105,37 @@ interface NotificationGroup {
             box-shadow: 0 8px 16px rgba(132, 204, 22, 0.3);
         }
 
+        .loading-more {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            padding: 1.5rem;
+            color: #64748b;
+            font-size: 0.9375rem;
+        }
+
+        .loading-more i {
+            font-size: 1.25rem;
+            color: #84cc16;
+        }
+
+        .end-of-list {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            padding: 2rem;
+            color: #94a3b8;
+            font-size: 0.875rem;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .end-of-list i {
+            color: #84cc16;
+            font-size: 1.125rem;
+        }
+
         ::ng-deep .priority-tag {
             font-size: 0.6875rem !important;
             padding: 0.25rem 0.625rem !important;
@@ -1157,32 +1203,132 @@ interface NotificationGroup {
         }
     `],
 })
-export class NotificationsProfessionalComponent implements OnInit {
+export class NotificationsProfessionalComponent implements OnInit, AfterViewInit {
     private notificationsService = inject(NotificationsService);
     private router = inject(Router);
     private confirmationService = inject(ConfirmationService);
     private messageService = inject(MessageService);
     private destroyRef = inject(DestroyRef);
+    
+    @ViewChild('loadMoreTrigger') loadMoreTrigger?: ElementRef<HTMLDivElement>;
+    private intersectionObserver?: IntersectionObserver;
 
     unreadCount = this.notificationsService.unreadCount;
-    stats = signal<NotificationStats>({ total: 0, unread: 0, byCategory: {} as any, byPriority: {} as any });
+    stats = signal<NotificationStats>({ 
+        total: 0, 
+        unread: 0, 
+        read: 0,
+        byCategory: {} as any, 
+        byPriority: {} as any,
+        recentActivity: {
+            last24Hours: 0,
+            last7Days: 0,
+            last30Days: 0
+        }
+    });
     loading = signal(true);
     isSearching = signal(false);
+    loadingMore = signal(false);
 
-    allNotifications: Notification[] = [];
-    filteredNotifications: Notification[] = [];
-    notificationGroups: NotificationGroup[] = [];
+    // Local notifications storage for pagination (append mode)
+    private localNotificationsSignal = signal<Notification[]>([]);
+    allNotifications = this.localNotificationsSignal.asReadonly();
+    
+    // Signals for filters to make them reactive
+    private selectedCategorySignal = signal<NotificationCategory | 'all'>('all');
+    private selectedFilterSignal = signal<string>('all');
+    private selectedPrioritySignal = signal<string>('all');
+    private searchQuerySignal = signal<string>('');
+    
+    // Computed signal for filtered notifications
+    filteredNotifications = computed(() => {
+        let filtered = [...this.allNotifications()];
+        
+        // Category filter
+        const category = this.selectedCategorySignal();
+        if (category !== 'all') {
+            filtered = filtered.filter((n: Notification) => n.category === category);
+        }
+        
+        // Read/Unread filter
+        const readFilter = this.selectedFilterSignal();
+        if (readFilter === 'unread') {
+            filtered = filtered.filter((n: Notification) => !n.isRead);
+        } else if (readFilter === 'read') {
+            filtered = filtered.filter((n: Notification) => n.isRead);
+        }
+        
+        // Priority filter
+        const priority = this.selectedPrioritySignal();
+        if (priority !== 'all') {
+            filtered = filtered.filter((n: Notification) => n.priority === priority);
+        }
+        
+        // Search filter
+        const query = this.searchQuerySignal().toLowerCase();
+        if (query) {
+            filtered = filtered.filter((n: Notification) => 
+                n.title.toLowerCase().includes(query) || 
+                n.message.toLowerCase().includes(query)
+            );
+        }
+        
+        return filtered;
+    });
+    
+    // Make page state reactive
+    private currentPageSignal = signal<number>(1); // Start at page 1
+    pageSize = 20;
+    hasMorePages = signal(true); // Track if more pages available from backend
+    totalNotifications = signal(0);
+    
+    // Computed signal for notification groups (no client-side pagination, loaded via infinite scroll)
+    notificationGroups = computed(() => {
+        const groups: Record<string, Notification[]> = {
+            'Today': [],
+            'Yesterday': [],
+            'This Week': [],
+            'Earlier': []
+        };
 
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const weekAgo = new Date(today);
+        weekAgo.setDate(weekAgo.getDate() - 7);
+
+        const filtered = this.filteredNotifications();
+
+        filtered.forEach((notification: Notification) => {
+            const notifDate = new Date(notification.createdAt);
+            
+            if (notifDate >= today) {
+                groups['Today'].push(notification);
+            } else if (notifDate >= yesterday) {
+                groups['Yesterday'].push(notification);
+            } else if (notifDate >= weekAgo) {
+                groups['This Week'].push(notification);
+            } else {
+                groups['Earlier'].push(notification);
+            }
+        });
+
+        return Object.entries(groups)
+            .filter(([, notifications]) => notifications.length > 0)
+            .map(([label, notifications]) => ({ label, notifications }));
+    });
+
+    // Keep non-signal versions for two-way binding with [(ngModel)]
     selectedCategory: NotificationCategory | 'all' = 'all';
     selectedFilter = 'all';
     selectedPriority = 'all';
     searchQuery = '';
 
     private searchSubject = new Subject<string>();
-
-    pageSize = 20;
+    
+    // Keep non-signal version for compatibility
     currentPage = 0;
-    hasMore = false;
 
     selectedNotification: Notification | null = null;
     isDetailVisible = false;
@@ -1209,6 +1355,46 @@ export class NotificationsProfessionalComponent implements OnInit {
         this.loadStats();
     }
 
+    ngAfterViewInit(): void {
+        this.setupInfiniteScroll();
+    }
+
+    /**
+     * Setup IntersectionObserver for infinite scroll
+     */
+    setupInfiniteScroll(): void {
+        // Wait a bit for the template to render
+        setTimeout(() => {
+            if (!this.loadMoreTrigger) return;
+
+            this.intersectionObserver = new IntersectionObserver(
+                (entries) => {
+                    const [entry] = entries;
+                    // When the trigger element becomes visible, load more
+                    if (entry.isIntersecting && this.hasMorePages() && !this.loadingMore()) {
+                        this.loadMore();
+                    }
+                },
+                {
+                    root: null, // viewport
+                    rootMargin: '100px', // Load 100px before reaching the trigger
+                    threshold: 0.1
+                }
+            );
+
+            this.intersectionObserver.observe(this.loadMoreTrigger.nativeElement);
+        }, 100);
+    }
+
+    /**
+     * Cleanup IntersectionObserver
+     */
+    ngOnDestroy(): void {
+        if (this.intersectionObserver) {
+            this.intersectionObserver.disconnect();
+        }
+    }
+
     initializeSearchDebounce(): void {
         this.searchSubject
             .pipe(
@@ -1218,45 +1404,62 @@ export class NotificationsProfessionalComponent implements OnInit {
             )
             .subscribe({
                 next: (query) => {
-                    if (query) {
-                        this.isSearching.set(true);
-                        this.notificationsService.searchNotifications(query).subscribe({
-                            next: (results) => {
-                                this.filteredNotifications = results;
-                                this.groupNotifications();
-                                this.isSearching.set(false);
-                            },
-                            error: (error) => {
-                                console.error('Error searching notifications:', error);
-                                this.isSearching.set(false);
-                            },
-                        });
-                    } else {
-                        this.applyFilter();
-                        this.isSearching.set(false);
-                    }
+                    this.isSearching.set(true);
+                    // Update search signal - the computed filteredNotifications will auto-update
+                    this.searchQuerySignal.set(query);
+                    this.applyFilter();
+                    this.isSearching.set(false);
                 },
-                error: (error) => {
+                error: (error: unknown) => {
                     console.error('Error in search query stream:', error);
                 },
             });
     }
 
+    /**
+     * Load first page of notifications (initial load or refresh)
+     */
     loadNotifications(): void {
         this.loading.set(true);
+        this.currentPageSignal.set(1);
+        this.currentPage = 1;
+        
+        // Build query params with filters
+        const queryParams: any = {
+            page: 1,
+            limit: this.pageSize
+        };
+        
+        // Add filters if applied
+        if (this.selectedCategory !== 'all') {
+            queryParams.category = this.selectedCategory;
+        }
+        if (this.selectedPriority !== 'all') {
+            queryParams.priority = this.selectedPriority;
+        }
+        if (this.selectedFilter === 'unread') {
+            queryParams.isRead = 'false';
+        } else if (this.selectedFilter === 'read') {
+            queryParams.isRead = 'true';
+        }
+        
         this.notificationsService
-            .getNotifications()
+            .loadNotifications(queryParams)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: (notifications) => {
-                    this.allNotifications = notifications;
-                    this.updateCategoryTabs();
-                    this.applyFilter();
+                next: (notifications: Notification[]) => {
+                    // Reset local notifications
+                    this.localNotificationsSignal.set(notifications);
+                    
+                    // Update hasMore based on if we got a full page
+                    this.hasMorePages.set(notifications.length >= this.pageSize);
+                    
                     this.loading.set(false);
                 },
-                error: (error) => {
+                error: (error: unknown) => {
                     console.error('Error loading notifications:', error);
                     this.loading.set(false);
+                    this.hasMorePages.set(false);
                 },
             });
     }
@@ -1266,24 +1469,28 @@ export class NotificationsProfessionalComponent implements OnInit {
             .getStats()
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: (stats) => {
+                next: (stats: NotificationStats) => {
                     this.stats.set(stats);
+                    // Update category tabs with actual backend counts
+                    this.updateCategoryTabs();
                 },
-                error: (error) => {
+                error: (error: unknown) => {
                     console.error('Error loading stats:', error);
                 },
             });
     }
 
+    /**
+     * Update category tabs with counts from backend stats
+     * Uses actual database counts, not just loaded notifications
+     */
     updateCategoryTabs(): void {
-        const categoryCounts: Record<string, number> = {};
-        
-        this.allNotifications.forEach(n => {
-            categoryCounts[n.category] = (categoryCounts[n.category] || 0) + 1;
-        });
+        const currentStats = this.stats();
+        const categoryCounts = currentStats.byCategory || {};
+        const totalCount = currentStats.total || 0;
 
         this.categoryTabs = [
-            { category: 'all', label: 'All', icon: 'pi pi-list', color: '#64748b', count: this.allNotifications.length },
+            { category: 'all', label: 'All', icon: 'pi pi-list', color: '#64748b', count: totalCount },
             { category: NotificationCategory.SYSTEM_SECURITY, label: 'Security', icon: 'pi pi-shield', color: '#ef4444', count: categoryCounts[NotificationCategory.SYSTEM_SECURITY] || 0 },
             { category: NotificationCategory.PROJECT_LIFECYCLE, label: 'Projects', icon: 'pi pi-briefcase', color: '#3b82f6', count: categoryCounts[NotificationCategory.PROJECT_LIFECYCLE] || 0 },
             { category: NotificationCategory.TASK_MANAGEMENT, label: 'Tasks', icon: 'pi pi-check-square', color: '#10b981', count: categoryCounts[NotificationCategory.TASK_MANAGEMENT] || 0 },
@@ -1300,69 +1507,67 @@ export class NotificationsProfessionalComponent implements OnInit {
     }
 
     applyFilter(): void {
-        let filtered = [...this.allNotifications];
-
-        if (this.selectedCategory !== 'all') {
-            filtered = filtered.filter(n => n.category === this.selectedCategory);
-        }
-
-        if (this.selectedFilter === 'unread') {
-            filtered = filtered.filter(n => !n.isRead);
-        } else if (this.selectedFilter === 'read') {
-            filtered = filtered.filter(n => n.isRead);
-        }
-
-        if (this.selectedPriority !== 'all') {
-            filtered = filtered.filter(n => n.priority === this.selectedPriority);
-        }
-
-        this.filteredNotifications = filtered;
-        this.currentPage = 0;
-        this.groupNotifications();
+        // Update signals to trigger computed re-evaluation
+        this.selectedCategorySignal.set(this.selectedCategory);
+        this.selectedFilterSignal.set(this.selectedFilter);
+        this.selectedPrioritySignal.set(this.selectedPriority);
+        this.searchQuerySignal.set(this.searchQuery);
+        
+        // Reload notifications from backend with new filters
+        this.loadNotifications();
     }
 
-    groupNotifications(): void {
-        const groups: Record<string, Notification[]> = {
-            'Today': [],
-            'Yesterday': [],
-            'This Week': [],
-            'Earlier': []
-        };
-
-        const now = new Date();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        const yesterday = new Date(today);
-        yesterday.setDate(yesterday.getDate() - 1);
-        const weekAgo = new Date(today);
-        weekAgo.setDate(weekAgo.getDate() - 7);
-
-        const end = Math.min((this.currentPage + 1) * this.pageSize, this.filteredNotifications.length);
-        const displayedNotifs = this.filteredNotifications.slice(0, end);
-
-        displayedNotifs.forEach(notification => {
-            const notifDate = new Date(notification.createdAt);
-            
-            if (notifDate >= today) {
-                groups['Today'].push(notification);
-            } else if (notifDate >= yesterday) {
-                groups['Yesterday'].push(notification);
-            } else if (notifDate >= weekAgo) {
-                groups['This Week'].push(notification);
-            } else {
-                groups['Earlier'].push(notification);
-            }
-        });
-
-        this.notificationGroups = Object.entries(groups)
-            .filter(([, notifications]) => notifications.length > 0)
-            .map(([label, notifications]) => ({ label, notifications }));
-
-        this.hasMore = end < this.filteredNotifications.length;
-    }
-
+    /**
+     * Load next page of notifications (infinite scroll)
+     */
     loadMore(): void {
-        this.currentPage++;
-        this.groupNotifications();
+        if (!this.hasMorePages() || this.loadingMore()) {
+            return;
+        }
+        
+        this.loadingMore.set(true);
+        const nextPage = this.currentPageSignal() + 1;
+        
+        // Build query params with filters
+        const queryParams: any = {
+            page: nextPage,
+            limit: this.pageSize
+        };
+        
+        // Add filters if applied
+        if (this.selectedCategory !== 'all') {
+            queryParams.category = this.selectedCategory;
+        }
+        if (this.selectedPriority !== 'all') {
+            queryParams.priority = this.selectedPriority;
+        }
+        if (this.selectedFilter === 'unread') {
+            queryParams.isRead = 'false';
+        } else if (this.selectedFilter === 'read') {
+            queryParams.isRead = 'true';
+        }
+        
+        this.notificationsService
+            .loadNotifications(queryParams)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (newNotifications: Notification[]) => {
+                    // Append new notifications to existing ones
+                    this.localNotificationsSignal.update((current: Notification[]) => [...current, ...newNotifications]);
+                    
+                    // Update pagination state
+                    this.currentPageSignal.set(nextPage);
+                    this.currentPage = nextPage;
+                    this.hasMorePages.set(newNotifications.length >= this.pageSize);
+                    
+                    this.loadingMore.set(false);
+                },
+                error: (error: unknown) => {
+                    console.error('Error loading more notifications:', error);
+                    this.loadingMore.set(false);
+                    this.hasMorePages.set(false);
+                },
+            });
     }
 
     onSearchChange(query: string): void {
@@ -1386,7 +1591,7 @@ export class NotificationsProfessionalComponent implements OnInit {
                 this.loadNotifications();
                 this.loadStats();
             },
-            error: (error) => {
+            error: (error: unknown) => {
                 console.error('Error marking all as read:', error);
                 this.messageService.add({
                     severity: 'error',
@@ -1410,7 +1615,7 @@ export class NotificationsProfessionalComponent implements OnInit {
                 this.loadNotifications();
                 this.loadStats();
             },
-            error: (error) => {
+            error: (error: unknown) => {
                 console.error('Error marking notification as read:', error);
                 this.messageService.add({
                     severity: 'error',
@@ -1444,7 +1649,7 @@ export class NotificationsProfessionalComponent implements OnInit {
                         this.loadNotifications();
                         this.loadStats();
                     },
-                    error: (error) => {
+                    error: (error: unknown) => {
                         console.error('Error deleting notification:', error);
                         this.messageService.add({
                             severity: 'error',
@@ -1468,7 +1673,7 @@ export class NotificationsProfessionalComponent implements OnInit {
                     this.loadNotifications();
                     this.loadStats();
                 },
-                error: (error) => {
+                error: (error: unknown) => {
                     console.error('Error marking notification as read:', error);
                 },
             });

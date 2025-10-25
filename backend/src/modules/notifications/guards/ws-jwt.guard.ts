@@ -40,17 +40,30 @@ export class WsJwtGuard implements CanActivate {
         }
     }
 
+    /**
+     * Extracts JWT token from client handshake.
+     * Follows the same pattern as REST API's extractTokenFromHeader.
+     *
+     * @param client - Socket.IO client
+     * @returns Token string or null
+     */
     private extractTokenFromClient(client: Socket): string | null {
-        // Try to get token from query parameter
+        // 1. Check Socket.IO auth object (preferred method for Socket.IO v4+)
+        const authToken = (client.handshake.auth as any)?.token;
+        if (authToken) {
+            return authToken;
+        }
+
+        // 2. Check authorization header (same as REST API)
+        const [type, token] = client.handshake.headers.authorization?.split(' ') ?? [];
+        if (type === 'Bearer' && token) {
+            return token;
+        }
+
+        // 3. Fallback: Check query parameter (for backward compatibility)
         const tokenFromQuery = client.handshake.query.token as string;
         if (tokenFromQuery) {
             return tokenFromQuery;
-        }
-
-        // Try to get token from auth header
-        const authHeader = client.handshake.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            return authHeader.substring(7);
         }
 
         return null;

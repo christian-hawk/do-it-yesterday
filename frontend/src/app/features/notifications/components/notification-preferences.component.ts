@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NotificationsService } from '@/app/core/services/notifications.service';
-import { NotificationPreferences, NotificationCategory, NotificationType } from '@/app/shared/interfaces/notification.interface';
+import { NotificationPreferences, NotificationCategory, NotificationType, UpdatePreferencesDto } from '@/app/shared/interfaces/notification.interface';
 import { HeaderComponent } from '@/app/shared/components';
 import { ButtonModule } from 'primeng/button';
 import { InputSwitchModule } from 'primeng/inputswitch';
@@ -128,8 +128,20 @@ export class NotificationPreferencesComponent implements OnInit {
             .filter(([, enabled]) => enabled)
             .map(([category]) => category as NotificationCategory);
 
+        // Convert preferences to DTO for update
+        const updateDto: UpdatePreferencesDto = {
+            channels: this.preferences.channels,
+            enabledCategories: this.preferences.enabledCategories,
+            quietHoursEnabled: this.preferences.quietHoursEnabled,
+            quietHoursStart: this.preferences.quietHoursStart || undefined,
+            quietHoursEnd: this.preferences.quietHoursEnd || undefined,
+            groupByContext: this.preferences.groupByContext,
+            desktopNotifications: this.preferences.desktopNotificationsEnabled,
+            soundEnabled: this.preferences.soundEnabled,
+        };
+
         this.notificationsService
-            .updatePreferences(this.preferences)
+            .updatePreferences(updateDto)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: () => {
@@ -152,37 +164,54 @@ export class NotificationPreferencesComponent implements OnInit {
     }
 
     resetToDefaults(): void {
-        this.notificationsService
-            .getPreferences()
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((prefs: NotificationPreferences) => {
-                this.preferences = {
-                    ...prefs,
-                    channels: {
-                        inApp: true,
-                        email: true,
-                        sms: false,
-                    },
-                    enabledCategories: Object.values(NotificationCategory),
-                    quietHoursEnabled: false,
-                    groupByContext: true,
-                    desktopNotifications: true,
-                    soundEnabled: true,
-                };
+        this.saving = true;
 
-                // Reset category checkboxes
-                this.categoryEnabled = {};
-                if (this.preferences) {
-                    this.preferences.enabledCategories.forEach((cat: NotificationCategory) => {
+        // Create default preferences DTO
+        const defaultPreferences: UpdatePreferencesDto = {
+            channels: {
+                inApp: true,
+                email: true,
+                sms: false,
+            },
+            enabledCategories: Object.values(NotificationCategory),
+            quietHoursEnabled: false,
+            quietHoursStart: undefined,
+            quietHoursEnd: undefined,
+            groupByContext: true,
+            desktopNotifications: true,
+            soundEnabled: true,
+            securityDigestEnabled: true,
+        };
+
+        // Save defaults to backend
+        this.notificationsService
+            .updatePreferences(defaultPreferences)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (updatedPrefs: NotificationPreferences) => {
+                    this.preferences = updatedPrefs;
+                    
+                    // Reset category checkboxes
+                    this.categoryEnabled = {};
+                    updatedPrefs.enabledCategories.forEach((cat: NotificationCategory) => {
                         this.categoryEnabled[cat] = true;
                     });
-                }
 
-                this.messageService.add({
-                    severity: 'info',
-                    summary: 'Reset to Defaults',
-                    detail: 'Preferences have been reset. Click Save to apply changes.',
-                });
+                    this.saving = false;
+                    this.messageService.add({
+                        severity: 'success',
+                        summary: 'Reset to Defaults',
+                        detail: 'Preferences have been reset to default values and saved successfully',
+                    });
+                },
+                error: () => {
+                    this.saving = false;
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: 'Failed to reset preferences to defaults',
+                    });
+                },
             });
     }
 }

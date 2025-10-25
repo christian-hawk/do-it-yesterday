@@ -49,7 +49,7 @@
                 </div>
             </div>
 
-            @if (recentNotifications.length === 0) {
+            @if (recentNotifications().length === 0) {
                 <div class="empty-state">
                     <div class="empty-illustration">
                         <div class="empty-icon-bg">
@@ -66,7 +66,7 @@
                 </div>
             } @else {
                 <div class="notifications-list">
-                    @for (notification of recentNotifications; track notification.id; let i = $index) {
+                    @for (notification of recentNotifications(); track notification.id; let i = $index) {
                         <div
                             class="notification-card"
                             [class.unread]="!notification.isRead"
@@ -111,7 +111,7 @@
                 </div>
                 <div class="notification-footer">
                     <a routerLink="/notifications" (click)="op.hide()" class="view-all-link">
-                        <span>View all {{ recentNotifications.length > 5 ? recentNotifications.length : '' }} notifications</span>
+                        <span>View all {{ recentNotifications().length > 5 ? recentNotifications().length : '' }} notifications</span>
                         <i class="pi pi-arrow-right"></i>
                     </a>
                 </div>

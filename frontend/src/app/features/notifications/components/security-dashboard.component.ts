@@ -1623,7 +1623,7 @@ export class SecurityDashboardComponent implements OnInit {
         this.notificationsService
             .getSecurityEvents()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(events => {
+            .subscribe((events: SecurityEvent[]) => {
                 this.securityEvents = events;
                 this.updateStats(events);
                 this.updateCharts(events);
@@ -1633,7 +1633,7 @@ export class SecurityDashboardComponent implements OnInit {
         this.notificationsService
             .getNotificationsByCategory(NotificationCategory.SYSTEM_SECURITY)
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(notifications => {
+            .subscribe((notifications: Notification[]) => {
                 this.securityNotifications = notifications;
                 this.loading.set(false);
             });
@@ -1645,8 +1645,8 @@ export class SecurityDashboardComponent implements OnInit {
 
     updateStats(events: SecurityEvent[]): void {
         this.criticalCount = events.filter(e => e.severity === 'critical').length;
-        this.failedLoginsCount = events.filter(e => e.type === 'FAILED_LOGIN').length;
-        this.permissionChangesCount = events.filter(e => e.type === 'PERMISSION_CHANGE').length;
+        this.failedLoginsCount = events.filter(e => e.eventType === 'FAILED_LOGIN').length;
+        this.permissionChangesCount = events.filter(e => e.eventType === 'PERMISSION_CHANGE').length;
     }
 
     initializeCharts(): void {
@@ -1795,7 +1795,7 @@ export class SecurityDashboardComponent implements OnInit {
         // Update type chart
         const typeCounts: Record<string, number> = {};
         events.forEach(e => {
-            typeCounts[e.type] = (typeCounts[e.type] || 0) + 1;
+            typeCounts[e.eventType] = (typeCounts[e.eventType] || 0) + 1;
         });
 
         this.typeChartData = {
