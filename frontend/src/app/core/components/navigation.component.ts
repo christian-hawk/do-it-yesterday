@@ -50,7 +50,7 @@ interface LinkItem {
                                     "
                                 >
                                     <a
-                                        class="flex content-center py-1.5 opacity-60 hover:opacity-100 transition-opacity"
+                                        class="flex items-center gap-2 py-1.5 opacity-60 hover:opacity-100 transition-opacity"
                                         [routerLink]="menuItemChildren.link"
                                         routerLinkActive="opacity-100"
                                         [routerLinkActiveOptions]="{
@@ -58,7 +58,8 @@ interface LinkItem {
                                         }"
                                         (click)="onMenuItemClick()"
                                     >
-                                        {{ menuItemChildren.title }}
+                                        <i *ngIf="menuItemChildren.icon" [class]="menuItemChildren.icon"></i>
+                                        <span>{{ menuItemChildren.title }}</span>
                                     </a>
                                 </li>
                             }
@@ -183,6 +184,20 @@ export class NavigationComponent {
                 title: 'Compliance',
                 link: ['compliance'],
                 hasPermission: true,
+            },
+            {
+                icon: 'bell',
+                title: 'Notifications',
+                link: ['notifications'],
+                hasPermission: true,
+                children: [
+                    {
+                        title: 'Security',
+                        icon: 'pi pi-shield',
+                        link: ['notifications/security'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'briefcase',

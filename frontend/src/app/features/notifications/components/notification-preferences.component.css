@@ -1,0 +1,32 @@
+:host {
+    display: block;
+}
+
+.space-y-6 > * + * {
+    margin-top: 1.5rem;
+}
+
+input[type="time"] {
+    font-family: inherit;
+}
+
+::ng-deep .p-inputswitch.p-inputswitch-checked .p-inputswitch-slider {
+    background: #84cc16 !important;
+}
+
+::ng-deep .p-checkbox .p-checkbox-box.p-highlight {
+    background: #84cc16 !important;
+    border-color: #84cc16 !important;
+}
+
+::ng-deep .save-preferences-btn {
+    background: #1e293b !important;
+    border-color: #1e293b !important;
+    color: white !important;
+}
+
+::ng-deep .save-preferences-btn:hover {
+    background: #334155 !important;
+    border-color: #334155 !important;
+}
+
