@@ -55,6 +55,7 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
     resources = [
       aws_lambda_function.ocr_task.arn,
       aws_lambda_function.llm_task.arn,
+      aws_lambda_function.llm_validation_task.arn,
       aws_lambda_function.persistence_task.arn,
       aws_lambda_function.webhook_task.arn
     ]

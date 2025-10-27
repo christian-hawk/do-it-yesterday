@@ -51,7 +51,7 @@ data "aws_iam_policy_document" "api_handler_lambda_trust" {
 }
 
 resource "aws_iam_role" "api_handler_lambda_exec" {
-  name               = "${var.environment}-${var.name}-api_handler-lambda-exec-role"
+  name               = "${var.environment}-${var.name}-api-handler-lambda-exec-role"
   assume_role_policy = data.aws_iam_policy_document.api_handler_lambda_trust.json
 }
 
@@ -121,19 +121,19 @@ data "aws_iam_policy_document" "api_handler_lambda_inline" {
 }
 
 resource "aws_iam_role_policy" "api_handler_lambda_policy" {
-  name   = "${var.environment}-${var.name}-lambda-inline-policy-api_handler-task"
+  name   = "${var.environment}-${var.name}-lambda-inline-policy-api-handler"
   role   = aws_iam_role.api_handler_lambda_exec.id
   policy = data.aws_iam_policy_document.api_handler_lambda_inline.json
 }
 
 resource "aws_cloudwatch_log_group" "api_handler" {
-  name              = "/aws/lambda/${var.environment}-${var.name}-api_handler-task"
+  name              = "/aws/lambda/${var.environment}-${var.name}-api-handler"
   retention_in_days = 7
 }
 
 resource "aws_lambda_function" "api_handler" {
-  function_name = "${var.environment}-${var.name}-api_handler-task"
-  description   = "api_handler task for Amazon Textract"
+  function_name = "${var.environment}-${var.name}-api-handler"
+  description   = "api handler for Amazon Textract"
   role          = aws_iam_role.api_handler_lambda_exec.arn
   handler       = "handler.lambda_handler"
   runtime       = "python3.13"
