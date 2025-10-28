@@ -30,8 +30,162 @@ import { MessageService } from 'primeng/api';
         ToastModule,
     ],
     providers: [MessageService],
-    templateUrl: './notification-preferences.component.html',
-    styleUrl: './notification-preferences.component.css',
+    template: `
+        <qc-header title="Notification Preferences">
+            <div class="flex gap-3">
+                <p-button
+                    label="Save Preferences"
+                    icon="pi pi-save"
+                    styleClass="save-preferences-btn"
+                    (click)="savePreferences()"
+                    [loading]="saving"
+                />
+                <p-button
+                    label="Reset to Defaults"
+                    icon="pi pi-refresh"
+                    severity="secondary"
+                    [outlined]="true"
+                    (click)="resetToDefaults()"
+                />
+            </div>
+        </qc-header>
+
+        <div class="p-10">
+            @if (preferences) {
+                <div class="max-w-5xl mx-auto space-y-6">
+                    <!-- Delivery Channels -->
+                    <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc bg-white">
+                        <div class="p-6 border-b-1 border-neutral-150 bg-gray-50">
+                            <h2 class="text-xl font-bold text-gray-900 flex items-center gap-3">
+                                <i class="pi pi-send text-lime-600"></i>
+                                Delivery Channels
+                            </h2>
+                            <p class="text-sm text-gray-500 mt-2">Choose how you want to receive notifications</p>
+                        </div>
+                        <div class="p-6 space-y-6">
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-lime-100 rounded-lg flex items-center justify-center">
+                                        <i class="pi pi-bell text-lime-600 text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-gray-900">In-App Notifications</h3>
+                                        <p class="text-sm text-gray-500">Show notifications in the application</p>
+                                    </div>
+                                </div>
+                                <p-inputSwitch [(ngModel)]="preferences.channels.inApp" />
+                            </div>
+
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                        <i class="pi pi-envelope text-blue-600 text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-gray-900">Email Notifications</h3>
+                                        <p class="text-sm text-gray-500">Receive notifications via email</p>
+                                    </div>
+                                </div>
+                                <p-inputSwitch [(ngModel)]="preferences.channels.email" />
+                            </div>
+
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                                        <i class="pi pi-mobile text-purple-600 text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-semibold text-gray-900">SMS Notifications</h3>
+                                        <p class="text-sm text-gray-500">Receive urgent notifications via SMS</p>
+                                    </div>
+                                </div>
+                                <p-inputSwitch [(ngModel)]="preferences.channels.sms" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notification Categories -->
+                    <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc bg-white">
+                        <div class="p-6 border-b-1 border-neutral-150 bg-gray-50">
+                            <h2 class="text-xl font-bold text-gray-900 flex items-center gap-3">
+                                <i class="pi pi-tags text-lime-600"></i>
+                                Notification Categories
+                            </h2>
+                            <p class="text-sm text-gray-500 mt-2">Enable or disable entire categories of notifications</p>
+                        </div>
+                        <div class="p-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                @for (category of notificationCategories; track category.value) {
+                                    <div class="flex items-start gap-3 p-4 border-1 border-neutral-150 rounded-lg hover:bg-gray-50 transition-colors">
+                                        <p-checkbox
+                                            [binary]="true"
+                                            [(ngModel)]="categoryEnabled[category.value]"
+                                            inputId="cat-{{category.value}}"
+                                        />
+                                        <label [for]="'cat-' + category.value" class="flex-1 cursor-pointer">
+                                            <div class="font-semibold flex items-center gap-2">
+                                                <i [class]="category.icon" [class]="category.color"></i>
+                                                {{ category.label }}
+                                            </div>
+                                            <p class="text-sm opacity-70 mt-1">{{ category.description }}</p>
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Display Options -->
+                    <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc bg-white">
+                        <div class="p-6 border-b-1 border-neutral-150 bg-gray-50">
+                            <h2 class="text-xl font-bold text-gray-900 flex items-center gap-3">
+                                <i class="pi pi-cog text-lime-600"></i>
+                                Display Options
+                            </h2>
+                            <p class="text-sm text-gray-500 mt-2">Customize how notifications are displayed</p>
+                        </div>
+                        <div class="p-6 space-y-6">
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                <div>
+                                    <h3 class="font-semibold text-gray-900">Desktop Notifications</h3>
+                                    <p class="text-sm text-gray-500">Show browser desktop notifications</p>
+                                </div>
+                                <p-inputSwitch [(ngModel)]="preferences.desktopNotificationsEnabled" />
+                            </div>
+
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                <div>
+                                    <h3 class="font-semibold text-gray-900">Sound Alerts</h3>
+                                    <p class="text-sm text-gray-500">Play sound when receiving notifications</p>
+                                </div>
+                                <p-inputSwitch [(ngModel)]="preferences.soundEnabled" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Save Button -->
+                    <div class="flex justify-end gap-3">
+                        <p-button
+                            label="Reset to Defaults"
+                            icon="pi pi-refresh"
+                            severity="secondary"
+                            [outlined]="true"
+                            (click)="resetToDefaults()"
+                        />
+                        <p-button
+                            label="Save Preferences"
+                            icon="pi pi-save"
+                            styleClass="save-preferences-btn"
+                            (click)="savePreferences()"
+                            [loading]="saving"
+                        />
+                    </div>
+                </div>
+            }
+        </div>
+
+        <p-toast />
+    `,
 })
 export class NotificationPreferencesComponent implements OnInit {
     private notificationsService = inject(NotificationsService);

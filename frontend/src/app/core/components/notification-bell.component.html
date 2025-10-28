@@ -91,6 +91,18 @@
                                     </h4>
                                 </div>
                                 <p class="notification-message">{{ notification.message }}</p>
+                                @if (notification.actionUrl) {
+                                    <a 
+                                        [routerLink]="notification.actionUrl" 
+                                        class="notification-action-url"
+                                        (click)="$event.stopPropagation(); op.hide()"
+                                        title="Navigate to {{ notification.actionUrl }}"
+                                    >
+                                        <i class="pi pi-link"></i>
+                                        <span class="action-url-text">{{ notification.actionUrl }}</span>
+                                        <i class="pi pi-arrow-right action-arrow"></i>
+                                    </a>
+                                }
                                 <div class="notification-meta">
                                     <span class="notification-time">
                                         <i class="pi pi-clock"></i>
