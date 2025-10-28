@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { ConfigService } from '@nestjs/config';
 import { NotificationRepository, NotificationPreferenceRepository } from '../repositories';
 import { WebSocketManagerService } from './websocket-manager.service';
 import { TwilioService } from './twilio.service';
 import { LoopsService } from './loops.service';
 import { SqsNotificationMessage } from '../interfaces';
-import { NotificationPriority } from '../enums';
+import { NotificationPriority, NotificationCategory } from '../enums';
+import { ConfigKey } from 'src/core/enums';
 
 @Injectable()
 export class NotificationDeliveryService {
@@ -18,6 +20,7 @@ export class NotificationDeliveryService {
         private readonly twilioService: TwilioService,
         private readonly loopsService: LoopsService,
         private readonly eventEmitter: EventEmitter2,
+        private readonly configService: ConfigService,
     ) {}
 
     /**
@@ -109,9 +112,18 @@ export class NotificationDeliveryService {
      */
     private async deliverViaEmail(userId: string, notification: any, preferences: any): Promise<void> {
         try {
-            // For now, using a generic notification template
-            // In production, you'll have specific templates for different notification types
-            const templateId = 'notification_alert'; // TODO: Get from config
+            // Choose template based on notification category
+            const isSecurity = notification.category === NotificationCategory.SYSTEM_SECURITY;
+            const templateId = isSecurity
+                ? this.configService.get<string>(ConfigKey.LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID) || ''
+                : this.configService.get<string>(ConfigKey.LOOPS_NOTIFICATION_TEMPLATE_ID) || '';
+
+            if (!templateId) {
+                this.logger.warn(
+                    `${isSecurity ? 'Security' : 'General'} notification email template not configured. Skipping email delivery.`,
+                );
+                return;
+            }
 
             await this.loopsService.sendTransactionalEmail(
                 templateId,
@@ -121,10 +133,14 @@ export class NotificationDeliveryService {
                     message: notification.message,
                     actionUrl: notification.actionUrl,
                     priority: notification.priority,
+                    timestamp: notification.createdAt,
+                    frontendUrl: this.configService.get<string>(ConfigKey.FRONTEND_URL),
                 },
             );
 
-            this.logger.debug(`Email delivery successful: ${notification.id}`);
+            this.logger.debug(
+                `Email delivery successful: ${notification.id} (template: ${isSecurity ? 'security' : 'general'})`,
+            );
         } catch (error) {
             this.logger.error(`Email delivery failed: ${error.message}`, {
                 notificationId: notification.id,

@@ -308,7 +308,7 @@ export class SecurityDashboardComponent implements OnInit {
 
     loading = signal(false);
     securityEvents: SecurityEvent[] = [];
-    
+
     // Stats
     criticalCount = 0;
     failedLoginsCount = 0;
@@ -369,7 +369,7 @@ export class SecurityDashboardComponent implements OnInit {
                     padding: 12,
                     displayColors: false,
                     callbacks: {
-                        label: function(context: any) {
+                        label: function (context: any) {
                             const label = context.label || '';
                             const value = context.parsed || 0;
                             const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
@@ -547,27 +547,27 @@ export class SecurityDashboardComponent implements OnInit {
             });
 
             const csvContent = csvRows.join('\n');
-            
+
             // Add UTF-8 BOM for better Excel compatibility
             const BOM = '\uFEFF';
             const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
-            
+
             // Create download link
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
             link.download = `security-report-${new Date().toISOString().split('T')[0]}.csv`;
-            
+
             // Trigger download
             document.body.appendChild(link);
             link.click();
-            
+
             // Cleanup
             setTimeout(() => {
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url);
             }, 100);
-            
+
             console.log('Export completed successfully');
         } catch (error) {
             console.error('Error exporting report:', error);
