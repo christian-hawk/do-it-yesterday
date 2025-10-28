@@ -76,30 +76,138 @@ import { MessageService } from 'primeng/api';
                                 <p-inputSwitch [(ngModel)]="preferences.channels.inApp" />
                             </div>
 
-                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                                <div class="flex items-center gap-4">
-                                    <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                                        <i class="pi pi-envelope text-blue-600 text-xl"></i>
+                            <!-- Email Notifications -->
+                            <div class="p-4 bg-gray-50 rounded-lg space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                            <i class="pi pi-envelope text-blue-600 text-xl"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="font-semibold text-gray-900">Email Notifications</h3>
+                                            <p class="text-sm text-gray-500">Choose which priority levels trigger emails</p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <h3 class="font-semibold text-gray-900">Email Notifications</h3>
-                                        <p class="text-sm text-gray-500">Receive notifications via email</p>
-                                    </div>
+                                    <p-inputSwitch [(ngModel)]="preferences.channels.email.enabled" />
                                 </div>
-                                <p-inputSwitch [(ngModel)]="preferences.channels.email" />
+                                @if (preferences.channels.email.enabled) {
+                                    <div class="ml-16 space-y-2">
+                                        <p class="text-sm font-medium text-gray-700">Send email for:</p>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="emailPriorities.urgent"
+                                                    inputId="email-urgent"
+                                                />
+                                                <label for="email-urgent" class="cursor-pointer flex-1">
+                                                    <span class="font-medium">🚨 Urgent</span>
+                                                    <span class="text-xs text-gray-500 block">Critical alerts</span>
+                                                </label>
+                                            </div>
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="emailPriorities.high"
+                                                    inputId="email-high"
+                                                />
+                                                <label for="email-high" class="cursor-pointer flex-1">
+                                                    <span class="font-medium">⚠️ High</span>
+                                                    <span class="text-xs text-gray-500 block">Important updates</span>
+                                                </label>
+                                            </div>
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="emailPriorities.normal"
+                                                    inputId="email-normal"
+                                                />
+                                                <label for="email-normal" class="cursor-pointer flex-1">
+                                                    <span class="font-medium">📋 Normal</span>
+                                                    <span class="text-xs text-gray-500 block">Regular notifications</span>
+                                                </label>
+                                            </div>
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="emailPriorities.low"
+                                                    inputId="email-low"
+                                                />
+                                                <label for="email-low" class="cursor-pointer flex-1">
+                                                    <span class="font-medium">ℹ️ Low</span>
+                                                    <span class="text-xs text-gray-500 block">FYI updates</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
                             </div>
 
-                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                                <div class="flex items-center gap-4">
-                                    <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                                        <i class="pi pi-mobile text-purple-600 text-xl"></i>
+                            <!-- SMS Notifications -->
+                            <div class="p-4 bg-gray-50 rounded-lg space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                                            <i class="pi pi-mobile text-purple-600 text-xl"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="font-semibold text-gray-900">SMS Notifications</h3>
+                                            <p class="text-sm text-gray-500">Choose which priority levels trigger SMS</p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <h3 class="font-semibold text-gray-900">SMS Notifications</h3>
-                                        <p class="text-sm text-gray-500">Receive urgent notifications via SMS</p>
-                                    </div>
+                                    <p-inputSwitch [(ngModel)]="preferences.channels.sms.enabled" />
                                 </div>
-                                <p-inputSwitch [(ngModel)]="preferences.channels.sms" />
+                                @if (preferences.channels.sms.enabled) {
+                                    <div class="ml-16 space-y-2">
+                                        <p class="text-sm font-medium text-gray-700">Send SMS for:</p>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="smsPriorities.urgent"
+                                                    inputId="sms-urgent"
+                                                />
+                                                <label for="sms-urgent" class="cursor-pointer flex-1">
+                                                    <span class="font-medium"> Urgent</span>
+                                                    <span class="text-xs text-gray-500 block">Critical alerts</span>
+                                                </label>
+                                            </div>
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="smsPriorities.high"
+                                                    inputId="sms-high"
+                                                />
+                                                <label for="sms-high" class="cursor-pointer flex-1">
+                                                    <span class="font-medium"> High</span>
+                                                    <span class="text-xs text-gray-500 block">Important updates</span>
+                                                </label>
+                                            </div>
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="smsPriorities.normal"
+                                                    inputId="sms-normal"
+                                                />
+                                                <label for="sms-normal" class="cursor-pointer flex-1">
+                                                    <span class="font-medium"> Normal</span>
+                                                    <span class="text-xs text-gray-500 block">Regular notifications</span>
+                                                </label>
+                                            </div>
+                                            <div class="flex items-center gap-2 p-2 border-1 border-neutral-150 rounded-lg bg-white">
+                                                <p-checkbox
+                                                    [binary]="true"
+                                                    [(ngModel)]="smsPriorities.low"
+                                                    inputId="sms-low"
+                                                />
+                                                <label for="sms-low" class="cursor-pointer flex-1">
+                                                    <span class="font-medium"> Low</span>
+                                                    <span class="text-xs text-gray-500 block">FYI updates</span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
                             </div>
                         </div>
                     </div>
@@ -195,6 +303,22 @@ export class NotificationPreferencesComponent implements OnInit {
     preferences: NotificationPreferences | null = null;
     saving = false;
     categoryEnabled: Record<string, boolean> = {};
+    
+    // Priority checkboxes for email
+    emailPriorities = {
+        urgent: false,
+        high: false,
+        normal: false,
+        low: false
+    };
+    
+    // Priority checkboxes for SMS
+    smsPriorities = {
+        urgent: false,
+        high: false,
+        normal: false,
+        low: false
+    };
 
     notificationCategories = [
         {
@@ -269,6 +393,26 @@ export class NotificationPreferencesComponent implements OnInit {
                 prefs.enabledCategories.forEach((cat: NotificationCategory) => {
                     this.categoryEnabled[cat] = true;
                 });
+                
+                // Initialize email priority checkboxes
+                if (prefs.channels.email.priorities) {
+                    this.emailPriorities = {
+                        urgent: prefs.channels.email.priorities.includes('urgent'),
+                        high: prefs.channels.email.priorities.includes('high'),
+                        normal: prefs.channels.email.priorities.includes('normal'),
+                        low: prefs.channels.email.priorities.includes('low')
+                    };
+                }
+                
+                // Initialize SMS priority checkboxes
+                if (prefs.channels.sms.priorities) {
+                    this.smsPriorities = {
+                        urgent: prefs.channels.sms.priorities.includes('urgent'),
+                        high: prefs.channels.sms.priorities.includes('high'),
+                        normal: prefs.channels.sms.priorities.includes('normal'),
+                        low: prefs.channels.sms.priorities.includes('low')
+                    };
+                }
             });
     }
 
@@ -281,10 +425,30 @@ export class NotificationPreferencesComponent implements OnInit {
         this.preferences.enabledCategories = Object.entries(this.categoryEnabled)
             .filter(([, enabled]) => enabled)
             .map(([category]) => category as NotificationCategory);
+        
+        // Convert email priority checkboxes to array
+        const emailPriorities = Object.entries(this.emailPriorities)
+            .filter(([, enabled]) => enabled)
+            .map(([priority]) => priority as 'urgent' | 'high' | 'normal' | 'low');
+        
+        // Convert SMS priority checkboxes to array
+        const smsPriorities = Object.entries(this.smsPriorities)
+            .filter(([, enabled]) => enabled)
+            .map(([priority]) => priority as 'urgent' | 'high' | 'normal' | 'low');
 
         // Convert preferences to DTO for update
         const updateDto: UpdatePreferencesDto = {
-            channels: this.preferences.channels,
+            channels: {
+                inApp: this.preferences.channels.inApp,
+                email: {
+                    enabled: this.preferences.channels.email.enabled,
+                    priorities: emailPriorities
+                },
+                sms: {
+                    enabled: this.preferences.channels.sms.enabled,
+                    priorities: smsPriorities
+                }
+            },
             enabledCategories: this.preferences.enabledCategories,
             quietHoursEnabled: this.preferences.quietHoursEnabled,
             quietHoursStart: this.preferences.quietHoursStart || undefined,
@@ -324,8 +488,14 @@ export class NotificationPreferencesComponent implements OnInit {
         const defaultPreferences: UpdatePreferencesDto = {
             channels: {
                 inApp: true,
-                email: true,
-                sms: false,
+                email: {
+                    enabled: true,
+                    priorities: ['urgent', 'high']
+                },
+                sms: {
+                    enabled: false,
+                    priorities: ['urgent']
+                },
             },
             enabledCategories: Object.values(NotificationCategory),
             quietHoursEnabled: false,
@@ -350,6 +520,22 @@ export class NotificationPreferencesComponent implements OnInit {
                     updatedPrefs.enabledCategories.forEach((cat: NotificationCategory) => {
                         this.categoryEnabled[cat] = true;
                     });
+                    
+                    // Reset email priority checkboxes
+                    this.emailPriorities = {
+                        urgent: updatedPrefs.channels.email.priorities.includes('urgent'),
+                        high: updatedPrefs.channels.email.priorities.includes('high'),
+                        normal: updatedPrefs.channels.email.priorities.includes('normal'),
+                        low: updatedPrefs.channels.email.priorities.includes('low')
+                    };
+                    
+                    // Reset SMS priority checkboxes
+                    this.smsPriorities = {
+                        urgent: updatedPrefs.channels.sms.priorities.includes('urgent'),
+                        high: updatedPrefs.channels.sms.priorities.includes('high'),
+                        normal: updatedPrefs.channels.sms.priorities.includes('normal'),
+                        low: updatedPrefs.channels.sms.priorities.includes('low')
+                    };
 
                     this.saving = false;
                     this.messageService.add({

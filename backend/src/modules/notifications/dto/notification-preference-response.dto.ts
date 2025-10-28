@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { NotificationCategory } from '../enums';
+import { NotificationCategory, NotificationPriority } from '../enums';
 
 export class NotificationPreferenceResponseDto {
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef', description: 'Preference ID' })
@@ -8,11 +8,24 @@ export class NotificationPreferenceResponseDto {
     @ApiProperty({ example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef', description: 'User ID' })
     userId: string;
 
-    @ApiProperty({ example: { inApp: true, email: true, sms: false }, description: 'Enabled channels' })
+    @ApiProperty({
+        example: {
+            inApp: true,
+            email: { enabled: true, priorities: ['urgent', 'high'] },
+            sms: { enabled: false, priorities: ['urgent'] },
+        },
+        description: 'Enabled channels with priority-based configuration',
+    })
     channels: {
         inApp: boolean;
-        email: boolean;
-        sms: boolean;
+        email: {
+            enabled: boolean;
+            priorities: NotificationPriority[];
+        };
+        sms: {
+            enabled: boolean;
+            priorities: NotificationPriority[];
+        };
     };
 
     @ApiProperty({ example: ['SYSTEM_SECURITY', 'PROJECT_LIFECYCLE'], description: 'Enabled categories' })

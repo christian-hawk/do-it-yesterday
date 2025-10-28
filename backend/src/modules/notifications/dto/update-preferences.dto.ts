@@ -1,29 +1,78 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsBoolean, IsEnum, IsObject, IsOptional, IsString, Matches } from 'class-validator';
-import { NotificationCategory } from '../enums';
+import { IsArray, IsBoolean, IsEnum, IsObject, IsOptional, IsString, Matches, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+import { NotificationCategory, NotificationPriority } from '../enums';
+
+class EmailPreferencesDto {
+    @ApiProperty({ example: true, description: 'Enable email notifications' })
+    @IsBoolean()
+    enabled: boolean;
+
+    @ApiProperty({
+        example: ['urgent', 'high'],
+        description: 'Priority levels that trigger email notifications',
+        enum: NotificationPriority,
+        isArray: true,
+    })
+    @IsArray()
+    @IsEnum(NotificationPriority, { each: true })
+    priorities: NotificationPriority[];
+}
+
+class SmsPreferencesDto {
+    @ApiProperty({ example: false, description: 'Enable SMS notifications' })
+    @IsBoolean()
+    enabled: boolean;
+
+    @ApiProperty({
+        example: ['urgent'],
+        description: 'Priority levels that trigger SMS notifications',
+        enum: NotificationPriority,
+        isArray: true,
+    })
+    @IsArray()
+    @IsEnum(NotificationPriority, { each: true })
+    priorities: NotificationPriority[];
+}
 
 class NotificationChannelsDto {
     @ApiProperty({ example: true, description: 'Enable in-app notifications' })
     @IsBoolean()
     inApp: boolean;
 
-    @ApiProperty({ example: true, description: 'Enable email notifications' })
-    @IsBoolean()
-    email: boolean;
+    @ApiProperty({
+        example: { enabled: true, priorities: ['urgent', 'high'] },
+        description: 'Email notification preferences with priority levels',
+        type: EmailPreferencesDto,
+    })
+    @ValidateNested()
+    @Type(() => EmailPreferencesDto)
+    email: EmailPreferencesDto;
 
-    @ApiProperty({ example: false, description: 'Enable SMS notifications' })
-    @IsBoolean()
-    sms: boolean;
+    @ApiProperty({
+        example: { enabled: false, priorities: ['urgent'] },
+        description: 'SMS notification preferences with priority levels',
+        type: SmsPreferencesDto,
+    })
+    @ValidateNested()
+    @Type(() => SmsPreferencesDto)
+    sms: SmsPreferencesDto;
 }
 
 export class UpdatePreferencesDto {
     @ApiProperty({
-        example: { inApp: true, email: true, sms: false },
-        description: 'Notification channels',
+        example: {
+            inApp: true,
+            email: { enabled: true, priorities: ['urgent', 'high'] },
+            sms: { enabled: false, priorities: ['urgent'] },
+        },
+        description: 'Notification channels with priority-based configuration',
         required: false,
+        type: NotificationChannelsDto,
     })
     @IsOptional()
-    @IsObject()
+    @ValidateNested()
+    @Type(() => NotificationChannelsDto)
     channels?: NotificationChannelsDto;
 
     @ApiProperty({

@@ -515,7 +515,38 @@ async sendNotificationBasedOnRole(userId: string, event: string): Promise<void> 
 }
 ```
 
-### **Pattern 3: Notification with Custom Metadata**
+### **Pattern 3: Priority-Based Email Notifications**
+
+```typescript
+async sendNotificationWithEmailControl(
+  userId: string,
+  priority: NotificationPriority
+): Promise<void> {
+  // Create notification - email will be sent automatically based on user's preferences
+  await this.notificationService.create({
+    userId,
+    type: NotificationType.PROJECT_DEADLINE_APPROACHING_24H,
+    category: NotificationCategory.PROJECT_LIFECYCLE,
+    priority, // User's email preferences determine if email is sent
+    title: 'Project Deadline Approaching',
+    message: 'Your project deadline is in 24 hours',
+    actionUrl: '/projects/123',
+  });
+
+  // The system automatically:
+  // 1. Checks if user has email enabled: preferences.channels.email.enabled === true
+  // 2. Checks if this priority is in user's email preferences: preferences.channels.email.priorities.includes(priority)
+  // 3. Sends email ONLY if both conditions are met
+}
+
+// Example: User configured to receive emails for 'urgent' and 'high' only
+// ✅ priority='urgent' → Email SENT
+// ✅ priority='high' → Email SENT
+// ❌ priority='normal' → Email NOT sent (only in-app)
+// ❌ priority='low' → Email NOT sent (only in-app)
+```
+
+### **Pattern 4: Notification with Custom Metadata**
 
 ```typescript
 async notifyDeviation(deviationId: string, consultantId: string): Promise<void> {

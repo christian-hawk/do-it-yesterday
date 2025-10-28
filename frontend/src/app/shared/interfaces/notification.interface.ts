@@ -141,13 +141,23 @@ export interface NotificationStats {
     };
 }
 
+export interface EmailPreferences {
+    enabled: boolean;
+    priorities: NotificationPriority[];
+}
+
+export interface SmsPreferences {
+    enabled: boolean;
+    priorities: NotificationPriority[];
+}
+
 export interface NotificationPreferences {
     id: string;
     userId: string;
     channels: {
         inApp: boolean;
-        email: boolean;
-        sms: boolean;
+        email: EmailPreferences;
+        sms: SmsPreferences;
     };
     enabledCategories: NotificationCategory[];
     quietHoursEnabled: boolean;
@@ -189,8 +199,8 @@ export interface NotificationQueryParams {
 export interface UpdatePreferencesDto {
     channels?: {
         inApp?: boolean;
-        email?: boolean;
-        sms?: boolean;
+        email?: EmailPreferences;
+        sms?: SmsPreferences;
     };
     enabledCategories?: NotificationCategory[];
     quietHoursEnabled?: boolean;

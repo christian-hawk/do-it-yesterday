@@ -57,17 +57,19 @@ export class NotificationDeliveryService {
                 this.deliverViaWebSocket(message.userId, notification);
             }
 
-            // 2. Deliver via Email if enabled and priority warrants it
+            // 2. Deliver via Email if enabled and priority is in user's preferences
             if (
-                preferences.channels['email'] === true &&
-                (notification.priority === NotificationPriority.URGENT ||
-                    notification.priority === NotificationPriority.HIGH)
+                preferences.channels['email']?.enabled === true &&
+                preferences.channels['email']?.priorities?.includes(notification.priority)
             ) {
                 this.deliverViaEmail(message.userId, notification, preferences);
             }
 
-            // 3. Deliver via SMS only for urgent notifications
-            if (preferences.channels['sms'] === true && notification.priority === NotificationPriority.URGENT) {
+            // 3. Deliver via SMS if enabled and priority is in user's preferences
+            if (
+                preferences.channels['sms']?.enabled === true &&
+                preferences.channels['sms']?.priorities?.includes(notification.priority)
+            ) {
                 this.deliverViaSMS(message.userId, notification);
             }
 
@@ -125,21 +127,27 @@ export class NotificationDeliveryService {
                 return;
             }
 
+            // Construct deep link to notification details page
+            const frontendUrl = this.configService.get<string>(ConfigKey.FRONTEND_URL) || 'http://localhost:4200';
+            const deepLink = notification.actionUrl 
+                ? `${frontendUrl}${notification.actionUrl}` 
+                : `${frontendUrl}/notifications/${notification.id}`;
+
             await this.loopsService.sendTransactionalEmail(
                 templateId,
                 preferences.user?.email || '', // Assumes user relation is loaded
                 {
                     title: notification.title,
                     message: notification.message,
-                    actionUrl: notification.actionUrl,
+                    actionUrl: deepLink,
                     priority: notification.priority,
+                    frontendUrl: frontendUrl,
                     timestamp: notification.createdAt,
-                    frontendUrl: this.configService.get<string>(ConfigKey.FRONTEND_URL),
                 },
             );
 
             this.logger.debug(
-                `Email delivery successful: ${notification.id} (template: ${isSecurity ? 'security' : 'general'})`,
+                `Email delivery successful: ${notification.id} (template: ${isSecurity ? 'security' : 'general'}, deep link: ${deepLink})`,
             );
         } catch (error) {
             this.logger.error(`Email delivery failed: ${error.message}`, {

@@ -10,14 +10,24 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 import { UserEntity } from '@qc/modules/users/entities/user.entity';
-import { NotificationCategory } from '../enums';
+import { NotificationCategory, NotificationPriority } from '../enums';
 
 export const ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof NotificationPreferenceEntity> = [];
 
-interface NotificationChannels {
+export interface EmailPreferences {
+    enabled: boolean;
+    priorities: NotificationPriority[]; // Which priority levels trigger emails
+}
+
+export interface SmsPreferences {
+    enabled: boolean;
+    priorities: NotificationPriority[]; // Which priority levels trigger SMS
+}
+
+export interface NotificationChannels {
     inApp: boolean;
-    email: boolean;
-    sms: boolean;
+    email: EmailPreferences;
+    sms: SmsPreferences;
 }
 
 @Entity('notification_preferences')
@@ -32,12 +42,26 @@ export class NotificationPreferenceEntity {
     userId: string;
 
     @ApiProperty({
-        example: { inApp: true, email: true, sms: false },
-        description: 'Enabled notification channels',
+        example: {
+            inApp: true,
+            email: { enabled: true, priorities: ['urgent', 'high'] },
+            sms: { enabled: false, priorities: ['urgent'] },
+        },
+        description: 'Enabled notification channels with priority-based configuration',
     })
     @Column({
         type: 'jsonb',
-        default: { inApp: true, email: true, sms: false },
+        default: {
+            inApp: true,
+            email: {
+                enabled: true,
+                priorities: [NotificationPriority.URGENT, NotificationPriority.HIGH],
+            },
+            sms: {
+                enabled: false,
+                priorities: [NotificationPriority.URGENT],
+            },
+        },
     })
     channels: NotificationChannels;
 
