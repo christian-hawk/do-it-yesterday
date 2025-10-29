@@ -1,7 +1,13 @@
 #!/bin/bash
 set -e
 
+# Load .env file if it exists
+if [ -f .env ]; then
+    export $(grep -v '^#' .env | xargs)
+fi
+
 ENDPOINT_URL="http://localhost:4566"
+REGION="${AWS_REGION:-us-east-1}"
 BUCKET_NAME="doc-pipe-poc-bucket"
 TABLE_NAME="JobsTable"
 
@@ -24,10 +30,10 @@ fi
 
 # Create DynamoDB JobsTable with proper schema
 echo "Checking DynamoDB table: ${TABLE_NAME}..."
-if aws --endpoint-url=$ENDPOINT_URL dynamodb describe-table --table-name ${TABLE_NAME} &>/dev/null; then
+if aws --endpoint-url=$ENDPOINT_URL --region $REGION dynamodb describe-table --table-name ${TABLE_NAME} &>/dev/null; then
     echo -e "${YELLOW}✓ DynamoDB table already exists: ${TABLE_NAME}${NC}"
 else
-    aws --endpoint-url=$ENDPOINT_URL dynamodb create-table \
+    aws --endpoint-url=$ENDPOINT_URL --region $REGION dynamodb create-table \
       --table-name ${TABLE_NAME} \
       --attribute-definitions AttributeName=jobId,AttributeType=S \
       --key-schema AttributeName=jobId,KeyType=HASH \
