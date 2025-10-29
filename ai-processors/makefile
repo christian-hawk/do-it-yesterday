@@ -4,7 +4,7 @@ INTEGRATION_ENV := set -a && source .env.integration.test && set +a
 INTEGRATION_DIR := tests/integration
 UNIT_DIR := tests/unit
 
-.PHONY: deploy-fixtures test-integration-setup test-integration-all test-unit-all
+.PHONY: deploy-fixtures test-integration-setup test-integration-all test-unit-all deploy-all
 
 deploy-fixtures:
 	echo "Deploying all infrastructure"
