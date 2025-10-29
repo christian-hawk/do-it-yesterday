@@ -26,6 +26,7 @@ GEMINI_API_URL = os.environ.get(
 )
 
 GEMINI_SSL_VERIFY = os.environ.get('GEMINI_SSL_VERIFY', 'true').lower() != 'false'
+GEMINI_SEED = 422442192
 
 BUCKET_NAME = os.environ['BUCKET_NAME']
 ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
@@ -143,7 +144,7 @@ def build_payload(system_prompt: str, contents: list[dict]) -> dict:
         },
         'contents': contents,
         'generationConfig': {
-            'seed': 422442192,
+            'seed': GEMINI_SEED,
             'temperature': 0,
             'responseMimeType': 'application/json'
         }
