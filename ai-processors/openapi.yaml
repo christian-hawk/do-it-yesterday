@@ -27,7 +27,8 @@ servers:
     variables:
       host:
         default: localhost
-        description: API host (localhost for LocalStack, AWS API Gateway domain for production)
+        description: API host (localhost for LocalStack, aws lambda url domain for
+          production)
       port:
         default: '4566'
         description: Port (4566 for LocalStack, 443 for AWS)

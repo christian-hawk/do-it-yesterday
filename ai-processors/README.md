@@ -403,7 +403,7 @@ Or for LOW_CONFIDENCE:
 
 Complete conversation history (all retry attempts) is stored in S3:
 
-**Path**: `s3://bucket/sessions/{jobId}/conversation.json`
+**Path**: `s3://bucket/conversations/{jobId}/conversation.json`
 
 **Contains**:
 - All LLM prompts (system + user)
