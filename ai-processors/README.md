@@ -418,9 +418,35 @@ Complete conversation history (all retry attempts) is stored in S3:
 - Train/improve extraction prompts
 - Audit trail for compliance
 
+## Development Workflow
+
+### Using Makefile (Recommended)
+
+For convenience, use these Makefile commands to streamline your development workflow:
+
+```bash
+# Run unit tests only (fast, no external dependencies)
+make test-unit-all
+
+# Deploy infrastructure and run integration tests
+make test-integration-all
+
+# Deploy infrastructure and upload test fixtures
+make test-integration-setup
+
+# Deploy all infrastructure with environment variables
+make deploy-all
+```
+
+The Makefile automatically loads environment variables from `.env.integration.test` for integration tests.
+
+### Manual Commands
+
+If you prefer to run commands manually or need more control, see detailed instructions below and in [TESTING.md](TESTING.md).
+
 ## Testing
 
-See [TESTING.md](TESTING.md) for detailed testing documentation.
+See [TESTING.md](TESTING.md) for comprehensive testing documentation, troubleshooting, and best practices.
 
 ### Unit Tests
 
