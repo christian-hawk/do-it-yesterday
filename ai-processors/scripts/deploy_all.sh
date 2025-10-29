@@ -40,7 +40,7 @@ echo ""
 
 # Step 4: Deploy State Machine
 echo -e "${BLUE}[4/6] Deploying Step Functions State Machine...${NC}"
-STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh | tail -1)
+STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh | grep -oP 'arn:aws:states:[^ ]+' | head -1)
 echo -e "${GREEN}✓ State Machine ARN: ${STATE_MACHINE_ARN}${NC}"
 echo ""
 
