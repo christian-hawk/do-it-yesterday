@@ -11,19 +11,20 @@ BUCKET_NAME = os.environ["BUCKET_NAME"]
 
 
 def format_validation_errors(errors: list[dict[str, str]]) -> str:
+    error_limit = 30
     if not errors:
         return ""
 
-    formatted_lines = [f"{err['path']}: {err['message']}" for err in errors[:5]]
+    formatted_lines = [f"{err['path']}: {err['message']}" for err in errors[:error_limit]]
 
-    if len(errors) > 5:
-        formatted_lines.append(f"... and {len(errors) - 5} more errors")
+    if len(errors) > error_limit:
+        formatted_lines.append(f"... and {len(errors) - error_limit} more errors")
 
     return "\n".join(formatted_lines)
 
 
 def validate_against_schema(data: dict, schema: dict) -> tuple[bool, list[dict[str, str]]]:
-    validator = Draft7Validator(schema)
+    validator = Draft7Validator(schema, format_checker=Draft7Validator.FORMAT_CHECKER)
     validation_errors = []
 
     for error in validator.iter_errors(data):
