@@ -41,8 +41,41 @@ export class NotificationsService implements OnDestroy {
     preferences = this.preferencesSignal.asReadonly();
     wsConnected = this.wsService.connected;
 
+    // Audio for notification sounds
+    private notificationAudio: HTMLAudioElement | null = null;
+
     constructor() {
         this.setupWebSocketListeners();
+        this.initializeNotificationSound();
+        this.loadPreferences().subscribe(); // Load preferences on initialization
+    }
+
+    /**
+     * Initialize the notification sound audio element
+     * Uses a professional notification sound from assets
+     */
+    private initializeNotificationSound(): void {
+        // Create audio element for notification sound
+        this.notificationAudio = new Audio();
+        // Use professional notification sound from assets
+        this.notificationAudio.src = '/assets/sounds/new-notification.mp3';
+        this.notificationAudio.volume = 0.6; // Set volume to 60% for good noticeability
+        this.notificationAudio.preload = 'auto'; // Preload for instant playback
+    }
+
+    /**
+     * Play notification sound if enabled in user preferences
+     */
+    private playNotificationSound(): void {
+        const prefs = this.preferencesSignal();
+        
+        // Only play sound if preferences are loaded and sound is enabled
+        if (prefs && prefs.soundEnabled && this.notificationAudio) {
+            this.notificationAudio.currentTime = 0; // Reset to start
+            this.notificationAudio.play().catch((error) => {
+                console.warn('[NotificationsService] Could not play notification sound:', error);
+            });
+        }
     }
 
     /**
@@ -53,6 +86,8 @@ export class NotificationsService implements OnDestroy {
         this.wsService.onNotificationReceived.pipe(takeUntil(this.destroy$)).subscribe((notification: Notification) => {
             console.log('[NotificationsService] New notification from WebSocket:', notification);
             this.addNotification(notification);
+            // Play notification sound if enabled
+            this.playNotificationSound();
         });
 
         // Notification updated

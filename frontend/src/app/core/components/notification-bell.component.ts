@@ -56,8 +56,8 @@ export class NotificationBellComponent implements OnInit {
         // Close overlay first
         overlay.hide();
 
-        // Navigate to notification detail page
-        this.router.navigate(['/notifications', notification.id]);
+        // Always navigate to notifications page
+        this.router.navigate(['/notifications']);
     }
 
     getNotificationIcon(type: string): string {

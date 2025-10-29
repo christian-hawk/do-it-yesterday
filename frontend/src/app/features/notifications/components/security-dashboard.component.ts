@@ -93,15 +93,15 @@ import { TabViewModule, TabView, TabPanel } from 'primeng/tabview';
             <!-- Tabs -->
             <p-tabView>
                 <!-- Security Events Stream -->
-                <p-tabPanel header="Live Event Stream" leftIcon="pi pi-bolt">
+                <p-tabPanel header="Security Events" leftIcon="pi pi-bolt">
                     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                         <div class="flex items-start gap-3 mb-6">
                             <div class="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center text-green-600">
                                 <i class="pi pi-bolt"></i>
                             </div>
                             <div>
-                                <h3 class="text-lg font-semibold text-gray-900">Real-Time Security Events</h3>
-                                <p class="text-sm text-gray-500">Monitoring all security-related activities across the system</p>
+                                <h3 class="text-lg font-semibold text-gray-900">Recent Security Events</h3>
+                                <p class="text-sm text-gray-500">View recent security events</p>
                             </div>
                         </div>
 

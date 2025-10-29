@@ -129,7 +129,7 @@ interface PriorityOption {
                         </li>
                         <li><strong>High:</strong> Important updates, approvals needed, deadline warnings</li>
                         <li><strong>Normal:</strong> Regular updates, task assignments, general notifications</li>
-                        <li><strong>Low:</strong> FYI updates, minor changes, informational notices</li>
+                        <li><strong>Low:</strong> General updates, minor changes, informational notices</li>
                     </ul>
                     <p class="info-note">
                         💡 In-app notifications will always be shown regardless of these settings. Email and SMS

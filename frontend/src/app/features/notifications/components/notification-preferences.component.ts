@@ -135,7 +135,7 @@ import { MessageService } from 'primeng/api';
                                                 />
                                                 <label for="email-low" class="cursor-pointer flex-1">
                                                     <span class="font-medium">ℹ️ Low</span>
-                                                    <span class="text-xs text-gray-500 block">FYI updates</span>
+                                                    <span class="text-xs text-gray-500 block">General updates</span>
                                                 </label>
                                             </div>
                                         </div>
@@ -202,7 +202,7 @@ import { MessageService } from 'primeng/api';
                                                 />
                                                 <label for="sms-low" class="cursor-pointer flex-1">
                                                     <span class="font-medium"> Low</span>
-                                                    <span class="text-xs text-gray-500 block">FYI updates</span>
+                                                    <span class="text-xs text-gray-500 block">General updates</span>
                                                 </label>
                                             </div>
                                         </div>
@@ -253,14 +253,6 @@ import { MessageService } from 'primeng/api';
                             <p class="text-sm text-gray-500 mt-2">Customize how notifications are displayed</p>
                         </div>
                         <div class="p-6 space-y-6">
-                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-                                <div>
-                                    <h3 class="font-semibold text-gray-900">Desktop Notifications</h3>
-                                    <p class="text-sm text-gray-500">Show browser desktop notifications</p>
-                                </div>
-                                <p-inputSwitch [(ngModel)]="preferences.desktopNotificationsEnabled" />
-                            </div>
-
                             <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                                 <div>
                                     <h3 class="font-semibold text-gray-900">Sound Alerts</h3>
@@ -454,7 +446,6 @@ export class NotificationPreferencesComponent implements OnInit {
             quietHoursStart: this.preferences.quietHoursStart || undefined,
             quietHoursEnd: this.preferences.quietHoursEnd || undefined,
             groupByContext: this.preferences.groupByContext,
-            desktopNotifications: this.preferences.desktopNotificationsEnabled,
             soundEnabled: this.preferences.soundEnabled,
         };
 
@@ -502,7 +493,6 @@ export class NotificationPreferencesComponent implements OnInit {
             quietHoursStart: undefined,
             quietHoursEnd: undefined,
             groupByContext: true,
-            desktopNotifications: true,
             soundEnabled: true,
             securityDigestEnabled: true,
         };
