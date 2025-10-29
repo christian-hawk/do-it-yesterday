@@ -27,7 +27,7 @@ def test_format_multiple_errors():
     assert "Expected number, got string" in formatted
 
 
-def test_format_more_than_five_errors():
+def test_format_more_than_30_errors():
     errors = [
         {"path": "$.field1", "message": "Error 1"},
         {"path": "$.field2", "message": "Error 2"},
@@ -35,15 +35,47 @@ def test_format_more_than_five_errors():
         {"path": "$.field4", "message": "Error 4"},
         {"path": "$.field5", "message": "Error 5"},
         {"path": "$.field6", "message": "Error 6"},
-        {"path": "$.field7", "message": "Error 7"}
+        {"path": "$.field7", "message": "Error 7"},
+        {"path": "$.field8", "message": "Error 8"},
+        {"path": "$.field9", "message": "Error 9"},
+        {"path": "$.field10", "message": "Error 10"},
+        {"path": "$.field11", "message": "Error 11"},
+        {"path": "$.field12", "message": "Error 12"},
+        {"path": "$.field13", "message": "Error 13"},
+        {"path": "$.field14", "message": "Error 14"},
+        {"path": "$.field15", "message": "Error 15"},
+        {"path": "$.field16", "message": "Error 16"},
+        {"path": "$.field17", "message": "Error 17"},
+        {"path": "$.field18", "message": "Error 18"},
+        {"path": "$.field19", "message": "Error 19"},
+        {"path": "$.field20", "message": "Error 20"},
+        {"path": "$.field21", "message": "Error 21"},
+        {"path": "$.field22", "message": "Error 22"},
+        {"path": "$.field23", "message": "Error 23"},
+        {"path": "$.field24", "message": "Error 24"},
+        {"path": "$.field25", "message": "Error 25"},
+        {"path": "$.field26", "message": "Error 26"},
+        {"path": "$.field27", "message": "Error 27"},
+        {"path": "$.field28", "message": "Error 28"},
+        {"path": "$.field29", "message": "Error 29"},
+        {"path": "$.field30", "message": "Error 30"},
+        {"path": "$.field31", "message": "Error 31"},
+        {"path": "$.field32", "message": "Error 32"},
+        {"path": "$.field33", "message": "Error 33"},
+        {"path": "$.field34", "message": "Error 34"},
+        {"path": "$.field35", "message": "Error 35"},
+        {"path": "$.field36", "message": "Error 36"},
+        {"path": "$.field37", "message": "Error 37"},
+        {"path": "$.field38", "message": "Error 38"},
     ]
     formatted = format_validation_errors(errors)
 
     assert "$.field1" in formatted
     assert "$.field5" in formatted
-    assert "$.field6" not in formatted
-    assert "$.field7" not in formatted
-    assert "... and 2 more errors" in formatted
+    assert "$.field19" in formatted
+    assert "$.field36" not in formatted
+    assert "$.field31" not in formatted
+    assert "... and 8 more errors" in formatted
 
 
 def test_format_empty_errors():
