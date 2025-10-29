@@ -15,10 +15,8 @@ from src.shared.models.session import Conversation, ConversationMessage
 from src.shared.services import S3Service
 from src.shared.utils import get_logger
 
-# Initialize logger
 logger = get_logger("llm_task")
 
-# Gemini API configuration
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY')
 GEMINI_MODEL = 'gemini-2.5-pro'
 # Allow URL override for testing (defaults to production URL)
@@ -26,10 +24,9 @@ GEMINI_API_URL = os.environ.get(
     'GEMINI_API_URL',
     f'https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent'
 )
-# SSL verification (defaults to True for production)
+
 GEMINI_SSL_VERIFY = os.environ.get('GEMINI_SSL_VERIFY', 'true').lower() != 'false'
 
-# Initialize services
 BUCKET_NAME = os.environ['BUCKET_NAME']
 ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
 
@@ -99,9 +96,12 @@ def build_system_prompt(schema: dict) -> str:
                             1.  Use the JSON Schema below only as a **blueprint** for the structure of your output.
                             2.  Your output must be a single, clean JSON **object** containing the extracted data.
                             3.  **DO NOT** include any JSON Schema keywords in your final output. The output MUST NOT contain keys like "type", "properties", "title", "description", "$ref", "definitions", or "items".
-                            4.  **NEVER INVENT OR HALLUCINATE DATA.** If a value is not found in the document, use `null` for that field. Do not omit the key.
+                            4.  **NEVER INVENT OR HALLUCINATE DATA.** If a value is not found in the document, omit the key.
                             5.  **ONLY extract data that explicitly exists in the document.** Do not make assumptions, infer missing data, or create placeholder values.
-                            6.  Your response must contain ONLY the JSON object and nothing else.
+                            6.  **STRICT DATA FIDELITY:** Do not alter, correct, or reinterpret data to fit the schema. Your task is to extract, not to correct.
+                            7.  **OMIT INVALID FIELDS:** If the source text is clearly not a valid representation for the required data type, you **MUST OMIT** the field.
+                            8.  **A MISSING FIELD IS CORRECT; AN INVENTED FIELD IS A CRITICAL ERROR.**
+                            9.  Your response must contain ONLY the JSON object and nothing else.
 
                             <JSON Schema>
                             {json.dumps(schema, indent=2)}
@@ -143,6 +143,7 @@ def build_payload(system_prompt: str, contents: list[dict]) -> dict:
         },
         'contents': contents,
         'generationConfig': {
+            'seed': 422442192,
             'temperature': 0,
             'responseMimeType': 'application/json'
         }
