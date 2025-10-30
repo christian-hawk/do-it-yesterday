@@ -13,5 +13,3 @@ export class ShipmentDocumentsRepository extends BaseRepository<ShipmentDocument
         super(repository.target, repository.manager, repository.queryRunner);
     }
 }
-
-

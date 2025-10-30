@@ -144,6 +144,7 @@ export class NotificationsService {
             readAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
             priority: 'normal',
             createdAt: new Date(Date.now() - 1000 * 60 * 60 * 3), // 3 hours ago
+            updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 2),
         },
         {
             id: '10',
@@ -156,6 +157,7 @@ export class NotificationsService {
             isRead: true,
             readAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
             createdAt: new Date(Date.now() - 1000 * 60 * 60 * 25), // 25 hours ago
+            updatedAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
         },
     ];
 

@@ -89,7 +89,7 @@ export class ClientInformationRecordRepository
         } catch (error) {
             await this.dataSource.query('ROLLBACK');
             // Do not crash the app on startup for DDL race conditions; log for visibility
-            // eslint-disable-next-line no-console
+
             console.error('Failed to setupDocumentNumberUniqueConstraint:', error);
         } finally {
             try {

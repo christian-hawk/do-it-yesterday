@@ -11,6 +11,9 @@ import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
 import { DialogService } from '@/app/core/services/dialog.service';
+import { ValidationDisplayComponent } from '@/app/shared/components/validation-display/validation-display.component';
+import { ValidationBadgeComponent } from '@/app/shared/components/validation-badge/validation-badge.component';
+import { PROCESSING_TIMEOUT_MS } from '@/app/core/constants/app.constants';
 
 interface DocumentDetail {
     id: string;
@@ -22,11 +25,14 @@ interface DocumentDetail {
     confidence?: number | null; // Document-level confidence (0-1 scale, average of all field confidences)
     parsedFields?: any[];
     tables?: any[];
+    updatedAt?: string | Date; // When document was last updated
+    createdAt?: string | Date; // When document was created
 }
 
 interface ShipmentDetail {
     id: string;
     customer?: string | null;
+    customerName?: string | null;
     assigneeName?: string | null;
     assigneeTitle?: string | null;
     shipmentRef?: string | null;
@@ -44,7 +50,7 @@ interface ShipmentDetail {
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ValidationDisplayComponent, ValidationBadgeComponent],
     template: `
         <qc-header title="Release {{ shipment?.shipmentRef || shipment?.id?.slice(0,8) || '' }}"></qc-header>
         <div class="p-10">
@@ -59,7 +65,7 @@ interface ShipmentDetail {
                 </div>
 
                 <!-- Tabbed Interface -->
-                <p-tabView>
+                <p-tabView [(activeIndex)]="activeTabIndex">
                     <!-- Tab 1: Overview -->
                     <p-tabPanel header="Overview">
                         <div class="space-y-4">
@@ -67,7 +73,7 @@ interface ShipmentDetail {
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-sm mb-1">Customer</label>
-                                    <input class="border rounded px-3 py-2 w-full opacity-70" [disabled]="true" [ngModel]="s.customer" />
+                                    <input class="border rounded px-3 py-2 w-full opacity-70" [disabled]="true" [ngModel]="s.customerName" />
                                 </div>
                                 
                                 <div>
@@ -94,14 +100,110 @@ interface ShipmentDetail {
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Quality Control Officer Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Quality Control Officer (QCO) Review</h3>
+                            <div class="space-y-2">
+                                <div *ngFor="let field of qcoReviewFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
+                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
+                                    <span class="text-sm text-neutral-900">{{ getFieldValue(field) || '—' }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Receiving Report Upload (REQUIRED FIRST) -->
+                        <div class="border-1 rounded-lg overflow-hidden shadow-qc p-6"
+                             [ngClass]="{
+                                'border-amber-300 bg-amber-50': !hasReceivingReport(),
+                                'border-green-300 bg-green-50': hasReceivingReport() && isReceivingReportValidated(),
+                                'border-blue-300 bg-blue-50': hasReceivingReport() && !isReceivingReportValidated()
+                             }">
+                            <div class="flex items-start gap-3 mb-4">
+                                <div class="text-2xl">
+                                    {{ !hasReceivingReport() ? '📋' : (isReceivingReportValidated() ? '✅' : '⏳') }}
+                                </div>
+                                <div class="flex-1">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <h3 class="text-lg font-semibold">
+                                            Step 1: Upload Receiving Report
+                                            <span class="text-xs px-2 py-1 rounded-full bg-red-100 text-red-700 ml-2">REQUIRED FIRST</span>
+                                        </h3>
+                                        <button *ngIf="hasReceivingReport() && getReceivingReportDocId() && getReceivingReportStatus() !== 'Failed' && (getReceivingReportStatus() === 'Parsed' || getReceivingReportStatus() === 'Completed' || getReceivingReportStatus() === 'Reviewed')"
+                                                class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
+                                                (click)="goToReviewTab()">
+                                            Review Parsed Data
+                                        </button>
+                                    </div>
+                                    <p class="text-sm" [ngClass]="{
+                                        'text-amber-800': !hasReceivingReport(),
+                                        'text-green-800': hasReceivingReport() && isReceivingReportValidated(),
+                                        'text-blue-800': hasReceivingReport() && !isReceivingReportValidated()
+                                    }">
+                                        {{ getReceivingReportStatusMessage() }}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Upload form (only show if not uploaded yet) -->
+                            <div *ngIf="!hasReceivingReport()" class="space-y-3">
+                                <div class="flex gap-3 items-center">
+                                    <label class="bg-neutral-800 text-white px-3 py-2 rounded cursor-pointer text-sm">
+                                        Choose Receiving Report
+                                        <input type="file" class="hidden" (change)="onReceivingReportFile($event)" accept=".pdf,.jpg,.jpeg,.png" />
+                                    </label>
+                                    <span class="text-sm text-neutral-700 flex-1">{{ receivingReportFileName || 'No file selected' }}</span>
+                                    <button class="bg-lime-600 text-white px-4 py-2 rounded disabled:opacity-50 hover:bg-lime-700 transition-colors text-sm font-medium flex items-center gap-2"
+                                            (click)="uploadReceivingReport()"
+                                            [disabled]="!pendingReceivingReportFile || isUploadingReceivingReport"
+                                            *canAccess="'update'" canAccessSubject="'shipments'">
+                                        <i class="pi pi-spin pi-spinner" *ngIf="isUploadingReceivingReport"></i>
+                                        {{ isUploadingReceivingReport ? 'Uploading...' : 'Upload' }}
+                                    </button>
+                                </div>
+                                <p class="text-xs text-amber-700">
+                                    ℹ️ The Receiving Report establishes the lot number for this shipment. All other documents will be validated against it.
+                                </p>
+                            </div>
+
+                            <!-- Show validation status if uploaded -->
+                           <!-- <div *ngIf="hasReceivingReport() && !isReceivingReportValidated()" class="mt-3">
+                                <qc-validation-display [shipmentId]="s.id" [documentId]="getReceivingReportDocId()"></qc-validation-display>
+                            </div> -->
+
+                            <!-- Show success message if validated -->
+                            <div *ngIf="isReceivingReportValidated()" class="mt-3 p-3 bg-green-100 border border-green-300 rounded-lg">
+                                <p class="text-sm text-green-800 font-medium">
+                                    ✓ Receiving Report processed successfully! You can now upload other documents.
+                                </p>
+                            </div>
+                        </div>
                         </div>
                     </p-tabPanel>
 
                     <!-- Tab 2: Documents & Checklist -->
                     <p-tabPanel header="Documents">
+                        <!-- Receiving Report Gate -->
+                        <div *ngIf="!isReceivingReportValidated()" class="border-1 border-amber-300 bg-amber-50 rounded-lg overflow-hidden shadow-qc p-6 mb-4">
+                            <div class="flex items-center gap-3">
+                                <span class="text-3xl">🔒</span>
+                                <div>
+                                    <h3 class="text-lg font-semibold text-amber-900">Document Upload Locked</h3>
+                                    <p class="text-sm text-amber-800">
+                                        Please upload and validate the <strong>Receiving Report</strong> in the Overview tab first.
+                                        This establishes the lot number for cross-document validation.
+                                    </p>
+                                    <p class="text-xs text-amber-700 mt-2">
+                                        Status: {{ getReceivingReportStatusMessage() }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Upload Form -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Upload Documents</h3>
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6"
+                             [class.opacity-50]="!isReceivingReportValidated()">
+                            <h3 class="text-lg font-semibold mb-4">Upload Additional Documents</h3>
                             <div class="flex flex-col gap-3">
                                 <div class="flex gap-3 items-center">
                                     <label class="text-sm font-medium w-32">Document Type</label>
@@ -150,7 +252,8 @@ interface ShipmentDetail {
                                     <span class="text-sm text-neutral-700 flex-1">{{ selectedFileName || 'No file selected' }}</span>
                                     <button class="bg-lime-600 text-white px-4 py-2 rounded disabled:opacity-50 hover:bg-lime-700 transition-colors text-sm font-medium flex items-center gap-2"
                                             (click)="uploadDocument()"
-                                            [disabled]="!pendingFile || isUploading"
+                                            [disabled]="!pendingFile || isUploading || !isReceivingReportValidated()"
+                                            [title]="!isReceivingReportValidated() ? 'Please upload and validate Receiving Report first' : ''"
                                             *canAccess="'update'" canAccessSubject="'shipments'">
                                         <i class="pi pi-spin pi-spinner" *ngIf="isUploading"></i>
                                         {{ isUploading ? 'Uploading...' : 'Upload' }}
@@ -266,7 +369,7 @@ interface ShipmentDetail {
                             <h3 class="text-lg font-semibold mb-4">Review & Accept Parsed Fields</h3>
                             <p class="text-sm text-neutral-600 mb-4">Review the AI-extracted data from each document. Edit values if needed, then click "Accept All" to confirm. Once accepted, you can still edit and click "Update" to save changes.</p>
                             <div class="space-y-6">
-                                <div *ngFor="let d of s.documents" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25">
+                                <div *ngFor="let d of s.documents; trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25">
                                     <div class="flex items-start justify-between mb-4 pb-3 border-b border-neutral-150">
                                         <div>
                                             <div class="flex items-center gap-2">
@@ -282,25 +385,17 @@ interface ShipmentDetail {
                                                       [ngClass]="{
                                                           'bg-green-100 text-green-800': d.displayStatus === 'Completed',
                                                           'bg-neutral-100 text-neutral-600': d.displayStatus === 'Pending',
-                                                          'bg-purple-100 text-purple-800': d.displayStatus === 'Archived'
+                                                          'bg-purple-100 text-purple-800': d.displayStatus === 'Archived',
+                                                          'bg-red-100 text-red-800': d.displayStatus === 'Failed'
                                                       }">
                                                     {{ d.displayStatus }}
-                                                </span>
-                                                <!-- Document-level confidence badge -->
-                                                <span class="text-xs px-2 py-0.5 rounded-full font-medium"
-                                                      *ngIf="d.confidence !== null && d.confidence !== undefined && !d.isProcessing"
-                                                      [ngClass]="{
-                                                          'bg-red-100 text-red-800': d.confidence < 0.7,
-                                                          'bg-yellow-100 text-yellow-800': d.confidence >= 0.7 && d.confidence < 0.9,
-                                                          'bg-green-100 text-green-800': d.confidence >= 0.9
-                                                      }"
-                                                      [title]="'Average confidence across all extracted fields'">
-                                                    {{ (d.confidence * 100).toFixed(0) }}% confidence
                                                 </span>
                                                 <!-- Reviewed badge -->
                                                 <span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800" *ngIf="fieldsAccepted[d.id] && !fieldsChanged[d.id]">
                                                     ✓ Reviewed
                                                 </span>
+                                                <!-- Validation badge -->
+                                                <qc-validation-badge [shipmentId]="s.id" [documentId]="d.id"></qc-validation-badge>
                                             </div>
                                             <div class="flex items-center gap-2">
                                                 <a class="text-xs text-blue-600 hover:text-blue-800 underline cursor-pointer"
@@ -314,23 +409,43 @@ interface ShipmentDetail {
                                         </div>
                                         <button class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
-                                                (click)="bulkAcceptDocument(d.id)"
+                                                (click)="confirmAndAcceptDocument(d.id)"
                                                 [disabled]="d.displayStatus === 'Archived' || !(parsedFields[d.id] || []).length || (fieldsAccepted[d.id] && !fieldsChanged[d.id])"
                                                 *canAccess="'update'" canAccessSubject="'shipments'">
                                             {{ d.displayStatus === 'Archived' ? 'Archived' : (fieldsAccepted[d.id] ? 'Update' : 'Accept All') }}
                                         </button>
                                     </div>
-                                    <!-- Processing indicator -->
-                                    <div *ngIf="d.isProcessing" class="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg mb-4">
+                                    <!-- Processing indicator - Stuck/Failed -->
+                                    <div *ngIf="d.isProcessing && isDocumentStuck(d)" class="flex items-center gap-3 p-4 bg-red-50 border border-red-300 rounded-lg mb-4">
+                                        <i class="pi pi-exclamation-triangle text-red-600 text-xl"></i>
+                                        <div class="flex-1">
+                                            <div class="font-medium text-red-900">Processing Failed or Stuck</div>
+                                            <div class="text-sm text-red-700">
+                                                This document has been processing for {{ getProcessingTimeMinutes(d) }} minutes.
+                                                It may have failed. Please try re-uploading the document or contact support.
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Processing indicator - Active -->
+                                    <div *ngIf="d.isProcessing && !isDocumentStuck(d)" class="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg mb-4">
                                         <i class="pi pi-spin pi-spinner text-blue-600 text-xl"></i>
                                         <div>
                                             <div class="font-medium text-blue-900">Processing Document</div>
-                                            <div class="text-sm text-blue-700">Our AI is extracting data from this document. This may take a few minutes.</div>
+                                            <div class="text-sm text-blue-700">
+                                                Our AI is extracting data from this document. This may take a few minutes.
+                                                <span *ngIf="getProcessingTimeMinutes(d) > 0">({{ getProcessingTimeMinutes(d) }} min elapsed)</span>
+                                            </div>
                                         </div>
                                     </div>
                                     <div *ngIf="(parsedFields[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
                                         No parsed fields available for this document.
                                     </div>
+
+                                    <!-- Validation Results -->
+                                    <div class="mb-6" *ngIf="(parsedFields[d.id] || []).length > 0 && !d.isProcessing">
+                                        <qc-validation-display [shipmentId]="s.id" [documentId]="d.id"></qc-validation-display>
+                                    </div>
+
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
                                             <div>
@@ -384,7 +499,7 @@ interface ShipmentDetail {
                                 </div>
                             </div>
                             <div *ngIf="disposition.documents?.length" class="space-y-4">
-                                <div *ngFor="let d of disposition.documents" class="border-1 border-neutral-150 rounded p-4">
+                                <div *ngFor="let d of disposition.documents; trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded p-4">
                                     <div class="flex items-center justify-between mb-2">
                                         <div class="font-medium">{{ d.type }} · {{ d.filename }}</div>
                                         <a class="text-xs text-blue-600 hover:text-blue-800 underline cursor-pointer"
@@ -406,11 +521,8 @@ interface ShipmentDetail {
                     <p-tabPanel header="Validation & Export">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-2">Validation Summary</h3>
-                            <ul class="list-disc ms-6 text-sm">
-                                <li *ngFor="let m of validationMessages">{{ m }}</li>
-                                <li *ngIf="validationMessages.length === 0">No issues detected.</li>
-                            </ul>
+                            <h3 class="text-lg font-semibold mb-4">Shipment Validation Summary</h3>
+                            <qc-validation-display [shipmentId]="s.id"></qc-validation-display>
                         </div>
 
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
@@ -478,6 +590,27 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     steps: Array<{ name: string; status: string; order: number }> = [];
     canExport = false;
 
+    // Receiving Report specific
+    pendingReceivingReportFile: File | null = null;
+    receivingReportFileName = '';
+    isUploadingReceivingReport = false;
+
+    // Tab management
+    activeTabIndex: number = 0;
+
+    qcoReviewFields = [
+        { label: 'QCI Customer', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.customer_name_or_code' },
+        { label: 'Receiving Date', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.date_of_receipt', isDate: true },
+        { label: 'Receiving#', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.document_number' },
+        { label: 'Brand, Product Name, Size', documentType: 'BatchCertificate', fieldKey: 'product_information.product_name' },
+        { label: 'Product Item Code', documentType: 'CertificateOfAnalysis', fieldKey: 'metadata.product_name' },
+        { label: 'DIN/NPN?', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number', isDINToggle: true },
+        { label: 'DIN/NPN#', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number' },
+        { label: 'Lot#', documentType: 'BatchCertificate', fieldKey: 'product_information.batch_lot_number' },
+        { label: 'Fabricator', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.client_supplier_shipper' },
+        { label: 'Warehouse', documentType: 'BatchCertificate', fieldKey: 'manufacturer_information.manufacturer_address' }
+    ];
+
     ngOnInit(): void {
         this.id = this.route.snapshot.paramMap.get('id') || '';
         this.load();
@@ -497,34 +630,42 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.stopPolling();
     }
 
-    load(): void {
+    /**
+     * TrackBy function to prevent unnecessary component re-renders in *ngFor
+     * This stops validation badges from re-fetching data on every change detection cycle
+     */
+    trackByDocumentId(index: number, document: DocumentDetail): string {
+        return document.id;
+    }
+
+    load(includeDisposition = true): void {
         // Single API call now returns EVERYTHING: shipment, documents with parsedFields, checklist, and steps
         this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).subscribe((res) => {
             this.shipment = res.data;
-            
+
             // Validation messages
             this.validationMessages = [];
             if (!this.shipment?.customer) this.validationMessages.push('Customer not set');
             if (!this.shipment?.assigneeName) this.validationMessages.push('Assignee not set');
-            
+
             // Parse fields are now included in each document object (no more N+1 queries!)
             (this.shipment?.documents || []).forEach((d: any) => {
                 const fields = Array.isArray(d.parsedFields) ? d.parsedFields : [];
-                
+
                 this.parsedFields[d.id] = fields.map((x: any) => {
                     // IMPORTANT: If field is accepted, prioritize ALL accepted values first
                     // Otherwise, dates stored in valueText will override acceptedValueDate!
                     let originalValue;
                     if (x.isAccepted) {
                         // Field has been accepted - use accepted values ONLY
-                        originalValue = x.acceptedValueText ?? x.acceptedValueNumber ?? 
+                        originalValue = x.acceptedValueText ?? x.acceptedValueNumber ??
                                        x.acceptedValueBoolean ?? x.acceptedValueDate;
                     } else {
                         // Field not yet accepted - use original AI-extracted values
-                        originalValue = x.valueText ?? x.valueNumber ?? 
+                        originalValue = x.valueText ?? x.valueNumber ??
                                        x.valueBoolean ?? x.valueDate;
                     }
-                    
+
                     return {
                         fieldKey: x.fieldKey,
                         confidence: x.confidence,
@@ -544,8 +685,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             this.canExport = this.getProgressPercent() === 100;
         });
 
-        // Load disposition view (still separate as it's a different aggregated structure)
-        this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/disposition`).subscribe((r) => (this.disposition = r?.data));
+        // Load disposition view only when needed (initial load or explicit request)
+        // Don't reload disposition on every poll - it's heavy and rarely changes during document processing
+        if (includeDisposition) {
+            this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/disposition`).subscribe((r) => (this.disposition = r?.data));
+        }
     }
 
     save(): void {
@@ -747,15 +891,59 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         }).length;
     }
 
+    /**
+     * Check if a document has been stuck in processing for too long
+     */
+    isDocumentStuck(document: DocumentDetail): boolean {
+        const now = new Date().getTime();
+
+        if (!document.isProcessing) return false;
+
+        const updatedAt = document.updatedAt ? new Date(document.updatedAt).getTime() : 0;
+        const createdAt = document.createdAt ? new Date(document.createdAt).getTime() : 0;
+        const lastChangeTime = Math.max(updatedAt, createdAt);
+
+        if (lastChangeTime === 0) return false; // No timestamp, can't determine
+
+        const elapsedTime = now - lastChangeTime;
+        return elapsedTime > PROCESSING_TIMEOUT_MS;
+    }
+
+    /**
+     * Get processing time in minutes for a document
+     */
+    getProcessingTimeMinutes(document: DocumentDetail): number {
+        const now = new Date().getTime();
+        const updatedAt = document.updatedAt ? new Date(document.updatedAt).getTime() : 0;
+        const createdAt = document.createdAt ? new Date(document.createdAt).getTime() : 0;
+        const lastChangeTime = Math.max(updatedAt, createdAt);
+
+        if (lastChangeTime === 0) return 0;
+
+        const elapsedTime = now - lastChangeTime;
+        return Math.round(elapsedTime / 1000 / 60);
+    }
+
     hasProcessingDocuments(): boolean {
-        return (this.shipment?.documents || []).some((d: any) => d.isProcessing);
+        return (this.shipment?.documents || []).some((d: any) => {
+            if (!d.isProcessing) return false;
+
+            // Exclude stuck documents from active processing count
+            if (this.isDocumentStuck(d)) {
+                console.warn(`Document ${d.id} (${d.filename}) has been processing for ${this.getProcessingTimeMinutes(d)} minutes. Considering it failed.`);
+                return false;
+            }
+
+            return true; // Still actively processing
+        });
     }
 
     startPolling(): void {
         // Poll every 5 seconds to check for processing document updates
         this.pollingInterval = setInterval(() => {
             if (this.hasProcessingDocuments()) {
-                this.load();
+                // Only poll shipment endpoint during processing, skip heavy disposition endpoint
+                this.load(false);
             }
         }, 5000);
     }
@@ -790,6 +978,20 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return formattedWords
             .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
             .join(' ');
+    }
+
+    async confirmAndAcceptDocument(docId: string): Promise<void> {
+        const confirmed = await this.dialogService.confirm({
+            title: 'Accept Parsed Data',
+            message: 'Are you sure you want to accept all parsed fields from this document? This action cannot be undone.',
+            confirmLabel: 'Ignore errors and accept',
+            cancelLabel: 'Cancel',
+            type: 'warning'
+        });
+
+        if (confirmed) {
+            this.bulkAcceptDocument(docId);
+        }
     }
 
     bulkAcceptDocument(docId: string): void {
@@ -857,7 +1059,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     downloadDocument(docId: string, filename: string): void {
-        this.http.get<{ data: { data: { url : string} } }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${docId}/download-url`)
+        this.http.get<{ data: { data: { url: string } } }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${docId}/download-url`)
             .subscribe({
                 next: (response) => {
                     console.log("response", response)
@@ -875,6 +1077,142 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 }
             });
     }
+
+    // ==================== RECEIVING REPORT WORKFLOW ====================
+
+    hasReceivingReport(): boolean {
+        if (!this.shipment?.documents) return false;
+        return this.shipment.documents.some(d => d.type === 'ReceivingInspectionForm');
+    }
+
+    getReceivingReportDocId(): string | undefined {
+        if (!this.shipment?.documents) return undefined;
+        const doc = this.shipment.documents.find(d => d.type === 'ReceivingInspectionForm');
+        return doc?.id;
+    }
+
+    isReceivingReportValidated(): boolean {
+        const docId = this.getReceivingReportDocId();
+        if (!docId) return false;
+
+        // Check if document is parsed
+        const doc = this.shipment?.documents?.find(d => d.id === docId);
+        if (!doc || doc.displayStatus !== 'Completed') return false;
+
+        // For now, consider it validated if it's parsed
+        // In future, you can check validation results from the API
+        return true;
+    }
+
+    getReceivingReportStatus(): string {
+        if (!this.hasReceivingReport()) {
+            return 'Pending';
+        }
+
+        const doc = this.shipment?.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        if (!doc) return 'Pending';
+
+        return doc.displayStatus || 'Pending';
+    }
+
+    getReceivingReportStatusMessage(): string {
+        if (!this.hasReceivingReport()) {
+            return 'Not uploaded yet. Please upload the Receiving Report to proceed.';
+        }
+
+        const doc = this.shipment?.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        if (!doc) return 'Not found';
+
+        if (doc.isProcessing) {
+            return 'Processing... Our AI is extracting data from the document.';
+        }
+
+        if (doc.displayStatus === 'Pending') {
+            return 'Uploaded, waiting for processing...';
+        }
+
+        if (doc.displayStatus === 'Completed') {
+            return 'Processed and ready! You can now upload other documents.';
+        }
+
+        return doc.displayStatus || 'Unknown status';
+    }
+
+    onReceivingReportFile(event: any): void {
+        const file = event.target.files[0];
+        if (file) {
+            this.pendingReceivingReportFile = file;
+            this.receivingReportFileName = file.name;
+        }
+    }
+
+    uploadReceivingReport(): void {
+        if (!this.pendingReceivingReportFile) return;
+
+        this.isUploadingReceivingReport = true;
+        const formData = new FormData();
+        formData.append('file', this.pendingReceivingReportFile);
+        formData.append('documentType', 'ReceivingInspectionForm');
+
+        this.http.post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData)
+            .subscribe({
+                next: () => {
+                    this.isUploadingReceivingReport = false;
+                    this.pendingReceivingReportFile = null;
+                    this.receivingReportFileName = '';
+                    this.load(); // Reload to show the uploaded document
+                },
+                error: async (error) => {
+                    this.isUploadingReceivingReport = false;
+                    console.error('Error uploading Receiving Report:', error);
+                    await this.dialogService.error(
+                        error.error?.message || 'Failed to upload Receiving Report',
+                        'Upload Failed'
+                    );
+                }
+            });
+    }
+
+
+    getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
+        if (!this.shipment?.documents) return null;
+        
+        const doc = this.shipment.documents.find(d => d.type === documentType);
+        if (!doc?.parsedFields) return null;
+
+        const field = doc.parsedFields.find((f: any) => f.fieldKey === fieldKey);
+        if (!field) return null;
+
+        return extractValue(field);
+    }
+
+
+    getFieldValue(fieldConfig: { label: string; documentType: string; fieldKey: string; isDate?: boolean; isDINToggle?: boolean; isShipmentField?: boolean }): string | null {
+        const value = this.getFieldValueFromDocument(fieldConfig.documentType, fieldConfig.fieldKey);
+
+        if (value === null) return null;
+
+        if (fieldConfig.isDINToggle) {
+            return value ? 'DIN' : 'NPN';
+        }
+
+        if (fieldConfig.isDate) {
+            try {
+                const date = new Date(value);
+                return isNaN(date.getTime()) ? value : date.toLocaleDateString();
+            } catch {
+                return value;
+            }
+        }
+
+        return value;
+    }
+
+    goToReviewTab(): void {
+        // Switch to Review Parsed Data tab (index 2)
+        this.activeTabIndex = 2;
+    }
+
 }
 
 

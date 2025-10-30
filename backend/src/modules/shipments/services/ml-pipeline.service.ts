@@ -28,7 +28,9 @@ export class MLPipelineService {
         private httpService: HttpService,
         private schemaConverter: SchemaConverterService,
     ) {
-        this.mlEndpoint = this.configService.get<string>('ML_PIPELINE_ENDPOINT') || 'https://zxfxpjdbnn7hpbd3vgydsirjm40dbtbe.lambda-url.eu-central-1.on.aws/jobs';
+        this.mlEndpoint =
+            this.configService.get<string>('ML_PIPELINE_ENDPOINT') ||
+            'https://zxfxpjdbnn7hpbd3vgydsirjm40dbtbe.lambda-url.eu-central-1.on.aws/jobs';
         this.backendUrl = this.configService.get<string>('BACKEND_URL') || 'http://localhost:3000';
 
         this.logger.log(`MLPipelineService initialized with endpoint: ${this.mlEndpoint}`);
@@ -56,7 +58,9 @@ export class MLPipelineService {
 
             this.logger.log(`Sending request to ML endpoint: ${this.mlEndpoint}`);
             this.logger.log(`Payload summary: file_url="${payload.file_url}", callback_url="${payload.callback_url}"`);
-            this.logger.log(`Schema structure: ${JSON.stringify(payload.extraction_schema, null, 2).substring(0, 500)}...`);
+            this.logger.log(
+                `Schema structure: ${JSON.stringify(payload.extraction_schema, null, 2).substring(0, 500)}...`,
+            );
 
             // Lambda expects: { file_url, extraction_schema, callback_url }
             const response = await firstValueFrom(

@@ -134,5 +134,3 @@ export class DocumentProcessingService {
         return MOCK_TEMPLATES[documentType] || MOCK_TEMPLATES['Other'];
     }
 }
-
-

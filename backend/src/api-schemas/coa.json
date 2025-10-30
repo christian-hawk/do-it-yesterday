@@ -121,24 +121,6 @@
         },
         "required": ["parameter", "result"]
       }
-    },
-    "validation_checks": {
-      "type": "object",
-      "description": "Optional validation expectations for data integrity and cross-referencing.",
-      "properties": {
-        "product_name_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether the product name matches the MPD for this product/client."
-        },
-        "batch_lot_number_match_with_shipment": {
-          "type": "boolean",
-          "description": "Whether the batch/lot number matches the associated shipment data."
-        },
-        "test_results_verified_against_fpd": {
-          "type": "boolean",
-          "description": "Whether the test results have been checked against the FPD (Full Product Specification)."
-        }
-      }
     }
   },
   "required": ["metadata", "test_results"]

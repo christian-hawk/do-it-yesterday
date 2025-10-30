@@ -14,10 +14,7 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
         super(repository.target, repository.manager, repository.queryRunner);
     }
 
-    async addAssignees(
-        shipmentId: string,
-        assignees: Array<{ userId: string; role: string }>,
-    ): Promise<void> {
+    async addAssignees(shipmentId: string, assignees: Array<{ userId: string; role: string }>): Promise<void> {
         const repo = this.manager.getRepository(ShipmentAssigneeEntity);
         const rows = assignees.map((a) => repo.create({ shipmentId, userId: a.userId, role: a.role }));
         await repo.save(rows);
@@ -39,5 +36,3 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
         return rows.map((r) => ({ userId: r.userid || r.userId, role: r.role, email: r.email }));
     }
 }
-
-

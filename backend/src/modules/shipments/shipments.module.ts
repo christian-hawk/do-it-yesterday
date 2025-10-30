@@ -16,13 +16,23 @@ import {
     ShipmentAssigneeEntity,
     ShipmentChecklistItemEntity,
 } from './entities';
+import { DocumentFieldValidationEntity } from './entities/document-field-validation.entity';
 import { ShipmentsRepository } from './repositories/shipments.repository';
 import { DocumentProcessingService } from './services/document-processing.service';
 import { MLPipelineService } from './services/ml-pipeline.service';
 import { SchemaConverterService } from './services/schema-converter.service';
+import { FieldValidationService } from './services/field-validation.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
+import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
 import { AuditModule } from '@qc/modules/audit/audit.module';
+import { ProductsModule } from '@qc/modules/products/products.module';
+import {
+    ManufacturerValidator,
+    ProductValidator,
+    DocumentValidator,
+    SpecificationValidator,
+} from './validators';
 
 @Module({
     imports: [
@@ -32,6 +42,7 @@ import { AuditModule } from '@qc/modules/audit/audit.module';
             ShipmentDocumentEntity,
             DocumentParsedFieldEntity,
             DocumentTableEntity,
+            DocumentFieldValidationEntity,
             QualityReviewEntity,
             ExpiryVerificationEntity,
             FinalDispositionEntity,
@@ -41,6 +52,7 @@ import { AuditModule } from '@qc/modules/audit/audit.module';
         ]),
         HttpModule,
         AuditModule,
+        ProductsModule,
     ],
     controllers: [ShipmentsController],
     providers: [
@@ -48,10 +60,17 @@ import { AuditModule } from '@qc/modules/audit/audit.module';
         ShipmentsRepository,
         LotsRepository,
         ShipmentDocumentsRepository,
+        DocumentFieldValidationsRepository,
         DocumentProcessingService,
         MLPipelineService,
         SchemaConverterService,
+        FieldValidationService,
+        // Validators
+        ManufacturerValidator,
+        ProductValidator,
+        DocumentValidator,
+        SpecificationValidator,
     ],
-    exports: [ShipmentsService],
+    exports: [ShipmentsService, FieldValidationService],
 })
 export class ShipmentsModule {}

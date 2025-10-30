@@ -13,5 +13,3 @@ export class LotsRepository extends BaseRepository<LotEntity> {
         super(repository.target, repository.manager, repository.queryRunner);
     }
 }
-
-

@@ -142,40 +142,6 @@
         }
       },
       "required": ["authorized_signatory"]
-    },
-    "validation_checks": {
-      "type": "object",
-      "description": "Cross-validation checks performed post-ingestion with MPD, CIR, or shipment data.",
-      "properties": {
-        "product_name_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether product name matches MPD record."
-        },
-        "strength_potency_dosage_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether strength or potency matches MPD record."
-        },
-        "package_size_quantity_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether packaging details match MPD record."
-        },
-        "marketing_authorization_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether DIN/NPN number matches CIR data."
-        },
-        "manufacturer_name_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether manufacturer name matches CIR record."
-        },
-        "manufacturer_address_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether manufacturer address matches CIR record."
-        },
-        "batch_lot_number_match_with_shipment": {
-          "type": "boolean",
-          "description": "Whether batch or lot number matches existing shipment parameters."
-        }
-      }
     }
   },
   "required": [

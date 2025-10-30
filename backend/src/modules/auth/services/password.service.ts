@@ -130,16 +130,16 @@ export class PasswordService {
     public generateTemporaryPassword(length: number = 16): string {
         // Character set for password generation (excluding ambiguous characters)
         const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-        
+
         // Generate cryptographically secure random bytes
         const randomBytes = crypto.randomBytes(length);
         let password = '';
-        
+
         // Convert random bytes to password characters
         for (let i = 0; i < length; i++) {
             password += chars[randomBytes[i] % chars.length];
         }
-        
+
         return password;
     }
 

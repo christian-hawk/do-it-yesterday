@@ -107,9 +107,15 @@ export class AddShipmentsReleaseFeature20251010135418 implements MigrationInterf
                 created_at timestamptz NOT NULL DEFAULT now()
             );
         `);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS idx_shipment_assignees_shipment ON shipment_assignees(shipment_id);`);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS idx_shipment_assignees_user ON shipment_assignees(user_id);`);
-        await queryRunner.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_shipment_user_role ON shipment_assignees(shipment_id, user_id, role);`);
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS idx_shipment_assignees_shipment ON shipment_assignees(shipment_id);`,
+        );
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS idx_shipment_assignees_user ON shipment_assignees(user_id);`,
+        );
+        await queryRunner.query(
+            `CREATE UNIQUE INDEX IF NOT EXISTS uq_shipment_user_role ON shipment_assignees(shipment_id, user_id, role);`,
+        );
 
         // ========================================
         // 5. SHIPMENT DOCUMENTS TABLE
@@ -204,7 +210,9 @@ export class AddShipmentsReleaseFeature20251010135418 implements MigrationInterf
                 updated_at timestamptz DEFAULT now()
             )
         `);
-        await queryRunner.query(`CREATE INDEX IF NOT EXISTS idx_checklist_shipment ON shipment_checklist_items(shipment_id)`);
+        await queryRunner.query(
+            `CREATE INDEX IF NOT EXISTS idx_checklist_shipment ON shipment_checklist_items(shipment_id)`,
+        );
         await queryRunner.query(`CREATE INDEX IF NOT EXISTS idx_checklist_status ON shipment_checklist_items(status)`);
 
         // ========================================
@@ -291,28 +299,28 @@ export class AddShipmentsReleaseFeature20251010135418 implements MigrationInterf
         await queryRunner.query(`DROP TABLE IF EXISTS final_dispositions`);
         await queryRunner.query(`DROP TABLE IF EXISTS expiry_verifications`);
         await queryRunner.query(`DROP TABLE IF EXISTS quality_reviews`);
-        
+
         await queryRunner.query(`DROP INDEX IF EXISTS idx_checklist_status`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_checklist_shipment`);
         await queryRunner.query(`DROP TABLE IF EXISTS shipment_checklist_items`);
-        
+
         await queryRunner.query(`DROP INDEX IF EXISTS idx_steps_shipment`);
         await queryRunner.query(`DROP TABLE IF EXISTS shipment_steps`);
-        
+
         await queryRunner.query(`DROP TABLE IF EXISTS document_tables`);
         await queryRunner.query(`DROP TABLE IF EXISTS document_parsed_fields`);
-        
+
         await queryRunner.query(`DROP INDEX IF EXISTS idx_docs_type`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_docs_shipment`);
         await queryRunner.query(`DROP TABLE IF EXISTS shipment_documents`);
-        
+
         await queryRunner.query(`DROP INDEX IF EXISTS uq_shipment_user_role`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_shipment_assignees_user`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_shipment_assignees_shipment`);
         await queryRunner.query(`DROP TABLE IF EXISTS shipment_assignees`);
-        
+
         await queryRunner.query(`DROP TABLE IF EXISTS lots`);
-        
+
         await queryRunner.query(`DROP INDEX IF EXISTS idx_shipments_status`);
         await queryRunner.query(`DROP TABLE IF EXISTS shipments`);
 
@@ -334,4 +342,3 @@ export class AddShipmentsReleaseFeature20251010135418 implements MigrationInterf
         END $$;`);
     }
 }
-

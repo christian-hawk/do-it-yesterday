@@ -1,5 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+    Column,
+    CreateDateColumn,
+    DeleteDateColumn,
+    Entity,
+    JoinColumn,
+    ManyToOne,
+    PrimaryGeneratedColumn,
+    UpdateDateColumn,
+} from 'typeorm';
 import { ShipmentEntity } from './shipment.entity';
 
 @Entity('deviations')
@@ -37,5 +46,3 @@ export class DeviationEntity {
     @DeleteDateColumn({ type: 'timestamp', name: 'deleted_at', nullable: true })
     deletedAt?: Date | null;
 }
-
-

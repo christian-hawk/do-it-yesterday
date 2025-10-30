@@ -170,32 +170,6 @@
         }
       },
       "required": ["inspected_by", "inspection_date"]
-    },
-    "validation_checks": {
-      "type": "object",
-      "description": "Data validation and cross-verification expectations.",
-      "properties": {
-        "carrier_match_with_approved_list": {
-          "type": "boolean",
-          "description": "Whether carrier/transport details match approved carrier list for the client."
-        },
-        "product_name_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether the product name matches the MPD record."
-        },
-        "package_size_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether package size or quantity matches MPD specifications."
-        },
-        "inspection_flagged_by_ai": {
-          "type": "boolean",
-          "description": "Whether inspection data or comments were flagged by AI for anomalies or issues."
-        },
-        "batch_lot_number_match_with_shipment": {
-          "type": "boolean",
-          "description": "Whether lot or batch number matches any existing shipment record."
-        }
-      }
     }
   },
   "required": [

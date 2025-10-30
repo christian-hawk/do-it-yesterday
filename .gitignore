@@ -11,3 +11,9 @@
 /node_modules
 npm-debug.log
 /dist
+
+# Backup files
+*.old.ts
+*.old.js
+*.old.d.ts
+*.old.*.map

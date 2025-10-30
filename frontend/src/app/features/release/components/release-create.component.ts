@@ -40,15 +40,17 @@ export class ReleaseCreateComponent {
     customer = '';
     shipmentRef = '';
     assignees: string[] = [];
-    customerOptions = [
-        { label: 'Acme Pharma', value: 'Acme Pharma' },
-        { label: 'Jazz Pharmaceuticals', value: 'Jazz Pharmaceuticals' },
-    ];
+    customerOptions: { label: string; value: string }[] = [];
     assigneeOptions: { label: string; value: string }[] = [];
 
     constructor() {
-        // Load Disposition Consultants and Auditors
+        // Load Client Information Records
         const http = inject(HttpClient);
+        http.get<{ data: Array<{ id: string; clientName: string }> }>(`${APP_CONFIG.apiUrl}/client-information-records?page=1&limit=100`).subscribe((res) => {
+            this.customerOptions = res.data.map((client) => ({ label: client.clientName, value: client.id }));
+        });
+
+        // Load Disposition Consultants and Auditors
         http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Disposition%20Consultant`).subscribe((res) => {
             this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Consultant)`, value: u.id }))];
         });

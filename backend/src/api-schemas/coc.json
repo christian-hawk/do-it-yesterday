@@ -209,36 +209,6 @@
           "aliases": ["Country of Import", "Destination Country"]
         }
       }
-    },
-    "validation_checks": {
-      "type": "object",
-      "description": "Expected validation comparisons after ingestion.",
-      "properties": {
-        "manufacturer_name_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether the manufacturer name matches the MPD entry."
-        },
-        "manufacturer_address_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether the manufacturer address matches the MPD entry."
-        },
-        "product_description_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether the product description matches the MPD entry."
-        },
-        "certification_standards_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether certification standards align with CIR data."
-        },
-        "regulatory_product_numbers_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether the regulatory identifiers match CIR records."
-        },
-        "batch_lot_number_match_with_shipment": {
-          "type": "boolean",
-          "description": "Whether the batch/lot number matches shipment data."
-        }
-      }
     }
   },
   "required": ["metadata"]

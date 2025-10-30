@@ -43,4 +43,3 @@ export class ExpiryVerificationEntity {
     @DeleteDateColumn({ type: 'timestamp', name: 'deleted_at', nullable: true })
     deletedAt?: Date | null;
 }
-

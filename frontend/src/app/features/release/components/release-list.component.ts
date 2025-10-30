@@ -12,6 +12,7 @@ import { APP_CONFIG } from '@environments/environment';
 interface ShipmentItem {
     id: string;
     customer?: string | null;
+    customerName?: string | null;
     assigneeName?: string | null;
     shipmentRef?: string | null;
     lotNumbers?: string[];
@@ -86,7 +87,7 @@ interface ShipmentItem {
                                     </a>
                                 </td>
                                 <td>
-                                    <div class="font-semibold">{{ s.customer || '—' }}</div>
+                                    <div class="font-semibold">{{ s.customerName || '—' }}</div>
                                 </td>
                                 <td>{{ s.lotNumbers?.join(', ') || '—' }}</td>
                                 <td>
@@ -155,7 +156,7 @@ export class ReleaseListComponent implements OnInit {
         const term = (this.filterForm.get('searchTerm')?.value || '').toLowerCase();
         const filtered = this.allShipments().filter((s) => {
             return (
-                (s.customer || '').toLowerCase().includes(term) ||
+                (s.customerName || '').toLowerCase().includes(term) ||
                 (s.shipmentRef || '').toLowerCase().includes(term) ||
                 (s.lotNumbers || []).join(',').toLowerCase().includes(term)
             );

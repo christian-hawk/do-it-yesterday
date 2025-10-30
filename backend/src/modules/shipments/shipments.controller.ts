@@ -15,6 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { ShipmentsService, CreateShipmentRequestDto } from './shipments.service';
 import { JWTAuthGuard } from '@qc/modules/auth/guards/jwt-auth.guard';
 import { CaslAbilityGuard } from '@qc/modules/casl/guards';
@@ -274,5 +275,67 @@ export class ShipmentsController {
         console.log('=================================================');
 
         return this.shipmentsService.handleMLCallback(id, docId, body);
+    }
+
+    // ==================== VALIDATION ENDPOINTS ====================
+
+    @Get(':id/documents/:docId/validation-summary')
+    @HttpCode(HttpStatus.OK)
+    @Throttle({ default: { limit: 100, ttl: 60000 } })
+    @ApiOperation({ summary: 'Get validation summary for a specific document' })
+    @ApiResponse({ status: 200, description: 'Returns validation summary with all issues' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getDocumentValidationSummary(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+    ) {
+        return this.shipmentsService.getDocumentValidationSummary(docId);
+    }
+
+    @Get(':id/validation-summary')
+    @HttpCode(HttpStatus.OK)
+    @Throttle({ default: { limit: 100, ttl: 60000 } })
+    @ApiOperation({ summary: 'Get validation summary for entire shipment (all documents)' })
+    @ApiResponse({ status: 200, description: 'Returns aggregated validation summary across all documents' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getShipmentValidationSummary(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+    ) {
+        return this.shipmentsService.getShipmentValidationSummary(id);
+    }
+
+    @Post(':id/documents/:docId/validate')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually trigger validation for a document' })
+    @ApiResponse({ status: 200, description: 'Validation completed' })
+    @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
+    async validateDocument(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+    ) {
+        return this.shipmentsService.validateDocument(docId);
+    }
+
+    @Get(':id/documents/:docId/can-accept')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Check if document can be accepted (no blocking validation errors)' })
+    @ApiResponse({ status: 200, description: 'Returns whether document can be accepted' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async canAcceptDocument(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+    ) {
+        return this.shipmentsService.canAcceptDocument(docId);
+    }
+
+    @Get(':id/can-export')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Check if shipment can be exported (no blocking validation errors)' })
+    @ApiResponse({ status: 200, description: 'Returns whether shipment can be exported' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async canExportShipment(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+    ) {
+        return this.shipmentsService.canExportShipment(id);
     }
 }

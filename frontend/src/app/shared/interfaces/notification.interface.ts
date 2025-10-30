@@ -112,7 +112,7 @@ export interface Notification {
     priority: NotificationPriority;
     metadata?: Record<string, any>;
     createdAt: Date;
-    updatedAt: Date;
+    updatedAt?: Date;
 }
 
 export interface NotificationStats {

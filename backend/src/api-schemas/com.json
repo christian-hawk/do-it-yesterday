@@ -211,40 +211,6 @@
         }
       },
       "required": ["authorizing_person_name", "authorization_date"]
-    },
-    "validation_checks": {
-      "type": "object",
-      "description": "Cross-validation expectations for data integrity against MPD/CIR/shipment data.",
-      "properties": {
-        "product_name_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether product name matches MPD record."
-        },
-        "strength_potency_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether potency matches MPD specification."
-        },
-        "package_size_type_match_with_mpd": {
-          "type": "boolean",
-          "description": "Whether package details align with MPD specification."
-        },
-        "marketing_authorization_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether marketing authorization (DIN/NPN) matches CIR data."
-        },
-        "manufacturing_site_name_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether manufacturing site name matches CIR or MPD record."
-        },
-        "manufacturing_site_address_match_with_cir": {
-          "type": "boolean",
-          "description": "Whether site address matches CIR or MPD record."
-        },
-        "batch_lot_number_match_with_shipment": {
-          "type": "boolean",
-          "description": "Whether batch/lot number matches any recorded shipment lot."
-        }
-      }
     }
   },
   "required": [

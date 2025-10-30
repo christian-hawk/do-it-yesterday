@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+    Column,
+    CreateDateColumn,
+    DeleteDateColumn,
+    Entity,
+    OneToMany,
+    PrimaryGeneratedColumn,
+    UpdateDateColumn,
+} from 'typeorm';
 import { LotEntity } from './lot.entity';
 import { ShipmentDocumentEntity } from './shipment-document.entity';
 import { QualityReviewEntity } from './quality-review.entity';
@@ -31,7 +39,7 @@ export class ShipmentEntity {
     @Column({ type: 'text', nullable: true, name: 'assignee_title' })
     assigneeTitle: string | null;
 
-    @Column({ type: 'text', nullable: true })
+    @Column({ type: 'uuid', nullable: true })
     customer: string | null;
 
     @Column({ type: 'uuid', nullable: true, name: 'product_id' })
@@ -70,6 +78,18 @@ export class ShipmentEntity {
     @Column({ type: 'text', nullable: true, name: 'csv_export_uri' })
     csvExportUri: string | null;
 
+    @ApiProperty({ description: 'Number of validation errors across all documents' })
+    @Column({ type: 'int', default: 0, name: 'validation_errors_count' })
+    validationErrorsCount: number;
+
+    @ApiProperty({ description: 'Number of validation warnings across all documents' })
+    @Column({ type: 'int', default: 0, name: 'validation_warnings_count' })
+    validationWarningsCount: number;
+
+    @ApiProperty({ description: 'When shipment was last validated' })
+    @Column({ type: 'timestamp', nullable: true, name: 'last_validated_at' })
+    lastValidatedAt: Date | null;
+
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 
@@ -98,5 +118,3 @@ export class ShipmentEntity {
     @OneToMany(() => DeviationEntity, (dev) => dev.shipment)
     deviations: DeviationEntity[];
 }
-
-

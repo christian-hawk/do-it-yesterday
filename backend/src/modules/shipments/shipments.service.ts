@@ -10,9 +10,14 @@ import { DocumentProcessingService } from './services/document-processing.servic
 import { MLPipelineService } from './services/ml-pipeline.service';
 import { DocumentParsedFieldEntity } from './entities/document-parsed-field.entity';
 import { S3Service } from '@qc/modules/common/services';
+import { FieldValidationService } from './services/field-validation.service';
+import { ValidationType } from './interfaces/validation.interface';
+import { ProductService } from '@qc/modules/products/services/products.service';
+import { findBestMatch } from './utils/fuzzy-matching.util';
+import { PROCESSING_TIMEOUT_MS } from './constants';
 
 export interface CreateShipmentRequestDto {
-    customer?: string;
+    customer?: string; // Organization UUID
     lotNumbers?: string[];
     shipmentRef?: string;
     assignees?: Array<{ userId: string; role: string }>;
@@ -20,7 +25,8 @@ export interface CreateShipmentRequestDto {
 
 export interface ShipmentResponseDto {
     id: string;
-    customer?: string | null;
+    customer?: string | null; // Organization UUID
+    customerName?: string | null; // Organization name from join
     assigneeName?: string | null;
     assigneeTitle?: string | null;
     lotNumbers?: string[];
@@ -40,6 +46,8 @@ export class ShipmentsService {
         private readonly docService: DocumentProcessingService,
         private readonly mlPipelineService: MLPipelineService,
         private readonly s3Service: S3Service,
+        private readonly fieldValidationService: FieldValidationService,
+        private readonly productsService: ProductService,
     ) {}
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
@@ -96,9 +104,21 @@ export class ShipmentsService {
         );
 
         const lotEntities = payload.lotNumbers ?? [];
+
+        // Get customer name from client_information_records table
+        let customerName: string | null = null;
+        if (shipment.customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [shipment.customer],
+            );
+            customerName = client[0]?.client_name || null;
+        }
+
         return {
             id: shipment.id,
             customer: shipment.customer,
+            customerName,
             lotNumbers: lotEntities,
             shipmentRef: shipment.shipmentRef,
             createdAt: shipment.createdAt,
@@ -107,12 +127,28 @@ export class ShipmentsService {
 
     async listShipments(): Promise<ShipmentResponseDto[]> {
         const list = await this.shipmentsRepository.find({ order: { createdAt: 'DESC' } as any });
+
+        // Get all unique customer IDs (filter out non-UUID values)
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const customerIds = [...new Set(list.map((s) => s.customer).filter((c) => c && uuidRegex.test(c)))];
+
+        // Batch fetch client names from client_information_records
+        const clientMap = new Map<string, string>();
+        if (customerIds.length > 0) {
+            const clients = await this.shipmentsRepository.manager.query(
+                `SELECT id, client_name FROM client_information_records WHERE id = ANY($1) AND deleted_at IS NULL`,
+                [customerIds],
+            );
+            clients.forEach((client: any) => clientMap.set(client.id, client.client_name));
+        }
+
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
             const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
             results.push({
                 id: s.id,
                 customer: s.customer,
+                customerName: s.customer ? clientMap.get(s.customer) || null : null,
                 assigneeName: s.assigneeName,
                 assigneeTitle: s.assigneeTitle,
                 lotNumbers: lots.map((l) => l.lotNumber),
@@ -130,6 +166,16 @@ export class ShipmentsService {
     async getShipment(id: string, user?: any): Promise<any> {
         const shipment = await this.shipmentsRepository.findOne({ where: { id } as any });
         if (!shipment) return null;
+
+        // Get customer name from client_information_records table
+        let customerName: string | null = null;
+        if (shipment.customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [shipment.customer],
+            );
+            customerName = client[0]?.client_name || null;
+        }
 
         // Auto-seed checklist if missing (for existing shipments created before checklist feature)
         const checklistCount = await this.shipmentsRepository.manager.query(
@@ -175,9 +221,9 @@ export class ShipmentsService {
         if (docIds.length > 0) {
             // Single query to get all parsed fields for all documents (sorted by field_key for consistency)
             const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
-            allFields = await fieldsRepo.find({ 
+            allFields = await fieldsRepo.find({
                 where: { documentId: In(docIds) } as any,
-                order: { fieldKey: 'ASC' } as any
+                order: { fieldKey: 'ASC' } as any,
             });
 
             // Single query to get all tables for all documents
@@ -190,7 +236,7 @@ export class ShipmentsService {
         // Group fields by document ID
         const fieldsByDocId = new Map<string, any[]>();
         for (const field of allFields) {
-            const docId = (field as any).documentId;
+            const docId = field.documentId;
             if (!fieldsByDocId.has(docId)) {
                 fieldsByDocId.set(docId, []);
             }
@@ -224,6 +270,22 @@ export class ShipmentsService {
                 displayStatus = 'Completed';
             } else if (displayStatus === 'Archived') {
                 displayStatus = 'Archived';
+            }
+
+            // Check if document is stuck (processing for more than 1 hour)
+            if (displayStatus === 'Processing') {
+                const now = new Date().getTime();
+                const updatedAt = docAny.updatedAt ? new Date(docAny.updatedAt).getTime() : 0;
+                const createdAt = docAny.createdAt ? new Date(docAny.createdAt).getTime() : 0;
+                const lastChangeTime = Math.max(updatedAt, createdAt);
+
+                if (lastChangeTime > 0) {
+                    const elapsedTime = now - lastChangeTime;
+                    if (elapsedTime > PROCESSING_TIMEOUT_MS) {
+                        // Document has been processing for too long - mark as Failed
+                        displayStatus = 'Failed';
+                    }
+                }
             }
 
             // Use document-level confidence from database (set by ML pipeline)
@@ -263,6 +325,7 @@ export class ShipmentsService {
 
         const result = {
             ...shipment,
+            customerName,
             lotNumbers: lots.map((l) => l.lotNumber),
             documents: enrichedDocuments,
             assignees,
@@ -273,7 +336,7 @@ export class ShipmentsService {
             progressPercent: (shipment as any).progressPercent,
             isDraft: (shipment as any).isDraft,
         };
-        
+
         return result;
     }
 
@@ -439,9 +502,6 @@ export class ShipmentsService {
 
             this.logger.log(`Document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
 
-            // Update progress
-            await this.updateProgress(shipmentId);
-
             return {
                 documentId: doc.id,
                 documentType,
@@ -451,10 +511,7 @@ export class ShipmentsService {
             };
         } catch (error) {
             // If upload or ML submission fails, mark document as failed
-            await this.shipmentDocumentsRepository.update(
-                { id: doc.id } as any,
-                { parseStatus: 'Failed' } as any,
-            );
+            await this.shipmentDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
 
             this.logger.error(`Failed to process document ${doc.id}: ${error.message}`, error.stack);
             throw error;
@@ -586,7 +643,14 @@ export class ShipmentsService {
                 await this.updateProgress(shipmentId);
 
                 this.logger.log(`Successfully processed ML callback for document ${documentId}`);
-                this.logger.log(`Extracted fields: ${Object.keys(flattenedFields).length}, Confidence: ${payload.confidence}%`);
+                this.logger.log(
+                    `Extracted fields: ${Object.keys(flattenedFields).length}, Confidence: ${payload.confidence}%`,
+                );
+
+                // Automatically run validations after successful parsing
+                // Note: Product linking now happens during COA validation, not from Receiving Report
+                this.logger.log(`Triggering automatic validation for document ${documentId}`);
+                await this.autoValidateAfterProcessing(documentId);
 
                 return {
                     status: 'success',
@@ -880,7 +944,7 @@ export class ShipmentsService {
             }
 
             // Update with accepted values
-            await repo.update({ documentId: docId, fieldKey: fieldData.fieldKey } as any, updateData as any);
+            await repo.update({ documentId: docId, fieldKey: fieldData.fieldKey } as any, updateData);
         }
 
         const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
@@ -900,9 +964,9 @@ export class ShipmentsService {
         // Fetch and return the updated fields
         const updatedFields = await repo.find({ where: { documentId: docId } as any });
 
-        return { 
+        return {
             accepted: fieldsData.length,
-            updatedFields: updatedFields
+            updatedFields: updatedFields,
         };
     }
 
@@ -1101,14 +1165,9 @@ export class ShipmentsService {
         const csvRows: string[] = [];
 
         // Header row
-        csvRows.push([
-            'Document Type',
-            'Document Filename',
-            'Field Path',
-            'Field Value',
-            'Confidence',
-            'Is Accepted',
-        ].join(','));
+        csvRows.push(
+            ['Document Type', 'Document Filename', 'Field Path', 'Field Value', 'Confidence', 'Is Accepted'].join(','),
+        );
 
         for (const doc of docs) {
             // Use document-level confidence for all fields from this document
@@ -1289,6 +1348,17 @@ export class ShipmentsService {
     async getDispositionRecord(shipmentId: string): Promise<any> {
         const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
         if (!shipment) return null; // Return directly
+
+        // Get customer name from client_information_records table
+        let customerName: string | null = null;
+        if (shipment.customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [shipment.customer],
+            );
+            customerName = client[0]?.client_name || null;
+        }
+
         // Filter out failed documents
         const documents: Array<{ id: string; type: string; filename: string }> =
             await this.shipmentDocumentsRepository.manager.query(
@@ -1335,6 +1405,7 @@ export class ShipmentsService {
             },
             productInformation: {
                 customer: shipment.customer,
+                customerName,
                 productNameAndSize: (shipment as any).productNameAndSize || null,
                 lotNumber: null,
                 fabricator: (shipment as any).fabricator || null,
@@ -1369,12 +1440,13 @@ export class ShipmentsService {
             // Receiving Form: product_and_package_details.batch_lot_number, product_and_package_details.item_description
 
             // Lot/Batch Number (from various schema paths)
-            const lotNumber = fields['metadata.batch_lot_number'] ||
-                            fields['product_identification.lot_batch_number'] ||
-                            fields['metadata.manufacturer_lot_number'] ||
-                            fields['product_information.batch_lot_number'] ||
-                            fields['product_and_package_details.batch_lot_number'] ||
-                            fields['lotNumber']; // Legacy fallback
+            const lotNumber =
+                fields['metadata.batch_lot_number'] ||
+                fields['product_identification.lot_batch_number'] ||
+                fields['metadata.manufacturer_lot_number'] ||
+                fields['product_information.batch_lot_number'] ||
+                fields['product_and_package_details.batch_lot_number'] ||
+                fields['lotNumber']; // Legacy fallback
 
             if (lotNumber && !dispositionRecord.productInformation.lotNumber) {
                 dispositionRecord.productInformation.lotNumber = lotNumber;
@@ -1417,7 +1489,8 @@ export class ShipmentsService {
             if (d.type === 'ReceivingInspectionForm') {
                 const receivingDate = fields['report_metadata.date_of_receipt'] || fields['receivingDate'];
                 const receivingNumber = fields['report_metadata.document_number'] || fields['receivingNumber'];
-                const warehouse = fields['inspection_and_condition_checks.storage_location_or_requirements'] || fields['warehouse'];
+                const warehouse =
+                    fields['inspection_and_condition_checks.storage_location_or_requirements'] || fields['warehouse'];
 
                 if (receivingDate) dispositionRecord.receivingDetails.receivingDate = receivingDate;
                 if (receivingNumber) dispositionRecord.receivingDetails.receivingNumber = receivingNumber;
@@ -1426,5 +1499,477 @@ export class ShipmentsService {
         }
 
         return dispositionRecord; // Return directly
+    }
+
+    // ==================== VALIDATION METHODS ====================
+
+    /**
+     * Get validation summary for a specific document
+     */
+    async getDocumentValidationSummary(documentId: string) {
+        this.logger.log(`Getting validation summary for document ${documentId}`);
+        return this.fieldValidationService.getDocumentValidationSummary(documentId);
+    }
+
+    /**
+     * Get validation summary for entire shipment (all documents)
+     */
+    async getShipmentValidationSummary(shipmentId: string) {
+        this.logger.log(`Getting validation summary for shipment ${shipmentId}`);
+        return this.fieldValidationService.getShipmentValidationSummary(shipmentId);
+    }
+
+    /**
+     * Manually trigger validation for a document
+     * This will validate all parsed fields based on document type
+     */
+    async validateDocument(documentId: string) {
+        this.logger.log(`Manually triggering validation for document ${documentId}`);
+
+        const document = await this.shipmentDocumentsRepository.findOne({
+            where: { id: documentId },
+        });
+
+        if (!document) {
+            throw new BadRequestException('Document not found');
+        }
+
+        // Get shipment to check if product is linked
+        const shipment = await this.shipmentsRepository.findOne({ 
+            where: { id: (document as any).shipmentId } as any 
+        });
+
+        // Auto-link product if shipment doesn't have one yet
+        if (shipment && !(shipment as any).productId) {
+            this.logger.log(`\n🔗 No product linked to shipment - attempting auto-link...`);
+            await this.autoLinkProductFromReceivingReport((document as any).shipmentId, documentId);
+        }
+
+        // Get parsed fields for this document
+        // Prioritize accepted values over original extracted values
+        const fields = await this.shipmentsRepository.manager.query(
+            `SELECT 
+                field_key,
+                COALESCE(accepted_value_text, value_text) as value_text,
+                COALESCE(accepted_value_number, value_number) as value_number,
+                COALESCE(accepted_value_date, value_date) as value_date
+             FROM document_parsed_fields
+             WHERE document_id = $1`,
+            [documentId],
+        );
+
+        this.logger.log(`\n📋 Found ${fields.length} parsed fields in document:`);
+        fields.forEach((f, idx) => {
+            const value = f.value_text || f.value_number || f.value_date;
+            this.logger.log(`   ${idx + 1}. "${f.field_key}" = "${value}"`);
+        });
+
+        // Clear existing validations
+        await this.fieldValidationService.clearDocumentValidations(documentId);
+
+        // Map field keys to validation types based on document type
+        const validationMap = this.getValidationMapForDocumentType((document as any).type);
+
+        this.logger.log(`\n🗺️  Validation map for document type "${(document as any).type}":`);
+        Object.entries(validationMap).forEach(([key, type]) => {
+            this.logger.log(`   "${key}" → ${type}`);
+        });
+
+        let validationCount = 0;
+
+        // Run validations for each field
+        this.logger.log(`\n🔍 Checking which fields have validations...`);
+        for (const field of fields) {
+            const validationType = validationMap[field.field_key];
+
+            if (validationType) {
+                this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
+                const value = field.value_text || field.value_number || field.value_date;
+
+                if (value) {
+                    try {
+                        await this.fieldValidationService.validateField(
+                            documentId,
+                            field.field_key,
+                            value,
+                            validationType,
+                        );
+                        validationCount++;
+                    } catch (error) {
+                        // TODO: Revisit this - should we abort validation for the whole document if one field fails?
+                        // For now, we log the error and continue with other fields.
+                        this.logger.error(`Validation error for ${field.field_key}:`, error);
+                    }
+                }
+            } else {
+                this.logger.log(`   ⏭️  "${field.field_key}" → no validation defined (skipped)`);
+            }
+        }
+
+        this.logger.log(`\n✅ Completed ${validationCount} validations for document ${documentId}`);
+
+        return {
+            message: `Validation completed for document ${documentId}`,
+            validationsRun: validationCount,
+            summary: await this.fieldValidationService.getDocumentValidationSummary(documentId),
+        };
+    }
+
+    /**
+     * Check if document can be accepted (no blocking validation errors)
+     */
+    async canAcceptDocument(documentId: string) {
+        this.logger.log(`Checking if document ${documentId} can be accepted`);
+        return this.fieldValidationService.canAcceptDocument(documentId);
+    }
+
+    /**
+     * Check if shipment can be exported (no blocking validation errors)
+     */
+    async canExportShipment(shipmentId: string) {
+        this.logger.log(`Checking if shipment ${shipmentId} can be exported`);
+        return this.fieldValidationService.canExportShipment(shipmentId);
+    }
+
+    /**
+     * Helper: Map field keys to validation types based on document type
+     */
+    private getValidationMapForDocumentType(documentType: string): Record<string, ValidationType> {
+        // Common product name validations
+        // Note: SHIPMENT_PRODUCT_CONSISTENCY checks if product matches shipment's linked product
+        // This runs AFTER the first document auto-links a product to the shipment
+        const commonValidations: Record<string, ValidationType> = {
+            'metadata.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+            product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+            'product_and_package_details.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+        };
+
+        // Receiving Report specific validations
+        if (documentType === 'ReceivingInspectionForm' || documentType === 'ReceivingReport') {
+            return {
+                ...commonValidations,
+                // Carrier validations (multiple possible field names from ML)
+                carrier_name: ValidationType.CARRIER_APPROVAL,
+                'carrier_transport_details.carrier_name': ValidationType.CARRIER_APPROVAL,
+                'shipment_transport_information.carrier_transport_details': ValidationType.CARRIER_APPROVAL,
+
+                // Package size validations
+                package_size: ValidationType.PACKAGE_SIZE_MATCH,
+                'product_and_package_details.package_size': ValidationType.PACKAGE_SIZE_MATCH,
+                'product_and_package_details.pack_quantity': ValidationType.PACKAGE_SIZE_MATCH,
+                'product_and_package_details.packaging_type_count': ValidationType.PACKAGE_SIZE_MATCH,
+
+                // Inspection conditions validations
+                inspection_notes: ValidationType.INSPECTION_CONDITIONS,
+                'inspection_and_condition_checks.condition_notes': ValidationType.INSPECTION_CONDITIONS,
+                'inspection_and_condition_checks.package_condition': ValidationType.INSPECTION_CONDITIONS,
+                'inspection_and_condition_checks.inspection_comments': ValidationType.INSPECTION_CONDITIONS,
+
+                // Lot number validations
+                lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'product_and_package_details.lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'product_and_package_details.batch_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'product_and_package_details.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+
+                // Product name validations (additional ML field)
+                'product_and_package_details.item_description': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+            };
+        }
+
+        // Certificate of Analysis validations
+        if (documentType === 'CertificateOfAnalysis' || documentType === 'COA') {
+            return {
+                ...commonValidations,
+                // Product name validations
+                'metadata.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+                product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+
+                // Lot number validations
+                lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'metadata.manufacturer_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+
+                // DIN/NPN validations
+                din: ValidationType.DIN_NPN_MATCH,
+                npn: ValidationType.DIN_NPN_MATCH,
+                'metadata.regulatory_product_number': ValidationType.DIN_NPN_MATCH,
+
+                // Manufacturer/Fabricator validations
+                'metadata.manufacturer_name': ValidationType.MANUFACTURER_SITE_MATCH,
+                manufacturer_name: ValidationType.MANUFACTURER_SITE_MATCH,
+                fabricator: ValidationType.FABRICATOR_MATCH,
+                'metadata.fabricator_name': ValidationType.FABRICATOR_MATCH,
+
+                'metadata.manufacturer_address': ValidationType.MANUFACTURER_ADDRESS_MATCH,
+                manufacturer_address: ValidationType.MANUFACTURER_ADDRESS_MATCH,
+
+                // Date validations
+                manufacturing_date: ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.manufacturing_date': ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.manufacture_date': ValidationType.EXPIRY_DATE_CALCULATION,
+
+                expiration_date: ValidationType.EXPIRY_DATE_CALCULATION,
+                expiry_date: ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.expiration_date': ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.expiry_date': ValidationType.EXPIRY_DATE_CALCULATION,
+
+                // Test Results validation (when implemented)
+                // 'test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                // 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+            };
+        }
+
+        // Certificate of Conformance validations
+        if (documentType === 'CertificateOfConformance' || documentType === 'COC') {
+            return {
+                ...commonValidations,
+                // Product description validations
+                'metadata.product_description': ValidationType.COC_PRODUCT_DESCRIPTION,
+                product_description: ValidationType.COC_PRODUCT_DESCRIPTION,
+
+                // Manufacturer name validations
+                'metadata.manufacturer_name': ValidationType.COC_MANUFACTURER_NAME,
+                manufacturer_name: ValidationType.COC_MANUFACTURER_NAME,
+
+                // Manufacturer address validations
+                'metadata.manufacturer_address': ValidationType.COC_MANUFACTURER_ADDRESS,
+                manufacturer_address: ValidationType.COC_MANUFACTURER_ADDRESS,
+
+                // Certification standards validations
+                'metadata.certification_standards': ValidationType.COC_CERTIFICATION_STANDARDS,
+                certification_standards: ValidationType.COC_CERTIFICATION_STANDARDS,
+
+                // Regulatory numbers validations
+                'supplementary_fields.regulatory_product_numbers': ValidationType.COC_REGULATORY_NUMBERS,
+                regulatory_product_numbers: ValidationType.COC_REGULATORY_NUMBERS,
+                din: ValidationType.COC_REGULATORY_NUMBERS,
+                npn: ValidationType.COC_REGULATORY_NUMBERS,
+
+                // Lot number consistency validations
+                'metadata.manufacturer_lot_number': ValidationType.COC_LOT_NUMBER_CONSISTENCY,
+                lot_number: ValidationType.COC_LOT_NUMBER_CONSISTENCY,
+                batch_number: ValidationType.COC_LOT_NUMBER_CONSISTENCY,
+            };
+        }
+
+        // Certificate of Manufacture validations
+        if (documentType === 'CertificateOfManufacture' || documentType === 'COM') {
+            return {
+                ...commonValidations,
+                // Product name validations
+                'metadata.product_name': ValidationType.COM_PRODUCT_NAME,
+                product_name: ValidationType.COM_PRODUCT_NAME,
+
+                // Strength/Potency validations
+                'metadata.strength_potency': ValidationType.COM_STRENGTH_POTENCY,
+                strength: ValidationType.COM_STRENGTH_POTENCY,
+                potency: ValidationType.COM_STRENGTH_POTENCY,
+                strength_potency: ValidationType.COM_STRENGTH_POTENCY,
+
+                // Package size/type validations
+                'metadata.package_size_type': ValidationType.COM_PACKAGE_SIZE_TYPE,
+                package_size: ValidationType.COM_PACKAGE_SIZE_TYPE,
+                package_type: ValidationType.COM_PACKAGE_SIZE_TYPE,
+                packaging_type: ValidationType.COM_PACKAGE_SIZE_TYPE,
+
+                // Marketing authorization number validations
+                'metadata.marketing_authorization_number': ValidationType.COM_MARKETING_AUTH_NUMBER,
+                marketing_authorization_number: ValidationType.COM_MARKETING_AUTH_NUMBER,
+                din: ValidationType.COM_MARKETING_AUTH_NUMBER,
+                npn: ValidationType.COM_MARKETING_AUTH_NUMBER,
+
+                // Manufacturing site name validations
+                'metadata.manufacturing_site_name': ValidationType.COM_MANUFACTURING_SITE_NAME,
+                manufacturing_site_name: ValidationType.COM_MANUFACTURING_SITE_NAME,
+                manufacturer_name: ValidationType.COM_MANUFACTURING_SITE_NAME,
+
+                // Manufacturing site address validations
+                'metadata.manufacturing_site_address': ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
+                manufacturing_site_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
+                manufacturer_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
+
+                // Master manufacturing document validations
+                'metadata.master_manufacturing_document_number': ValidationType.COM_MASTER_MANUFACTURING_DOC,
+                master_manufacturing_document: ValidationType.COM_MASTER_MANUFACTURING_DOC,
+                manufacturing_document_number: ValidationType.COM_MASTER_MANUFACTURING_DOC,
+
+                // Master manufacturing revision validations
+                'metadata.master_manufacturing_document_revision': ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+                master_manufacturing_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+                manufacturing_document_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+
+                // Master packaging document validations
+                'metadata.master_packaging_document_number': ValidationType.COM_MASTER_PACKAGING_DOC,
+                master_packaging_document: ValidationType.COM_MASTER_PACKAGING_DOC,
+                packaging_document_number: ValidationType.COM_MASTER_PACKAGING_DOC,
+
+                // Master packaging revision validations
+                'metadata.master_packaging_document_revision': ValidationType.COM_MASTER_PACKAGING_REVISION,
+                master_packaging_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
+                packaging_document_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
+
+                // Lot number consistency validations
+                'metadata.lot_number': ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+                lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+                batch_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+                batch_lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+            };
+        }
+
+        // Batch Certificate validations
+        if (documentType === 'BatchCertificate') {
+            return {
+                ...commonValidations,
+                // Product name validations
+                'product_information.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+                'product_information.product_description': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+
+                // Strength/Dosage validations
+                'product_information.strength_potency_dosage': ValidationType.STRENGTH_DOSAGE_MATCH,
+                strength: ValidationType.STRENGTH_DOSAGE_MATCH,
+                potency: ValidationType.STRENGTH_DOSAGE_MATCH,
+                dosage: ValidationType.STRENGTH_DOSAGE_MATCH,
+
+                // Package size validations
+                'product_information.package_size_quantity': ValidationType.PACKAGE_SIZE_MATCH,
+                package_size: ValidationType.PACKAGE_SIZE_MATCH,
+
+                // DIN/NPN validations
+                'regulatory_and_customer_information.marketing_authorization_number': ValidationType.DIN_NPN_MATCH,
+                din: ValidationType.DIN_NPN_MATCH,
+                npn: ValidationType.DIN_NPN_MATCH,
+                marketing_authorization_number: ValidationType.DIN_NPN_MATCH,
+
+                // Manufacturer site validations
+                'manufacturer_information.manufacturer_name': ValidationType.MANUFACTURER_SITE_MATCH,
+                manufacturer_name: ValidationType.MANUFACTURER_SITE_MATCH,
+                fabricator: ValidationType.MANUFACTURER_SITE_MATCH,
+
+                // Manufacturer address validations
+                'manufacturer_information.manufacturer_address': ValidationType.MANUFACTURER_ADDRESS_MATCH,
+                manufacturer_address: ValidationType.MANUFACTURER_ADDRESS_MATCH,
+
+                // Lot number validations
+                'product_information.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+            };
+        }
+
+        // Default: only common validations
+        return commonValidations;
+    }
+
+    /**
+     * Auto-link product from Receiving Report parsed fields
+     * Searches MPD for product matching the extracted product name
+     */
+    async autoLinkProductFromReceivingReport(shipmentId: string, documentId: string): Promise<void> {
+        this.logger.log(`=`.repeat(80));
+        this.logger.log(`🔗 AUTO-LINKING PRODUCT FROM RECEIVING REPORT`);
+        this.logger.log(`=`.repeat(80));
+
+        try {
+            // Get parsed fields from the document
+            const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+            const fields = await fieldsRepo.find({ where: { documentId } as any });
+
+            this.logger.log(`📋 Found ${fields.length} parsed fields`);
+
+            // Look for product name in common field keys
+            const productNameKeys = [
+                'product_and_package_details.item_description',
+                'product_and_package_details.product_name',
+                'product_name',
+                'metadata.product_name',
+            ];
+
+            let productName: string | null = null;
+            let matchedKey: string | null = null;
+
+            for (const key of productNameKeys) {
+                const field = fields.find((f) => (f as any).fieldKey === key);
+                if (field && (field as any).valueText) {
+                    productName = (field as any).valueText;
+                    matchedKey = key;
+                    break;
+                }
+            }
+
+            if (!productName) {
+                this.logger.warn(
+                    `⚠️  No product name found in parsed fields. Checked keys: ${productNameKeys.join(', ')}`,
+                );
+                this.logger.log(`=`.repeat(80));
+                return;
+            }
+
+            this.logger.log(`✅ Found product name: "${productName}" from field "${matchedKey}"`);
+
+            // Search MPD for matching product
+            this.logger.log(`\n🔍 Searching MPD for product: "${productName}"`);
+            const productsResult = await this.productsService.findAll({ page: 1, limit: 1000 });
+            const products = productsResult.items;
+
+            // Try exact match first (case-insensitive)
+            let matchedProduct = products.find(
+                (p) => p.productName && p.productName.toLowerCase() === productName.toLowerCase(),
+            );
+
+            if (!matchedProduct) {
+                // Try fuzzy match
+                this.logger.log(`   No exact match, trying fuzzy search...`);
+                const productNames = products.map((p) => p.productName).filter(Boolean);
+                const match = findBestMatch(productName, productNames);
+
+                if (match && match.similarity > 0.8) {
+                    matchedProduct = products.find((p) => p.productName === match.match);
+                    this.logger.log(
+                        `   ✅ Fuzzy match found: "${match.match}" (${(match.similarity * 100).toFixed(1)}% similar)`,
+                    );
+                } else {
+                    this.logger.warn(
+                        `   ❌ No good match found in MPD (best: ${match?.similarity ? (match.similarity * 100).toFixed(1) : 0}%)`,
+                    );
+                }
+            } else {
+                this.logger.log(`   ✅ Exact match found: "${matchedProduct.productName}"`);
+            }
+
+            if (!matchedProduct) {
+                this.logger.warn(`⚠️  Could not auto-link product - no match in MPD`);
+                this.logger.log(`=`.repeat(80));
+                return;
+            }
+
+            // Link the product to the shipment
+            this.logger.log(`\n💾 Linking product ${matchedProduct.id} to shipment ${shipmentId}`);
+            await this.shipmentsRepository.update(
+                { id: shipmentId } as any,
+                { productId: matchedProduct.id, productNameAndSize: matchedProduct.productName } as any,
+            );
+
+            this.logger.log(`✅ Product successfully auto-linked!`);
+            this.logger.log(`=`.repeat(80));
+        } catch (error) {
+            this.logger.error(`❌ Error auto-linking product: ${error.message}`, error.stack);
+            this.logger.log(`=`.repeat(80));
+            // Don't throw - auto-linking failures shouldn't block document processing
+        }
+    }
+
+    /**
+     * Automatically run validations after ML callback
+     * This is called internally after document processing
+     */
+    async autoValidateAfterProcessing(documentId: string): Promise<void> {
+        this.logger.log(`Auto-validating document ${documentId} after processing`);
+
+        try {
+            await this.validateDocument(documentId);
+        } catch (error) {
+            this.logger.error(`Auto-validation failed for document ${documentId}:`, error);
+            // Don't throw - validation failures shouldn't block document processing
+        }
     }
 }
