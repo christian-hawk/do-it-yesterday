@@ -16,6 +16,7 @@ import { ProductService } from '@qc/modules/products/services/products.service';
 import { findBestMatch } from './utils/fuzzy-matching.util';
 import { PROCESSING_TIMEOUT_MS } from './constants';
 import { CaslAction } from '@qc/modules/casl/enums';
+import { UserRole } from '@qc/shared';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -448,7 +449,7 @@ export class ShipmentsService {
         const role = user?.role;
 
         // Admins and QC Officers have full access to all shipments
-        if (role === 'System Administrator' || role === 'Quality Control Officer') {
+        if (role === UserRole.SYSTEM_ADMIN || role === UserRole.QC_OFFICER) {
             return true;
         }
 
@@ -483,8 +484,13 @@ export class ShipmentsService {
 
     /**
      * Check shipment access for document operations - throws ForbiddenException if no access
+     * Returns both document entity and shipment ID to avoid double-fetching
      */
-    private async checkShipmentAccessForDocument(documentId: string, user: any, action: CaslAction): Promise<string> {
+    private async checkShipmentAccessForDocument(
+        documentId: string,
+        user: any,
+        action: CaslAction,
+    ): Promise<{ document: any; shipmentId: string }> {
         // Get document to find its shipment
         const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: documentId } as any });
         if (!doc) {
@@ -501,7 +507,7 @@ export class ShipmentsService {
             }
         }
 
-        return shipmentId;
+        return { document: doc, shipmentId };
     }
 
     async processAndStoreDocument(
@@ -609,19 +615,9 @@ export class ShipmentsService {
      * Get a signed download URL for a document
      */
     async getDocumentDownloadUrl(documentId: string, user?: any): Promise<any> {
-        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: documentId } as any });
-        if (!doc) {
-            throw new BadRequestException('Document not found');
-        }
-
-        // Check if user has access to this shipment
-        const shipmentId = (doc as any).shipmentId;
-        if (user && user.id && user.role) {
-            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
-            if (!hasAccess) {
-                throw new ForbiddenException('You do not have access to this shipment');
-            }
-        }
+        // Check access and get document in one call
+        const result = await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
+        const doc = result.document;
 
         if (!doc.storageUri) {
             throw new BadRequestException('Document has no storage URI');
@@ -875,10 +871,8 @@ export class ShipmentsService {
     }
 
     async listParsedFields(docId: string, user?: any): Promise<any> {
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Read);
-        }
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Read);
 
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
         const rows = await repo.find({ where: { documentId: docId } as any });
@@ -886,15 +880,9 @@ export class ShipmentsService {
     }
 
     async reprocessDocument(docId: string, user?: any): Promise<any> {
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
-        }
-
-        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
-        if (!doc) {
-            throw new BadRequestException('Document not found');
-        }
+        // Check access and get document in one call
+        const result = await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+        const doc = result.document;
 
         // Check if already has parsed fields
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
@@ -947,10 +935,8 @@ export class ShipmentsService {
         body: { valueText?: string; valueNumber?: number; valueBoolean?: boolean; valueDate?: string },
         user?: any,
     ): Promise<any> {
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
-        }
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
 
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
         const existing = await repo.findOne({ where: { documentId: docId, fieldKey } as any });
@@ -979,10 +965,8 @@ export class ShipmentsService {
     }
 
     async bulkAcceptFields(docId: string, user?: any): Promise<any> {
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
-        }
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
 
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
         const fields = await repo.find({ where: { documentId: docId } as any });
@@ -1030,10 +1014,8 @@ export class ShipmentsService {
         }>,
         user?: any,
     ): Promise<any> {
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
-        }
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
 
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
 
@@ -1672,10 +1654,8 @@ export class ShipmentsService {
     async getDocumentValidationSummary(documentId: string, user?: any) {
         this.logger.log(`Getting validation summary for document ${documentId}`);
 
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
-        }
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
 
         return this.fieldValidationService.getDocumentValidationSummary(documentId);
     }
@@ -1704,18 +1684,9 @@ export class ShipmentsService {
     async validateDocument(documentId: string, user?: any) {
         this.logger.log(`Manually triggering validation for document ${documentId}`);
 
-        const document = await this.shipmentDocumentsRepository.findOne({
-            where: { id: documentId },
-        });
-
-        if (!document) {
-            throw new BadRequestException('Document not found');
-        }
-
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Update);
-        }
+        // Check access and get document in one call
+        const result = await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Update);
+        const document = result.document;
 
         // Get shipment to check if product is linked
         const shipment = await this.shipmentsRepository.findOne({ 
@@ -1804,10 +1775,8 @@ export class ShipmentsService {
     async canAcceptDocument(documentId: string, user?: any) {
         this.logger.log(`Checking if document ${documentId} can be accepted`);
 
-        // Check if user has access to this document's shipment
-        if (user && user.id && user.role) {
-            await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
-        }
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
 
         return this.fieldValidationService.canAcceptDocument(documentId);
     }

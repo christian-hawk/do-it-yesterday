@@ -2,7 +2,7 @@ import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpStatusCode } from '@angular/common/http';
 import { APP_CONFIG } from '@environments/environment';
 import { HeaderComponent } from '@/app/shared/components';
 import { CanAccessDirective } from '@/app/shared/directives/can-access.directive';
@@ -690,13 +690,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 console.error('Error loading shipment:', error);
 
                 // Handle 403 Forbidden - user doesn't have access to this shipment
-                if (error.status === 403) {
+                if (error.status === HttpStatusCode.Forbidden) {
                     await this.dialogService.error(
                         'You do not have access to this shipment. You will be redirected to the releases list.',
                         'Access Denied'
                     );
                     this.router.navigate(['/release']);
-                } else if (error.status === 404) {
+                } else if (error.status === HttpStatusCode.NotFound) {
                     await this.dialogService.error(
                         'This shipment was not found. You will be redirected to the releases list.',
                         'Not Found'

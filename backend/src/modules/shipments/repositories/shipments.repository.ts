@@ -4,6 +4,7 @@ import { Repository, In } from 'typeorm';
 import { BaseRepository } from '@qc/core/base-repository';
 import { ShipmentAssigneeEntity, ShipmentEntity } from '../entities';
 import { UserEntity } from '@qc/modules/users';
+import { UserRole } from '@qc/shared';
 
 @Injectable()
 export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
@@ -41,7 +42,7 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
      */
     async canUserAccessShipment(userId: string, shipmentId: string, userRole: string): Promise<boolean> {
         // Admins and QC Officers have access to all shipments
-        if (userRole === 'System Administrator' || userRole === 'Quality Control Officer') {
+        if (userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER) {
             return true;
         }
 
@@ -55,7 +56,7 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
      */
     async getAccessibleShipmentIds(userId: string, userRole: string): Promise<string[]> {
         // Admins and QC Officers have access to all shipments
-        if (userRole === 'System Administrator' || userRole === 'Quality Control Officer') {
+        if (userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER) {
             const allShipments = await this.find({ select: ['id'] as any });
             return allShipments.map((s) => s.id);
         }
@@ -77,7 +78,7 @@ export class ShipmentsRepository extends BaseRepository<ShipmentEntity> {
      */
     async findAccessibleByUser(userId: string, userRole: string): Promise<ShipmentEntity[]> {
         // Admins and QC Officers see all shipments
-        if (userRole === 'System Administrator' || userRole === 'Quality Control Officer') {
+        if (userRole === UserRole.SYSTEM_ADMIN || userRole === UserRole.QC_OFFICER) {
             return this.find({ order: { createdAt: 'DESC' } as any });
         }
 
