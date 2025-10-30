@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { APP_CONFIG } from '@environments/environment';
@@ -567,6 +567,7 @@ interface ShipmentDetail {
 export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly http = inject(HttpClient);
     private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
     private readonly dialogService = inject(DialogService);
 
     id = '';
@@ -640,8 +641,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     load(includeDisposition = true): void {
         // Single API call now returns EVERYTHING: shipment, documents with parsedFields, checklist, and steps
-        this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).subscribe((res) => {
-            this.shipment = res.data;
+        this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).subscribe({
+            next: (res) => {
+                this.shipment = res.data;
 
             // Validation messages
             this.validationMessages = [];
@@ -683,12 +685,45 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
             // Enable export when progress is 100%
             this.canExport = this.getProgressPercent() === 100;
+            },
+            error: async (error) => {
+                console.error('Error loading shipment:', error);
+
+                // Handle 403 Forbidden - user doesn't have access to this shipment
+                if (error.status === 403) {
+                    await this.dialogService.error(
+                        'You do not have access to this shipment. You will be redirected to the releases list.',
+                        'Access Denied'
+                    );
+                    this.router.navigate(['/release']);
+                } else if (error.status === 404) {
+                    await this.dialogService.error(
+                        'This shipment was not found. You will be redirected to the releases list.',
+                        'Not Found'
+                    );
+                    this.router.navigate(['/release']);
+                } else {
+                    // Other errors - show error but don't redirect
+                    await this.dialogService.error(
+                        error.error?.message || 'Failed to load shipment details. Please try again.',
+                        'Error Loading Shipment'
+                    );
+                }
+            }
         });
 
         // Load disposition view only when needed (initial load or explicit request)
         // Don't reload disposition on every poll - it's heavy and rarely changes during document processing
         if (includeDisposition) {
-            this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/disposition`).subscribe((r) => (this.disposition = r?.data));
+            this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/disposition`).subscribe({
+                next: (r) => (this.disposition = r?.data),
+                error: (error) => {
+                    // Silently handle disposition errors - not critical for main view
+                    if (error.status === 403 || error.status === 404) {
+                        console.warn('Cannot load disposition:', error.status);
+                    }
+                }
+            });
         }
     }
 

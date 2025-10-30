@@ -44,8 +44,8 @@ export class ShipmentsController {
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'List shipments' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
-    async list() {
-        return this.shipmentsService.listShipments();
+    async list(@Req() req: Request) {
+        return this.shipmentsService.listShipments((req as any)?.user);
     }
 
     @Get(':id')
@@ -68,7 +68,7 @@ export class ShipmentsController {
         @Body() updates: Partial<CreateShipmentRequestDto>,
         @Req() req: Request,
     ) {
-        return this.shipmentsService.updateShipment(id, updates, req);
+        return this.shipmentsService.updateShipment(id, updates, req, (req as any)?.user);
     }
 
     @Post(':id/assignees')
@@ -118,8 +118,9 @@ export class ShipmentsController {
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Body('documentType') documentType: string,
         @UploadedFile() file: Express.Multer.File,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.processAndStoreDocument(id, documentType, file);
+        return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user);
     }
 
     @Get(':id/documents/:docId/fields')
@@ -129,8 +130,9 @@ export class ShipmentsController {
     async listParsedFields(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.listParsedFields(docId);
+        return this.shipmentsService.listParsedFields(docId, (req as any)?.user);
     }
 
     @Put(':id/documents/:docId/fields/:fieldKey')
@@ -142,8 +144,9 @@ export class ShipmentsController {
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
         @Param('fieldKey') fieldKey: string,
         @Body() body: { valueText?: string; valueNumber?: number; valueBoolean?: boolean; valueDate?: string },
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.acceptOrEditField(docId, fieldKey, body);
+        return this.shipmentsService.acceptOrEditField(docId, fieldKey, body, (req as any)?.user);
     }
 
     @Post(':id/documents/:docId/fields/bulk-accept')
@@ -153,8 +156,9 @@ export class ShipmentsController {
     async bulkAcceptFields(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.bulkAcceptFields(docId);
+        return this.shipmentsService.bulkAcceptFields(docId, (req as any)?.user);
     }
 
     @Post(':id/documents/:docId/fields/bulk-update-and-accept')
@@ -174,8 +178,9 @@ export class ShipmentsController {
                 valueDate?: string;
             }>;
         },
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.bulkUpdateAndAcceptFields(docId, body.fields);
+        return this.shipmentsService.bulkUpdateAndAcceptFields(docId, body.fields, (req as any)?.user);
     }
 
     @Get(':id/steps')
@@ -184,8 +189,9 @@ export class ShipmentsController {
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async listSteps(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.listSteps(id);
+        return this.shipmentsService.listSteps(id, (req as any)?.user);
     }
 
     @Put(':id/steps/:name')
@@ -196,9 +202,10 @@ export class ShipmentsController {
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('name') name: string,
         @Body() body: { status: 'Pending' | 'Skipped' | 'Completed' },
+        @Req() req: Request,
     ) {
-        await this.shipmentsService.updateStep(id, name, body.status);
-        return this.shipmentsService.listSteps(id);
+        await this.shipmentsService.updateStep(id, name, body.status, (req as any)?.user);
+        return this.shipmentsService.listSteps(id, (req as any)?.user);
     }
 
     @Get(':id/export')
@@ -207,8 +214,9 @@ export class ShipmentsController {
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async exportCsv(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.exportCsv(id);
+        return this.shipmentsService.exportCsv(id, (req as any)?.user);
     }
 
     @Get(':id/disposition')
@@ -217,8 +225,9 @@ export class ShipmentsController {
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async disposition(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.getDispositionRecord(id);
+        return this.shipmentsService.getDispositionRecord(id, (req as any)?.user);
     }
 
     @Get(':id/checklist')
@@ -227,8 +236,9 @@ export class ShipmentsController {
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async getChecklist(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.getChecklist(id);
+        return this.shipmentsService.getChecklist(id, (req as any)?.user);
     }
 
     @Post(':id/documents/:docId/reprocess')
@@ -238,8 +248,9 @@ export class ShipmentsController {
     async reprocessDocument(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.reprocessDocument(docId);
+        return this.shipmentsService.reprocessDocument(docId, (req as any)?.user);
     }
 
     @Get(':id/documents/:docId/download-url')
@@ -249,8 +260,9 @@ export class ShipmentsController {
     async getDocumentDownloadUrl(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.getDocumentDownloadUrl(docId);
+        return this.shipmentsService.getDocumentDownloadUrl(docId, (req as any)?.user);
     }
 
     @Public()
@@ -288,8 +300,9 @@ export class ShipmentsController {
     async getDocumentValidationSummary(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.getDocumentValidationSummary(docId);
+        return this.shipmentsService.getDocumentValidationSummary(docId, (req as any)?.user);
     }
 
     @Get(':id/validation-summary')
@@ -300,8 +313,9 @@ export class ShipmentsController {
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async getShipmentValidationSummary(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.getShipmentValidationSummary(id);
+        return this.shipmentsService.getShipmentValidationSummary(id, (req as any)?.user);
     }
 
     @Post(':id/documents/:docId/validate')
@@ -312,8 +326,9 @@ export class ShipmentsController {
     async validateDocument(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.validateDocument(docId);
+        return this.shipmentsService.validateDocument(docId, (req as any)?.user);
     }
 
     @Get(':id/documents/:docId/can-accept')
@@ -324,8 +339,9 @@ export class ShipmentsController {
     async canAcceptDocument(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.canAcceptDocument(docId);
+        return this.shipmentsService.canAcceptDocument(docId, (req as any)?.user);
     }
 
     @Get(':id/can-export')
@@ -335,7 +351,8 @@ export class ShipmentsController {
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async canExportShipment(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
     ) {
-        return this.shipmentsService.canExportShipment(id);
+        return this.shipmentsService.canExportShipment(id, (req as any)?.user);
     }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, ForbiddenException } from '@nestjs/common';
 import { Request } from 'express';
 import { In } from 'typeorm';
 import { ShipmentsRepository } from './repositories/shipments.repository';
@@ -15,6 +15,7 @@ import { ValidationType } from './interfaces/validation.interface';
 import { ProductService } from '@qc/modules/products/services/products.service';
 import { findBestMatch } from './utils/fuzzy-matching.util';
 import { PROCESSING_TIMEOUT_MS } from './constants';
+import { CaslAction } from '@qc/modules/casl/enums';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -125,8 +126,15 @@ export class ShipmentsService {
         };
     }
 
-    async listShipments(): Promise<ShipmentResponseDto[]> {
-        const list = await this.shipmentsRepository.find({ order: { createdAt: 'DESC' } as any });
+    async listShipments(user?: any): Promise<ShipmentResponseDto[]> {
+        // Filter shipments based on user role and assignments
+        let list;
+        if (user && user.id && user.role) {
+            list = await this.shipmentsRepository.findAccessibleByUser(user.id, user.role);
+        } else {
+            // Fallback to all shipments if no user context (shouldn't happen with auth guards)
+            list = await this.shipmentsRepository.find({ order: { createdAt: 'DESC' } as any });
+        }
 
         // Get all unique customer IDs (filter out non-UUID values)
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -166,6 +174,14 @@ export class ShipmentsService {
     async getShipment(id: string, user?: any): Promise<any> {
         const shipment = await this.shipmentsRepository.findOne({ where: { id } as any });
         if (!shipment) return null;
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, id);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
 
         // Get customer name from client_information_records table
         let customerName: string | null = null;
@@ -340,7 +356,15 @@ export class ShipmentsService {
         return result;
     }
 
-    async updateShipment(id: string, updates: Partial<CreateShipmentRequestDto>, req?: Request): Promise<any> {
+    async updateShipment(id: string, updates: Partial<CreateShipmentRequestDto>, req?: Request, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, id);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         await this.shipmentsRepository.update(
             { id } as any,
             {
@@ -414,25 +438,88 @@ export class ShipmentsService {
         );
     }
 
-    private async canUserUpdateShipment(user: any, shipmentId: string): Promise<boolean> {
-        // QC/Admin can always update via CASL check upstream; here, allow consultants assigned to this shipment
+    /**
+     * Check if user can access a shipment for a specific action (Read, Update, etc.)
+     * This is used in addition to CASL checks to enforce assignment-based access
+     */
+    private async canUserAccessShipment(action: CaslAction, user: any, shipmentId: string): Promise<boolean> {
         if (!user) return false;
+
         const role = user?.role;
-        if (role === 'System Administrator' || role === 'Quality Control Officer') return true;
-        if (role === 'Disposition Consultant') {
-            const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
-            return assignees.some((a) => a.userId === user.id && a.role === 'Disposition Consultant');
+
+        // Admins and QC Officers have full access to all shipments
+        if (role === 'System Administrator' || role === 'Quality Control Officer') {
+            return true;
         }
+
+        // Check if user is assigned to this shipment
+        const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
+        const isAssigned = assignees.some((a) => a.userId === user.id);
+
+        if (!isAssigned) {
+            return false;
+        }
+
+        // Disposition Consultant: Can Read and Update if assigned
+        if (role === 'Disposition Consultant') {
+            return [CaslAction.Read, CaslAction.Update].includes(action);
+        }
+
+        // Auditor: Can only Read if assigned
+        if (role === 'Auditor') {
+            return action === CaslAction.Read;
+        }
+
         return false;
+    }
+
+    /**
+     * @deprecated Use canUserAccessShipment instead
+     * Kept for backward compatibility
+     */
+    private async canUserUpdateShipment(user: any, shipmentId: string): Promise<boolean> {
+        return this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+    }
+
+    /**
+     * Check shipment access for document operations - throws ForbiddenException if no access
+     */
+    private async checkShipmentAccessForDocument(documentId: string, user: any, action: CaslAction): Promise<string> {
+        // Get document to find its shipment
+        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        const shipmentId = (doc as any).shipmentId;
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(action, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        return shipmentId;
     }
 
     async processAndStoreDocument(
         shipmentId: string,
         documentType: string,
         file: Express.Multer.File | undefined,
+        user?: any,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
+        }
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
         }
 
         // Create document record first to get ID
@@ -521,10 +608,19 @@ export class ShipmentsService {
     /**
      * Get a signed download URL for a document
      */
-    async getDocumentDownloadUrl(documentId: string): Promise<any> {
+    async getDocumentDownloadUrl(documentId: string, user?: any): Promise<any> {
         const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: documentId } as any });
         if (!doc) {
             throw new BadRequestException('Document not found');
+        }
+
+        // Check if user has access to this shipment
+        const shipmentId = (doc as any).shipmentId;
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
         }
 
         if (!doc.storageUri) {
@@ -778,13 +874,23 @@ export class ShipmentsService {
         await this.updateProgress(shipmentId);
     }
 
-    async listParsedFields(docId: string): Promise<any> {
+    async listParsedFields(docId: string, user?: any): Promise<any> {
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Read);
+        }
+
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
         const rows = await repo.find({ where: { documentId: docId } as any });
         return rows; // Return directly, interceptor will wrap it
     }
 
-    async reprocessDocument(docId: string): Promise<any> {
+    async reprocessDocument(docId: string, user?: any): Promise<any> {
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+        }
+
         const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
         if (!doc) {
             throw new BadRequestException('Document not found');
@@ -839,7 +945,13 @@ export class ShipmentsService {
         docId: string,
         fieldKey: string,
         body: { valueText?: string; valueNumber?: number; valueBoolean?: boolean; valueDate?: string },
+        user?: any,
     ): Promise<any> {
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+        }
+
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
         const existing = await repo.findOne({ where: { documentId: docId, fieldKey } as any });
         if (!existing) {
@@ -866,7 +978,12 @@ export class ShipmentsService {
         return updated; // Return directly
     }
 
-    async bulkAcceptFields(docId: string): Promise<any> {
+    async bulkAcceptFields(docId: string, user?: any): Promise<any> {
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+        }
+
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
         const fields = await repo.find({ where: { documentId: docId } as any });
 
@@ -911,7 +1028,13 @@ export class ShipmentsService {
             valueBoolean?: boolean;
             valueDate?: string;
         }>,
+        user?: any,
     ): Promise<any> {
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+        }
+
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
 
         // Update all fields in a single transaction
@@ -1096,7 +1219,15 @@ export class ShipmentsService {
         await this.shipmentsRepository.update({ id: shipmentId } as any, { progressPercent: percent } as any);
     }
 
-    async listSteps(shipmentId: string): Promise<any> {
+    async listSteps(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         const rows = await this.shipmentsRepository.manager.query(
             `SELECT name, status, step_order as order, completed_at FROM shipment_steps WHERE shipment_id=$1 ORDER BY step_order`,
             [shipmentId],
@@ -1104,7 +1235,15 @@ export class ShipmentsService {
         return rows; // Return directly
     }
 
-    async updateStep(shipmentId: string, name: string, status: 'Pending' | 'Skipped' | 'Completed'): Promise<void> {
+    async updateStep(shipmentId: string, name: string, status: 'Pending' | 'Skipped' | 'Completed', user?: any): Promise<void> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         await this.markStep(shipmentId, name, status);
         await this.updateProgress(shipmentId);
     }
@@ -1138,7 +1277,15 @@ export class ShipmentsService {
         return formattedParts.join(' - ');
     }
 
-    async exportCsv(shipmentId: string): Promise<any> {
+    async exportCsv(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         // Allow export only if progress is 100% (all required documents are reviewed)
         const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
         if (!shipment) {
@@ -1332,7 +1479,15 @@ export class ShipmentsService {
         return stringValue;
     }
 
-    async getChecklist(shipmentId: string): Promise<any> {
+    async getChecklist(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         const rows = await this.shipmentsRepository.manager.query(
             `SELECT id, document_type as "documentType", label, is_required as "isRequired",
                     is_archive_only as "isArchiveOnly", status, document_id as "documentId",
@@ -1345,7 +1500,15 @@ export class ShipmentsService {
         return rows; // Return directly
     }
 
-    async getDispositionRecord(shipmentId: string): Promise<any> {
+    async getDispositionRecord(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
         if (!shipment) return null; // Return directly
 
@@ -1506,16 +1669,31 @@ export class ShipmentsService {
     /**
      * Get validation summary for a specific document
      */
-    async getDocumentValidationSummary(documentId: string) {
+    async getDocumentValidationSummary(documentId: string, user?: any) {
         this.logger.log(`Getting validation summary for document ${documentId}`);
+
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
+        }
+
         return this.fieldValidationService.getDocumentValidationSummary(documentId);
     }
 
     /**
      * Get validation summary for entire shipment (all documents)
      */
-    async getShipmentValidationSummary(shipmentId: string) {
+    async getShipmentValidationSummary(shipmentId: string, user?: any) {
         this.logger.log(`Getting validation summary for shipment ${shipmentId}`);
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         return this.fieldValidationService.getShipmentValidationSummary(shipmentId);
     }
 
@@ -1523,7 +1701,7 @@ export class ShipmentsService {
      * Manually trigger validation for a document
      * This will validate all parsed fields based on document type
      */
-    async validateDocument(documentId: string) {
+    async validateDocument(documentId: string, user?: any) {
         this.logger.log(`Manually triggering validation for document ${documentId}`);
 
         const document = await this.shipmentDocumentsRepository.findOne({
@@ -1532,6 +1710,11 @@ export class ShipmentsService {
 
         if (!document) {
             throw new BadRequestException('Document not found');
+        }
+
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Update);
         }
 
         // Get shipment to check if product is linked
@@ -1618,16 +1801,31 @@ export class ShipmentsService {
     /**
      * Check if document can be accepted (no blocking validation errors)
      */
-    async canAcceptDocument(documentId: string) {
+    async canAcceptDocument(documentId: string, user?: any) {
         this.logger.log(`Checking if document ${documentId} can be accepted`);
+
+        // Check if user has access to this document's shipment
+        if (user && user.id && user.role) {
+            await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
+        }
+
         return this.fieldValidationService.canAcceptDocument(documentId);
     }
 
     /**
      * Check if shipment can be exported (no blocking validation errors)
      */
-    async canExportShipment(shipmentId: string) {
+    async canExportShipment(shipmentId: string, user?: any) {
         this.logger.log(`Checking if shipment ${shipmentId} can be exported`);
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         return this.fieldValidationService.canExportShipment(shipmentId);
     }
 
