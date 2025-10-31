@@ -9,7 +9,6 @@ Uses pdfplumber for lightweight text extraction (no Textract needed).
 """
 
 import io
-import json
 import os
 from typing import Any
 from urllib.parse import urlparse
@@ -18,7 +17,7 @@ import boto3
 import pdfplumber
 from pydantic import BaseModel, Field
 
-from src.shared.services import S3Service, DynamoDBService
+from src.shared.services import DynamoDBService
 from src.shared.models import JobStatus
 from src.shared.utils import get_logger
 
@@ -54,7 +53,6 @@ def lambda_handler(event, context) -> dict[str, Any]:
 
     expected_title = schema.get('title')
 
-    s3_service = S3Service()
     dynamodb_service = DynamoDBService(table_name=JOBS_TABLE_NAME)
 
     logger.info(
