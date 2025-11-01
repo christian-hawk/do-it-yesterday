@@ -124,14 +124,15 @@ def test_validation_passes_when_title_case_insensitive_match(mock_env, mock_aws_
     assert result['title_found'] is True
 
 
-def test_validation_skipped_when_no_title_in_schema(mock_env, mock_aws_clients, event_without_title):
-    """Test that validation is skipped when schema doesn't contain title."""
+def test_validation_rejected_when_no_title_in_schema(mock_env, mock_aws_clients, event_without_title):
+    """Test that validation is rejected when schema doesn't contain title."""
     from src.lambdas.doc_type_validation_task.handler import lambda_handler
 
     result = lambda_handler(event_without_title, None)
 
-    assert result['valid'] is True
-    assert 'No title validation required' in result['reason']
+    assert result['valid'] is False
+    assert result['title_found'] is False
+    assert 'schema.title not provided' in result['reason']
     mock_aws_clients['s3_client'].get_object.assert_not_called()
 
 

@@ -74,12 +74,12 @@ def lambda_handler(event, context) -> dict[str, Any]:
 
         if not expected_title:
             logger.warning(
-                "No title specified in schema, skipping validation",
+                "No title specified in schema, cannot validate document type",
                 extra={"job_id": job_id}
             )
             return DocumentTypeValidationResult(
-                valid=True,
-                reason="No title validation required (schema.title not provided)",
+                valid=False,
+                reason="Document type: schema.title not provided",
                 title_found=False,
                 page_text_preview=None
             ).model_dump()
