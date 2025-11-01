@@ -160,7 +160,7 @@ setup_textract_env() {
 # Document Type Validation Task (validates title on first page before OCR)
 # Uses Textractor for OCR, so needs same layer and env vars as OCR task
 DOC_TYPE_EXTRA_ENV=$(setup_textract_env "Doc Type Validation")
-deploy_lambda "doc-type-validation-task" "doc_type_validation_task" 60 256 "${DOC_TYPE_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
+deploy_lambda "doc-type-validation-task" "doc_type_validation_task" 60 1024 "${DOC_TYPE_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
 
 # OCR Task with Textractor Layer (required for to_markdown() support)
 # Note: Don't set AWS_ENDPOINT_URL - LocalStack automatically configures it for Lambda execution
