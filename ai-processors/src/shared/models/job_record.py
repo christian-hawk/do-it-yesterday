@@ -20,7 +20,7 @@ class JobRecord(BaseModel):
     file_url: str = Field(..., alias="fileUrl", description="S3 URL of the input document")
     callback_url: str = Field(..., alias="callbackUrl", description="Webhook URL for job completion/failure notifications")
     schema_checksum: str = Field(..., alias="schemaChecksum", description="SHA-256 checksum of the schema")
-    rejection_reason: Optional[str] = Field(..., alias="rejectionReason", description="Reason for rejection")
+    rejection_reason: Optional[str] = Field(None, alias="rejectionReason", description="Reason for rejection")
     validation_result: dict[str, Any] = Field(
         ...,
         alias="validationResult",
