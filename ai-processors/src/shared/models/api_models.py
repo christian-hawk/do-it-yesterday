@@ -2,6 +2,8 @@
 
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field, HttpUrl, field_validator
+from jsonschema import Draft7Validator
+from jsonschema.exceptions import SchemaError
 
 
 class CreateJobRequest(BaseModel):
@@ -20,9 +22,6 @@ class CreateJobRequest(BaseModel):
             raise ValueError("Schema cannot be empty")
 
         # Validate it's a valid JSON Schema Draft 7
-        from jsonschema import Draft7Validator
-        from jsonschema.exceptions import SchemaError
-
         try:
             Draft7Validator.check_schema(v)
         except SchemaError as e:
