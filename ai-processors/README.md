@@ -29,7 +29,7 @@ This system processes PDF documents through a serverless pipeline that:
 ┌─────────────┐
 │  API Client │
 └──────┬──────┘
-       │ POST /jobs {fileUrl, schema}
+       │ POST /jobs {fileUrl, schema (Draft 7)}
        ▼
 ┌─────────────────┐       ┌──────────────┐
 │  API Handler    │──────▶│  DynamoDB    │
@@ -37,41 +37,46 @@ This system processes PDF documents through a serverless pipeline that:
 └─────┬───────────┘       └──────────────┘
       │ Start execution
       ▼
-┌──────────────────────────────────────────────────────────┐
-│  Step Functions State Machine (with Feedback Loop)       │
-│                                                          │
-│  ┌──────┐  ┌─────┐  ┌──────────┐  ┌────────┐  ┌────────┐ │
-│  │ OCR  │─▶│ LLM │─▶│Validation│─▶│Persist │─▶│Webhook │ │
-│  │ Task │  │Task │◀─│   Task   │  │  Task  │  │  Task  │ │
-│  └──────┘  └─────┘  └────┬─────┘  └────────┘  └────────┘ │
-│              ▲            │                              │
-│              │            │ Invalid? Pass errors         │
-│              └────────────┘ (Feedback Loop)              │
-│                   Max 2 retries                          │
-└──────────────────────────────────────────────────────────┘
-     │          │         │              │
-     ▼          ▼         ▼              ▼
-┌────────┐ ┌────────┐ ┌────────┐  ┌──────────────┐
-│   S3   │ │Gemini  │ │   S3   │  │Client Webhook│
-│ (PDF)  │ │  API   │ │ (JSON) │  │   Endpoint   │
-└────────┘ └────────┘ └────────┘  └──────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│    Step Functions State Machine (with Feedback Loop)                │
+│                                                                     │
+│  ┌──────┐  ┌─────────┐  ┌─────┐  ┌────────┐  ┌────────┐  ┌────────┐ │
+│  │ OCR  │─▶│Doc Type │─▶│ LLM │─▶│  LLM   │─▶│Persist │─▶│Webhook │ │
+│  │ Task │  │Validate │  │Task │◀─│Validate│  │  Task  │  │  Task  │ │
+│  └──────┘  └────┬────┘  └─────┘  └────┬───┘  └────────┘  └────────┘ │
+│                 │          ▲          │                             │
+│                 │          │          │ Invalid? Pass errors        │
+│                 │          └──────────┘ (Feedback Loop)             │
+│                 │                 Max 2 retries                     │
+│                 │                                                   │
+│                 └─▶ REJECTED (if doc type validation fails)         │
+└─────────────────────────────────────────────────────────────────────┘
+     │            │           │               │
+     ▼            ▼           ▼               ▼
+┌────────┐   ┌────────┐   ┌────────┐   ┌──────────────┐
+│   S3   │   │Gemini  │   │   S3   │   │Client Webhook│
+│ (PDF)  │   │  API   │   │ (JSON) │   │   Endpoint   │
+└────────┘   └────────┘   └────────┘   └──────────────┘
 ```
 
 **Components:**
-- **API Handler**: Validates requests, creates jobs, starts Step Functions
+- **API Handler**: Validates requests (including JSON Schema Draft 7 validation), creates jobs, starts Step Functions
 - **OCR Task**: Uses AWS Textract (async API) with Textractor library for markdown extraction
   - Lambda Layer: Textractor + pandas (~32MB) for `to_markdown()` support
   - Features: TABLES, FORMS, LAYOUT, SIGNATURES for structured text extraction
+- **Doc Type Validation Task**: Validates document type by checking if expected title (from schema.title) appears in OCR text
+  - Returns REJECTED if schema.title is missing or document title not found
+  - Uses pypdfium2 + Pillow for lightweight PDF text extraction
 - **LLM Task**: Calls Google Gemini 2.5 Pro with markdown-formatted document text
-- **Validation Task**: Validates LLM output against JSON Schema with feedback loop
+- **LLM Validation Task**: Validates LLM output against JSON Schema with feedback loop
   - **Feedback Loop Mechanism**: Validation errors are fed back to LLM with context
   - **Self-Correction**: LLM receives error paths and messages to fix issues (e.g., "$.email: invalid format")
   - **Progressive Improvement**: Each retry includes cumulative error context
   - **Retry Limit**: Up to 2 retries (3 total attempts)
   - **Graceful Degradation**: Jobs marked LOW_CONFIDENCE after max retries (no failures)
   - **Session Tracking**: Complete conversation history stored in S3 at `sessions/{jobId}/conversation.json`
-- **Persistence Task**: Saves extracted JSON to S3 and updates DynamoDB with results
-- **Webhook Task**: Delivers HTTP POST notification to client endpoint with job results
+- **Persistence Task**: Saves extracted JSON to S3 and updates DynamoDB with results (handles COMPLETED, FAILED, and REJECTED statuses)
+- **Webhook Task**: Delivers HTTP POST notification to client endpoint with job results (COMPLETED, FAILED, or REJECTED)
 
 ## Prerequisites
 
@@ -214,6 +219,7 @@ curl -X POST "${API_ENDPOINT}/jobs" \
     "fileUrl": "s3://doc-pipe-poc-bucket/test-docs/client_record_small.pdf",
     "callbackUrl": "https://webhook.site/your-unique-id",
     "schema": {
+      "title": "Client Record",
       "type": "object",
       "properties": {
         "client_name": {"type": "string"},
@@ -235,6 +241,11 @@ curl -X POST "${API_ENDPOINT}/jobs" \
 ```
 
 **Note:** The `callbackUrl` is **required**. Get a test webhook URL from [webhook.site](https://webhook.site).
+
+**Schema Requirements:**
+- Must be a valid JSON Schema Draft 7
+- Must include a `title` property for document type validation (e.g., `"title": "Client Record"`)
+- The document will be validated to ensure it matches the expected type before LLM extraction
 
 **Response (202 Accepted):**
 ```json
@@ -301,7 +312,8 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
 - `PENDING`: Job queued, not started
 - `RUNNING`: OCR or LLM processing in progress
 - `COMPLETED`: Processing finished, results available (check `validationResult` for quality)
-- `FAILED`: Processing failed, see `errorMessage`
+- `FAILED`: Processing failed due to technical error, see `errorMessage`
+- `REJECTED`: Job rejected due to document type validation failure, see `rejectionReason`
 
 ### Retrieve Results
 
@@ -350,13 +362,46 @@ When your job completes or fails, the system automatically POSTs to your `callba
 }
 ```
 
+**Rejection Payload:**
+```json
+{
+  "jobId": "xyz789abc123",
+  "status": "REJECTED",
+  "timestamp": "2025-10-03T14:28:30Z",
+  "rejectionReason": "Document type: schema.title not provided"
+}
+```
+
 **Webhook Requirements:**
 - Must accept POST requests with `Content-Type: application/json`
 - Should respond with 2xx status within 30 seconds
 - System retries up to 3 times with 5-second intervals
 - HTTPS recommended (HTTP allowed for localhost testing)
 
-## Validation & Feedback Loop
+## Document Type Validation
+
+Before LLM extraction, the pipeline validates that the submitted document matches the expected type specified in `schema.title`.
+
+### How It Works
+
+1. **Schema Title Required**: Your JSON Schema must include a `title` property (e.g., `"title": "Client Record"`)
+2. **Fast Pre-Check**: System extracts first page text using pypdfium2 (lightweight, no full OCR needed)
+3. **Title Matching**: Checks if expected title appears in document (case-insensitive, whitespace-normalized)
+4. **Early Rejection**: If title not found, job is immediately rejected (no expensive LLM processing)
+
+### Rejection Reasons
+
+Jobs can be rejected at this stage for:
+- **Missing schema.title**: Schema doesn't specify expected document type → `"Document type: schema.title not provided"`
+- **Title not found**: Document doesn't contain expected title → `"Document type: Expected title 'Invoice' not found in document"`
+
+### Benefits
+
+- **Cost Savings**: Avoid expensive LLM calls for wrong document types
+- **Fast Feedback**: Immediate rejection (seconds vs. minutes)
+- **Clear Error Messages**: Users know exactly why document was rejected
+
+## LLM Validation & Feedback Loop
 
 The pipeline includes intelligent JSON Schema validation with a feedback loop mechanism that enables LLM self-correction.
 
@@ -683,11 +728,13 @@ With feedback loop enabled:
 ai-processors/
 ├── src/
 │   ├── lambdas/
-│   │   ├── api_handler/       # API Gateway integration
-│   │   ├── ocr_task/          # Textract OCR processing (uses Layer)
-│   │   ├── llm_task/          # Gemini LLM extraction
-│   │   ├── persistence_task/  # Result storage
-│   │   └── webhook_task/      # Webhook delivery
+│   │   ├── api_handler/                 # API Gateway integration
+│   │   ├── ocr_task/                    # Textract OCR processing (uses Layer)
+│   │   ├── doc_type_validation_task/    # Document type validation
+│   │   ├── llm_task/                    # Gemini LLM extraction
+│   │   ├── llm_validation_task/         # JSON Schema validation with feedback
+│   │   ├── persistence_task/            # Result storage
+│   │   └── webhook_task/                # Webhook delivery
 │   ├── shared/                # Shared modules
 │   │   ├── models.py          # Pydantic contracts
 │   │   ├── services.py        # S3/DynamoDB clients
