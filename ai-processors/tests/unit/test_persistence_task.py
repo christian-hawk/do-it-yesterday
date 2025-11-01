@@ -370,3 +370,37 @@ def test_handle_success_stores_low_confidence(mock_env, mock_dynamodb_service):
     # Check response still returns successfully (even with LOW_CONFIDENCE)
     assert response['jobId'] == 'test-job-456'
     assert response['status'] == 'COMPLETED'
+
+
+def test_persistence_rejected_when_no_title_in_schema(mock_env, mock_dynamodb_service):
+    """Test that workflowStatus='REJECTED' is handled correctly."""
+    from src.lambdas.persistence_task.handler import lambda_handler
+
+    event = {
+        'jobId': 'test-job-rejected',
+        'callbackUrl': 'https://webhook.site/test',
+        'workflowStatus': 'REJECTED',
+        'rejectionReason': 'Document type: schema.title not provided'
+    }
+
+    response = lambda_handler(event, {})
+
+    # Verify DynamoDB update was called
+    assert mock_dynamodb_service.update_job.called
+    update_call = mock_dynamodb_service.update_job.call_args
+
+    # Check job_id
+    assert update_call[0][0] == 'test-job-rejected'
+
+    # Check updates dict
+    updates = update_call[0][1]
+    assert updates['status'] == 'REJECTED'
+    assert 'rejection_reason' in updates
+    assert updates['rejection_reason'] == 'Document type: schema.title not provided'
+    assert 'updated_at' in updates
+
+    # Check response
+    assert response['jobId'] == 'test-job-rejected'
+    assert response['status'] == 'REJECTED'
+    assert 'rejectionReason' in response
+    assert response['rejectionReason'] == 'Document type: schema.title not provided'

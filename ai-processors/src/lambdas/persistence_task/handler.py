@@ -28,6 +28,7 @@ def lambda_handler(event, context):
     Handles TWO scenarios:
     - SUCCESS: Receives jobId, ocrResult, llmResult
     - FAILURE: Receives jobId, workflowStatus='FAILED', error
+    - REJECTED: Receives jobId, workflowStatus='REJECTED', rejectionReason
 
     Args:
         event: Step Functions input.
@@ -38,11 +39,13 @@ def lambda_handler(event, context):
     """
     job_id = event['jobId']
 
-    # Check if this is failure path
-    is_failure = event.get('workflowStatus') == 'FAILED'
+    # Check workflow status to determine path
+    workflow_status = event.get('workflowStatus')
 
-    if is_failure:
+    if workflow_status == 'FAILED':
         return handle_failure(event, job_id)
+    elif workflow_status == 'REJECTED':
+        return handle_rejected(event, job_id)
     else:
         return handle_success(event, job_id)
 
@@ -60,27 +63,22 @@ def handle_success(event, job_id):
     logger.info(f"Persisting successful job", extra={"job_id": job_id})
 
     try:
-        # Extract metadata from OCR result
         ocr_result = event['ocrResult']
         confidence = ocr_result['confidence']
         ocr_processing_time = ocr_result['ocr_processing_time_seconds']
 
-        # Extract metadata from LLM result
         llm_result = event['llmResult']
         result_s3_key = llm_result['s3_result_key']
         llm_processing_time = llm_result['llm_processing_time_seconds']
         token_usage = llm_result['token_usage']
 
-        # Extract validation result from Step Functions state (added by ValidationTask)
         validation_result = event.get('validationResult')
 
         # Format S3 result URL
         result_url = f"s3://{BUCKET_NAME}/{result_s3_key}"
 
-        # Get current timestamp
         updated_at = get_current_timestamp()
 
-        # Prepare DynamoDB updates (convert floats to Decimal for DynamoDB)
         updates = {
             'status': JobStatus.COMPLETED,
             'confidence': Decimal(str(confidence)),
@@ -98,7 +96,6 @@ def handle_success(event, job_id):
             extra={"job_id": job_id}
         )
 
-        # Update DynamoDB
         dynamodb_service.update_job(job_id, updates)
 
         logger.info(
@@ -152,22 +149,18 @@ def handle_failure(event, job_id):
     logger.info(f"Persisting failed job", extra={"job_id": job_id})
 
     try:
-        # Extract error details
         error = event.get('error', {})
         error_type = error.get('Error', 'Unknown')
         error_cause = error.get('Cause', 'No details')
 
-        # Get current timestamp
         updated_at = get_current_timestamp()
 
-        # Prepare DynamoDB updates
         updates = {
             'status': JobStatus.FAILED,
             'error_message': f"{error_type}: {error_cause}",
             'updated_at': updated_at
         }
 
-        # Update DynamoDB
         dynamodb_service.update_job(job_id, updates)
 
         logger.error(
@@ -183,11 +176,56 @@ def handle_failure(event, job_id):
         }
 
     except Exception as e:
-        # For failure path, log error but allow workflow to proceed to terminal Fail state
         logger.error(
             f"Error persisting failure (will proceed to Fail state): {str(e)}",
             extra={"job_id": job_id},
             exc_info=True
         )
         # Re-raise to let Step Functions handle it
+        raise
+
+
+def handle_rejected(event, job_id):
+    """Handle rejection path - update DynamoDB with rejection details.
+
+    Args:
+        event: Step Functions event with rejectionReason.
+        job_id: Job identifier.
+
+    Returns:
+        Response dict with jobId, status, and rejectionReason.
+    """
+    logger.info(f"Persisting rejected job", extra={"job_id": job_id})
+
+    try:
+        rejection_reason = event.get('rejectionReason', 'Unknown rejection reason')
+
+        updated_at = get_current_timestamp()
+
+        updates = {
+            'status': JobStatus.REJECTED,
+            'rejection_reason': rejection_reason,
+            'updated_at': updated_at
+        }
+
+        dynamodb_service.update_job(job_id, updates)
+
+        logger.warning(
+            f"Job marked as rejected - reason: {rejection_reason}",
+            extra={"job_id": job_id}
+        )
+
+        return {
+            "jobId": job_id,
+            "status": "REJECTED",
+            "rejectionReason": rejection_reason,
+            "message": "Job marked as rejected"
+        }
+
+    except Exception as e:
+        logger.error(
+            f"Error persisting rejection (will proceed to Fail state): {str(e)}",
+            extra={"job_id": job_id},
+            exc_info=True
+        )
         raise
