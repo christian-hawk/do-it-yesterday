@@ -559,3 +559,25 @@ def test_completed_webhook_includes_low_confidence(mock_env, mock_requests, mock
     assert payload['status'] == 'COMPLETED'
     assert payload['resultUrl'] == 's3://bucket/results/test456/data.json'
     assert payload['confidence'] == 72.0
+
+
+def test_build_webhook_payload_rejected(mock_env):
+    """Test webhook payload builder for REJECTED status."""
+    from src.lambdas.webhook_task.handler import build_webhook_payload
+
+    event = {
+        'jobId': 'test-789',
+        'status': 'REJECTED',
+        'rejectionReason': 'Document type: schema.title not provided'
+    }
+
+    payload = build_webhook_payload(event)
+
+    assert payload['jobId'] == 'test-789'
+    assert payload['status'] == 'REJECTED'
+    assert 'timestamp' in payload
+    assert payload['rejectionReason'] == 'Document type: schema.title not provided'
+    # Should NOT include success or failure fields
+    assert 'resultUrl' not in payload
+    assert 'confidence' not in payload
+    assert 'errorMessage' not in payload
