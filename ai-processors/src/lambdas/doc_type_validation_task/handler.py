@@ -123,7 +123,7 @@ def lambda_handler(event, context) -> dict[str, Any]:
             )
             return DocumentTypeValidationResult(
                 valid=False,
-                reason=f"Expected document title '{expected_title}' not found on first page",
+                reason="Document type: title not found in document",
                 title_found=False,
                 page_text_preview=first_page_text[:200]
             ).model_dump()
