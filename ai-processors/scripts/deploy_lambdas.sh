@@ -140,34 +140,31 @@ if [ -z "${TEXTRACTOR_LAYER_ARN}" ]; then
     exit 1
 fi
 
+# Helper function to setup Textract environment variables
+setup_textract_env() {
+    local task_name="$1"
+    local extra_env="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
+
+    if [ "${IS_LOCAL_DEV}" = "true" ]; then
+        extra_env="${extra_env},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
+        extra_env="${extra_env},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
+        extra_env="${extra_env},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+        echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
+    else
+        echo "${task_name} using LocalStack Textract"
+    fi
+
+    echo "$extra_env"
+}
+
 # Document Type Validation Task (validates title on first page before OCR)
 # Uses Textractor for OCR, so needs same layer and env vars as OCR task
-DOC_TYPE_EXTRA_ENV="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
-if [ "${IS_LOCAL_DEV}" = "true" ]; then
-    # Add AWS bridge bucket and credentials for real Textract
-    DOC_TYPE_EXTRA_ENV="${DOC_TYPE_EXTRA_ENV},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
-    DOC_TYPE_EXTRA_ENV="${DOC_TYPE_EXTRA_ENV},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
-    DOC_TYPE_EXTRA_ENV="${DOC_TYPE_EXTRA_ENV},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
-    echo -e "${YELLOW}Doc Type Validation using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
-else
-    echo "Doc Type Validation using LocalStack Textract"
-fi
-
+DOC_TYPE_EXTRA_ENV=$(setup_textract_env "Doc Type Validation")
 deploy_lambda "doc-type-validation-task" "doc_type_validation_task" 60 256 "${DOC_TYPE_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
 
 # OCR Task with Textractor Layer (required for to_markdown() support)
 # Note: Don't set AWS_ENDPOINT_URL - LocalStack automatically configures it for Lambda execution
-OCR_EXTRA_ENV="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
-if [ "${IS_LOCAL_DEV}" = "true" ]; then
-    # Add AWS bridge bucket and credentials for real Textract
-    OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
-    OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
-    OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
-    echo -e "${YELLOW}OCR Task using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
-else
-    echo "OCR Task using LocalStack Textract"
-fi
-
+OCR_EXTRA_ENV=$(setup_textract_env "OCR Task")
 deploy_lambda "ocr-task" "ocr_task" 300 512 "${OCR_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
 
 # Build LLM task env vars with optional overrides
