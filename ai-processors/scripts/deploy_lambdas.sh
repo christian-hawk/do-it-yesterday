@@ -103,6 +103,7 @@ echo "=========================================="
 echo "Packaging Lambda functions..."
 echo "=========================================="
 ./scripts/package_lambda.sh api_handler
+./scripts/package_lambda.sh doc_type_validation_task
 ./scripts/package_lambda.sh ocr_task
 ./scripts/package_lambda.sh llm_task
 ./scripts/package_lambda.sh llm_validation_task
@@ -132,6 +133,28 @@ fi
 echo "  Function URL: ${FUNCTION_URL}"
 echo ""
 
+# Verify Textractor Layer ARN is set (required for doc-type-validation and ocr tasks)
+if [ -z "${TEXTRACTOR_LAYER_ARN}" ]; then
+    echo -e "\033[0;31mError: TEXTRACTOR_LAYER_ARN is required but not set${NC}"
+    echo "Deploy the layer first with: ./scripts/deploy_textractor_layer.sh"
+    exit 1
+fi
+
+# Document Type Validation Task (validates title on first page before OCR)
+# Uses Textractor for OCR, so needs same layer and env vars as OCR task
+DOC_TYPE_EXTRA_ENV="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
+if [ "${IS_LOCAL_DEV}" = "true" ]; then
+    # Add AWS bridge bucket and credentials for real Textract
+    DOC_TYPE_EXTRA_ENV="${DOC_TYPE_EXTRA_ENV},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
+    DOC_TYPE_EXTRA_ENV="${DOC_TYPE_EXTRA_ENV},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
+    DOC_TYPE_EXTRA_ENV="${DOC_TYPE_EXTRA_ENV},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+    echo -e "${YELLOW}Doc Type Validation using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
+else
+    echo "Doc Type Validation using LocalStack Textract"
+fi
+
+deploy_lambda "doc-type-validation-task" "doc_type_validation_task" 60 256 "${DOC_TYPE_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
+
 # OCR Task with Textractor Layer (required for to_markdown() support)
 # Note: Don't set AWS_ENDPOINT_URL - LocalStack automatically configures it for Lambda execution
 OCR_EXTRA_ENV="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
@@ -140,16 +163,9 @@ if [ "${IS_LOCAL_DEV}" = "true" ]; then
     OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
     OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
     OCR_EXTRA_ENV="${OCR_EXTRA_ENV},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
-    echo -e "${YELLOW}Using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
+    echo -e "${YELLOW}OCR Task using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
 else
-    echo "Using LocalStack Textract"
-fi
-
-# Verify Textractor Layer ARN is set (required)
-if [ -z "${TEXTRACTOR_LAYER_ARN}" ]; then
-    echo -e "\033[0;31mError: TEXTRACTOR_LAYER_ARN is required but not set${NC}"
-    echo "Deploy the layer first with: ./scripts/deploy_textractor_layer.sh"
-    exit 1
+    echo "OCR Task using LocalStack Textract"
 fi
 
 deploy_lambda "ocr-task" "ocr_task" 300 512 "${OCR_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
