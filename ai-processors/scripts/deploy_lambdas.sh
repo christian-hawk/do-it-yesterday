@@ -149,9 +149,9 @@ setup_textract_env() {
         extra_env="${extra_env},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
         extra_env="${extra_env},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
         extra_env="${extra_env},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
-        echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}"
+        echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}" >&2
     else
-        echo "${task_name} using LocalStack Textract"
+        echo "${task_name} using LocalStack Textract" >&2
     fi
 
     echo "$extra_env"
