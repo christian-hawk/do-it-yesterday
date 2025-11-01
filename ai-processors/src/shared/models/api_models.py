@@ -13,11 +13,21 @@ class CreateJobRequest(BaseModel):
     @field_validator('extraction_schema')
     @classmethod
     def validate_schema(cls, v: Dict[str, Any]) -> Dict[str, Any]:
-        """Ensure schema is a well-formed JSON object."""
+        """Ensure schema is a well-formed JSON Schema Draft 7."""
         if not isinstance(v, dict):
             raise ValueError("Schema must be a JSON object (dictionary)")
         if not v:
             raise ValueError("Schema cannot be empty")
+
+        # Validate it's a valid JSON Schema Draft 7
+        from jsonschema import Draft7Validator
+        from jsonschema.exceptions import SchemaError
+
+        try:
+            Draft7Validator.check_schema(v)
+        except SchemaError as e:
+            raise ValueError(f"Invalid JSON Schema: {e.message}")
+
         return v
 
     class Config:

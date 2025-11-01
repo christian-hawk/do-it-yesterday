@@ -156,6 +156,37 @@ def test_create_job_empty_schema(mock_env, mock_aws_clients):
     assert body['errorCode'] == 'INVALID_REQUEST'
 
 
+def test_create_job_invalid_json_schema_draft7(mock_env, mock_aws_clients):
+    """Test POST /jobs returns 400 for invalid JSON Schema Draft 7."""
+    from src.lambdas.api_handler.handler import lambda_handler
+
+    event = {
+        "requestContext": {
+            "http": {
+                "method": "POST",
+                "path": "/jobs"
+            }
+        },
+        "body": json.dumps({
+            "fileUrl": "s3://bucket/document.pdf",
+            "callbackUrl": "https://example.com/webhook",
+            "schema": {
+                "type": "invalid_type",  # Invalid JSON Schema type
+                "properties": {
+                    "name": {"type": "string"}
+                }
+            }
+        })
+    }
+
+    response = lambda_handler(event, {})
+
+    assert response['statusCode'] == 400
+    body = json.loads(response['body'])
+    assert body['errorCode'] == 'INVALID_REQUEST'
+    assert 'Invalid JSON Schema' in body['message']
+
+
 def test_get_job_success(mock_env, mock_aws_clients):
     """Test GET /jobs/{jobId} retrieves correct data."""
     from src.lambdas.api_handler.handler import lambda_handler
