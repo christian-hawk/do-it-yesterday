@@ -195,8 +195,8 @@ def test_ocr_includes_page_count(mock_env, mock_aws_clients, sample_textract_res
     assert response['page_count'] == 1
 
 
-def test_ocr_updates_dynamodb_status_to_running(mock_env, mock_aws_clients, sample_textract_response, step_functions_event):
-    """Test that DynamoDB job status is updated to RUNNING at start."""
+def test_ocr_does_not_update_status(mock_env, mock_aws_clients, sample_textract_response, step_functions_event):
+    """Test that OCR task does not update job status (already RUNNING from doc validation)."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
     mock_aws_clients['document'].response = sample_textract_response
@@ -205,11 +205,8 @@ def test_ocr_updates_dynamodb_status_to_running(mock_env, mock_aws_clients, samp
 
     lambda_handler(step_functions_event, {})
 
-    # Verify DynamoDB update was called with status = RUNNING
-    assert mock_aws_clients['dynamodb'].update_job.called
-    update_call = mock_aws_clients['dynamodb'].update_job.call_args
-    assert update_call[0][0] == 'test-job-123'  # job_id
-    assert update_call[0][1]['status'] == 'RUNNING'
+    # Verify DynamoDB update was NOT called (status already set by doc_type_validation_task)
+    assert not mock_aws_clients['dynamodb'].update_job.called
 
 
 def test_ocr_parses_s3_url_correctly(mock_env, mock_aws_clients, sample_textract_response):

@@ -137,8 +137,6 @@ def lambda_handler(event, context) -> dict[str, Any]:
     source_bucket = parsed_url.netloc
     source_key = parsed_url.path.lstrip('/')
     try:
-        dynamodb_service.update_job(job_id, {'status': JobStatus.RUNNING})
-
         logger.info(f"Processing document: s3://{source_bucket}/{source_key}", extra={"job_id": job_id})
 
         start_time = time.time()
