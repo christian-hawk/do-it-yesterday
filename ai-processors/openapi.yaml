@@ -168,7 +168,8 @@ paths:
         - PENDING: Job queued, not started
         - RUNNING: OCR or LLM processing in progress
         - COMPLETED: Processing finished, results available
-        - FAILED: Processing failed, error message available
+        - FAILED: Processing failed due to technical error, error message available
+        - REJECTED: Job rejected due to document type validation failure, rejection reason available
       operationId: getJob
       tags:
         - Jobs
@@ -243,6 +244,15 @@ paths:
                     webhookDelivered: true
                     webhookDeliveredAt: "2025-10-03T14:30:45Z"
                     errorMessage: "Textract analysis failed: Invalid document format"
+                rejected:
+                  summary: Job rejected (validation failure)
+                  value:
+                    jobId: xyz789abc123
+                    status: REJECTED
+                    callbackUrl: https://api.example.com/webhooks/job-complete
+                    webhookDelivered: true
+                    webhookDeliveredAt: "2025-10-03T14:28:30Z"
+                    rejectionReason: "Document type: schema.title not provided"
         '404':
           description: Job not found
           content:
@@ -278,8 +288,9 @@ components:
         schema:
           type: object
           description: |
-            JSON Schema (draft 2020-12) defining the structure of data to extract.
+            JSON Schema (Draft 7) defining the structure of data to extract.
             The LLM will extract data matching this schema from the OCR text.
+            Must include a 'title' property for document type validation.
           additionalProperties: true
           example:
             type: object
@@ -332,6 +343,7 @@ components:
             - RUNNING
             - COMPLETED
             - FAILED
+            - REJECTED
           description: Current job status
           example: COMPLETED
         callbackUrl:
@@ -363,6 +375,10 @@ components:
           type: string
           description: Error description - only present when FAILED
           example: Textract analysis failed
+        rejectionReason:
+          type: string
+          description: Rejection reason - only present when REJECTED
+          example: "Document type: schema.title not provided"
         ocrProcessingTimeSeconds:
           type: number
           format: float
@@ -478,6 +494,29 @@ components:
           type: string
           example: "Textract analysis failed: Invalid document format"
 
+    WebhookRejectedPayload:
+      type: object
+      required:
+        - jobId
+        - status
+        - timestamp
+        - rejectionReason
+      properties:
+        jobId:
+          type: string
+          example: xyz789abc123
+        status:
+          type: string
+          enum: [REJECTED]
+          example: REJECTED
+        timestamp:
+          type: string
+          format: date-time
+          example: "2025-10-03T14:28:30Z"
+        rejectionReason:
+          type: string
+          example: "Document type: schema.title not provided"
+
     ValidationResult:
       type: object
       description: |-
@@ -514,7 +553,7 @@ webhooks:
     post:
       summary: Job Completion Webhook
       description: |
-        Called when a job reaches COMPLETED or FAILED status.
+        Called when a job reaches COMPLETED, FAILED, or REJECTED status.
         Retry policy: Up to 3 attempts with 5-second intervals.
 
         **Note:** This webhook is sent TO your callbackUrl, not called by you.
@@ -526,6 +565,7 @@ webhooks:
               oneOf:
                 - $ref: '#/components/schemas/WebhookSuccessPayload'
                 - $ref: '#/components/schemas/WebhookFailurePayload'
+                - $ref: '#/components/schemas/WebhookRejectedPayload'
       responses:
         '2XX':
           description: Webhook received successfully (any 2xx status code)
