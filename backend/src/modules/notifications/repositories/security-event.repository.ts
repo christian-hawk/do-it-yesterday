@@ -16,6 +16,41 @@ export class SecurityEventRepository extends BaseRepository<NotificationSecurity
     }
 
     /**
+     * Get security events with pagination
+     *
+     * @param startDate - Start of time period (null for all time)
+     * @param endDate - End of time period
+     * @param skip - Number of records to skip
+     * @param limit - Maximum number of records to return
+     * @returns Promise with events and total count
+     */
+    async findWithPagination(
+        startDate: Date | null,
+        endDate: Date,
+        skip: number,
+        limit: number,
+    ): Promise<{ events: NotificationSecurityEventEntity[]; total: number }> {
+        const queryBuilder = this.createQueryBuilder('securityEvent')
+            .leftJoinAndSelect('securityEvent.user', 'user')
+            .leftJoinAndSelect('securityEvent.affectedUser', 'affectedUser')
+            .leftJoinAndSelect('securityEvent.notification', 'notification');
+
+        if (startDate) {
+            queryBuilder.where('securityEvent.timestamp >= :startDate', { startDate });
+        }
+
+        queryBuilder
+            .andWhere('securityEvent.timestamp <= :endDate', { endDate })
+            .orderBy('securityEvent.timestamp', 'DESC')
+            .skip(skip)
+            .take(limit);
+
+        const [events, total] = await queryBuilder.getManyAndCount();
+
+        return { events, total };
+    }
+
+    /**
      * Get security events for a time period
      *
      * @param startDate - Start of time period

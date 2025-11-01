@@ -7,4 +7,5 @@ export * from './update-preferences.dto';
 export * from './search-notifications.dto';
 export * from './security-event-response.dto';
 export * from './create-security-event.dto';
+export * from './get-security-events.dto';
 

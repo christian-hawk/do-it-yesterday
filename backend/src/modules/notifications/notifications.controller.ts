@@ -27,6 +27,7 @@ import {
     UpdatePreferencesDto,
     SearchNotificationsDto,
     SecurityEventResponseDto,
+    GetSecurityEventsDto,
 } from './dto';
 import { NotificationCategory } from './enums';
 
@@ -141,16 +142,41 @@ export class NotificationsController {
     }
 
     @Get('security')
-    @ApiOperation({ summary: 'Get security events for the past 24 hours (Admins only)' })
+    @ApiOperation({ summary: 'Get security events with filtering and pagination (Admins only)' })
     @ApiResponse({
         status: 200,
-        description: 'Security events retrieved successfully',
-        type: [SecurityEventResponseDto],
+        description: 'Security events retrieved successfully with pagination metadata',
+        schema: {
+            type: 'object',
+            properties: {
+                data: {
+                    type: 'array',
+                    items: { $ref: '#/components/schemas/SecurityEventResponseDto' }
+                },
+                meta: {
+                    type: 'object',
+                    properties: {
+                        total: { type: 'number', example: 14 },
+                        page: { type: 'number', example: 1 },
+                        limit: { type: 'number', example: 20 },
+                        totalPages: { type: 'number', example: 1 },
+                        period: { type: 'string', example: '7d' }
+                    }
+                }
+            }
+        }
     })
-    async getSecurityEvents(): Promise<SecurityEventResponseDto[]> {
-        const endDate = new Date();
-        const startDate = new Date(endDate.getTime() - 24 * 60 * 60 * 1000); // 24 hours ago
-        return await this.notificationService.getSecurityEvents(startDate, endDate);
+    async getSecurityEvents(@Query() query: GetSecurityEventsDto): Promise<{
+        data: any[];
+        meta: {
+            total: number;
+            page: number;
+            limit: number;
+            totalPages: number;
+            period: string;
+        };
+    }> {
+        return await this.notificationService.getSecurityEventsWithPagination(query);
     }
 
     @Get('category/:category')

@@ -1,7 +1,7 @@
 import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { NotificationRepository, NotificationPreferenceRepository, SecurityEventRepository } from '../repositories';
 import { NotificationEntity, NotificationSecurityEventEntity } from '../entities';
-import { CreateNotificationDto, NotificationQueryDto, CreateSecurityEventDto } from '../dto';
+import { CreateNotificationDto, NotificationQueryDto, CreateSecurityEventDto, GetSecurityEventsDto } from '../dto';
 import { NotificationStats } from '../interfaces';
 import { PaginatedResult } from '@qc/modules/common';
 import { NotificationCategory, NotificationPriority } from '../enums';
@@ -299,6 +299,65 @@ export class NotificationService {
         const preferences = await this.preferenceRepository.findOrCreateForUser(userId);
         Object.assign(preferences, data);
         return await this.preferenceRepository.save(preferences);
+    }
+
+    /**
+     * Retrieves security events with pagination and filtering.
+     * Calculates date range based on the specified time period and returns paginated results
+     * with comprehensive metadata including user and notification details.
+     *
+     * @param query - Query parameters containing period filter (1d/7d/30d/all), page number, and items per page limit
+     * @returns Promise containing paginated security events data with metadata (total count, page info, total pages)
+     * @throws {BadRequestException} When query parameters are invalid or malformed
+     */
+    async getSecurityEventsWithPagination(query: GetSecurityEventsDto): Promise<{
+        data: NotificationSecurityEventEntity[];
+        meta: {
+            total: number;
+            page: number;
+            limit: number;
+            totalPages: number;
+            period: string;
+        };
+    }> {
+        const { period = '7d', page = 1, limit = 20 } = query;
+
+        // Calculate date range based on period
+        const endDate = new Date();
+        let startDate: Date | null = null;
+
+        switch (period) {
+            case '1d':
+                startDate = new Date(endDate.getTime() - 24 * 60 * 60 * 1000);
+                break;
+            case '7d':
+                startDate = new Date(endDate.getTime() - 7 * 24 * 60 * 60 * 1000);
+                break;
+            case '30d':
+                startDate = new Date(endDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+                break;
+            case 'all':
+                startDate = null; // No start date filter
+                break;
+            default:
+                startDate = new Date(endDate.getTime() - 7 * 24 * 60 * 60 * 1000); // Default to 7 days
+        }
+
+        const skip = (page - 1) * limit;
+
+        // Get paginated results
+        const result = await this.securityEventRepository.findWithPagination(startDate, endDate, skip, limit);
+
+        return {
+            data: result.events,
+            meta: {
+                total: result.total,
+                page,
+                limit,
+                totalPages: Math.ceil(result.total / limit),
+                period,
+            },
+        };
     }
 
     /**

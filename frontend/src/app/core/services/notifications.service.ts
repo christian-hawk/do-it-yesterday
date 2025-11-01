@@ -280,10 +280,14 @@ export class NotificationsService implements OnDestroy {
     }
 
     /**
-     * Get security events (for admin dashboard)
+     * Get security events (for admin dashboard) with filtering and pagination
      */
-    getSecurityEvents(): Observable<SecurityEvent[]> {
-        return this.apiService.getSecurityEvents();
+    getSecurityEvents(params?: {
+        period?: '1d' | '7d' | '30d' | 'all';
+        page?: number;
+        limit?: number;
+    }): Observable<{ data: SecurityEvent[]; meta: any }> {
+        return this.apiService.getSecurityEvents(params);
     }
 
     /**

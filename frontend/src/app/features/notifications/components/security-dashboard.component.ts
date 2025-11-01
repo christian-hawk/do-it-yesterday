@@ -12,6 +12,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { ChartModule } from 'primeng/chart';
 import { CardModule } from 'primeng/card';
 import { TabViewModule, TabView, TabPanel } from 'primeng/tabview';
+import { PaginatorModule } from 'primeng/paginator';
 
 @Component({
     selector: 'qc-security-dashboard',
@@ -25,6 +26,7 @@ import { TabViewModule, TabView, TabPanel } from 'primeng/tabview';
         ChartModule,
         CardModule,
         TabViewModule,
+        PaginatorModule,
     ],
     template: `
         <div class="bg-white border-b border-gray-200 shadow-sm">
@@ -90,6 +92,69 @@ import { TabViewModule, TabView, TabPanel } from 'primeng/tabview';
 
             </div>
 
+            <!-- Time Period Filter -->
+            <div class="bg-white rounded-lg shadow-qc border-1 border-neutral-150 p-4 mb-6">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <i class="pi pi-calendar text-gray-400"></i>
+                        <span class="text-sm font-medium text-gray-700">Time Period:</span>
+                        <div class="flex gap-2">
+                            <button
+                                (click)="setTimePeriod('1d')"
+                                [class.bg-gray-900]="selectedPeriod === '1d'"
+                                [class.text-white]="selectedPeriod === '1d'"
+                                [class.border-gray-900]="selectedPeriod === '1d'"
+                                [class.bg-gray-50]="selectedPeriod !== '1d'"
+                                [class.text-gray-600]="selectedPeriod !== '1d'"
+                                [class.border-transparent]="selectedPeriod !== '1d'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 border-1 hover:bg-gray-100"
+                            >
+                                1 Day
+                            </button>
+                            <button
+                                (click)="setTimePeriod('7d')"
+                                [class.bg-gray-900]="selectedPeriod === '7d'"
+                                [class.text-white]="selectedPeriod === '7d'"
+                                [class.border-gray-900]="selectedPeriod === '7d'"
+                                [class.bg-gray-50]="selectedPeriod !== '7d'"
+                                [class.text-gray-600]="selectedPeriod !== '7d'"
+                                [class.border-transparent]="selectedPeriod !== '7d'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 border-1 hover:bg-gray-100"
+                            >
+                                7 Days
+                            </button>
+                            <button
+                                (click)="setTimePeriod('30d')"
+                                [class.bg-gray-900]="selectedPeriod === '30d'"
+                                [class.text-white]="selectedPeriod === '30d'"
+                                [class.border-gray-900]="selectedPeriod === '30d'"
+                                [class.bg-gray-50]="selectedPeriod !== '30d'"
+                                [class.text-gray-600]="selectedPeriod !== '30d'"
+                                [class.border-transparent]="selectedPeriod !== '30d'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 border-1 hover:bg-gray-100"
+                            >
+                                30 Days
+                            </button>
+                            <button
+                                (click)="setTimePeriod('all')"
+                                [class.bg-gray-900]="selectedPeriod === 'all'"
+                                [class.text-white]="selectedPeriod === 'all'"
+                                [class.border-gray-900]="selectedPeriod === 'all'"
+                                [class.bg-gray-50]="selectedPeriod !== 'all'"
+                                [class.text-gray-600]="selectedPeriod !== 'all'"
+                                [class.border-transparent]="selectedPeriod !== 'all'"
+                                class="px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 border-1 hover:bg-gray-100"
+                            >
+                                All Time
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-600">
+                        <span class="font-semibold text-gray-900">{{ totalEvents }}</span> total events
+                    </div>
+                </div>
+            </div>
+
             <!-- Tabs -->
             <p-tabView>
                 <!-- Security Events Stream -->
@@ -138,10 +203,10 @@ import { TabViewModule, TabView, TabPanel } from 'primeng/tabview';
                                                         <div class="flex items-start justify-between gap-3 mb-3">
                                                             <div class="flex flex-col gap-1.5 flex-1">
                                                                 <h4 class="text-lg font-semibold text-gray-900 leading-tight">
-                                                                    {{ event.description || 'Security Event Detected' }}
+                                                                    {{ getEventTitle(event) }}
                                                                 </h4>
                                                                 <div class="flex items-center gap-2">
-                                                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 border border-gray-200">
                                                                         {{ formatEventType(event.eventType) }}
                                                                     </span>
                                                                     <p-tag
@@ -213,6 +278,19 @@ import { TabViewModule, TabView, TabPanel } from 'primeng/tabview';
                                     </div>
                                 }
                             </div>
+
+                            <!-- Pagination -->
+                            @if (totalEvents > pageSize) {
+                                <div class="mt-6">
+                                    <p-paginator
+                                        [rows]="pageSize"
+                                        [totalRecords]="totalEvents"
+                                        [first]="(currentPage - 1) * pageSize"
+                                        (onPageChange)="onPageChange($event)"
+                                        [rowsPerPageOptions]="[10, 20, 50]"
+                                    ></p-paginator>
+                                </div>
+                            }
                         }
                     </div>
                 </p-tabPanel>
@@ -309,6 +387,14 @@ export class SecurityDashboardComponent implements OnInit {
     loading = signal(false);
     securityEvents: SecurityEvent[] = [];
 
+    // Pagination
+    currentPage = 1;
+    pageSize = 20;
+    totalEvents = 0;
+
+    // Filter
+    selectedPeriod: '1d' | '7d' | '30d' | 'all' = '7d';
+
     // Stats
     criticalCount = 0;
     failedLoginsCount = 0;
@@ -329,20 +415,39 @@ export class SecurityDashboardComponent implements OnInit {
     loadSecurityData(): void {
         this.loading.set(true);
 
-        // Load security events
+        // Load security events with filters and pagination
         this.notificationsService
-            .getSecurityEvents()
+            .getSecurityEvents({
+                period: this.selectedPeriod,
+                page: this.currentPage,
+                limit: this.pageSize,
+            })
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((events: SecurityEvent[]) => {
-                this.securityEvents = events;
-                this.updateStats(events);
-                this.updateCharts(events);
+            .subscribe((response: { data: SecurityEvent[]; meta: any }) => {
+                this.securityEvents = response.data;
+                this.totalEvents = response.meta.total;
+                this.updateStats(response.data);
+                this.updateCharts(response.data);
                 this.loading.set(false);
             });
     }
 
     refreshData(): void {
         this.loadSecurityData();
+    }
+
+    setTimePeriod(period: '1d' | '7d' | '30d' | 'all'): void {
+        this.selectedPeriod = period;
+        this.currentPage = 1; // Reset to first page when changing filter
+        this.loadSecurityData();
+    }
+
+    onPageChange(event: any): void {
+        this.currentPage = event.page + 1; // PrimeNG uses 0-based index
+        this.pageSize = event.rows;
+        this.loadSecurityData();
+        // Scroll to top of events
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     updateStats(events: SecurityEvent[]): void {
@@ -620,6 +725,36 @@ export class SecurityDashboardComponent implements OnInit {
             .split('_')
             .map(word => word.charAt(0).toUpperCase() + word.slice(1))
             .join(' ');
+    }
+
+    getEventTitle(event: SecurityEvent): string {
+        // Priority order for title:
+        // 1. Use notification title if available
+        // 2. Use the formatted event type with context
+        // 3. Fall back to a generic title
+        
+        if (event.notification?.title) {
+            return event.notification.title;
+        }
+
+        // Generate a descriptive title based on event type
+        const eventTypeMap: Record<string, string> = {
+            'FAILED_LOGIN': 'Failed Login Attempt',
+            'MULTIPLE_FAILED_LOGINS': 'Multiple Failed Login Attempts',
+            'LOGIN_SUCCESS': 'Successful Login',
+            'PASSWORD_CHANGED': 'Password Changed',
+            'PASSWORD_RESET_REQUESTED': 'Password Reset Requested',
+            'PERMISSION_CHANGE': 'Permission Change',
+            'USER_ROLE_MODIFIED': 'User Role Modified',
+            'ACCOUNT_LOCKOUT': 'Account Locked',
+            'SUSPICIOUS_ACTIVITY_DETECTED': 'Suspicious Activity Detected',
+            'NEW_DEVICE_LOGIN': 'New Device Login',
+            'IP_BLOCKED': 'IP Address Blocked',
+            'SYSTEM_CONFIG_CHANGE': 'System Configuration Changed',
+            'DEVICE_AUTHENTICATION_ALERT': 'Device Authentication Alert',
+        };
+
+        return eventTypeMap[event.eventType] || this.formatEventType(event.eventType);
     }
 
     // Helper methods for analytics

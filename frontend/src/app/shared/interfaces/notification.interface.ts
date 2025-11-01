@@ -184,6 +184,16 @@ export interface SecurityEvent {
     additionalData: Record<string, any>;
     timestamp: Date;
     createdAt: Date;
+    notification?: {
+        title: string;
+        message: string;
+        priority: string;
+        [key: string]: any;
+    };
+    user?: {
+        email: string;
+        [key: string]: any;
+    };
 }
 
 export interface NotificationQueryParams {

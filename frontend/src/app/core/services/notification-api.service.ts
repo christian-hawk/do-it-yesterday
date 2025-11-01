@@ -1,8 +1,8 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { APP_CONFIG } from '@/environments/environment';
+import { ApiService } from './api.service';
 import {
     Notification,
     NotificationStats,
@@ -16,45 +16,21 @@ import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '@/app/shared/dt
 
 /**
  * Service for making HTTP calls to the backend notifications API
+ * Extends ApiService for consistent error handling and response wrapping
  * Matches backend NotificationsController endpoints
  */
 @Injectable({ providedIn: 'root' })
-export class NotificationApiService {
-    private http = inject(HttpClient);
-    private apiUrl = `${APP_CONFIG.apiUrl}/notifications`;
+export class NotificationApiService extends ApiService {
+    protected get basePath(): string {
+        return '/notifications';
+    }
 
     /**
      * Get all notifications for current user with pagination and filters
      * GET /notifications
      */
     getNotifications(params?: NotificationQueryParams): Observable<ResponsePaginatedWrapper<Notification>> {
-        let httpParams = new HttpParams();
-
-        if (params) {
-            if (params.page !== undefined) {
-                httpParams = httpParams.set('page', params.page.toString());
-            }
-            if (params.limit !== undefined) {
-                httpParams = httpParams.set('limit', params.limit.toString());
-            }
-            if (params.isRead !== undefined) {
-                httpParams = httpParams.set('isRead', params.isRead.toString());
-            }
-            if (params.category) {
-                httpParams = httpParams.set('category', params.category);
-            }
-            if (params.priority) {
-                httpParams = httpParams.set('priority', params.priority);
-            }
-            if (params.startDate) {
-                httpParams = httpParams.set('startDate', params.startDate);
-            }
-            if (params.endDate) {
-                httpParams = httpParams.set('endDate', params.endDate);
-            }
-        }
-
-        return this.http.get<ResponsePaginatedWrapper<Notification>>(this.apiUrl, { params: httpParams });
+        return this.getPaginated<Notification>('', params as any);
     }
 
     /**
@@ -62,9 +38,7 @@ export class NotificationApiService {
      * GET /notifications/stats
      */
     getStats(): Observable<NotificationStats> {
-        return this.http
-            .get<any>(`${this.apiUrl}/stats`)
-            .pipe(map((response) => response.data || response));
+        return this.get<NotificationStats>('/stats').pipe(map((response) => response.data));
     }
 
     /**
@@ -72,9 +46,7 @@ export class NotificationApiService {
      * GET /notifications/preferences
      */
     getPreferences(): Observable<NotificationPreferences> {
-        return this.http
-            .get<any>(`${this.apiUrl}/preferences`)
-            .pipe(map((response) => response.data || response));
+        return this.get<NotificationPreferences>('/preferences').pipe(map((response) => response.data));
     }
 
     /**
@@ -82,9 +54,7 @@ export class NotificationApiService {
      * PATCH /notifications/preferences
      */
     updatePreferences(preferences: UpdatePreferencesDto): Observable<NotificationPreferences> {
-        return this.http
-            .patch<any>(`${this.apiUrl}/preferences`, preferences)
-            .pipe(map((response) => response.data || response));
+        return this.patch<NotificationPreferences>('/preferences', preferences).pipe(map((response) => response.data));
     }
 
     /**
@@ -92,19 +62,49 @@ export class NotificationApiService {
      * POST /notifications/search
      */
     searchNotifications(query: string): Observable<Notification[]> {
-        return this.http
-            .post<any>(`${this.apiUrl}/search`, { query })
-            .pipe(map((response) => response.data || response));
+        return this.post<Notification[]>('/search', { query }).pipe(map((response) => response.data));
     }
 
     /**
-     * Get security events (last 24 hours)
+     * Get security events with filtering and pagination
      * GET /notifications/security
+     * Note: Has special nested response structure from backend
      */
-    getSecurityEvents(): Observable<SecurityEvent[]> {
+    getSecurityEvents(params?: {
+        period?: '1d' | '7d' | '30d' | 'all';
+        page?: number;
+        limit?: number;
+    }): Observable<{ data: SecurityEvent[]; meta: any }> {
+        // Build HttpParams if params provided
+        let httpParams: HttpParams | undefined;
+        if (params) {
+            httpParams = new HttpParams();
+            if (params.period) {
+                httpParams = httpParams.set('period', params.period);
+            }
+            if (params.page !== undefined) {
+                httpParams = httpParams.set('page', params.page.toString());
+            }
+            if (params.limit !== undefined) {
+                httpParams = httpParams.set('limit', params.limit.toString());
+            }
+        }
+
         return this.http
-            .get<any>(`${this.apiUrl}/security`)
-            .pipe(map((response) => response.data || response));
+            .get<any>(this.buildSecurityUrl('/security'), { params: httpParams, withCredentials: true })
+            .pipe(
+                map((response: any) => {
+                    // Handle nested data structure from backend (data.data)
+                    if (response.data && response.data.data) {
+                        return {
+                            data: response.data.data,
+                            meta: response.data.meta,
+                        };
+                    }
+                    // Fallback for direct structure
+                    return response.data || response;
+                })
+            );
     }
 
     /**
@@ -112,9 +112,7 @@ export class NotificationApiService {
      * GET /notifications/category/:category
      */
     getByCategory(category: NotificationCategory): Observable<Notification[]> {
-        return this.http
-            .get<any>(`${this.apiUrl}/category/${category}`)
-            .pipe(map((response) => response.data || response));
+        return this.get<Notification[]>(`/category/${category}`).pipe(map((response) => response.data));
     }
 
     /**
@@ -122,9 +120,7 @@ export class NotificationApiService {
      * GET /notifications/:id
      */
     getNotification(id: string): Observable<Notification> {
-        return this.http
-            .get<any>(`${this.apiUrl}/${id}`)
-            .pipe(map((response) => response.data || response));
+        return this.get<Notification>(`/${id}`).pipe(map((response) => response.data));
     }
 
     /**
@@ -132,9 +128,7 @@ export class NotificationApiService {
      * PATCH /notifications/:id/read
      */
     markAsRead(id: string): Observable<Notification> {
-        return this.http
-            .patch<any>(`${this.apiUrl}/${id}/read`, {})
-            .pipe(map((response) => response.data || response));
+        return this.patch<Notification>(`/${id}/read`, {}).pipe(map((response) => response.data));
     }
 
     /**
@@ -142,7 +136,7 @@ export class NotificationApiService {
      * PATCH /notifications/mark-all-read
      */
     markAllAsRead(): Observable<void> {
-        return this.http.patch<void>(`${this.apiUrl}/mark-all-read`, {});
+        return this.patch<void>('/mark-all-read', {}).pipe(map(() => undefined));
     }
 
     /**
@@ -150,6 +144,16 @@ export class NotificationApiService {
      * DELETE /notifications/:id
      */
     deleteNotification(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.apiUrl}/${id}`);
+        return this.deleteVoid(`/${id}`);
+    }
+
+    /**
+     * Helper to build URL for security endpoint
+     * Security endpoint has special response structure
+     */
+    private buildSecurityUrl(endpoint: string): string {
+        const base = this.basePath.replace(/^\/|\/$/g, '');
+        const path = endpoint.replace(/^\/|\/$/g, '');
+        return `${this.apiUrl}/${base}/${path}`;
     }
 }
