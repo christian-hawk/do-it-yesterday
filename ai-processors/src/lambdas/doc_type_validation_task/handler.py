@@ -9,7 +9,6 @@ Uses pypdfium2 to render the first page to PIL.Image and AWS Textract for OCR.
 """
 
 import os
-import re
 from typing import Any
 from urllib.parse import urlparse
 
@@ -192,6 +191,8 @@ def find_title_in_text(title: str, text: str) -> bool:
     Returns:
         True if title is found in text (case-insensitive, whitespace-normalized).
     """
+    import re
+
     # Normalize whitespace: collapse multiple spaces/newlines/tabs to single space
     normalized_title = re.sub(r'\s+', ' ', title).strip().lower()
     normalized_text = re.sub(r'\s+', ' ', text).strip().lower()

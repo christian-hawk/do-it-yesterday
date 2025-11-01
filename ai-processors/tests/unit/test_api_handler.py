@@ -183,7 +183,7 @@ def test_create_job_invalid_json_schema_draft7(mock_env, mock_aws_clients):
 
     assert response['statusCode'] == 400
     body = json.loads(response['body'])
-    assert body['errorCode'] == 'INVALID_REQUEST'
+    assert body['errorCode'] == 'INVALID_SCHEMA'
     assert 'Invalid JSON Schema' in body['message']
 
 

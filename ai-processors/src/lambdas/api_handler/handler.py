@@ -9,6 +9,8 @@ import boto3
 from uuid import uuid4
 from botocore.exceptions import ClientError
 from pydantic import ValidationError
+from jsonschema import Draft7Validator
+from jsonschema.exceptions import SchemaError
 
 from src.shared.models import CreateJobRequest, ErrorResponse
 from src.shared.utils import get_logger, generate_schema_checksum, get_current_timestamp
@@ -181,6 +183,16 @@ def create_job(event):
             }
 
         request = CreateJobRequest.model_validate(body)
+
+        # Validate JSON Schema Draft 7
+        try:
+            Draft7Validator.check_schema(request.extraction_schema)
+        except SchemaError as e:
+            return _error_response(
+                "INVALID_SCHEMA",
+                f"Invalid JSON Schema: {e.message}",
+                400
+            )
 
         # Generate job ID
         job_id = uuid4().hex
