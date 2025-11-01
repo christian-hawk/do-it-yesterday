@@ -61,9 +61,12 @@ check "DynamoDB table exists" "aws --endpoint-url=$ENDPOINT_URL --region $REGION
 echo ""
 echo "=== 2. Lambda Function Checks ==="
 check "api-handler deployed" "aws --endpoint-url=$ENDPOINT_URL --region $REGION lambda get-function --function-name api-handler > /dev/null 2>&1"
+check "doc-type-validation-task deployed" "aws --endpoint-url=$ENDPOINT_URL --region $REGION lambda get-function --function-name doc-type-validation-task > /dev/null 2>&1"
 check "ocr-task deployed" "aws --endpoint-url=$ENDPOINT_URL --region $REGION lambda get-function --function-name ocr-task > /dev/null 2>&1"
 check "llm-task deployed" "aws --endpoint-url=$ENDPOINT_URL --region $REGION lambda get-function --function-name llm-task > /dev/null 2>&1"
+check "llm-validation-task deployed" "aws --endpoint-url=$ENDPOINT_URL --region $REGION lambda get-function --function-name llm-validation-task > /dev/null 2>&1"
 check "persistence-task deployed" "aws --endpoint-url=$ENDPOINT_URL --region $REGION lambda get-function --function-name persistence-task > /dev/null 2>&1"
+check "webhook-task deployed" "aws --endpoint-url=$ENDPOINT_URL --region $REGION lambda get-function --function-name webhook-task > /dev/null 2>&1"
 
 # 4.5. Check Lambda Layers
 echo ""
