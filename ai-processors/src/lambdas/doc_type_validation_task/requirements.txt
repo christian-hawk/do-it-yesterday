@@ -1,0 +1,8 @@
+# Document Validation Task Lambda dependencies
+# Note: boto3 is pre-installed in AWS Lambda runtime, but listed here for local development
+
+boto3>=1.40.0
+pydantic>=2.9.0
+annotated-types==0.7.0
+pypdfium2>=5.0.0
+pillow>=11.0.0
