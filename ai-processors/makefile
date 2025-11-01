@@ -6,7 +6,7 @@ UNIT_DIR := tests/unit
 
 .PHONY: deploy-fixtures test-integration-setup test-integration-all test-unit-all deploy-all
 
-deploy-fixtures:
+deploy-fixtures-integration:
 	echo "Deploying all infrastructure"
 	$(INTEGRATION_ENV) && scripts/deploy_all.sh
 	echo "Uploading fixtures"
@@ -24,4 +24,4 @@ test-unit-all:
 
 deploy-all:
 	echo "Deploying all infrastructure with .env variables"
-	$(INTEGRATION_ENV) && scripts/deploy_all.sh
+	scripts/deploy_all.sh
