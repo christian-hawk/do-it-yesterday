@@ -1,7 +1,66 @@
 {
 	"Comment": "OCR + LLM Pipeline - Processes documents through Textract OCR, Gemini LLM extraction, persistence to S3/DynamoDB, and webhook notification. Failures are routed through persistence to ensure DynamoDB is always updated and webhook callbacks are delivered.",
-	"StartAt": "OCRTask",
+	"StartAt": "DocTypeValidationTask",
 	"States": {
+		"DocTypeValidationTask": {
+			"Type": "Task",
+            "Resource": "${doc_type_validation_lambda_arn}",
+			"ResultPath": "$.validationResult",
+			"Next": "CheckDocTypeValidation",
+			"Catch": [
+				{
+					"ErrorEquals": [
+						"States.ALL"
+					],
+					"ResultPath": "$.error",
+					"Next": "HandleFailure"
+				}
+			]
+		},
+		"CheckDocTypeValidation": {
+			"Type": "Choice",
+			"Choices": [
+				{
+					"Variable": "$.validationResult.valid",
+					"BooleanEquals": true,
+					"Next": "OCRTask"
+				}
+			],
+			"Default": "HandleDocTypeValidationFailure"
+		},
+		"HandleDocTypeValidationFailure": {
+			"Type": "Task",
+            "Resource": "${persistence_lambda_arn}",
+			"Parameters": {
+				"jobId.$": "$.jobId",
+				"callbackUrl.$": "$.callbackUrl",
+				"workflowStatus": "REJECTED",
+				"rejectionReason.$": "$.validationResult.reason"
+			},
+			"ResultPath": "$.persistenceResult",
+			"Next": "DeliverDocTypeValidationFailureWebhook"
+		},
+		"DeliverDocTypeValidationFailureWebhook": {
+			"Type": "Task",
+            "Resource": "${webhook_lambda_arn}",
+			"Parameters": {
+				"jobId.$": "$.jobId",
+				"callbackUrl.$": "$.callbackUrl",
+				"status": "REJECTED",
+				"rejectionReason.$": "$.validationResult.reason"
+			},
+			"ResultPath": "$.webhookResult",
+			"Next": "FailureState",
+			"Catch": [
+				{
+					"ErrorEquals": [
+						"States.ALL"
+					],
+					"ResultPath": "$.webhookError",
+					"Next": "FailureState"
+				}
+			]
+		},
 		"OCRTask": {
 			"Type": "Task",
             "Resource": "${ocr_lambda_arn}",

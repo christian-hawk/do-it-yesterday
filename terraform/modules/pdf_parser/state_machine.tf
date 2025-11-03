@@ -1,7 +1,7 @@
 locals {
   state_machine_name              = "${var.environment}-${var.name}-pdf-parser-sfn"
   step_functions_role_name        = "${var.environment}-${var.name}-sfn-role"
-  definition_template             = "state_machine.json.tpl"         
+  definition_template             = "state_machine.json.tpl"
   step_functions_managed_policies = []
 }
 
@@ -30,19 +30,35 @@ resource "aws_iam_role_policy_attachment" "sfn_managed" {
   policy_arn = each.value
 }
 
+resource "aws_cloudwatch_log_group" "state_machine" {
+  name              = "/aws/states/${local.state_machine_name}"
+  retention_in_days = 7
+}
+
 resource "aws_sfn_state_machine" "pipeline" {
   name     = local.state_machine_name
   role_arn = aws_iam_role.step_functions.arn
 
   definition = templatefile("${path.module}/${local.definition_template}", {
-    ocr_lambda_arn            = aws_lambda_function.ocr_task.arn
-    llm_lambda_arn            = aws_lambda_function.llm_task.arn
-    llm_validation_lambda_arn = aws_lambda_function.llm_validation_task.arn
-    persistence_lambda_arn    = aws_lambda_function.persistence_task.arn
-    webhook_lambda_arn        = aws_lambda_function.webhook_task.arn
+    ocr_lambda_arn                 = aws_lambda_function.ocr_task.arn
+    llm_lambda_arn                 = aws_lambda_function.llm_task.arn
+    llm_validation_lambda_arn      = aws_lambda_function.llm_validation_task.arn
+    doc_type_validation_lambda_arn = aws_lambda_function.doc_type_validation_task.arn
+    persistence_lambda_arn         = aws_lambda_function.persistence_task.arn
+    webhook_lambda_arn             = aws_lambda_function.webhook_task.arn
   })
 
+  logging_configuration {
+    log_destination        = "${aws_cloudwatch_log_group.state_machine.arn}:*"
+    include_execution_data = true
+    level                  = "ALL"
+  }
+
   tags = merge(var.additional_tags, { Name = local.state_machine_name })
+
+  depends_on = [
+    aws_cloudwatch_log_group.state_machine
+  ]
 }
 
 data "aws_iam_policy_document" "sfn_invoke_lambda" {
@@ -56,9 +72,22 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
       aws_lambda_function.ocr_task.arn,
       aws_lambda_function.llm_task.arn,
       aws_lambda_function.llm_validation_task.arn,
+      aws_lambda_function.doc_type_validation_task.arn,
       aws_lambda_function.persistence_task.arn,
       aws_lambda_function.webhook_task.arn
     ]
+  }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "logs:CreateLogDelivery",
+      "logs:GetLogDelivery",
+      "logs:UpdateLogDelivery",
+      "logs:DeleteLogDelivery",
+      "logs:ListLogDeliveries"
+    ]
+    resources = ["*"]
   }
 }
 
