@@ -673,6 +673,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     fieldsChanged: Record<string, boolean> = {};  // Track if document fields have been modified
     fieldsAccepted: Record<string, boolean> = {};  // Track if document fields have been accepted
     parsedTables: Record<string, Array<{ tableName: string; rows: Record<string, any>[]; _editRows: Record<string, any>[]; _originalRows: Record<string, any>[]; isAccepted: boolean }>> = {};
+    tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
     tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     disposition: any = null;
     steps: Array<{ name: string; status: string; order: number }> = [];
