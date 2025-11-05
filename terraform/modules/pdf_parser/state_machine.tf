@@ -48,11 +48,11 @@ resource "aws_sfn_state_machine" "pipeline" {
     webhook_lambda_arn             = aws_lambda_function.webhook_task.arn
   })
 
-  logging_configuration {
-    log_destination        = "${aws_cloudwatch_log_group.state_machine.arn}:*"
-    include_execution_data = true
-    level                  = "ALL"
-  }
+  # logging_configuration {
+  #   log_destination        = "${aws_cloudwatch_log_group.state_machine.arn}:*"
+  #   include_execution_data = true
+  #   level                  = "ALL"
+  # }
 
   tags = merge(var.additional_tags, { Name = local.state_machine_name })
 
