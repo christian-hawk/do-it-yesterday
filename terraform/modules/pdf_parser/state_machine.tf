@@ -93,7 +93,7 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
       "logs:PutResourcePolicy",
       "logs:DescribeResourcePolicies"
     ]
-    resources = "*"
+    resources = ["*"]
   }
 }
 
