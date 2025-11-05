@@ -89,7 +89,9 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
       "logs:PutLogEvents",
       "logs:CreateLogStream",
       "logs:DescribeLogGroups",
-      "logs:DescribeLogStreams"
+      "logs:DescribeLogStreams",
+      "logs:PutResourcePolicy",
+      "logs:DescribeResourcePolicies"
     ]
     resources = [
       aws_cloudwatch_log_group.state_machine.arn,
