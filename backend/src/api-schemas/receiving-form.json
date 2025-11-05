@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/schemas/receiving_report.schema.json",
-  "title": "Receiving Report and Inspection Form Schema",
+  "title": "Receiving Report and Inspection Form",
   "description": "Standardized schema for parsing and validating Receiving Reports / Warehouse Inspection Forms, including alias extraction for LLM-based ingestion and validation.",
   "type": "object",
   "properties": {

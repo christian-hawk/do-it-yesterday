@@ -152,7 +152,7 @@ export class ProductsTabComponent implements OnInit {
             next: (organizationRolesArray) => {
                 const productsWithOrganizations = products.map((product, index) => ({
                     ...product,
-                    organizationRoles: organizationRolesArray[index] || [],
+                    organizationRoles: this.dedupeOrganizationRoles(organizationRolesArray[index] || []),
                 }));
                 this.products.set(productsWithOrganizations);
                 this.isLoading.set(false);
@@ -163,5 +163,21 @@ export class ProductsTabComponent implements OnInit {
                 this.isLoading.set(false);
             },
         });
+    }
+
+    private dedupeOrganizationRoles(roles: Array<{ id: string; organizationName: string; roleType: string; isPrimaryForRole: boolean }>): Array<{ id: string; organizationName: string; roleType: string; isPrimaryForRole: boolean }> {
+        if (!Array.isArray(roles) || roles.length === 0) return [];
+        const map = new Map<string, { id: string; organizationName: string; roleType: string; isPrimaryForRole: boolean }>();
+        for (const role of roles) {
+            const key = `${(role.organizationName || '').toLowerCase()}::${(role.roleType || '').toLowerCase()}`;
+            if (map.has(key)) {
+                const existing = map.get(key)!;
+                // If any occurrence is primary, keep it primary
+                existing.isPrimaryForRole = existing.isPrimaryForRole || !!role.isPrimaryForRole;
+            } else {
+                map.set(key, { ...role, isPrimaryForRole: !!role.isPrimaryForRole });
+            }
+        }
+        return Array.from(map.values());
     }
 }

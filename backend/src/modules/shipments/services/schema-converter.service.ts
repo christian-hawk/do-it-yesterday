@@ -20,6 +20,8 @@ export class SchemaConverterService {
         LabDeviation: 'lab-deviation.json',
         LabReport: 'lab-report.json',
         ReceivingInspectionForm: 'receiving-form.json',
+        ClientInformationRecord: 'cir.json',
+        MasterProductDatabase: 'mpd.json',
     };
 
     // Map document types to schema names within OpenAPI
@@ -34,6 +36,8 @@ export class SchemaConverterService {
         LabDeviation: 'OosLabInvestigationExtraction',
         LabReport: 'ThirdPartyLabReportExtraction',
         ReceivingInspectionForm: 'ReceivingReportExtraction',
+        ClientInformationRecord: 'ClientRecordExtraction',
+        MasterProductDatabase: 'MpdExtraction',
     };
 
     /**

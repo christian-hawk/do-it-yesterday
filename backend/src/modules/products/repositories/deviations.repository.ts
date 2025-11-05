@@ -6,7 +6,7 @@ import { DeviationsEntity } from '../entities';
 
 @Injectable()
 export class DeviationsRepository extends BaseRepository<DeviationsEntity> {
-    protected entityAlias = 'deviations';
+    protected entityAlias = 'product_deviations';
     protected allowedIncludeKeys: ReadonlyArray<keyof DeviationsEntity> = [];
 
     constructor(

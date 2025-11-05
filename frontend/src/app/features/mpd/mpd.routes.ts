@@ -3,13 +3,14 @@ import { ProductsListComponent } from './components/products-list.component';
 import { OrganizationsListComponent } from './components/organizations-list.component';
 import { ProductDetailComponent } from './components/product-detail/product-detail.component';
 import { ProductEditComponent } from './components/product-detail/product-edit.component';
+import { MpdImportComponent } from './components/mpd-import.component';
 import { OrganizationDetailComponent } from './components/organization-detail/organization-detail.component';
 import { OrganizationEditComponent } from './components/organization-detail/organization-edit.component';
-import { 
-    canCreateProductsGuard, 
+import {
+    canCreateProductsGuard,
     canUpdateProductsGuard,
     canCreateOrganizationsGuard,
-    canUpdateOrganizationsGuard 
+    canUpdateOrganizationsGuard
 } from '@/app/core/guards';
 
 export const MPD_ROUTES: Routes = [
@@ -21,6 +22,12 @@ export const MPD_ROUTES: Routes = [
     {
         path: 'products',
         component: ProductsListComponent,
+    },
+    {
+        path: 'import',
+        component: MpdImportComponent,
+        canActivate: [canCreateProductsGuard],
+        title: 'Import MPD'
     },
     {
         path: 'products/new',

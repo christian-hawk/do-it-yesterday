@@ -6,3 +6,4 @@ export * from './packaging-components.entity';
 export * from './change-control-forms.entity';
 export * from './deviations.entity';
 export * from './batch-records.entity';
+export * from './mpd-document.entity';

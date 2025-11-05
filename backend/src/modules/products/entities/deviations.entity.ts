@@ -11,7 +11,7 @@ import {
 } from 'typeorm';
 import { ProductEntity } from './product.entity';
 
-@Entity('deviations')
+@Entity('product_deviations')
 export class DeviationsEntity {
     @ApiProperty({ description: 'Unique ID for the Deviation' })
     @PrimaryGeneratedColumn('uuid')

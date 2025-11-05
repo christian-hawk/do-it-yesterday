@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Regulatory Release Letter Data Extraction",
+    "title": "Regulatory Release Letter",
     "version": "1.0.0"
   },
   "components": {

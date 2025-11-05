@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Calibration Certificate Data Extraction",
+    "title": "Certificate of Calibration",
     "version": "1.0.0"
   },
   "components": {
