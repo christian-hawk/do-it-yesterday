@@ -85,9 +85,16 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
       "logs:GetLogDelivery",
       "logs:UpdateLogDelivery",
       "logs:DeleteLogDelivery",
-      "logs:ListLogDeliveries"
+      "logs:ListLogDeliveries",
+      "logs:PutLogEvents",
+      "logs:CreateLogStream",
+      "logs:DescribeLogGroups",
+      "logs:DescribeLogStreams"
     ]
-    resources = ["*"]
+    resources = [
+      aws_cloudwatch_log_group.state_machine.arn,
+      "${aws_cloudwatch_log_group.state_machine.arn}:*"
+    ]  
   }
 }
 
