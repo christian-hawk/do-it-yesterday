@@ -9,10 +9,12 @@ import { AuditAction, AuditActorType, AuditOutcome } from '@qc/modules/audit/enu
 import { DocumentProcessingService } from './services/document-processing.service';
 import { MLPipelineService } from './services/ml-pipeline.service';
 import { DocumentParsedFieldEntity } from './entities/document-parsed-field.entity';
+import { DocumentTableEntity } from './entities/document-table.entity';
 import { S3Service } from '@qc/modules/common/services';
 import { FieldValidationService } from './services/field-validation.service';
 import { ValidationType } from './interfaces/validation.interface';
 import { ProductService } from '@qc/modules/products/services/products.service';
+import { SchemaConverterService } from './services/schema-converter.service';
 import { findBestMatch } from './utils/fuzzy-matching.util';
 import { PROCESSING_TIMEOUT_MS } from './constants';
 import { CaslAction } from '@qc/modules/casl/enums';
@@ -50,6 +52,7 @@ export class ShipmentsService {
         private readonly s3Service: S3Service,
         private readonly fieldValidationService: FieldValidationService,
         private readonly productsService: ProductService,
+        private readonly schemaConverterService: SchemaConverterService,
     ) {}
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
@@ -673,14 +676,38 @@ export class ShipmentsService {
                 this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
-                // Flatten and store parsed fields
+                // Load schema for this document type to get all expected fields
+                let schemaFieldKeys: string[] = [];
+                try {
+                    const schema = await this.schemaConverterService.loadSchema(doc.type);
+                    schemaFieldKeys = this.extractSchemaFieldKeys(schema);
+                    this.logger.log(`Loaded schema for ${doc.type}: ${schemaFieldKeys.length} fields defined`);
+                } catch (error) {
+                    this.logger.warn(
+                        `Could not load schema for document type ${doc.type}: ${error.message}. Will save only LLM-returned fields.`,
+                    );
+                }
+
+                // Flatten LLM-extracted data
                 const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
-                const flattenedFields = this.flattenObject(extractedData);
+                const flattenedLLMFields = this.flattenObject(extractedData);
 
                 // Convert confidence from percentage (0-100) to decimal (0-1) for database storage
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
 
-                for (const [fieldKey, fieldValue] of Object.entries(flattenedFields)) {
+                // Determine which fields to save:
+                // - If schema is available, use all schema fields
+                // - Otherwise, fall back to only LLM-returned fields
+                const fieldsToSave = schemaFieldKeys.length > 0 ? schemaFieldKeys : Object.keys(flattenedLLMFields);
+
+                this.logger.log(
+                    `Saving ${fieldsToSave.length} fields (${Object.keys(flattenedLLMFields).length} from LLM, ${schemaFieldKeys.length} from schema)`,
+                );
+
+                for (const fieldKey of fieldsToSave) {
+                    // Get value from LLM data if available, otherwise null
+                    const fieldValue = flattenedLLMFields[fieldKey] ?? null;
+
                     // Skip arrays (they'll be stored as tables)
                     if (Array.isArray(fieldValue)) {
                         continue;
@@ -695,7 +722,10 @@ export class ShipmentsService {
                     } as any;
 
                     // Store value in appropriate column based on type
-                    if (typeof fieldValue === 'string') {
+                    if (fieldValue === null || fieldValue === undefined) {
+                        // No value from LLM - save as null (all value columns will be null)
+                        (record as any).valueText = null;
+                    } else if (typeof fieldValue === 'string') {
                         (record as any).valueText = fieldValue;
                         // Check if it's a date field
                         if (fieldKey.toLowerCase().includes('date') && this.isValidDate(fieldValue)) {
@@ -736,7 +766,7 @@ export class ShipmentsService {
 
                 this.logger.log(`Successfully processed ML callback for document ${documentId}`);
                 this.logger.log(
-                    `Extracted fields: ${Object.keys(flattenedFields).length}, Confidence: ${payload.confidence}%`,
+                    `Saved ${fieldsToSave.length} fields (${Object.keys(flattenedLLMFields).length} from LLM), Confidence: ${payload.confidence}%`,
                 );
 
                 // Automatically run validations after successful parsing
@@ -746,7 +776,7 @@ export class ShipmentsService {
 
                 return {
                     status: 'success',
-                    fieldsCount: Object.keys(flattenedFields).length,
+                    fieldsCount: fieldsToSave.length,
                     confidence: payload.confidence,
                 };
             } catch (error) {
@@ -785,6 +815,39 @@ export class ShipmentsService {
         }
 
         return flattened;
+    }
+
+    /**
+     * Extract all field keys from a JSON schema recursively
+     * Returns flattened field keys (e.g., metadata.product_name, metadata.batch_lot_number)
+     */
+    private extractSchemaFieldKeys(schema: any, prefix = ''): string[] {
+        const fieldKeys: string[] = [];
+
+        if (!schema || typeof schema !== 'object') {
+            return fieldKeys;
+        }
+
+        const properties = schema.properties || {};
+
+        for (const [key, value] of Object.entries(properties)) {
+            const fieldValue = value as { type: string; properties?: object };
+            const newKey = prefix ? `${prefix}.${key}` : key;
+
+            // Check if this property has nested properties (object type)
+            if (fieldValue.type === 'object' && fieldValue.properties) {
+                // Recursively extract nested field keys
+                fieldKeys.push(...this.extractSchemaFieldKeys(fieldValue, newKey));
+            } else if (fieldValue.type === 'array') {
+                // Skip arrays - they are stored as tables, not individual fields
+                continue;
+            } else {
+                // This is a leaf field (string, number, boolean, date, etc.)
+                fieldKeys.push(newKey);
+            }
+        }
+
+        return fieldKeys;
     }
 
     /**
@@ -1012,12 +1075,17 @@ export class ShipmentsService {
             valueBoolean?: boolean;
             valueDate?: string;
         }>,
+        tablesData?: Array<{
+            tableName: string;
+            rows: Record<string, any>[];
+        }>,
         user?: any,
     ): Promise<any> {
         // Check access (helper handles user validation internally)
         await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
 
         const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+        const tableRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentTableEntity);
 
         // Update all fields in a single transaction
         for (const fieldData of fieldsData) {
@@ -1052,6 +1120,35 @@ export class ShipmentsService {
             await repo.update({ documentId: docId, fieldKey: fieldData.fieldKey } as any, updateData);
         }
 
+        // Update tables if provided
+        if (tablesData && tablesData.length > 0) {
+            for (const tableData of tablesData) {
+                // Find existing table by document ID and table name
+                const existingTable = await tableRepo.findOne({
+                    where: { documentId: docId, name: tableData.tableName } as any,
+                });
+
+                if (existingTable) {
+                    // Update existing table with new rows
+                    await tableRepo.update(
+                        { id: existingTable.id } as any,
+                        {
+                            rows: tableData.rows,
+                            updatedAt: new Date(),
+                        } as any,
+                    );
+                } else {
+                    // Create new table entry if it doesn't exist
+                    const newTable = tableRepo.create({
+                        documentId: docId,
+                        name: tableData.tableName,
+                        rows: tableData.rows,
+                    } as any);
+                    await tableRepo.save(newTable);
+                }
+            }
+        }
+
         const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
         if (doc) {
             // Update checklist item status to 'Reviewed'
@@ -1066,12 +1163,15 @@ export class ShipmentsService {
             await this.updateProgress((doc as any).shipmentId);
         }
 
-        // Fetch and return the updated fields
+        // Fetch and return the updated fields and tables
         const updatedFields = await repo.find({ where: { documentId: docId } as any });
+        const updatedTables = await tableRepo.find({ where: { documentId: docId } as any });
 
         return {
             accepted: fieldsData.length,
             updatedFields: updatedFields,
+            updatedTables: updatedTables,
+            tablesUpdated: tablesData?.length || 0,
         };
     }
 

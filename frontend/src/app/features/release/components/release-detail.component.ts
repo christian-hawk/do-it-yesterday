@@ -15,6 +15,7 @@ import { ValidationDisplayComponent } from '@/app/shared/components/validation-d
 import { ValidationBadgeComponent } from '@/app/shared/components/validation-badge/validation-badge.component';
 import { PROCESSING_TIMEOUT_MS } from '@/app/core/constants/app.constants';
 
+
 interface DocumentDetail {
     id: string;
     type: string;
@@ -108,6 +109,50 @@ interface ShipmentDetail {
                                 <div *ngFor="let field of qcoReviewFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
                                     <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
                                     <span class="text-sm text-neutral-900">{{ getFieldValue(field) || '—' }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Documents Provided Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Documents Provided - Available and Acceptable (Attach to Disposition)</h3>
+                            <div class="space-y-2">
+                                <div *ngFor="let field of documentsProvidedFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
+                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
+                                    <span class="text-sm text-neutral-900">{{ getFieldValueForSection(field) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Testing Requirements Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Testing Requirements</h3>
+                            <div class="space-y-2">
+                                <div *ngFor="let field of testingRequirementsFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
+                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
+                                    <span class="text-sm text-neutral-900">{{ getFieldValueForSection(field) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Expiry Date Verification Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Expiry Date Verification</h3>
+                            <div class="space-y-2">
+                                <div *ngFor="let field of expiryDateFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
+                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
+                                    <span class="text-sm text-neutral-900">{{ getFieldValueForSection(field) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Disposition Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Disposition</h3>
+                            <div class="space-y-2">
+                                <div *ngFor="let field of dispositionFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
+                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
+                                    <span class="text-sm text-neutral-900" [class.whitespace-pre-wrap]="field.label === 'Comments'">{{ getFieldValueForSection(field) }}</span>
                                 </div>
                             </div>
                         </div>
@@ -403,16 +448,16 @@ interface ShipmentDetail {
                                                     {{ d.filename }}
                                                 </a>
                                             </div>
-                                            <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id]">
+                                            <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id] || tablesChanged[d.id]">
                                                 ● Unsaved changes
                                             </div>
                                         </div>
                                         <button class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
                                                 (click)="confirmAndAcceptDocument(d.id)"
-                                                [disabled]="d.displayStatus === 'Archived' || !(parsedFields[d.id] || []).length || (fieldsAccepted[d.id] && !fieldsChanged[d.id])"
+                                                [disabled]="isAcceptButtonDisabled(d)"
                                                 *canAccess="'update'" canAccessSubject="'shipments'">
-                                            {{ d.displayStatus === 'Archived' ? 'Archived' : (fieldsAccepted[d.id] ? 'Update' : 'Accept All') }}
+                                            {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
                                         </button>
                                     </div>
                                     <!-- Processing indicator - Stuck/Failed -->
@@ -437,8 +482,8 @@ interface ShipmentDetail {
                                             </div>
                                         </div>
                                     </div>
-                                    <div *ngIf="(parsedFields[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
-                                        No parsed fields available for this document.
+                                    <div *ngIf="(parsedFields[d.id] || []).length === 0 && (parsedTables[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
+                                        No parsed fields or tables available for this document.
                                     </div>
 
                                     <!-- Validation Results -->
@@ -446,7 +491,8 @@ interface ShipmentDetail {
                                         <qc-validation-display [shipmentId]="s.id" [documentId]="d.id"></qc-validation-display>
                                     </div>
 
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <!-- Parsed Fields Section -->
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" *ngIf="(parsedFields[d.id] || []).length > 0">
                                         <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
                                             <div>
                                                 <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
@@ -456,6 +502,45 @@ interface ShipmentDetail {
                                                    (ngModelChange)="onFieldChange(d.id)"
                                                    [ngModelOptions]="{standalone: true}"
                                                    placeholder="Enter value..." />
+                                        </div>
+                                    </div>
+
+                                    <!-- Parsed Tables Section -->
+                                    <div *ngIf="(parsedTables[d.id] || []).length > 0" class="mt-6">
+                                        <h4 class="text-md font-semibold mb-3 text-neutral-800">Extracted Tables</h4>
+                                        <div *ngFor="let table of parsedTables[d.id]; let tableIdx = index" class="mb-6">
+                                            <div class="flex items-center justify-between mb-2">
+                                                <h5 class="text-sm font-medium text-neutral-700">{{ table.tableName }}</h5>
+                                                <span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800" *ngIf="table.isAccepted">
+                                                    ✓ Accepted
+                                                </span>
+                                            </div>
+                                            <div class="overflow-x-auto border border-neutral-200 rounded-lg">
+                                                <table class="min-w-full divide-y divide-neutral-200">
+                                                    <thead class="bg-neutral-50">
+                                                        <tr>
+                                                            <th *ngFor="let col of getTableColumns(table)" 
+                                                                class="px-3 py-2 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider">
+                                                                {{ formatFieldKey(col) }}
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="bg-white divide-y divide-neutral-200">
+                                                        <tr *ngFor="let row of table._editRows; let rowIdx = index" 
+                                                            class="hover:bg-neutral-25">
+                                                            <td *ngFor="let col of getTableColumns(table)" 
+                                                                class="px-3 py-2 whitespace-nowrap text-sm">
+                                                                <input 
+                                                                    class="w-full border border-neutral-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-lime-500 focus:border-transparent"
+                                                                    [(ngModel)]="row[col]"
+                                                                    (ngModelChange)="onTableCellChange(d.id, tableIdx, rowIdx, col, $event)"
+                                                                    [ngModelOptions]="{standalone: true}"
+                                                                    placeholder="Enter value..." />
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -587,6 +672,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     parsedFields: Record<string, Array<{ fieldKey: string; _edit: any; _original: any; isAccepted: boolean; confidence?: number }>> = {};
     fieldsChanged: Record<string, boolean> = {};  // Track if document fields have been modified
     fieldsAccepted: Record<string, boolean> = {};  // Track if document fields have been accepted
+    parsedTables: Record<string, Array<{ tableName: string; rows: Record<string, any>[]; _editRows: Record<string, any>[]; _originalRows: Record<string, any>[]; isAccepted: boolean }>> = {};
+    tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     disposition: any = null;
     steps: Array<{ name: string; status: string; order: number }> = [];
     canExport = false;
@@ -610,6 +697,59 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         { label: 'Lot#', documentType: 'BatchCertificate', fieldKey: 'product_information.batch_lot_number' },
         { label: 'Fabricator', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.client_supplier_shipper' },
         { label: 'Warehouse', documentType: 'BatchCertificate', fieldKey: 'manufacturer_information.manufacturer_address' }
+    ];
+
+    documentsProvidedFields = [
+        { label: "Fabricator's/Manufacturer's C of A", documentType: 'CertificateOfAnalysis', checkDocumentExists: true },
+        { label: "Fabricator's/Manufacturer's C of C", documentType: 'CertificateOfConformance', checkDocumentExists: true },
+        { label: "Fabricator's/Manufacturer's C of M", documentType: 'CertificateOfManufacture', checkDocumentExists: true },
+        { label: 'HC Group 2 Lot Release Letter', staticValue: 'N/A' },
+        { label: 'HC Group 3 Lot Release Letter', staticValue: 'N/A' },
+        { label: 'HC Group 4 Faxback', staticValue: 'N/A' },
+        { label: 'Batch Certificate', documentType: 'BatchCertificate', checkDocumentExists: true },
+        { label: 'Executed Batch Record', staticValue: 'N/A' },
+        { label: 'Previously Reviewed?', staticValue: 'No' },
+        { label: 'Reference # of previously reviewed', staticValue: 'N/A' },
+        { label: 'Fabricator Deviation #', staticValue: 'N/A' },
+        { label: 'Fabricator Deviation Assessed and Approved?', staticValue: 'N/A' },
+        { label: 'If Fabricator Deviation Not Approved Provide Details', staticValue: 'N/A' },
+        { label: 'Fabricator Rework #', staticValue: 'N/A' },
+        { label: 'Fabricator Rework Assessed and Approved?', staticValue: 'N/A' },
+        { label: 'If Fabricator Rework Not Approved Provide Details', staticValue: 'N/A' },
+        { label: 'Warehouse Receiving Report(s), Shipment Condition and Trailer Inspection Assessed and Approved', documentType: 'ReceivingInspectionForm', fieldKey: 'sign_off_and_verification.approval_comments', customLogic: 'checkApprovalComments' },
+        { label: 'If Warehouse Receiving Reports, Shipment Condition and Trailer Inspection are Not Acceptable Provide Details', staticValue: 'N/A' },
+        { label: 'Temperature Data Loggers Information Assessed and Approved?', staticValue: 'N/A' },
+        { label: 'If Temperature Data Loggers Not Approved Provide Details', staticValue: 'N/A' }
+    ];
+
+    testingRequirementsFields = [
+        { label: 'Exempt from Identity and Confirmatory Testing?', staticValue: 'Yes' },
+        { label: 'Full testing', staticValue: 'N/A' },
+        { label: 'Full testing Available and Acceptable?', staticValue: 'N/A' },
+        { label: 'Annual Confirmatory', staticValue: 'N/A' },
+        { label: 'Annual Confirmatory Available and Acceptable', staticValue: 'N/A' },
+        { label: 'Identity Testing', staticValue: 'N/A' },
+        { label: 'Identity Testing Available and Acceptable?', staticValue: 'N/A' },
+        { label: 'Unique Identifier (DIN) Available and Acceptable?', customLogic: 'checkDINAvailable' },
+        { label: 'Packaging Inspection Available and Acceptable?', customLogic: 'checkPackagingInspection' },
+        { label: 'If Packaging Inspection not Available and Acceptable provide details', customLogic: 'getPackagingInspectionDetails' }
+    ];
+
+    expiryDateFields = [
+        { label: 'Date of Manufacture', documentType: 'BatchCertificate', fieldKey: 'product_information.manufacturing_date', isDate: true },
+        { label: 'Shelf Life (months)', customLogic: 'calculateShelfLife' },
+        { label: 'Calculated Expiry Date', documentType: 'BatchCertificate', fieldKey: 'product_information.expiry_date', isDate: true },
+        { label: 'Expiry Date on Product', documentType: 'BatchCertificate', fieldKey: 'product_information.expiry_date', isDate: true }
+    ];
+
+    dispositionFields = [
+        { label: 'Record Deviation(s) #', staticValue: 'N/A' },
+        { label: 'Deviations Closed?', staticValue: 'N/A' },
+        { label: 'Testing Lab Deviation # (for OOS)', documentType: 'LabDeviation', fieldKey: 'reportIdentification.investigationNumber' },
+        { label: 'Testing Lab Deviation # (for OOS) Available and Acceptable?', staticValue: 'N/A' },
+        { label: 'Comments', documentType: 'LabDeviation', fieldKey: 'investigationConclusion.conclusionSummary' },
+        // { label: 'Status', staticValue: 'Approved' },
+        // { label: 'Quantity Dispositioned (specify units or cases)', staticValue: '2130' }
     ];
 
     ngOnInit(): void {
@@ -645,46 +785,65 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             next: (res) => {
                 this.shipment = res.data;
 
-            // Validation messages
-            this.validationMessages = [];
-            if (!this.shipment?.customer) this.validationMessages.push('Customer not set');
-            if (!this.shipment?.assigneeName) this.validationMessages.push('Assignee not set');
+                // Validation messages
+                this.validationMessages = [];
+                if (!this.shipment?.customer) this.validationMessages.push('Customer not set');
+                if (!this.shipment?.assigneeName) this.validationMessages.push('Assignee not set');
 
-            // Parse fields are now included in each document object (no more N+1 queries!)
-            (this.shipment?.documents || []).forEach((d: any) => {
-                const fields = Array.isArray(d.parsedFields) ? d.parsedFields : [];
+                // Parse fields are now included in each document object (no more N+1 queries!)
+                (this.shipment?.documents || []).forEach((d: any) => {
+                    const fields = Array.isArray(d.parsedFields) ? d.parsedFields : [];
 
-                this.parsedFields[d.id] = fields.map((x: any) => {
-                    // IMPORTANT: If field is accepted, prioritize ALL accepted values first
-                    // Otherwise, dates stored in valueText will override acceptedValueDate!
-                    let originalValue;
-                    if (x.isAccepted) {
-                        // Field has been accepted - use accepted values ONLY
-                        originalValue = x.acceptedValueText ?? x.acceptedValueNumber ??
-                                       x.acceptedValueBoolean ?? x.acceptedValueDate;
-                    } else {
-                        // Field not yet accepted - use original AI-extracted values
-                        originalValue = x.valueText ?? x.valueNumber ??
-                                       x.valueBoolean ?? x.valueDate;
-                    }
+                    this.parsedFields[d.id] = fields.map((x: any) => {
+                        // IMPORTANT: If field is accepted, prioritize ALL accepted values first
+                        // Otherwise, dates stored in valueText will override acceptedValueDate!
+                        let originalValue;
+                        if (x.isAccepted) {
+                            // Field has been accepted - use accepted values ONLY
+                            originalValue = x.acceptedValueText ?? x.acceptedValueNumber ??
+                                x.acceptedValueBoolean ?? x.acceptedValueDate;
+                        } else {
+                            // Field not yet accepted - use original AI-extracted values
+                            originalValue = x.valueText ?? x.valueNumber ??
+                                x.valueBoolean ?? x.valueDate;
+                        }
 
-                    return {
-                        fieldKey: x.fieldKey,
-                        confidence: x.confidence,
-                        _edit: originalValue,
-                        _original: originalValue,  // Store original value to detect changes
-                        isAccepted: x.isAccepted || false  // Track if field has been accepted
-                    };
+                        return {
+                            fieldKey: x.fieldKey,
+                            confidence: x.confidence,
+                            _edit: originalValue,
+                            _original: originalValue,  // Store original value to detect changes
+                            isAccepted: x.isAccepted || false  // Track if field has been accepted
+                        };
+                    });
+                    this.fieldsChanged[d.id] = false;  // Initially no changes
+                    // Check if ALL fields in this document have been accepted
+                    this.fieldsAccepted[d.id] = fields.length > 0 && fields.every((f: any) => f.isAccepted);
+
+                    // Handle tables
+                    const tables = Array.isArray(d.tables) ? d.tables : [];
+                    this.parsedTables[d.id] = tables.map((table: any) => {
+                        const rows = Array.isArray(table.rows) ? table.rows : [];
+                        // Deep clone rows for editing
+                        const editRows = JSON.parse(JSON.stringify(rows));
+                        const originalRows = JSON.parse(JSON.stringify(rows));
+
+                        return {
+                            tableName: table.tableName || table.name || 'Unnamed Table',
+                            rows: rows,
+                            _editRows: editRows,
+                            _originalRows: originalRows,
+                            isAccepted: table.isAccepted || false
+                        };
+                    });
+                    this.tablesChanged[d.id] = false;
+                    this.tablesAccepted[d.id] = tables.length > 0 && tables.every((t: any) => t.isAccepted);
                 });
-                this.fieldsChanged[d.id] = false;  // Initially no changes
-                // Check if ALL fields in this document have been accepted
-                this.fieldsAccepted[d.id] = fields.length > 0 && fields.every((f: any) => f.isAccepted);
-            });
 
-            // Steps are now included in the response
-            this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
-            // Enable export when progress is 100%
-            this.canExport = this.getProgressPercent() === 100;
+                // Steps are now included in the response
+                this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
+                // Enable export when progress is 100%
+                this.canExport = this.getProgressPercent() === 100;
             },
             error: async (error) => {
                 console.error('Error loading shipment:', error);
@@ -877,6 +1036,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             });
     }
 
+    isAcceptButtonDisabled(d: any): boolean {
+        const noParsedContent = !(this.parsedFields[d.id] || []).length && !(this.parsedTables[d.id] || []).length;
+        const isAcceptedAndUnchanged = this.fieldsAccepted[d.id] && this.tablesAccepted[d.id] && !this.fieldsChanged[d.id] && !this.tablesChanged[d.id];
+        return d.displayStatus === 'Archived' || noParsedContent || isAcceptedAndUnchanged;
+    }
+
     removeAssignee(userId: string, role: string): void {
         this.http
             .post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/assignees/remove`, { userId, role })
@@ -910,6 +1075,27 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         // Check if any field has been modified from its original value
         const fields = this.parsedFields[docId] || [];
         this.fieldsChanged[docId] = fields.some(f => f._edit !== f._original);
+    }
+
+    onTableCellChange(docId: string, tableIndex: number, rowIndex: number, columnKey: string, value: any): void {
+        const tables = this.parsedTables[docId] || [];
+        if (tables[tableIndex] && tables[tableIndex]._editRows[rowIndex]) {
+            tables[tableIndex]._editRows[rowIndex][columnKey] = value;
+            // Check if table has been modified
+            this.checkTableChanges(docId);
+        }
+    }
+
+    checkTableChanges(docId: string): void {
+        const tables = this.parsedTables[docId] || [];
+        this.tablesChanged[docId] = tables.some(table => {
+            return JSON.stringify(table._editRows) !== JSON.stringify(table._originalRows);
+        });
+    }
+
+    getTableColumns(table: any): string[] {
+        if (!table._editRows || table._editRows.length === 0) return [];
+        return Object.keys(table._editRows[0]);
     }
 
     getPendingReviewCount(): number {
@@ -1031,6 +1217,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     bulkAcceptDocument(docId: string): void {
         const fields = this.parsedFields[docId] || [];
+        const tables = this.parsedTables[docId] || [];
 
         // Prepare all fields data to send in ONE API call
         const fieldsData = fields.map((f) => {
@@ -1051,10 +1238,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             return field;
         });
 
-        // Send all fields in ONE API call
+        // Prepare tables data
+        const tablesData = tables.map((t) => ({
+            tableName: t.tableName,
+            rows: t._editRows
+        }));
+
+        // Send all fields and tables in ONE API call
         this.http
             .post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${docId}/fields/bulk-update-and-accept`, {
-                fields: fieldsData
+                fields: fieldsData,
+                tables: tablesData
             })
             .subscribe({
                 next: (response: any) => {
@@ -1066,11 +1260,19 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     // Update original values
                     fields.forEach(f => f._original = f._edit);
 
+                    // Mark tables as accepted
+                    this.tablesAccepted[docId] = true;
+                    tables.forEach(t => {
+                        t.isAccepted = true;
+                        t._originalRows = JSON.parse(JSON.stringify(t._editRows));
+                    });
+                    this.tablesChanged[docId] = false;
+
                     // Reload to show updated status (checklist, progress, etc.)
                     this.load();
                 },
                 error: async (error) => {
-                    console.error('Error accepting fields:', error);
+                    console.error('Error accepting fields and tables:', error);
 
                     // Show user-friendly error with dialog service
                     if (error.status === 401) {
@@ -1211,7 +1413,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
         if (!this.shipment?.documents) return null;
-        
+
         const doc = this.shipment.documents.find(d => d.type === documentType);
         if (!doc?.parsedFields) return null;
 
@@ -1246,6 +1448,177 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     goToReviewTab(): void {
         // Switch to Review Parsed Data tab (index 2)
         this.activeTabIndex = 2;
+    }
+
+    getFieldValueForSection(fieldConfig: any): string {
+        // If it has custom logic, execute it
+        if (fieldConfig.customLogic) {
+            switch (fieldConfig.customLogic) {
+                case 'checkApprovalComments':
+                    return this.checkApprovalComments();
+                case 'calculateShelfLife':
+                    return this.calculateShelfLife();
+                case 'checkDINAvailable':
+                    return this.checkDINAvailable();
+                case 'checkPackagingInspection':
+                    return this.checkPackagingInspection();
+                case 'getPackagingInspectionDetails':
+                    return this.getPackagingInspectionDetails();
+                default:
+                    return '—';
+            }
+        }
+
+        // If it's a static value, return it
+        if (fieldConfig.staticValue !== undefined) {
+            return fieldConfig.staticValue;
+        }
+
+        // If it checks document existence
+        if (fieldConfig.checkDocumentExists && fieldConfig.documentType) {
+            const hasDoc = this.shipment?.documents?.some(d => d.type === fieldConfig.documentType);
+            return hasDoc ? 'Yes' : 'No';
+        }
+
+        // If it has documentType and fieldKey, use the existing getFieldValue method
+        if (fieldConfig.documentType && fieldConfig.fieldKey) {
+            return this.getFieldValue(fieldConfig) || '—';
+        }
+
+        return '—';
+    }
+
+    checkApprovalComments(): string {
+        const value = this.getFieldValueFromDocument('ReceivingInspectionForm', 'sign_off_and_verification.approval_comments');
+        if (!value) return 'No';
+
+        // Check if approval comments are positive
+        const positiveKeywords = ['approved', 'acceptable', 'good', 'satisfactory', 'ok', 'pass', 'yes'];
+        const negativeKeywords = ['not approved', 'rejected', 'unacceptable', 'failed', 'no', 'damaged'];
+
+        const lowerValue = value.toLowerCase();
+
+        // Check for negative keywords first (more specific)
+        if (negativeKeywords.some(keyword => lowerValue.includes(keyword))) {
+            return 'No';
+        }
+
+        // Then check for positive keywords
+        if (positiveKeywords.some(keyword => lowerValue.includes(keyword))) {
+            return 'Yes';
+        }
+
+        // If we have a value but can't determine, return the value itself
+        return value;
+    }
+
+    calculateShelfLife(): string {
+        const mfgDate = this.getFieldValueFromDocument('BatchCertificate', 'product_information.manufacturing_date');
+        const expDate = this.getFieldValueFromDocument('BatchCertificate', 'product_information.expiry_date');
+
+        if (!mfgDate || !expDate) return 'N/A';
+
+        try {
+            const mfg = new Date(mfgDate);
+            const exp = new Date(expDate);
+
+            if (isNaN(mfg.getTime()) || isNaN(exp.getTime())) return 'N/A';
+
+            // Calculate difference in months
+            const yearsDiff = exp.getFullYear() - mfg.getFullYear();
+            const monthsDiff = exp.getMonth() - mfg.getMonth();
+            const totalMonths = yearsDiff * 12 + monthsDiff;
+
+            return `${totalMonths} months`;
+        } catch {
+            return 'N/A';
+        }
+    }
+
+    checkDINAvailable(): string {
+        const dinValue = this.getFieldValueFromDocument('BatchCertificate', 'regulatory_and_customer_information.marketing_authorization_number');
+
+        if (!dinValue) return 'No';
+
+        // Check if it's a valid DIN (not empty, not N/A, has some numeric content)
+        const hasNumeric = /\d/.test(dinValue);
+        const isNotNA = !['n/a', 'na', 'not applicable', 'none'].includes(dinValue.toLowerCase().trim());
+
+        return (hasNumeric && isNotNA) ? 'Yes' : 'No';
+    }
+
+    checkPackagingInspection(): string {
+        const doc = this.shipment?.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        if (!doc?.parsedFields) return 'N/A';
+
+        const inspectionFields = [
+            'inspection_and_condition_checks.visual_condition_assessment',
+            'inspection_and_condition_checks.temperature_monitoring',
+            'inspection_and_condition_checks.temperature_excursion_results',
+            'inspection_and_condition_checks.tampering_or_pest_evidence',
+            'inspection_and_condition_checks.storage_location_or_requirements',
+            'inspection_and_condition_checks.inspection_comments'
+        ];
+
+        // Check if any of these fields exist and have values
+        const hasInspectionData = inspectionFields.some(fieldKey => {
+            const field = doc.parsedFields?.find((f: any) => f.fieldKey === fieldKey);
+            const value = field?.valueText || field?.valueDate || field?.valueNumber || field?.valueBoolean;
+            return value !== null && value !== undefined && value !== '';
+        });
+
+        if (!hasInspectionData) return 'N/A';
+
+        // Check inspection_comments for positive/negative indicators
+        const commentsField = doc.parsedFields?.find((f: any) => f.fieldKey === 'inspection_and_condition_checks.inspection_comments');
+        const comments = commentsField?.valueText || '';
+
+        if (comments) {
+            const lowerComments = comments.toLowerCase();
+            const positiveKeywords = ['acceptable', 'good', 'satisfactory', 'ok', 'pass', 'yes', 'approved'];
+            const negativeKeywords = ['not acceptable', 'rejected', 'failed', 'no', 'damaged', 'poor'];
+
+            if (negativeKeywords.some(keyword => lowerComments.includes(keyword))) {
+                return 'No';
+            }
+            if (positiveKeywords.some(keyword => lowerComments.includes(keyword))) {
+                return 'Yes';
+            }
+        }
+
+        return 'N/A';
+    }
+
+    getPackagingInspectionDetails(): string {
+        const inspectionStatus = this.checkPackagingInspection();
+
+        if (inspectionStatus === 'Yes' || inspectionStatus === 'N/A') {
+            return 'N/A';
+        }
+
+        // If inspection is not acceptable, get the details
+        const doc = this.shipment?.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        if (!doc?.parsedFields) return 'N/A';
+
+        const details: string[] = [];
+
+        const fieldsToCheck = [
+            { key: 'inspection_and_condition_checks.visual_condition_assessment', label: 'Visual Condition' },
+            { key: 'inspection_and_condition_checks.temperature_monitoring', label: 'Temperature' },
+            { key: 'inspection_and_condition_checks.temperature_excursion_results', label: 'Temperature Excursion' },
+            { key: 'inspection_and_condition_checks.tampering_or_pest_evidence', label: 'Tampering/Pest' },
+            { key: 'inspection_and_condition_checks.inspection_comments', label: 'Comments' }
+        ];
+
+        fieldsToCheck.forEach(({ key, label }) => {
+            const field = doc.parsedFields?.find((f: any) => f.fieldKey === key);
+            const value = field?.valueText || field?.valueDate || field?.valueNumber;
+            if (value) {
+                details.push(`${label}: ${value}`);
+            }
+        });
+
+        return details.length > 0 ? details.join('; ') : 'N/A';
     }
 
 }

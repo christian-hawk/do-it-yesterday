@@ -163,7 +163,7 @@ export class ShipmentsController {
 
     @Post(':id/documents/:docId/fields/bulk-update-and-accept')
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Update and accept all parsed fields for a document in one call' })
+    @ApiOperation({ summary: 'Update and accept all parsed fields and tables for a document in one call' })
     @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
     async bulkUpdateAndAcceptFields(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
@@ -177,10 +177,14 @@ export class ShipmentsController {
                 valueBoolean?: boolean;
                 valueDate?: string;
             }>;
+            tables?: Array<{
+                tableName: string;
+                rows: Record<string, any>[];
+            }>;
         },
         @Req() req: Request,
     ) {
-        return this.shipmentsService.bulkUpdateAndAcceptFields(docId, body.fields, (req as any)?.user);
+        return this.shipmentsService.bulkUpdateAndAcceptFields(docId, body.fields, body.tables, (req as any)?.user);
     }
 
     @Get(':id/steps')
