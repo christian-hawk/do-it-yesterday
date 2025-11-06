@@ -528,7 +528,7 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
     selectedPriority = 'all';
     searchQuery = '';
 
-    private searchSubject = new Subject<string>();
+    private searchSubject: Subject<string> = new Subject<string>();
     
     // Keep non-signal version for compatibility
     currentPage = 0;
@@ -607,13 +607,14 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
             )
             .subscribe({
                 next: (query) => {
-                    this.searchQuerySignal.set(query);
+                    const searchQuery = query as string;
+                    this.searchQuerySignal.set(searchQuery);
                     
                     // Backend requires minimum 2 characters
-                    if (query && query.length >= 2) {
+                    if (searchQuery && searchQuery.length >= 2) {
                         // Call backend search when there's a valid query
                         this.isSearching.set(true);
-                        this.notificationsService.searchNotifications(query)
+                        this.notificationsService.searchNotifications(searchQuery)
                             .pipe(takeUntilDestroyed(this.destroyRef))
                             .subscribe({
                                 next: (results: Notification[]) => {
@@ -632,7 +633,7 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
                                     });
                                 },
                             });
-                    } else if (query.length === 0) {
+                    } else if (searchQuery.length === 0) {
                         // Clear search - reload notifications with current filters
                         this.loadNotifications();
                     }
@@ -640,7 +641,7 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
                 },
                 error: (error: unknown) => {
                     console.error('Error in search query stream:', error);
-                },
+                }
             });
     }
 
