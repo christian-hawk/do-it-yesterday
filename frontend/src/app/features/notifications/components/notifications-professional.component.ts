@@ -449,6 +449,13 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
     filteredNotifications = computed(() => {
         let filtered = [...this.allNotifications()];
         
+        // Don't apply client-side filters if we have search results from backend
+        const query = this.searchQuerySignal();
+        if (query) {
+            // Backend search results - return as is (backend already filtered)
+            return filtered;
+        }
+        
         // Category filter
         const category = this.selectedCategorySignal();
         if (category !== 'all') {
@@ -467,15 +474,6 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
         const priority = this.selectedPrioritySignal();
         if (priority !== 'all') {
             filtered = filtered.filter((n: Notification) => n.priority === priority);
-        }
-        
-        // Search filter
-        const query = this.searchQuerySignal().toLowerCase();
-        if (query) {
-            filtered = filtered.filter((n: Notification) => 
-                n.title.toLowerCase().includes(query) || 
-                n.message.toLowerCase().includes(query)
-            );
         }
         
         return filtered;
@@ -609,11 +607,36 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
             )
             .subscribe({
                 next: (query) => {
-                    this.isSearching.set(true);
-                    // Update search signal - the computed filteredNotifications will auto-update
                     this.searchQuerySignal.set(query);
-                    this.applyFilter();
-                    this.isSearching.set(false);
+                    
+                    // Backend requires minimum 2 characters
+                    if (query && query.length >= 2) {
+                        // Call backend search when there's a valid query
+                        this.isSearching.set(true);
+                        this.notificationsService.searchNotifications(query)
+                            .pipe(takeUntilDestroyed(this.destroyRef))
+                            .subscribe({
+                                next: (results: Notification[]) => {
+                                    // Replace local notifications with search results
+                                    this.localNotificationsSignal.set(results);
+                                    this.isSearching.set(false);
+                                    this.hasMorePages.set(false); // No pagination for search results
+                                },
+                                error: (error: unknown) => {
+                                    console.error('Error searching notifications:', error);
+                                    this.isSearching.set(false);
+                                    this.messageService.add({
+                                        severity: 'error',
+                                        summary: 'Search Error',
+                                        detail: 'Failed to search notifications. Please try again.',
+                                    });
+                                },
+                            });
+                    } else if (query.length === 0) {
+                        // Clear search - reload notifications with current filters
+                        this.loadNotifications();
+                    }
+                    // If query length is 1, do nothing (wait for more characters)
                 },
                 error: (error: unknown) => {
                     console.error('Error in search query stream:', error);
@@ -708,6 +731,9 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
     selectCategory(category: NotificationCategory | 'all'): void {
         this.selectedCategory = category;
         this.currentPage = 0;
+        // Clear search when changing category
+        this.searchQuery = '';
+        this.searchQuerySignal.set('');
         this.applyFilter();
     }
 
@@ -716,10 +742,12 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
         this.selectedCategorySignal.set(this.selectedCategory);
         this.selectedFilterSignal.set(this.selectedFilter);
         this.selectedPrioritySignal.set(this.selectedPriority);
-        this.searchQuerySignal.set(this.searchQuery);
         
-        // Reload notifications from backend with new filters
-        this.loadNotifications();
+        // Don't update search signal here - search is handled separately via searchSubject
+        // Only reload notifications if we're not in search mode
+        if (!this.searchQuery) {
+            this.loadNotifications();
+        }
     }
 
     /**
@@ -781,7 +809,9 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
 
     clearSearch(): void {
         this.searchQuery = '';
-        this.applyFilter();
+        this.searchQuerySignal.set('');
+        // Trigger search subject to reload notifications
+        this.searchSubject.next('');
     }
 
     markAllAsRead(): void {
