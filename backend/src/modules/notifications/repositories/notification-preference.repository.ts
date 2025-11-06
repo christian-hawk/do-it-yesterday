@@ -19,22 +19,30 @@ export class NotificationPreferenceRepository extends BaseRepository<Notificatio
      * Find or create preferences for a user
      *
      * @param userId - User UUID
-     * @returns Promise<NotificationPreferenceEntity> - User's preferences
+     * @returns Promise<NotificationPreferenceEntity> - User's preferences with user relation loaded
      */
     async findOrCreateForUser(userId: string): Promise<NotificationPreferenceEntity> {
         const existing = await this.findOne({
             where: { userId } as any,
+            relations: ['user'],
         });
 
         if (existing) {
             return existing;
         }
 
+        // Create new preferences
         const created = await this.save({
             userId,
         } as any);
 
-        return created;
+        // Fetch with user relation loaded
+        const withUser = await this.findOne({
+            where: { id: created.id } as any,
+            relations: ['user'],
+        });
+
+        return withUser!;
     }
 }
 
