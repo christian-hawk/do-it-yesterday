@@ -172,6 +172,13 @@ export class NavigationComponent {
                 title: 'Reports',
                 link: ['reports'],
                 hasPermission: true,
+                children: [
+                    {
+                        title: 'Confirmatory Testing',
+                        link: ['reports/confirmatory-testing'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'annotation',
