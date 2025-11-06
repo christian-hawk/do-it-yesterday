@@ -1,0 +1,2247 @@
+import { BadRequestException, Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import { Request } from 'express';
+import { In } from 'typeorm';
+import { ShipmentsRepository } from './repositories/shipments.repository';
+import { LotsRepository } from './repositories/lots.repository';
+import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
+import { AuditLogService } from '@qc/modules/audit/services/audit-log.service';
+import { AuditAction, AuditActorType, AuditOutcome } from '@qc/modules/audit/enums';
+import { DocumentProcessingService } from './services/document-processing.service';
+import { MLPipelineService } from './services/ml-pipeline.service';
+import { DocumentParsedFieldEntity } from './entities/document-parsed-field.entity';
+import { DocumentTableEntity } from './entities/document-table.entity';
+import { S3Service } from '@qc/modules/common/services';
+import { FieldValidationService } from './services/field-validation.service';
+import { ValidationType } from './interfaces/validation.interface';
+import { ProductService } from '@qc/modules/products/services/products.service';
+import { SchemaConverterService } from './services/schema-converter.service';
+import { findBestMatch } from './utils/fuzzy-matching.util';
+import { PROCESSING_TIMEOUT_MS } from './constants';
+import { CaslAction } from '@qc/modules/casl/enums';
+import { UserRole } from '@qc/shared';
+
+export interface CreateShipmentRequestDto {
+    customer?: string; // Organization UUID
+    lotNumbers?: string[];
+    shipmentRef?: string;
+    assignees?: Array<{ userId: string; role: string }>;
+}
+
+export interface ShipmentResponseDto {
+    id: string;
+    customer?: string | null; // Organization UUID
+    customerName?: string | null; // Organization name from join
+    assigneeName?: string | null;
+    assigneeTitle?: string | null;
+    lotNumbers?: string[];
+    shipmentRef?: string | null;
+    createdAt: Date;
+}
+
+@Injectable()
+export class ShipmentsService {
+    private readonly logger = new Logger(ShipmentsService.name);
+
+    constructor(
+        private readonly shipmentsRepository: ShipmentsRepository,
+        private readonly lotsRepository: LotsRepository,
+        private readonly shipmentDocumentsRepository: ShipmentDocumentsRepository,
+        private readonly auditLogService: AuditLogService,
+        private readonly docService: DocumentProcessingService,
+        private readonly mlPipelineService: MLPipelineService,
+        private readonly s3Service: S3Service,
+        private readonly fieldValidationService: FieldValidationService,
+        private readonly productsService: ProductService,
+        private readonly schemaConverterService: SchemaConverterService,
+    ) {}
+
+    async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
+        // Validation: At least one of lotNumbers or shipmentRef is required
+        if (!payload.lotNumbers?.length && !payload.shipmentRef) {
+            throw new BadRequestException('Either lotNumbers or shipmentRef is required');
+        }
+
+        // Validation: Customer is required
+        if (!payload.customer) {
+            throw new BadRequestException('Customer is required');
+        }
+
+        // Validation: At least one assignee (consultant) is required
+        if (!payload.assignees?.length) {
+            throw new BadRequestException('At least one assignee (consultant) is required');
+        }
+
+        const shipment = await this.shipmentsRepository.save({
+            customer: payload.customer,
+            shipmentRef: payload.shipmentRef ?? null,
+            projectStatus: 'Draft',
+            isDraft: true,
+            progressPercent: 0,
+        } as any);
+
+        if (payload.lotNumbers?.length) {
+            for (const lot of payload.lotNumbers) {
+                await this.lotsRepository.save({ shipmentId: shipment.id, lotNumber: lot } as any);
+            }
+        }
+
+        if (payload.assignees?.length) {
+            await this.shipmentsRepository.addAssignees(shipment.id, payload.assignees);
+        }
+
+        await this.seedChecklist(shipment.id);
+
+        await this.auditLogService.createAuditLog(
+            {
+                actorUserId: null,
+                actorType: AuditActorType.USER,
+                subjectType: 'shipment',
+                subjectId: shipment.id,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: { event: 'SHIPMENT_CREATED', payload },
+            },
+            req,
+        );
+
+        const lotEntities = payload.lotNumbers ?? [];
+
+        // Get customer name from client_information_records table
+        let customerName: string | null = null;
+        if (shipment.customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [shipment.customer],
+            );
+            customerName = client[0]?.client_name || null;
+        }
+
+        return {
+            id: shipment.id,
+            customer: shipment.customer,
+            customerName,
+            lotNumbers: lotEntities,
+            shipmentRef: shipment.shipmentRef,
+            createdAt: shipment.createdAt,
+        };
+    }
+
+    async listShipments(user?: any): Promise<ShipmentResponseDto[]> {
+        // Filter shipments based on user role and assignments
+        let list;
+        if (user && user.id && user.role) {
+            list = await this.shipmentsRepository.findAccessibleByUser(user.id, user.role);
+        } else {
+            // Fallback to all shipments if no user context (shouldn't happen with auth guards)
+            list = await this.shipmentsRepository.find({ order: { createdAt: 'DESC' } as any });
+        }
+
+        // Get all unique customer IDs (filter out non-UUID values)
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const customerIds = [...new Set(list.map((s) => s.customer).filter((c) => c && uuidRegex.test(c)))];
+
+        // Batch fetch client names from client_information_records
+        const clientMap = new Map<string, string>();
+        if (customerIds.length > 0) {
+            const clients = await this.shipmentsRepository.manager.query(
+                `SELECT id, client_name FROM client_information_records WHERE id = ANY($1) AND deleted_at IS NULL`,
+                [customerIds],
+            );
+            clients.forEach((client: any) => clientMap.set(client.id, client.client_name));
+        }
+
+        const results: ShipmentResponseDto[] = [];
+        for (const s of list) {
+            const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
+            results.push({
+                id: s.id,
+                customer: s.customer,
+                customerName: s.customer ? clientMap.get(s.customer) || null : null,
+                assigneeName: s.assigneeName,
+                assigneeTitle: s.assigneeTitle,
+                lotNumbers: lots.map((l) => l.lotNumber),
+                shipmentRef: s.shipmentRef,
+                // @ts-ignore expose additional fields for frontend drafts
+                ...((s as any).progressPercent ? { progressPercent: (s as any).progressPercent } : {}),
+                // @ts-ignore
+                ...((s as any).isDraft !== undefined ? { isDraft: (s as any).isDraft } : {}),
+                createdAt: s.createdAt,
+            });
+        }
+        return results;
+    }
+
+    async getShipment(id: string, user?: any): Promise<any> {
+        const shipment = await this.shipmentsRepository.findOne({ where: { id } as any });
+        if (!shipment) return null;
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, id);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        // Get customer name from client_information_records table
+        let customerName: string | null = null;
+        if (shipment.customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [shipment.customer],
+            );
+            customerName = client[0]?.client_name || null;
+        }
+
+        // Auto-seed checklist if missing (for existing shipments created before checklist feature)
+        const checklistCount = await this.shipmentsRepository.manager.query(
+            `SELECT COUNT(*) as count FROM shipment_checklist_items WHERE shipment_id = $1`,
+            [id],
+        );
+        if (checklistCount[0]?.count === '0') {
+            await this.seedChecklist(id);
+
+            // Update checklist for any existing documents
+            const existingDocs = await this.shipmentDocumentsRepository.find({ where: { shipmentId: id } as any });
+            for (const doc of existingDocs) {
+                await this.shipmentsRepository.manager.query(
+                    `UPDATE shipment_checklist_items
+                     SET status = $1, document_id = $2, updated_at = now()
+                     WHERE shipment_id = $3 AND document_type = $4`,
+                    [this.isArchivedType(doc.type) ? 'Uploaded' : 'Parsed', doc.id, id, doc.type],
+                );
+            }
+
+            await this.updateProgress(id);
+        }
+
+        const lots = await this.lotsRepository.find({ where: { shipmentId: id } as any });
+        const allDocuments = await this.shipmentDocumentsRepository.find({ where: { shipmentId: id } as any });
+
+        // Filter out failed documents (upload failures or ML processing failures)
+        const documents = allDocuments.filter((doc: any) => {
+            // Include documents that are not failed
+            // parseStatus can be: 'Pending', 'Parsing', 'Parsed', 'Failed', 'Archived', or null
+            return doc.parseStatus !== 'Failed';
+        });
+
+        const assignees = await this.shipmentsRepository.getAssignees(id);
+
+        // Fetch ALL parsed fields and tables for all documents in ONE query (solve N+1 problem)
+        const docIds = documents.map((d) => (d as any).id).filter(Boolean);
+        let allFields: any[] = [];
+        let allTables: any[] = [];
+        let checklist: any[] = [];
+        let steps: any[] = [];
+
+        if (docIds.length > 0) {
+            // Single query to get all parsed fields for all documents (sorted by field_key for consistency)
+            const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+            allFields = await fieldsRepo.find({
+                where: { documentId: In(docIds) } as any,
+                order: { fieldKey: 'ASC' } as any,
+            });
+
+            // Single query to get all tables for all documents
+            allTables = await this.shipmentsRepository.manager.query(
+                `SELECT document_id, name, rows FROM document_tables WHERE document_id = ANY($1)`,
+                [docIds],
+            );
+        }
+
+        // Group fields by document ID
+        const fieldsByDocId = new Map<string, any[]>();
+        for (const field of allFields) {
+            const docId = field.documentId;
+            if (!fieldsByDocId.has(docId)) {
+                fieldsByDocId.set(docId, []);
+            }
+            fieldsByDocId.get(docId)!.push(field);
+        }
+
+        // Group tables by document ID
+        const tablesByDocId = new Map<string, any[]>();
+        for (const table of allTables) {
+            const docId = table.document_id;
+            if (!tablesByDocId.has(docId)) {
+                tablesByDocId.set(docId, []);
+            }
+            tablesByDocId.get(docId)!.push({ name: table.name, rows: table.rows });
+        }
+
+        // Enrich each document with its parsed fields, tables, and computed status
+        const enrichedDocuments = documents.map((doc) => {
+            const parsedFields = fieldsByDocId.get((doc as any).id) || [];
+            const docAny = doc as any;
+
+            // Compute user-friendly status for frontend display
+            let displayStatus = docAny.parseStatus || 'Pending';
+            if (displayStatus === 'Pending' && docAny.mlJobId) {
+                // Document has been sent to ML but not yet completed
+                displayStatus = 'Processing';
+            } else if (displayStatus === 'Parsing') {
+                // ML is actively processing
+                displayStatus = 'Processing';
+            } else if (displayStatus === 'Parsed') {
+                displayStatus = 'Completed';
+            } else if (displayStatus === 'Archived') {
+                displayStatus = 'Archived';
+            }
+
+            // Check if document is stuck (processing for more than 1 hour)
+            if (displayStatus === 'Processing') {
+                const now = new Date().getTime();
+                const updatedAt = docAny.updatedAt ? new Date(docAny.updatedAt).getTime() : 0;
+                const createdAt = docAny.createdAt ? new Date(docAny.createdAt).getTime() : 0;
+                const lastChangeTime = Math.max(updatedAt, createdAt);
+
+                if (lastChangeTime > 0) {
+                    const elapsedTime = now - lastChangeTime;
+                    if (elapsedTime > PROCESSING_TIMEOUT_MS) {
+                        // Document has been processing for too long - mark as Failed
+                        displayStatus = 'Failed';
+                    }
+                }
+            }
+
+            // Use document-level confidence from database (set by ML pipeline)
+            // This is the overall confidence score from the ML model, not average of fields
+            const confidence: number | null =
+                docAny.confidence !== null && docAny.confidence !== undefined ? Number(docAny.confidence) : null;
+
+            return {
+                ...doc,
+                parsedFields: parsedFields,
+                tables: tablesByDocId.get((doc as any).id) || [],
+                displayStatus, // User-friendly status for UI
+                isProcessing: displayStatus === 'Processing', // Boolean flag for easy checking
+                confidence, // Document-level confidence from ML pipeline (0-1 scale)
+            };
+        });
+
+        // Fetch checklist items
+        checklist = await this.shipmentsRepository.manager.query(
+            `SELECT id, document_type as "documentType", label, is_required as "isRequired",
+                    is_archive_only as "isArchiveOnly", status, document_id as "documentId",
+                    item_order as "order"
+             FROM shipment_checklist_items
+             WHERE shipment_id=$1
+             ORDER BY item_order`,
+            [id],
+        );
+
+        // Fetch steps
+        steps = await this.shipmentsRepository.manager.query(
+            `SELECT name, status, step_order as "order", completed_at as "completedAt"
+             FROM shipment_steps
+             WHERE shipment_id=$1
+             ORDER BY step_order`,
+            [id],
+        );
+
+        const result = {
+            ...shipment,
+            customerName,
+            lotNumbers: lots.map((l) => l.lotNumber),
+            documents: enrichedDocuments,
+            assignees,
+            checklist,
+            steps,
+            canUpdate: await this.canUserUpdateShipment(user, id),
+            // @ts-ignore include drafts/progress for detail too
+            progressPercent: (shipment as any).progressPercent,
+            isDraft: (shipment as any).isDraft,
+        };
+
+        return result;
+    }
+
+    async updateShipment(id: string, updates: Partial<CreateShipmentRequestDto>, req?: Request, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, id);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        await this.shipmentsRepository.update(
+            { id } as any,
+            {
+                customer: updates.customer ?? null,
+                shipmentRef: updates.shipmentRef ?? null,
+            } as any,
+        );
+
+        if (updates.assignees?.length) {
+            await this.shipmentsRepository.addAssignees(id, updates.assignees);
+        }
+
+        await this.auditLogService.createAuditLog(
+            {
+                actorUserId: null,
+                actorType: AuditActorType.USER,
+                subjectType: 'shipment',
+                subjectId: id,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: { event: 'SHIPMENT_UPDATED', updates },
+            },
+            req,
+        );
+
+        return this.getShipment(id);
+    }
+
+    async addAssignees(id: string, assignees: Array<{ userId: string; role: string }>, req?: Request): Promise<void> {
+        if (!assignees?.length) return;
+        await this.shipmentsRepository.addAssignees(id, assignees);
+        await this.auditLogService.createAuditLog(
+            {
+                actorUserId: null,
+                actorType: AuditActorType.USER,
+                subjectType: 'shipment',
+                subjectId: id,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: { event: 'SHIPMENT_ASSIGNEES_ADDED', assignees },
+            },
+            req,
+        );
+    }
+
+    async removeAssignee(id: string, userId: string, role: string, req?: Request): Promise<void> {
+        await this.shipmentsRepository.removeAssignee(id, userId, role);
+        await this.auditLogService.createAuditLog(
+            {
+                actorUserId: null,
+                actorType: AuditActorType.USER,
+                subjectType: 'shipment',
+                subjectId: id,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: { event: 'SHIPMENT_ASSIGNEE_REMOVED', userId, role },
+            },
+            req,
+        );
+    }
+
+    /**
+     * Check if user can access a shipment for a specific action (Read, Update, etc.)
+     * This is used in addition to CASL checks to enforce assignment-based access
+     */
+    private async canUserAccessShipment(action: CaslAction, user: any, shipmentId: string): Promise<boolean> {
+        if (!user) return false;
+
+        const role = user?.role;
+
+        // Admins and QC Officers have full access to all shipments
+        if (role === UserRole.SYSTEM_ADMIN || role === UserRole.QC_OFFICER) {
+            return true;
+        }
+
+        // Check if user is assigned to this shipment
+        const assignees = await this.shipmentsRepository.getAssignees(shipmentId);
+        const isAssigned = assignees.some((a) => a.userId === user.id);
+
+        if (!isAssigned) {
+            return false;
+        }
+
+        // Disposition Consultant: Can Read and Update if assigned
+        if (role === 'Disposition Consultant') {
+            return [CaslAction.Read, CaslAction.Update].includes(action);
+        }
+
+        // Auditor: Can only Read if assigned
+        if (role === 'Auditor') {
+            return action === CaslAction.Read;
+        }
+
+        return false;
+    }
+
+    /**
+     * @deprecated Use canUserAccessShipment instead
+     * Kept for backward compatibility
+     */
+    private async canUserUpdateShipment(user: any, shipmentId: string): Promise<boolean> {
+        return this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+    }
+
+    /**
+     * Check shipment access for document operations - throws ForbiddenException if no access
+     * Returns both document entity and shipment ID to avoid double-fetching
+     */
+    private async checkShipmentAccessForDocument(
+        documentId: string,
+        user: any,
+        action: CaslAction,
+    ): Promise<{ document: any; shipmentId: string }> {
+        // Get document to find its shipment
+        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        const shipmentId = (doc as any).shipmentId;
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(action, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        return { document: doc, shipmentId };
+    }
+
+    async processAndStoreDocument(
+        shipmentId: string,
+        documentType: string,
+        file: Express.Multer.File | undefined,
+        user?: any,
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        // Create document record first to get ID
+        const doc = await this.shipmentDocumentsRepository.save({
+            shipmentId,
+            type: documentType,
+            filename: file.originalname,
+            mimeType: file.mimetype,
+            storageUri: null, // Will be updated after S3 upload
+            uploadedAt: new Date(),
+            parseStatus: 'Pending',
+        } as any);
+
+        try {
+            // Upload to S3
+            const { storageUri, sha256 } = await this.s3Service.uploadDocument({
+                type: 'shipment',
+                file,
+                shipmentId,
+                documentId: doc.id,
+            });
+
+            // Update document with S3 URI and hash
+            await this.shipmentDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    storageUri,
+                    sha256,
+                } as any,
+            );
+
+            this.logger.log(`Document uploaded to S3: ${doc.id}, URI: ${storageUri}`);
+
+            // Update checklist item status
+            await this.shipmentsRepository.manager.query(
+                `UPDATE shipment_checklist_items
+                 SET status = 'Uploaded', document_id = $1, updated_at = now()
+                 WHERE shipment_id = $2 AND document_type = $3`,
+                [doc.id, shipmentId, documentType],
+            );
+
+            await this.markStep(shipmentId, 'Documents', 'Completed');
+
+            // For archived types, skip ML processing
+            if (this.isArchivedType(documentType)) {
+                await this.shipmentDocumentsRepository.update(
+                    { id: doc.id } as any,
+                    { parseStatus: 'Archived' } as any,
+                );
+
+                return { documentId: doc.id, documentType, status: 'archived' };
+            }
+
+            // Send to ML pipeline for processing
+            const callbackUrl = this.mlPipelineService.getCallbackUrl(shipmentId, doc.id);
+
+            const mlResponse = await this.mlPipelineService.processDocument({
+                documentId: doc.id,
+                storageUri,
+                documentType,
+                callbackUrl,
+            });
+
+            // Update parse status with job ID
+            await this.shipmentDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    parseStatus: 'Parsing',
+                    mlJobId: mlResponse.jobId,
+                } as any,
+            );
+
+            this.logger.log(`Document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
+
+            return {
+                documentId: doc.id,
+                documentType,
+                status: 'processing',
+                mlJobId: mlResponse.jobId,
+                message: 'Document uploaded and sent to ML pipeline for processing',
+            };
+        } catch (error) {
+            // If upload or ML submission fails, mark document as failed
+            await this.shipmentDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
+
+            this.logger.error(`Failed to process document ${doc.id}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Get a signed download URL for a document
+     */
+    async getDocumentDownloadUrl(documentId: string, user?: any): Promise<any> {
+        // Check access and get document in one call
+        const result = await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
+        const doc = result.document;
+
+        if (!doc.storageUri) {
+            throw new BadRequestException('Document has no storage URI');
+        }
+
+        const url = await this.s3Service.getSignedDownloadUrl(doc.storageUri, 3600); // 1 hour expiry
+        return { data: { url } };
+    }
+
+    /**
+     * Handle ML pipeline callback with parsed results (ai-processors format)
+     */
+    async handleMLCallback(shipmentId: string, documentId: string, payload: any): Promise<any> {
+        this.logger.log(`Received ML callback for document ${documentId}: ${JSON.stringify(payload)}`);
+
+        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        if ((doc as any).shipmentId !== shipmentId) {
+            throw new BadRequestException('Document does not belong to this shipment');
+        }
+
+        // Validate callback payload
+        if (!this.mlPipelineService.validateCallbackPayload(payload)) {
+            throw new BadRequestException('Invalid callback payload');
+        }
+
+        // Handle FAILED status (ai-processors format)
+        if (payload.status === 'FAILED') {
+            await this.shipmentDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    parseStatus: 'Failed',
+                    mlErrorMessage: payload.errorMessage || 'ML processing failed',
+                } as any,
+            );
+
+            this.logger.error(`ML processing failed for document ${documentId}: ${payload.errorMessage}`);
+
+            return { status: 'failed', message: payload.errorMessage };
+        }
+
+        // Handle COMPLETED status
+        if (payload.status === 'COMPLETED') {
+            try {
+                // Download extracted data from S3
+                if (!payload.resultUrl) {
+                    throw new Error('Missing resultUrl in callback payload');
+                }
+
+                this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
+                const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
+
+                // Load schema for this document type to get all expected fields
+                let schemaFieldKeys: string[] = [];
+                try {
+                    const schema = await this.schemaConverterService.loadSchema(doc.type);
+                    schemaFieldKeys = this.extractSchemaFieldKeys(schema);
+                    this.logger.log(`Loaded schema for ${doc.type}: ${schemaFieldKeys.length} fields defined`);
+                } catch (error) {
+                    this.logger.warn(
+                        `Could not load schema for document type ${doc.type}: ${error.message}. Will save only LLM-returned fields.`,
+                    );
+                }
+
+                // Flatten LLM-extracted data
+                const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+                const flattenedLLMFields = this.flattenObject(extractedData);
+
+                // Convert confidence from percentage (0-100) to decimal (0-1) for database storage
+                const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
+
+                // Determine which fields to save:
+                // - If schema is available, use all schema fields
+                // - Otherwise, fall back to only LLM-returned fields
+                const fieldsToSave = schemaFieldKeys.length > 0 ? schemaFieldKeys : Object.keys(flattenedLLMFields);
+
+                this.logger.log(
+                    `Saving ${fieldsToSave.length} fields (${Object.keys(flattenedLLMFields).length} from LLM, ${schemaFieldKeys.length} from schema)`,
+                );
+
+                for (const fieldKey of fieldsToSave) {
+                    // Get value from LLM data if available, otherwise null
+                    const fieldValue = flattenedLLMFields[fieldKey] ?? null;
+
+                    // Skip arrays (they'll be stored as tables)
+                    if (Array.isArray(fieldValue)) {
+                        continue;
+                    }
+
+                    const record: Partial<DocumentParsedFieldEntity> = {
+                        documentId,
+                        fieldKey,
+                        confidence: null, // Field-level confidence not provided by ML pipeline
+                        page: null, // ai-processors doesn't return per-field page numbers in current format
+                        bbox: null,
+                    } as any;
+
+                    // Store value in appropriate column based on type
+                    if (fieldValue === null || fieldValue === undefined) {
+                        // No value from LLM - save as null (all value columns will be null)
+                        (record as any).valueText = null;
+                    } else if (typeof fieldValue === 'string') {
+                        (record as any).valueText = fieldValue;
+                        // Check if it's a date field
+                        if (fieldKey.toLowerCase().includes('date') && this.isValidDate(fieldValue)) {
+                            (record as any).valueDate = fieldValue;
+                        }
+                    } else if (typeof fieldValue === 'number') {
+                        (record as any).valueNumber = fieldValue;
+                    } else if (typeof fieldValue === 'boolean') {
+                        (record as any).valueBoolean = fieldValue;
+                    }
+
+                    await fieldsRepo.save(record);
+                }
+
+                // Store arrays as tables
+                await this.storeArraysAsTables(documentId, extractedData);
+
+                // Mark as parsed and store document-level confidence
+                await this.shipmentDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parsedAt: new Date(),
+                        parseStatus: 'Parsed',
+                        confidence: confidenceDecimal, // Store document-level confidence from ML pipeline
+                    } as any,
+                );
+
+                // Update checklist item status
+                await this.shipmentsRepository.manager.query(
+                    `UPDATE shipment_checklist_items
+                     SET status = 'Parsed', updated_at = now()
+                     WHERE document_id = $1`,
+                    [documentId],
+                );
+
+                await this.markStep(shipmentId, 'Parsing', 'Completed');
+                await this.updateProgress(shipmentId);
+
+                this.logger.log(`Successfully processed ML callback for document ${documentId}`);
+                this.logger.log(
+                    `Saved ${fieldsToSave.length} fields (${Object.keys(flattenedLLMFields).length} from LLM), Confidence: ${payload.confidence}%`,
+                );
+
+                // Automatically run validations after successful parsing
+                // Note: Product linking now happens during COA validation, not from Receiving Report
+                this.logger.log(`Triggering automatic validation for document ${documentId}`);
+                await this.autoValidateAfterProcessing(documentId);
+
+                return {
+                    status: 'success',
+                    fieldsCount: fieldsToSave.length,
+                    confidence: payload.confidence,
+                };
+            } catch (error) {
+                this.logger.error(`Failed to process extracted data: ${error.message}`, error.stack);
+
+                await this.shipmentDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parseStatus: 'Failed',
+                        mlErrorMessage: `Failed to process extracted data: ${error.message}`,
+                    } as any,
+                );
+
+                throw error;
+            }
+        }
+
+        return { status: 'unknown' };
+    }
+
+    /**
+     * Flatten nested object structure (e.g., productIdentity.productName -> productIdentity.productName)
+     */
+    private flattenObject(obj: any, prefix = ''): Record<string, any> {
+        const flattened: Record<string, any> = {};
+
+        for (const [key, value] of Object.entries(obj)) {
+            const newKey = prefix ? `${prefix}.${key}` : key;
+
+            if (value && typeof value === 'object' && !Array.isArray(value)) {
+                // Recursively flatten nested objects
+                Object.assign(flattened, this.flattenObject(value, newKey));
+            } else {
+                flattened[newKey] = value;
+            }
+        }
+
+        return flattened;
+    }
+
+    /**
+     * Extract all field keys from a JSON schema recursively
+     * Returns flattened field keys (e.g., metadata.product_name, metadata.batch_lot_number)
+     */
+    private extractSchemaFieldKeys(schema: any, prefix = ''): string[] {
+        const fieldKeys: string[] = [];
+
+        if (!schema || typeof schema !== 'object') {
+            return fieldKeys;
+        }
+
+        const properties = schema.properties || {};
+
+        for (const [key, value] of Object.entries(properties)) {
+            const fieldValue = value as { type: string; properties?: object };
+            const newKey = prefix ? `${prefix}.${key}` : key;
+
+            // Check if this property has nested properties (object type)
+            if (fieldValue.type === 'object' && fieldValue.properties) {
+                // Recursively extract nested field keys
+                fieldKeys.push(...this.extractSchemaFieldKeys(fieldValue, newKey));
+            } else if (fieldValue.type === 'array') {
+                // Skip arrays - they are stored as tables, not individual fields
+                continue;
+            } else {
+                // This is a leaf field (string, number, boolean, date, etc.)
+                fieldKeys.push(newKey);
+            }
+        }
+
+        return fieldKeys;
+    }
+
+    /**
+     * Store arrays from extracted data as tables
+     */
+    private async storeArraysAsTables(documentId: string, data: any): Promise<void> {
+        for (const [key, value] of Object.entries(data)) {
+            if (Array.isArray(value) && value.length > 0) {
+                await this.shipmentsRepository.manager.query(
+                    `INSERT INTO document_tables (document_id, name, rows, page, confidence) VALUES ($1,$2,$3,$4,$5)`,
+                    [documentId, key, JSON.stringify(value), null, null], // No table-level confidence
+                );
+                this.logger.log(`Stored table: ${key} with ${value.length} rows`);
+            } else if (value && typeof value === 'object') {
+                // Recursively check nested objects for arrays
+                await this.storeArraysAsTables(documentId, value);
+            }
+        }
+    }
+
+    /**
+     * Check if string is a valid date
+     */
+    private isValidDate(dateString: string): boolean {
+        const date = new Date(dateString);
+        return !isNaN(date.getTime()) && dateString.match(/^\d{4}-\d{2}-\d{2}/) !== null;
+    }
+
+    /**
+     * Keep old mock processing for backward compatibility (can be used as fallback)
+     */
+    private async processMockDocument(shipmentId: string, documentId: string, documentType: string): Promise<void> {
+        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) return;
+
+        const parsed = this.docService.generateMockParsed(documentType);
+
+        // Update checklist item status
+        await this.shipmentsRepository.manager.query(
+            `UPDATE shipment_checklist_items
+             SET status = $1, document_id = $2, updated_at = now()
+             WHERE shipment_id = $3 AND document_type = $4`,
+            [this.isArchivedType(documentType) ? 'Uploaded' : 'Parsed', doc.id, shipmentId, documentType],
+        );
+
+        // Persist parsed fields and tables (simple) for the mock
+        if (!this.isArchivedType(documentType)) {
+            const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+            for (const [key, value] of Object.entries(parsed)) {
+                if (Array.isArray(value)) continue;
+                if (value && typeof value === 'object') continue; // keep flat-only for mock
+                const record: Partial<DocumentParsedFieldEntity> = { documentId: doc.id, fieldKey: key } as any;
+                if (typeof value === 'string') (record as any).valueText = value;
+                else if (typeof value === 'number') (record as any).valueNumber = value;
+                else if (typeof value === 'boolean') (record as any).valueBoolean = value;
+                if (key.toLowerCase().includes('date') && typeof value === 'string') {
+                    (record as any).valueDate = value as any;
+                }
+
+                // No field-level confidence - only document-level confidence is used
+                (record as any).confidence = null;
+
+                await fieldsRepo.save(record);
+            }
+
+            // Save table-like data (arrays of objects)
+            const tableFields = ['resultsTable', 'manufacturingSteps', 'testsPerformed'];
+            for (const tableName of tableFields) {
+                const tableData = (parsed as any)[tableName] as Array<any> | undefined;
+                if (tableData && Array.isArray(tableData) && tableData.length > 0) {
+                    await this.shipmentsRepository.manager.query(
+                        `INSERT INTO document_tables (document_id, name, rows) VALUES ($1,$2,$3)`,
+                        [doc.id, tableName, JSON.stringify(tableData)],
+                    );
+                }
+            }
+        }
+
+        await this.markStep(shipmentId, 'Documents', 'Completed');
+        if (!this.isArchivedType(documentType)) {
+            await this.markStep(shipmentId, 'Parsing', 'Completed');
+        }
+        await this.updateProgress(shipmentId);
+    }
+
+    async listParsedFields(docId: string, user?: any): Promise<any> {
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Read);
+
+        const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+        const rows = await repo.find({ where: { documentId: docId } as any });
+        return rows; // Return directly, interceptor will wrap it
+    }
+
+    async reprocessDocument(docId: string, user?: any): Promise<any> {
+        // Check access and get document in one call
+        const result = await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+        const doc = result.document;
+
+        // Check if already has parsed fields
+        const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+        const existingFields = await repo.find({ where: { documentId: docId } as any });
+
+        // Delete existing fields if any
+        if (existingFields.length > 0) {
+            await repo.delete({ documentId: docId } as any);
+        }
+
+        // Generate mock data
+        const parsed = this.docService.generateMockParsed(doc.type);
+
+        // Persist parsed fields (same logic as in processAndStoreDocument)
+        if (!this.isArchivedType(doc.type)) {
+            for (const [key, value] of Object.entries(parsed)) {
+                if (Array.isArray(value)) continue;
+                if (value && typeof value === 'object') continue;
+                const record: Partial<DocumentParsedFieldEntity> = { documentId: doc.id, fieldKey: key } as any;
+                if (typeof value === 'string') (record as any).valueText = value;
+                else if (typeof value === 'number') (record as any).valueNumber = value;
+                else if (typeof value === 'boolean') (record as any).valueBoolean = value;
+                if (key.toLowerCase().includes('date') && typeof value === 'string') {
+                    (record as any).valueDate = value as any;
+                }
+
+                // No field-level confidence - only document-level confidence is used
+                (record as any).confidence = null;
+
+                await repo.save(record);
+            }
+
+            // Update document status with mock document-level confidence
+            await this.shipmentDocumentsRepository.update(
+                { id: docId } as any,
+                {
+                    parsedAt: new Date(),
+                    parseStatus: 'Parsed',
+                    confidence: 0.85 + Math.random() * 0.15, // Mock document-level confidence (85-100%)
+                } as any,
+            );
+        }
+
+        return { success: true, fieldsGenerated: Object.keys(parsed).length }; // Return directly
+    }
+
+    async acceptOrEditField(
+        docId: string,
+        fieldKey: string,
+        body: { valueText?: string; valueNumber?: number; valueBoolean?: boolean; valueDate?: string },
+        user?: any,
+    ): Promise<any> {
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+
+        const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+        const existing = await repo.findOne({ where: { documentId: docId, fieldKey } as any });
+        if (!existing) {
+            // create if missing
+            const newRow = repo.create({ documentId: docId, fieldKey } as any);
+            await repo.save(newRow);
+        }
+        await repo.update(
+            { documentId: docId, fieldKey } as any,
+            {
+                isAccepted: true as any,
+                acceptedValueText: body.valueText as any,
+                acceptedValueNumber: body.valueNumber as any,
+                acceptedValueBoolean: body.valueBoolean as any,
+                acceptedValueDate: (body.valueDate as any) || (undefined as any),
+            } as any,
+        );
+        const updated = await repo.findOne({ where: { documentId: docId, fieldKey } as any });
+        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
+        if (doc) {
+            await this.markStep((doc as any).shipmentId, 'Review', 'Completed');
+            await this.updateProgress((doc as any).shipmentId);
+        }
+        return updated; // Return directly
+    }
+
+    async bulkAcceptFields(docId: string, user?: any): Promise<any> {
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+
+        const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+        const fields = await repo.find({ where: { documentId: docId } as any });
+
+        for (const field of fields) {
+            await repo.update(
+                { documentId: docId, fieldKey: field.fieldKey } as any,
+                {
+                    isAccepted: true as any,
+                    acceptedValueText: field.valueText as any,
+                    acceptedValueNumber: field.valueNumber as any,
+                    acceptedValueBoolean: field.valueBoolean as any,
+                    acceptedValueDate: field.valueDate as any,
+                } as any,
+            );
+        }
+
+        // Mark Review step complete and update checklist
+        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
+        if (doc) {
+            await this.markStep((doc as any).shipmentId, 'Review', 'Completed');
+
+            // Update checklist item to Reviewed status
+            await this.shipmentsRepository.manager.query(
+                `UPDATE shipment_checklist_items
+                 SET status = 'Reviewed', updated_at = now()
+                 WHERE document_id = $1`,
+                [docId],
+            );
+
+            await this.updateProgress((doc as any).shipmentId);
+        }
+
+        return { accepted: fields.length }; // Return directly
+    }
+
+    async bulkUpdateAndAcceptFields(
+        docId: string,
+        fieldsData: Array<{
+            fieldKey: string;
+            valueText?: string;
+            valueNumber?: number;
+            valueBoolean?: boolean;
+            valueDate?: string;
+        }>,
+        tablesData?: Array<{
+            tableName: string;
+            rows: Record<string, any>[];
+        }>,
+        user?: any,
+    ): Promise<any> {
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(docId, user, CaslAction.Update);
+
+        const repo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+        const tableRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentTableEntity);
+
+        // Update all fields in a single transaction
+        for (const fieldData of fieldsData) {
+            const existing = await repo.findOne({ where: { documentId: docId, fieldKey: fieldData.fieldKey } as any });
+            if (!existing) {
+                // Create if missing
+                const newRow = repo.create({ documentId: docId, fieldKey: fieldData.fieldKey } as any);
+                await repo.save(newRow);
+            }
+
+            // Build update object - only include fields that have values
+            const updateData: any = { isAccepted: true };
+
+            // Store both typed value AND text representation for display
+            if (fieldData.valueText !== undefined) {
+                updateData.acceptedValueText = fieldData.valueText;
+            }
+            if (fieldData.valueNumber !== undefined) {
+                updateData.acceptedValueNumber = fieldData.valueNumber;
+                updateData.acceptedValueText = String(fieldData.valueNumber); // Also store as text for display
+            }
+            if (fieldData.valueBoolean !== undefined) {
+                updateData.acceptedValueBoolean = fieldData.valueBoolean;
+                updateData.acceptedValueText = String(fieldData.valueBoolean); // Also store as text for display
+            }
+            if (fieldData.valueDate !== undefined) {
+                updateData.acceptedValueDate = fieldData.valueDate;
+                updateData.acceptedValueText = fieldData.valueDate; // Also store as text for display (already a string)
+            }
+
+            // Update with accepted values
+            await repo.update({ documentId: docId, fieldKey: fieldData.fieldKey } as any, updateData);
+        }
+
+        // Update tables if provided
+        if (tablesData && tablesData.length > 0) {
+            for (const tableData of tablesData) {
+                // Find existing table by document ID and table name
+                const existingTable = await tableRepo.findOne({
+                    where: { documentId: docId, name: tableData.tableName } as any,
+                });
+
+                if (existingTable) {
+                    // Update existing table with new rows
+                    await tableRepo.update(
+                        { id: existingTable.id } as any,
+                        {
+                            rows: tableData.rows,
+                            updatedAt: new Date(),
+                        } as any,
+                    );
+                } else {
+                    // Create new table entry if it doesn't exist
+                    const newTable = tableRepo.create({
+                        documentId: docId,
+                        name: tableData.tableName,
+                        rows: tableData.rows,
+                    } as any);
+                    await tableRepo.save(newTable);
+                }
+            }
+        }
+
+        const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
+        if (doc) {
+            // Update checklist item status to 'Reviewed'
+            await this.shipmentsRepository.manager.query(
+                `UPDATE shipment_checklist_items
+                 SET status = 'Reviewed', updated_at = now()
+                 WHERE document_id = $1`,
+                [docId],
+            );
+
+            await this.markStep((doc as any).shipmentId, 'Review', 'Completed');
+            await this.updateProgress((doc as any).shipmentId);
+        }
+
+        // Fetch and return the updated fields and tables
+        const updatedFields = await repo.find({ where: { documentId: docId } as any });
+        const updatedTables = await tableRepo.find({ where: { documentId: docId } as any });
+
+        return {
+            accepted: fieldsData.length,
+            updatedFields: updatedFields,
+            updatedTables: updatedTables,
+            tablesUpdated: tablesData?.length || 0,
+        };
+    }
+
+    private isArchivedType(documentType: string): boolean {
+        return (
+            documentType === 'ExecutedBatchRecord' ||
+            documentType === 'PhysicalInspectionPhoto' ||
+            documentType === 'DataLoggerReport' ||
+            documentType === 'CertificateOfCalibration'
+        );
+    }
+
+    private async seedChecklist(shipmentId: string): Promise<void> {
+        const items = [
+            {
+                documentType: 'ReceivingInspectionForm',
+                label: 'Warehouse Receiving Report',
+                required: true,
+                archiveOnly: false,
+                order: 1,
+            },
+            {
+                documentType: 'CertificateOfAnalysis',
+                label: 'Certificate of Analysis',
+                required: true,
+                archiveOnly: false,
+                order: 2,
+            },
+            {
+                documentType: 'CertificateOfConformance',
+                label: 'Certificate of Conformance',
+                required: false,
+                archiveOnly: false,
+                order: 3,
+            },
+            {
+                documentType: 'CertificateOfManufacture',
+                label: 'Certificate of Manufacture',
+                required: false,
+                archiveOnly: false,
+                order: 4,
+            },
+            {
+                documentType: 'BatchCertificate',
+                label: 'Batch Certificate',
+                required: true,
+                archiveOnly: false,
+                order: 5,
+            },
+            {
+                documentType: 'LabReport',
+                label: 'Lab Report (if testing required)',
+                required: false,
+                archiveOnly: false,
+                order: 6,
+            },
+            {
+                documentType: 'ExecutedBatchRecord',
+                label: 'Executed Batch Record',
+                required: false,
+                archiveOnly: true,
+                order: 7,
+            },
+            {
+                documentType: 'DataLoggerReport',
+                label: 'Temperature Data Logger',
+                required: false,
+                archiveOnly: true,
+                order: 8,
+            },
+            {
+                documentType: 'CertificateOfCalibration',
+                label: 'Certificate of Calibration',
+                required: false,
+                archiveOnly: true,
+                order: 9,
+            },
+            {
+                documentType: 'PhysicalInspectionPhoto',
+                label: 'Physical Inspection Photos',
+                required: false,
+                archiveOnly: true,
+                order: 10,
+            },
+        ];
+
+        for (const item of items) {
+            await this.shipmentsRepository.manager.query(
+                `INSERT INTO shipment_checklist_items (shipment_id, document_type, label, is_required, is_archive_only, item_order, status)
+                 VALUES ($1, $2, $3, $4, $5, $6, 'Pending')`,
+                [shipmentId, item.documentType, item.label, item.required, item.archiveOnly, item.order],
+            );
+        }
+    }
+
+    private async markStep(shipmentId: string, name: string, status: string): Promise<void> {
+        const completedAt = status === 'Completed' ? new Date() : null;
+        await this.shipmentsRepository.manager.query(
+            `UPDATE shipment_steps SET status=$1, completed_at=$2, updated_at=now() WHERE shipment_id=$3 AND name=$4`,
+            [status, completedAt, shipmentId, name],
+        );
+    }
+
+    private async updateProgress(shipmentId: string): Promise<void> {
+        const rows: Array<{ status: string; is_required: boolean }> = await this.shipmentsRepository.manager.query(
+            `SELECT status, is_required FROM shipment_checklist_items WHERE shipment_id=$1`,
+            [shipmentId],
+        );
+        if (!rows.length) return;
+
+        // Calculate based on required items (must be completed) + optional items count towards bonus
+        const requiredItems = rows.filter((r) => r.is_required);
+        const optionalItems = rows.filter((r) => !r.is_required);
+
+        const requiredCompleted = requiredItems.filter(
+            (r) => r.status === 'Parsed' || r.status === 'Reviewed' || r.status === 'Uploaded',
+        ).length;
+        const optionalCompleted = optionalItems.filter(
+            (r) => r.status === 'Parsed' || r.status === 'Reviewed' || r.status === 'Uploaded',
+        ).length;
+
+        // Required items are 70% of progress, optional are 30%
+        const requiredPercent = requiredItems.length > 0 ? (requiredCompleted / requiredItems.length) * 70 : 70;
+        const optionalPercent = optionalItems.length > 0 ? (optionalCompleted / optionalItems.length) * 30 : 0;
+
+        const percent = Math.round(requiredPercent + optionalPercent);
+        await this.shipmentsRepository.update({ id: shipmentId } as any, { progressPercent: percent } as any);
+    }
+
+    async listSteps(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const rows = await this.shipmentsRepository.manager.query(
+            `SELECT name, status, step_order as order, completed_at FROM shipment_steps WHERE shipment_id=$1 ORDER BY step_order`,
+            [shipmentId],
+        );
+        return rows; // Return directly
+    }
+
+    async updateStep(shipmentId: string, name: string, status: 'Pending' | 'Skipped' | 'Completed', user?: any): Promise<void> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        await this.markStep(shipmentId, name, status);
+        await this.updateProgress(shipmentId);
+    }
+
+    /**
+     * Format field key for display: convert "metadata.analysis_date" to "Metadata - Analysis Date"
+     * Also handles camelCase: "supplierBatchNumber" to "Supplier Batch Number"
+     */
+    private formatFieldKey(fieldKey: string): string {
+        if (!fieldKey) return '';
+
+        // Split by dots to handle nested keys
+        const parts = fieldKey.split('.');
+
+        // Format each part: handle both snake_case and camelCase
+        const formattedParts = parts.map((part) => {
+            // First, split by underscores
+            const underscoreParts = part.split('_');
+
+            // Then handle camelCase within each part
+            const formattedWords = underscoreParts.flatMap((word) => {
+                // Split camelCase: "supplierBatchNumber" -> ["supplier", "Batch", "Number"]
+                return word.replace(/([a-z])([A-Z])/g, '$1 $2').split(' ');
+            });
+
+            // Capitalize first letter of each word
+            return formattedWords.map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+        });
+
+        // Join parts with " - " to show hierarchy
+        return formattedParts.join(' - ');
+    }
+
+    async exportCsv(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        // Allow export only if progress is 100% (all required documents are reviewed)
+        const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        const progressPercent = (shipment as any).progressPercent || 0;
+        if (progressPercent < 100) {
+            throw new BadRequestException(
+                `Export not available. Current progress: ${progressPercent}%. Please complete all required documents.`,
+            );
+        }
+
+        // Get all documents and their fields (excluding failed documents)
+        const docs: Array<{ id: string; type: string; filename: string; confidence: number | null }> =
+            await this.shipmentDocumentsRepository.manager.query(
+                `SELECT id, type, filename, confidence FROM shipment_documents
+                 WHERE shipment_id=$1 AND (parse_status IS NULL OR parse_status != 'Failed')
+                 ORDER BY created_at`,
+                [shipmentId],
+            );
+
+        // Build comprehensive CSV with structured data based on new schemas
+        const csvRows: string[] = [];
+
+        // Header row
+        csvRows.push(
+            ['Document Type', 'Document Filename', 'Field Path', 'Field Value', 'Confidence', 'Is Accepted'].join(','),
+        );
+
+        for (const doc of docs) {
+            // Use document-level confidence for all fields from this document
+            const docConfidence = doc.confidence ? (doc.confidence * 100).toFixed(2) + '%' : '';
+
+            // Get all fields for this document
+            const fields: Array<{
+                field_key: string;
+                value_text: string;
+                value_number: number;
+                value_boolean: boolean;
+                value_date: string;
+                accepted_value_text: string;
+                accepted_value_number: number;
+                accepted_value_boolean: boolean;
+                accepted_value_date: string;
+                is_accepted: boolean;
+            }> = await this.shipmentDocumentsRepository.manager.query(
+                `SELECT field_key,
+                        value_text, value_number, value_boolean, value_date,
+                        accepted_value_text, accepted_value_number, accepted_value_boolean, accepted_value_date,
+                        is_accepted
+                 FROM document_parsed_fields
+                 WHERE document_id=$1
+                 ORDER BY created_at ASC, field_key ASC`,
+                [doc.id],
+            );
+
+            // Add field rows
+            for (const field of fields) {
+                const value = field.is_accepted
+                    ? (field.accepted_value_text ??
+                      field.accepted_value_number ??
+                      field.accepted_value_boolean ??
+                      field.accepted_value_date)
+                    : (field.value_text ?? field.value_number ?? field.value_boolean ?? field.value_date);
+
+                // Skip null, undefined, and empty values
+                if (!value || value === '' || value === 'null' || value === 'undefined') {
+                    continue;
+                }
+
+                // Convert to string and check if it's meaningful
+                const valueStr = String(value).trim();
+
+                // Skip if empty, null string, or undefined string
+                if (!valueStr || valueStr === '' || valueStr === 'null' || valueStr === 'undefined') {
+                    continue;
+                }
+
+                const isAccepted = field.is_accepted ? 'Yes' : 'No';
+
+                csvRows.push(
+                    [
+                        this.escapeCsvValue(doc.type),
+                        this.escapeCsvValue(doc.filename),
+                        this.escapeCsvValue(this.formatFieldKey(field.field_key)),
+                        this.escapeCsvValue(valueStr),
+                        docConfidence, // Document-level confidence for all fields
+                        isAccepted,
+                    ].join(','),
+                );
+            }
+
+            // Get tables for this document
+            const tables: Array<{
+                name: string;
+                rows: any;
+            }> = await this.shipmentDocumentsRepository.manager.query(
+                `SELECT name, rows FROM document_tables WHERE document_id=$1`,
+                [doc.id],
+            );
+
+            // Add table rows (e.g., test_results from CoA)
+            // Each field in each row gets its own CSV row with a clear label and value
+            // Use document-level confidence for all table rows
+            for (const table of tables) {
+                const tableData = typeof table.rows === 'string' ? JSON.parse(table.rows) : table.rows;
+
+                if (Array.isArray(tableData)) {
+                    tableData.forEach((row, index) => {
+                        // If row is an object, expand each field into its own CSV row
+                        if (typeof row === 'object' && row !== null && !Array.isArray(row)) {
+                            Object.entries(row as Record<string, unknown>).forEach(([key, value]) => {
+                                // Convert value to string, handling objects
+                                let valueStr = '';
+                                if (typeof value === 'object') {
+                                    valueStr = JSON.stringify(value);
+                                } else if (typeof value === 'string') {
+                                    valueStr = value;
+                                } else if (typeof value === 'number' || typeof value === 'boolean') {
+                                    valueStr = String(value);
+                                } else {
+                                    valueStr = JSON.stringify(value);
+                                }
+
+                                // Skip if value is still empty after conversion
+                                if (!valueStr || valueStr.trim() === '') {
+                                    return;
+                                }
+
+                                // Skip null, undefined, and empty string values
+                                if (!valueStr || valueStr === 'null' || valueStr === 'undefined' || valueStr === '') {
+                                    return;
+                                }
+
+                                // Format field path: "Test Results - Row 1 - Parameter"
+                                const formattedPath = `${this.formatFieldKey(table.name)} - ${index + 1} - ${this.formatFieldKey(key)}`;
+
+                                csvRows.push(
+                                    [
+                                        this.escapeCsvValue(doc.type),
+                                        this.escapeCsvValue(doc.filename),
+                                        this.escapeCsvValue(formattedPath),
+                                        this.escapeCsvValue(valueStr),
+                                        docConfidence, // Document-level confidence for table rows
+                                        'Yes', // Tables are auto-accepted
+                                    ].join(','),
+                                );
+                            });
+                        } else {
+                            // Fallback: if row is not an object, use JSON string
+                            const rowStr = JSON.stringify(row);
+
+                            // Skip null, undefined, and empty string values
+                            if (!rowStr || rowStr === 'null' || rowStr === 'undefined' || rowStr === '') {
+                                return;
+                            }
+
+                            if (rowStr && rowStr.trim() !== '') {
+                                csvRows.push(
+                                    [
+                                        this.escapeCsvValue(doc.type),
+                                        this.escapeCsvValue(doc.filename),
+                                        this.escapeCsvValue(`${this.formatFieldKey(table.name)} - Row ${index + 1}`),
+                                        this.escapeCsvValue(rowStr),
+                                        docConfidence, // Document-level confidence for table rows
+                                        'Yes', // Tables are auto-accepted
+                                    ].join(','),
+                                );
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        const csv = csvRows.join('\n');
+        return { csv };
+    }
+
+    /**
+     * Escape CSV values to handle commas, quotes, and newlines
+     */
+    private escapeCsvValue(value: string): string {
+        if (!value) return '';
+        const stringValue = String(value);
+        // If value contains comma, quote, or newline, wrap in quotes and escape internal quotes
+        if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n')) {
+            return `"${stringValue.replace(/"/g, '""')}"`;
+        }
+        return stringValue;
+    }
+
+    async getChecklist(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const rows = await this.shipmentsRepository.manager.query(
+            `SELECT id, document_type as "documentType", label, is_required as "isRequired",
+                    is_archive_only as "isArchiveOnly", status, document_id as "documentId",
+                    item_order as "order"
+             FROM shipment_checklist_items
+             WHERE shipment_id=$1
+             ORDER BY item_order`,
+            [shipmentId],
+        );
+        return rows; // Return directly
+    }
+
+    async getDispositionRecord(shipmentId: string, user?: any): Promise<any> {
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
+        if (!shipment) return null; // Return directly
+
+        // Get customer name from client_information_records table
+        let customerName: string | null = null;
+        if (shipment.customer) {
+            const client = await this.shipmentsRepository.manager.query(
+                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [shipment.customer],
+            );
+            customerName = client[0]?.client_name || null;
+        }
+
+        // Filter out failed documents
+        const documents: Array<{ id: string; type: string; filename: string }> =
+            await this.shipmentDocumentsRepository.manager.query(
+                `SELECT id, type, filename FROM shipment_documents
+                 WHERE shipment_id=$1 AND (parse_status IS NULL OR parse_status != 'Failed')
+                 ORDER BY created_at`,
+                [shipmentId],
+            );
+        const fieldsRows: Array<any> = await this.shipmentDocumentsRepository.manager.query(
+            `SELECT document_id, field_key, COALESCE(accepted_value_text, value_text) as v_text,
+                    COALESCE(accepted_value_number, value_number) as v_num,
+                    COALESCE(accepted_value_boolean, value_boolean) as v_bool,
+                    COALESCE(accepted_value_date, value_date) as v_date
+             FROM document_parsed_fields WHERE document_id = ANY($1)
+             ORDER BY field_key ASC`,
+            [documents.map((d) => d.id)],
+        );
+        const tablesRows: Array<any> = await this.shipmentsRepository.manager.query(
+            `SELECT document_id, name, rows FROM document_tables WHERE document_id = ANY($1)`,
+            [documents.map((d) => d.id)],
+        );
+
+        const docIdToFields = new Map<string, Record<string, any>>();
+        for (const r of fieldsRows) {
+            // Prioritize text for display (dates as "2025-01-05" instead of ISO timestamps)
+            // The COALESCE in SQL already prioritizes accepted_value_* over value_*
+            const val = r.v_text ?? r.v_num ?? r.v_bool ?? r.v_date ?? null;
+            if (!docIdToFields.has(r.document_id)) docIdToFields.set(r.document_id, {});
+            docIdToFields.get(r.document_id)![r.field_key] = val;
+        }
+        const docIdToTables = new Map<string, Array<any>>();
+        for (const t of tablesRows) {
+            if (!docIdToTables.has(t.document_id)) docIdToTables.set(t.document_id, []);
+            docIdToTables.get(t.document_id)!.push({ name: t.name, rows: t.rows });
+        }
+
+        const dispositionRecord: any = {
+            projectDetails: {
+                projectId: shipment.shipmentRef || shipment.id,
+                projectTitle: null,
+                projectStatus: shipment.projectStatus || 'Draft',
+                projectDueDate: null,
+                assignee: { name: shipment.assigneeName || null, title: shipment.assigneeTitle || null },
+            },
+            productInformation: {
+                customer: shipment.customer,
+                customerName,
+                productNameAndSize: (shipment as any).productNameAndSize || null,
+                lotNumber: null,
+                fabricator: (shipment as any).fabricator || null,
+            },
+            receivingDetails: {
+                receivingDate: (shipment as any).receivingDate || null,
+                receivingNumber: (shipment as any).receivingNumber || null,
+                warehouse: shipment.warehouse || null,
+                isDirectShipment: (shipment as any).isDirectShipment || null,
+            },
+            documents: [] as any[],
+        };
+
+        for (const d of documents) {
+            const doc = {
+                id: d.id,
+                type: d.type,
+                filename: d.filename,
+                fields: docIdToFields.get(d.id) || {},
+                tables: docIdToTables.get(d.id) || [],
+            };
+            dispositionRecord.documents.push(doc);
+
+            // Aggregate key fields from documents into top-level sections based on new schema structure
+            const fields = doc.fields;
+
+            // Product Information from any document (supporting new schema field names)
+            // CoA: metadata.batch_lot_number, metadata.product_name
+            // CoM: product_identification.lot_batch_number, product_identification.product_name
+            // CoC: metadata.manufacturer_lot_number, metadata.product_description
+            // Batch Certificate: product_information.batch_lot_number, product_information.product_name
+            // Receiving Form: product_and_package_details.batch_lot_number, product_and_package_details.item_description
+
+            // Lot/Batch Number (from various schema paths)
+            const lotNumber =
+                fields['metadata.batch_lot_number'] ||
+                fields['product_identification.lot_batch_number'] ||
+                fields['metadata.manufacturer_lot_number'] ||
+                fields['product_information.batch_lot_number'] ||
+                fields['product_and_package_details.batch_lot_number'] ||
+                fields['lotNumber']; // Legacy fallback
+
+            if (lotNumber && !dispositionRecord.productInformation.lotNumber) {
+                dispositionRecord.productInformation.lotNumber = lotNumber;
+            }
+
+            // Product Name (from various schema paths)
+            const productName =
+                fields['metadata.product_name'] ||
+                fields['product_identification.product_name'] ||
+                fields['metadata.product_description'] ||
+                fields['product_information.product_name'] ||
+                fields['product_and_package_details.item_description'] ||
+                fields['productName']; // Legacy fallback
+
+            const strengthOrSize =
+                fields['product_identification.strength_potency'] ||
+                fields['product_identification.package_size_type'] ||
+                fields['product_information.strength_potency_dosage'] ||
+                fields['product_information.package_size_quantity'] ||
+                fields['strengthOrSize']; // Legacy fallback
+
+            if (productName && !dispositionRecord.productInformation.productNameAndSize) {
+                dispositionRecord.productInformation.productNameAndSize = strengthOrSize
+                    ? `${productName} ${strengthOrSize}`
+                    : productName;
+            }
+
+            // Manufacturer/Fabricator (from various schema paths)
+            const fabricator =
+                fields['manufacturing_site_information.site_name'] ||
+                fields['metadata.manufacturer_name'] ||
+                fields['manufacturer_information.manufacturer_name'] ||
+                fields['fabricator']; // Legacy fallback
+
+            if (fabricator && !dispositionRecord.productInformation.fabricator) {
+                dispositionRecord.productInformation.fabricator = fabricator;
+            }
+
+            // Receiving Details from ReceivingInspectionForm (new schema: report_metadata, product_and_package_details, sign_off_and_verification)
+            if (d.type === 'ReceivingInspectionForm') {
+                const receivingDate = fields['report_metadata.date_of_receipt'] || fields['receivingDate'];
+                const receivingNumber = fields['report_metadata.document_number'] || fields['receivingNumber'];
+                const warehouse =
+                    fields['inspection_and_condition_checks.storage_location_or_requirements'] || fields['warehouse'];
+
+                if (receivingDate) dispositionRecord.receivingDetails.receivingDate = receivingDate;
+                if (receivingNumber) dispositionRecord.receivingDetails.receivingNumber = receivingNumber;
+                if (warehouse) dispositionRecord.receivingDetails.warehouse = warehouse;
+            }
+        }
+
+        return dispositionRecord; // Return directly
+    }
+
+    // ==================== VALIDATION METHODS ====================
+
+    /**
+     * Get validation summary for a specific document
+     */
+    async getDocumentValidationSummary(documentId: string, user?: any) {
+        this.logger.log(`Getting validation summary for document ${documentId}`);
+
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
+
+        return this.fieldValidationService.getDocumentValidationSummary(documentId);
+    }
+
+    /**
+     * Get validation summary for entire shipment (all documents)
+     */
+    async getShipmentValidationSummary(shipmentId: string, user?: any) {
+        this.logger.log(`Getting validation summary for shipment ${shipmentId}`);
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        return this.fieldValidationService.getShipmentValidationSummary(shipmentId);
+    }
+
+    /**
+     * Manually trigger validation for a document
+     * This will validate all parsed fields based on document type
+     */
+    async validateDocument(documentId: string, user?: any) {
+        this.logger.log(`Manually triggering validation for document ${documentId}`);
+
+        // Check access and get document in one call
+        const result = await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Update);
+        const document = result.document;
+
+        // Get shipment to check if product is linked
+        const shipment = await this.shipmentsRepository.findOne({ 
+            where: { id: (document as any).shipmentId } as any 
+        });
+
+        // Auto-link product if shipment doesn't have one yet
+        if (shipment && !(shipment as any).productId) {
+            this.logger.log(`\n🔗 No product linked to shipment - attempting auto-link...`);
+            await this.autoLinkProductFromReceivingReport((document as any).shipmentId, documentId);
+        }
+
+        // Get parsed fields for this document
+        // Prioritize accepted values over original extracted values
+        const fields = await this.shipmentsRepository.manager.query(
+            `SELECT 
+                field_key,
+                COALESCE(accepted_value_text, value_text) as value_text,
+                COALESCE(accepted_value_number, value_number) as value_number,
+                COALESCE(accepted_value_date, value_date) as value_date
+             FROM document_parsed_fields
+             WHERE document_id = $1`,
+            [documentId],
+        );
+
+        this.logger.log(`\n📋 Found ${fields.length} parsed fields in document:`);
+        fields.forEach((f, idx) => {
+            const value = f.value_text || f.value_number || f.value_date;
+            this.logger.log(`   ${idx + 1}. "${f.field_key}" = "${value}"`);
+        });
+
+        // Clear existing validations
+        await this.fieldValidationService.clearDocumentValidations(documentId);
+
+        // Map field keys to validation types based on document type
+        const validationMap = this.getValidationMapForDocumentType((document as any).type);
+
+        this.logger.log(`\n🗺️  Validation map for document type "${(document as any).type}":`);
+        Object.entries(validationMap).forEach(([key, type]) => {
+            this.logger.log(`   "${key}" → ${type}`);
+        });
+
+        let validationCount = 0;
+
+        // Run validations for each field
+        this.logger.log(`\n🔍 Checking which fields have validations...`);
+        for (const field of fields) {
+            const validationType = validationMap[field.field_key];
+
+            if (validationType) {
+                this.logger.log(`   ✅ "${field.field_key}" → will validate as ${validationType}`);
+                const value = field.value_text || field.value_number || field.value_date;
+
+                if (value) {
+                    try {
+                        await this.fieldValidationService.validateField(
+                            documentId,
+                            field.field_key,
+                            value,
+                            validationType,
+                        );
+                        validationCount++;
+                    } catch (error) {
+                        // TODO: Revisit this - should we abort validation for the whole document if one field fails?
+                        // For now, we log the error and continue with other fields.
+                        this.logger.error(`Validation error for ${field.field_key}:`, error);
+                    }
+                }
+            } else {
+                this.logger.log(`   ⏭️  "${field.field_key}" → no validation defined (skipped)`);
+            }
+        }
+
+        this.logger.log(`\n✅ Completed ${validationCount} validations for document ${documentId}`);
+
+        return {
+            message: `Validation completed for document ${documentId}`,
+            validationsRun: validationCount,
+            summary: await this.fieldValidationService.getDocumentValidationSummary(documentId),
+        };
+    }
+
+    /**
+     * Check if document can be accepted (no blocking validation errors)
+     */
+    async canAcceptDocument(documentId: string, user?: any) {
+        this.logger.log(`Checking if document ${documentId} can be accepted`);
+
+        // Check access (helper handles user validation internally)
+        await this.checkShipmentAccessForDocument(documentId, user, CaslAction.Read);
+
+        return this.fieldValidationService.canAcceptDocument(documentId);
+    }
+
+    /**
+     * Check if shipment can be exported (no blocking validation errors)
+     */
+    async canExportShipment(shipmentId: string, user?: any) {
+        this.logger.log(`Checking if shipment ${shipmentId} can be exported`);
+
+        // Check if user has access to this shipment
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        return this.fieldValidationService.canExportShipment(shipmentId);
+    }
+
+    /**
+     * Helper: Map field keys to validation types based on document type
+     */
+    private getValidationMapForDocumentType(documentType: string): Record<string, ValidationType> {
+        // Common product name validations
+        // Note: SHIPMENT_PRODUCT_CONSISTENCY checks if product matches shipment's linked product
+        // This runs AFTER the first document auto-links a product to the shipment
+        const commonValidations: Record<string, ValidationType> = {
+            'metadata.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+            product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+            'product_and_package_details.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+        };
+
+        // Receiving Report specific validations
+        if (documentType === 'ReceivingInspectionForm' || documentType === 'ReceivingReport') {
+            return {
+                ...commonValidations,
+                // Carrier validations (multiple possible field names from ML)
+                carrier_name: ValidationType.CARRIER_APPROVAL,
+                'carrier_transport_details.carrier_name': ValidationType.CARRIER_APPROVAL,
+                'shipment_transport_information.carrier_transport_details': ValidationType.CARRIER_APPROVAL,
+
+                // Package size validations
+                package_size: ValidationType.PACKAGE_SIZE_MATCH,
+                'product_and_package_details.package_size': ValidationType.PACKAGE_SIZE_MATCH,
+                'product_and_package_details.pack_quantity': ValidationType.PACKAGE_SIZE_MATCH,
+                'product_and_package_details.packaging_type_count': ValidationType.PACKAGE_SIZE_MATCH,
+
+                // Inspection conditions validations
+                inspection_notes: ValidationType.INSPECTION_CONDITIONS,
+                'inspection_and_condition_checks.condition_notes': ValidationType.INSPECTION_CONDITIONS,
+                'inspection_and_condition_checks.package_condition': ValidationType.INSPECTION_CONDITIONS,
+                'inspection_and_condition_checks.inspection_comments': ValidationType.INSPECTION_CONDITIONS,
+
+                // Lot number validations
+                lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'product_and_package_details.lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'product_and_package_details.batch_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'product_and_package_details.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+
+                // Product name validations (additional ML field)
+                'product_and_package_details.item_description': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+            };
+        }
+
+        // Certificate of Analysis validations
+        if (documentType === 'CertificateOfAnalysis' || documentType === 'COA') {
+            return {
+                ...commonValidations,
+                // Product name validations
+                'metadata.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+                product_name: ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+
+                // Lot number validations
+                lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                'metadata.manufacturer_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+
+                // DIN/NPN validations
+                din: ValidationType.DIN_NPN_MATCH,
+                npn: ValidationType.DIN_NPN_MATCH,
+                'metadata.regulatory_product_number': ValidationType.DIN_NPN_MATCH,
+
+                // Manufacturer/Fabricator validations
+                'metadata.manufacturer_name': ValidationType.MANUFACTURER_SITE_MATCH,
+                manufacturer_name: ValidationType.MANUFACTURER_SITE_MATCH,
+                fabricator: ValidationType.FABRICATOR_MATCH,
+                'metadata.fabricator_name': ValidationType.FABRICATOR_MATCH,
+
+                'metadata.manufacturer_address': ValidationType.MANUFACTURER_ADDRESS_MATCH,
+                manufacturer_address: ValidationType.MANUFACTURER_ADDRESS_MATCH,
+
+                // Date validations
+                manufacturing_date: ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.manufacturing_date': ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.manufacture_date': ValidationType.EXPIRY_DATE_CALCULATION,
+
+                expiration_date: ValidationType.EXPIRY_DATE_CALCULATION,
+                expiry_date: ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.expiration_date': ValidationType.EXPIRY_DATE_CALCULATION,
+                'metadata.expiry_date': ValidationType.EXPIRY_DATE_CALCULATION,
+
+                // Test Results validation (when implemented)
+                // 'test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                // 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+            };
+        }
+
+        // Certificate of Conformance validations
+        if (documentType === 'CertificateOfConformance' || documentType === 'COC') {
+            return {
+                ...commonValidations,
+                // Product description validations
+                'metadata.product_description': ValidationType.COC_PRODUCT_DESCRIPTION,
+                product_description: ValidationType.COC_PRODUCT_DESCRIPTION,
+
+                // Manufacturer name validations
+                'metadata.manufacturer_name': ValidationType.COC_MANUFACTURER_NAME,
+                manufacturer_name: ValidationType.COC_MANUFACTURER_NAME,
+
+                // Manufacturer address validations
+                'metadata.manufacturer_address': ValidationType.COC_MANUFACTURER_ADDRESS,
+                manufacturer_address: ValidationType.COC_MANUFACTURER_ADDRESS,
+
+                // Certification standards validations
+                'metadata.certification_standards': ValidationType.COC_CERTIFICATION_STANDARDS,
+                certification_standards: ValidationType.COC_CERTIFICATION_STANDARDS,
+
+                // Regulatory numbers validations
+                'supplementary_fields.regulatory_product_numbers': ValidationType.COC_REGULATORY_NUMBERS,
+                regulatory_product_numbers: ValidationType.COC_REGULATORY_NUMBERS,
+                din: ValidationType.COC_REGULATORY_NUMBERS,
+                npn: ValidationType.COC_REGULATORY_NUMBERS,
+
+                // Lot number consistency validations
+                'metadata.manufacturer_lot_number': ValidationType.COC_LOT_NUMBER_CONSISTENCY,
+                lot_number: ValidationType.COC_LOT_NUMBER_CONSISTENCY,
+                batch_number: ValidationType.COC_LOT_NUMBER_CONSISTENCY,
+            };
+        }
+
+        // Certificate of Manufacture validations
+        if (documentType === 'CertificateOfManufacture' || documentType === 'COM') {
+            return {
+                ...commonValidations,
+                // Product name validations
+                'metadata.product_name': ValidationType.COM_PRODUCT_NAME,
+                product_name: ValidationType.COM_PRODUCT_NAME,
+
+                // Strength/Potency validations
+                'metadata.strength_potency': ValidationType.COM_STRENGTH_POTENCY,
+                strength: ValidationType.COM_STRENGTH_POTENCY,
+                potency: ValidationType.COM_STRENGTH_POTENCY,
+                strength_potency: ValidationType.COM_STRENGTH_POTENCY,
+
+                // Package size/type validations
+                'metadata.package_size_type': ValidationType.COM_PACKAGE_SIZE_TYPE,
+                package_size: ValidationType.COM_PACKAGE_SIZE_TYPE,
+                package_type: ValidationType.COM_PACKAGE_SIZE_TYPE,
+                packaging_type: ValidationType.COM_PACKAGE_SIZE_TYPE,
+
+                // Marketing authorization number validations
+                'metadata.marketing_authorization_number': ValidationType.COM_MARKETING_AUTH_NUMBER,
+                marketing_authorization_number: ValidationType.COM_MARKETING_AUTH_NUMBER,
+                din: ValidationType.COM_MARKETING_AUTH_NUMBER,
+                npn: ValidationType.COM_MARKETING_AUTH_NUMBER,
+
+                // Manufacturing site name validations
+                'metadata.manufacturing_site_name': ValidationType.COM_MANUFACTURING_SITE_NAME,
+                manufacturing_site_name: ValidationType.COM_MANUFACTURING_SITE_NAME,
+                manufacturer_name: ValidationType.COM_MANUFACTURING_SITE_NAME,
+
+                // Manufacturing site address validations
+                'metadata.manufacturing_site_address': ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
+                manufacturing_site_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
+                manufacturer_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
+
+                // Master manufacturing document validations
+                'metadata.master_manufacturing_document_number': ValidationType.COM_MASTER_MANUFACTURING_DOC,
+                master_manufacturing_document: ValidationType.COM_MASTER_MANUFACTURING_DOC,
+                manufacturing_document_number: ValidationType.COM_MASTER_MANUFACTURING_DOC,
+
+                // Master manufacturing revision validations
+                'metadata.master_manufacturing_document_revision': ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+                master_manufacturing_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+                manufacturing_document_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+
+                // Master packaging document validations
+                'metadata.master_packaging_document_number': ValidationType.COM_MASTER_PACKAGING_DOC,
+                master_packaging_document: ValidationType.COM_MASTER_PACKAGING_DOC,
+                packaging_document_number: ValidationType.COM_MASTER_PACKAGING_DOC,
+
+                // Master packaging revision validations
+                'metadata.master_packaging_document_revision': ValidationType.COM_MASTER_PACKAGING_REVISION,
+                master_packaging_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
+                packaging_document_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
+
+                // Lot number consistency validations
+                'metadata.lot_number': ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+                lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+                batch_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+                batch_lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+            };
+        }
+
+        // Batch Certificate validations
+        if (documentType === 'BatchCertificate') {
+            return {
+                ...commonValidations,
+                // Product name validations
+                'product_information.product_name': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+                'product_information.product_description': ValidationType.SHIPMENT_PRODUCT_CONSISTENCY,
+
+                // Strength/Dosage validations
+                'product_information.strength_potency_dosage': ValidationType.STRENGTH_DOSAGE_MATCH,
+                strength: ValidationType.STRENGTH_DOSAGE_MATCH,
+                potency: ValidationType.STRENGTH_DOSAGE_MATCH,
+                dosage: ValidationType.STRENGTH_DOSAGE_MATCH,
+
+                // Package size validations
+                'product_information.package_size_quantity': ValidationType.PACKAGE_SIZE_MATCH,
+                package_size: ValidationType.PACKAGE_SIZE_MATCH,
+
+                // DIN/NPN validations
+                'regulatory_and_customer_information.marketing_authorization_number': ValidationType.DIN_NPN_MATCH,
+                din: ValidationType.DIN_NPN_MATCH,
+                npn: ValidationType.DIN_NPN_MATCH,
+                marketing_authorization_number: ValidationType.DIN_NPN_MATCH,
+
+                // Manufacturer site validations
+                'manufacturer_information.manufacturer_name': ValidationType.MANUFACTURER_SITE_MATCH,
+                manufacturer_name: ValidationType.MANUFACTURER_SITE_MATCH,
+                fabricator: ValidationType.MANUFACTURER_SITE_MATCH,
+
+                // Manufacturer address validations
+                'manufacturer_information.manufacturer_address': ValidationType.MANUFACTURER_ADDRESS_MATCH,
+                manufacturer_address: ValidationType.MANUFACTURER_ADDRESS_MATCH,
+
+                // Lot number validations
+                'product_information.batch_lot_number': ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                lot_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+                batch_number: ValidationType.CROSS_DOCUMENT_LOT_NUMBER,
+            };
+        }
+
+        // Default: only common validations
+        return commonValidations;
+    }
+
+    /**
+     * Auto-link product from Receiving Report parsed fields
+     * Searches MPD for product matching the extracted product name
+     */
+    async autoLinkProductFromReceivingReport(shipmentId: string, documentId: string): Promise<void> {
+        this.logger.log(`=`.repeat(80));
+        this.logger.log(`🔗 AUTO-LINKING PRODUCT FROM RECEIVING REPORT`);
+        this.logger.log(`=`.repeat(80));
+
+        try {
+            // Get parsed fields from the document
+            const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+            const fields = await fieldsRepo.find({ where: { documentId } as any });
+
+            this.logger.log(`📋 Found ${fields.length} parsed fields`);
+
+            // Look for product name in common field keys
+            const productNameKeys = [
+                'product_and_package_details.item_description',
+                'product_and_package_details.product_name',
+                'product_name',
+                'metadata.product_name',
+            ];
+
+            let productName: string | null = null;
+            let matchedKey: string | null = null;
+
+            for (const key of productNameKeys) {
+                const field = fields.find((f) => (f as any).fieldKey === key);
+                if (field && (field as any).valueText) {
+                    productName = (field as any).valueText;
+                    matchedKey = key;
+                    break;
+                }
+            }
+
+            if (!productName) {
+                this.logger.warn(
+                    `⚠️  No product name found in parsed fields. Checked keys: ${productNameKeys.join(', ')}`,
+                );
+                this.logger.log(`=`.repeat(80));
+                return;
+            }
+
+            this.logger.log(`✅ Found product name: "${productName}" from field "${matchedKey}"`);
+
+            // Search MPD for matching product
+            this.logger.log(`\n🔍 Searching MPD for product: "${productName}"`);
+            const productsResult = await this.productsService.findAll({ page: 1, limit: 1000 });
+            const products = productsResult.items;
+
+            // Try exact match first (case-insensitive)
+            let matchedProduct = products.find(
+                (p) => p.productName && p.productName.toLowerCase() === productName.toLowerCase(),
+            );
+
+            if (!matchedProduct) {
+                // Try fuzzy match
+                this.logger.log(`   No exact match, trying fuzzy search...`);
+                const productNames = products.map((p) => p.productName).filter(Boolean);
+                const match = findBestMatch(productName, productNames);
+
+                if (match && match.similarity > 0.8) {
+                    matchedProduct = products.find((p) => p.productName === match.match);
+                    this.logger.log(
+                        `   ✅ Fuzzy match found: "${match.match}" (${(match.similarity * 100).toFixed(1)}% similar)`,
+                    );
+                } else {
+                    this.logger.warn(
+                        `   ❌ No good match found in MPD (best: ${match?.similarity ? (match.similarity * 100).toFixed(1) : 0}%)`,
+                    );
+                }
+            } else {
+                this.logger.log(`   ✅ Exact match found: "${matchedProduct.productName}"`);
+            }
+
+            if (!matchedProduct) {
+                this.logger.warn(`⚠️  Could not auto-link product - no match in MPD`);
+                this.logger.log(`=`.repeat(80));
+                return;
+            }
+
+            // Link the product to the shipment
+            this.logger.log(`\n💾 Linking product ${matchedProduct.id} to shipment ${shipmentId}`);
+            await this.shipmentsRepository.update(
+                { id: shipmentId } as any,
+                { productId: matchedProduct.id, productNameAndSize: matchedProduct.productName } as any,
+            );
+
+            this.logger.log(`✅ Product successfully auto-linked!`);
+            this.logger.log(`=`.repeat(80));
+        } catch (error) {
+            this.logger.error(`❌ Error auto-linking product: ${error.message}`, error.stack);
+            this.logger.log(`=`.repeat(80));
+            // Don't throw - auto-linking failures shouldn't block document processing
+        }
+    }
+
+    /**
+     * Automatically run validations after ML callback
+     * This is called internally after document processing
+     */
+    async autoValidateAfterProcessing(documentId: string): Promise<void> {
+        this.logger.log(`Auto-validating document ${documentId} after processing`);
+
+        try {
+            await this.validateDocument(documentId);
+        } catch (error) {
+            this.logger.error(`Auto-validation failed for document ${documentId}:`, error);
+            // Don't throw - validation failures shouldn't block document processing
+        }
+    }
+}

@@ -1,5 +1,5 @@
 import { HeaderComponent } from '@/app/shared/components';
-import { Component, OnInit, signal, ViewChild, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
@@ -11,11 +11,16 @@ import { ContextMenu, ContextMenuModule } from 'primeng/contextmenu';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { MenuItem, ConfirmationService, MessageService } from 'primeng/api';
+import { ProgressSpinnerModule } from 'primeng/progressspinner';
+import { TagModule } from 'primeng/tag';
 import { ClientRecordsService } from '../../../core/services/client-records.service';
+import { MLJobStatusService } from '../../../core/services/ml-job-status.service';
 import { ClientInformationRecordResponseDto } from '@qc/shared';
 import { ServicesProvidedLabels } from '@qc/shared/enums';
 import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
 import { CanAccessDirective } from '@/app/shared/directives';
+import { InProcessDocument } from '@/app/shared/types';
+import { Subscription } from 'rxjs';
 
 type ClientRecord = ClientInformationRecordResponseDto;
 
@@ -35,15 +40,73 @@ type ClientRecord = ClientInformationRecordResponseDto;
         ConfirmDialogModule,
         ToastModule,
         CanAccessDirective,
+        ProgressSpinnerModule,
+        TagModule,
     ],
     template: `
         <qc-header title="Client Information Records">
             <div class="flex gap-4">
                 <div *canAccess="'create'" canAccessSubject="'clients'">
-                    <p-button label="Create New Record" (click)="createNewRecord()" />
+                    <p-button
+                        label="Import CIR"
+                        icon="pi pi-upload"
+                        (click)="importCir()"
+                        severity="secondary"
+                        variant="outlined"
+                    />
+                </div>
+                <div *canAccess="'create'" canAccessSubject="'clients'">
+                    <p-button
+                        label="Create New Record"
+                        icon="pi pi-plus"
+                        (click)="createNewRecord()"
+                    />
                 </div>
             </div>
         </qc-header>
+
+        <!-- In-Process Documents Banner -->
+        <div *ngIf="inProcessDocuments().length > 0" class="mx-10 mt-6">
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div class="flex items-start gap-3">
+                    <i class="pi pi-spin pi-spinner text-blue-600 text-xl mt-1"></i>
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-blue-900 mb-2">
+                            Processing Documents ({{ inProcessDocuments().length }})
+                        </h3>
+                        <div class="space-y-2">
+                            <div
+                                *ngFor="let doc of inProcessDocuments()"
+                                class="flex items-center justify-between bg-white rounded p-3 border border-blue-100"
+                            >
+                                <div class="flex-1">
+                                    <div class="font-medium text-gray-900">{{ doc.filename }}</div>
+                                    <div class="text-sm text-gray-500 mt-1">
+                                        <span *ngIf="doc.entityName">{{ doc.entityName }} • </span>
+                                        Processing for {{ mlJobStatusService.formatDuration(doc.processingDurationSeconds || 0) }}
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <p-tag
+                                        [value]="mlJobStatusService.getStatusLabel(doc.mlJobStatus)"
+                                        [severity]="getTagSeverity(doc.mlJobStatus)"
+                                        [icon]="mlJobStatusService.getStatusIcon(doc.mlJobStatus)"
+                                    />
+                                    <p-button
+                                        icon="pi pi-refresh"
+                                        variant="text"
+                                        size="small"
+                                        [loading]="syncingDocumentId() === doc.documentId"
+                                        (click)="syncDocumentStatus(doc.documentId)"
+                                        pTooltip="Sync Status"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div class="p-10">
             <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
@@ -147,9 +210,11 @@ type ClientRecord = ClientInformationRecordResponseDto;
         <p-toast position="bottom-right" />
     `,
 })
-export class ClientInformationRecordsComponent implements OnInit {
+export class ClientInformationRecordsComponent implements OnInit, OnDestroy {
     allRecords = signal<ClientRecord[]>([]);
     filteredRecords = signal<ClientRecord[]>([]);
+    inProcessDocuments = signal<InProcessDocument[]>([]);
+    syncingDocumentId = signal<string | null>(null);
     filterForm: FormGroup;
 
     @ViewChild('cm') cm!: ContextMenu;
@@ -168,9 +233,12 @@ export class ClientInformationRecordsComponent implements OnInit {
         { label: 'Full Compliance', value: 'Full' },
     ];
 
+    private pollingSubscription?: Subscription;
+    private statusChangeSubscription?: Subscription;
     private confirmationService = inject(ConfirmationService);
     private messageService = inject(MessageService);
     private permissionsService = inject(PermissionsService);
+    protected mlJobStatusService = inject(MLJobStatusService);
 
     constructor(
         private router: Router,
@@ -189,6 +257,102 @@ export class ClientInformationRecordsComponent implements OnInit {
 
     ngOnInit(): void {
         this.loadRecords();
+        this.startPollingForInProcessDocuments();
+        this.subscribeToStatusChanges();
+    }
+
+    ngOnDestroy(): void {
+        this.stopPolling();
+        this.statusChangeSubscription?.unsubscribe();
+    }
+
+    private startPollingForInProcessDocuments(): void {
+        this.pollingSubscription = this.mlJobStatusService
+            .startPolling('CIR')
+            .subscribe({
+                next: (documents) => {
+                    this.inProcessDocuments.set(documents);
+                },
+                error: (error) => {
+                    console.error('Error polling for in-process documents:', error);
+                }
+            });
+    }
+
+    private stopPolling(): void {
+        this.mlJobStatusService.stopPolling();
+        this.pollingSubscription?.unsubscribe();
+    }
+
+    private subscribeToStatusChanges(): void {
+        this.statusChangeSubscription = this.mlJobStatusService.onDocumentStatusChanged$.subscribe({
+            next: ({ documentId, status }) => {
+                // Show toast notification based on status
+                if (status.mlJobStatus === 'COMPLETED') {
+                    this.messageService.add({
+                        severity: 'success',
+                        summary: 'Document Processed',
+                        detail: `Document processing completed successfully${status.confidence ? ` (${status.confidence.toFixed(1)}% confidence)` : ''}`,
+                        life: 5000,
+                    });
+                    // Reload records to show the newly created record
+                    this.loadRecords();
+                } else if (status.mlJobStatus === 'FAILED' || status.mlJobStatus === 'REJECTED') {
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Processing Failed',
+                        detail: status.mlErrorMessage || 'Document processing failed. Please try again.',
+                        life: 7000,
+                    });
+                }
+            }
+        });
+    }
+
+    syncDocumentStatus(documentId: string): void {
+        this.syncingDocumentId.set(documentId);
+        this.mlJobStatusService.syncDocumentStatus(documentId, 'CIR').subscribe({
+            next: (status) => {
+                this.syncingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'info',
+                    summary: 'Status Updated',
+                    detail: `Document status: ${this.mlJobStatusService.getStatusLabel(status.mlJobStatus)}`,
+                    life: 3000,
+                });
+
+                // If terminal state, refresh the in-process list
+                if (this.mlJobStatusService.isTerminal(status.mlJobStatus)) {
+                    this.loadRecords();
+                }
+            },
+            error: (error) => {
+                this.syncingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Sync Failed',
+                    detail: 'Failed to sync document status. Please try again.',
+                    life: 5000,
+                });
+                console.error('Error syncing document status:', error);
+            }
+        });
+    }
+
+    getTagSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | undefined {
+        switch (status) {
+            case 'PENDING':
+                return 'info';
+            case 'RUNNING':
+                return 'warn';
+            case 'COMPLETED':
+                return 'success';
+            case 'FAILED':
+            case 'REJECTED':
+                return 'danger';
+            default:
+                return 'secondary';
+        }
     }
 
     loadRecords(): void {
@@ -230,6 +394,10 @@ export class ClientInformationRecordsComponent implements OnInit {
 
     createNewRecord(): void {
         this.router.navigate(['/clients/records/new']);
+    }
+
+    importCir(): void {
+        this.router.navigate(['/clients/records/import']);
     }
 
     deleteRecord(record: ClientRecord): void {

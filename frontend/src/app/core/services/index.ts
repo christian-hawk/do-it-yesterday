@@ -10,6 +10,7 @@ export * from './fingerprint.service';
 export * from './global-error-handler.service';
 export * from './logging.service';
 export * from './mfa.service';
+export * from './ml-job-status.service';
 export * from './notification.service';
 export * from './notification-api.service';
 export * from './notification-websocket.service';

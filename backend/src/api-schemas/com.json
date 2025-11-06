@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/certificate_of_manufacture.schema.json",
+  "title": "Certificate of Manufacture",
+  "description": "Standardized schema for parsing and validating Certificate of Manufacture (CoM) documents, including alias extraction for LLM-based document understanding.",
+  "type": "object",
+  "properties": {
+    "product_identification": {
+      "type": "object",
+      "description": "Product-level identifiers and specifications.",
+      "properties": {
+        "product_name": {
+          "type": "string",
+          "description": "Name or description of the manufactured product.",
+          "aliases": ["Product Name", "Product Description", "Product Code and Name"]
+        },
+        "lot_batch_number": {
+          "type": "string",
+          "description": "Primary batch or lot number for traceability.",
+          "aliases": ["Batch Number", "Lot Number", "Manufacturing Lot Number"]
+        },
+        "strength_potency": {
+          "type": "string",
+          "description": "Concentration or potency of the active ingredient(s).",
+          "aliases": ["Strength", "Strength and Potency", "Potency", "Dosage Strength"]
+        },
+        "package_size_type": {
+          "type": "string",
+          "description": "Size and type of packaging container, possibly including material.",
+          "aliases": ["Package Size", "Package Size/Type", "Product Size", "Container Size", "Container Type"]
+        },
+        "product_code_number": {
+          "type": "string",
+          "description": "Internal product code or number (if available).",
+          "aliases": ["Product Code", "Product Number", "Internal Product Code"]
+        }
+      },
+      "required": ["product_name", "lot_batch_number"]
+    },
+    "regulatory_information": {
+      "type": "object",
+      "description": "Regulatory identification and authorization information.",
+      "properties": {
+        "marketing_authorization_number": {
+          "type": "string",
+          "description": "Marketing authorization or drug identification number.",
+          "aliases": ["DIN", "Drug Identification Number", "NPN", "Marketing Authorization No."]
+        },
+        "gmp_compliance_statement": {
+          "type": "string",
+          "description": "Statement confirming GMP or cGMP compliance with local authority regulations.",
+          "aliases": [
+            "GMP Compliance Statement",
+            "Good Manufacturing Practice Certification",
+            "cGMP Compliance",
+            "21 CFR Part 210",
+            "21 CFR Part 211"
+          ]
+        }
+      }
+    },
+    "manufacturing_dates": {
+      "type": "object",
+      "description": "Timeline of manufacturing, packaging, and expiration.",
+      "properties": {
+        "date_of_manufacture": {
+          "type": "string",
+          "format": "date",
+          "description": "Date when manufacturing was completed.",
+          "aliases": ["Date of Manufacture", "Date of Fabrication"]
+        },
+        "date_of_packaging": {
+          "type": "string",
+          "format": "date",
+          "description": "Date when the product was packaged or filled.",
+          "aliases": ["Date of Packaging", "Packaging Date"]
+        },
+        "expiry_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Expiration or shelf-life end date.",
+          "aliases": ["Expiry Date", "Expiration Date"]
+        }
+      },
+      "required": ["date_of_manufacture"]
+    },
+    "batch_details": {
+      "type": "object",
+      "description": "Details about production quantities, destinations, and batch-related events.",
+      "properties": {
+        "quantity_released": {
+          "type": "string",
+          "description": "Amount of product released or produced, including units or cases.",
+          "aliases": ["Number of Units Released", "Released Lot Size", "Number of Cases Packed"]
+        },
+        "importing_country": {
+          "type": "string",
+          "description": "Country or region to which the batch is shipped.",
+          "aliases": ["Importing Country", "Country of Importing", "Destination Country"]
+        },
+        "batch_reworked": {
+          "type": "string",
+          "enum": ["Yes", "No"],
+          "description": "Indicates whether the batch was reworked or reprocessed.",
+          "aliases": ["Batch Reworked", "Lot Reworked", "Reprocessed"]
+        },
+        "deviations": {
+          "type": "string",
+          "enum": ["Yes", "No"],
+          "description": "Indicates if any manufacturing deviations occurred.",
+          "aliases": ["Deviation Occurred", "Major or Critical Deviations", "Deviations"]
+        },
+        "batch_size": {
+          "type": "string",
+          "description": "Total batch size, including units or weight.",
+          "aliases": ["Batch Size", "Total Batch Quantity"]
+        }
+      }
+    },
+    "manufacturing_site_information": {
+      "type": "object",
+      "description": "Information about the manufacturing or packaging site(s).",
+      "properties": {
+        "site_name": {
+          "type": "string",
+          "description": "Name of the manufacturing site or facility.",
+          "aliases": ["Site Name", "Manufacturer", "Manufacturing Site Name"]
+        },
+        "site_address": {
+          "type": "string",
+          "description": "Full address of the manufacturing site.",
+          "aliases": ["Manufacturing Site Address", "Manufacturer Address", "Site Location"]
+        },
+        "site_contact_information": {
+          "type": "string",
+          "description": "Optional phone, fax, or email contact details for the site.",
+          "aliases": ["Contact Information", "Phone", "Fax"]
+        },
+        "manufacturing_activities_description": {
+          "type": "string",
+          "description": "Description of the specific manufacturing or packaging activities performed at the site.",
+          "aliases": ["Manufacturing Activities Description", "Site Activity Description"]
+        },
+        "testing_site_information": {
+          "type": "string",
+          "description": "Details about testing or laboratory sites, if separate.",
+          "aliases": ["Testing Site", "Laboratory Information", "Testing Location"]
+        }
+      },
+      "required": ["site_name", "site_address"]
+    },
+    "documentation_references": {
+      "type": "object",
+      "description": "References to internal manufacturing and packaging documentation.",
+      "properties": {
+        "master_manufacturing_document": {
+          "type": "string",
+          "description": "Reference ID or number for the master manufacturing document.",
+          "aliases": ["Master Production Document", "Master Manufacturing Document", "Master Production File"]
+        },
+        "master_manufacturing_revision": {
+          "type": "string",
+          "description": "Version or revision number of the manufacturing document.",
+          "aliases": ["Version No.", "Revision", "Rev"]
+        },
+        "master_packaging_document": {
+          "type": "string",
+          "description": "Reference ID or number for the master packaging document.",
+          "aliases": ["Master Packaging Document", "Packaging Master Reference No."]
+        },
+        "master_packaging_revision": {
+          "type": "string",
+          "description": "Version or revision number for the packaging document.",
+          "aliases": ["Revision No.", "Version", "Rev"]
+        },
+        "specification_numbers": {
+          "type": "string",
+          "description": "Specification reference numbers and versions, if applicable.",
+          "aliases": ["Specification No.", "Specification Numbers"]
+        },
+        "document_number_version": {
+          "type": "string",
+          "description": "Unique identifier or version for the CoM document itself.",
+          "aliases": ["Document Number", "Certificate Version"]
+        }
+      },
+      "required": [
+        "master_manufacturing_document",
+        "master_packaging_document"
+      ]
+    },
+    "approval_and_certification": {
+      "type": "object",
+      "description": "Details of authorized personnel approving and certifying batch release.",
+      "properties": {
+        "authorizing_person_name": {
+          "type": "string",
+          "description": "Name of the individual authorizing release or certification.",
+          "aliases": ["Authorized By", "QP Name", "Name (printed)"]
+        },
+        "authorizing_person_title": {
+          "type": "string",
+          "description": "Role or title of the authorizing person.",
+          "aliases": ["Qualified Person", "QA Manager", "QC Manager", "Quality Auditor Supervisor"]
+        },
+        "authorization_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date of approval or signature.",
+          "aliases": ["Approval Date", "Date", "Date of Signature"]
+        }
+      },
+      "required": ["authorizing_person_name", "authorization_date"]
+    }
+  },
+  "required": [
+    "product_identification",
+    "manufacturing_dates",
+    "manufacturing_site_information",
+    "approval_and_certification"
+  ]
+}

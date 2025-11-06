@@ -57,4 +57,3 @@ export async function analyzePasswordHashes(dataSource: DataSource): Promise<voi
     console.log('\n✅ Analysis complete - gradual migration is handled automatically during login');
     console.log('Users with bcrypt passwords will be migrated to Argon2id on their next login.');
 }
-

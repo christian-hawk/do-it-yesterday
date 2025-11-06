@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/coa.schema.json",
+  "title": "Certificate of Analysis",
+  "description": "Standardized schema for parsing and validating Certificate of Analysis (CoA) documents, including alias extraction for flexible LLM-based data mapping.",
+  "type": "object",
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "description": "Document-level metadata and identifiers.",
+      "properties": {
+        "product_name": {
+          "type": "string",
+          "description": "Name or description of the product being analyzed.",
+          "aliases": ["Product", "Product Name", "Customer Product", "Description (of product)"]
+        },
+        "batch_lot_number": {
+          "type": "string",
+          "description": "Unique identifier for the tested batch or lot.",
+          "aliases": ["Lot No.", "Batch No.", "Batch number"]
+        },
+        "manufacturing_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the batch was manufactured.",
+          "aliases": ["Date of Mfg.", "Date of Manufacture"]
+        },
+        "expiration_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Expiration or expiry date of the product.",
+          "aliases": ["Expiry Date", "Expiration Date"]
+        },
+        "analysis_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date when the analysis/testing was completed.",
+          "aliases": ["Date of Analysis", "Date of Testing"]
+        },
+        "approval_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the results were reviewed and approved.",
+          "aliases": ["Date of Approval", "Approved Date"]
+        },
+        "issue_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date when the Certificate of Analysis was issued.",
+          "aliases": ["Date of Issue", "COA Issued (date)"]
+        },
+        "authorized_signatory": {
+          "type": "object",
+          "description": "Information about the authorized or certifying person.",
+          "properties": {
+            "name": { "type": "string" },
+            "title": { "type": "string" }
+          },
+          "aliases": ["Approved By", "Name of Qualified Person (Certifying)", "Quality Control Manager"]
+        },
+        "comments": {
+          "type": "string",
+          "description": "Additional remarks or clarifications.",
+          "aliases": ["Comments", "Comments/Remarks"]
+        },
+        "reference_number": {
+          "type": "string",
+          "description": "Internal reference identifier for the certificate or test record.",
+          "aliases": ["Issuing ID", "AR No.", "Executed Form No."]
+        }
+      },
+      "required": ["product_name", "batch_lot_number"]
+    },
+    "test_results": {
+      "type": "array",
+      "description": "Table of individual test results with structured fields and alias mapping.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "test_category": {
+            "type": "string",
+            "description": "Optional grouping for logical test sections.",
+            "aliases": ["Identification", "Assay", "Impurities", "Physical", "Microbial", "Appearance", "Content Uniformity", "Reconstitution"]
+          },
+          "parameter": {
+            "type": "string",
+            "description": "Specific attribute or test performed.",
+            "aliases": ["Test", "Determinations", "Identifications", "Descriptions"]
+          },
+          "specification": {
+            "type": "string",
+            "description": "Acceptance criteria or limits for the test.",
+            "aliases": ["Specification", "Specifications", "Limit"]
+          },
+          "result": {
+            "type": "string",
+            "description": "Measured result for the batch.",
+            "aliases": ["Result", "Results"]
+          },
+          "units": {
+            "type": "string",
+            "description": "Measurement units (if applicable).",
+            "aliases": ["ppm", "%", "mg/mL", "cm", "minutes", "nm", "mOsm/kg"]
+          },
+          "method": {
+            "type": "string",
+            "description": "Analytical method or reference used.",
+            "aliases": ["Method", "Test method No.", "Pharmacopoeial reference", "SOP", "USP", "Ph. Eur."]
+          },
+          "pass_fail": {
+            "type": "string",
+            "enum": ["Pass", "Fail", "Complies", "Conforms", "Met the requirements", "Approved"],
+            "description": "Normalized evaluation of whether result meets the specification.",
+            "aliases": ["Complies", "Conforms", "Met the requirements"]
+          },
+          "notes": {
+            "type": "string",
+            "description": "Additional comments or qualifiers about the test.",
+            "aliases": ["Remarks", "Comments", "Report result"]
+          }
+        },
+        "required": ["parameter", "result"]
+      }
+    }
+  },
+  "required": ["metadata", "test_results"]
+}

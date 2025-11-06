@@ -30,43 +30,73 @@ export class ClientInformationRecordRepository
      * Sets up a custom unique constraint for documentNumber that respects soft deletes
      */
     async setupDocumentNumberUniqueConstraint() {
-        // Drop the existing unique constraint if it exists
+        // Use an advisory lock to avoid concurrent DDL causing catalog update conflicts
+        // Lock key is derived from a stable hash of a descriptive string
+        const lockKeyQuery = `SELECT pg_advisory_lock(hashtext('client_information_records_unique_docnum_setup'))`;
+        const unlockKeyQuery = `SELECT pg_advisory_unlock(hashtext('client_information_records_unique_docnum_setup'))`;
+
+        await this.dataSource.query('BEGIN');
         try {
+            await this.dataSource.query(lockKeyQuery);
+
+            // Drop the existing unique constraint if it exists (idempotent)
             await this.dataSource.query(`
                 ALTER TABLE client_information_records 
                 DROP CONSTRAINT IF EXISTS UQ_active_document_number;
             `);
+
+            // Create function to check uniqueness excluding deleted records
+            await this.dataSource.query(`
+                CREATE OR REPLACE FUNCTION check_document_number_unique()
+                RETURNS TRIGGER AS $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM client_information_records
+                        WHERE document_number = NEW.document_number
+                        AND deleted_at IS NULL
+                        AND id != NEW.id
+                    ) THEN
+                        RAISE EXCEPTION 'Document number % already exists', NEW.document_number;
+                    END IF;
+                    RETURN NEW;
+                END;
+                $$ LANGUAGE plpgsql;
+            `);
+
+            // Recreate trigger in an idempotent way
+            await this.dataSource.query(`
+                DO $$
+                BEGIN
+                    -- Drop trigger if it exists to ensure desired definition
+                    IF EXISTS (
+                        SELECT 1 FROM pg_trigger t
+                        JOIN pg_class c ON c.oid = t.tgrelid
+                        WHERE t.tgname = 'enforce_document_number_unique'
+                        AND c.relname = 'client_information_records'
+                    ) THEN
+                        EXECUTE 'DROP TRIGGER enforce_document_number_unique ON client_information_records';
+                    END IF;
+
+                    EXECUTE 'CREATE TRIGGER enforce_document_number_unique
+                        BEFORE INSERT OR UPDATE ON client_information_records
+                        FOR EACH ROW
+                        WHEN (NEW.deleted_at IS NULL)
+                        EXECUTE FUNCTION check_document_number_unique()';
+                END $$;
+            `);
+
+            await this.dataSource.query('COMMIT');
         } catch (error) {
-            console.log('Error dropping constraint, might not exist yet:', error.message);
+            await this.dataSource.query('ROLLBACK');
+            // Do not crash the app on startup for DDL race conditions; log for visibility
+
+            console.error('Failed to setupDocumentNumberUniqueConstraint:', error);
+        } finally {
+            try {
+                await this.dataSource.query(unlockKeyQuery);
+            } catch (e) {
+                // ignore unlock errors
+            }
         }
-
-        // Create function to check uniqueness excluding deleted records
-        await this.dataSource.query(`
-            CREATE OR REPLACE FUNCTION check_document_number_unique()
-            RETURNS TRIGGER AS $$
-            BEGIN
-                IF EXISTS (
-                    SELECT 1 FROM client_information_records
-                    WHERE document_number = NEW.document_number
-                    AND deleted_at IS NULL
-                    AND id != NEW.id
-                ) THEN
-                    RAISE EXCEPTION 'Document number % already exists', NEW.document_number;
-                END IF;
-                RETURN NEW;
-            END;
-            $$ LANGUAGE plpgsql;
-        `);
-
-        // Create trigger to enforce uniqueness
-        await this.dataSource.query(`
-            DROP TRIGGER IF EXISTS enforce_document_number_unique ON client_information_records;
-            
-            CREATE TRIGGER enforce_document_number_unique
-            BEFORE INSERT OR UPDATE ON client_information_records
-            FOR EACH ROW
-            WHEN (NEW.deleted_at IS NULL)
-            EXECUTE FUNCTION check_document_number_unique();
-        `);
     }
 }

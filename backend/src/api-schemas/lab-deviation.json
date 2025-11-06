@@ -1,0 +1,87 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "OOS Lab Investigation Report",
+    "version": "1.0.0"
+  },
+  "components": {
+    "schemas": {
+      "OosLabInvestigationExtraction": {
+        "type": "object",
+        "description": "Schema to extract details from an Out-of-Specification (OOS) lab investigation report.",
+        "properties": {
+          "reportIdentification": {
+            "type": "object",
+            "description": "Unique identifiers for the investigation report.",
+            "properties": {
+              "investigationNumber": {
+                "type": "string",
+                "description": "The official OOS investigation report number."
+              },
+              "reportDate": {
+                "type": "string",
+                "format": "date",
+                "description": "The date the investigation was initiated."
+              }
+            }
+          },
+          "productDetails": {
+            "type": "object",
+            "description": "Information about the product that failed testing.",
+            "properties": {
+              "productName": {
+                "type": "string",
+                "description": "The name of the product."
+              },
+              "lotNumbers": {
+                "type": "array",
+                "description": "A list of lot numbers covered by the investigation.",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "oosDetails": {
+            "type": "object",
+            "description": "Details of the specific out-of-specification test result.",
+            "properties": {
+              "testName": {
+                "type": "string",
+                "description": "The name of the test that failed."
+              },
+              "specification": {
+                "type": "string",
+                "description": "The required specification for the test."
+              },
+              "result": {
+                "type": "string",
+                "description": "The failing result obtained."
+              }
+            }
+          },
+          "investigationConclusion": {
+            "type": "object",
+            "description": "The final outcome and findings of the investigation.",
+            "properties": {
+              "assignableCauseFound": {
+                "type": "boolean",
+                "description": "True if a specific lab error was identified as the cause."
+              },
+              "conclusionSummary": {
+                "type": "string",
+                "description": "The summary of the investigation's findings."
+              }
+            }
+          }
+        },
+        "required": [
+          "reportIdentification",
+          "productDetails",
+          "oosDetails",
+          "investigationConclusion"
+        ]
+      }
+    }
+  }
+}

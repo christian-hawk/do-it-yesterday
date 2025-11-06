@@ -125,7 +125,7 @@ export interface Notification {
     isRead: boolean;
     readAt: Date | null;
     createdAt: Date;
-    updatedAt: Date;
+    updatedAt?: Date;
 }
 
 export interface NotificationStats {

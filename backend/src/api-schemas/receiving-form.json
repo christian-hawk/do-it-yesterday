@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/receiving_report.schema.json",
+  "title": "Receiving Report and Inspection Form",
+  "description": "Standardized schema for parsing and validating Receiving Reports / Warehouse Inspection Forms, including alias extraction for LLM-based ingestion and validation.",
+  "type": "object",
+  "properties": {
+    "report_metadata": {
+      "type": "object",
+      "description": "General information about the receiving report document.",
+      "properties": {
+        "document_number": {
+          "type": "string",
+          "description": "Unique identifier for the receiving report or receipt document.",
+          "aliases": ["Document Number", "Receipt Number", "Receiving Report Number", "Report No.", "Receipt ID"]
+        },
+        "date_of_receipt": {
+          "type": "string",
+          "format": "date",
+          "description": "Date the shipment or goods were received.",
+          "aliases": ["Date Received", "Receipt Date", "Date Shipped", "Received On"]
+        },
+        "time_of_receipt": {
+          "type": "string",
+          "description": "Time when the goods were received or processed.",
+          "aliases": ["Time In", "Time Out", "Receipt Time", "Arrival Time"]
+        },
+        "client_supplier_shipper": {
+          "type": "string",
+          "description": "Name or details of the client, supplier, or shipper associated with the shipment.",
+          "aliases": ["Client Name", "Supplier", "Vendor", "Shipper", "Received for Client"]
+        }
+      },
+      "required": ["document_number", "date_of_receipt"]
+    },
+    "shipment_transport_information": {
+      "type": "object",
+      "description": "Details about shipment, carrier, and transport.",
+      "properties": {
+        "carrier_transport_details": {
+          "type": "string",
+          "description": "Information about the transportation provider or shipping method.",
+          "aliases": ["Carrier", "Transport Service", "Ship Via", "Transport Company"]
+        },
+        "trailer_truck_number": {
+          "type": "string",
+          "description": "Trailer, truck, or container number used for transport.",
+          "aliases": ["Trailer Number", "Truck Number", "Container No."]
+        },
+        "seal_number": {
+          "type": "string",
+          "description": "Seal number for the trailer or container, if applicable.",
+          "aliases": ["Seal No.", "Seal Number"]
+        },
+        "bill_of_lading_or_waybill": {
+          "type": "string",
+          "description": "Bill of Lading or Waybill reference identifier.",
+          "aliases": ["Bill of Lading", "Waybill", "BOL", "Shipping Reference"]
+        },
+        "vehicle_condition_check": {
+          "type": "string",
+          "description": "Condition of the delivery vehicle, including cleanliness and inspection remarks.",
+          "aliases": ["Trailer Inspection", "Truck Inspection", "Vehicle Condition", "Delivery Vehicle Condition"]
+        },
+        "special_shipping_requirements": {
+          "type": "string",
+          "description": "Special handling or shipping requirements for the goods.",
+          "aliases": ["Special Instructions", "Temperature Control", "Protect from Freezing", "Special Shipping Requirements"]
+        }
+      }
+    },
+    "product_and_package_details": {
+      "type": "object",
+      "description": "Details of the received goods and packaging.",
+      "properties": {
+        "item_description": {
+          "type": "string",
+          "description": "Description of the product or material received.",
+          "aliases": ["Product Name", "Item Description", "Material Description", "Product"]
+        },
+        "sku_or_material_number": {
+          "type": "string",
+          "description": "Internal SKU or material code identifying the product.",
+          "aliases": ["SKU", "Material Number", "Product Code", "Item Code"]
+        },
+        "quantity_received": {
+          "type": "string",
+          "description": "Quantity of goods received or delivered, often with units.",
+          "aliases": ["Qty Received", "Quantity Delivered", "Shipment Pieces", "Total Shipment Pieces", "Pallet Qty", "Case Qty", "EA Qty"]
+        },
+        "batch_lot_number": {
+          "type": "string",
+          "description": "Lot or batch number for traceability.",
+          "aliases": ["Batch Number", "Lot Number", "Lot/Batch"]
+        },
+        "expiry_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Expiry or shelf-life end date of received goods.",
+          "aliases": ["Exp Date", "Expiry Date"]
+        },
+        "packaging_type_count": {
+          "type": "string",
+          "description": "Type of packaging and number of packages (pallets, cases, skids, etc.).",
+          "aliases": ["Pallet Type", "Case Count", "Package Details", "Number of Skids", "Package Type"]
+        }
+      },
+      "required": ["item_description", "quantity_received"]
+    },
+    "inspection_and_condition_checks": {
+      "type": "object",
+      "description": "Inspection results and quality control checks upon receipt.",
+      "properties": {
+        "visual_condition_assessment": {
+          "type": "string",
+          "description": "Visual check results for damage, cleanliness, or contamination.",
+          "aliases": ["Cargo Condition", "Is Cargo Damaged", "Soiled/Dirty", "Physical Inspection"]
+        },
+        "temperature_monitoring": {
+          "type": "string",
+          "description": "Temperature or environmental monitoring readings and device data.",
+          "aliases": ["Temperature Indicator", "Temperature Recorder", "Temp Data", "Temp Setting", "Temperature Control"]
+        },
+        "temperature_excursion_results": {
+          "type": "string",
+          "description": "Results of temperature alarm or excursion checks.",
+          "aliases": ["Temperature Alarm Result", "Temperature Excursion Indicator"]
+        },
+        "tampering_or_pest_evidence": {
+          "type": "string",
+          "description": "Evidence of tampering, pest activity, or contamination.",
+          "aliases": ["Evidence of Tampering", "Pest Activity", "Infestation Check"]
+        },
+        "storage_location_or_requirements": {
+          "type": "string",
+          "description": "Designated storage location or special storage instructions.",
+          "aliases": ["Storage Location", "Storage Requirements", "Storage Conditions"]
+        },
+        "inspection_comments": {
+          "type": "string",
+          "description": "Inspector notes, remarks, or discrepancy comments.",
+          "aliases": ["Inspection Notes", "Comments", "Remarks", "Discrepancy Notes"]
+        }
+      }
+    },
+    "sign_off_and_verification": {
+      "type": "object",
+      "description": "Receiving personnel verification and authorization.",
+      "properties": {
+        "inspected_by": {
+          "type": "string",
+          "description": "Name of person who received or inspected the goods.",
+          "aliases": ["Received By", "Inspected By", "Person Receiving", "Completed By", "Inspector Name"]
+        },
+        "inspector_signature": {
+          "type": "string",
+          "description": "Signature or initials of the receiving inspector.",
+          "aliases": ["Signature", "Initials", "Signed By"]
+        },
+        "inspection_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Date when inspection or verification occurred.",
+          "aliases": ["Date of Verification", "Inspection Date"]
+        },
+        "approval_comments": {
+          "type": "string",
+          "description": "Final approval remarks or notes by inspector or supervisor.",
+          "aliases": ["Approval Comments", "Supervisor Remarks", "Inspector Approval Notes"]
+        }
+      },
+      "required": ["inspected_by", "inspection_date"]
+    }
+  },
+  "required": [
+    "report_metadata",
+    "product_and_package_details",
+    "sign_off_and_verification"
+  ]
+}

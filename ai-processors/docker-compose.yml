@@ -1,0 +1,14 @@
+services:
+  localstack:
+    image: localstack/localstack:4.9
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3,dynamodb,lambda,apigateway,stepfunctions,iam,logs
+      - DEBUG=1
+      - PERSISTENCE=1
+    extra_hosts:
+        - "host.docker.internal:host-gateway"
+    volumes:
+      - "./localstack-data:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"

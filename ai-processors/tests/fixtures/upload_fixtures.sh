@@ -1,0 +1,49 @@
+#!/bin/bash
+# Upload test fixtures to LocalStack S3
+set -e
+
+ENDPOINT_URL="http://localhost:4566"
+BUCKET="doc-pipe-poc-bucket"
+FIXTURES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "📤 Uploading test fixtures to S3..."
+
+# Upload schemas
+echo ""
+echo "Uploading schemas..."
+for schema in "$FIXTURES_DIR/schemas"/*.json; do
+  if [ -f "$schema" ]; then
+    filename=$(basename "$schema")
+    aws --endpoint-url="$ENDPOINT_URL" s3 cp "$schema" "s3://$BUCKET/test-schemas/$filename"
+    echo "  ✅ Uploaded $filename"
+  fi
+done
+
+# Upload PDFs from fixtures/pdfs to test-docs
+echo ""
+echo "Uploading test PDFs..."
+for pdf in "$FIXTURES_DIR/pdfs"/*.pdf; do
+  if [ -f "$pdf" ]; then
+    filename=$(basename "$pdf")
+    aws --endpoint-url="$ENDPOINT_URL" s3 cp "$pdf" "s3://$BUCKET/test-docs/$filename"
+    echo "  ✅ Uploaded $filename"
+  fi
+done
+
+# Upload markdown as OCR JSON results
+echo ""
+echo "Uploading markdown OCR results..."
+python3 -c "import json; md=open('$FIXTURES_DIR/markdown/receipt.md').read(); print(json.dumps({'markdown_text': md}))" | \
+  aws --endpoint-url="$ENDPOINT_URL" s3 cp - "s3://$BUCKET/ocr-results/test-001/raw.json"
+echo "  ✅ Uploaded receipt.md as OCR JSON"
+
+echo ""
+echo "📋 Listing test documents:"
+aws --endpoint-url="$ENDPOINT_URL" s3 ls "s3://$BUCKET/test-docs/"
+
+echo ""
+echo "📋 Listing test schemas:"
+aws --endpoint-url="$ENDPOINT_URL" s3 ls "s3://$BUCKET/test-schemas/"
+
+echo ""
+echo "✅ All fixtures uploaded successfully!"

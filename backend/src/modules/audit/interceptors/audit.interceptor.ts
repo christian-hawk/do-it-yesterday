@@ -159,7 +159,7 @@ export class AuditInterceptor implements NestInterceptor {
     private getNestedProperty(obj: any, path: string): any {
         return path.split('.').reduce((current, key) => current?.[key], obj);
     }
-    
+
     /**
      * OPTIMIZED: Recursively sanitizes an object by redacting sensitive fields.
      */
@@ -193,7 +193,7 @@ export class AuditInterceptor implements NestInterceptor {
 
         return sanitized;
     }
-    
+
     private emitAuditEvent(eventData: {
         adminUserId: string;
         action: AuditAction;

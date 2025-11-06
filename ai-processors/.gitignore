@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+*.pyc
+.env
+localstack-data**/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+*.zip
+volume/
+.coverage
+test_results*/

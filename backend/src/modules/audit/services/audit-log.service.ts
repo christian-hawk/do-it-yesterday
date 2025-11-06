@@ -30,8 +30,7 @@ export class AuditLogService {
         private readonly userAgentService: UserAgentService,
         private readonly configService: ConfigService,
         private readonly clsService: ClsService,
-    ) {
-    }
+    ) {}
 
     /**
      * Creates an audit log entry with automatic context enrichment.

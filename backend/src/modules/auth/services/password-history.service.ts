@@ -75,19 +75,21 @@ export class PasswordHistoryService {
         for (const historyEntry of passwordHistory) {
             try {
                 let passwordMatches = false;
-                
+
                 // Check if it's an Argon2id hash
                 if (historyEntry.hashedPassword.startsWith('$argon2id$')) {
                     passwordMatches = await argon2.verify(historyEntry.hashedPassword, newPassword);
                 }
                 // Check if it's a bcrypt hash (backward compatibility)
-                else if (historyEntry.hashedPassword.startsWith('$2a$') || 
-                         historyEntry.hashedPassword.startsWith('$2b$') || 
-                         historyEntry.hashedPassword.startsWith('$2y$')) {
+                else if (
+                    historyEntry.hashedPassword.startsWith('$2a$') ||
+                    historyEntry.hashedPassword.startsWith('$2b$') ||
+                    historyEntry.hashedPassword.startsWith('$2y$')
+                ) {
                     const bcrypt = require('bcrypt');
                     passwordMatches = await bcrypt.compare(newPassword, historyEntry.hashedPassword);
                 }
-                
+
                 if (passwordMatches) {
                     throw new BadRequestException(
                         `This password has been used recently. You must use a password that hasn't been used in the last ${this.passwordHistoryLimit} changes.`,

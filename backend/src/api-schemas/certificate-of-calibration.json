@@ -1,0 +1,86 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Certificate of Calibration",
+    "version": "1.0.0"
+  },
+  "components": {
+    "schemas": {
+      "CalibrationCertificateExtraction": {
+        "type": "object",
+        "description": "Schema to extract details from a certificate of calibration for monitoring devices like data loggers.",
+        "properties": {
+          "calibratedDeviceDetails": {
+            "type": "object",
+            "description": "Information about the device(s) being calibrated.",
+            "properties": {
+              "deviceModel": {
+                "type": "string",
+                "description": "The model name or number of the calibrated device."
+              },
+              "serialNumbers": {
+                "type": "array",
+                "description": "A list of unique serial numbers for all calibrated devices covered by this certificate.",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "calibrationEvent": {
+            "type": "object",
+            "description": "Dates and details related to the calibration event.",
+            "properties": {
+              "calibrationDate": {
+                "type": "string",
+                "format": "date",
+                "description": "The date the calibration was performed (YYYY-MM-DD)."
+              },
+              "dateOfSale": {
+                "type": "string",
+                "format": "date",
+                "description": "The date the device was sold, often used as the start date for the calibration validity period (YYYY-MM-DD)."
+              },
+              "calibrationExpiryStatement": {
+                "type": "string",
+                "description": "The rule stated on the certificate for determining the expiry date."
+              }
+            }
+          },
+          "traceability": {
+            "type": "object",
+            "description": "Information regarding the traceability of the calibration standards.",
+            "properties": {
+              "isTraceableToNist": {
+                "type": "boolean",
+                "description": "True if the certificate states traceability to NIST."
+              },
+              "traceabilityStatement": {
+                "type": "string",
+                "description": "The full statement about traceability to national standards."
+              }
+            }
+          },
+          "orderInformation": {
+            "type": "object",
+            "description": "Customer and order details associated with the calibrated devices.",
+            "properties": {
+              "orderNumber": {
+                "type": "string",
+                "description": "The purchase order number."
+              },
+              "customerName": {
+                "type": "string",
+                "description": "The name of the customer who purchased the devices."
+              }
+            }
+          }
+        },
+        "required": [
+          "calibratedDeviceDetails",
+          "calibrationEvent"
+        ]
+      }
+    }
+  }
+}

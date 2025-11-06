@@ -1,0 +1,271 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import * as crypto from 'crypto';
+
+@Injectable()
+export class S3Service {
+    private readonly logger = new Logger(S3Service.name);
+    private s3Client: S3Client;
+    private documentsBucket: string;
+    private exportsBucket: string;
+    private region: string;
+
+    constructor(private configService: ConfigService) {
+        this.region = this.configService.get<string>('AWS_REGION') || 'eu-central-1';
+        this.documentsBucket = this.configService.get<string>('AWS_S3_DOCUMENTS_BUCKET') || 'dev-qc-pdf-parser';
+        this.exportsBucket = this.configService.get<string>('AWS_S3_EXPORTS_BUCKET') || 'dev-qc-exports';
+
+        this.s3Client = new S3Client({
+            region: this.region,
+        });
+
+        this.logger.log(`S3Service initialized with region: ${this.region}, documents bucket: ${this.documentsBucket}`);
+    }
+
+    /**
+     * Internal helper to upload any content to S3
+     */
+    private async putObjectToBucket(
+        bucket: string,
+        key: string,
+        body: Buffer | string,
+        contentType: string,
+        metadata?: Record<string, string>,
+    ): Promise<void> {
+        await this.s3Client.send(
+            new PutObjectCommand({
+                Bucket: bucket,
+                Key: key,
+                Body: body as any,
+                ContentType: contentType,
+                Metadata: metadata,
+            }),
+        );
+    }
+
+    private computeSha256(buffer: Buffer): string {
+        return crypto.createHash('sha256').update(buffer).digest('hex');
+    }
+
+    /**
+     * Upload a document to S3 (unified API with backward compatibility)
+     *
+     * Back-compat signature (shipments):
+     *  uploadDocument(file, shipmentId, documentId)
+     *
+     * Unified signature (preferred):
+     *  uploadDocument({ type: 'shipment'|'cir'|'mpd', file, shipmentId?, clientRecordId?, documentId })
+     */
+    async uploadDocument(
+        file: Express.Multer.File,
+        shipmentId: string,
+        documentId: string,
+    ): Promise<{ storageUri: string; sha256: string }>;
+    async uploadDocument(
+        options:
+            | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
+            | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
+            | { type: 'mpd'; file: Express.Multer.File; documentId: string },
+    ): Promise<{ storageUri: string; sha256: string }>;
+    async uploadDocument(
+        arg1: any,
+        arg2?: any,
+        arg3?: any,
+    ): Promise<{ storageUri: string; sha256: string }> {
+        try {
+            // Legacy signature: (file, shipmentId, documentId)
+            if (arg1?.buffer && typeof arg2 === 'string' && typeof arg3 === 'string') {
+                const file: Express.Multer.File = arg1;
+                const shipmentId: string = arg2;
+                const documentId: string = arg3;
+                const key = `shipments/${shipmentId}/${documentId}/${file.originalname}`;
+                const sha256 = this.computeSha256(file.buffer);
+                await this.putObjectToBucket(this.documentsBucket, key, file.buffer, file.mimetype, {
+                    shipmentId,
+                    documentId,
+                    originalName: file.originalname,
+                    sha256,
+                });
+                const storageUri = `s3://${this.documentsBucket}/${key}`;
+                this.logger.log(`Uploaded document to S3: ${storageUri}`);
+                return { storageUri, sha256 };
+            }
+
+            // Unified signature
+            const options = arg1 as
+                | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
+                | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
+                | { type: 'mpd'; file: Express.Multer.File; documentId: string };
+
+            const { file } = options as any;
+            let key = '';
+            let metadata: Record<string, string> = {};
+
+            if (options.type === 'shipment') {
+                key = `shipments/${options.shipmentId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    shipmentId: options.shipmentId,
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'cir') {
+                const pathPrefix = options.clientRecordId
+                    ? `client-information-records/${options.clientRecordId}/${options.documentId}`
+                    : `client-information-records/pending/${options.documentId}`;
+                key = `${pathPrefix}/${file.originalname}`;
+                metadata = {
+                    clientRecordId: options.clientRecordId || '',
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'mpd') {
+                key = `master-product-database/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else {
+                throw new Error('Invalid uploadDocument options.type');
+            }
+
+            const sha256 = this.computeSha256(file.buffer);
+            await this.putObjectToBucket(this.documentsBucket, key, file.buffer, file.mimetype, {
+                ...metadata,
+                sha256,
+            });
+            const storageUri = `s3://${this.documentsBucket}/${key}`;
+            this.logger.log(`Uploaded document to S3: ${storageUri}`);
+            return { storageUri, sha256 };
+        } catch (error) {
+            this.logger.error(`Failed to upload document to S3: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Get a signed URL for downloading a document (valid for 1 hour by default)
+     */
+    async getSignedDownloadUrl(storageUri: string, expiresIn = 3600): Promise<string> {
+        try {
+            const { bucket, key } = this.parseS3Uri(storageUri);
+
+            // Extract filename from the key (last segment)
+            const filename = key.split('/').pop() || 'document.pdf';
+
+            const url = await getSignedUrl(
+                this.s3Client,
+                new GetObjectCommand({
+                    Bucket: bucket,
+                    Key: key,
+                    ResponseContentDisposition: `attachment; filename="${filename}"`,
+                }),
+                { expiresIn },
+            );
+
+            return url;
+        } catch (error) {
+            this.logger.error(`Failed to generate signed URL: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Upload CSV export to S3
+     */
+    async uploadExport(csvContent: string, shipmentId: string): Promise<string> {
+        const key = `exports/${shipmentId}/disposition-${Date.now()}.csv`;
+
+        try {
+            await this.putObjectToBucket(this.exportsBucket, key, csvContent, 'text/csv', { shipmentId });
+
+            const storageUri = `s3://${this.exportsBucket}/${key}`;
+            this.logger.log(`Uploaded CSV export to S3: ${storageUri}`);
+
+            return storageUri;
+        } catch (error) {
+            this.logger.error(`Failed to upload CSV export to S3: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Delete a document from S3
+     */
+    async deleteDocument(storageUri: string): Promise<void> {
+        try {
+            const { bucket, key } = this.parseS3Uri(storageUri);
+
+            await this.s3Client.send(
+                new DeleteObjectCommand({
+                    Bucket: bucket,
+                    Key: key,
+                }),
+            );
+
+            this.logger.log(`Deleted document from S3: ${storageUri}`);
+        } catch (error) {
+            this.logger.error(`Failed to delete document from S3: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Download JSON from S3 (for ML pipeline results)
+     */
+    async downloadJson(storageUri: string): Promise<any> {
+        try {
+            const { bucket, key } = this.parseS3Uri(storageUri);
+
+            const response = await this.s3Client.send(
+                new GetObjectCommand({
+                    Bucket: bucket,
+                    Key: key,
+                }),
+            );
+
+            // Convert stream to string
+            const bodyContents = await response.Body?.transformToString();
+            if (!bodyContents) {
+                throw new Error('Empty response from S3');
+            }
+
+            const json = JSON.parse(bodyContents);
+            this.logger.log(`Downloaded JSON from S3: ${storageUri}`);
+
+            return json;
+        } catch (error) {
+            this.logger.error(`Failed to download JSON from S3: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Parse S3 URI (s3://bucket/key) into bucket and key
+     */
+    private parseS3Uri(storageUri: string): { bucket: string; key: string } {
+        const match = storageUri.match(/^s3:\/\/([^\/]+)\/(.+)$/);
+        if (!match) {
+            throw new Error(`Invalid S3 URI format: ${storageUri}`);
+        }
+
+        const [, bucket, key] = match;
+        return { bucket, key };
+    }
+
+    /**
+     * Get S3 URI without generating signed URL (for passing to ML pipeline)
+     */
+    getS3Uri(storageUri: string): string {
+        return storageUri;
+    }
+
+
+    /**
+     * Get documents bucket name
+     */
+    getDocumentsBucket(): string {
+        return this.documentsBucket;
+    }
+}

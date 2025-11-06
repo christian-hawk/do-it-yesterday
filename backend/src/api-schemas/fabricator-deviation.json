@@ -1,0 +1,87 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Fabricator Deviation Report",
+    "version": "1.0.0"
+  },
+  "components": {
+    "schemas": {
+      "FabricatorDeviationExtraction": {
+        "type": "object",
+        "description": "Schema to extract details from a fabricator deviation report, including event description, impact assessment, and corrective actions.",
+        "properties": {
+          "reportIdentification": {
+            "type": "object",
+            "description": "Unique identifiers for the deviation report.",
+            "properties": {
+              "deviationNumber": {
+                "type": "string",
+                "description": "The official deviation report number."
+              },
+              "dateInitiated": {
+                "type": "string",
+                "format": "date",
+                "description": "The date the deviation report was started."
+              }
+            }
+          },
+          "productDetails": {
+            "type": "object",
+            "description": "Information about the product affected by the deviation.",
+            "properties": {
+              "customerName": {
+                "type": "string",
+                "description": "The name of the customer for the product."
+              },
+              "productName": {
+                "type": "string",
+                "description": "The full name of the product."
+              },
+              "itemNumber": {
+                "type": "string",
+                "description": "The finished product item number."
+              },
+              "customerLotNumber": {
+                "type": "string",
+                "description": "The lot number assigned for the customer."
+              }
+            }
+          },
+          "deviationSummary": {
+            "type": "object",
+            "description": "A summary of the deviation event and its impact.",
+            "properties": {
+              "eventDescription": {
+                "type": "string",
+                "description": "A detailed description of the deviation event."
+              },
+              "impactAssessment": {
+                "type": "string",
+                "description": "The official assessment of the deviation's impact on product quality."
+              }
+            }
+          },
+          "actionsTaken": {
+            "type": "object",
+            "description": "Details of the corrective and preventive actions (CAPA).",
+            "properties": {
+              "correctiveActionSummary": {
+                "type": "string",
+                "description": "A summary of the immediate corrective actions taken."
+              },
+              "preventiveActionSummary": {
+                "type": "string",
+                "description": "A summary of the long-term preventive actions planned or taken."
+              }
+            }
+          }
+        },
+        "required": [
+          "reportIdentification",
+          "productDetails",
+          "deviationSummary"
+        ]
+      }
+    }
+  }
+}

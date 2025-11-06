@@ -36,21 +36,22 @@ module "acm_validation" {
   certificate_arn           = module.acm.certificate_arn
 }
 
+### Disable VPN temporarily to avoid extra costs ###
 
-module "vpn" {
-  source = "../../modules/vpn"
+# module "vpn" {
+#   source = "../../modules/vpn"
 
-  environment        = var.environment
-  name               = var.name
-  vpn_server_acm_certificate_arn = module.acm.certificate_arn
-  vpc_id = module.vpc.vpc_id
-  subnet_id = module.vpc.subnet_ids_private[0]
-  security_group_id = module.security_groups.security_group_info["vpn_security_group"].id
-  target_network_cidr = var.vpc_cidr
-  client_cidr = var.vpn_clients_cidr_block
-  aws_client_vpn_portal_saml_application_arn    = var.aws_client_vpn_portal_saml_application_arn
-  aws_client_vpn_saml_application_arn           = var.aws_client_vpn_saml_application_arn
-}
+#   environment        = var.environment
+#   name               = var.name
+#   vpn_server_acm_certificate_arn = module.acm.certificate_arn
+#   vpc_id = module.vpc.vpc_id
+#   subnet_id = module.vpc.subnet_ids_private[0]
+#   security_group_id = module.security_groups.security_group_info["vpn_security_group"].id
+#   target_network_cidr = var.vpc_cidr
+#   client_cidr = var.vpn_clients_cidr_block
+#   aws_client_vpn_portal_saml_application_arn    = var.aws_client_vpn_portal_saml_application_arn
+#   aws_client_vpn_saml_application_arn           = var.aws_client_vpn_saml_application_arn
+# }
 
 module "ecr" {
   source = "../../modules/ecr"
@@ -261,19 +262,27 @@ module "ec2_bastion" {
   additional_tags        = var.additional_tags
 }
 
-# module "s3" {
-#   source = "../../modules/s3"
+module "s3" {
+  source = "../../modules/s3"
 
-#   environment = var.environment
-#   name        = var.name
-#   buckets = {
-#     "qc-public" = {
-#       versioning = true
-#       public     = true
-#     },
-#   }
-#   additional_tags = var.additional_tags
-# }
+  environment = var.environment
+  name        = var.name
+  buckets = {
+    "qc-documents" = {
+      versioning = false
+      public     = false
+    },
+    "qc-pdf-parser" = {
+      versioning = false
+      public     = false
+    },
+    "qc-exports" = {
+      versioning = false
+      public     = false
+    },
+  }
+  additional_tags = var.additional_tags
+}
 
 # module "ses" {
 #   source = "../../modules/ses"
@@ -426,7 +435,14 @@ module "ecs" {
         { name = "LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
+        { name = "LOOPS_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_NOTIFICATION_TEMPLATE_ID"] },
+        { name = "LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID"] },
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
+        { name = "BACKEND_URL", value = "https://${var.environment}-${var.name}-api.onteammateai.com" },
+        { name = "ML_PIPELINE_ENDPOINT", value = "${module.pdf_parser.api_handler_function_url}jobs" }, # the var has a trailing slash
+        { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser" }, # "dev-qc-pdf-parser"
+        { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" }, # "dev-qc-exports"
+        { name = "AWS_REGION", value = var.region}, 
       ]
       port_mapping = [
         {
@@ -525,6 +541,35 @@ module "shutdown_lambda" {
   ]
 
   certificate_arn = module.acm.certificate_arn
+
+  additional_tags = var.additional_tags
+}
+
+module "sqs" {
+  source = "../../modules/sqs"
+  region = var.region
+
+  queues = {
+    "dev-qc-notifications.fifo" = {
+      fifo                         = true   # optional; inferred from .fifo
+      content_based_deduplication  = true
+      max_receive_count            = 7
+      visibility_timeout_seconds   = 120
+      dlq_suffix                 = "-dlq"
+      tags = var.additional_tags
+    }
+  }
+}
+module "pdf_parser" {
+  source = "../../modules/pdf_parser"
+
+  name               = var.name
+  environment        = var.environment
+  region             = var.region
+
+  ddb_table_name     = "jobs-table"
+  bucket_name = "${var.environment}-${var.name}-pdf-parser"  # "dev-qc-pdf-parser"
+  gemini_api_key = local.secrets["GEMINI_API_KEY"]
 
   additional_tags = var.additional_tags
 }

@@ -9,6 +9,12 @@ export const routes: Routes = [
         canActivate: [authGuard],
     },
     {
+        path: 'release',
+        loadChildren: () => import('./features/release/release.routes').then((r) => r.RELEASE_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
         path: 'projects',
         loadChildren: () => import('./features/projects/projects.routes').then((r) => r.PROJECTS_ROUTES),
         canActivate: [authGuard],

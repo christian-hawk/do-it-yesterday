@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HttpModule } from '@nestjs/axios';
 import { ProductsModule } from '@qc/modules/products';
 import { OrganizationsModule } from '@qc/modules/organizations';
 import { WarehousesModule } from '../warehouses/warehouses.module';
 import { SopsModule } from '../sops/sops.module';
 import { ContactsModule } from '../contacts/contacts.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { MLJobStatusModule } from '@qc/modules/ml-job-status';
 import {
     ClientInformationRecordEntity,
     ClientInformationRecordLicensableActivityEntity,
@@ -26,6 +28,7 @@ import {
     DestructionProcessConfigEntity,
     MedicalDeviceReleaseConfigEntity,
     MandatoryProblemReportingConfigEntity,
+    CirDocumentEntity,
 } from './entities';
 import { ContactEntity } from '../contacts/entities/contact.entity';
 import { SopEntity } from '../sops/entities/sop.entity';
@@ -46,6 +49,7 @@ import {
     MedicalDeviceReleaseConfigRepository,
     MandatoryProblemReportingConfigRepository,
     DispositionProcessContactRepository,
+    CirDocumentsRepository,
 } from './repositories';
 import {
     ClientInformationRecordService,
@@ -62,6 +66,8 @@ import {
     MedicalDeviceReleaseConfigService,
     MandatoryProblemReportingConfigService,
 } from './services';
+import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
+import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
 import {
     ClientInformationRecordsController,
     DocumentApprovalsController,
@@ -100,15 +106,18 @@ import {
             DestructionProcessConfigEntity,
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
+            CirDocumentEntity,
             ContactEntity,
             SopEntity,
         ]),
+        HttpModule,
         ProductsModule,
         OrganizationsModule,
         WarehousesModule,
         SopsModule,
         ContactsModule,
         RbacModule,
+        MLJobStatusModule,
     ],
     controllers: [
         ClientInformationRecordsController,
@@ -155,7 +164,10 @@ import {
         MedicalDeviceReleaseConfigService,
         MandatoryProblemReportingConfigRepository,
         MandatoryProblemReportingConfigService,
+        CirDocumentsRepository,
+        MLPipelineService,
+        SchemaConverterService,
     ],
     exports: [ClientInformationRecordService],
 })
-export class ClientInformationRecordsModule {}
+export class ClientInformationRecordsModule { }

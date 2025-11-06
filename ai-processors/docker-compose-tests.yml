@@ -1,0 +1,39 @@
+services:
+  mock-gemini:
+    image: python:3.13-slim
+    container_name: mock-gemini-server
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./tests/mock_gemini_server.py:/app/server.py
+    working_dir: /app
+    command: bash -c "pip install flask && python server.py"
+    networks:
+      - test-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  localstack:
+    image: localstack/localstack:4.9
+    container_name: localstack-tests
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=iam,logs,apigateway,s3,dynamodb,stepfunctions,lambda
+      - DEBUG=1
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./localstack-data-tests:/var/lib/localstack"
+    networks:
+      - test-network
+    depends_on:
+      mock-gemini:
+        condition: service_healthy
+
+networks:
+  test-network:
+    driver: bridge

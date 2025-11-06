@@ -1,0 +1,100 @@
+#!/bin/bash
+set -e
+
+# Load .env file if it exists
+if [ -f .env ]; then
+    export $(grep -v '^#' .env | xargs)
+fi
+
+PYTHON_VERSION="${PYTHON_VERSION:-3.13}"
+LAYER_NAME="textractor-pandas-layer"
+BUILD_DIR="dist/layers/${LAYER_NAME}"
+LAYER_ZIP="dist/layers/${LAYER_NAME}.zip"
+
+GREEN='\033[0;32m'
+BLUE='\033[0;34m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+echo -e "${BLUE}================================${NC}"
+echo -e "${BLUE}Building Textractor Lambda Layer${NC}"
+echo -e "${BLUE}Python Version: ${PYTHON_VERSION}${NC}"
+echo -e "${BLUE}================================${NC}"
+echo ""
+
+# Create dist/layers directory
+mkdir -p "dist/layers"
+
+# Clean previous build
+rm -rf "${BUILD_DIR}" "${LAYER_ZIP}" 2>/dev/null || true
+
+echo -e "${BLUE}Building layer with Docker...${NC}"
+echo "This may take 5-10 minutes on first build..."
+echo ""
+
+# Get current user ID and group ID for proper permissions
+DOCKER_UID="$(id -u)"
+DOCKER_GID="$(id -g)"
+
+# Use SAM build image for Linux compatibility
+docker run --rm --platform linux/amd64 \
+    -u "${DOCKER_UID}:${DOCKER_GID}" \
+    -v "$(pwd)/dist/layers":/tmp/layers \
+    public.ecr.aws/sam/build-python${PYTHON_VERSION}:latest \
+    bash -c "
+        set -e
+        echo 'Creating layer directory structure...'
+        mkdir -p /tmp/layer/python/lib/python${PYTHON_VERSION}/site-packages
+
+        echo 'Installing amazon-textract-textractor[pandas]==1.9.2...'
+        pip install -q amazon-textract-textractor[pandas]==1.9.2 \
+            -t /tmp/layer/python/lib/python${PYTHON_VERSION}/site-packages \
+            --upgrade
+
+        echo 'Removing AWS SDK (already in Lambda runtime)...'
+        rm -rf /tmp/layer/python/lib/python${PYTHON_VERSION}/site-packages/boto3* \
+               /tmp/layer/python/lib/python${PYTHON_VERSION}/site-packages/botocore* \
+               /tmp/layer/python/lib/python${PYTHON_VERSION}/site-packages/s3transfer* \
+               2>/dev/null || true
+
+        echo 'Cleaning up unnecessary files...'
+        find /tmp/layer -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
+        find /tmp/layer -type d -name '*.dist-info' -exec rm -rf {} + 2>/dev/null || true
+        find /tmp/layer -type d -name 'tests' -exec rm -rf {} + 2>/dev/null || true
+        find /tmp/layer -type f -name '*.pyc' -delete 2>/dev/null || true
+        find /tmp/layer -type f -name '*.pyo' -delete 2>/dev/null || true
+
+        echo 'Creating zip package...'
+        cd /tmp/layer
+        zip -qr /tmp/layers/${LAYER_NAME}.zip python
+
+        echo 'Layer build complete!'
+    "
+
+if [ ! -f "${LAYER_ZIP}" ]; then
+    echo "Error: Layer zip file not created"
+    exit 1
+fi
+
+echo ""
+echo -e "${GREEN}================================${NC}"
+echo -e "${GREEN}Layer Build Complete!${NC}"
+echo -e "${GREEN}================================${NC}"
+echo ""
+echo "Layer file: ${LAYER_ZIP}"
+echo "Layer size: $(du -h ${LAYER_ZIP} | cut -f1)"
+echo ""
+
+# Check size limits
+LAYER_SIZE_BYTES=$(stat -f%z "${LAYER_ZIP}" 2>/dev/null || stat -c%s "${LAYER_ZIP}" 2>/dev/null)
+LAYER_SIZE_MB=$((LAYER_SIZE_BYTES / 1024 / 1024))
+
+if [ ${LAYER_SIZE_MB} -gt 50 ]; then
+    echo -e "${YELLOW}Warning: Layer size (${LAYER_SIZE_MB}MB) exceeds 50MB direct upload limit${NC}"
+    echo "You may need to upload via S3 for production deployments"
+else
+    echo -e "${GREEN}✓ Layer size (${LAYER_SIZE_MB}MB) is within 50MB limit${NC}"
+fi
+
+echo ""
+echo "Next step: Deploy layer with ./scripts/deploy_textractor_layer.sh"

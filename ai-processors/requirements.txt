@@ -1,0 +1,31 @@
+# Development Dependencies
+# For local development, testing, and scripts only
+# NOT used in Lambda deployments (each Lambda has its own requirements.txt)
+
+# AWS and Infrastructure
+boto3>=1.40.0
+localstack>=3.1.0
+
+# Testing
+pytest>=8.0.0
+pytest-cov>=4.1.0
+pytest-mock>=3.12.0
+pytest-httpserver>=1.0.0
+
+# HTTP requests
+requests>=2.32.4
+
+# Configuration
+python-dotenv>=1.0.1
+
+# Data validation (shared across Lambdas)
+pydantic>=2.9.0
+jsonschema>=4.17.0
+
+# For local testing/debugging only
+google-generativeai>=0.3.2
+amazon-textract-textractor>=1.9.2
+pypdfium2>=5.0.0
+pillow>=11.0.0
+pypdf>=6.1.3
+reportlab>=4.0.0

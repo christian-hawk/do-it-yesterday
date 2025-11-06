@@ -25,7 +25,10 @@ import { AuthLogService } from './auth-log.service';
 import { TokenService } from './token.service';
 import { ChallengeService } from './challenge.service';
 import { EventsService } from '@qc/modules/events/events.service';
-import { PasswordMigrationFailureEvent, PasswordMigrationSuccessEvent } from '../interfaces/password-migration-event.interface';
+import {
+    PasswordMigrationFailureEvent,
+    PasswordMigrationSuccessEvent,
+} from '../interfaces/password-migration-event.interface';
 
 @Injectable()
 export class AuthService {
@@ -85,10 +88,10 @@ export class AuthService {
             try {
                 // Migrate the password to Argon2id
                 await this.userService.migratePasswordToArgon2id(user.id, password);
-                
+
                 // Log successful migration
                 console.log(`✅ Migrated user ${user.email} password to Argon2id`);
-                
+
                 // Emit success event for monitoring
                 const successEvent: PasswordMigrationSuccessEvent = {
                     userId: user.id,
@@ -110,10 +113,10 @@ export class AuthService {
                     error: error.message,
                     stack: error.stack,
                 });
-                
+
                 // Log migration failure for monitoring and alerting
                 await this.authLogService.logPasswordMigrationFailure(user.id, req, error as Error);
-                
+
                 // Emit failure event for real-time monitoring
                 const failureEvent: PasswordMigrationFailureEvent = {
                     userId: user.id,
@@ -132,7 +135,7 @@ export class AuthService {
                 this.eventsService.sendEvent({
                     data: { type: 'PASSWORD_MIGRATION_FAILURE', ...failureEvent },
                 });
-                
+
                 // Continue with login even if migration fails
             }
         }
