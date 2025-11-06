@@ -361,7 +361,7 @@ export class ProductService {
             if (extractedData.products && Array.isArray(extractedData.products)) {
                 for (const productBrand of extractedData.products) {
                     if (
-                        !productBrand.product_brand_name ||
+                        !productBrand.product_name ||
                         !productBrand.variants ||
                         !Array.isArray(productBrand.variants)
                     ) {
@@ -372,7 +372,7 @@ export class ProductService {
                         await this.processOrganizationsFromVariant(variant, organizationMap, manager);
 
                         const productId = await this.processProductFromVariant(
-                            productBrand.product_brand_name,
+                            productBrand.product_name,
                             productBrand.alternate_name,
                             variant,
                             organizationMap,
@@ -935,7 +935,7 @@ export class ProductService {
         if (
             variant.confirmatory_finished_product_specification_and_revision &&
             variant.confirmatory_finished_product_specification_and_revision !==
-                variant.finished_product_specification_and_revision
+            variant.finished_product_specification_and_revision
         ) {
             const specParts = this.parseSpecificationString(
                 variant.confirmatory_finished_product_specification_and_revision,
