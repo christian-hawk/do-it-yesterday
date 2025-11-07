@@ -9,6 +9,7 @@ import {
     Post,
     Put,
     Req,
+    Res,
     UploadedFile,
     UseGuards,
     UseInterceptors,
@@ -23,7 +24,7 @@ import { CheckAbilities } from '@qc/modules/casl/decorators';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { RbacSubjects } from '@qc/modules/rbac/permissions/rbac-permissions';
 import { Public } from '@qc/modules/auth/decorators/public.decorator';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 
 @ApiTags('Shipments')
 @Controller('shipments')
@@ -358,5 +359,70 @@ export class ShipmentsController {
         @Req() req: Request,
     ) {
         return this.shipmentsService.canExportShipment(id, (req as any)?.user);
+    }
+
+    // ==================== DOCUMENT PROVISION ENDPOINTS ====================
+
+    @Get(':id/document-provision')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get document provision data for a shipment' })
+    @ApiResponse({ status: 200, description: 'Returns document provision data' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getDocumentProvision(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getDocumentProvision(id, (req as any)?.user);
+    }
+
+    @Put(':id/document-provision')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Update document provision data for a shipment' })
+    @ApiResponse({ status: 200, description: 'Returns updated document provision data' })
+    @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
+    async updateDocumentProvision(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Body() body: any,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.updateDocumentProvision(id, body, (req as any)?.user);
+    }
+
+    // ==================== SAMPLE REQUEST FORM ENDPOINTS ====================
+
+    @Get(':id/sample-request-form/data')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get sample request form data for shipment products' })
+    @ApiResponse({ status: 200, description: 'Returns sample request form data with products and document metadata' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getSampleRequestFormData(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getSampleRequestFormData(id, (req as any)?.user);
+    }
+
+    @Get(':id/sample-request-form/generate-pdf')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Generate sample request form PDF for shipment products' })
+    @ApiResponse({
+        status: 200,
+        description: 'PDF file generated successfully',
+        content: {
+            'application/pdf': {
+                schema: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async generateSampleRequestPDF(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Res() res: Response,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.generateSampleRequestPDF(id, res, (req as any)?.user);
     }
 }

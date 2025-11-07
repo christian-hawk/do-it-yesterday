@@ -25,8 +25,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
+import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
 import { ProductOrganizationRolesComponent } from '../sections/product-organization-roles.component';
 import { ProductTestingRequirementsComponent } from '../sections/product-testing-requirements.component';
+import { ProductSampleRequirementsComponent } from '../sections/product-sample-requirements.component';
 import { ProductSpecificationsComponent } from '../sections/product-specifications.component';
 import { ProductPackagingComponentsComponent } from '../sections/product-packaging-components.component';
 import { ProductBatchRecordsComponent } from '../sections/product-batch-records.component';
@@ -50,6 +52,7 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
         MessageModule,
         ProductOrganizationRolesComponent,
         ProductTestingRequirementsComponent,
+        ProductSampleRequirementsComponent,
         ProductSpecificationsComponent,
         ProductPackagingComponentsComponent,
         ProductBatchRecordsComponent,
@@ -309,6 +312,20 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         />
                     </div>
                     <div>
+                        <qc-product-sample-requirements
+                            [productId]="productId"
+                            [isCreateMode]="isCreateMode"
+                            [localRequirements]="formData().localSampleRequirements"
+                            [serverRequirements]="formData().serverSampleRequirements"
+                            [loading]="loading"
+                            (localRequirementAdded)="onLocalSampleRequirementAdded($event)"
+                            (localRequirementRemoved)="onLocalSampleRequirementRemoved($event)"
+                            (serverRequirementAdded)="onServerSampleRequirementAdded($event)"
+                            (serverRequirementUpdated)="onServerSampleRequirementUpdated($event)"
+                            (serverRequirementRemoved)="onServerSampleRequirementRemoved($event)"
+                        />
+                    </div>
+                    <div>
                         <qc-product-specifications [productId]="productId!" [readonly]="false" />
                     </div>
                     <div>
@@ -420,6 +437,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                         ...current,
                         serverOrganizationRoles: data.organizationRoles,
                         serverTestingRequirements: data.testingRequirements,
+                        serverSampleRequirements: data.sampleRequirements,
                     }));
                 },
                 error: (error: HttpErrorResponse) => {
@@ -518,6 +536,46 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         this.formData.update((current) => ({
             ...current,
             serverTestingRequirements: current.serverTestingRequirements.filter((r) => r.id !== requirementId),
+        }));
+    }
+
+    // Sample Requirements handlers
+    onLocalSampleRequirementAdded(requirement: ProductSampleRequirementsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localSampleRequirements: [...current.localSampleRequirements, requirement],
+        }));
+    }
+
+    onLocalSampleRequirementRemoved(requirementId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localSampleRequirements: current.localSampleRequirements.filter((r) => r.id !== requirementId),
+        }));
+    }
+
+    onServerSampleRequirementAdded(requirement: ProductSampleRequirementsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverSampleRequirements: [...current.serverSampleRequirements, requirement],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerSampleRequirementUpdated(updatedRequirement: ProductSampleRequirementsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverSampleRequirements: current.serverSampleRequirements.map((r) =>
+                r.id === updatedRequirement.id ? updatedRequirement : r,
+            ),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerSampleRequirementRemoved(requirementId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverSampleRequirements: current.serverSampleRequirements.filter((r) => r.id !== requirementId),
         }));
     }
 

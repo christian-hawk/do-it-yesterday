@@ -117,4 +117,8 @@ export class ShipmentEntity {
 
     @OneToMany(() => DeviationEntity, (dev) => dev.shipment)
     deviations: DeviationEntity[];
+
+    @ApiProperty({ description: 'Document provision data as JSONB', nullable: true })
+    @Column({ type: 'jsonb', nullable: true, name: 'document_provisions' })
+    documentProvisions: Record<string, any> | null;
 }

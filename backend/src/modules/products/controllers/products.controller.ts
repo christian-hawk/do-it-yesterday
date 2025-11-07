@@ -15,7 +15,9 @@ import {
     HttpStatus,
     BadRequestException,
     NotFoundException,
+    Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
@@ -33,6 +35,7 @@ import {
 import { ProductService } from '../services/products.service';
 import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
 import { ProductTestingRequirementsService } from '../services/product-testing-requirements.service';
+import { ProductSampleRequirementsService } from '../services/product-sample-requirements.service';
 import { SpecificationsService } from '../services/specifications.service';
 import { PackagingComponentsService } from '../services/packaging-components.service';
 import { BatchRecordsService } from '../services/batch-records.service';
@@ -40,6 +43,7 @@ import { ChangeControlFormsService } from '../services/change-control-forms.serv
 import { DeviationsService } from '../services/deviations.service';
 import {
     ProductTestingRequirementsEntity,
+    ProductSampleRequirementsEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     BatchRecordsEntity,
@@ -57,6 +61,7 @@ export class ProductController {
         private readonly productService: ProductService,
         private readonly productOrganizationRoleService: ProductOrganizationRoleService,
         private readonly productTestingRequirementsService: ProductTestingRequirementsService,
+        private readonly productSampleRequirementsService: ProductSampleRequirementsService,
         private readonly specificationsService: SpecificationsService,
         private readonly packagingComponentsService: PackagingComponentsService,
         private readonly batchRecordsService: BatchRecordsService,
@@ -353,6 +358,164 @@ export class ProductController {
         @Param('requirementId', ParseUUIDPipe) requirementId: string,
     ): Promise<void> {
         await this.productTestingRequirementsService.remove(requirementId);
+    }
+
+    // Sample Requirements endpoints
+    @Get(':id/sample-requirements')
+    @ApiOperation({ summary: 'Get sample requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Sample requirements retrieved successfully',
+        type: [ProductSampleRequirementsEntity],
+    })
+    async getSampleRequirements(@Param('id', ParseUUIDPipe) id: string): Promise<ProductSampleRequirementsEntity[]> {
+        // Verify product exists first
+        await this.productService.findOne(id);
+
+        const requirements = await this.productSampleRequirementsService.findByProductId(id);
+        return plainToInstance(ProductSampleRequirementsEntity, requirements);
+    }
+
+    @Post(':id/sample-requirements')
+    @ApiOperation({ summary: 'Add sample requirement to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductSampleRequirementsEntity })
+    @ApiResourceResponse(ProductSampleRequirementsEntity, { status: 201 })
+    async addSampleRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ProductSampleRequirementsEntity>,
+    ): Promise<ProductSampleRequirementsEntity> {
+        const requirement = await this.productSampleRequirementsService.create({
+            ...body,
+            productId: id,
+        });
+        return plainToInstance(ProductSampleRequirementsEntity, requirement);
+    }
+
+    @Patch(':id/sample-requirements/:requirementId')
+    @ApiOperation({ summary: 'Update sample requirement for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'requirementId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductSampleRequirementsEntity })
+    @ApiResourceResponse(ProductSampleRequirementsEntity)
+    async updateSampleRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('requirementId', ParseUUIDPipe) requirementId: string,
+        @Body() body: Partial<ProductSampleRequirementsEntity>,
+    ): Promise<ProductSampleRequirementsEntity> {
+        const requirement = await this.productSampleRequirementsService.update(requirementId, body);
+        return plainToInstance(ProductSampleRequirementsEntity, requirement);
+    }
+
+    @Delete(':id/sample-requirements/:requirementId')
+    @ApiOperation({ summary: 'Remove sample requirement from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'requirementId', type: 'string', format: 'uuid' })
+    async removeSampleRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('requirementId', ParseUUIDPipe) requirementId: string,
+    ): Promise<void> {
+        await this.productSampleRequirementsService.remove(requirementId);
+    }
+
+    @Post('sample-request-form/data')
+    @ApiOperation({ summary: 'Get sample request form data for selected products' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                productIds: {
+                    type: 'array',
+                    items: { type: 'string', format: 'uuid' },
+                    description: 'Array of product IDs to include in the sample request form',
+                },
+            },
+            required: ['productIds'],
+        },
+    })
+    async getSampleRequestFormData(@Body() body: { productIds: string[] }): Promise<any> {
+        // Fetch products and their sample requirements
+        const productsWithRequirements = await Promise.all(
+            body.productIds.map(async (productId) => {
+                const product = await this.productService.findOne(productId);
+                const sampleRequirements = await this.productSampleRequirementsService.findByProductId(productId);
+                return {
+                    product,
+                    sampleRequirements,
+                };
+            }),
+        );
+
+        return {
+            data: productsWithRequirements,
+            generatedDate: new Date().toISOString(),
+        };
+    }
+
+    @Post('sample-request-form/generate-pdf')
+    @ApiOperation({ summary: 'Generate sample request form PDF for selected products' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                productIds: {
+                    type: 'array',
+                    items: { type: 'string', format: 'uuid' },
+                    description: 'Array of product IDs to include in the sample request form',
+                },
+            },
+            required: ['productIds'],
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'PDF file generated successfully',
+        content: {
+            'application/pdf': {
+                schema: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    async generateSampleRequestPDF(
+        @Body() body: { productIds: string[] },
+        @Res() res: Response,
+    ): Promise<void> {
+        // Fetch products and their sample requirements
+        const productsWithRequirements = await Promise.all(
+            body.productIds.map(async (productId) => {
+                const product = await this.productService.findOne(productId);
+                const sampleRequirements = await this.productSampleRequirementsService.findByProductId(productId);
+                return {
+                    product,
+                    sampleRequirements,
+                };
+            }),
+        );
+
+        // Filter out products without sample requirements
+        const validData = productsWithRequirements.filter(
+            (item) => item.sampleRequirements && item.sampleRequirements.length > 0,
+        );
+
+        if (validData.length === 0) {
+            throw new BadRequestException(
+                'Selected products do not have any sample requirements. Please add sample requirements to the products first.',
+            );
+        }
+
+        const generatedDate = new Date().toISOString();
+        const pdfBuffer = await this.productSampleRequirementsService.generatePDF(validData, generatedDate);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename=sample-request-form-${new Date().toISOString().split('T')[0]}.pdf`,
+        );
+        res.send(pdfBuffer);
     }
 
     // Specifications endpoints

@@ -1,8 +1,9 @@
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { HttpClient, HttpStatusCode } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '@environments/environment';
 import { HeaderComponent } from '@/app/shared/components';
 import { CanAccessDirective } from '@/app/shared/directives/can-access.directive';
@@ -10,11 +11,12 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
+import { ButtonModule } from 'primeng/button';
 import { DialogService } from '@/app/core/services/dialog.service';
 import { ValidationDisplayComponent } from '@/app/shared/components/validation-display/validation-display.component';
 import { ValidationBadgeComponent } from '@/app/shared/components/validation-badge/validation-badge.component';
 import { PROCESSING_TIMEOUT_MS } from '@/app/core/constants/app.constants';
-
+import { ValidationService } from '@/app/shared/services/validation.service';
 
 interface DocumentDetail {
     id: string;
@@ -51,7 +53,7 @@ interface ShipmentDetail {
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ValidationDisplayComponent, ValidationBadgeComponent],
     template: `
         <qc-header title="Release {{ shipment?.shipmentRef || shipment?.id?.slice(0,8) || '' }}"></qc-header>
         <div class="p-10">
@@ -101,59 +103,20 @@ interface ShipmentDetail {
                                 </div>
                             </div>
                         </div>
-
-                        <!-- Quality Control Officer Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Quality Control Officer (QCO) Review</h3>
-                            <div class="space-y-2">
-                                <div *ngFor="let field of qcoReviewFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
-                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
-                                    <span class="text-sm text-neutral-900">{{ getFieldValue(field) || '—' }}</span>
+                        <!-- Generate Sample Request Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="isReceivingReportValidated()">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-lg font-semibold mb-2">Sample Request Form</h3>
+                                    <p class="text-sm text-neutral-600">Generate a PDF sample request form for products linked to this shipment.</p>
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- Documents Provided Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Documents Provided - Available and Acceptable (Attach to Disposition)</h3>
-                            <div class="space-y-2">
-                                <div *ngFor="let field of documentsProvidedFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
-                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
-                                    <span class="text-sm text-neutral-900">{{ getFieldValueForSection(field) }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Testing Requirements Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Testing Requirements</h3>
-                            <div class="space-y-2">
-                                <div *ngFor="let field of testingRequirementsFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
-                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
-                                    <span class="text-sm text-neutral-900">{{ getFieldValueForSection(field) }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Expiry Date Verification Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Expiry Date Verification</h3>
-                            <div class="space-y-2">
-                                <div *ngFor="let field of expiryDateFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
-                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
-                                    <span class="text-sm text-neutral-900">{{ getFieldValueForSection(field) }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Disposition Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-4">Disposition</h3>
-                            <div class="space-y-2">
-                                <div *ngFor="let field of dispositionFields" class="grid grid-cols-2 gap-4 py-2 border-b border-neutral-100">
-                                    <label class="text-sm font-medium text-neutral-700">{{ field.label }}:</label>
-                                    <span class="text-sm text-neutral-900" [class.whitespace-pre-wrap]="field.label === 'Comments'">{{ getFieldValueForSection(field) }}</span>
-                                </div>
+                                <p-button
+                                    label="Generate Sample Request"
+                                    icon="pi pi-file-pdf"
+                                    (click)="generateSampleRequestPDF()"
+                                    severity="success"
+                                    [loading]="generatingSampleRequest"
+                                />
                             </div>
                         </div>
 
@@ -171,7 +134,7 @@ interface ShipmentDetail {
                                 <div class="flex-1">
                                     <div class="flex items-center justify-between mb-1">
                                         <h3 class="text-lg font-semibold">
-                                            Step 1: Upload Receiving Report
+                                            Step 1: Upload First Document
                                             <span class="text-xs px-2 py-1 rounded-full bg-red-100 text-red-700 ml-2">REQUIRED FIRST</span>
                                         </h3>
                                         <button *ngIf="hasReceivingReport() && getReceivingReportDocId() && getReceivingReportStatus() !== 'Failed' && (getReceivingReportStatus() === 'Parsed' || getReceivingReportStatus() === 'Completed' || getReceivingReportStatus() === 'Reviewed')"
@@ -193,8 +156,15 @@ interface ShipmentDetail {
                             <!-- Upload form (only show if not uploaded yet) -->
                             <div *ngIf="!hasReceivingReport()" class="space-y-3">
                                 <div class="flex gap-3 items-center">
+                                    <label class="text-sm font-medium w-32">Document Type</label>
+                                    <select class="border rounded px-2 py-1 flex-1" [(ngModel)]="firstDocumentType">
+                                        <option value="ReceivingInspectionForm">Receiving Report</option>
+                                        <option value="CertificateOfAnalysis">Certificate of Analysis</option>
+                                    </select>
+                                </div>
+                                <div class="flex gap-3 items-center">
                                     <label class="bg-neutral-800 text-white px-3 py-2 rounded cursor-pointer text-sm">
-                                        Choose Receiving Report
+                                        Choose File
                                         <input type="file" class="hidden" (change)="onReceivingReportFile($event)" accept=".pdf,.jpg,.jpeg,.png" />
                                     </label>
                                     <span class="text-sm text-neutral-700 flex-1">{{ receivingReportFileName || 'No file selected' }}</span>
@@ -207,7 +177,7 @@ interface ShipmentDetail {
                                     </button>
                                 </div>
                                 <p class="text-xs text-amber-700">
-                                    ℹ️ The Receiving Report establishes the lot number for this shipment. All other documents will be validated against it.
+                                    ℹ️ This document establishes the lot number for this shipment. All other documents will be validated against it.
                                 </p>
                             </div>
 
@@ -219,15 +189,419 @@ interface ShipmentDetail {
                             <!-- Show success message if validated -->
                             <div *ngIf="isReceivingReportValidated()" class="mt-3 p-3 bg-green-100 border border-green-300 rounded-lg">
                                 <p class="text-sm text-green-800 font-medium">
-                                    ✓ Receiving Report processed successfully! You can now upload other documents.
+                                    ✓ Document processed successfully! You can now upload other documents.
                                 </p>
                             </div>
                         </div>
+
+                         <!-- Quality Control Officer Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Quality Control Officer (QCO) Review</h3>
+                            <div class="space-y-3">
+                                <div *ngFor="let field of qcoReviewFields" class="flex items-start py-2 border-b border-neutral-100 last:border-b-0">
+                                    <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-1">{{ field.label }}:</label>
+                                    <span class="text-sm text-neutral-900 flex-1">{{ getFieldValue(field) || '—' }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Documents Provided Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold">Documents Provided - Available and Acceptable (Attach to Disposition)</h3>
+                                <!-- Auto-save status indicator -->
+                                <div class="flex items-center gap-3">
+                                    <span *ngIf="provisionSaveStatus === 'saving'" class="text-xs text-blue-600 flex items-center gap-1">
+                                        <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i>
+                                        Saving...
+                                    </span>
+                                    <span *ngIf="provisionSaveStatus === 'saved'" class="text-xs text-green-600 flex items-center gap-1">
+                                        <i class="pi pi-check" style="font-size: 0.75rem;"></i>
+                                        Saved
+                                    </span>
+                                    <span *ngIf="provisionSaveStatus === 'error'" class="text-xs text-red-600 flex items-center gap-1">
+                                        <i class="pi pi-times" style="font-size: 0.75rem;"></i>
+                                        Error saving
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="space-y-3">
+                                <div *ngFor="let field of documentsProvidedFields" class="py-2 border-b border-neutral-100 last:border-b-0">
+                                    <!-- Provision Field with Dropdown and Optional Upload -->
+                                    <div *ngIf="field.provisionField" class="flex items-start gap-3">
+                                        <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
+                                        <div class="flex-1 flex items-center gap-3 flex-wrap">
+                                            <!-- Editable dropdown for users with update permission -->
+                                            <select class="border rounded px-3 py-2 text-sm"
+                                                    [(ngModel)]="documentProvision[field.fieldKey]"
+                                                    (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                    *canAccess="'update'" canAccessSubject="'shipments'">
+                                                <option value="Yes">Yes</option>
+                                                <option value="No">No</option>
+                                                <option value="N/A">N/A</option>
+                                            </select>
+                                            <!-- Read-only display for users without update permission -->
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                                {{ documentProvision[field.fieldKey] || 'N/A' }}
+                                            </span>
+                                            
+                                            <!-- File Upload Section (inline to the right) -->
+                                            <div *ngIf="documentProvision[field.fieldKey] === 'Yes' && !field.noFileUpload" class="flex items-center gap-2 ">
+                                                <!-- Show uploading status -->
+                                                <ng-container *ngIf="isProvisionDocumentUploading(field.fieldKey)">
+                                                    <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                        <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i>
+                                                        Uploading...
+                                                    </span>
+                                                </ng-container>
+
+                                                <!-- Show uploaded file with status and View Parsed button -->
+                                                <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedDocs">
+                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
+                                                       target="_blank"
+                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                        {{ getProvisionDocumentFilename(field.fieldKey) }}
+                                                    </a>
+
+                                                    <!-- Show document status badge -->
+                                                    <span class="text-xs px-2 py-0.5 rounded"
+                                                          [ngClass]="{
+                                                              'bg-blue-100 text-blue-700': getProvisionDocumentStatus(field.fieldKey) === 'Processing',
+                                                              'bg-green-100 text-green-700': getProvisionDocumentStatus(field.fieldKey) === 'Completed',
+                                                              'bg-yellow-100 text-yellow-700': getProvisionDocumentStatus(field.fieldKey) === 'Pending'
+                                                          }">
+                                                        {{ getProvisionDocumentStatus(field.fieldKey) }}
+                                                    </span>
+
+                                                    <!-- View Parsed button (only for parsed documents) -->
+                                                    <button *ngIf="canViewProvisionDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
+                                                            (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
+                                                        View Parsed
+                                                    </button>
+
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        Replace
+                                                        <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                    </label>
+                                                    <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        <button *ngIf="pendingProvisionFiles[field.fieldKey]"
+                                                                class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
+                                                                (click)="uploadProvisionDocument(field.fieldKey)"
+                                                                [disabled]="isProvisionDocumentUploading(field.fieldKey)">
+                                                            <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
+                                                            {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
+                                                        </button>
+                                                    </ng-container>
+                                                </ng-container>
+                                                <!-- No file uploaded yet -->
+                                                <ng-template #noFileUploadedDocs>
+                                                    <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey)">
+                                                        <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                            Choose File
+                                                            <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                        </label>
+                                                        <span class="text-xs text-neutral-600 max-w-[120px] truncate">{{ pendingProvisionFiles[field.fieldKey]?.name || 'No file' }}</span>
+                                                        <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                                            <button class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-50 hover:bg-lime-700"
+                                                                    (click)="uploadProvisionDocument(field.fieldKey)"
+                                                                    [disabled]="!pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
+                                                                <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
+                                                                {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
+                                                            </button>
+                                                        </ng-container>
+                                                    </ng-container>
+                                                </ng-template>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Input Field (Text or Textarea) -->
+                                    <div *ngIf="field.inputField" class="flex items-start gap-3">
+                                        <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
+                                        <!-- Editable inputs for users with update permission -->
+                                        <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                            <input *ngIf="field.inputType === 'text'"
+                                                   type="text"
+                                                   class="border rounded px-3 py-2 text-sm w-[25%]"
+                                                   [(ngModel)]="documentProvision[field.fieldKey]"
+                                                   (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                   placeholder="N/A" />
+                                            <textarea *ngIf="field.inputType === 'textarea'"
+                                                      class="border rounded px-3 py-2 text-sm w-[25%]"
+                                                      rows="3"
+                                                      [(ngModel)]="documentProvision[field.fieldKey]"
+                                                      (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                      placeholder="N/A"></textarea>
+                                        </ng-container>
+                                        <!-- Read-only display for users without update permission -->
+                                        <ng-container *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900 w-[25%]" [class.whitespace-pre-wrap]="field.inputType === 'textarea'">
+                                                {{ documentProvision[field.fieldKey] || 'N/A' }}
+                                            </span>
+                                        </ng-container>
+                                    </div>
+
+                                    <!-- Regular Field (Static or Read-only) -->
+                                    <div *ngIf="!field.provisionField && !field.inputField" class="flex items-start gap-3">
+                                        <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-1">{{ field.label }}:</label>
+                                        <span class="text-sm text-neutral-900 flex-1">{{ getFieldValueForSection(field) }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Testing Requirements Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Testing Requirements</h3>
+                            <div class="space-y-3">
+                                <div *ngFor="let field of testingRequirementsFields" class="py-2 border-b border-neutral-100 last:border-b-0">
+                                    <!-- Provision Field with Dropdown and Optional Upload -->
+                                    <div *ngIf="field.provisionField" class="flex items-start gap-3">
+                                        <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
+                                        <div class="flex-1 flex items-center gap-3 flex-wrap">
+                                            <select class="border rounded px-3 py-2 text-sm"
+                                                    [(ngModel)]="documentProvision[field.fieldKey]"
+                                                    (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                    *canAccess="'update'" canAccessSubject="'shipments'">
+                                                <option value="Yes">Yes</option>
+                                                <option value="No">No</option>
+                                                <option value="N/A">N/A</option>
+                                            </select>
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                                {{ documentProvision[field.fieldKey] || 'N/A' }}
+                                            </span>
+                                            
+                                            <!-- File Upload Section (inline to the right) -->
+                                            <div *ngIf="documentProvision[field.fieldKey] === 'Yes' && !field.noFileUpload" class="flex items-center gap-2 ml-auto">
+                                                <!-- Show uploading status -->
+                                                <ng-container *ngIf="isProvisionDocumentUploading(field.fieldKey)">
+                                                    <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                        <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i>
+                                                        Uploading...
+                                                    </span>
+                                                </ng-container>
+
+                                                <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedTesting">
+                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
+                                                       target="_blank"
+                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                        {{ getProvisionDocumentFilename(field.fieldKey) }}
+                                                    </a>
+
+                                                    <!-- Show document status badge -->
+                                                    <span class="text-xs px-2 py-0.5 rounded"
+                                                          [ngClass]="{
+                                                              'bg-blue-100 text-blue-700': getProvisionDocumentStatus(field.fieldKey) === 'Processing',
+                                                              'bg-green-100 text-green-700': getProvisionDocumentStatus(field.fieldKey) === 'Completed',
+                                                              'bg-yellow-100 text-yellow-700': getProvisionDocumentStatus(field.fieldKey) === 'Pending'
+                                                          }">
+                                                        {{ getProvisionDocumentStatus(field.fieldKey) }}
+                                                    </span>
+
+                                                    <!-- View Parsed button -->
+                                                    <button *ngIf="canViewProvisionDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
+                                                            (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
+                                                        View Parsed
+                                                    </button>
+
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        Replace
+                                                        <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                    </label>
+                                                    <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        <button *ngIf="pendingProvisionFiles[field.fieldKey]"
+                                                                class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
+                                                                (click)="uploadProvisionDocument(field.fieldKey)"
+                                                                [disabled]="isProvisionDocumentUploading(field.fieldKey)">
+                                                            <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
+                                                            {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
+                                                        </button>
+                                                    </ng-container>
+                                                </ng-container>
+                                                <ng-template #noFileUploadedTesting>
+                                                    <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey)">
+                                                        <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                            Choose File
+                                                            <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                        </label>
+                                                        <span class="text-xs text-neutral-600 max-w-[120px] truncate">{{ pendingProvisionFiles[field.fieldKey]?.name || 'No file' }}</span>
+                                                        <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                                            <button class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-50 hover:bg-lime-700"
+                                                                    (click)="uploadProvisionDocument(field.fieldKey)"
+                                                                    [disabled]="!pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
+                                                                <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
+                                                                {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
+                                                            </button>
+                                                        </ng-container>
+                                                    </ng-container>
+                                                </ng-template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Input Field -->
+                                    <div *ngIf="field.inputField" class="flex items-start gap-3">
+                                        <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
+                                        <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                            <input *ngIf="field.inputType === 'text'"
+                                                   type="text"
+                                                   class="border rounded px-3 py-2 text-sm w-[25%]"
+                                                   [(ngModel)]="documentProvision[field.fieldKey]"
+                                                   (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                   placeholder="N/A" />
+                                            <textarea *ngIf="field.inputType === 'textarea'"
+                                                      class="border rounded px-3 py-2 text-sm w-[25%]"
+                                                      rows="3"
+                                                      [(ngModel)]="documentProvision[field.fieldKey]"
+                                                      (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                      placeholder="N/A"></textarea>
+                                        </ng-container>
+                                        <span class="text-sm text-neutral-900 w-[25%]" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            {{ documentProvision[field.fieldKey] || 'N/A' }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Expiry Date Verification Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Expiry Date Verification</h3>
+                            <div class="space-y-3">
+                                <div *ngFor="let field of expiryDateFields" class="flex items-start py-2 border-b border-neutral-100 last:border-b-0">
+                                    <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-1">{{ field.label }}:</label>
+                                    <span class="text-sm text-neutral-900 flex-1">{{ getFieldValueForSection(field) }}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Disposition Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Disposition</h3>
+                            <div class="space-y-3">
+                                <div *ngFor="let field of dispositionFields" class="py-2 border-b border-neutral-100 last:border-b-0">
+                                    <!-- Provision Field with Dropdown and Optional Upload -->
+                                    <div *ngIf="field.provisionField" class="flex items-start gap-3">
+                                        <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
+                                        <div class="flex-1 flex items-center gap-3 flex-wrap">
+                                            <select class="border rounded px-3 py-2 text-sm"
+                                                    [(ngModel)]="documentProvision[field.fieldKey]"
+                                                    (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                    *canAccess="'update'" canAccessSubject="'shipments'">
+                                                <option value="Yes">Yes</option>
+                                                <option value="No">No</option>
+                                                <option value="N/A">N/A</option>
+                                            </select>
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                                {{ documentProvision[field.fieldKey] || 'N/A' }}
+                                            </span>
+                                            
+                                            <!-- File Upload Section (inline to the right) -->
+                                            <div *ngIf="documentProvision[field.fieldKey] === 'Yes' && !field.noFileUpload" class="flex items-center gap-2 ml-auto">
+                                                <!-- Show uploading status -->
+                                                <ng-container *ngIf="isProvisionDocumentUploading(field.fieldKey)">
+                                                    <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                        <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i>
+                                                        Uploading...
+                                                    </span>
+                                                </ng-container>
+
+                                                <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedDisposition">
+                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
+                                                       target="_blank"
+                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                        {{ getProvisionDocumentFilename(field.fieldKey) }}
+                                                    </a>
+
+                                                    <!-- Show document status badge -->
+                                                    <span class="text-xs px-2 py-0.5 rounded"
+                                                          [ngClass]="{
+                                                              'bg-blue-100 text-blue-700': getProvisionDocumentStatus(field.fieldKey) === 'Processing',
+                                                              'bg-green-100 text-green-700': getProvisionDocumentStatus(field.fieldKey) === 'Completed',
+                                                              'bg-yellow-100 text-yellow-700': getProvisionDocumentStatus(field.fieldKey) === 'Pending'
+                                                          }">
+                                                        {{ getProvisionDocumentStatus(field.fieldKey) }}
+                                                    </span>
+
+                                                    <!-- View Parsed button -->
+                                                    <button *ngIf="canViewProvisionDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
+                                                            (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
+                                                        View Parsed
+                                                    </button>
+
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        Replace
+                                                        <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                    </label>
+                                                    <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        <button *ngIf="pendingProvisionFiles[field.fieldKey]"
+                                                                class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
+                                                                (click)="uploadProvisionDocument(field.fieldKey)"
+                                                                [disabled]="isProvisionDocumentUploading(field.fieldKey)">
+                                                            <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
+                                                            {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
+                                                        </button>
+                                                    </ng-container>
+                                                </ng-container>
+                                                <ng-template #noFileUploadedDisposition>
+                                                    <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey)">
+                                                        <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                            Choose File
+                                                            <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                        </label>
+                                                        <span class="text-xs text-neutral-600 max-w-[120px] truncate">{{ pendingProvisionFiles[field.fieldKey]?.name || 'No file' }}</span>
+                                                        <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                                            <button class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-50 hover:bg-lime-700"
+                                                                    (click)="uploadProvisionDocument(field.fieldKey)"
+                                                                    [disabled]="!pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
+                                                                <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
+                                                                {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
+                                                            </button>
+                                                        </ng-container>
+                                                    </ng-container>
+                                                </ng-template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- Input Field -->
+                                    <div *ngIf="field.inputField" class="flex items-start gap-3">
+                                        <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
+                                        <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                            <input *ngIf="field.inputType === 'text'"
+                                                   type="text"
+                                                   class="border rounded px-3 py-2 text-sm w-[25%]"
+                                                   [(ngModel)]="documentProvision[field.fieldKey]"
+                                                   (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                   placeholder="N/A" />
+                                            <textarea *ngIf="field.inputType === 'textarea'"
+                                                      class="border rounded px-3 py-2 text-sm w-[25%]"
+                                                      rows="3"
+                                                      [(ngModel)]="documentProvision[field.fieldKey]"
+                                                      (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
+                                                      placeholder="N/A"></textarea>
+                                        </ng-container>
+                                        <ng-container *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900 w-[25%] whitespace-pre-wrap">
+                                                {{ documentProvision[field.fieldKey] || 'N/A' }}
+                                            </span>
+                                        </ng-container>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        
+                       
+
                         </div>
                     </p-tabPanel>
 
                     <!-- Tab 2: Documents & Checklist -->
-                    <p-tabPanel header="Documents">
+                    <!-- Commented out using *ngIf - Document uploads now handled in Overview tab -->
+                    <p-tabPanel header="Documents" *ngIf="false">
                         <!-- Receiving Report Gate -->
                         <div *ngIf="!isReceivingReportValidated()" class="border-1 border-amber-300 bg-amber-50 rounded-lg overflow-hidden shadow-qc p-6 mb-4">
                             <div class="flex items-center gap-3">
@@ -235,7 +609,7 @@ interface ShipmentDetail {
                                 <div>
                                     <h3 class="text-lg font-semibold text-amber-900">Document Upload Locked</h3>
                                     <p class="text-sm text-amber-800">
-                                        Please upload and validate the <strong>Receiving Report</strong> in the Overview tab first.
+                                        Please upload and validate either a <strong>Receiving Report</strong> or <strong>Certificate of Analysis</strong> in the Overview tab first.
                                         This establishes the lot number for cross-document validation.
                                     </p>
                                     <p class="text-xs text-amber-700 mt-2">
@@ -298,7 +672,7 @@ interface ShipmentDetail {
                                     <button class="bg-lime-600 text-white px-4 py-2 rounded disabled:opacity-50 hover:bg-lime-700 transition-colors text-sm font-medium flex items-center gap-2"
                                             (click)="uploadDocument()"
                                             [disabled]="!pendingFile || isUploading || !isReceivingReportValidated()"
-                                            [title]="!isReceivingReportValidated() ? 'Please upload and validate Receiving Report first' : ''"
+                                            [title]="!isReceivingReportValidated() ? 'Please upload and validate either a Receiving Report or Certificate of Analysis first' : ''"
                                             *canAccess="'update'" canAccessSubject="'shipments'">
                                         <i class="pi pi-spin pi-spinner" *ngIf="isUploading"></i>
                                         {{ isUploading ? 'Uploading...' : 'Upload' }}
@@ -448,16 +822,16 @@ interface ShipmentDetail {
                                                     {{ d.filename }}
                                                 </a>
                                             </div>
-                                            <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id] || tablesChanged[d.id]">
+                                            <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id]">
                                                 ● Unsaved changes
                                             </div>
                                         </div>
                                         <button class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
                                                 (click)="confirmAndAcceptDocument(d.id)"
-                                                [disabled]="isAcceptButtonDisabled(d)"
+                                                [disabled]="d.displayStatus === 'Archived' || !(parsedFields[d.id] || []).length || (fieldsAccepted[d.id] && !fieldsChanged[d.id])"
                                                 *canAccess="'update'" canAccessSubject="'shipments'">
-                                            {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
+                                            {{ d.displayStatus === 'Archived' ? 'Archived' : (fieldsAccepted[d.id] ? 'Update' : 'Accept All') }}
                                         </button>
                                     </div>
                                     <!-- Processing indicator - Stuck/Failed -->
@@ -482,8 +856,8 @@ interface ShipmentDetail {
                                             </div>
                                         </div>
                                     </div>
-                                    <div *ngIf="(parsedFields[d.id] || []).length === 0 && (parsedTables[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
-                                        No parsed fields or tables available for this document.
+                                    <div *ngIf="(parsedFields[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
+                                        No parsed fields available for this document.
                                     </div>
 
                                     <!-- Validation Results -->
@@ -491,8 +865,7 @@ interface ShipmentDetail {
                                         <qc-validation-display [shipmentId]="s.id" [documentId]="d.id"></qc-validation-display>
                                     </div>
 
-                                    <!-- Parsed Fields Section -->
-                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" *ngIf="(parsedFields[d.id] || []).length > 0">
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
                                             <div>
                                                 <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
@@ -502,45 +875,6 @@ interface ShipmentDetail {
                                                    (ngModelChange)="onFieldChange(d.id)"
                                                    [ngModelOptions]="{standalone: true}"
                                                    placeholder="Enter value..." />
-                                        </div>
-                                    </div>
-
-                                    <!-- Parsed Tables Section -->
-                                    <div *ngIf="(parsedTables[d.id] || []).length > 0" class="mt-6">
-                                        <h4 class="text-md font-semibold mb-3 text-neutral-800">Extracted Tables</h4>
-                                        <div *ngFor="let table of parsedTables[d.id]; let tableIdx = index" class="mb-6">
-                                            <div class="flex items-center justify-between mb-2">
-                                                <h5 class="text-sm font-medium text-neutral-700">{{ table.tableName }}</h5>
-                                                <span class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-800" *ngIf="table.isAccepted">
-                                                    ✓ Accepted
-                                                </span>
-                                            </div>
-                                            <div class="overflow-x-auto border border-neutral-200 rounded-lg">
-                                                <table class="min-w-full divide-y divide-neutral-200">
-                                                    <thead class="bg-neutral-50">
-                                                        <tr>
-                                                            <th *ngFor="let col of getTableColumns(table)" 
-                                                                class="px-3 py-2 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider">
-                                                                {{ formatFieldKey(col) }}
-                                                            </th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody class="bg-white divide-y divide-neutral-200">
-                                                        <tr *ngFor="let row of table._editRows; let rowIdx = index" 
-                                                            class="hover:bg-neutral-25">
-                                                            <td *ngFor="let col of getTableColumns(table)" 
-                                                                class="px-3 py-2 whitespace-nowrap text-sm">
-                                                                <input 
-                                                                    class="w-full border border-neutral-200 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-lime-500 focus:border-transparent"
-                                                                    [(ngModel)]="row[col]"
-                                                                    (ngModelChange)="onTableCellChange(d.id, tableIdx, rowIdx, col, $event)"
-                                                                    [ngModelOptions]="{standalone: true}"
-                                                                    placeholder="Enter value..." />
-                                                            </td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
-                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -652,8 +986,8 @@ interface ShipmentDetail {
 export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly http = inject(HttpClient);
     private readonly route = inject(ActivatedRoute);
-    private readonly router = inject(Router);
     private readonly dialogService = inject(DialogService);
+    private readonly validationService = inject(ValidationService);
 
     id = '';
     shipment: ShipmentDetail | null = null;
@@ -672,9 +1006,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     parsedFields: Record<string, Array<{ fieldKey: string; _edit: any; _original: any; isAccepted: boolean; confidence?: number }>> = {};
     fieldsChanged: Record<string, boolean> = {};  // Track if document fields have been modified
     fieldsAccepted: Record<string, boolean> = {};  // Track if document fields have been accepted
-    parsedTables: Record<string, Array<{ tableName: string; rows: Record<string, any>[]; _editRows: Record<string, any>[]; _originalRows: Record<string, any>[]; isAccepted: boolean }>> = {};
-    tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
-    tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     disposition: any = null;
     steps: Array<{ name: string; status: string; order: number }> = [];
     canExport = false;
@@ -683,9 +1014,92 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     pendingReceivingReportFile: File | null = null;
     receivingReportFileName = '';
     isUploadingReceivingReport = false;
+    firstDocumentType = 'ReceivingInspectionForm'; // Default to Receiving Report
+
+    // Sample Request generation
+    generatingSampleRequest = false;
 
     // Tab management
     activeTabIndex: number = 0;
+
+    // Document Provision Data
+    documentProvision: any = {
+        // Original fields with file upload
+        fabCoaStatus: 'N/A',
+        fabCoaDocumentId: null,
+        fabCocStatus: 'N/A',
+        fabCocDocumentId: null,
+        fabComStatus: 'N/A',
+        fabComDocumentId: null,
+        hcGroup2Status: 'N/A',
+        hcGroup2DocumentId: null,
+        hcGroup3Status: 'N/A',
+        hcGroup3DocumentId: null,
+        hcGroup4Status: 'N/A',
+        hcGroup4DocumentId: null,
+        batchCertificateStatus: 'N/A',
+        batchCertificateDocumentId: null,
+        executedBatchRecordStatus: 'N/A',
+        executedBatchRecordDocumentId: null,
+
+        // Documents Provided - Additional fields
+        previouslyReviewedStatus: 'N/A',
+        previouslyReviewedRef: 'N/A',
+        fabricatorDeviationNumber: 'N/A',
+        fabricatorDeviationApprovedStatus: 'N/A',
+        fabricatorDeviationDetails: 'N/A',
+        fabricatorReworkStatus: 'N/A',
+        fabricatorReworkApprovedStatus: 'N/A',
+        fabricatorReworkDetails: 'N/A',
+        warehouseReceivingApprovedStatus: 'N/A',
+        warehouseReceivingDetails: 'N/A',
+        temperatureDataApprovedStatus: 'N/A',
+        temperatureDataDetails: 'N/A',
+
+        // Testing Requirements fields
+        exemptFromTestingStatus: 'N/A',
+        fullTestingStatus: 'N/A',
+        fullTestingAcceptableStatus: 'N/A',
+        fullTestingAcceptableDocumentId: null,
+        annualConfirmatoryStatus: 'N/A',
+        annualConfirmatoryAcceptableStatus: 'N/A',
+        annualConfirmatoryAcceptableDocumentId: null,
+        identityTestingStatus: 'N/A',
+        identityTestingAcceptableStatus: 'N/A',
+        identityTestingAcceptableDocumentId: null,
+        dinAcceptableStatus: 'N/A',
+        packagingInspectionStatus: 'N/A',
+        packagingInspectionDetails: 'N/A',
+
+        // Disposition fields
+        recordDeviationNumber: 'N/A',
+        deviationsClosedStatus: 'N/A',
+        testingLabDeviationNumber: 'N/A',
+        testingLabDeviationAcceptableStatus: 'N/A',
+        testingLabDeviationAcceptableDocumentId: null,
+        dispositionComments: 'N/A'
+    };
+
+    // Pending files for document provision uploads
+    pendingProvisionFiles: Record<string, File | null> = {};
+
+    // Upload status tracking for provision documents
+    provisionUploadStatus: Record<string, { uploading: boolean; documentId?: string; status?: string }> = {};
+
+    // Document type mapping for provision fields (all with LLM processing)
+    provisionDocumentTypeMapping: Record<string, string> = {
+        'fabCoaStatus': 'CertificateOfAnalysis',
+        'fabCocStatus': 'CertificateOfConformance',
+        'fabComStatus': 'CertificateOfManufacture',
+        'hcGroup2Status': 'HealthGroupReleaseLetter',
+        'hcGroup3Status': 'HealthGroupReleaseLetter',
+        'hcGroup4Status': 'HealthGroupReleaseLetter',
+        'batchCertificateStatus': 'BatchCertificate',
+        'executedBatchRecordStatus': 'ExecutedBatchRecord' // Now uses LLM processing too
+    };
+
+    // Auto-save status indicator
+    provisionSaveStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
 
     qcoReviewFields = [
         { label: 'QCI Customer', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.customer_name_or_code' },
@@ -701,39 +1115,39 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     ];
 
     documentsProvidedFields = [
-        { label: "Fabricator's/Manufacturer's C of A", documentType: 'CertificateOfAnalysis', checkDocumentExists: true },
-        { label: "Fabricator's/Manufacturer's C of C", documentType: 'CertificateOfConformance', checkDocumentExists: true },
-        { label: "Fabricator's/Manufacturer's C of M", documentType: 'CertificateOfManufacture', checkDocumentExists: true },
-        { label: 'HC Group 2 Lot Release Letter', staticValue: 'N/A' },
-        { label: 'HC Group 3 Lot Release Letter', staticValue: 'N/A' },
-        { label: 'HC Group 4 Faxback', staticValue: 'N/A' },
-        { label: 'Batch Certificate', documentType: 'BatchCertificate', checkDocumentExists: true },
-        { label: 'Executed Batch Record', staticValue: 'N/A' },
-        { label: 'Previously Reviewed?', staticValue: 'No' },
-        { label: 'Reference # of previously reviewed', staticValue: 'N/A' },
-        { label: 'Fabricator Deviation #', staticValue: 'N/A' },
-        { label: 'Fabricator Deviation Assessed and Approved?', staticValue: 'N/A' },
-        { label: 'If Fabricator Deviation Not Approved Provide Details', staticValue: 'N/A' },
-        { label: 'Fabricator Rework #', staticValue: 'N/A' },
-        { label: 'Fabricator Rework Assessed and Approved?', staticValue: 'N/A' },
-        { label: 'If Fabricator Rework Not Approved Provide Details', staticValue: 'N/A' },
-        { label: 'Warehouse Receiving Report(s), Shipment Condition and Trailer Inspection Assessed and Approved', documentType: 'ReceivingInspectionForm', fieldKey: 'sign_off_and_verification.approval_comments', customLogic: 'checkApprovalComments' },
-        { label: 'If Warehouse Receiving Reports, Shipment Condition and Trailer Inspection are Not Acceptable Provide Details', staticValue: 'N/A' },
-        { label: 'Temperature Data Loggers Information Assessed and Approved?', staticValue: 'N/A' },
-        { label: 'If Temperature Data Loggers Not Approved Provide Details', staticValue: 'N/A' }
+        { label: "Fabricator's/Manufacturer's C of A", fieldKey: 'fabCoaStatus', provisionField: true },
+        { label: "Fabricator's/Manufacturer's C of C", fieldKey: 'fabCocStatus', provisionField: true },
+        { label: "Fabricator's/Manufacturer's C of M", fieldKey: 'fabComStatus', provisionField: true },
+        { label: 'HC Group 2 Lot Release Letter', fieldKey: 'hcGroup2Status', provisionField: true },
+        { label: 'HC Group 3 Lot Release Letter', fieldKey: 'hcGroup3Status', provisionField: true },
+        { label: 'HC Group 4 Faxback', fieldKey: 'hcGroup4Status', provisionField: true },
+        { label: 'Batch Certificate', fieldKey: 'batchCertificateStatus', provisionField: true },
+        { label: 'Executed Batch Record', fieldKey: 'executedBatchRecordStatus', provisionField: true },
+        { label: 'Previously Reviewed?', fieldKey: 'previouslyReviewedStatus', provisionField: true, noFileUpload: true },
+        { label: 'Reference # of previously reviewed', fieldKey: 'previouslyReviewedRef', inputField: true, inputType: 'text' },
+        { label: 'Fabricator Deviation #', fieldKey: 'fabricatorDeviationNumber', inputField: true, inputType: 'text' },
+        { label: 'Fabricator Deviation Assessed and Approved?', fieldKey: 'fabricatorDeviationApprovedStatus', provisionField: true, noFileUpload: true },
+        { label: 'If Fabricator Deviation Not Approved Provide Details', fieldKey: 'fabricatorDeviationDetails', inputField: true, inputType: 'text' },
+        { label: 'Fabricator Rework #', fieldKey: 'fabricatorReworkStatus', provisionField: true, noFileUpload: true },
+        { label: 'Fabricator Rework Assessed and Approved?', fieldKey: 'fabricatorReworkApprovedStatus', provisionField: true, noFileUpload: true },
+        { label: 'If Fabricator Rework Not Approved Provide Details', fieldKey: 'fabricatorReworkDetails', inputField: true, inputType: 'text' },
+        { label: 'Warehouse Receiving Report(s), Shipment Condition and Trailer Inspection Assessed and Approved', fieldKey: 'warehouseReceivingApprovedStatus', provisionField: true, noFileUpload: true },
+        { label: 'If Warehouse Receiving Reports, Shipment Condition and Trailer Inspection are Not Acceptable Provide Details', fieldKey: 'warehouseReceivingDetails', inputField: true, inputType: 'textarea' },
+        { label: 'Temperature Data Loggers Information Assessed and Approved?', fieldKey: 'temperatureDataApprovedStatus', provisionField: true, noFileUpload: true },
+        { label: 'If Temperature Data Loggers Not Approved Provide Details', fieldKey: 'temperatureDataDetails', inputField: true, inputType: 'textarea' }
     ];
 
     testingRequirementsFields = [
-        { label: 'Exempt from Identity and Confirmatory Testing?', staticValue: 'Yes' },
-        { label: 'Full testing', staticValue: 'N/A' },
-        { label: 'Full testing Available and Acceptable?', staticValue: 'N/A' },
-        { label: 'Annual Confirmatory', staticValue: 'N/A' },
-        { label: 'Annual Confirmatory Available and Acceptable', staticValue: 'N/A' },
-        { label: 'Identity Testing', staticValue: 'N/A' },
-        { label: 'Identity Testing Available and Acceptable?', staticValue: 'N/A' },
-        { label: 'Unique Identifier (DIN) Available and Acceptable?', customLogic: 'checkDINAvailable' },
-        { label: 'Packaging Inspection Available and Acceptable?', customLogic: 'checkPackagingInspection' },
-        { label: 'If Packaging Inspection not Available and Acceptable provide details', customLogic: 'getPackagingInspectionDetails' }
+        { label: 'Exempt from Identity and Confirmatory Testing?', fieldKey: 'exemptFromTestingStatus', provisionField: true, noFileUpload: true },
+        { label: 'Full testing', fieldKey: 'fullTestingStatus', provisionField: true, noFileUpload: true },
+        { label: 'Full testing Available and Acceptable?', fieldKey: 'fullTestingAcceptableStatus', provisionField: true },
+        { label: 'Annual Confirmatory', fieldKey: 'annualConfirmatoryStatus', provisionField: true, noFileUpload: true },
+        { label: 'Annual Confirmatory Available and Acceptable', fieldKey: 'annualConfirmatoryAcceptableStatus', provisionField: true },
+        { label: 'Identity Testing', fieldKey: 'identityTestingStatus', provisionField: true, noFileUpload: true },
+        { label: 'Identity Testing Available and Acceptable?', fieldKey: 'identityTestingAcceptableStatus', provisionField: true },
+        { label: 'Unique Identifier (DIN) Available and Acceptable?', fieldKey: 'dinAcceptableStatus', provisionField: true, noFileUpload: true },
+        { label: 'Packaging Inspection Available and Acceptable?', fieldKey: 'packagingInspectionStatus', provisionField: true, noFileUpload: true },
+        { label: 'If Packaging Inspection not Available and Acceptable provide details', fieldKey: 'packagingInspectionDetails', inputField: true, inputType: 'textarea' }
     ];
 
     expiryDateFields = [
@@ -744,18 +1158,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     ];
 
     dispositionFields = [
-        { label: 'Record Deviation(s) #', staticValue: 'N/A' },
-        { label: 'Deviations Closed?', staticValue: 'N/A' },
-        { label: 'Testing Lab Deviation # (for OOS)', documentType: 'LabDeviation', fieldKey: 'reportIdentification.investigationNumber' },
-        { label: 'Testing Lab Deviation # (for OOS) Available and Acceptable?', staticValue: 'N/A' },
-        { label: 'Comments', documentType: 'LabDeviation', fieldKey: 'investigationConclusion.conclusionSummary' },
-        // { label: 'Status', staticValue: 'Approved' },
-        // { label: 'Quantity Dispositioned (specify units or cases)', staticValue: '2130' }
+        { label: 'Record Deviation(s) #', fieldKey: 'recordDeviationNumber', inputField: true, inputType: 'text' },
+        { label: 'Deviations Closed?', fieldKey: 'deviationsClosedStatus', provisionField: true, noFileUpload: true },
+        { label: 'Testing Lab Deviation # (for OOS)', fieldKey: 'testingLabDeviationNumber', inputField: true, inputType: 'text' },
+        { label: 'Testing Lab Deviation # (for OOS) Available and Acceptable?', fieldKey: 'testingLabDeviationAcceptableStatus', provisionField: true },
+        { label: 'Comments', fieldKey: 'dispositionComments', inputField: true, inputType: 'textarea' }
     ];
 
     ngOnInit(): void {
         this.id = this.route.snapshot.paramMap.get('id') || '';
         this.load();
+        this.loadDocumentProvision();
         this.startPolling();
 
         // Load dropdown options like Create Release
@@ -782,108 +1195,68 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     load(includeDisposition = true): void {
         // Single API call now returns EVERYTHING: shipment, documents with parsedFields, checklist, and steps
-        this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).subscribe({
-            next: (res) => {
-                this.shipment = res.data;
+        this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).subscribe((res) => {
+            this.shipment = res.data;
 
-                // Validation messages
-                this.validationMessages = [];
-                if (!this.shipment?.customer) this.validationMessages.push('Customer not set');
-                if (!this.shipment?.assigneeName) this.validationMessages.push('Assignee not set');
+            // Validation messages
+            this.validationMessages = [];
+            if (!this.shipment?.customer) this.validationMessages.push('Customer not set');
+            if (!this.shipment?.assigneeName) this.validationMessages.push('Assignee not set');
 
-                // Parse fields are now included in each document object (no more N+1 queries!)
-                (this.shipment?.documents || []).forEach((d: any) => {
-                    const fields = Array.isArray(d.parsedFields) ? d.parsedFields : [];
+            // Parse fields are now included in each document object (no more N+1 queries!)
+            (this.shipment?.documents || []).forEach((d: any) => {
+                const fields = Array.isArray(d.parsedFields) ? d.parsedFields : [];
 
-                    this.parsedFields[d.id] = fields.map((x: any) => {
-                        // IMPORTANT: If field is accepted, prioritize ALL accepted values first
-                        // Otherwise, dates stored in valueText will override acceptedValueDate!
-                        let originalValue;
-                        if (x.isAccepted) {
-                            // Field has been accepted - use accepted values ONLY
-                            originalValue = x.acceptedValueText ?? x.acceptedValueNumber ??
-                                x.acceptedValueBoolean ?? x.acceptedValueDate;
-                        } else {
-                            // Field not yet accepted - use original AI-extracted values
-                            originalValue = x.valueText ?? x.valueNumber ??
-                                x.valueBoolean ?? x.valueDate;
-                        }
+                // IMPORTANT: Preserve user edits during reload
+                const existingFields = this.parsedFields[d.id] || [];
+                const hasUnsavedChanges = this.fieldsChanged[d.id];
 
-                        return {
-                            fieldKey: x.fieldKey,
-                            confidence: x.confidence,
-                            _edit: originalValue,
-                            _original: originalValue,  // Store original value to detect changes
-                            isAccepted: x.isAccepted || false  // Track if field has been accepted
-                        };
-                    });
-                    this.fieldsChanged[d.id] = false;  // Initially no changes
-                    // Check if ALL fields in this document have been accepted
-                    this.fieldsAccepted[d.id] = fields.length > 0 && fields.every((f: any) => f.isAccepted);
+                this.parsedFields[d.id] = fields.map((x: any) => {
+                    // IMPORTANT: If field is accepted, prioritize ALL accepted values first
+                    // Otherwise, dates stored in valueText will override acceptedValueDate!
+                    let originalValue;
+                    if (x.isAccepted) {
+                        // Field has been accepted - use accepted values ONLY
+                        originalValue = x.acceptedValueText ?? x.acceptedValueNumber ??
+                            x.acceptedValueBoolean ?? x.acceptedValueDate;
+                    } else {
+                        // Field not yet accepted - use original AI-extracted values
+                        originalValue = x.valueText ?? x.valueNumber ??
+                            x.valueBoolean ?? x.valueDate;
+                    }
 
-                    // Handle tables
-                    const tables = Array.isArray(d.tables) ? d.tables : [];
-                    this.parsedTables[d.id] = tables.map((table: any) => {
-                        const rows = Array.isArray(table.rows) ? table.rows : [];
-                        // Deep clone rows for editing
-                        const editRows = JSON.parse(JSON.stringify(rows));
-                        const originalRows = JSON.parse(JSON.stringify(rows));
+                    // Preserve user's edit if there are unsaved changes
+                    const existingField = existingFields.find(f => f.fieldKey === x.fieldKey);
+                    const editValue = (hasUnsavedChanges && existingField) ? existingField._edit : originalValue;
 
-                        return {
-                            tableName: table.tableName || table.name || 'Unnamed Table',
-                            rows: rows,
-                            _editRows: editRows,
-                            _originalRows: originalRows,
-                            isAccepted: table.isAccepted || false
-                        };
-                    });
-                    this.tablesChanged[d.id] = false;
-                    this.tablesAccepted[d.id] = tables.length > 0 && tables.every((t: any) => t.isAccepted);
+                    return {
+                        fieldKey: x.fieldKey,
+                        confidence: x.confidence,
+                        _edit: editValue,  // Use preserved edit value if available
+                        _original: originalValue,  // Store original value to detect changes
+                        isAccepted: x.isAccepted || false  // Track if field has been accepted
+                    };
                 });
 
-                // Steps are now included in the response
-                this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
-                // Enable export when progress is 100%
-                this.canExport = this.getProgressPercent() === 100;
-            },
-            error: async (error) => {
-                console.error('Error loading shipment:', error);
-
-                // Handle 403 Forbidden - user doesn't have access to this shipment
-                if (error.status === HttpStatusCode.Forbidden) {
-                    await this.dialogService.error(
-                        'You do not have access to this shipment. You will be redirected to the releases list.',
-                        'Access Denied'
-                    );
-                    this.router.navigate(['/release']);
-                } else if (error.status === HttpStatusCode.NotFound) {
-                    await this.dialogService.error(
-                        'This shipment was not found. You will be redirected to the releases list.',
-                        'Not Found'
-                    );
-                    this.router.navigate(['/release']);
-                } else {
-                    // Other errors - show error but don't redirect
-                    await this.dialogService.error(
-                        error.error?.message || 'Failed to load shipment details. Please try again.',
-                        'Error Loading Shipment'
-                    );
+                // Only reset fieldsChanged if there were no unsaved changes
+                if (!hasUnsavedChanges) {
+                    this.fieldsChanged[d.id] = false;
                 }
-            }
+
+                // Check if ALL fields in this document have been accepted
+                this.fieldsAccepted[d.id] = fields.length > 0 && fields.every((f: any) => f.isAccepted);
+            });
+
+            // Steps are now included in the response
+            this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
+            // Enable export when progress is 100%
+            this.canExport = this.getProgressPercent() === 100;
         });
 
         // Load disposition view only when needed (initial load or explicit request)
         // Don't reload disposition on every poll - it's heavy and rarely changes during document processing
         if (includeDisposition) {
-            this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/disposition`).subscribe({
-                next: (r) => (this.disposition = r?.data),
-                error: (error) => {
-                    // Silently handle disposition errors - not critical for main view
-                    if (error.status === 403 || error.status === 404) {
-                        console.warn('Cannot load disposition:', error.status);
-                    }
-                }
-            });
+            this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/disposition`).subscribe((r) => (this.disposition = r?.data));
         }
     }
 
@@ -1037,12 +1410,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             });
     }
 
-    isAcceptButtonDisabled(d: any): boolean {
-        const noParsedContent = !(this.parsedFields[d.id] || []).length && !(this.parsedTables[d.id] || []).length;
-        const isAcceptedAndUnchanged = this.fieldsAccepted[d.id] && this.tablesAccepted[d.id] && !this.fieldsChanged[d.id] && !this.tablesChanged[d.id];
-        return d.displayStatus === 'Archived' || noParsedContent || isAcceptedAndUnchanged;
-    }
-
     removeAssignee(userId: string, role: string): void {
         this.http
             .post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/assignees/remove`, { userId, role })
@@ -1076,27 +1443,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         // Check if any field has been modified from its original value
         const fields = this.parsedFields[docId] || [];
         this.fieldsChanged[docId] = fields.some(f => f._edit !== f._original);
-    }
-
-    onTableCellChange(docId: string, tableIndex: number, rowIndex: number, columnKey: string, value: any): void {
-        const tables = this.parsedTables[docId] || [];
-        if (tables[tableIndex] && tables[tableIndex]._editRows[rowIndex]) {
-            tables[tableIndex]._editRows[rowIndex][columnKey] = value;
-            // Check if table has been modified
-            this.checkTableChanges(docId);
-        }
-    }
-
-    checkTableChanges(docId: string): void {
-        const tables = this.parsedTables[docId] || [];
-        this.tablesChanged[docId] = tables.some(table => {
-            return JSON.stringify(table._editRows) !== JSON.stringify(table._originalRows);
-        });
-    }
-
-    getTableColumns(table: any): string[] {
-        if (!table._editRows || table._editRows.length === 0) return [];
-        return Object.keys(table._editRows[0]);
     }
 
     getPendingReviewCount(): number {
@@ -1203,22 +1549,62 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     async confirmAndAcceptDocument(docId: string): Promise<void> {
-        const confirmed = await this.dialogService.confirm({
-            title: 'Accept Parsed Data',
-            message: 'Are you sure you want to accept all parsed fields from this document? This action cannot be undone.',
-            confirmLabel: 'Ignore errors and accept',
-            cancelLabel: 'Cancel',
-            type: 'warning'
-        });
+        if (!this.shipment) return;
 
-        if (confirmed) {
-            this.bulkAcceptDocument(docId);
+        // First, revalidate the document
+        try {
+            // Show loading indication (optional - you can add a loading state if needed)
+            await firstValueFrom(this.validationService.validateDocument(this.shipment.id, docId));
+
+            // Clear cache to get fresh validation results
+            this.validationService.clearDocumentCache(this.shipment.id, docId);
+
+            // Wait a bit for backend to process validation results
+            await new Promise(resolve => setTimeout(resolve, 500));
+
+            // Get validation summary
+            const summary = await firstValueFrom(this.validationService.getDocumentValidationSummary(this.shipment.id, docId));
+
+            // Check if there are any errors (only errors, not warnings)
+            const hasErrors = summary && summary.errorCount > 0;
+
+            if (!hasErrors) {
+                // No errors found, proceed directly without showing modal
+                this.bulkAcceptDocument(docId);
+                return;
+            }
+
+            // Errors found, show the warning modal
+            const confirmed = await this.dialogService.confirm({
+                title: 'Accept Parsed Data',
+                message: `Validation found ${summary.errorCount} error(s). Are you sure you want to accept all parsed fields from this document? This action cannot be undone.`,
+                confirmLabel: 'Ignore errors and accept',
+                cancelLabel: 'Cancel',
+                type: 'warning'
+            });
+
+            if (confirmed) {
+                this.bulkAcceptDocument(docId);
+            }
+        } catch (error) {
+            console.error('Error during validation:', error);
+            // If validation fails, show the modal anyway to be safe
+            const confirmed = await this.dialogService.confirm({
+                title: 'Accept Parsed Data',
+                message: 'Unable to validate document. Are you sure you want to accept all parsed fields from this document? This action cannot be undone.',
+                confirmLabel: 'Ignore errors and accept',
+                cancelLabel: 'Cancel',
+                type: 'warning'
+            });
+
+            if (confirmed) {
+                this.bulkAcceptDocument(docId);
+            }
         }
     }
 
     bulkAcceptDocument(docId: string): void {
         const fields = this.parsedFields[docId] || [];
-        const tables = this.parsedTables[docId] || [];
 
         // Prepare all fields data to send in ONE API call
         const fieldsData = fields.map((f) => {
@@ -1239,17 +1625,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             return field;
         });
 
-        // Prepare tables data
-        const tablesData = tables.map((t) => ({
-            tableName: t.tableName,
-            rows: t._editRows
-        }));
-
-        // Send all fields and tables in ONE API call
+        // Send all fields in ONE API call
         this.http
             .post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${docId}/fields/bulk-update-and-accept`, {
-                fields: fieldsData,
-                tables: tablesData
+                fields: fieldsData
             })
             .subscribe({
                 next: (response: any) => {
@@ -1261,19 +1640,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     // Update original values
                     fields.forEach(f => f._original = f._edit);
 
-                    // Mark tables as accepted
-                    this.tablesAccepted[docId] = true;
-                    tables.forEach(t => {
-                        t.isAccepted = true;
-                        t._originalRows = JSON.parse(JSON.stringify(t._editRows));
-                    });
-                    this.tablesChanged[docId] = false;
-
                     // Reload to show updated status (checklist, progress, etc.)
                     this.load();
                 },
                 error: async (error) => {
-                    console.error('Error accepting fields and tables:', error);
+                    console.error('Error accepting fields:', error);
 
                     // Show user-friendly error with dialog service
                     if (error.status === 401) {
@@ -1320,12 +1691,16 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     hasReceivingReport(): boolean {
         if (!this.shipment?.documents) return false;
-        return this.shipment.documents.some(d => d.type === 'ReceivingInspectionForm');
+        return this.shipment.documents.some(d =>
+            d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
+        );
     }
 
     getReceivingReportDocId(): string | undefined {
         if (!this.shipment?.documents) return undefined;
-        const doc = this.shipment.documents.find(d => d.type === 'ReceivingInspectionForm');
+        const doc = this.shipment.documents.find(d =>
+            d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
+        );
         return doc?.id;
     }
 
@@ -1347,7 +1722,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             return 'Pending';
         }
 
-        const doc = this.shipment?.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        const doc = this.shipment?.documents?.find(d =>
+            d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
+        );
         if (!doc) return 'Pending';
 
         return doc.displayStatus || 'Pending';
@@ -1355,10 +1732,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     getReceivingReportStatusMessage(): string {
         if (!this.hasReceivingReport()) {
-            return 'Not uploaded yet. Please upload the Receiving Report to proceed.';
+            return 'Not uploaded yet. Please upload either a Receiving Report or Certificate of Analysis to proceed.';
         }
 
-        const doc = this.shipment?.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        const doc = this.shipment?.documents?.find(d =>
+            d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
+        );
         if (!doc) return 'Not found';
 
         if (doc.isProcessing) {
@@ -1390,7 +1769,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.isUploadingReceivingReport = true;
         const formData = new FormData();
         formData.append('file', this.pendingReceivingReportFile);
-        formData.append('documentType', 'ReceivingInspectionForm');
+        formData.append('documentType', this.firstDocumentType);
 
         this.http.post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData)
             .subscribe({
@@ -1402,9 +1781,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 },
                 error: async (error) => {
                     this.isUploadingReceivingReport = false;
-                    console.error('Error uploading Receiving Report:', error);
+                    console.error('Error uploading document:', error);
                     await this.dialogService.error(
-                        error.error?.message || 'Failed to upload Receiving Report',
+                        error.error?.message || 'Failed to upload document',
                         'Upload Failed'
                     );
                 }
@@ -1452,6 +1831,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     getFieldValueForSection(fieldConfig: any): string {
+        // If it's a provision field, get from documentProvision
+        if (fieldConfig.provisionField && fieldConfig.fieldKey) {
+            return this.getProvisionFieldValue(fieldConfig);
+        }
+
         // If it has custom logic, execute it
         if (fieldConfig.customLogic) {
             switch (fieldConfig.customLogic) {
@@ -1622,7 +2006,477 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return details.length > 0 ? details.join('; ') : 'N/A';
     }
 
+    generateSampleRequestPDF(): void {
+        if (!this.shipment?.id) return;
+
+        this.generatingSampleRequest = true;
+
+        this.http.get(`${APP_CONFIG.apiUrl}/shipments/${this.shipment.id}/sample-request-form/generate-pdf`, {
+            responseType: 'blob'
+        }).subscribe({
+            next: (blob: Blob) => {
+                // Open PDF in new tab instead of directly downloading
+                const url = window.URL.createObjectURL(blob);
+                const newWindow = window.open(url, '_blank');
+
+                if (newWindow) {
+                    // Clean up the URL after a delay to allow the browser to load it
+                    setTimeout(() => {
+                        window.URL.revokeObjectURL(url);
+                    }, 100);
+
+                    this.dialogService.success(
+                        'Sample request form PDF generated successfully. It will open in a new tab.',
+                        'Success'
+                    );
+                } else {
+                    // Fallback to download if popup was blocked
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `sample-request-form-${this.shipment?.id}-${new Date().toISOString().split('T')[0]}.pdf`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    window.URL.revokeObjectURL(url);
+
+                    this.dialogService.success(
+                        'Sample request form PDF generated and downloaded successfully',
+                        'Success'
+                    );
+                }
+
+                this.generatingSampleRequest = false;
+            },
+            error: async (error: any) => {
+                console.error('Error generating sample request PDF:', error);
+                this.generatingSampleRequest = false;
+
+                let errorMessage = 'Failed to generate sample request PDF. Please try again.';
+                if (error.status === 400 && error.error) {
+                    // Try to read the error message from the blob
+                    try {
+                        const text = await error.error.text();
+                        const errorObj = JSON.parse(text);
+                        errorMessage = errorObj.message || errorMessage;
+                    } catch (e) {
+                        // If we can't parse it, use default message
+                    }
+                }
+
+                await this.dialogService.error(errorMessage, 'Generation Failed');
+            }
+        });
+    }
+
+    // ==================== DOCUMENT PROVISION METHODS ====================
+
+    loadDocumentProvision(): void {
+        console.log('Loading document provision for shipment:', this.id);
+        this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`).subscribe({
+            next: (res) => {
+                console.log('Raw response from backend:', res);
+                // Convert snake_case from backend to camelCase for frontend
+                // If res.data is null, keep the default N/A values
+                const data = res.data?.data || {};
+                console.log('Data to process:', data);
+
+                this.documentProvision = {
+                    // Original fields with file upload
+                    fabCoaStatus: data.fab_coa_status ?? 'N/A',
+                    fabCoaDocumentId: data.fab_coa_document_id ?? null,
+                    fabCocStatus: data.fab_coc_status ?? 'N/A',
+                    fabCocDocumentId: data.fab_coc_document_id ?? null,
+                    fabComStatus: data.fab_com_status ?? 'N/A',
+                    fabComDocumentId: data.fab_com_document_id ?? null,
+                    hcGroup2Status: data.hc_group2_status ?? 'N/A',
+                    hcGroup2DocumentId: data.hc_group2_document_id ?? null,
+                    hcGroup3Status: data.hc_group3_status ?? 'N/A',
+                    hcGroup3DocumentId: data.hc_group3_document_id ?? null,
+                    hcGroup4Status: data.hc_group4_status ?? 'N/A',
+                    hcGroup4DocumentId: data.hc_group4_document_id ?? null,
+                    batchCertificateStatus: data.batch_certificate_status ?? 'N/A',
+                    batchCertificateDocumentId: data.batch_certificate_document_id ?? null,
+                    executedBatchRecordStatus: data.executed_batch_record_status ?? 'N/A',
+                    executedBatchRecordDocumentId: data.executed_batch_record_document_id ?? null,
+
+                    // Documents Provided - Additional fields
+                    previouslyReviewedStatus: data.previously_reviewed_status ?? 'N/A',
+                    previouslyReviewedRef: data.previously_reviewed_ref ?? 'N/A',
+                    fabricatorDeviationNumber: data.fabricator_deviation_number ?? 'N/A',
+                    fabricatorDeviationApprovedStatus: data.fabricator_deviation_approved_status ?? 'N/A',
+                    fabricatorDeviationDetails: data.fabricator_deviation_details ?? 'N/A',
+                    fabricatorReworkStatus: data.fabricator_rework_status ?? 'N/A',
+                    fabricatorReworkApprovedStatus: data.fabricator_rework_approved_status ?? 'N/A',
+                    fabricatorReworkDetails: data.fabricator_rework_details ?? 'N/A',
+                    warehouseReceivingApprovedStatus: data.warehouse_receiving_approved_status ?? 'N/A',
+                    warehouseReceivingDetails: data.warehouse_receiving_details ?? 'N/A',
+                    temperatureDataApprovedStatus: data.temperature_data_approved_status ?? 'N/A',
+                    temperatureDataDetails: data.temperature_data_details ?? 'N/A',
+
+                    // Testing Requirements fields
+                    exemptFromTestingStatus: data.exempt_from_testing_status ?? 'N/A',
+                    fullTestingStatus: data.full_testing_status ?? 'N/A',
+                    fullTestingAcceptableStatus: data.full_testing_acceptable_status ?? 'N/A',
+                    fullTestingAcceptableDocumentId: data.full_testing_acceptable_document_id ?? null,
+                    annualConfirmatoryStatus: data.annual_confirmatory_status ?? 'N/A',
+                    annualConfirmatoryAcceptableStatus: data.annual_confirmatory_acceptable_status ?? 'N/A',
+                    annualConfirmatoryAcceptableDocumentId: data.annual_confirmatory_acceptable_document_id ?? null,
+                    identityTestingStatus: data.identity_testing_status ?? 'N/A',
+                    identityTestingAcceptableStatus: data.identity_testing_acceptable_status ?? 'N/A',
+                    identityTestingAcceptableDocumentId: data.identity_testing_acceptable_document_id ?? null,
+                    dinAcceptableStatus: data.din_acceptable_status ?? 'N/A',
+                    packagingInspectionStatus: data.packaging_inspection_status ?? 'N/A',
+                    packagingInspectionDetails: data.packaging_inspection_details ?? 'N/A',
+
+                    // Disposition fields
+                    recordDeviationNumber: data.record_deviation_number ?? 'N/A',
+                    deviationsClosedStatus: data.deviations_closed_status ?? 'N/A',
+                    testingLabDeviationNumber: data.testing_lab_deviation_number ?? 'N/A',
+                    testingLabDeviationAcceptableStatus: data.testing_lab_deviation_acceptable_status ?? 'N/A',
+                    testingLabDeviationAcceptableDocumentId: data.testing_lab_deviation_acceptable_document_id ?? null,
+                    dispositionComments: data.disposition_comments ?? 'N/A'
+                };
+                console.log('✅ Document provision loaded and set:', this.documentProvision);
+                console.log('Example field value - fabCoaStatus:', this.documentProvision.fabCoaStatus);
+            },
+            error: (error) => {
+                console.error('❌ Error loading document provision:', error);
+            }
+        });
+    }
+
+    // This method is kept for backward compatibility but is no longer used in the UI
+    // Auto-save happens on each field change via onProvisionStatusChange()
+    async saveDocumentProvision(): Promise<void> {
+        const payload = {
+            fab_coa_status: this.documentProvision.fabCoaStatus || 'N/A',
+            fab_coa_document_id: this.documentProvision.fabCoaDocumentId,
+            fab_coc_status: this.documentProvision.fabCocStatus || 'N/A',
+            fab_coc_document_id: this.documentProvision.fabCocDocumentId,
+            fab_com_status: this.documentProvision.fabComStatus || 'N/A',
+            fab_com_document_id: this.documentProvision.fabComDocumentId,
+            hc_group2_status: this.documentProvision.hcGroup2Status || 'N/A',
+            hc_group2_document_id: this.documentProvision.hcGroup2DocumentId,
+            hc_group3_status: this.documentProvision.hcGroup3Status || 'N/A',
+            hc_group3_document_id: this.documentProvision.hcGroup3DocumentId,
+            hc_group4_status: this.documentProvision.hcGroup4Status || 'N/A',
+            hc_group4_document_id: this.documentProvision.hcGroup4DocumentId,
+            batch_certificate_status: this.documentProvision.batchCertificateStatus || 'N/A',
+            batch_certificate_document_id: this.documentProvision.batchCertificateDocumentId,
+            executed_batch_record_status: this.documentProvision.executedBatchRecordStatus || 'N/A',
+            executed_batch_record_document_id: this.documentProvision.executedBatchRecordDocumentId
+        };
+
+        try {
+            await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            await this.dialogService.success('Document provision data saved successfully!');
+            this.loadDocumentProvision();
+        } catch (error: any) {
+            console.error('Error saving document provision:', error);
+            await this.dialogService.error(
+                error?.error?.message || 'Failed to save document provision data',
+                'Save Failed'
+            );
+        }
+    }
+
+    async saveDocumentProvisionAsync(): Promise<void> {
+        console.log('💾 Current documentProvision state before save:', this.documentProvision);
+
+        // Convert camelCase to snake_case for backend
+        const payload = {
+            fab_coa_status: this.documentProvision.fabCoaStatus || 'N/A',
+            fab_coa_document_id: this.documentProvision.fabCoaDocumentId || null,
+            fab_coc_status: this.documentProvision.fabCocStatus || 'N/A',
+            fab_coc_document_id: this.documentProvision.fabCocDocumentId || null,
+            fab_com_status: this.documentProvision.fabComStatus || 'N/A',
+            fab_com_document_id: this.documentProvision.fabComDocumentId || null,
+            hc_group2_status: this.documentProvision.hcGroup2Status || 'N/A',
+            hc_group2_document_id: this.documentProvision.hcGroup2DocumentId || null,
+            hc_group3_status: this.documentProvision.hcGroup3Status || 'N/A',
+            hc_group3_document_id: this.documentProvision.hcGroup3DocumentId || null,
+            hc_group4_status: this.documentProvision.hcGroup4Status || 'N/A',
+            hc_group4_document_id: this.documentProvision.hcGroup4DocumentId || null,
+            batch_certificate_status: this.documentProvision.batchCertificateStatus || 'N/A',
+            batch_certificate_document_id: this.documentProvision.batchCertificateDocumentId || null,
+            executed_batch_record_status: this.documentProvision.executedBatchRecordStatus || 'N/A',
+            executed_batch_record_document_id: this.documentProvision.executedBatchRecordDocumentId || null
+        };
+
+        console.log('📤 Sending payload to backend:', payload);
+
+        try {
+            const response = await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            console.log('✅ Backend response:', response);
+            // Don't reload here - let the caller decide when to reload
+        } catch (error: any) {
+            console.error('❌ Error saving document provision:', error);
+            throw error;
+        }
+    }
+
+    async loadShipmentAsync(): Promise<void> {
+        try {
+            const res = await this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).toPromise();
+            if (res?.data) {
+                this.shipment = res.data;
+
+                // Validation messages
+                this.validationMessages = [];
+                if (!this.shipment?.customer) this.validationMessages.push('Customer not set');
+                if (!this.shipment?.assigneeName) this.validationMessages.push('Assignee not set');
+
+                // Parse fields are now included in each document object (no more N+1 queries!)
+                (this.shipment?.documents || []).forEach((d: any) => {
+                    const fields = Array.isArray(d.parsedFields) ? d.parsedFields : [];
+
+                    // IMPORTANT: Preserve user edits during reload
+                    const existingFields = this.parsedFields[d.id] || [];
+                    const hasUnsavedChanges = this.fieldsChanged[d.id];
+
+                    this.parsedFields[d.id] = fields.map((x: any) => {
+                        let originalValue;
+                        if (x.isAccepted) {
+                            originalValue = x.acceptedValueText ?? x.acceptedValueNumber ??
+                                x.acceptedValueBoolean ?? x.acceptedValueDate;
+                        } else {
+                            originalValue = x.valueText ?? x.valueNumber ??
+                                x.valueBoolean ?? x.valueDate;
+                        }
+
+                        // Preserve user's edit if there are unsaved changes
+                        const existingField = existingFields.find(f => f.fieldKey === x.fieldKey);
+                        const editValue = (hasUnsavedChanges && existingField) ? existingField._edit : originalValue;
+
+                        return {
+                            fieldKey: x.fieldKey,
+                            confidence: x.confidence,
+                            _edit: editValue,  // Use preserved edit value if available
+                            _original: originalValue,
+                            isAccepted: x.isAccepted || false
+                        };
+                    });
+
+                    // Only reset fieldsChanged if there were no unsaved changes
+                    if (!hasUnsavedChanges) {
+                        this.fieldsChanged[d.id] = false;
+                    }
+
+                    this.fieldsAccepted[d.id] = fields.length > 0 && fields.every((f: any) => f.isAccepted);
+                });
+
+                // Steps are now included in the response
+                this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
+                this.canExport = this.getProgressPercent() === 100;
+            }
+        } catch (error: any) {
+            console.error('Error loading shipment:', error);
+            throw error;
+        }
+    }
+
+    async onProvisionStatusChange(fieldKey: string, value: string): Promise<void> {
+        console.log(`Provision status changed: ${fieldKey} = ${value}`);
+        this.documentProvision[fieldKey] = value;
+
+        // If changing to 'No' or 'N/A', clear the associated document
+        if (value !== 'Yes') {
+            const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+            this.documentProvision[documentIdKey] = null;
+            this.pendingProvisionFiles[fieldKey] = null;
+        }
+
+        console.log('Current documentProvision state:', this.documentProvision);
+
+        // Auto-save the provision data
+        this.provisionSaveStatus = 'saving';
+        try {
+            await this.saveDocumentProvisionAsync();
+            this.provisionSaveStatus = 'saved';
+            console.log('Auto-save completed successfully');
+            // Reset to idle after 2 seconds
+            setTimeout(() => {
+                if (this.provisionSaveStatus === 'saved') {
+                    this.provisionSaveStatus = 'idle';
+                }
+            }, 2000);
+        } catch (error) {
+            console.error('Error auto-saving provision status:', error);
+            this.provisionSaveStatus = 'error';
+            // Reset to idle after 3 seconds
+            setTimeout(() => {
+                if (this.provisionSaveStatus === 'error') {
+                    this.provisionSaveStatus = 'idle';
+                }
+            }, 3000);
+        }
+    }
+
+    onProvisionFileSelected(event: Event, fieldKey: string): void {
+        const input = event.target as HTMLInputElement;
+        const file = input.files?.[0];
+        if (file) {
+            this.pendingProvisionFiles[fieldKey] = file;
+        }
+    }
+
+    async uploadProvisionDocument(fieldKey: string): Promise<void> {
+        const file = this.pendingProvisionFiles[fieldKey];
+        if (!file) return;
+
+        // Get the correct document type from mapping (all use LLM processing now)
+        const documentType = this.provisionDocumentTypeMapping[fieldKey];
+        if (!documentType) {
+            console.error(`No document type mapping found for ${fieldKey}`);
+            await this.dialogService.error('Invalid field configuration', 'Upload Failed');
+            return;
+        }
+
+        // Set uploading status
+        this.provisionUploadStatus[fieldKey] = { uploading: true };
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('documentType', documentType);
+
+        try {
+            console.log(`📤 Uploading document for field: ${fieldKey} with type: ${documentType}`);
+            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+
+            const payload = res?.data || res;
+
+            if (payload) {
+                console.log('✅ Document uploaded:', payload);
+
+                // Update the document ID in provision data
+                const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+                this.documentProvision[documentIdKey] = payload.documentId;
+                console.log(`🔗 Linked document ID ${payload.documentId} to ${documentIdKey}`);
+
+                // Update upload status with document info
+                this.provisionUploadStatus[fieldKey] = {
+                    uploading: false,
+                    documentId: payload.documentId,
+                    status: payload.status || 'processing'
+                };
+
+                // Clear the pending file
+                this.pendingProvisionFiles[fieldKey] = null;
+
+                // Save the provision data with the new document ID
+                await this.saveDocumentProvisionAsync();
+                console.log('💾 Provision data saved');
+
+                // Reload shipment to get updated documents list
+                await this.loadShipmentAsync();
+                console.log('🔄 Shipment reloaded');
+
+                // Reload provision data
+                this.loadDocumentProvision();
+                console.log('📋 Provision data reloaded');
+
+                // Show success message
+                await this.dialogService.success(
+                    `Your document has been uploaded and is being processed by our AI system.\n\nYou can continue working while processing completes in the background.`,
+                    'Document Uploaded'
+                );
+            }
+        } catch (error: any) {
+            console.error('❌ Error uploading provision document:', error);
+            this.provisionUploadStatus[fieldKey] = { uploading: false };
+            await this.dialogService.error(
+                error?.error?.message || 'Failed to upload document',
+                'Upload Failed'
+            );
+        }
+    }
+
+    getProvisionFieldValue(field: any): string {
+        if (field.provisionField && field.fieldKey) {
+            const status = this.documentProvision[field.fieldKey];
+            return status || 'N/A';
+        }
+        return field.staticValue || '—';
+    }
+
+    // Get document object for a provision field
+    getProvisionDocument(fieldKey: string): any {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+
+        if (!documentId || !this.shipment?.documents) {
+            return null;
+        }
+
+        return this.shipment.documents.find(d => d.id === documentId);
+    }
+
+    // Check if document is being uploaded
+    isProvisionDocumentUploading(fieldKey: string): boolean {
+        return this.provisionUploadStatus[fieldKey]?.uploading || false;
+    }
+
+    // Check if document has been uploaded
+    hasProvisionDocument(fieldKey: string): boolean {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        return !!this.documentProvision[documentIdKey];
+    }
+
+    // Get document status (Pending, Processing, Completed, etc.)
+    getProvisionDocumentStatus(fieldKey: string): string {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc) return 'Not uploaded';
+        return doc.displayStatus || doc.status || 'Unknown';
+    }
+
+    // Check if document is parsed and can be viewed
+    canViewProvisionDocument(fieldKey: string): boolean {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc) return false;
+
+        const status = doc.displayStatus || doc.status;
+        return status === 'Completed' || status === 'Parsed' || status === 'Reviewed';
+    }
+
+    // Navigate to review parsed data for provision document
+    goToReviewTabForProvisionDoc(fieldKey: string): void {
+        this.activeTabIndex = 2; // Review Parsed Data tab
+        // Scroll to top after tab change
+        setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 100);
+    }
+
+    getProvisionDocumentUrl(fieldKey: string): string | null {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+
+        if (!documentId) {
+            console.log(`No document ID for ${documentIdKey}`);
+            return null;
+        }
+
+        if (!this.shipment?.documents) {
+            console.log('No shipment documents available');
+            return null;
+        }
+
+        const doc = this.shipment.documents.find(d => d.id === documentId);
+        if (!doc) {
+            console.log(`Document with ID ${documentId} not found in shipment.documents`);
+            return null;
+        }
+
+        console.log(`Found document: ${doc.filename} with storageUri: ${doc.storageUri}`);
+        return doc?.storageUri || null;
+    }
+
+    getProvisionDocumentFilename(fieldKey: string): string | null {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+
+        if (!documentId || !this.shipment?.documents) return null;
+
+        const doc = this.shipment.documents.find(d => d.id === documentId);
+        return doc?.filename || null;
+    }
+
 }
-
-
-

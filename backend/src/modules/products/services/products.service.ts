@@ -557,19 +557,19 @@ export class ProductService {
 
         // Use product_number (client_product_number) as the unique identifier for variants
         // Fall back to product_name only if product_number is not available
-        let existing;
-        if (variant.product_number) {
-            existing = await manager.query(
-                `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
-                [variant.product_number],
-            );
-        } else {
+        // let existing;
+        // if (variant.product_number) {
+        //     existing = await manager.query(
+        //         `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
+        //         [variant.product_number],
+        //     );
+        // } else {
             // Fallback: If no product_number, use case-insensitive product_name lookup
-            existing = await manager.query(
+        let  existing = await manager.query(
                 `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
                 [productBrandName],
             );
-        }
+        // }
 
         let productId: string;
         if (existing && existing.length > 0) {

@@ -14,6 +14,7 @@ import { S3Service } from '@qc/modules/common/services';
 import { FieldValidationService } from './services/field-validation.service';
 import { ValidationType } from './interfaces/validation.interface';
 import { ProductService } from '@qc/modules/products/services/products.service';
+import { ProductSampleRequirementsService } from '@qc/modules/products/services/product-sample-requirements.service';
 import { SchemaConverterService } from './services/schema-converter.service';
 import { findBestMatch } from './utils/fuzzy-matching.util';
 import { PROCESSING_TIMEOUT_MS } from './constants';
@@ -52,8 +53,9 @@ export class ShipmentsService {
         private readonly s3Service: S3Service,
         private readonly fieldValidationService: FieldValidationService,
         private readonly productsService: ProductService,
+        private readonly productSampleRequirementsService: ProductSampleRequirementsService,
         private readonly schemaConverterService: SchemaConverterService,
-    ) {}
+    ) { }
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
         // Validation: At least one of lotNumbers or shipmentRef is required
@@ -1434,9 +1436,9 @@ export class ShipmentsService {
             for (const field of fields) {
                 const value = field.is_accepted
                     ? (field.accepted_value_text ??
-                      field.accepted_value_number ??
-                      field.accepted_value_boolean ??
-                      field.accepted_value_date)
+                        field.accepted_value_number ??
+                        field.accepted_value_boolean ??
+                        field.accepted_value_date)
                     : (field.value_text ?? field.value_number ?? field.value_boolean ?? field.value_date);
 
                 // Skip null, undefined, and empty values
@@ -1794,8 +1796,8 @@ export class ShipmentsService {
         const document = result.document;
 
         // Get shipment to check if product is linked
-        const shipment = await this.shipmentsRepository.findOne({ 
-            where: { id: (document as any).shipmentId } as any 
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: (document as any).shipmentId } as any
         });
 
         // Auto-link product if shipment doesn't have one yet
@@ -2243,5 +2245,560 @@ export class ShipmentsService {
             this.logger.error(`Auto-validation failed for document ${documentId}:`, error);
             // Don't throw - validation failures shouldn't block document processing
         }
+    }
+
+    // ==================== DOCUMENT PROVISION METHODS ====================
+
+    /**
+     * Get document provision data for a shipment (stored as JSONB in shipments table)
+     */
+    async getDocumentProvision(shipmentId: string, user?: any): Promise<any> {
+        // Check user access
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        console.log('📖 Getting document provision for shipment:', shipmentId);
+
+        const result = await this.shipmentsRepository.manager.query(
+            `SELECT document_provisions FROM shipments WHERE id = $1 AND deleted_at IS NULL`,
+            [shipmentId],
+        );
+
+        const data = result[0]?.document_provisions || null;
+        console.log('📦 Retrieved document provision data:', JSON.stringify(data, null, 2));
+
+        return { data: data };
+    }
+
+    /**
+     * Update document provision data for a shipment (stored as JSONB in shipments table)
+     */
+    async updateDocumentProvision(shipmentId: string, data: any, user?: any): Promise<any> {
+        // Check user access
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        console.log('💾 Updating document provision for shipment:', shipmentId);
+        console.log('📝 Data to save:', JSON.stringify(data, null, 2));
+
+        // Update the JSONB column
+        await this.shipmentsRepository.manager.query(
+            `UPDATE shipments
+             SET document_provisions = $1, updated_at = now()
+             WHERE id = $2 AND deleted_at IS NULL`,
+            [JSON.stringify(data), shipmentId],
+        );
+
+        console.log('✅ Document provision saved successfully');
+
+        const result = await this.getDocumentProvision(shipmentId, user);
+        console.log('📤 Returning saved data:', JSON.stringify(result, null, 2));
+        
+        return result;
+    }
+
+    // ==================== SAMPLE REQUEST FORM METHODS ====================
+
+    /**
+     * Get sample request form data for a shipment
+     * Returns products linked to the shipment and document metadata
+     */
+    async getSampleRequestFormData(shipmentId: string, user?: any): Promise<any> {
+        // Check user access
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        // Get shipment with documents
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+            relations: ['documents', 'documents.fields'],
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        // Check if ReceivingInspectionForm is uploaded and parsed
+        const receivingDoc = shipment.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        if (!receivingDoc || receivingDoc.parseStatus !== 'Parsed') {
+            throw new BadRequestException(
+                'ReceivingInspectionForm must be uploaded and parsed before generating sample request form'
+            );
+        }
+
+        // Get document_number from ReceivingInspectionForm
+        const documentNumberField = receivingDoc.fields?.find(
+            f => f.fieldKey === 'report_metadata.document_number'
+        );
+        const documentNumber = documentNumberField?.acceptedValueText || documentNumberField?.valueText || 'N/A';
+
+        // Get batch_lot_number from BatchCertificate document
+        const batchCertDoc = shipment.documents?.find((d) => d.type === 'BatchCertificate');
+        let lotNumber = 'N/A';
+
+        if (batchCertDoc) {
+            // Query document_parsed_fields for the batch certificate
+            const lotNumberResult: Array<{ lot_number: string }> = await this.shipmentsRepository.manager.query(
+                `SELECT COALESCE(accepted_value_text, value_text) as lot_number
+             FROM document_parsed_fields
+             WHERE document_id = $1 AND field_key = $2
+             LIMIT 1`,
+                [batchCertDoc.id, 'metadata.batch_lot_number'],
+            );
+
+            if (lotNumberResult.length > 0 && lotNumberResult[0].lot_number) {
+                lotNumber = lotNumberResult[0].lot_number;
+            }
+        }
+
+        // Get products linked to this shipment
+        const productIds: string[] = [];
+        if (shipment.productId) {
+            productIds.push(shipment.productId);
+        }
+
+        if (productIds.length === 0) {
+            throw new BadRequestException(
+                'No products linked to this shipment. Please link products before generating sample request form.'
+            );
+        }
+
+        // Fetch products and their sample requirements
+        const productsWithRequirements = await Promise.all(
+            productIds.map(async (productId) => {
+                const product = await this.productsService.findOne(productId);
+                const sampleRequirements = await this.productSampleRequirementsService.findByProductId(productId);
+                return {
+                    product,
+                    sampleRequirements,
+                };
+            }),
+        );
+
+        return {
+            data: {
+                products: productsWithRequirements,
+                documentNumber,
+                lotNumber,
+                generatedDate: new Date().toISOString(),
+            },
+        };
+    }
+
+    /**
+     * Generate sample request form PDF for a shipment
+     */
+    async generateSampleRequestPDF(shipmentId: string, res: any, user?: any): Promise<void> {
+        // Check user access
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+       
+
+        // Get form data
+        const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
+        const { products, documentNumber, generatedDate, lotNumber } = formDataResponse.data;
+
+        // Filter out products without sample requirements
+        const validData = products.filter(
+            (item: any) => item.sampleRequirements && item.sampleRequirements.length > 0,
+        );
+
+        if (validData.length === 0) {
+            throw new BadRequestException(
+                'Products linked to this shipment do not have any sample requirements. Please add sample requirements to the products first.',
+            );
+        }
+
+        // Generate PDF using puppeteer
+        const pdfBuffer = await this.generateSampleRequestPDF_Internal(validData, generatedDate, documentNumber,lotNumber);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename=sample-request-form-${shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`,
+        );
+        res.send(pdfBuffer);
+    }
+
+    /**
+     * Internal method to generate PDF using puppeteer
+     */
+    private async generateSampleRequestPDF_Internal(data: any[], generatedDate: string, documentNumber: string,lotNumber: string): Promise<Buffer> {
+        const puppeteer = require('puppeteer');
+        
+        try {
+            const browser = await puppeteer.launch({
+                headless: true,
+                args: ['--no-sandbox', '--disable-setuid-sandbox'],
+            });
+
+            const page = await browser.newPage();
+
+            // Generate HTML from template
+            const html = this.generateSampleRequestHTML(data, generatedDate, documentNumber,lotNumber);
+
+            await page.setContent(html, { waitUntil: 'networkidle0' });
+
+            // Generate PDF
+            const pdfBuffer = await page.pdf({
+                format: 'A4',
+                printBackground: true,
+                margin: {
+                    top: '0',
+                    right: '0',
+                    bottom: '0',
+                    left: '0',
+                },
+            });
+
+            await browser.close();
+
+            return Buffer.from(pdfBuffer);
+        } catch (error) {
+            this.logger.error('Error generating sample request PDF:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Generate HTML template for sample request form
+     */
+    private generateSampleRequestHTML(data: any[], generatedDate: string, documentNumber: string,lotNumber:string): string {
+        const formattedDate = this.formatDateForPDF(generatedDate);
+
+       
+        const tableRows = data
+            .map((item) => {
+                if (!item.sampleRequirements || item.sampleRequirements.length === 0) {
+                    return '';
+                }
+
+                return item.sampleRequirements
+                    .map((req: any, index: number) => {
+                        const isFirstRow = index === 0;
+                        const rowspan = isFirstRow ? `rowspan="${item.sampleRequirements.length}"` : '';
+                        const productCodeCell = isFirstRow
+                            ? `<td class="border-r-2 border-black p-2 text-sm" ${rowspan}>${item.product?.clientProductNumber || 'N/A'}</td>`
+                            : '';
+
+                        return `
+                            <tr class="border-b border-black" ${index === item.sampleRequirements.length - 1 ? 'style="border-bottom: 2px solid black;"' : ''}>
+                                ${productCodeCell}
+                                <td class="border-r-2 border-black p-2 text-sm">${item.product?.productName || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-sm">${lotNumber || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForTesting || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForQc || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForRetains || 'N/A'}</td>
+                                <td class="p-2 text-center text-sm">${req?.qtyForOtherSamples || 'N/A'}</td>
+                            </tr>
+                        `;
+                    })
+                    .join('');
+            })
+            .join('');
+
+        // Collect all notes from sample requirements
+        const allNotes = data
+            .flatMap((item: any) => item.sampleRequirements || [])
+            .filter((req: any) => req.notes && req.notes.trim())
+            .map((req: any) => req.notes.trim());
+
+        const notesHtml = allNotes.length > 0
+            ? allNotes.map(note => `<div class="instructions-item">${note}</div>`).join('')
+            : `<div class="instructions-item">* Quantity to be sent to Testing Laboratory</div>
+               <div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)</div>
+               <div class="instructions-address">
+                   <div style="font-weight: bold; margin-bottom: 8px;">Quality & Compliance Services Inc.</div>
+                   <div>2000 Argentia Road, Plaza 2, Suite 220</div>
+                   <div>Mississauga, ON</div>
+                   <div>L5N 1V8</div>
+               </div>
+               <div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample</div>
+               <div class="instructions-item" style="border-top: 1px solid black;">****Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
+
+        return `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8">
+                <style>
+                    * {
+                        margin: 0;
+                        padding: 0;
+                        box-sizing: border-box;
+                    }
+                    body {
+                        font-family: Arial, sans-serif;
+                        background: white;
+                        color: black;
+                    }
+                    .container {
+                        width: 210mm;
+                        min-height: 297mm;
+                        margin: 0 auto;
+                        padding: 32px;
+                        background: white;
+                    }
+                    .header {
+                        border: 2px solid black;
+                        margin-bottom: 24px;
+                    }
+                    .header-row {
+                        display: flex;
+                    }
+                    .header-section {
+                        padding: 16px;
+                        border-right: 2px solid black;
+                    }
+                    .header-section:last-child {
+                        border-right: none;
+                    }
+                    .logo-section {
+                        width: 25%;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: center;
+                    }
+                    .title-section {
+                        width: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                    }
+                    .qr-section {
+                        width: 25%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                    }
+                    .logo-text {
+                        color: #16a34a;
+                        font-weight: bold;
+                        font-size: 24px;
+                        margin-bottom: 8px;
+                    }
+                    .title-main {
+                        text-align: center;
+                    }
+                    .title-label {
+                        font-weight: bold;
+                        font-size: 14px;
+                        margin-bottom: 8px;
+                    }
+                    .title-text {
+                        font-weight: bold;
+                        font-size: 20px;
+                    }
+                    .qr-code {
+                        font-weight: bold;
+                        font-size: 18px;
+                    }
+                    .receiving-section {
+                        border: 2px solid black;
+                        margin-bottom: 24px;
+                    }
+                    .receiving-row {
+                        display: flex;
+                    }
+                    .receiving-left {
+                        width: 60%;
+                        padding: 12px;
+                        border-right: 2px solid black;
+                    }
+                    .receiving-right {
+                        width: 40%;
+                        padding: 12px;
+                    }
+                    .table-section {
+                        border: 2px solid black;
+                        margin-bottom: 24px;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                    }
+                    th {
+                        border-right: 2px solid black;
+                        border-bottom: 2px solid black;
+                        padding: 8px;
+                        text-align: left;
+                        font-size: 12px;
+                        font-weight: bold;
+                    }
+                    th:last-child {
+                        border-right: none;
+                    }
+                    th.text-center {
+                        text-align: center;
+                    }
+                    td {
+                        border-right: 2px solid black;
+                        padding: 8px;
+                        font-size: 12px;
+                    }
+                    td:last-child {
+                        border-right: none;
+                    }
+                    .text-center {
+                        text-align: center;
+                    }
+                    .instructions-section {
+                        border: 2px solid black;
+                        margin-bottom: 24px;
+                    }
+                    .instructions-header {
+                        border-bottom: 2px solid black;
+                        padding: 12px;
+                        font-weight: bold;
+                        font-size: 12px;
+                    }
+                    .instructions-item {
+                        border-bottom: 1px solid black;
+                        padding: 12px;
+                        font-size: 12px;
+                        font-style: italic;
+                    }
+                    .instructions-address {
+                        padding: 12px;
+                        font-size: 12px;
+                    }
+                    .instructions-footer {
+                        border-top: 1px solid black;
+                        padding: 8px;
+                        font-size: 10px;
+                        color: #666;
+                    }
+                    .signature-section {
+                        margin-top: 32px;
+                    }
+                    .signature-label {
+                        font-weight: bold;
+                        font-size: 12px;
+                        margin-bottom: 16px;
+                    }
+                    .signature-box {
+                        border: 2px solid black;
+                        padding: 16px;
+                        min-height: 120px;
+                    }
+                    .signature-placeholder {
+                        font-size: 12px;
+                        color: #666;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <!-- Header -->
+                    <div class="header">
+                        <div class="header-row">
+                            <div class="header-section logo-section">
+                                <div class="logo-text">Q&C SERVICES</div>
+                                <div style="text-align: center; font-size: 10px;">
+                                    <div style="font-weight: 600;">MCP McCaughey</div>
+                                    <div>Consumer Products</div>
+                                </div>
+                            </div>
+                            <div class="header-section title-section">
+                                <div class="title-main">
+                                    <div class="title-label">QUALITY RECORD</div>
+                                    <div class="title-text">Sample Request Form</div>
+                                </div>
+                            </div>
+                            <div class="header-section qr-section">
+                                <div class="qr-code">QR-036-2</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Receiving Report Section -->
+                    <div class="receiving-section">
+                        <div class="receiving-row">
+                            <div class="receiving-left">
+                                <span style="font-weight: bold;">Receiving Report # PO # ${documentNumber}</span>
+                            </div>
+                            <div class="receiving-right">
+                                <span style="font-weight: bold;">Date Received: ${formattedDate}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Products Table -->
+                    <div class="table-section">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Product Code</th>
+                                    <th>Product Name</th>
+                                    <th>Lot #</th>
+                                    <th class="text-center">*QTY for Testing (units)</th>
+                                    <th class="text-center">**QTY for Q&C (units)</th>
+                                    <th class="text-center">***QTY for Retains (units)</th>
+                                    <th class="text-center">****QTY for Other samples (units)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableRows || '<tr><td colspan="7" style="padding: 16px; text-align: center; color: #666;">No data available</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Special Instructions Section -->
+                    <div class="instructions-section">
+                        <div class="instructions-header">
+                            Special Instructions (include shipping and handling details as applicable):
+                        </div>
+                        ${notesHtml}
+                        <div class="instructions-footer">
+                            (add or adjust rows as needed)
+                        </div>
+                    </div>
+
+                    <!-- Signature Section -->
+                    <div class="signature-section">
+                        <div class="signature-label">Prepared by:</div>
+                        <div class="signature-box">
+                            <div class="signature-placeholder">Signed by:</div>
+                        </div>
+                    </div>
+                </div>
+            </body>
+            </html>
+        `;
+    }
+
+    /**
+     * Format date for PDF display
+     */
+    private formatDateForPDF(dateString: string): string {
+        if (!dateString) {
+            return new Date().toLocaleDateString('en-US', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+            }).toUpperCase();
+        }
+        return new Date(dateString).toLocaleDateString('en-US', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+        }).toUpperCase();
     }
 }

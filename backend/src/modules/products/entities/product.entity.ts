@@ -13,6 +13,7 @@ import {
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ProductOrganizationRoleEntity } from './product-organization-role.entity';
 import { ProductTestingRequirementsEntity } from './product-testing-requirements.entity';
+import { ProductSampleRequirementsEntity } from './product-sample-requirements.entity';
 import { SpecificationsEntity } from './specifications.entity';
 import { PackagingComponentsEntity } from './packaging-components.entity';
 import { ChangeControlFormsEntity } from './change-control-forms.entity';
@@ -146,6 +147,11 @@ export class ProductEntity {
         cascade: true,
     })
     testingRequirements: ProductTestingRequirementsEntity[];
+
+    @OneToMany(() => ProductSampleRequirementsEntity, (sampleRequirement) => sampleRequirement.product, {
+        cascade: true,
+    })
+    sampleRequirements: ProductSampleRequirementsEntity[];
 
     @OneToMany(() => SpecificationsEntity, (specification) => specification.product, { cascade: true })
     specifications: SpecificationsEntity[];

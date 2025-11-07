@@ -9,6 +9,10 @@ import {
     ProductTestingRequirementsService,
     ProductTestingRequirementsResponseDto,
 } from '@/app/core/services/product-testing-requirements.service';
+import {
+    ProductSampleRequirementsService,
+    ProductSampleRequirementsResponseDto,
+} from '@/app/core/services/product-sample-requirements.service';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { OrganizationService } from '@/app/core/services/organization.service';
 import { LocalProductOrganizationRole, ProductFormData } from '../interfaces';
@@ -18,6 +22,7 @@ export class ProductFormService {
     private fb = inject(FormBuilder);
     private productService = inject(ProductService);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
+    private sampleRequirementsService = inject(ProductSampleRequirementsService);
     private clientRecordsService = inject(ClientRecordsService);
     private organizationService = inject(OrganizationService);
 
@@ -116,6 +121,7 @@ export class ProductFormService {
     loadProductData(productId: string): Observable<{
         organizationRoles: ProductOrganizationRoleResponseDto[];
         testingRequirements: ProductTestingRequirementsResponseDto[];
+        sampleRequirements: ProductSampleRequirementsResponseDto[];
     }> {
         return forkJoin({
             organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId).pipe(
@@ -142,14 +148,17 @@ export class ProductFormService {
                 }),
             ),
             testingRequirements: this.testingRequirementsService.getByProductId(productId),
+            sampleRequirements: this.sampleRequirementsService.getByProductId(productId),
         });
     }
 
     initializeFormData(): ProductFormData {
         return {
             localTestingRequirements: [],
+            localSampleRequirements: [],
             localOrganizationRoles: [],
             serverTestingRequirements: [],
+            serverSampleRequirements: [],
             serverOrganizationRoles: [],
         };
     }
