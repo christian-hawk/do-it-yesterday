@@ -1,11 +1,10 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { HttpParams } from '@angular/common/http';
 import { Observable, of, EMPTY } from 'rxjs';
-import { map, shareReplay, switchMap, expand, reduce, delay } from 'rxjs/operators';
-import { APP_CONFIG } from '@environments/environment';
+import { map, shareReplay, switchMap, expand, reduce, tap } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { ProductResponseDto, CreateProductRequestDto, UpdateProductRequestDto } from '@qc/shared';
-import { ResponsePaginatedWrapper } from '@/app/shared/dto';
+import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '@/app/shared/dto';
 
 type Product = ProductResponseDto;
 
@@ -18,44 +17,7 @@ export class ProductService extends ApiService {
     }
 
     // Cache for individual products
-    private productsCache = new Map<string, Observable<Product>>()
-
-    // Mock products for demo purposes
-    private mockProducts: Product[] = [
-        {
-            id: 'prod-1',
-            clientProductNumber: '100487',
-            productName: 'Zepzelca Lurbinectedin for injection, 4mg per vial',
-            din: '02520834',
-            npn: undefined,
-            fabricator: 'Fabricator and Primary Packager; Baxter Oncology, Germany',
-            size: '30ml vial',
-            dosageForm: 'Powder (Sterile) For IV injection, by infusion.',
-            qtyForFullTest: '60 vials',
-        } as Product,
-        {
-            id: 'prod-2',
-            clientProductNumber: '100670',
-            productName: 'Rylaze Asparaginase Erwinia chrysanthemi, Recombinant, 20mg/mL (10mg/0.5mL vial)',
-            din: '02530406',
-            npn: undefined,
-            fabricator: 'Jazz Pharmaceuticals',
-            size: '0.5mL vial',
-            dosageForm: 'Solution for injection',
-            qtyForFullTest: '10 vials',
-        } as Product,
-        {
-            id: 'prod-3',
-            clientProductNumber: '100123',
-            productName: 'Deftlelio (defibrotide sodium) 200mg/2.5mL vial',
-            din: '02485621',
-            npn: undefined,
-            fabricator: 'Gentium S.p.A., Italy',
-            size: '2.5mL vial',
-            dosageForm: 'Solution for infusion',
-            qtyForFullTest: '20 vials',
-        } as Product,
-    ];
+    private productsCache = new Map<string, Observable<Product>>();
 
     private fetchAllPages<T>(url: string): Observable<T[]> {
         const getPage = (pageNumber: number): Observable<ResponsePaginatedWrapper<T>> => {
@@ -76,7 +38,9 @@ export class ProductService extends ApiService {
     }
 
     getAllProducts(): Observable<Product[]> {
-        return this.fetchAllPages<Product>(this.productsApiUrl);
+        return this.fetchAllPages<Product>(this.productsApiUrl).pipe(
+            map((products) => products.map((product) => this.normalizeProduct(product))),
+        );
     }
 
     searchProducts(
@@ -84,59 +48,61 @@ export class ProductService extends ApiService {
         page: number = 1,
         limit: number = 50,
     ): Observable<{ items: Product[]; meta: any }> {
-        // Return mock data for demo purposes
-        const lowerSearch = searchTerm.toLowerCase();
-        const filtered = this.mockProducts.filter(
-            (product) =>
-                product.productName.toLowerCase().includes(lowerSearch) ||
-                product.clientProductNumber?.toLowerCase().includes(lowerSearch) ||
-                product.din?.toLowerCase().includes(lowerSearch) ||
-                product.npn?.toLowerCase().includes(lowerSearch),
-        );
+        const params = new HttpParams()
+            .set('page', page.toString())
+            .set('limit', limit.toString())
+            .set('search', searchTerm);
 
-        return of({
-            items: filtered,
-            meta: {
-                totalCount: filtered.length,
-                totalPages: 1,
-                currentPage: 1,
-                limit: limit,
-            },
-        }).pipe(delay(300));
+        return this.getPaginated<Product>('', params).pipe(
+            map((response: ResponsePaginatedWrapper<Product>) => ({
+                items: response.data.map((product) => this.normalizeProduct(product)),
+                meta: response.meta,
+            })),
+        );
     }
 
     getProduct(id: string): Observable<Product> {
-        // Return mock data for demo purposes
-        const product = this.mockProducts.find((p) => p.id === id);
-        if (product) {
-            return of(product).pipe(delay(300));
+        const cached = this.productsCache.get(id);
+        if (cached) {
+            return cached;
         }
-        
-        // If not found in mock data, return empty
-        return of({} as Product);
+
+        const request$ = this.get<Product>(`${id}`).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
+            shareReplay(1),
+        );
+
+        this.productsCache.set(id, request$);
+        return request$;
     }
 
     createProduct(productData: CreateProductRequestDto): Observable<Product> {
-        return this.http.post<any>(this.productsApiUrl, productData).pipe(map((response) => response.data));
+        return this.post<Product>('', productData).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
+            tap((product) => {
+                if (product?.id) {
+                    this.clearProductCache(product.id);
+                }
+            }),
+        );
     }
 
     updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
-        return this.http.patch<any>(`${this.productsApiUrl}/${id}`, productData).pipe(
-            map((response) => response.data),
-            switchMap((updatedProduct) => {
-                // Clear cache for this product after update
+        return this.patch<Product>(`${id}`, productData).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
+            tap((updatedProduct) => {
                 this.clearProductCache(id);
-                return of(updatedProduct);
+                if (updatedProduct?.id) {
+                    this.productsCache.set(updatedProduct.id, of(updatedProduct).pipe(shareReplay(1)));
+                }
             }),
         );
     }
 
     deleteProduct(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.productsApiUrl}/${id}`).pipe(
-            switchMap((result) => {
-                // Clear cache for this product after deletion
+        return this.deleteVoid(`${id}`).pipe(
+            tap(() => {
                 this.clearProductCache(id);
-                return of(result);
             }),
         );
     }
@@ -151,5 +117,17 @@ export class ProductService extends ApiService {
 
     private get productsApiUrl(): string {
         return `${this.apiUrl}/products`;
+    }
+
+    private normalizeProduct(product: Product): Product {
+        if (!product) {
+            return product;
+        }
+
+        return {
+            ...product,
+            createdAt: product.createdAt ? new Date(product.createdAt) : product.createdAt,
+            updatedAt: product.updatedAt ? new Date(product.updatedAt) : product.updatedAt,
+        } as Product;
     }
 }

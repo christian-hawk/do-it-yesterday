@@ -1,8 +1,10 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { MessageService, ConfirmationService } from 'primeng/api';
+import { forkJoin, of } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { AutoCompleteModule, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
@@ -18,11 +20,18 @@ import {
     ProductResponseDto,
     TestingStatus,
     YearlyTestRecordResponseDto,
+    CreateYearlyTestRecordRequestDto,
+    UpdateYearlyTestRecordRequestDto,
 } from '@qc/shared';
+
+type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate'> & {
+    testingCompleteDate: Date | null;
+};
 
 @Component({
     selector: 'qc-confirmatory-testing-form',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         CommonModule,
         ReactiveFormsModule,
@@ -303,7 +312,8 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
     isEditMode = computed(() => !!this.scheduleId());
     selectedProduct = signal<ProductResponseDto | null>(null);
     filteredProducts = signal<ProductResponseDto[]>([]);
-    yearlyTests = signal<any[]>([]);
+    yearlyTests = signal<EditableYearlyTest[]>([]);
+    existingYearlyTests = signal<EditableYearlyTest[]>([]);
     schedule = signal<ConfirmatoryTestingScheduleResponseDto | null>(null);
 
     testingStatusOptions = [
@@ -395,11 +405,14 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
             qtyForFullTest: schedule.qtyForFullTest,
         });
 
-        this.yearlyTests.set(
-            schedule.yearlyTests?.map((test) => ({
+        const editableTests = schedule.yearlyTests?.map((test) => this.toEditableYearlyTest(test)) || [];
+
+        this.yearlyTests.set(editableTests);
+        this.existingYearlyTests.set(
+            editableTests.map((test) => ({
                 ...test,
                 testingCompleteDate: test.testingCompleteDate ? new Date(test.testingCompleteDate) : null,
-            })) || [],
+            })),
         );
     }
 
@@ -410,18 +423,18 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
 
     addYearlyTest() {
         const currentTests = this.yearlyTests();
-        const currentYear = new Date().getFullYear();
-        
+        const nextYear = this.getNextAvailableYear();
+
         this.yearlyTests.set([
             ...currentTests,
             {
-                year: currentYear,
+                year: nextYear,
                 lotNumber: '',
                 bulkLotNumber: '',
                 testingStatus: TestingStatus.NOT_SCHEDULED,
                 testingCompleteDate: null,
                 notes: '',
-            },
+            } as EditableYearlyTest,
         ]);
     }
 
@@ -432,6 +445,9 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
 
     saveSchedule() {
         if (this.isEditMode()) {
+            if (!this.validateYearlyTests()) {
+                return;
+            }
             // In edit mode, we only update yearly tests
             this.saving.set(true);
             this.saveYearlyTests(this.scheduleId()!);
@@ -452,6 +468,10 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
                     summary: 'Validation Error',
                     detail: 'Please select a product',
                 });
+                return;
+            }
+
+            if (!this.validateYearlyTests()) {
                 return;
             }
 
@@ -495,15 +515,238 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
     }
 
     saveYearlyTests(scheduleId: string) {
-        // For now, we'll just show success and navigate
-        // In production, you'd need to handle creating/updating/deleting yearly tests
-        this.messageService.add({
-            severity: 'success',
-            summary: 'Success',
-            detail: `Schedule ${this.isEditMode() ? 'updated' : 'created'} successfully`,
+        const currentTests = this.yearlyTests();
+        const existingTests = this.existingYearlyTests();
+
+        const createOperations = currentTests
+            .filter((test) => !test.id)
+            .map((test) => this.confirmatoryTestingService.addYearlyTest(scheduleId, this.buildCreatePayload(test)));
+
+        const updateOperations = currentTests
+            .filter((test): test is EditableYearlyTest & { id: string } => !!test.id)
+            .filter((test) => this.hasYearlyTestChanged(existingTests.find((item) => item.id === test.id), test))
+            .map((test) =>
+                this.confirmatoryTestingService.updateYearlyTest(
+                    scheduleId,
+                    test.id!,
+                    this.buildUpdatePayload(test),
+                ),
+            );
+
+        const deleteOperations = existingTests
+            .filter((test) => test.id && !currentTests.some((current) => current.id === test.id))
+            .map((test) => this.confirmatoryTestingService.deleteYearlyTest(scheduleId, test.id!));
+
+        const operations = [...createOperations, ...updateOperations, ...deleteOperations];
+        const execution$ = operations.length
+            ? forkJoin(operations).pipe(map(() => null))
+            : of(null);
+
+        execution$.subscribe({
+            next: () => {
+                this.confirmatoryTestingService.clearScheduleCache(scheduleId);
+                this.confirmatoryTestingService.clearAllSchedulesCache();
+
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Success',
+                    detail: `Schedule ${this.isEditMode() ? 'updated' : 'created'} successfully`,
+                });
+
+                this.existingYearlyTests.set(
+                    this.yearlyTests().map((test) => ({
+                        ...test,
+                        testingCompleteDate: test.testingCompleteDate ? new Date(test.testingCompleteDate) : null,
+                    })),
+                );
+
+                this.saving.set(false);
+                this.router.navigate(['/reports/confirmatory-testing', scheduleId]);
+            },
+            error: (error: unknown) => {
+                console.error('Error saving yearly tests:', error);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Failed to save yearly tests',
+                });
+                this.saving.set(false);
+            },
         });
-        this.saving.set(false);
-        this.router.navigate(['/reports/confirmatory-testing', scheduleId]);
+    }
+
+    private toEditableYearlyTest(test: YearlyTestRecordResponseDto): EditableYearlyTest {
+        return {
+            ...test,
+            testingCompleteDate: test.testingCompleteDate ? new Date(test.testingCompleteDate) : null,
+        } as EditableYearlyTest;
+    }
+
+    private buildCreatePayload(test: EditableYearlyTest): CreateYearlyTestRecordRequestDto {
+        return {
+            year: Number(test.year),
+            lotNumber: this.normalizeOptionalString(test.lotNumber),
+            bulkLotNumber: this.normalizeOptionalString(test.bulkLotNumber),
+            testingStatus: test.testingStatus,
+            testingCompleteDate: this.formatDateForApi(test.testingCompleteDate) ?? undefined,
+            notes: this.normalizeOptionalString(test.notes),
+        };
+    }
+
+    private buildUpdatePayload(test: EditableYearlyTest): UpdateYearlyTestRecordRequestDto {
+        const payload: UpdateYearlyTestRecordRequestDto = {
+            year: Number(test.year),
+            testingStatus: test.testingStatus,
+        };
+
+        const lotNumber = this.normalizeOptionalStringForUpdate(test.lotNumber);
+        if (lotNumber !== undefined) {
+            (payload as any).lotNumber = lotNumber;
+        }
+
+        const bulkLotNumber = this.normalizeOptionalStringForUpdate(test.bulkLotNumber);
+        if (bulkLotNumber !== undefined) {
+            (payload as any).bulkLotNumber = bulkLotNumber;
+        }
+
+        const formattedDate = this.formatDateForApi(test.testingCompleteDate);
+        if (formattedDate === null) {
+            (payload as any).testingCompleteDate = null;
+        } else if (formattedDate !== undefined) {
+            payload.testingCompleteDate = formattedDate;
+        }
+
+        const notes = this.normalizeOptionalStringForUpdate(test.notes);
+        if (notes !== undefined) {
+            (payload as any).notes = notes;
+        }
+
+        return payload;
+    }
+
+    private hasYearlyTestChanged(original: EditableYearlyTest | undefined, updated: EditableYearlyTest): boolean {
+        if (!original) {
+            return true;
+        }
+
+        const normalizeText = (value?: string | null) => value?.trim() ?? '';
+
+        const hasChangedField =
+            Number(original.year) !== Number(updated.year) ||
+            normalizeText(original.lotNumber) !== normalizeText(updated.lotNumber) ||
+            normalizeText(original.bulkLotNumber) !== normalizeText(updated.bulkLotNumber) ||
+            original.testingStatus !== updated.testingStatus ||
+            normalizeText(original.notes) !== normalizeText(updated.notes);
+
+        const originalDate = this.formatDateForComparison(original.testingCompleteDate);
+        const updatedDate = this.formatDateForComparison(updated.testingCompleteDate);
+
+        return hasChangedField || originalDate !== updatedDate;
+    }
+
+    private normalizeOptionalString(value?: string | null): string | undefined {
+        const trimmed = value?.trim();
+        return trimmed ? trimmed : undefined;
+    }
+
+    private normalizeOptionalStringForUpdate(value?: string | null): string | null | undefined {
+        const trimmed = value?.trim();
+        return trimmed ? trimmed : null;
+    }
+
+    private formatDateForApi(value: Date | string | null | undefined): string | null | undefined {
+        if (value === null) {
+            return null;
+        }
+        if (!value) {
+            return undefined;
+        }
+
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return undefined;
+        }
+
+        return date.toISOString().split('T')[0];
+    }
+
+    private formatDateForComparison(value: Date | string | null | undefined): string | null {
+        if (!value) {
+            return null;
+        }
+
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return null;
+        }
+
+        return date.toISOString().split('T')[0];
+    }
+
+    private validateYearlyTests(): boolean {
+        const tests = this.yearlyTests();
+
+        if (!tests.length) {
+            return true;
+        }
+
+        const seenYears = new Set<number>();
+
+        for (let index = 0; index < tests.length; index++) {
+            const rawYear = tests[index]?.year;
+            const year = Number(rawYear);
+
+            if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+                this.messageService.add({
+                    severity: 'warn',
+                    summary: 'Validation Error',
+                    detail: `Year must be a whole number between 2000 and 2100 (row ${index + 1}).`,
+                });
+                return false;
+            }
+
+            if (seenYears.has(year)) {
+                this.messageService.add({
+                    severity: 'warn',
+                    summary: 'Validation Error',
+                    detail: 'Each yearly test must have a unique year.',
+                });
+                return false;
+            }
+
+            seenYears.add(year);
+        }
+
+        return true;
+    }
+
+    private getNextAvailableYear(): number {
+        const currentYear = new Date().getFullYear();
+        const tests = this.yearlyTests();
+        const years = tests
+            .map((test) => Number(test.year))
+            .filter((year) => Number.isInteger(year) && year >= 2000 && year <= 2100);
+
+        if (!years.length) {
+            return Math.min(Math.max(currentYear, 2000), 2100);
+        }
+
+        const existingYears = new Set(years);
+        let candidate = Math.max(...years) + 1;
+
+        if (candidate < 2000) {
+            candidate = 2000;
+        }
+
+        while (candidate <= 2100 && existingYears.has(candidate)) {
+            candidate += 1;
+        }
+
+        if (candidate > 2100) {
+            return 2100;
+        }
+
+        return candidate;
     }
 }
 
