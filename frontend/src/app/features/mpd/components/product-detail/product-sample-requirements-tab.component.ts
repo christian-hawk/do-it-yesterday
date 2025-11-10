@@ -36,7 +36,16 @@ import {
                         <td>{{ item.qtyForQc || '-' }}</td>
                         <td>{{ item.qtyForRetains || '-' }}</td>
                         <td>{{ item.qtyForOtherSamples || '-' }}</td>
-                        <td>{{ item.notes || '-' }}</td>
+                         <td>
+                            <div class="text-sm">
+                                <div *ngIf="item.noteForTesting" class="mb-1"><strong>Testing:</strong> {{ item.noteForTesting }}</div>
+                                <div *ngIf="item.noteForQc" class="mb-1"><strong>Q&C:</strong> {{ item.noteForQc }}</div>
+                                <div *ngIf="item.noteForRetains" class="mb-1"><strong>Retains:</strong> {{ item.noteForRetains }}</div>
+                                <div *ngIf="item.noteForOtherSamples" class="mb-1"><strong>Other:</strong> {{ item.noteForOtherSamples }}</div>
+                                <div *ngIf="item.notes">{{ item.notes }}</div>
+                                <span *ngIf="!item.noteForTesting && !item.noteForQc && !item.noteForRetains && !item.noteForOtherSamples && !item.notes">-</span>
+                            </div>
+                        </td>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="emptymessage">

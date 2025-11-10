@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, ForbiddenException, HttpStatus } from '@nestjs/common';
 import { Request } from 'express';
 import { In } from 'typeorm';
 import { ShipmentsRepository } from './repositories/shipments.repository';
@@ -1828,6 +1828,7 @@ export class ShipmentsService {
         // Clear existing validations
         await this.fieldValidationService.clearDocumentValidations(documentId);
 
+
         // Map field keys to validation types based on document type
         const validationMap = this.getValidationMapForDocumentType((document as any).type);
 
@@ -2031,62 +2032,63 @@ export class ShipmentsService {
             return {
                 ...commonValidations,
                 // Product name validations
-                'metadata.product_name': ValidationType.COM_PRODUCT_NAME,
+                'product_identification.product_name': ValidationType.COM_PRODUCT_NAME,
                 product_name: ValidationType.COM_PRODUCT_NAME,
 
                 // Strength/Potency validations
-                'metadata.strength_potency': ValidationType.COM_STRENGTH_POTENCY,
+                'product_identification.strength_potency': ValidationType.COM_STRENGTH_POTENCY,
                 strength: ValidationType.COM_STRENGTH_POTENCY,
                 potency: ValidationType.COM_STRENGTH_POTENCY,
                 strength_potency: ValidationType.COM_STRENGTH_POTENCY,
 
                 // Package size/type validations
-                'metadata.package_size_type': ValidationType.COM_PACKAGE_SIZE_TYPE,
+                'product_identification.package_size_type': ValidationType.COM_PACKAGE_SIZE_TYPE,
                 package_size: ValidationType.COM_PACKAGE_SIZE_TYPE,
                 package_type: ValidationType.COM_PACKAGE_SIZE_TYPE,
                 packaging_type: ValidationType.COM_PACKAGE_SIZE_TYPE,
 
                 // Marketing authorization number validations
-                'metadata.marketing_authorization_number': ValidationType.COM_MARKETING_AUTH_NUMBER,
+                'regulatory_information.marketing_authorization_number': ValidationType.COM_MARKETING_AUTH_NUMBER,
                 marketing_authorization_number: ValidationType.COM_MARKETING_AUTH_NUMBER,
                 din: ValidationType.COM_MARKETING_AUTH_NUMBER,
                 npn: ValidationType.COM_MARKETING_AUTH_NUMBER,
 
                 // Manufacturing site name validations
-                'metadata.manufacturing_site_name': ValidationType.COM_MANUFACTURING_SITE_NAME,
+                'manufacturing_site_information.site_name': ValidationType.COM_MANUFACTURING_SITE_NAME,
                 manufacturing_site_name: ValidationType.COM_MANUFACTURING_SITE_NAME,
                 manufacturer_name: ValidationType.COM_MANUFACTURING_SITE_NAME,
 
                 // Manufacturing site address validations
-                'metadata.manufacturing_site_address': ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
+                'manufacturing_site_information.site_address': ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
                 manufacturing_site_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
                 manufacturer_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
 
                 // Master manufacturing document validations
-                'metadata.master_manufacturing_document_number': ValidationType.COM_MASTER_MANUFACTURING_DOC,
-                master_manufacturing_document: ValidationType.COM_MASTER_MANUFACTURING_DOC,
-                manufacturing_document_number: ValidationType.COM_MASTER_MANUFACTURING_DOC,
+                // 'documentation_references.master_manufacturing_document': ValidationType.COM_MASTER_MANUFACTURING_DOC,
+                // master_manufacturing_document: ValidationType.COM_MASTER_MANUFACTURING_DOC,
+                // manufacturing_document_number: ValidationType.COM_MASTER_MANUFACTURING_DOC,
 
                 // Master manufacturing revision validations
-                'metadata.master_manufacturing_document_revision': ValidationType.COM_MASTER_MANUFACTURING_REVISION,
-                master_manufacturing_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
-                manufacturing_document_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+                // 'documentation_references.master_manufacturing_revision': ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+                // master_manufacturing_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
+                // manufacturing_document_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
 
-                // Master packaging document validations
-                'metadata.master_packaging_document_number': ValidationType.COM_MASTER_PACKAGING_DOC,
-                master_packaging_document: ValidationType.COM_MASTER_PACKAGING_DOC,
-                packaging_document_number: ValidationType.COM_MASTER_PACKAGING_DOC,
+                // // Master packaging document validations
+                // 'documentation_references.master_packaging_document': ValidationType.COM_MASTER_PACKAGING_DOC,
+                // master_packaging_document: ValidationType.COM_MASTER_PACKAGING_DOC,
+                // packaging_document_number: ValidationType.COM_MASTER_PACKAGING_DOC,
 
                 // Master packaging revision validations
-                'metadata.master_packaging_document_revision': ValidationType.COM_MASTER_PACKAGING_REVISION,
-                master_packaging_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
-                packaging_document_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
+                // 'documentation_references.master_packaging_revision': ValidationType.COM_MASTER_PACKAGING_REVISION,
+                // master_packaging_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
+                // packaging_document_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
 
                 // Lot number consistency validations
-                'metadata.lot_number': ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+                'product_identification.lot_batch_number': ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 batch_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 batch_lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
+
             };
         }
 
@@ -2301,7 +2303,7 @@ export class ShipmentsService {
 
         const result = await this.getDocumentProvision(shipmentId, user);
         console.log('📤 Returning saved data:', JSON.stringify(result, null, 2));
-        
+
         return result;
     }
 
@@ -2408,7 +2410,7 @@ export class ShipmentsService {
                 throw new ForbiddenException('You do not have access to this shipment');
             }
         }
-       
+
 
         // Get form data
         const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
@@ -2426,7 +2428,7 @@ export class ShipmentsService {
         }
 
         // Generate PDF using puppeteer
-        const pdfBuffer = await this.generateSampleRequestPDF_Internal(validData, generatedDate, documentNumber,lotNumber);
+        const pdfBuffer = await this.generateSampleRequestPDF_Internal(validData, generatedDate, documentNumber, lotNumber);
 
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader(
@@ -2439,19 +2441,25 @@ export class ShipmentsService {
     /**
      * Internal method to generate PDF using puppeteer
      */
-    private async generateSampleRequestPDF_Internal(data: any[], generatedDate: string, documentNumber: string,lotNumber: string): Promise<Buffer> {
+    private async generateSampleRequestPDF_Internal(data: any[], generatedDate: string, documentNumber: string, lotNumber: string): Promise<Buffer> {
         const puppeteer = require('puppeteer');
-        
+
         try {
             const browser = await puppeteer.launch({
                 headless: true,
-                args: ['--no-sandbox', '--disable-setuid-sandbox'],
+                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
+                args: [
+                    '--no-sandbox',
+                    '--disable-setuid-sandbox',
+                    '--disable-dev-shm-usage',
+                    '--disable-gpu',
+                ],
             });
 
             const page = await browser.newPage();
 
             // Generate HTML from template
-            const html = this.generateSampleRequestHTML(data, generatedDate, documentNumber,lotNumber);
+            const html = this.generateSampleRequestHTML(data, generatedDate, documentNumber, lotNumber);
 
             await page.setContent(html, { waitUntil: 'networkidle0' });
 
@@ -2479,10 +2487,10 @@ export class ShipmentsService {
     /**
      * Generate HTML template for sample request form
      */
-    private generateSampleRequestHTML(data: any[], generatedDate: string, documentNumber: string,lotNumber:string): string {
+    private generateSampleRequestHTML(data: any[], generatedDate: string, documentNumber: string, lotNumber: string): string {
         const formattedDate = this.formatDateForPDF(generatedDate);
 
-       
+
         const tableRows = data
             .map((item) => {
                 if (!item.sampleRequirements || item.sampleRequirements.length === 0) {
@@ -2519,9 +2527,72 @@ export class ShipmentsService {
             .filter((req: any) => req.notes && req.notes.trim())
             .map((req: any) => req.notes.trim());
 
-        const notesHtml = allNotes.length > 0
-            ? allNotes.map(note => `<div class="instructions-item">${note}</div>`).join('')
-            : `<div class="instructions-item">* Quantity to be sent to Testing Laboratory</div>
+        // Build special instructions with new note fields
+        let notesHtml = '';
+
+        // Collect notes for each category
+        const notesForTesting = data
+            .flatMap((item: any) => item.sampleRequirements || [])
+            .filter((req: any) => req.noteForTesting && req.noteForTesting.trim())
+            .map((req: any) => req.noteForTesting.trim());
+
+        const notesForQc = data
+            .flatMap((item: any) => item.sampleRequirements || [])
+            .filter((req: any) => req.noteForQc && req.noteForQc.trim())
+            .map((req: any) => req.noteForQc.trim());
+
+        const notesForRetains = data
+            .flatMap((item: any) => item.sampleRequirements || [])
+            .filter((req: any) => req.noteForRetains && req.noteForRetains.trim())
+            .map((req: any) => req.noteForRetains.trim());
+
+        const notesForOtherSamples = data
+            .flatMap((item: any) => item.sampleRequirements || [])
+            .filter((req: any) => req.noteForOtherSamples && req.noteForOtherSamples.trim())
+            .map((req: any) => req.noteForOtherSamples.trim());
+
+        if (allNotes.length > 0 || notesForTesting.length > 0 || notesForQc.length > 0 || notesForRetains.length > 0 || notesForOtherSamples.length > 0) {
+            // Build HTML with collected notes
+            notesHtml = '';
+
+            if (notesForTesting.length > 0) {
+                notesHtml += `<div class="instructions-item">* Quantity to be sent to Testing Laboratory<br/>${notesForTesting.join('<br/>')}</div>`;
+            } else {
+                notesHtml += `<div class="instructions-item">* Quantity to be sent to Testing Laboratory</div>`;
+            }
+
+            if (notesForQc.length > 0) {
+                notesHtml += `<div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)<br/>${notesForQc.join('<br/>')}</div>`;
+            } else {
+                notesHtml += `<div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)</div>`;
+            }
+
+            notesHtml += `<div class="instructions-address">
+                   <div style="font-weight: bold; margin-bottom: 8px;">Quality & Compliance Services Inc.</div>
+                   <div>2000 Argentia Road, Plaza 2, Suite 220</div>
+                   <div>Mississauga, ON</div>
+                   <div>L5N 1V8</div>
+               </div>`;
+
+            if (notesForRetains.length > 0) {
+                notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample<br/>${notesForRetains.join('<br/>')}</div>`;
+            } else {
+                notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample</div>`;
+            }
+
+            if (notesForOtherSamples.length > 0) {
+                notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)<br/>${notesForOtherSamples.join('<br/>')}</div>`;
+            } else {
+                notesHtml += `<div class="instructions-item" style="border-top: 1px solid black;">**** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
+            }
+
+            // Add any additional general notes
+            if (allNotes.length > 0) {
+                notesHtml += allNotes.map(note => `<div class="instructions-item">${note}</div>`).join('');
+            }
+        } else {
+            // Default template if no notes
+            notesHtml = `<div class="instructions-item">* Quantity to be sent to Testing Laboratory</div>
                <div class="instructions-item">** Quantity to be sent to Quality Control Officer (Q&C)</div>
                <div class="instructions-address">
                    <div style="font-weight: bold; margin-bottom: 8px;">Quality & Compliance Services Inc.</div>
@@ -2530,7 +2601,8 @@ export class ShipmentsService {
                    <div>L5N 1V8</div>
                </div>
                <div class="instructions-item" style="border-top: 1px solid black;">*** Quantity to be stored at the warehouse as retention sample</div>
-               <div class="instructions-item" style="border-top: 1px solid black;">****Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
+               <div class="instructions-item" style="border-top: 1px solid black;">**** Quantity requested as Other samples (specify if requested by Client, Health Canada etc.)</div>`;
+        }
 
         return `
             <!DOCTYPE html>

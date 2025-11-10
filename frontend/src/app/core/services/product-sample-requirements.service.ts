@@ -12,6 +12,10 @@ export interface ProductSampleRequirementsResponseDto {
     qtyForQc: string;
     qtyForRetains: string;
     qtyForOtherSamples: string;
+    noteForTesting?: string;
+    noteForQc?: string;
+    noteForRetains?: string;
+    noteForOtherSamples?: string;
     notes?: string;
     createdAt: Date;
     updatedAt: Date;
@@ -23,6 +27,10 @@ export interface CreateProductSampleRequirementDto {
     qtyForQc: string;
     qtyForRetains: string;
     qtyForOtherSamples: string;
+    noteForTesting?: string;
+    noteForQc?: string;
+    noteForRetains?: string;
+    noteForOtherSamples?: string;
     notes?: string;
 }
 

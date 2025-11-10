@@ -54,7 +54,16 @@ import {
                         <td>{{ item.qtyForQc || '-' }}</td>
                         <td>{{ item.qtyForRetains || '-' }}</td>
                         <td>{{ item.qtyForOtherSamples || '-' }}</td>
-                        <td>{{ item.notes || '-' }}</td>
+                        <td>
+                            <div class="text-sm">
+                                <div *ngIf="item.noteForTesting" class="mb-1"><strong>Testing:</strong> {{ item.noteForTesting }}</div>
+                                <div *ngIf="item.noteForQc" class="mb-1"><strong>Q&C:</strong> {{ item.noteForQc }}</div>
+                                <div *ngIf="item.noteForRetains" class="mb-1"><strong>Retains:</strong> {{ item.noteForRetains }}</div>
+                                <div *ngIf="item.noteForOtherSamples" class="mb-1"><strong>Other:</strong> {{ item.noteForOtherSamples }}</div>
+                                <div *ngIf="item.notes">{{ item.notes }}</div>
+                                <span *ngIf="!item.noteForTesting && !item.noteForQc && !item.noteForRetains && !item.noteForOtherSamples && !item.notes">-</span>
+                            </div>
+                        </td>
                         <td>
                             <p-button
                                 icon="pi pi-pencil"
@@ -186,6 +195,10 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
                     qtyForQc: data.qtyForQc,
                     qtyForRetains: data.qtyForRetains,
                     qtyForOtherSamples: data.qtyForOtherSamples,
+                    noteForTesting: data.noteForTesting || '',
+                    noteForQc: data.noteForQc || '',
+                    noteForRetains: data.noteForRetains || '',
+                    noteForOtherSamples: data.noteForOtherSamples || '',
                     notes: data.notes || '',
                     createdAt: new Date(),
                     updatedAt: new Date(),
@@ -229,6 +242,10 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
             qtyForQc: requirement.qtyForQc,
             qtyForRetains: requirement.qtyForRetains,
             qtyForOtherSamples: requirement.qtyForOtherSamples,
+            noteForTesting: requirement.noteForTesting,
+            noteForQc: requirement.noteForQc,
+            noteForRetains: requirement.noteForRetains,
+            noteForOtherSamples: requirement.noteForOtherSamples,
             notes: requirement.notes,
         };
         this.displayDialog = true;

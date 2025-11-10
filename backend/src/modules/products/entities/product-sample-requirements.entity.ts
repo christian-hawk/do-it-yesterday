@@ -45,6 +45,22 @@ export class ProductSampleRequirementsEntity {
     @Column({ type: 'varchar', length: 100, name: 'qty_for_other_samples' })
     qtyForOtherSamples: string;
 
+    @ApiProperty({ example: 'Testing notes', description: 'Notes for testing', required: false })
+    @Column({ type: 'text', nullable: true, name: 'note_for_testing' })
+    noteForTesting: string;
+
+    @ApiProperty({ example: 'Q&C notes', description: 'Notes for Q&C', required: false })
+    @Column({ type: 'text', nullable: true, name: 'note_for_qc' })
+    noteForQc: string;
+
+    @ApiProperty({ example: 'Retains notes', description: 'Notes for retains', required: false })
+    @Column({ type: 'text', nullable: true, name: 'note_for_retains' })
+    noteForRetains: string;
+
+    @ApiProperty({ example: 'Other samples notes', description: 'Notes for other samples', required: false })
+    @Column({ type: 'text', nullable: true, name: 'note_for_other_samples' })
+    noteForOtherSamples: string;
+
     @ApiProperty({ example: 'Additional notes', description: 'Optional notes', required: false })
     @Column({ type: 'text', nullable: true, name: 'notes' })
     notes: string;

@@ -68,7 +68,7 @@ export class ProductController {
         private readonly changeControlFormsService: ChangeControlFormsService,
         private readonly deviationsService: DeviationsService,
         private readonly mlJobStatusService: MLJobStatusService,
-    ) {}
+    ) { }
 
     @Post()
     @ApiOperation({ summary: 'Create a new product' })
@@ -453,70 +453,6 @@ export class ProductController {
         };
     }
 
-    @Post('sample-request-form/generate-pdf')
-    @ApiOperation({ summary: 'Generate sample request form PDF for selected products' })
-    @ApiBody({
-        schema: {
-            type: 'object',
-            properties: {
-                productIds: {
-                    type: 'array',
-                    items: { type: 'string', format: 'uuid' },
-                    description: 'Array of product IDs to include in the sample request form',
-                },
-            },
-            required: ['productIds'],
-        },
-    })
-    @ApiResponse({
-        status: 200,
-        description: 'PDF file generated successfully',
-        content: {
-            'application/pdf': {
-                schema: {
-                    type: 'string',
-                    format: 'binary',
-                },
-            },
-        },
-    })
-    async generateSampleRequestPDF(
-        @Body() body: { productIds: string[] },
-        @Res() res: Response,
-    ): Promise<void> {
-        // Fetch products and their sample requirements
-        const productsWithRequirements = await Promise.all(
-            body.productIds.map(async (productId) => {
-                const product = await this.productService.findOne(productId);
-                const sampleRequirements = await this.productSampleRequirementsService.findByProductId(productId);
-                return {
-                    product,
-                    sampleRequirements,
-                };
-            }),
-        );
-
-        // Filter out products without sample requirements
-        const validData = productsWithRequirements.filter(
-            (item) => item.sampleRequirements && item.sampleRequirements.length > 0,
-        );
-
-        if (validData.length === 0) {
-            throw new BadRequestException(
-                'Selected products do not have any sample requirements. Please add sample requirements to the products first.',
-            );
-        }
-
-        const generatedDate = new Date().toISOString();
-        const pdfBuffer = await this.productSampleRequirementsService.generatePDF(validData, generatedDate);
-
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader(
-            'Content-Disposition',
-            `attachment; filename=sample-request-form-${new Date().toISOString().split('T')[0]}.pdf`,
-        );
-        res.send(pdfBuffer);
-    }
 
     // Specifications endpoints
     @Get(':id/specifications')

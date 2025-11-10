@@ -11,6 +11,10 @@ export interface SampleRequirementData {
     qtyForQc: string;
     qtyForRetains: string;
     qtyForOtherSamples: string;
+    noteForTesting?: string;
+    noteForQc?: string;
+    noteForRetains?: string;
+    noteForOtherSamples?: string;
     notes?: string;
 }
 
@@ -71,6 +75,20 @@ function requiredNonEmpty(control: any) {
                     </div>
 
                     <div>
+                        <label for="noteForTesting" class="block text-sm font-medium text-gray-700 mb-1">
+                            Note for Testing
+                        </label>
+                        <textarea
+                            pInputTextarea
+                            id="noteForTesting"
+                            formControlName="noteForTesting"
+                            rows="2"
+                            placeholder="Additional notes for testing..."
+                            class="w-full"
+                        ></textarea>
+                    </div>
+
+                    <div>
                         <label for="qtyForQc" class="block text-sm font-medium text-gray-700 mb-1">
                             QTY for Q&C (units) <span class="text-red-500">*</span>
                         </label>
@@ -91,6 +109,20 @@ function requiredNonEmpty(control: any) {
                     </div>
 
                     <div>
+                        <label for="noteForQc" class="block text-sm font-medium text-gray-700 mb-1">
+                            Note for Q&C
+                        </label>
+                        <textarea
+                            pInputTextarea
+                            id="noteForQc"
+                            formControlName="noteForQc"
+                            rows="2"
+                            placeholder="Additional notes for Q&C..."
+                            class="w-full"
+                        ></textarea>
+                    </div>
+
+                    <div>
                         <label for="qtyForRetains" class="block text-sm font-medium text-gray-700 mb-1">
                             QTY for Retains (units) <span class="text-red-500">*</span>
                         </label>
@@ -107,6 +139,20 @@ function requiredNonEmpty(control: any) {
                         >
                             Quantity for retains is required
                         </small>
+                    </div>
+
+                    <div>
+                        <label for="noteForRetains" class="block text-sm font-medium text-gray-700 mb-1">
+                            Note for Retains
+                        </label>
+                        <textarea
+                            pInputTextarea
+                            id="noteForRetains"
+                            formControlName="noteForRetains"
+                            rows="2"
+                            placeholder="Additional notes for retains..."
+                            class="w-full"
+                        ></textarea>
                     </div>
 
                     <div>
@@ -130,6 +176,21 @@ function requiredNonEmpty(control: any) {
                     </div>
 
                     <div>
+                        <label for="noteForOtherSamples" class="block text-sm font-medium text-gray-700 mb-1">
+                            Note for Other Samples
+                        </label>
+                        <textarea
+                            pInputTextarea
+                            id="noteForOtherSamples"
+                            formControlName="noteForOtherSamples"
+                            rows="2"
+                            placeholder="Specify if requested by Client, Health Canada etc..."
+                            class="w-full"
+                        ></textarea>
+                    </div>
+    
+                    <!--
+                    <div>
                         <label for="notes" class="block text-sm font-medium text-gray-700 mb-1"> Notes (Optional) </label>
                         <textarea
                             pInputTextarea
@@ -140,6 +201,7 @@ function requiredNonEmpty(control: any) {
                             class="w-full"
                         ></textarea>
                     </div>
+                    -->
                 </div>
 
                 <div class="flex justify-end gap-2 mt-6">
@@ -179,9 +241,13 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
         this.form = this.fb.group({
             packageSize: [this.initialData?.packageSize || '', [Validators.required, requiredNonEmpty]],
             qtyForTesting: [this.initialData?.qtyForTesting || '', [Validators.required, requiredNonEmpty]],
+            noteForTesting: [this.initialData?.noteForTesting || ''],
             qtyForQc: [this.initialData?.qtyForQc || '', [Validators.required, requiredNonEmpty]],
+            noteForQc: [this.initialData?.noteForQc || ''],
             qtyForRetains: [this.initialData?.qtyForRetains || '', [Validators.required, requiredNonEmpty]],
+            noteForRetains: [this.initialData?.noteForRetains || ''],
             qtyForOtherSamples: [this.initialData?.qtyForOtherSamples || '', [Validators.required, requiredNonEmpty]],
+            noteForOtherSamples: [this.initialData?.noteForOtherSamples || ''],
             notes: [this.initialData?.notes || ''],
         });
     }
@@ -191,9 +257,13 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
             this.form.patchValue({
                 packageSize: this.initialData.packageSize || '',
                 qtyForTesting: this.initialData.qtyForTesting || '',
+                noteForTesting: this.initialData.noteForTesting || '',
                 qtyForQc: this.initialData.qtyForQc || '',
+                noteForQc: this.initialData.noteForQc || '',
                 qtyForRetains: this.initialData.qtyForRetains || '',
+                noteForRetains: this.initialData.noteForRetains || '',
                 qtyForOtherSamples: this.initialData.qtyForOtherSamples || '',
+                noteForOtherSamples: this.initialData.noteForOtherSamples || '',
                 notes: this.initialData.notes || '',
             });
         }

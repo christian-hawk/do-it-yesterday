@@ -72,7 +72,8 @@ export class ProductSampleRequirementsService {
         try {
             const browser = await puppeteer.launch({
                 headless: true,
-                args: ['--no-sandbox', '--disable-setuid-sandbox'],
+                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium-browser',
+                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
             });
 
             const page = await browser.newPage();
@@ -407,16 +408,20 @@ export class ProductSampleRequirementsService {
 
     private formatDate(dateString: string): string {
         if (!dateString) {
-            return new Date().toLocaleDateString('en-US', {
+            return new Date()
+                .toLocaleDateString('en-US', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                })
+                .toUpperCase();
+        }
+        return new Date(dateString)
+            .toLocaleDateString('en-US', {
                 day: '2-digit',
                 month: 'short',
                 year: 'numeric',
-            }).toUpperCase();
-        }
-        return new Date(dateString).toLocaleDateString('en-US', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-        }).toUpperCase();
+            })
+            .toUpperCase();
     }
 }
