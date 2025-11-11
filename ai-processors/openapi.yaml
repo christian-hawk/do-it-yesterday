@@ -214,6 +214,11 @@ paths:
                     llmTokenUsage:
                       prompt_tokens: 38967
                       completion_tokens: 22827
+                    docTypeValidation:
+                      valid: true
+                      title_found: true
+                      reason: null
+                      page_text_preview: "Invoice #12345..."
                     validationResult:
                       validation_status: VALID
                       validation_error: null
@@ -232,6 +237,11 @@ paths:
                     llmTokenUsage:
                       prompt_tokens: 45231
                       completion_tokens: 28945
+                    docTypeValidation:
+                      valid: true
+                      title_found: true
+                      reason: null
+                      page_text_preview: "Client Information Record..."
                     validationResult:
                       validation_status: LOW_CONFIDENCE
                       validation_error: "$.client_name: Missing required field\n$.email: 'invalid-email' is not a valid email"
@@ -401,8 +411,166 @@ components:
               type: integer
               description: Number of tokens in the LLM response
               example: 22827
+        docTypeValidation:
+          allOf:
+            - $ref: '#/components/schemas/DocTypeValidation'
+          description: Document type validation result - only present when COMPLETED or FAILED
         validationResult:
           $ref: '#/components/schemas/ValidationResult'
+
+    GetJobResponseUnfinished:
+      type: object
+      description: |-
+        Response for jobs in PENDING or RUNNING state.
+        Result fields may be partially populated during RUNNING state as pipeline stages complete.
+      required:
+        - jobId
+        - status
+        - callbackUrl
+      properties:
+        jobId:
+          type: string
+          description: Unique job identifier
+          example: abc123def456
+        status:
+          type: string
+          enum:
+            - PENDING
+            - RUNNING
+          description: Current job status
+          example: RUNNING
+        callbackUrl:
+          type: string
+          format: uri
+          description: Webhook URL for job notifications
+          example: https://api.example.com/webhooks/job-complete
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          description: OCR confidence score (0-100%) - may be present during RUNNING
+          example: 98.97
+        resultUrl:
+          type: string
+          description: S3 URL of extracted JSON data - may be present during RUNNING
+          example: s3://bucket/results/abc123def456/extracted-data.json
+        ocrProcessingTimeSeconds:
+          type: number
+          format: float
+          description: OCR processing duration in seconds - may be present during RUNNING
+          example: 92.5
+        llmProcessingTimeSeconds:
+          type: number
+          format: float
+          description: LLM processing duration in seconds - may be present during RUNNING
+          example: 221.4
+        llmTokenUsage:
+          type: object
+          description: LLM token consumption metrics - may be present during RUNNING
+          properties:
+            prompt_tokens:
+              type: integer
+              example: 38967
+            completion_tokens:
+              type: integer
+              example: 22827
+        docTypeValidation:
+          $ref: '#/components/schemas/DocTypeValidation'
+        validationResult:
+          $ref: '#/components/schemas/ValidationResult'
+
+    GetJobResponseFinished:
+      type: object
+      description: |-
+        Response for jobs in COMPLETED or FAILED state.
+        All result fields are required for finished jobs.
+      required:
+        - jobId
+        - status
+        - callbackUrl
+        - webhookDelivered
+        - confidence
+        - resultUrl
+        - ocrProcessingTimeSeconds
+        - llmProcessingTimeSeconds
+        - llmTokenUsage
+        - docTypeValidation
+        - validationResult
+      properties:
+        jobId:
+          type: string
+          description: Unique job identifier
+          example: abc123def456
+        status:
+          type: string
+          enum:
+            - COMPLETED
+            - FAILED
+          description: Current job status
+          example: COMPLETED
+        callbackUrl:
+          type: string
+          format: uri
+          description: Webhook URL for job notifications
+          example: https://api.example.com/webhooks/job-complete
+        webhookDelivered:
+          type: boolean
+          description: Whether webhook notification was successfully delivered
+          example: true
+        webhookDeliveredAt:
+          type: string
+          format: date-time
+          description: ISO 8601 timestamp when webhook was delivered (only present if webhookDelivered=true)
+          example: "2025-10-03T14:32:15Z"
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          description: OCR confidence score (0-100%)
+          example: 98.97
+        resultUrl:
+          type: string
+          description: S3 URL of extracted JSON data
+          example: s3://bucket/results/abc123def456/extracted-data.json
+        errorMessage:
+          type: string
+          description: Error description - only present when FAILED
+          example: Textract analysis failed
+        ocrProcessingTimeSeconds:
+          type: number
+          format: float
+          description: OCR processing duration in seconds
+          example: 92.5
+        llmProcessingTimeSeconds:
+          type: number
+          format: float
+          description: LLM processing duration in seconds
+          example: 221.4
+        llmTokenUsage:
+          type: object
+          description: LLM token consumption metrics
+          required:
+            - prompt_tokens
+            - completion_tokens
+          properties:
+            prompt_tokens:
+              type: integer
+              description: Number of tokens in the prompt (OCR text + schema)
+              example: 38967
+            completion_tokens:
+              type: integer
+              description: Number of tokens in the LLM response
+              example: 22827
+        docTypeValidation:
+          allOf:
+            - $ref: '#/components/schemas/DocTypeValidation'
+          description: Document type validation result
+        validationResult:
+          allOf:
+            - $ref: '#/components/schemas/ValidationResult'
+          description: JSON Schema validation result
 
     ErrorResponse:
       type: object
@@ -435,6 +603,8 @@ components:
         - ocrProcessingTimeSeconds
         - llmProcessingTimeSeconds
         - llmTokenUsage
+        - docTypeValidation
+        - validationResult
       properties:
         jobId:
           type: string
@@ -468,6 +638,8 @@ components:
             completion_tokens:
               type: integer
               example: 22827
+        docTypeValidation:
+          $ref: '#/components/schemas/DocTypeValidation'
         validationResult:
           $ref: '#/components/schemas/ValidationResult'
 
@@ -543,6 +715,33 @@ components:
             Only present when validation_status is LOW_CONFIDENCE.
             Contains up to 5 validation errors with paths and messages.
           example: "$.client_name: Missing required field\n$.email: 'test@' is not a valid email"
+
+    DocTypeValidation:
+      type: object
+      description: |-
+        Document type validation result from OCR stage.
+        Verifies that the document matches the expected type specified in schema.title.
+      required:
+        - valid
+        - title_found
+      properties:
+        valid:
+          type: boolean
+          description: Whether the document type matches the expected type from schema.title
+          example: true
+        title_found:
+          type: boolean
+          description: Whether the expected title was found in the document text
+          example: true
+        reason:
+          type: string
+          nullable: true
+          description: Explanation if validation failed (only present when valid=false)
+          example: "Document type: Expected title 'Invoice' not found in document"
+        page_text_preview:
+          type: string
+          description: Preview of the document text used for validation
+          example: "Invoice #12345..."
 
 tags:
   - name: Jobs
