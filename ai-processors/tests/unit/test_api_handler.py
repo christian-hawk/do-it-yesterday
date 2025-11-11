@@ -2,8 +2,7 @@
 
 import json
 import pytest
-from unittest.mock import Mock, patch, MagicMock
-from datetime import datetime
+from unittest.mock import patch
 
 
 @pytest.fixture
@@ -187,7 +186,7 @@ def test_create_job_invalid_json_schema_draft7(mock_env, mock_aws_clients):
     assert 'Invalid JSON Schema' in body['message']
 
 
-def test_get_job_success(mock_env, mock_aws_clients):
+def test_get_job_success(mock_env, mock_aws_clients):  # pyright: ignore[reportUnusedParameter]
     """Test GET /jobs/{jobId} retrieves correct data."""
     from src.lambdas.api_handler.handler import lambda_handler
 
@@ -212,6 +211,25 @@ def test_get_job_success(mock_env, mock_aws_clients):
             'callbackUrl': {'S': 'https://example.com/webhook'},
             'webhookDelivered': {'BOOL': True},
             'webhookDeliveredAt': {'S': '2025-09-30T10:05:30Z'},
+            'ocrProcessingTimeSeconds': {'N': '2.5'},
+            'llmProcessingTimeSeconds': {'N': '5.3'},
+            'llmTokenUsage': {
+                'M': {
+                    'prompt_tokens': {'N': '150'},
+                    'completion_tokens': {'N': '20'}
+                }
+            },
+            'validationResult': {
+                'M': {
+                    'validation_status': {'S': 'VALID'}
+                }
+            },
+            'docTypeValidation': {
+                'M': {
+                    'valid': {'BOOL': True},
+                    'title_found': {'BOOL': True}
+                }
+            },
             'createdAt': {'S': '2025-09-30T10:00:00Z'},
             'updatedAt': {'S': '2025-09-30T10:05:00Z'}
         }
@@ -260,6 +278,17 @@ def test_get_job_includes_metrics(mock_env, mock_aws_clients):
                 'M': {
                     'prompt_tokens': {'N': '150'},
                     'completion_tokens': {'N': '20'}
+                }
+            },
+            'validationResult': {
+                'M': {
+                    'validation_status': {'S': 'VALID'}
+                }
+            },
+            'docTypeValidation': {
+                'M': {
+                    'valid': {'BOOL': True},
+                    'title_found': {'BOOL': True}
                 }
             },
             'createdAt': {'S': '2025-09-30T10:00:00Z'},
@@ -360,3 +389,249 @@ def test_dynamodb_error_handling(mock_env, mock_aws_clients):
     assert response['statusCode'] == 500
     body = json.loads(response['body'])
     assert body['errorCode'] == 'INTERNAL_ERROR'
+
+
+def test_map_dynamodb_item_with_doc_type_validation(mock_env):
+    """Test _map_dynamodb_item maps docTypeValidation field correctly."""
+    from src.lambdas.api_handler.handler import _map_dynamodb_to_api_model
+
+    dynamodb_item = {
+        'jobId': {'S': 'test123'},
+        'status': {'S': 'COMPLETED'},
+        'fileUrl': {'S': 's3://bucket/doc.pdf'},
+        'schemaChecksum': {'S': 'sha256:abcdef'},
+        'callbackUrl': {'S': 'https://example.com/webhook'},
+        'confidence': {'N': '99.25'},
+        'resultUrl': {'S': 's3://bucket/results/test123.json'},
+        'ocrProcessingTimeSeconds': {'N': '2.5'},
+        'llmProcessingTimeSeconds': {'N': '5.3'},
+        'llmTokenUsage': {
+            'M': {
+                'prompt_tokens': {'N': '150'},
+                'completion_tokens': {'N': '20'}
+            }
+        },
+        'webhookDelivered': {'BOOL': False},
+        'validationResult': {
+            'M': {
+                'validation_status': {'S': 'VALID'}
+            }
+        },
+        'docTypeValidation': {
+            'M': {
+                'valid': {'BOOL': False},
+                'reason': {'S': 'Document type: Expected title \'Invoice\' not found in document'},
+                'title_found': {'BOOL': False},
+                'page_text_preview': {'S': 'QUALITY RECORD\\n\\nClient Information Record'}
+            }
+        },
+        'createdAt': {'S': '2025-09-30T10:00:00Z'},
+        'updatedAt': {'S': '2025-09-30T10:05:00Z'}
+    }
+
+    result = _map_dynamodb_to_api_model(dynamodb_item)
+
+    assert result.job_id == 'test123'
+    assert result.status == 'COMPLETED'
+    assert result.confidence == 99.25
+    assert 'docTypeValidation' in result.model_dump(by_alias=True)
+    doc_type = result.model_dump(by_alias=True)['docTypeValidation']
+    assert doc_type['valid'] is False
+    assert doc_type['title_found'] is False
+    assert 'Invoice' in doc_type['reason']
+    assert 'page_text_preview' in doc_type
+
+
+# ============================================================================
+# Helper Functions Tests
+# ============================================================================
+
+def test_extract_dynamodb_string_success():
+    """Test _extract_dynamodb_string extracts string correctly."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_string
+
+    result = _extract_dynamodb_string({"S": "test_value"})
+    assert result == "test_value"
+
+
+def test_extract_dynamodb_string_fail_invalid_dict():
+    """Test _extract_dynamodb_string raises error for invalid dict."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_string
+
+    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+        _extract_dynamodb_string({"S": "value", "N": "123"})
+
+    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+        _extract_dynamodb_string({})
+
+
+def test_extract_dynamodb_string_fail_missing_s_key():
+    """Test _extract_dynamodb_string raises error when 'S' key is missing."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_string
+
+    with pytest.raises(ValueError, match="Expected DynamoDB string attribute with 'S' key"):
+        _extract_dynamodb_string({"N": "123"})
+
+
+def test_extract_dynamodb_number_success():
+    """Test _extract_dynamodb_number extracts number correctly."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_number
+
+    result = _extract_dynamodb_number({"N": "123.45"})
+    assert result == 123.45
+
+
+def test_extract_dynamodb_number_fail_invalid_dict():
+    """Test _extract_dynamodb_number raises error for invalid dict."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_number
+
+    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+        _extract_dynamodb_number({"N": "123", "S": "value"})
+
+
+def test_extract_dynamodb_number_fail_missing_n_key():
+    """Test _extract_dynamodb_number raises error when 'N' key is missing."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_number
+
+    with pytest.raises(ValueError, match="Expected DynamoDB number attribute with 'N' key"):
+        _extract_dynamodb_number({"S": "value"})
+
+
+def test_extract_dynamodb_boolean_success():
+    """Test _extract_dynamodb_boolean extracts boolean correctly."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
+
+    result = _extract_dynamodb_boolean({"BOOL": True})
+    assert result is True
+
+    result = _extract_dynamodb_boolean({"BOOL": False})
+    assert result is False
+
+
+def test_extract_dynamodb_boolean_fail_invalid_dict():
+    """Test _extract_dynamodb_boolean raises error for invalid dict."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
+
+    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+        _extract_dynamodb_boolean({"BOOL": True, "S": "value"})
+
+
+def test_extract_dynamodb_boolean_fail_missing_bool_key():
+    """Test _extract_dynamodb_boolean raises error when 'BOOL' key is missing."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
+
+    with pytest.raises(ValueError, match="Expected DynamoDB boolean attribute with 'BOOL' key"):
+        _extract_dynamodb_boolean({"S": "value"})
+
+
+def test_extract_dynamodb_map_success():
+    """Test _extract_dynamodb_map extracts Map correctly."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_map
+
+    result = _extract_dynamodb_map({"M": {"key": {"S": "value"}}})
+    assert result == {"key": {"S": "value"}}
+
+
+def test_extract_dynamodb_map_fail_missing_m_key():
+    """Test _extract_dynamodb_map raises error when 'M' key is missing."""
+    from src.lambdas.api_handler.handler import _extract_dynamodb_map
+
+    with pytest.raises(ValueError, match="Expected DynamoDB Map attribute with 'M' key"):
+        _extract_dynamodb_map({"S": "value"})
+
+
+def test_extract_validation_result_from_dynamodb_success():
+    """Test _extract_validation_result_from_dynamodb extracts validation result correctly."""
+    from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
+
+    validation_item = {
+        "M": {
+            "validation_status": {"S": "VALID"}
+        }
+    }
+
+    result = _extract_validation_result_from_dynamodb(validation_item)
+    assert result is not None
+    assert result["validation_status"] == "VALID"
+    assert "validation_error" not in result
+
+
+def test_extract_validation_result_from_dynamodb_with_low_confidence():
+    """Test _extract_validation_result_from_dynamodb with LOW_CONFIDENCE status."""
+    from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
+
+    validation_item = {
+        "M": {
+            "validation_status": {"S": "LOW_CONFIDENCE"},
+            "validation_error": {"S": "Missing required field"}
+        }
+    }
+
+    result = _extract_validation_result_from_dynamodb(validation_item)
+    assert result is not None
+    assert result["validation_status"] == "LOW_CONFIDENCE"
+    assert result["validation_error"] == "Missing required field"
+
+
+def test_extract_validation_result_from_dynamodb_empty():
+    """Test _extract_validation_result_from_dynamodb returns None for empty result."""
+    from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
+
+    validation_item = {
+        "M": {}
+    }
+
+    result = _extract_validation_result_from_dynamodb(validation_item)
+    assert result is None
+
+
+def test_extract_llm_token_usage_from_dynamodb_map_success():
+    """Test _extract_llm_token_usage_from_dynamodb_map extracts token usage correctly."""
+    from src.lambdas.api_handler.handler import _extract_llm_token_usage_from_dynamodb_map
+
+    token_usage_map = {
+        "prompt_tokens": {"N": "150"},
+        "completion_tokens": {"N": "20"}
+    }
+
+    result = _extract_llm_token_usage_from_dynamodb_map(token_usage_map)
+    assert result["prompt_tokens"] == 150
+    assert result["completion_tokens"] == 20
+
+
+def test_extract_doc_type_validation_from_dynamodb_success():
+    """Test _extract_doc_type_validation_from_dynamodb extracts doc type validation correctly."""
+    from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+
+    doc_type_item = {
+        "M": {
+            "valid": {"BOOL": False},
+            "title_found": {"BOOL": False},
+            "reason": {"S": "Title not found"},
+            "page_text_preview": {"S": "Preview text"}
+        }
+    }
+
+    result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
+    assert result["valid"] is False
+    assert result["title_found"] is False
+    assert result["reason"] == "Title not found"
+    assert result["page_text_preview"] == "Preview text"
+
+
+def test_extract_doc_type_validation_from_dynamodb_without_optional_fields():
+    """Test _extract_doc_type_validation_from_dynamodb with only required fields."""
+    from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+
+    doc_type_item = {
+        "M": {
+            "valid": {"BOOL": True},
+            "title_found": {"BOOL": True}
+        }
+    }
+
+    result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
+    assert result["valid"] is True
+    assert result["title_found"] is True
+    assert "reason" not in result
+    assert "page_text_preview" not in result

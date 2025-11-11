@@ -13,6 +13,7 @@ from jsonschema import Draft7Validator
 from jsonschema.exceptions import SchemaError
 
 from src.shared.models import CreateJobRequest, ErrorResponse
+from src.shared.models.api_models import GetJobResponse, GetJobResponseFinished
 from src.shared.utils import get_logger, generate_schema_checksum, get_current_timestamp
 
 # Initialize logger
@@ -58,58 +59,134 @@ def _extract_job_id(event) -> str | None:  # noqa: D401
 
     return None
 
+def _extract_dynamodb_string(string_dict: dict[str, str]) -> str:
+    """Extract string value from DynamoDB string attribute."""
+    if not isinstance(string_dict, dict) or len(string_dict) != 1:
+        raise ValueError("Expected a dict with exactly one key/value pair.")
+    if "S" not in string_dict:
+        raise ValueError("Expected DynamoDB string attribute with 'S' key.")
+    return string_dict["S"]
 
-def _map_dynamodb_item(item: dict) -> dict:  # noqa: D401
-    """Convert DynamoDB item structure to JSON-serialisable dict."""
+
+def _extract_dynamodb_number(numeric_dict: dict[str, str]) -> float:
+    """Extract numeric value from DynamoDB number attribute."""
+    if not isinstance(numeric_dict, dict) or len(numeric_dict) != 1:
+        raise ValueError("Expected a dict with exactly one key/value pair.")
+    if "N" not in numeric_dict:
+        raise ValueError("Expected DynamoDB number attribute with 'N' key.")
+    return float(numeric_dict["N"])
+
+
+def _extract_dynamodb_boolean(bool_dict: dict[str, bool]) -> bool:
+    """Extract boolean value from DynamoDB boolean attribute."""
+    if not isinstance(bool_dict, dict) or len(bool_dict) != 1:
+        raise ValueError("Expected a dict with exactly one key/value pair.")
+    if "BOOL" not in bool_dict:
+        raise ValueError("Expected DynamoDB boolean attribute with 'BOOL' key.")
+    return bool_dict["BOOL"]
+
+
+def _extract_dynamodb_map(map_dict: dict) -> dict:
+    """Extract Map value from DynamoDB Map attribute."""
+    if "M" not in map_dict:
+        raise ValueError("Expected DynamoDB Map attribute with 'M' key.")
+    return map_dict["M"]
+
+
+def _extract_validation_result_from_dynamodb_map(validation_result_map: dict) -> dict[str, object] | None:
+    """Extract validationResult from DynamoDB Map structure."""
+    validation_result: dict[str, object] = {}
+    if "validation_status" in validation_result_map:
+        validation_result["validation_status"] = _extract_dynamodb_string(validation_result_map["validation_status"])
+    if "validation_error" in validation_result_map and "S" in validation_result_map["validation_error"]:
+        validation_result["validation_error"] = _extract_dynamodb_string(validation_result_map["validation_error"])
+    return validation_result if validation_result else None
+
+
+def _extract_validation_result_from_dynamodb(validation_result_item: dict) -> dict[str, object] | None:
+    """Extract validationResult from DynamoDB item structure."""
+    validation_result_map = _extract_dynamodb_map(validation_result_item)
+    return _extract_validation_result_from_dynamodb_map(validation_result_map)
+
+
+def _extract_llm_token_usage_from_dynamodb_map(token_usage_map: dict) -> dict[str, int]:
+    """Extract llmTokenUsage from DynamoDB Map structure."""
+    return {
+        "prompt_tokens": int(_extract_dynamodb_number(token_usage_map["prompt_tokens"])),
+        "completion_tokens": int(_extract_dynamodb_number(token_usage_map["completion_tokens"])),
+    }
+
+
+def _extract_doc_type_validation_from_dynamodb_map(doc_type_validation_map: dict) -> dict[str, object]:
+    """Extract docTypeValidation from DynamoDB Map structure."""
+    doc_type_validation: dict[str, object] = {
+        "valid": _extract_dynamodb_boolean(doc_type_validation_map["valid"]),
+        "title_found": _extract_dynamodb_boolean(doc_type_validation_map["title_found"]),
+    }
+    # Map optional string fields
+    for optional_string_field in ["reason", "page_text_preview"]:
+        if optional_string_field in doc_type_validation_map:
+            doc_type_validation[optional_string_field] = _extract_dynamodb_string(doc_type_validation_map[optional_string_field])
+    return doc_type_validation
+
+
+def _extract_doc_type_validation_from_dynamodb(doc_type_validation_item: dict) -> dict[str, object]:
+    """Extract docTypeValidation from DynamoDB item structure."""
+    doc_type_validation_map = _extract_dynamodb_map(doc_type_validation_item)
+    return _extract_doc_type_validation_from_dynamodb_map(doc_type_validation_map)
+
+
+def _extract_job_data(item: dict, status: str) -> dict[str, object]:
+    """Extract job data from DynamoDB item for API response."""
+    # Required fields for API response (exclude internal fields)
     job_data: dict[str, object] = {
-        "jobId": item["jobId"]["S"],
-        "status": item["status"]["S"],
+        "jobId": _extract_dynamodb_string(item["jobId"]),
+        "status": status,
+        "callbackUrl": _extract_dynamodb_string(item["callbackUrl"]),
     }
 
-    numeric_fields = {
-        "confidence": float,
-        "ocrProcessingTimeSeconds": float,
-        "llmProcessingTimeSeconds": float,
-    }
-    string_fields = {
-        "resultUrl",
-        "errorMessage",
-        "callbackUrl",
-        "webhookDeliveredAt",
-    }
-
-    for key, caster in numeric_fields.items():
-        if key in item:
-            job_data[key] = caster(item[key]["N"])
-
-    for key in string_fields:
-        if key in item:
-            job_data[key] = item[key]["S"]
-
-    if "webhookDelivered" in item:
-        job_data["webhookDelivered"] = item["webhookDelivered"]["BOOL"]
-
-    if "llmTokenUsage" in item:
-        usage_map = item["llmTokenUsage"]["M"]
-        job_data["llmTokenUsage"] = {
-            "prompt_tokens": int(usage_map["prompt_tokens"]["N"]),
-            "completion_tokens": int(usage_map["completion_tokens"]["N"]),
-        }
-
+    # Optional validation_result
     if "validationResult" in item:
-        # Check if it's NULL before trying to access as Map
-        if "NULL" in item["validationResult"] and item["validationResult"]["NULL"]:
-            job_data["validationResult"] = None
-        elif "M" in item["validationResult"]:
-            v_map = item["validationResult"]["M"]
-            validation_result = {}
-            if "validation_status" in v_map:
-                validation_result["validation_status"] = v_map["validation_status"]["S"]
-            if ("validation_error" in v_map) and ("S" in v_map["validation_error"]):
-                validation_result["validation_error"] = v_map["validation_error"]["S"]
-            job_data["validationResult"] = validation_result
+        job_data["validationResult"] = _extract_validation_result_from_dynamodb(item["validationResult"])
+
+    # Map optional numeric fields
+    for number_field_name in ["confidence", "ocrProcessingTimeSeconds", "llmProcessingTimeSeconds"]:
+        if number_field_name in item:
+            job_data[number_field_name] = _extract_dynamodb_number(item[number_field_name])
+
+    # Map optional string fields
+    for string_field_name in ["resultUrl", "errorMessage", "webhookDeliveredAt"]:
+        if string_field_name in item:
+            job_data[string_field_name] = _extract_dynamodb_string(item[string_field_name])
+
+    # Map optional boolean field
+    if "webhookDelivered" in item:
+        job_data["webhookDelivered"] = _extract_dynamodb_boolean(item["webhookDelivered"])
+
+    # Complex structures
+    if "llmTokenUsage" in item:
+        token_usage_map = _extract_dynamodb_map(item["llmTokenUsage"])
+        job_data["llmTokenUsage"] = _extract_llm_token_usage_from_dynamodb_map(token_usage_map)
+
+    # Optional doc_type_validation
+    if "docTypeValidation" in item:
+        job_data["docTypeValidation"] = _extract_doc_type_validation_from_dynamodb(item["docTypeValidation"])
 
     return job_data
+
+
+def _create_response_model(job_data: dict[str, object], status: str) -> GetJobResponse | GetJobResponseFinished:
+    """Create appropriate response model based on job status."""
+    if status in ("COMPLETED", "FAILED"):
+        return GetJobResponseFinished.model_validate(job_data)
+    return GetJobResponse.model_validate(job_data)
+
+
+def _map_dynamodb_to_api_model(item: dict) -> GetJobResponse | GetJobResponseFinished:  # noqa: D401
+    """Convert DynamoDB item structure to API response model."""
+    status = _extract_dynamodb_string(item["status"])
+    job_data = _extract_job_data(item, status)
+    return _create_response_model(job_data, status)
 
 # --------------------------------------------------------------------
 
@@ -294,9 +371,9 @@ def get_job(event):
             logger.info("Job not found", extra={"job_id": job_id})
             return _error_response("JOB_NOT_FOUND", "Job not found", 404)
 
-        job_data = _map_dynamodb_item(response["Item"])
+        job_response = _map_dynamodb_to_api_model(response["Item"])
         logger.info("Retrieved job", extra={"job_id": job_id})
-        return _json_response(200, job_data)
+        return _json_response(200, job_response.model_dump(mode="json", by_alias=True, exclude_none=True))
 
     except ClientError as e:
         error_code = e.response["Error"]["Code"]
