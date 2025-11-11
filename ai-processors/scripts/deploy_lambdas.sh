@@ -4,13 +4,18 @@ set -e
 # Deploy all Lambda functions to LocalStack
 # Requires: STATE_MACHINE_ARN environment variable
 
-# Load .env file if it exists
-if [ -f .env ]; then
-    echo "Loading environment variables from .env file..."
-    export $(grep -v '^#' .env | xargs)
+# Accept .env file name as first parameter (default: .env)
+ENV_FILE="${1:-.env}"
+
+# Load .env file if it exists (using set -a to export all variables)
+if [ -f "${ENV_FILE}" ]; then
+    echo "Loading environment variables from ${ENV_FILE} file..."
+    set -a
+    source "${ENV_FILE}"
+    set +a
     echo "✓ Environment variables loaded"
 else
-    echo "No .env file found, using system environment variables"
+    echo "No ${ENV_FILE} file found, using system environment variables"
 fi
 
 ENDPOINT_URL="http://localhost:4566"

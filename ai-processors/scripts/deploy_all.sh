@@ -3,6 +3,11 @@ set -e
 
 # Master deployment script for OCR + LLM Pipeline POC
 # Orchestrates all deployment steps for LocalStack
+# Usage: ./deploy_all.sh [env_file]
+#   env_file: Optional .env file to use (default: .env)
+
+# Accept .env file name as first parameter (default: .env)
+ENV_FILE="${1:-.env}"
 
 ENDPOINT_URL="http://localhost:4566"
 REGION="us-east-1"
@@ -30,7 +35,7 @@ echo ""
 
 # Step 2: Setup LocalStack resources (S3, DynamoDB)
 echo -e "${BLUE}[2/5] Setting up LocalStack resources...${NC}"
-./scripts/setup_localstack.sh
+./scripts/setup_localstack.sh "${ENV_FILE}"
 echo ""
 
 # Step 3: Deploy IAM roles
@@ -40,13 +45,13 @@ echo ""
 
 # Step 4: Deploy State Machine
 echo -e "${BLUE}[4/6] Deploying Step Functions State Machine...${NC}"
-STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh | grep -oP 'arn:aws:states:[^ ]+' | head -1)
+STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" | grep -oP 'arn:aws:states:[^ ]+' | head -1)
 echo -e "${GREEN}✓ State Machine ARN: ${STATE_MACHINE_ARN}${NC}"
 echo ""
 
 # Step 5: Deploy Lambda Layers
 echo -e "${BLUE}[5/6] Deploying Lambda Layers...${NC}"
-TEXTRACTOR_LAYER_ARN=$(./scripts/deploy_textractor_layer.sh | tail -1)
+TEXTRACTOR_LAYER_ARN=$(./scripts/deploy_textractor_layer.sh "${ENV_FILE}" | tail -1)
 export TEXTRACTOR_LAYER_ARN
 echo -e "${GREEN}✓ Textractor Layer ARN: ${TEXTRACTOR_LAYER_ARN}${NC}"
 echo ""
@@ -54,7 +59,7 @@ echo ""
 # Step 6: Deploy Lambda functions (includes Lambda Function URL creation)
 echo -e "${BLUE}[6/6] Deploying Lambda functions...${NC}"
 export STATE_MACHINE_ARN
-./scripts/deploy_lambdas.sh
+./scripts/deploy_lambdas.sh "${ENV_FILE}"
 echo ""
 
 # Note: API Gateway deployment is optional - Lambda Function URL is created automatically
