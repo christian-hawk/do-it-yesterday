@@ -281,6 +281,12 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
   "validationResult": {
     "validation_status": "VALID",
     "validation_error": null
+  },
+  "docTypeValidation": {
+    "valid": true,
+    "title_found": true,
+    "reason": null,
+    "page_text_preview": "Invoice #12345..."
   }
 }
 ```
@@ -300,6 +306,12 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
   "llmTokenUsage": {
     "prompt_tokens": 45231,
     "completion_tokens": 28945
+  },
+  "docTypeValidation": {
+    "valid": true,
+    "title_found": true,
+    "reason": null,
+    "page_text_preview": "Client Information Record..."
   },
   "validationResult": {
     "validation_status": "LOW_CONFIDENCE",
@@ -344,6 +356,12 @@ When your job completes or fails, the system automatically POSTs to your `callba
   "llmTokenUsage": {
     "prompt_tokens": 38967,
     "completion_tokens": 22827
+  },
+  "docTypeValidation": {
+    "valid": true,
+    "title_found": true,
+    "reason": null,
+    "page_text_preview": "Invoice #12345..."
   },
   "validationResult": {
     "validation_status": "VALID",
