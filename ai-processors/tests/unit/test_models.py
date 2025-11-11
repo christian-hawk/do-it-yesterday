@@ -13,6 +13,7 @@ from src.shared.models import (
     ErrorResponse,
     WorkflowError,
 )
+from src.shared.models.api_models import GetJobResponseFinished
 
 
 def test_job_status_enum():
@@ -117,6 +118,10 @@ def test_job_record_with_aliases():
             "validation_status": "VALID",
             "validation_error": None
         },
+        docTypeValidation={
+            "valid": True,
+            "title_found": True
+        },
         confidence=92.5,
         resultUrl="s3://bucket/results/test123.json",
         createdAt="2025-09-30T10:00:00Z",
@@ -133,6 +138,23 @@ def test_job_record_with_aliases():
     assert data["callbackUrl"] == "https://api.example.com/webhook"
     assert data["resultUrl"] == "s3://bucket/results/test123.json"
     assert data["validationResult"]["validation_status"] == "VALID"
+    assert data["docTypeValidation"]["valid"] is True
+
+
+def test_job_record_without_optional_fields():
+    """Test JobRecord can be created without validation_result and doc_type_validation."""
+    job_record = JobRecord(
+        jobId="test123",
+        status=JobStatus.PENDING,
+        fileUrl="s3://bucket/doc.pdf",
+        callbackUrl="https://api.example.com/webhook",
+        schemaChecksum="sha256:abc123",
+        createdAt="2025-09-30T10:00:00Z",
+        updatedAt="2025-09-30T10:00:00Z"
+    )
+
+    assert job_record.validation_result is None
+    assert job_record.doc_type_validation is None
 
 
 def test_create_job_request_validation():
@@ -235,10 +257,8 @@ def test_llm_result_does_not_include_validation_result():
     assert not hasattr(llm_result, 'validation_result')
 
 
-def test_job_record_requires_validation_result():
-    """Test JobRecord with REQUIRED validation_result field."""
-    from pydantic import ValidationError as PydanticValidationError
-
+def test_job_record_with_validation_result():
+    """Test JobRecord with optional validation_result field."""
     # Should work with validation_result
     job = JobRecord(
         jobId="test123",
@@ -253,6 +273,7 @@ def test_job_record_requires_validation_result():
             "validation_error": None
         }
     )
+    assert job.validation_result is not None
     assert job.validation_result["validation_status"] == "VALID"
 
     # Test with LOW_CONFIDENCE
@@ -272,17 +293,85 @@ def test_job_record_requires_validation_result():
     assert job_low.validation_result["validation_status"] == "LOW_CONFIDENCE"
     assert job_low.validation_result["validation_error"] == "Missing required field: client_name"
 
-    # Should fail without validation_result
-    with pytest.raises(PydanticValidationError) as exc_info:
-        JobRecord(
-            jobId="test789",
-            status="COMPLETED",
-            fileUrl="s3://bucket/doc.pdf",
-            callbackUrl="https://api.example.com/webhook",
-            schemaChecksum="sha256:abc123",
-            createdAt="2025-09-30T10:00:00Z",
-            updatedAt="2025-09-30T10:05:00Z"
-        )
+    # Should work without validation_result (optional field)
+    job_no_validation = JobRecord(
+        jobId="test789",
+        status="PENDING",
+        fileUrl="s3://bucket/doc.pdf",
+        callbackUrl="https://api.example.com/webhook",
+        schemaChecksum="sha256:abc123",
+        createdAt="2025-09-30T10:00:00Z",
+        updatedAt="2025-09-30T10:00:00Z"
+    )
+    assert job_no_validation.validation_result is None
 
-    # Verify error message mentions validationResult (the alias)
-    assert "validationresult" in str(exc_info.value).lower()
+
+def test_get_job_response_finished():
+    """Test GetJobResponseFinished model with all required fields."""
+    response = GetJobResponseFinished(
+        jobId="test123",
+        status="COMPLETED",
+        callbackUrl="https://api.example.com/webhook",
+        confidence=95.0,
+        resultUrl="s3://bucket/results/test123.json",
+        ocrProcessingTimeSeconds=2.5,
+        llmProcessingTimeSeconds=5.3,
+        llmTokenUsage={
+            "prompt_tokens": 150,
+            "completion_tokens": 20
+        },
+        webhookDelivered=True,
+        validationResult={
+            "validation_status": "VALID",
+            "validation_error": None
+        },
+        docTypeValidation={
+            "valid": True,
+            "title_found": True
+        }
+    )
+
+    assert response.confidence == 95.0
+    assert response.result_url == "s3://bucket/results/test123.json"
+    assert response.ocr_processing_time_seconds == 2.5
+    assert response.llm_processing_time_seconds == 5.3
+    assert response.webhook_delivered is True
+    assert response.validation_result["validation_status"] == "VALID"
+    assert response.doc_type_validation["valid"] is True
+
+    # Test error_message is optional
+    response_failed = GetJobResponseFinished(
+        jobId="test456",
+        status="FAILED",
+        callbackUrl="https://api.example.com/webhook",
+        confidence=0.0,
+        resultUrl="s3://bucket/results/test456.json",
+        ocrProcessingTimeSeconds=1.0,
+        llmProcessingTimeSeconds=0.0,
+        llmTokenUsage={"prompt_tokens": 0, "completion_tokens": 0},
+        webhookDelivered=False,
+        validationResult={"validation_status": "VALID"},
+        docTypeValidation={"valid": False, "title_found": False},
+        errorMessage="Processing failed"
+    )
+    assert response_failed.error_message == "Processing failed"
+
+
+def test_get_job_response_finished_missing_required_fields():
+    """Test GetJobResponseFinished fails when required fields are missing."""
+    from pydantic import ValidationError
+
+    # Missing confidence
+    with pytest.raises(ValidationError):
+        GetJobResponseFinished(
+            jobId="test123",
+            status="COMPLETED",
+            callbackUrl="https://api.example.com/webhook",
+            resultUrl="s3://bucket/results/test123.json",
+            ocrProcessingTimeSeconds=2.5,
+            llmProcessingTimeSeconds=5.3,
+            llmTokenUsage={"prompt_tokens": 150, "completion_tokens": 20},
+            webhookDelivered=True,
+            validationResult={"validation_status": "VALID"},
+            docTypeValidation={"valid": True, "title_found": True}
+        )
