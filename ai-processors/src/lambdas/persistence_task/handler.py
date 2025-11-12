@@ -73,6 +73,7 @@ def handle_success(event, job_id):
         token_usage = llm_result['token_usage']
 
         validation_result = event.get('validationResult')
+        doc_type_validation = event.get('docTypeValidation')
 
         # Format S3 result URL
         result_url = f"s3://{BUCKET_NAME}/{result_s3_key}"
@@ -89,6 +90,10 @@ def handle_success(event, job_id):
             'llm_token_usage': token_usage,
             'validation_result': validation_result
         }
+
+        # Add doc_type_validation if present (snake_case for DynamoDB service)
+        if doc_type_validation is not None:
+            updates['doc_type_validation'] = doc_type_validation
 
         logger.info(
             f"Persisting job completion - confidence: {confidence:.2f}%, "
@@ -111,6 +116,10 @@ def handle_success(event, job_id):
             "resultUrl": result_url,
             "message": "Job persisted successfully"
         }
+
+        # Add docTypeValidation to response if present (camelCase for API)
+        if doc_type_validation is not None:
+            response["docTypeValidation"] = doc_type_validation
 
         logger.info(
             f"Returning response to Step Functions: {response}",
