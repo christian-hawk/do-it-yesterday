@@ -24,4 +24,9 @@ test-unit-all:
 
 deploy-all:
 	echo "Deploying all infrastructure with .env variables"
-	scripts/deploy_all.sh
+	scripts/deploy_all.sh .env
+
+test-e2e-all:
+	echo "Running end-to-end tests"
+	echo "Make sure your locastack is deployed with valid gemini key and IS_LOCAL_DEV is set to true"
+	pytest tests/e2e -n 2 --dist loadscope -vs
