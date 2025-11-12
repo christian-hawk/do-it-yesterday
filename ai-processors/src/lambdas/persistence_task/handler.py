@@ -28,7 +28,6 @@ def lambda_handler(event, context):
     Handles TWO scenarios:
     - SUCCESS: Receives jobId, ocrResult, llmResult
     - FAILURE: Receives jobId, workflowStatus='FAILED', error
-    - REJECTED: Receives jobId, workflowStatus='REJECTED', rejectionReason
 
     Args:
         event: Step Functions input.
@@ -44,8 +43,6 @@ def lambda_handler(event, context):
 
     if workflow_status == 'FAILED':
         return handle_failure(event, job_id)
-    elif workflow_status == 'REJECTED':
-        return handle_rejected(event, job_id)
     else:
         return handle_success(event, job_id)
 
@@ -91,7 +88,7 @@ def handle_success(event, job_id):
             'validation_result': validation_result
         }
 
-        # Add doc_type_validation if present (snake_case for DynamoDB service)
+        # Add doc_type_validation if present (DynamoDBService converts to camelCase)
         if doc_type_validation is not None:
             updates['doc_type_validation'] = doc_type_validation
 
@@ -191,50 +188,4 @@ def handle_failure(event, job_id):
             exc_info=True
         )
         # Re-raise to let Step Functions handle it
-        raise
-
-
-def handle_rejected(event, job_id):
-    """Handle rejection path - update DynamoDB with rejection details.
-
-    Args:
-        event: Step Functions event with rejectionReason.
-        job_id: Job identifier.
-
-    Returns:
-        Response dict with jobId, status, and rejectionReason.
-    """
-    logger.info(f"Persisting rejected job", extra={"job_id": job_id})
-
-    try:
-        rejection_reason = event.get('rejectionReason', 'Unknown rejection reason')
-
-        updated_at = get_current_timestamp()
-
-        updates = {
-            'status': JobStatus.REJECTED,
-            'rejection_reason': rejection_reason,
-            'updated_at': updated_at
-        }
-
-        dynamodb_service.update_job(job_id, updates)
-
-        logger.warning(
-            f"Job marked as rejected - reason: {rejection_reason}",
-            extra={"job_id": job_id}
-        )
-
-        return {
-            "jobId": job_id,
-            "status": "REJECTED",
-            "rejectionReason": rejection_reason,
-            "message": "Job marked as rejected"
-        }
-
-    except Exception as e:
-        logger.error(
-            f"Error persisting rejection (will proceed to Fail state): {str(e)}",
-            extra={"job_id": job_id},
-            exc_info=True
-        )
         raise

@@ -4,7 +4,7 @@ Tests the complete flow when document type validation fails but processing conti
 - Persistence task stores both docTypeValidation and validationResult independently
 - Webhook task delivers both validation results to consumer
 
-Business rule: Document type validation failure no longer causes REJECTED status.
+Business rule: Document type validation failure results in COMPLETED status with metadata.
 Pipeline continues processing and returns COMPLETED with validation metadata.
 
 Tests validate complete vertical slices with real dependencies.

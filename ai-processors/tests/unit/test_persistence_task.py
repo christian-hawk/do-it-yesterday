@@ -424,7 +424,7 @@ def test_persistence_stores_doc_type_validation_with_all_fields(
     to DynamoDB in snake_case format (camelCase in event -> snake_case in DB).
     Job completes successfully (COMPLETED) even when doc type validation fails.
 
-    This tests the core behavior: doc type mismatch does NOT cause REJECTED status.
+    This tests the core behavior: doc type mismatch results in COMPLETED status with metadata.
     """
     from src.lambdas.persistence_task.handler import lambda_handler
 

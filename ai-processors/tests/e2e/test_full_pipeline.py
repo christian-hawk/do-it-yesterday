@@ -745,10 +745,10 @@ class TestDocumentTypeValidation:
     """Test document type validation with new business rule: doc type failure continues processing."""
 
     def test_doc_type_validation_failure_continues_processing(self, webhook_server):
-        """Test that doc type validation failure no longer causes REJECTED status.
+        """Test that doc type validation failure results in COMPLETED with metadata.
 
         Business Rule: When document type validation fails (wrong document uploaded),
-        the pipeline should continue processing and return COMPLETED with docTypeValidation
+        the pipeline continues processing and returns COMPLETED with docTypeValidation
         metadata indicating the mismatch.
 
         Scenario: User uploads client_record but schema expects "Invoice" title.
@@ -871,8 +871,8 @@ class TestDocumentTypeValidation:
         # Get DynamoDB record
         db_record = get_dynamodb_record(job_id)
 
-        # Verify doc_type_validation field exists (snake_case)
-        assert 'doc_type_validation' in db_record, "Missing doc_type_validation in DynamoDB"
+        # Verify docTypeValidation field exists (camelCase in DynamoDB due to DynamoDBService conversion)
+        assert 'docTypeValidation' in db_record, "Missing docTypeValidation in DynamoDB"
 
         doc_type = db_record['docTypeValidation']
 

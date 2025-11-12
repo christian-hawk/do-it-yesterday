@@ -49,7 +49,6 @@ This system processes PDF documents through a serverless pipeline that:
 │                 │          └──────────┘ (Feedback Loop)             │
 │                 │                 Max 2 retries                     │
 │                 │                                                   │
-│                 └─▶ REJECTED (if doc type validation fails)         │
 └─────────────────────────────────────────────────────────────────────┘
      │            │           │               │
      ▼            ▼           ▼               ▼
@@ -65,7 +64,7 @@ This system processes PDF documents through a serverless pipeline that:
   - Lambda Layer: Textractor + pandas (~32MB) for `to_markdown()` support
   - Features: TABLES, FORMS, LAYOUT, SIGNATURES for structured text extraction
 - **Doc Type Validation Task**: Validates document type by checking if expected title (from schema.title) appears in OCR text
-  - Returns REJECTED if schema.title is missing or document title not found
+  - Returns validation metadata (valid, title_found, reason) for tracking
   - Uses pypdfium2 + Pillow for lightweight PDF text extraction
 - **LLM Task**: Calls Google Gemini 2.5 Pro with markdown-formatted document text
 - **LLM Validation Task**: Validates LLM output against JSON Schema with feedback loop
@@ -75,8 +74,8 @@ This system processes PDF documents through a serverless pipeline that:
   - **Retry Limit**: Up to 2 retries (3 total attempts)
   - **Graceful Degradation**: Jobs marked LOW_CONFIDENCE after max retries (no failures)
   - **Session Tracking**: Complete conversation history stored in S3 at `sessions/{jobId}/conversation.json`
-- **Persistence Task**: Saves extracted JSON to S3 and updates DynamoDB with results (handles COMPLETED, FAILED, and REJECTED statuses)
-- **Webhook Task**: Delivers HTTP POST notification to client endpoint with job results (COMPLETED, FAILED, or REJECTED)
+- **Persistence Task**: Saves extracted JSON to S3 and updates DynamoDB with results (handles COMPLETED and FAILED statuses)
+- **Webhook Task**: Delivers HTTP POST notification to client endpoint with job results (COMPLETED or FAILED)
 
 ## Prerequisites
 
@@ -323,9 +322,8 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
 **Status Values:**
 - `PENDING`: Job queued, not started
 - `RUNNING`: OCR or LLM processing in progress
-- `COMPLETED`: Processing finished, results available (check `validationResult` for quality)
+- `COMPLETED`: Processing finished, results available (check `validationResult` and `docTypeValidation` for quality)
 - `FAILED`: Processing failed due to technical error, see `errorMessage`
-- `REJECTED`: Job rejected due to document type validation failure, see `rejectionReason`
 
 ### Retrieve Results
 
@@ -380,16 +378,6 @@ When your job completes or fails, the system automatically POSTs to your `callba
 }
 ```
 
-**Rejection Payload:**
-```json
-{
-  "jobId": "xyz789abc123",
-  "status": "REJECTED",
-  "timestamp": "2025-10-03T14:28:30Z",
-  "rejectionReason": "Document type: schema.title not provided"
-}
-```
-
 **Webhook Requirements:**
 - Must accept POST requests with `Content-Type: application/json`
 - Should respond with 2xx status within 30 seconds
@@ -405,19 +393,21 @@ Before LLM extraction, the pipeline validates that the submitted document matche
 1. **Schema Title Required**: Your JSON Schema must include a `title` property (e.g., `"title": "Client Record"`)
 2. **Fast Pre-Check**: System extracts first page text using pypdfium2 (lightweight, no full OCR needed)
 3. **Title Matching**: Checks if expected title appears in document (case-insensitive, whitespace-normalized)
-4. **Early Rejection**: If title not found, job is immediately rejected (no expensive LLM processing)
+4. **Metadata Recording**: Validation result included in response for downstream decision-making
 
-### Rejection Reasons
+### Validation Results
 
-Jobs can be rejected at this stage for:
-- **Missing schema.title**: Schema doesn't specify expected document type → `"Document type: schema.title not provided"`
-- **Title not found**: Document doesn't contain expected title → `"Document type: Expected title 'Invoice' not found in document"`
+The system returns `docTypeValidation` metadata:
+- **valid**: `true` if title found, `false` otherwise
+- **title_found**: Whether the expected title was present
+- **reason**: Explanation when validation fails (e.g., `"Document type: Expected title 'Invoice' not found in document"`)
+- **page_text_preview**: First page text preview for debugging
 
 ### Benefits
 
-- **Cost Savings**: Avoid expensive LLM calls for wrong document types
-- **Fast Feedback**: Immediate rejection (seconds vs. minutes)
-- **Clear Error Messages**: Users know exactly why document was rejected
+- **Flexible Processing**: Jobs complete even with document type mismatches
+- **Client Control**: Consumers decide how to handle validation failures
+- **Full Transparency**: Complete validation metadata available for auditing
 
 ## LLM Validation & Feedback Loop
 
