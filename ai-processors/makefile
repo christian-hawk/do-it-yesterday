@@ -1,20 +1,20 @@
 SHELL := /bin/bash
 
-INTEGRATION_ENV := set -a && source .env.integration.test && set +a
+INTEGRATION_ENV := set -a && source .env.integration.test && set +a set +a
 INTEGRATION_DIR := tests/integration
 UNIT_DIR := tests/unit
 
-.PHONY: deploy-fixtures test-integration-setup test-integration-all test-unit-all deploy-all
+.PHONY: deploy-fixtures-integration test-integration-setup test-integration-all test-unit-all deploy-all
 
 deploy-fixtures-integration:
 	echo "Deploying all infrastructure"
-	$(INTEGRATION_ENV) && scripts/deploy_all.sh
+	scripts/deploy_all.sh .env.integration.test
 	echo "Uploading fixtures"
 	$(INTEGRATION_ENV) && tests/fixtures/upload_fixtures.sh
 
-test-integration-setup: deploy-fixtures
+test-integration-setup: deploy-fixtures-integration
 
-test-integration-all: deploy-fixtures
+test-integration-all: deploy-fixtures-integration
 	echo "Running integration tests"
 	$(INTEGRATION_ENV) && pytest $(INTEGRATION_DIR)/ -v
 
