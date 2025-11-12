@@ -635,3 +635,28 @@ def test_extract_doc_type_validation_from_dynamodb_without_optional_fields():
     assert result["title_found"] is True
     assert "reason" not in result
     assert "page_text_preview" not in result
+
+
+def test_extract_doc_type_validation_from_dynamodb_with_null_fields():
+    """Test _extract_doc_type_validation_from_dynamodb handles NULL optional fields correctly.
+
+    When validation succeeds (valid=true), optional fields like 'reason' may be stored
+    as {"NULL": true} in DynamoDB. This test ensures we skip NULL fields instead of
+    attempting to extract them as strings, which would cause a 500 error.
+    """
+    from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+
+    doc_type_item = {
+        "M": {
+            "valid": {"BOOL": True},
+            "title_found": {"BOOL": True},
+            "reason": {"NULL": True},  # NULL value - should be skipped
+            "page_text_preview": {"S": "Some preview text"}  # Mixed: NULL and actual string
+        }
+    }
+
+    result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
+    assert result["valid"] is True
+    assert result["title_found"] is True
+    assert "reason" not in result  # NULL should be skipped, not included
+    assert result["page_text_preview"] == "Some preview text"  # Actual string should be included

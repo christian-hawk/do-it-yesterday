@@ -123,10 +123,13 @@ def _extract_doc_type_validation_from_dynamodb_map(doc_type_validation_map: dict
         "valid": _extract_dynamodb_boolean(doc_type_validation_map["valid"]),
         "title_found": _extract_dynamodb_boolean(doc_type_validation_map["title_found"]),
     }
-    # Map optional string fields
+    # Map optional string fields (skip NULL values)
     for optional_string_field in ["reason", "page_text_preview"]:
         if optional_string_field in doc_type_validation_map:
-            doc_type_validation[optional_string_field] = _extract_dynamodb_string(doc_type_validation_map[optional_string_field])
+            field_value = doc_type_validation_map[optional_string_field]
+            # Skip NULL values - only extract actual strings
+            if "S" in field_value:
+                doc_type_validation[optional_string_field] = _extract_dynamodb_string(field_value)
     return doc_type_validation
 
 
