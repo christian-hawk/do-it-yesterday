@@ -126,6 +126,7 @@ def build_webhook_payload(event: Dict[str, Any]) -> Dict[str, Any]:
         payload["llmProcessingTimeSeconds"] = event.get('llmProcessingTimeSeconds')
         payload["llmTokenUsage"] = event.get('llmTokenUsage')
         payload["validationResult"] = event.get('validationResult')
+        payload["docTypeValidation"] = event.get('docTypeValidation')
 
     elif status == "FAILED":
         # Add failure fields
