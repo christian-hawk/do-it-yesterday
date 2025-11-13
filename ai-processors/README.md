@@ -88,6 +88,20 @@ This system processes PDF documents through a serverless pipeline that:
 
 > 📖 **For detailed deployment instructions, see the [Deployment Guide](docs/deployment-guide.md)**
 
+### 📚 View API Documentation (Swagger UI)
+
+**One-liner to start API documentation:**
+```bash
+docker compose up -d swagger-ui"
+```
+Then point your browser to [http://localhost:8080](http://localhost:8080)
+
+This is especially helpful for developers to understand the API contract without diving into code. The Swagger UI provides:
+- Interactive API documentation
+- Request/response examples
+- Schema definitions
+- Try-it-out functionality
+
 ### 1. Clone and Setup
 
 ```bash
