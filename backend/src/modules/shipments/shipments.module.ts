@@ -22,6 +22,7 @@ import { DocumentProcessingService } from './services/document-processing.servic
 import { MLPipelineService } from './services/ml-pipeline.service';
 import { SchemaConverterService } from './services/schema-converter.service';
 import { FieldValidationService } from './services/field-validation.service';
+import { PdfGeneratorService } from './services/pdf-generator.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
@@ -65,6 +66,7 @@ import {
         MLPipelineService,
         SchemaConverterService,
         FieldValidationService,
+        PdfGeneratorService,
         // Validators
         ManufacturerValidator,
         ProductValidator,
