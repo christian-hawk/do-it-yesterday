@@ -30,6 +30,9 @@ export class DocumentTableEntity {
     @Column({ type: 'jsonb', nullable: true })
     rows: any;
 
+    @Column({ type: 'boolean', nullable: true, name: 'is_accepted' })
+    isAccepted: boolean | null;
+
     @Column({ type: 'int', nullable: true })
     page: number | null;
 

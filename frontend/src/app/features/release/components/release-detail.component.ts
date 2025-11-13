@@ -822,16 +822,16 @@ interface ShipmentDetail {
                                                     {{ d.filename }}
                                                 </a>
                                             </div>
-                                            <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id]">
+                                            <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id] || tablesChanged[d.id]">
                                                 ● Unsaved changes
                                             </div>
                                         </div>
                                         <button class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
                                                 (click)="confirmAndAcceptDocument(d.id)"
-                                                [disabled]="d.displayStatus === 'Archived' || !(parsedFields[d.id] || []).length || (fieldsAccepted[d.id] && !fieldsChanged[d.id])"
+                                                [disabled]="d.displayStatus === 'Archived' || (!(parsedFields[d.id] || []).length && !(parsedTables[d.id] || []).length) || ((fieldsAccepted[d.id] || tablesAccepted[d.id]) && !fieldsChanged[d.id] && !tablesChanged[d.id])"
                                                 *canAccess="'update'" canAccessSubject="'shipments'">
-                                            {{ d.displayStatus === 'Archived' ? 'Archived' : (fieldsAccepted[d.id] ? 'Update' : 'Accept All') }}
+                                            {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
                                         </button>
                                     </div>
                                     <!-- Processing indicator - Stuck/Failed -->
@@ -856,8 +856,8 @@ interface ShipmentDetail {
                                             </div>
                                         </div>
                                     </div>
-                                    <div *ngIf="(parsedFields[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
-                                        No parsed fields available for this document.
+                                    <div *ngIf="(parsedFields[d.id] || []).length === 0 && (parsedTables[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
+                                        No parsed fields or tables available for this document.
                                     </div>
 
                                     <!-- Validation Results -->
@@ -875,6 +875,58 @@ interface ShipmentDetail {
                                                    (ngModelChange)="onFieldChange(d.id)"
                                                    [ngModelOptions]="{standalone: true}"
                                                    placeholder="Enter value..." />
+                                        </div>
+                                    </div>
+
+                                    <!-- Extracted Tables Section -->
+                                    <div *ngIf="(parsedTables[d.id] || []).length > 0" class="mt-6">
+                                        
+                                        <div *ngFor="let table of parsedTables[d.id]" class="mb-6">
+                                            <div class="flex items-center gap-2 mb-3">
+                                                <h5 class="text-sm font-semibold text-neutral-700 capitalize">{{ formatColumnName(table.tableName) }}</h5>
+                                                <span class="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-800" *ngIf="table.isAccepted">
+                                                    ✓ Accepted
+                                                </span>
+                                            </div>
+
+                                            <!-- Display as Table (Array of Objects) -->
+                                            <div *ngIf="isTableDataArrayOfObjects(table._editRows)" class="overflow-x-auto border border-neutral-200 rounded-lg">
+                                                <table class="min-w-full divide-y divide-neutral-200">
+                                                    <thead class="bg-neutral-50">
+                                                        <tr>
+                                                            <th *ngFor="let col of getTableColumns(table._editRows)"
+                                                                class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider border-r border-neutral-200 last:border-r-0">
+                                                                {{ formatColumnName(col) }}
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody class="bg-white divide-y divide-neutral-200">
+                                                        <tr *ngFor="let row of table._editRows; let rowIdx = index; trackBy: trackByTableIndex" class="hover:bg-neutral-25 transition-colors">
+                                                            <td *ngFor="let col of getTableColumns(table._editRows)"
+                                                                class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
+                                                                <input class="w-full border border-neutral-250 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                       [(ngModel)]="row[col]"
+                                                                       (blur)="onTableCellChange(d.id)"
+                                                                       [ngModelOptions]="{standalone: true}"
+                                                                       placeholder="Enter value..." />
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <!-- Display as List (Array of Strings) -->
+                                            <div *ngIf="isTableDataArrayOfStrings(table._editRows)" class="border border-neutral-200 rounded-lg bg-white">
+                                                <ul class="divide-y divide-neutral-200">
+                                                    <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors">
+                                                        <input class="w-full border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                               [(ngModel)]="table._editRows[itemIdx]"
+                                                               (blur)="onTableCellChange(d.id)"
+                                                               [ngModelOptions]="{standalone: true}"
+                                                               placeholder="Enter value..." />
+                                                    </li>
+                                                </ul>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1006,6 +1058,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     parsedFields: Record<string, Array<{ fieldKey: string; _edit: any; _original: any; isAccepted: boolean; confidence?: number }>> = {};
     fieldsChanged: Record<string, boolean> = {};  // Track if document fields have been modified
     fieldsAccepted: Record<string, boolean> = {};  // Track if document fields have been accepted
+    parsedTables: Record<string, Array<{ tableName: string; rows: any[]; _editRows: any[]; _originalRows: any[]; isAccepted: boolean }>> = {};
+    tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
+    tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     disposition: any = null;
     steps: Array<{ name: string; status: string; order: number }> = [];
     canExport = false;
@@ -1245,6 +1300,33 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
                 // Check if ALL fields in this document have been accepted
                 this.fieldsAccepted[d.id] = fields.length > 0 && fields.every((f: any) => f.isAccepted);
+
+                // Load tables for this document
+                const tables = Array.isArray(d.tables) ? d.tables : [];
+                const existingTables = this.parsedTables[d.id] || [];
+                const hasUnsavedTableChanges = this.tablesChanged[d.id];
+
+                this.parsedTables[d.id] = tables.map((table: any) => {
+                    // Preserve user's edits if there are unsaved changes
+                    const existingTable = existingTables.find(t => t.tableName === table.name);
+                    const editRows = (hasUnsavedTableChanges && existingTable) ? existingTable._editRows : JSON.parse(JSON.stringify(table.rows || []));
+
+                    return {
+                        tableName: table.name,
+                        rows: table.rows || [],
+                        _editRows: editRows,
+                        _originalRows: JSON.parse(JSON.stringify(table.rows || [])),
+                        isAccepted: table.isAccepted || false
+                    };
+                });
+
+                // Only reset tablesChanged if there were no unsaved changes
+                if (!hasUnsavedTableChanges) {
+                    this.tablesChanged[d.id] = false;
+                }
+
+                // Check if ALL tables in this document have been accepted
+                this.tablesAccepted[d.id] = tables.length > 0 && tables.every((t: any) => t.isAccepted);
             });
 
             // Steps are now included in the response
@@ -1445,6 +1527,55 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.fieldsChanged[docId] = fields.some(f => f._edit !== f._original);
     }
 
+    onTableCellChange(docId: string): void {
+        // Check if any table has been modified
+        this.checkTableChanges(docId);
+    }
+
+    checkTableChanges(docId: string): void {
+        const tables = this.parsedTables[docId] || [];
+        this.tablesChanged[docId] = tables.some(table => {
+            // Quick reference check first (most efficient)
+            if (table._editRows === table._originalRows) return false;
+            
+            // Check length first (faster than deep comparison)
+            if (table._editRows.length !== table._originalRows.length) return true;
+            
+            // Deep comparison only if lengths match
+            return JSON.stringify(table._editRows) !== JSON.stringify(table._originalRows);
+        });
+    }
+
+    trackByTableIndex(index: number): number {
+        return index;
+    }
+
+    trackByItemIndex(index: number): number {
+        return index;
+    }
+
+    getTableColumns(rows: any[]): string[] {
+        if (!rows || rows.length === 0) return [];
+        return Object.keys(rows[0]);
+    }
+
+    formatColumnName(columnName: string): string {
+        // Replace underscores with spaces
+        return columnName.replaceAll('_', ' ');
+    }
+
+    isTableDataArrayOfObjects(rows: any[]): boolean {
+        // Check if the data is an array of objects (key-value pairs)
+        if (!rows || rows.length === 0) return false;
+        return typeof rows[0] === 'object' && rows[0] !== null && !Array.isArray(rows[0]);
+    }
+
+    isTableDataArrayOfStrings(rows: any[]): boolean {
+        // Check if the data is an array of strings
+        if (!rows || rows.length === 0) return false;
+        return typeof rows[0] === 'string';
+    }
+
     getPendingReviewCount(): number {
         if (!this.shipment?.documents) return 0;
 
@@ -1605,6 +1736,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     bulkAcceptDocument(docId: string): void {
         const fields = this.parsedFields[docId] || [];
+        const tables = this.parsedTables[docId] || [];
 
         // Prepare all fields data to send in ONE API call
         const fieldsData = fields.map((f) => {
@@ -1625,10 +1757,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             return field;
         });
 
-        // Send all fields in ONE API call
+        // Prepare tables data
+        const tablesData = tables.map((t) => ({
+            tableName: t.tableName,
+            rows: t._editRows
+        }));
+
+        // Send all fields and tables in ONE API call
         this.http
             .post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${docId}/fields/bulk-update-and-accept`, {
-                fields: fieldsData
+                fields: fieldsData,
+                tables: tablesData
             })
             .subscribe({
                 next: (response: any) => {
@@ -1639,6 +1778,15 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     this.fieldsChanged[docId] = false;
                     // Update original values
                     fields.forEach(f => f._original = f._edit);
+
+                    // Mark tables as accepted
+                    this.tablesAccepted[docId] = true;
+                    tables.forEach(t => {
+                        t.isAccepted = true;
+                        t._originalRows = JSON.parse(JSON.stringify(t._editRows));
+                    });
+                    // Reset table change tracking
+                    this.tablesChanged[docId] = false;
 
                     // Reload to show updated status (checklist, progress, etc.)
                     this.load();
@@ -1945,30 +2093,31 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             'inspection_and_condition_checks.inspection_comments'
         ];
 
-        // Check if any of these fields exist and have values
-        const hasInspectionData = inspectionFields.some(fieldKey => {
+        // Collect all inspection field values into an array
+        const inspectionValues: string[] = [];
+        inspectionFields.forEach(fieldKey => {
             const field = doc.parsedFields?.find((f: any) => f.fieldKey === fieldKey);
             const value = field?.valueText || field?.valueDate || field?.valueNumber || field?.valueBoolean;
-            return value !== null && value !== undefined && value !== '';
+            if (value !== null && value !== undefined && value !== '') {
+                inspectionValues.push(String(value));
+            }
         });
 
-        if (!hasInspectionData) return 'N/A';
+        if (inspectionValues.length === 0) return 'N/A';
 
-        // Check inspection_comments for positive/negative indicators
-        const commentsField = doc.parsedFields?.find((f: any) => f.fieldKey === 'inspection_and_condition_checks.inspection_comments');
-        const comments = commentsField?.valueText || '';
+        // Combine all inspection field values into a single string for analysis
+        const combinedComment = inspectionValues.join(' ').toLowerCase();
 
-        if (comments) {
-            const lowerComments = comments.toLowerCase();
-            const positiveKeywords = ['acceptable', 'good', 'satisfactory', 'ok', 'pass', 'yes', 'approved'];
-            const negativeKeywords = ['not acceptable', 'rejected', 'failed', 'no', 'damaged', 'poor'];
+        // Check for negative keywords first (higher priority)
+        const negativeKeywords = ['not acceptable', 'rejected', 'failed', 'no', 'damaged', 'poor', 'unacceptable'];
+        if (negativeKeywords.some(keyword => combinedComment.includes(keyword))) {
+            return 'No';
+        }
 
-            if (negativeKeywords.some(keyword => lowerComments.includes(keyword))) {
-                return 'No';
-            }
-            if (positiveKeywords.some(keyword => lowerComments.includes(keyword))) {
-                return 'Yes';
-            }
+        // Check for positive keywords
+        const positiveKeywords = ['acceptable', 'good', 'satisfactory', 'ok', 'pass', 'yes', 'approved'];
+        if (positiveKeywords.some(keyword => combinedComment.includes(keyword))) {
+            return 'Yes';
         }
 
         return 'N/A';

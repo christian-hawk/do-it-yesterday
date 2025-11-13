@@ -685,6 +685,8 @@ export class ShipmentsService {
                 this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
+                this.logger.log("Downloaded file:", extractedData)
+
                 // Load schema for this document type to get all expected fields
                 let schemaFieldKeys: string[] = [];
                 try {
@@ -1138,11 +1140,12 @@ export class ShipmentsService {
                 });
 
                 if (existingTable) {
-                    // Update existing table with new rows
+                    // Update existing table with new rows and mark as accepted
                     await tableRepo.update(
                         { id: existingTable.id } as any,
                         {
                             rows: tableData.rows,
+                            isAccepted: true,
                             updatedAt: new Date(),
                         } as any,
                     );
@@ -1152,6 +1155,7 @@ export class ShipmentsService {
                         documentId: docId,
                         name: tableData.tableName,
                         rows: tableData.rows,
+                        isAccepted: true,
                     } as any);
                     await tableRepo.save(newTable);
                 }
@@ -1827,6 +1831,22 @@ export class ShipmentsService {
             this.logger.log(`   ${idx + 1}. "${f.field_key}" = "${value}"`);
         });
 
+        // Get parsed tables for this document
+        const tables = await this.shipmentsRepository.manager.query(
+            `SELECT 
+                name,
+                rows
+             FROM document_tables
+             WHERE document_id = $1`,
+            [documentId],
+        );
+
+        this.logger.log(`\n📊 Found ${tables.length} parsed tables in document:`);
+        tables.forEach((t, idx) => {
+            const rowCount = Array.isArray(t.rows) ? t.rows.length : 0;
+            this.logger.log(`   ${idx + 1}. "${t.name}" with ${rowCount} rows`);
+        });
+
         // Clear existing validations
         await this.fieldValidationService.clearDocumentValidations(documentId);
 
@@ -1867,6 +1887,62 @@ export class ShipmentsService {
                 }
             } else {
                 this.logger.log(`   ⏭️  "${field.field_key}" → no validation defined (skipped)`);
+            }
+        }
+
+        // Run validations for tables
+        this.logger.log(`\n🔍 Checking which tables have validations...`);
+        for (const table of tables) {
+            const validationType = validationMap[table.name];
+
+            if (validationType) {
+                this.logger.log(`   ✅ Table "${table.name}" → will validate as ${validationType}`);
+                
+                if (Array.isArray(table.rows) && table.rows.length > 0) {
+                    if (typeof table.rows[0] === 'string') {
+                        // Array of strings - validate each string individually
+                        this.logger.log(`      📝 Validating ${table.rows.length} string items individually...`);
+                        for (let i = 0; i < table.rows.length; i++) {
+                            const item = table.rows[i];
+                            if (item && item.trim()) {
+                                const fieldKey = `${table.name}[${i}]`;
+                                try {
+                                    await this.fieldValidationService.validateField(
+                                        documentId,
+                                        fieldKey,
+                                        item,
+                                        validationType,
+                                    );
+                                    validationCount++;
+                                    this.logger.log(`         ✓ Item ${i + 1}: "${item}"`);
+                                } catch (error) {
+                                    this.logger.error(`Validation error for ${fieldKey}:`, error);
+                                }
+                            }
+                        }
+                    } else {
+                        // Array of objects - validate each row individually
+                        this.logger.log(`      📊 Validating ${table.rows.length} object rows individually...`);
+                        for (let i = 0; i < table.rows.length; i++) {
+                            const row = table.rows[i];
+                            const fieldKey = `${table.name}[${i}]`;
+                            try {
+                                await this.fieldValidationService.validateField(
+                                    documentId,
+                                    fieldKey,
+                                    JSON.stringify(row),
+                                    validationType,
+                                );
+                                validationCount++;
+                                this.logger.log(`         ✓ Row ${i + 1}: ${JSON.stringify(row)}`);
+                            } catch (error) {
+                                this.logger.error(`Validation error for ${fieldKey}:`, error);
+                            }
+                        }
+                    }
+                }
+            } else {
+                this.logger.log(`   ⏭️  Table "${table.name}" → no validation defined (skipped)`);
             }
         }
 
@@ -2012,13 +2088,13 @@ export class ShipmentsService {
                 'metadata.manufacturer_address': ValidationType.COC_MANUFACTURER_ADDRESS,
                 manufacturer_address: ValidationType.COC_MANUFACTURER_ADDRESS,
 
-                // Certification standards validations
-                'metadata.certification_standards': ValidationType.COC_CERTIFICATION_STANDARDS,
+                // Certification standards validations (table name takes precedence)
                 certification_standards: ValidationType.COC_CERTIFICATION_STANDARDS,
+                'metadata.certification_standards': ValidationType.COC_CERTIFICATION_STANDARDS,
 
-                // Regulatory numbers validations
-                'supplementary_fields.regulatory_product_numbers': ValidationType.COC_REGULATORY_NUMBERS,
+                // Regulatory numbers validations (table name takes precedence)
                 regulatory_product_numbers: ValidationType.COC_REGULATORY_NUMBERS,
+                'supplementary_fields.regulatory_product_numbers': ValidationType.COC_REGULATORY_NUMBERS,
                 din: ValidationType.COC_REGULATORY_NUMBERS,
                 npn: ValidationType.COC_REGULATORY_NUMBERS,
 
