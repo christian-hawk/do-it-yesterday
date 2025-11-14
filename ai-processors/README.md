@@ -92,7 +92,7 @@ This system processes PDF documents through a serverless pipeline that:
 
 **One-liner to start API documentation:**
 ```bash
-docker compose up -d swagger-ui"
+docker compose up -d swagger-ui
 ```
 Then point your browser to [http://localhost:8080](http://localhost:8080)
 
