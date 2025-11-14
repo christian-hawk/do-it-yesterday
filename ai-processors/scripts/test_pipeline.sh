@@ -73,7 +73,43 @@ echo "API Endpoint: ${API_ENDPOINT}"
 echo "Callback URL: ${CALLBACK_URL}"
 RESPONSE=$(curl -s -X POST "${API_ENDPOINT}/jobs" \
     -H "Content-Type: application/json" \
-    -d "{\"file_url\": \"${S3_URI}\", \"callback_url\": \"${CALLBACK_URL}\", \"extraction_schema\": {\"type\": \"object\", \"properties\": {\"invoice_number\": {\"type\": \"string\"}, \"total\": {\"type\": \"number\"}}}}")
+    -d '{
+      "fileUrl": "'"${S3_URI}"'",
+      "callbackUrl": "'"${CALLBACK_URL}"'",
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Invoice",
+        "type": "object",
+        "properties": {
+          "invoice_number": {
+            "type": "string",
+            "description": "Unique invoice identifier"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Invoice date"
+          },
+          "total": {
+            "type": "number",
+            "description": "Total invoice amount"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "description": {"type": "string"},
+                "quantity": {"type": "integer"},
+                "price": {"type": "number"}
+              },
+              "required": ["description", "quantity", "price"]
+            }
+          }
+        },
+        "required": ["invoice_number", "total"]
+      }
+    }')
 
 JOB_ID=$(echo "$RESPONSE" | grep -o '"jobId"[[:space:]]*:[[:space:]]*"[^"]*"' | cut -d'"' -f4 || echo "")
 
