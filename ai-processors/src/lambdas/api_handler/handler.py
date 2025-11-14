@@ -180,7 +180,7 @@ def _extract_job_data(item: dict, status: str) -> dict[str, object]:
 
 def _create_response_model(job_data: dict[str, object], status: str) -> GetJobResponse | GetJobResponseFinished:
     """Create appropriate response model based on job status."""
-    if status in ("COMPLETED", "FAILED"):
+    if status == "COMPLETED":
         return GetJobResponseFinished.model_validate(job_data)
     return GetJobResponse.model_validate(job_data)
 
@@ -188,7 +188,9 @@ def _create_response_model(job_data: dict[str, object], status: str) -> GetJobRe
 def _map_dynamodb_to_api_model(item: dict) -> GetJobResponse | GetJobResponseFinished:  # noqa: D401
     """Convert DynamoDB item structure to API response model."""
     status = _extract_dynamodb_string(item["status"])
+    logger.debug(f"extracted status = {status}, type = {type(status)}")
     job_data = _extract_job_data(item, status)
+    logger.debug(f"job_data status = {job_data.get('status')}")
     return _create_response_model(job_data, status)
 
 # --------------------------------------------------------------------
