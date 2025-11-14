@@ -847,13 +847,10 @@ class TestDocumentTypeValidation:
         # Should complete successfully
         assert final_job['status'] == 'COMPLETED'
 
-        # docTypeValidation field should be present but valid=true
-        # OR omitted entirely (depends on implementation choice)
-        if 'docTypeValidation' in final_job:
-            assert final_job['docTypeValidation']['valid'] is True
-            print(f"✅ Doc type validation passed (field included with valid=true)")
-        else:
-            print(f"✅ Doc type validation passed (field omitted - backward compatible)")
+        # Verify docTypeValidation is present and valid
+        assert 'docTypeValidation' in final_job
+        assert final_job['docTypeValidation']['valid'] is True
+        print(f"✅ Doc type validation passed")
 
         # Verify webhook payload
         # Wait for webhook delivery (runs asynchronously after job completion)
