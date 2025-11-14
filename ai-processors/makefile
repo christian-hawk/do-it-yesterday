@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-INTEGRATION_ENV := set -a && source .env.integration.test && set +a set +a
+INTEGRATION_ENV := set -a && source .env.integration.test && set +a
 INTEGRATION_DIR := tests/integration
 UNIT_DIR := tests/unit
 
@@ -19,12 +19,12 @@ test-integration-all: deploy-fixtures-integration
 	$(INTEGRATION_ENV) && pytest $(INTEGRATION_DIR)/ -v
 
 test-unit-all:
-	echo "Running unit tests"
+	echo "Running unit tests"SÓ 
 	pytest $(UNIT_DIR)/ -v
 
 deploy-all:
 	echo "Deploying all infrastructure with .env variables"
-	scripts/deploy_all.sh .env
+ta loco	scripts/deploy_all.sh .env
 
 test-e2e-all:
 	echo "Running end-to-end tests"
