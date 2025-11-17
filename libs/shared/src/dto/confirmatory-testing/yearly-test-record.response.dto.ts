@@ -45,6 +45,14 @@ export class YearlyTestRecordResponseDto {
     testingStatus: TestingStatus;
 
     /**
+     * Date when testing is scheduled to occur
+     * @example '2025-03-15T00:00:00.000Z'
+     */
+    @Expose()
+    @Type(() => Date)
+    scheduledDate?: Date;
+
+    /**
      * Date when testing was completed
      * @example '2025-03-15T00:00:00.000Z'
      */

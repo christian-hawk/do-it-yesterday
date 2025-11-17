@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsModule } from '@qc/modules/products';
+import { NotificationsModule } from '@qc/modules/notifications';
+import { RbacModule } from '@qc/modules/rbac/rbac.module';
 import { ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity } from './entities';
 import { ConfirmatoryTestingScheduleRepository, YearlyTestRecordRepository } from './repositories';
-import { ConfirmatoryTestingService } from './services';
+import { ConfirmatoryTestingService, ConfirmatoryTestingReminderService } from './services';
 import {
     ConfirmatoryTestingController,
     ProductConfirmatoryTestingController,
@@ -13,9 +15,16 @@ import {
     imports: [
         TypeOrmModule.forFeature([ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity]),
         ProductsModule,
+        NotificationsModule,
+        RbacModule,
     ],
     controllers: [ConfirmatoryTestingController, ProductConfirmatoryTestingController],
-    providers: [ConfirmatoryTestingScheduleRepository, YearlyTestRecordRepository, ConfirmatoryTestingService],
+    providers: [
+        ConfirmatoryTestingScheduleRepository,
+        YearlyTestRecordRepository,
+        ConfirmatoryTestingService,
+        ConfirmatoryTestingReminderService,
+    ],
     exports: [ConfirmatoryTestingService],
 })
 export class ConfirmatoryTestingModule {}

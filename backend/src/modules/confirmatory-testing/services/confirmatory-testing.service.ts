@@ -113,6 +113,7 @@ export class ConfirmatoryTestingService {
                 yearlyTests: (options.yearlyTests || []).map((test) =>
                     this.yearlyTestRepository.create({
                         ...test,
+                        scheduledDate: this.parseDate(test.scheduledDate),
                         testingCompleteDate: this.parseDate(test.testingCompleteDate),
                     }),
                 ),
@@ -163,6 +164,7 @@ export class ConfirmatoryTestingService {
             const record = this.yearlyTestRepository.create({
                 ...data,
                 scheduleId,
+                scheduledDate: this.parseDate(data.scheduledDate),
                 testingCompleteDate: this.parseDate(data.testingCompleteDate),
             });
 
@@ -184,6 +186,10 @@ export class ConfirmatoryTestingService {
     ): Promise<YearlyTestRecordEntity> {
         const record = await this.findYearlyTest(scheduleId, recordId);
         Object.assign(record, data);
+
+        if (data.scheduledDate !== undefined) {
+            record.scheduledDate = this.parseDate(data.scheduledDate);
+        }
 
         if (data.testingCompleteDate !== undefined) {
             record.testingCompleteDate = this.parseDate(data.testingCompleteDate);

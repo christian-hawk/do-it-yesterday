@@ -34,6 +34,10 @@ export class YearlyTestRecordEntity {
     @Column({ type: 'int', name: 'year' })
     year: number;
 
+    @ApiProperty({ description: 'Date when the test is scheduled', required: false })
+    @Column({ type: 'timestamp with time zone', nullable: true, name: 'scheduled_date' })
+    scheduledDate?: Date | null;
+
     @ApiProperty({ description: 'Lot number for the specified year', required: false })
     @Column({ type: 'varchar', length: 150, nullable: true, name: 'lot_number' })
     lotNumber?: string;
