@@ -26,6 +26,14 @@ It is crucial for all developers working on this project to familiarize themselv
 $ npm install
 ```
 
+## Make sure shared module is built first
+- Run the following command in the root
+  
+```bash
+$ npm run build:shared
+
+```
+
 ## Compile and run the project
 
 ```bash

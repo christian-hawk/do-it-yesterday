@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { RbacService } from '../services/rbac.service';
 import { UserRole } from '@qc/shared/enums';
 import { UserBasicInfo } from '@qc/modules/users';
+import { IS_PUBLIC_KEY } from '@qc/modules/auth';
 
 export const RBAC_ROLES_KEY = 'rbac_roles';
 export const RBAC_OPERATION_KEY = 'rbac_operation';
@@ -36,6 +37,13 @@ export class RbacGuard implements CanActivate {
     ) {}
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
+        const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+            context.getHandler(),
+            context.getClass(),
+          ]);
+          if (isPublic) {
+            return true; // bypass guard completely
+          }
         const request = context.switchToHttp().getRequest();
         const user: UserBasicInfo = request.user;
 

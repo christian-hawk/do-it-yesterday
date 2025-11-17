@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { HttpModule } from '@nestjs/axios';
 import { OrganizationsModule } from '@qc/modules/organizations';
+import { MLJobStatusModule } from '@qc/modules/ml-job-status';
+import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
+import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
@@ -10,6 +14,7 @@ import {
     ChangeControlFormsEntity,
     DeviationsEntity,
     BatchRecordsEntity,
+    MpdDocumentEntity,
 } from './entities';
 import {
     ProductRepository,
@@ -20,6 +25,7 @@ import {
     ChangeControlFormsRepository,
     DeviationsRepository,
     BatchRecordsRepository,
+    MpdDocumentsRepository,
 } from './repositories';
 import {
     ProductService,
@@ -51,8 +57,11 @@ import {
             ChangeControlFormsEntity,
             DeviationsEntity,
             BatchRecordsEntity,
+            MpdDocumentEntity,
         ]),
+        HttpModule,
         OrganizationsModule,
+        MLJobStatusModule,
     ],
     controllers: [
         ProductController,
@@ -79,6 +88,9 @@ import {
         DeviationsService,
         BatchRecordsRepository,
         BatchRecordsService,
+        MpdDocumentsRepository,
+        MLPipelineService,
+        SchemaConverterService,
     ],
     exports: [
         ProductService,

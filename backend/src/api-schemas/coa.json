@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/schemas/coa.schema.json",
-  "title": "Certificate of Analysis Schema",
+  "title": "Certificate of Analysis",
   "description": "Standardized schema for parsing and validating Certificate of Analysis (CoA) documents, including alias extraction for flexible LLM-based data mapping.",
   "type": "object",
   "properties": {

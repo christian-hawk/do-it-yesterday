@@ -15,9 +15,10 @@ import {
     UseInterceptors,
     UploadedFile,
     NotFoundException,
+    BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JWTAuthGuard, GetCurrentUser } from '@qc/modules/auth';
+import { JWTAuthGuard, GetCurrentUser, Public } from '@qc/modules/auth';
 import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 import { ClientInformationRecordService } from '../services';
@@ -30,7 +31,14 @@ import {
 } from '@qc/shared/dto/backend';
 
 import { plainToInstance } from 'class-transformer';
-import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
+import {
+    PaginatedResult,
+    ApiPaginatedResponse,
+    ApiResourceResponse,
+    InProcessDocumentDto,
+    DocumentStatusDto,
+} from '@qc/modules/common';
+import { MLJobStatusService } from '@qc/modules/ml-job-status';
 import { UserBasicInfo } from '@qc/modules/users/interfaces';
 
 @ApiTags('Client Information Records')
@@ -38,7 +46,10 @@ import { UserBasicInfo } from '@qc/modules/users/interfaces';
 @UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class ClientInformationRecordsController {
-    constructor(private readonly clientInformationRecordService: ClientInformationRecordService) {}
+    constructor(
+        private readonly clientInformationRecordService: ClientInformationRecordService,
+        private readonly mlJobStatusService: MLJobStatusService,
+    ) {}
 
     @Post()
     @RequireOperation('create', 'clients')
@@ -385,45 +396,126 @@ export class ClientInformationRecordsController {
     }
 
     @Post('upload-pdf')
+    @RequireOperation('create', 'clients')
     @HttpCode(HttpStatus.OK)
     @UseInterceptors(FileInterceptor('pdfFile'))
-    @ApiOperation({ summary: 'Upload PDF for AI processing' })
+    @ApiOperation({ summary: 'Upload PDF for AI processing and extraction' })
     @ApiBody({
-        description: 'PDF file upload',
+        description: 'PDF file upload with optional clientRecordId. Use multipart/form-data with fields: pdfFile (file) and optional clientRecordId (string UUID). If clientRecordId is not provided, a new one will be generated and the client record will be created from the extracted PDF data.',
         schema: {
             type: 'object',
             properties: {
                 pdfFile: {
                     type: 'string',
                     format: 'binary',
+                    description: 'The PDF file to upload',
                 },
+                clientRecordId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Optional. Client Information Record ID to associate this document with. If not provided, a new UUID will be generated and the client record will be created from the extracted data.',
+                },
+            },
+            required: ['pdfFile'],
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'File uploaded successfully and sent to ML pipeline for processing',
+        schema: {
+            type: 'object',
+            properties: {
+                documentId: { type: 'string', format: 'uuid' },
+                clientRecordId: { type: 'string', format: 'uuid', description: 'The client record ID (provided or generated)' },
+                documentType: { type: 'string', example: 'ClientInformationRecord' },
+                status: { type: 'string', example: 'processing' },
+                mlJobId: { type: 'string' },
+                message: { type: 'string' },
             },
         },
     })
-    @ApiResponse({ status: 200, description: 'File uploaded successfully' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<{ message: string; filename: string }> {
+    async uploadPdf(
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: { clientRecordId?: string },
+    ): Promise<any> {
         if (!file) {
-            throw new Error('No file uploaded');
+            throw new BadRequestException('File is required');
         }
 
         if (file.mimetype !== 'application/pdf') {
-            throw new Error('Only PDF files are allowed');
+            throw new BadRequestException('Only PDF files are allowed');
         }
 
-        // TODO: Implement AI processing logic here
-        // For now, just return a success response
-        console.log('PDF uploaded:', {
-            originalname: file.originalname,
-            mimetype: file.mimetype,
-            size: file.size,
-        });
+        // clientRecordId is optional - if not provided, a new one will be generated
+        // and the client record will be created from the extracted PDF data
+        return await this.clientInformationRecordService.processAndStoreDocument(body?.clientRecordId, file);
+    }
 
-        return Promise.resolve({
-            message: 'File uploaded successfully. AI processing is coming soon.',
-            filename: file.originalname,
-        });
+    @Public()
+    @Post('documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for CIR document processing' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleMLCallback(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.clientInformationRecordService.handleMLCallback(documentId, payload);
+    }
+
+    @Get('documents/in-process')
+    @RequireOperation('read', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all CIR documents currently being processed by ML pipeline' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of documents being processed',
+        type: [InProcessDocumentDto],
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getInProcessDocuments(): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.getInProcessDocuments('CIR');
+    }
+
+    @Post('documents/:documentId/sync-status')
+    @RequireOperation('update', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually sync ML job status for a CIR document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Document status synced successfully',
+        type: DocumentStatusDto,
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async syncDocumentStatus(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<DocumentStatusDto> {
+        await this.mlJobStatusService.syncJobStatus(documentId, 'CIR');
+
+        // Fetch updated document to return status
+        const doc = await this.clientInformationRecordService.getDocumentById(documentId);
+
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
+
+        return {
+            documentId: doc.id,
+            mlJobStatus: doc.mlJobStatus!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            mlValidationStatus: doc.mlValidationStatus || undefined,
+            parseStatus: doc.parseStatus || 'Pending',
+            mlErrorMessage: doc.mlErrorMessage || undefined,
+        };
     }
 
     @Post(':id/grant-access')

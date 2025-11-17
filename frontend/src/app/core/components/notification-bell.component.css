@@ -513,6 +513,54 @@
     overflow: hidden;
 }
 
+.notification-action-url {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0 8px 0;
+    padding: 6px 10px;
+    background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    border-radius: 6px;
+    font-size: 11px;
+    color: #15803d;
+    border: 1px solid #bbf7d0;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.notification-action-url:hover {
+    background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+    border-color: #86efac;
+    transform: translateX(2px);
+    box-shadow: 0 2px 8px rgba(21, 128, 61, 0.15);
+}
+
+.notification-action-url i {
+    font-size: 10px;
+    flex-shrink: 0;
+}
+
+.action-url-text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: 'Monaco', 'Courier New', monospace;
+    font-weight: 500;
+}
+
+.action-arrow {
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.notification-action-url:hover .action-arrow {
+    opacity: 1;
+    transform: translateX(0);
+}
+
 .notification-meta {
     display: flex;
     align-items: center;

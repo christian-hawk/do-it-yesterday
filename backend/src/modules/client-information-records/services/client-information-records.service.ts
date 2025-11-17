@@ -1,16 +1,20 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import {
     ClientInformationRecordRepository,
     ClientInformationRecordGeneralOverviewRepository,
     ClientInformationRecordLicensableActivityRepository,
     ClientInformationRecordProductStorageRepository,
+    CirDocumentsRepository,
 } from '../repositories';
 import { ClientInformationRecordEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
 import { OrganizationService } from '@qc/modules/organizations/services';
 import { EntityContactService } from '@qc/modules/contacts';
-import { EntityType, GeneralOverviewType, ActivityType, StorageType, UserRole } from '@qc/shared/enums';
+import { EntityType, GeneralOverviewType, ActivityType, StorageType, UserRole, OrganizationType, ServicesProvidedType } from '@qc/shared/enums';
+import { S3Service } from '@qc/modules/common/services';
+import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
+import { v4 as uuid } from 'uuid';
 
 interface CreateClientInformationRecordData
     extends Omit<
@@ -34,6 +38,8 @@ interface UpdateClientInformationRecordData
 
 @Injectable()
 export class ClientInformationRecordService {
+    private readonly logger = new Logger(ClientInformationRecordService.name);
+
     constructor(
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
         private readonly generalOverviewRepository: ClientInformationRecordGeneralOverviewRepository,
@@ -42,7 +48,10 @@ export class ClientInformationRecordService {
         private readonly productService: ProductService,
         private readonly organizationService: OrganizationService,
         private readonly entityContactService: EntityContactService,
-    ) {}
+        private readonly cirDocumentsRepository: CirDocumentsRepository,
+        private readonly s3Service: S3Service,
+        private readonly mlPipelineService: MLPipelineService,
+    ) { }
 
     /**
      * Creates a new client information record.
@@ -738,4 +747,1733 @@ export class ClientInformationRecordService {
             throw error;
         }
     }
+
+    /**
+     * Process and store CIR document - upload to S3 and send to ML pipeline
+     * If clientRecordId is not provided, a new UUID will be generated and the client record
+     * will be created when the ML pipeline returns the extracted data
+     */
+    async processAndStoreDocument(
+        clientRecordId: string | undefined,
+        file: Express.Multer.File | undefined,
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        // Create document record first (without client_information_record_id - will be set after extraction)
+        // Use document ID as the unique identifier until client record is created
+        const doc = await this.cirDocumentsRepository.save({
+            clientInformationRecordId: clientRecordId || null, // Only set if provided, otherwise null
+            type: 'ClientInformationRecord',
+            filename: file.originalname,
+            mimeType: file.mimetype,
+            storageUri: null, // Will be updated after S3 upload
+            uploadedAt: new Date(),
+            parseStatus: 'Pending',
+        } as any);
+
+        try {
+            const { storageUri, sha256 } = await this.s3Service.uploadDocument({
+                type: 'cir',
+                file,
+                clientRecordId: doc.id,
+                documentId: doc.id,
+            });
+
+            await this.cirDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    storageUri,
+                    sha256,
+                } as any,
+            );
+
+            this.logger.log(`CIR document uploaded to S3: ${doc.id}, URI: ${storageUri}`);
+
+            // Send to ML pipeline for processing
+            // Use document ID in callback URL - client record will be created during callback
+            const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/client-information-records/documents/${doc.id}/ml-callback`;
+
+            const mlResponse = await this.mlPipelineService.processDocument({
+                documentId: doc.id,
+                storageUri,
+                documentType: 'ClientInformationRecord',
+                callbackUrl,
+            });
+
+            await this.cirDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    parseStatus: 'Parsing',
+                    mlJobId: mlResponse.jobId,
+                    mlJobStatus: 'PENDING',
+                    mlProcessingStartedAt: new Date(),
+                } as any,
+            );
+
+            this.logger.log(`CIR document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
+
+            return {
+                documentId: doc.id,
+                clientRecordId: clientRecordId || null,
+                documentType: 'ClientInformationRecord',
+                status: 'processing',
+                mlJobId: mlResponse.jobId,
+                message: 'Document uploaded and sent to ML pipeline for processing',
+            };
+        } catch (error) {
+            // If upload or ML submission fails, mark document as failed
+            await this.cirDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
+
+            this.logger.error(`Failed to process CIR document ${doc.id}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Handle ML pipeline callback with parsed results
+     */
+    async handleMLCallback(documentId: string, payload: any): Promise<any> {
+        this.logger.log(`Received ML callback for CIR document ${documentId}: ${JSON.stringify(payload)}`);
+
+        const doc = await this.cirDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        // Validate callback payload
+        if (!this.mlPipelineService.validateCallbackPayload(payload)) {
+            throw new BadRequestException('Invalid callback payload');
+        }
+
+        // Handle FAILED status
+        if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            await this.cirDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    parseStatus: 'Failed',
+                    mlJobStatus: payload.status,
+                    mlProcessingCompletedAt: new Date(),
+                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                } as any,
+            );
+
+            this.logger.error(`ML processing failed for CIR document ${documentId}: ${payload.errorMessage || payload.rejectionReason}`);
+            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+        }
+
+        // Handle COMPLETED status
+        if (payload.status === 'COMPLETED') {
+            try {
+                // Download extracted data from S3
+                if (!payload.resultUrl) {
+                    throw new Error('Missing resultUrl in callback payload');
+                }
+
+                this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
+                const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
+
+                // Get or create client record ID
+                // If document already has a client_information_record_id, use it; otherwise create new one
+                let finalClientRecordId = (doc as any).clientInformationRecordId;
+
+                if (!finalClientRecordId) {
+                    // Generate new UUID for client record
+                    finalClientRecordId = uuid();
+                    this.logger.log(`Creating new client information record with ID: ${finalClientRecordId}`);
+                } else {
+                    this.logger.log(`Using existing client information record ID: ${finalClientRecordId}`);
+                }
+
+                // Store extracted data in database (this will create the client record if it doesn't exist)
+                // Returns the actual client record ID used (may differ if found by document_number)
+                const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData);
+
+                // Update document with client_information_record_id and mark as parsed
+                const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
+                await this.cirDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        clientInformationRecordId: actualClientRecordId,
+                        parsedAt: new Date(),
+                        parseStatus: 'Parsed',
+                        confidence: confidenceDecimal,
+                        mlJobStatus: 'COMPLETED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlValidationStatus: payload.validationResult?.validation_status || null,
+                    } as any,
+                );
+
+                this.logger.log(`Successfully processed ML callback for CIR document ${documentId}, linked to client record ${actualClientRecordId}`);
+
+                return {
+                    status: 'success',
+                    clientRecordId: actualClientRecordId,
+                    confidence: payload.confidence,
+                };
+            } catch (error) {
+                this.logger.error(`Failed to process extracted data: ${error.message}`, error.stack);
+
+                await this.cirDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parseStatus: 'Failed',
+                        mlJobStatus: 'FAILED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlErrorMessage: `Failed to process extracted data: ${error.message}`,
+                    } as any,
+                );
+
+                throw error;
+            }
+        }
+
+        return { status: 'unknown' };
+    }
+
+    /**
+     * Get a CIR document by ID
+     */
+    async getDocumentById(documentId: string) {
+        return await this.cirDocumentsRepository.findOne({ where: { id: documentId } as any });
+    }
+
+    /**
+     * Store extracted data from ML pipeline into database tables
+     * This is a complex method that processes the extracted data and stores it across multiple tables
+     */
+    async storeExtractedData(
+        clientRecordId: string,
+        extractedData: any,
+    ): Promise<string> {
+        this.logger.log(`Storing extracted data for client record ${clientRecordId}`);
+
+        let actualClientRecordId = clientRecordId;
+
+        // Use transaction to ensure data integrity
+        try {
+            await this.clientInformationRecordRepository.manager.transaction(async (manager) => {
+                const organizationMap = new Map<string, string>();
+                const productMap = new Map<string, string>();
+                const contactMap = new Map<string, string>();
+
+                // Step 1: Update Client Information Record and get client organization ID
+                let clientOrgId: string | null = null;
+                if (extractedData.client_information_record) {
+                    const result = await this.updateClientRecord(
+                        clientRecordId,
+                        extractedData.client_information_record,
+                        manager,
+                        contactMap,
+                    );
+                    clientOrgId = result.clientOrgId;
+                    actualClientRecordId = result.finalClientRecordId;
+                }
+
+                // Step 2: Process Organizations
+                if (extractedData.organizations && Array.isArray(extractedData.organizations)) {
+                    for (const org of extractedData.organizations) {
+                        const orgId = await this.processOrganization(org, manager);
+                        if (orgId) {
+                            organizationMap.set(org.organization_name, orgId);
+                            await manager.query(
+                                `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
+                                     VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+                                [actualClientRecordId, orgId],
+                            );
+                            // }
+
+                            // Process contacts for this organization
+                            if (org.contacts && Array.isArray(org.contacts)) {
+                                for (const contact of org.contacts) {
+                                    const contactId = await this.processContact(contact, manager);
+                                    if (contactId) {
+                                        // Link contact to organization
+                                        const contactKey = `${contact.full_name}_${contact.email}`;
+                                        contactMap.set(contactKey, contactId);
+
+                                        // Find or create entity contact relationship (unique by contact_id, entity_id, role_description, entity_type)
+                                        const existingRel = await manager.query(
+                                            `SELECT id FROM entity_contacts
+                                         WHERE entity_id = $1 AND entity_type = $2 AND contact_id = $3 AND COALESCE(role_description, '') = COALESCE($4, '')
+                                         AND deleted_at IS NULL
+                                         LIMIT 1`,
+                                            [orgId, EntityType.ORGANIZATION, contactId, contact.role_description || null],
+                                        );
+                                        if (!existingRel || existingRel.length === 0) {
+                                            await manager.query(
+                                                `INSERT INTO entity_contacts (entity_id, entity_type, contact_id, role_description, context)
+                                             VALUES ($1, $2, $3, $4, $5)`,
+                                                [
+                                                    orgId,
+                                                    EntityType.ORGANIZATION,
+                                                    contactId,
+                                                    contact.role_description || null,
+                                                    'Organization Contact',
+                                                ],
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Step 3: Process Products
+                if (extractedData.products && Array.isArray(extractedData.products)) {
+                    for (const product of extractedData.products) {
+                        const productId = await this.processProduct(product, organizationMap, manager);
+                        if (productId) {
+                            productMap.set(product.product_name, productId);
+
+                            // Link product to client record
+                            await manager.query(
+                                `INSERT INTO client_information_record_products (client_information_record_id, product_id)
+                             VALUES ($1, $2)
+                             ON CONFLICT DO NOTHING`,
+                                [actualClientRecordId, productId],
+                            );
+
+                            // Process product-organization roles
+                            await this.processProductOrganizationRoles(product, productId, organizationMap, manager);
+                        }
+                    }
+                }
+
+                // Step 4: Process Process Configurations
+                if (extractedData.process_configurations) {
+                    await this.processPConfigurations(
+                        actualClientRecordId,
+                        extractedData.process_configurations,
+                        organizationMap,
+                        productMap,
+                        contactMap,
+                        manager,
+                    );
+                }
+
+                // Step 5: Process Warehouse Configurations
+                if (extractedData.warehouse_configurations && Array.isArray(extractedData.warehouse_configurations)) {
+                    await this.processWarehouseConfigurations(
+                        actualClientRecordId,
+                        extractedData.warehouse_configurations,
+                        clientOrgId,
+                        productMap,
+                        manager,
+                    );
+                }
+
+                // Step 6: Process Document Approvals
+                if (extractedData.client_information_record?.approval) {
+                    await this.processDocumentApproval(actualClientRecordId, extractedData.client_information_record.approval, manager);
+                }
+
+                this.logger.log(`Successfully stored all extracted data for client record ${actualClientRecordId} (original ID: ${clientRecordId})`);
+            });
+            
+            return actualClientRecordId;
+        } catch (error) {
+            this.logger.error(`Failed to store extracted data for client record ${clientRecordId}: ${error.message}`, error.stack);
+            throw new BadRequestException(`Failed to store extracted data: ${error.message}`);
+        }
+    }
+
+    /**
+     * Helper: Create or update client record with extracted data
+     * Returns the client organization ID and the final client record ID used
+     */
+    private async updateClientRecord(
+        clientRecordId: string,
+        cirData: any,
+        manager: any,
+        contactMap: Map<string, string>,
+    ): Promise<{ clientOrgId: string | null; finalClientRecordId: string }> {
+        let finalClientRecordId = clientRecordId;
+
+        try {
+            let existing = await manager.query(
+                `SELECT id FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                [clientRecordId],
+            );
+
+            finalClientRecordId = clientRecordId;
+            if ((!existing || existing.length === 0) && cirData.document_number) {
+                const existingByDocNumber = await manager.query(
+                    `SELECT id FROM client_information_records WHERE document_number = $1 AND deleted_at IS NULL`,
+                    [cirData.document_number],
+                );
+                if (existingByDocNumber && existingByDocNumber.length > 0) {
+                    finalClientRecordId = existingByDocNumber[0].id;
+                    existing = existingByDocNumber;
+                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number}, using ID: ${finalClientRecordId}`);
+                }
+            }
+
+            const updateData: any = {};
+
+            if (cirData.document_number) updateData.documentNumber = cirData.document_number;
+            if (cirData.as_of_date) updateData.asOfDate = new Date(cirData.as_of_date);
+            if (cirData.client_name) updateData.clientName = cirData.client_name;
+            if (cirData.client_address) updateData.clientAddress = cirData.client_address;
+            if (cirData.client_website) updateData.clientWebsite = cirData.client_website;
+            if (cirData.services_provided_by_qc) {
+                updateData.servicesProvidedByQc = cirData.services_provided_by_qc as ServicesProvidedType;
+            }
+            if (cirData.general_overview_notes) updateData.generalOverviewNotes = cirData.general_overview_notes;
+            if (cirData.document_control_to_client) updateData.documentControlToClient = cirData.document_control_to_client;
+            if (cirData.sop_training_delivery_electronically !== undefined) {
+                updateData.sopTrainingDeliveryElectronically = cirData.sop_training_delivery_electronically;
+            }
+            if (cirData.sop_training_delivery_onsite !== undefined) {
+                updateData.sopTrainingDeliveryOnsite = cirData.sop_training_delivery_onsite;
+            }
+            if (cirData.sop_training_arranged_by) updateData.sopTrainingArrangedBy = cirData.sop_training_arranged_by;
+
+            if (!existing || existing.length === 0) {
+                const newRecord = await manager.query(
+                    `INSERT INTO client_information_records 
+                 (id, document_number, as_of_date, client_name, client_address, client_website, services_provided_by_qc, 
+                  general_overview_notes, document_control_to_client, sop_training_delivery_electronically, 
+                  sop_training_delivery_onsite, sop_training_arranged_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                 RETURNING id`,
+                    [
+                        finalClientRecordId,
+                        updateData.documentNumber || null,
+                        updateData.asOfDate || null,
+                        updateData.clientName || null,
+                        updateData.clientAddress || null,
+                        updateData.clientWebsite || null,
+                        updateData.servicesProvidedByQc || null,
+                        updateData.generalOverviewNotes || null,
+                        updateData.documentControlToClient || null,
+                        updateData.sopTrainingDeliveryElectronically || false,
+                        updateData.sopTrainingDeliveryOnsite || false,
+                        updateData.sopTrainingArrangedBy || null,
+                    ],
+                );
+                this.logger.log(`Created new client information record with ID: ${finalClientRecordId}`);
+            }
+
+            // Update general overview, licensable activities, and product storage
+            if (cirData.general_overview && Array.isArray(cirData.general_overview)) {
+                await manager.query(
+                    `DELETE FROM client_information_record_general_overview 
+                 WHERE client_information_record_id = $1`,
+                    [finalClientRecordId],
+                );
+                for (const overviewType of cirData.general_overview) {
+                    await manager.query(
+                        `INSERT INTO client_information_record_general_overview 
+                     (client_information_record_id, overview_type, is_selected)
+                     VALUES ($1, $2, true)`,
+                        [finalClientRecordId, overviewType],
+                    );
+                }
+            }
+
+            if (cirData.licensable_activities && Array.isArray(cirData.licensable_activities)) {
+                await manager.query(
+                    `DELETE FROM client_information_record_licensable_activities 
+                 WHERE client_information_record_id = $1`,
+                    [finalClientRecordId],
+                );
+                for (const activity of cirData.licensable_activities) {
+                    await manager.query(
+                        `INSERT INTO client_information_record_licensable_activities 
+                     (client_information_record_id, activity_type, is_selected)
+                     VALUES ($1, $2, true)`,
+                        [finalClientRecordId, activity],
+                    );
+                }
+            }
+
+            if (cirData.product_storage_types && Array.isArray(cirData.product_storage_types)) {
+                await manager.query(
+                    `DELETE FROM client_information_record_product_storage 
+                 WHERE client_information_record_id = $1`,
+                    [finalClientRecordId],
+                );
+                for (const storageType of cirData.product_storage_types) {
+                    await manager.query(
+                        `INSERT INTO client_information_record_product_storage 
+                     (client_information_record_id, storage_type, is_selected)
+                     VALUES ($1, $2, true)`,
+                        [finalClientRecordId, storageType],
+                    );
+                }
+            }
+
+            // Update existing record if it exists and there's data to update
+            if ((existing && existing.length > 0) && Object.keys(updateData).length > 0) {
+                await manager.update('client_information_records', { id: finalClientRecordId }, updateData);
+                this.logger.log(`Updated existing client information record with ID: ${finalClientRecordId}`);
+            }
+
+            // Step: Create or find client organization and link it to the client record
+            let clientOrgId: string | null = null;
+            if (cirData.client_name) {
+                const existingOrg = await manager.query(
+                    `SELECT id FROM organizations 
+                 WHERE LOWER(organization_name) = LOWER($1) AND deleted_at IS NULL 
+                 LIMIT 1`,
+                    [cirData.client_name],
+                );
+
+                if (existingOrg && existingOrg.length > 0) {
+                    clientOrgId = existingOrg[0].id;
+                    await manager.query(
+                        `UPDATE organizations 
+                     SET address = COALESCE($1, address),
+                         organization_type = $2
+                     WHERE id = $3`,
+                        [
+                            cirData.client_address || null,
+                            OrganizationType.CLIENT,
+                            clientOrgId,
+                        ],
+                    );
+                } else {
+                    // Create new client organization
+                    const orgResult = await manager.query(
+                        `INSERT INTO organizations 
+                     (organization_name, address, organization_type, country, is_mra)
+                     VALUES ($1, $2, $3, $4, $5)
+                     RETURNING id`,
+                        [
+                            cirData.client_name,
+                            cirData.client_address || null,
+                            OrganizationType.CLIENT,
+                            null, // country not directly available in client_information_record
+                            false,
+                        ],
+                    );
+                    clientOrgId = orgResult[0].id;
+                }
+
+                // Link client organization to client record
+                await manager.query(
+                    `INSERT INTO client_information_record_organizations (client_information_record_id, organization_id)
+                 VALUES ($1, $2)
+                 ON CONFLICT DO NOTHING`,
+                    [finalClientRecordId, clientOrgId],
+                );
+            }
+
+            // Step: Process client contacts and link them to the client record
+            if (cirData.contacts && Array.isArray(cirData.contacts)) {
+                for (const contactData of cirData.contacts) {
+                    const contactId = await this.processContact(contactData, manager);
+                    if (contactId) {
+                        const contactKey = `${contactData.full_name}_${contactData.email}`;
+                        contactMap.set(contactKey, contactId);
+
+
+                        const existingEntityContact = await manager.query(
+                            `SELECT id FROM entity_contacts 
+                         WHERE entity_id = $1 AND entity_type = $2 AND contact_id = $3 AND deleted_at IS NULL
+                         LIMIT 1`,
+                            [finalClientRecordId, EntityType.CLIENT_RECORD, contactId],
+                        );
+                        if (!existingEntityContact || existingEntityContact.length === 0) {
+                            await manager.query(
+                                `INSERT INTO entity_contacts (entity_id, entity_type, contact_id, role_description, context)
+                             VALUES ($1, $2, $3, $4, $5)`,
+                                [
+                                    finalClientRecordId,
+                                    EntityType.CLIENT_RECORD,
+                                    contactId,
+                                    contactData.role_description || null,
+                                    'Client Record Contact',
+                                ],
+                            );
+                        }
+                    }
+                }
+            }
+
+            return { clientOrgId, finalClientRecordId };
+        } catch (error) {
+            this.logger.error(`Failed to update client record ${finalClientRecordId}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Helper: Process organization - create or find by name
+     */
+    private async processOrganization(orgData: any, manager: any): Promise<string | null> {
+
+        if (!orgData.organization_name) {
+            this.logger.warn('Skipping organization with missing organization_name');
+            return null;
+        }
+
+        try {
+
+            const existing = await manager.query(
+                `SELECT id FROM organizations 
+                 WHERE LOWER(organization_name) = LOWER($1) AND deleted_at IS NULL 
+                 LIMIT 1`,
+                [orgData.organization_name],
+            );
+
+            let orgId: string;
+
+            const orgType = orgData.organization_type && Array.isArray(orgData.organization_type)
+                ? orgData.organization_type[0]
+                : OrganizationType.CLIENT;
+
+            if (existing && existing.length > 0) {
+                orgId = existing[0].id;
+
+                const updateData: any = {
+                    address: orgData.address || null,
+                    country: orgData.country || null,
+                    delNumber: orgData.del_number || null,
+                    mdelNumber: orgData.mdel_number || null,
+                    nhpSiteLicence: orgData.nhp_site_licence || null,
+                    dealersLicence: orgData.dealers_licence || null,
+                    hasDel: orgData.has_del !== undefined ? orgData.has_del : false,
+                    hasMdel: orgData.has_mdel !== undefined ? orgData.has_mdel : false,
+                    hasNhpSiteLicence: orgData.has_nhp_site_licence !== undefined ? orgData.has_nhp_site_licence : false,
+                    hasDealersLicence: orgData.has_dealers_licence !== undefined ? orgData.has_dealers_licence : false,
+                    sampleRetentionAnnex: orgData.sample_retention_annex || null,
+                    notes: orgData.notes || null,
+                };
+
+                Object.keys(updateData).forEach(key => updateData[key] === undefined && delete updateData[key]);
+                await manager.update('organizations', { id: orgId }, updateData);
+            } else {
+
+                const result = await manager.query(
+                    `INSERT INTO organizations 
+                     (organization_name, address, country, organization_type, del_number, mdel_number, nhp_site_licence, 
+                      dealers_licence, is_mra, has_del, has_mdel, has_nhp_site_licence, has_dealers_licence, 
+                      sample_retention_annex, notes)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                     RETURNING id`,
+                    [
+                        orgData.organization_name,
+                        orgData.address || null,
+                        orgData.country || null,
+                        orgType,
+                        orgData.del_number || null,
+                        orgData.mdel_number || null,
+                        orgData.nhp_site_licence || null,
+                        orgData.dealers_licence || null,
+                        orgData.is_mra || false,
+                        orgData.has_del || false,
+                        orgData.has_mdel || false,
+                        orgData.has_nhp_site_licence || false,
+                        orgData.has_dealers_licence || false,
+                        orgData.sample_retention_annex || null,
+                        orgData.notes || null,
+                    ],
+                );
+                orgId = result[0].id;
+            }
+
+            return orgId;
+        } catch (error) {
+            this.logger.error(`Failed to process organization ${orgData.organization_name}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Helper: Process contact - create or find by email/name
+     */
+    private async processContact(contactData: any, manager: any): Promise<string | null> {
+        if (!contactData.full_name && !contactData.email) return null;
+
+        const fullName = contactData.full_name || 'NA';
+
+        try {
+
+            const existing = await manager.query(
+                `SELECT id FROM contacts 
+                 WHERE LOWER(COALESCE(full_name,'')) = LOWER(COALESCE($1,''))
+                   AND LOWER(COALESCE(position_title,'')) = LOWER(COALESCE($2,''))
+                   AND LOWER(COALESCE(email,'')) = LOWER(COALESCE($3,''))
+                   AND deleted_at IS NULL
+                 LIMIT 1`,
+                [fullName, contactData.position_title || '', contactData.email || ''],
+            );
+
+            let contactId: string;
+            if (existing && existing.length > 0) {
+                contactId = existing[0].id;
+
+                await manager.query(
+                    `UPDATE contacts 
+                     SET full_name = COALESCE($1, full_name),
+                         position_title = COALESCE($2, position_title),
+                         email = COALESCE($3, email),
+                         phone = COALESCE($4, phone)
+                     WHERE id = $5`,
+                    [
+                        contactData.full_name || null,
+                        contactData.position_title || null,
+                        contactData.email || null,
+                        contactData.phone || null,
+                        contactId,
+                    ],
+                );
+            } else {
+
+                const result = await manager.query(
+                    `INSERT INTO contacts (full_name, position_title, email, phone)
+                     VALUES ($1, $2, $3, $4)
+                     RETURNING id`,
+                    [
+                        fullName,
+                        contactData.position_title || null,
+                        contactData.email || null,
+                        contactData.phone || null,
+                    ],
+                );
+                contactId = result[0].id;
+            }
+
+            return contactId;
+        } catch (error) {
+            this.logger.error(`Failed to process contact: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Helper: Process product - create or find by name
+     */
+    private async processProduct(productData: any, organizationMap: Map<string, string>, manager: any): Promise<string | null> {
+
+        if (!productData.product_name) {
+            this.logger.warn('Skipping product with missing product_name');
+            return null;
+        }
+
+        try {
+
+            const existing = await manager.query(
+                `SELECT id FROM products 
+             WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL 
+             LIMIT 1`,
+                [productData.product_name],
+            );
+
+            let productId: string;
+            if (existing && existing.length > 0) {
+                productId = existing[0].id;
+            } else {
+
+                let mahOrganizationId: string | null = null;
+                if (productData.mah_organization_name) {
+                    mahOrganizationId = organizationMap.get(productData.mah_organization_name) || null;
+                }
+
+                const result = await manager.query(
+                    `INSERT INTO products (product_name, alternate_name, mah_organization_id)
+                 VALUES ($1, $2, $3)
+                 RETURNING id`,
+                    [
+                        productData.product_name,
+                        productData.alternate_name || null,
+                        mahOrganizationId,
+                    ],
+                );
+                productId = result[0].id;
+            }
+
+            return productId;
+        } catch (error) {
+            this.logger.error(`Failed to process product ${productData.product_name}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Helper: Process product-organization roles
+     */
+    private async processProductOrganizationRoles(
+        productData: any,
+        productId: string,
+        organizationMap: Map<string, string>,
+        manager: any,
+    ): Promise<void> {
+        try {
+            if (productData.fabricators && Array.isArray(productData.fabricators)) {
+                for (const roleItem of productData.fabricators) {
+                    const orgId = organizationMap.get(roleItem.organization_name);
+                    if (orgId) {
+                        const isPrimary = roleItem.role_type === 'Primary' || roleItem.role_type === null || !roleItem.role_type;
+
+                        // Check if role already exists
+                        const existing = await manager.query(
+                            `SELECT id FROM product_organization_roles
+                             WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [productId, orgId, OrganizationType.FABRICATOR],
+                        );
+
+                        if (existing && existing.length > 0) {
+                            await manager.query(
+                                `UPDATE product_organization_roles
+                                 SET is_primary_for_role = $1, notes = $2, updated_at = NOW()
+                                 WHERE id = $3`,
+                                [isPrimary, roleItem.notes || null, existing[0].id],
+                            );
+                        } else {
+                            await manager.query(
+                                `INSERT INTO product_organization_roles
+                                 (product_id, organization_id, role_type, is_primary_for_role, notes)
+                                 VALUES ($1, $2, $3, $4, $5)`,
+                                [productId, orgId, OrganizationType.FABRICATOR, isPrimary, roleItem.notes || null],
+                            );
+                        }
+                    }
+                }
+            }
+
+            if (productData.packagers_labellers && Array.isArray(productData.packagers_labellers)) {
+                for (const roleItem of productData.packagers_labellers) {
+                    const orgId = organizationMap.get(roleItem.organization_name);
+                    if (orgId) {
+                        let roleType = OrganizationType.PACKAGER_LABELER;
+                        const roleTypeStr = roleItem.role_type?.toLowerCase() || '';
+                        if (roleTypeStr.includes('primary')) {
+                            roleType = OrganizationType.PRIMARY_PACKAGER;
+                        } else if (roleTypeStr.includes('secondary')) {
+                            roleType = OrganizationType.SECONDARY_PACKAGER;
+                        } else if (roleTypeStr.includes('label')) {
+                            roleType = OrganizationType.LABELLER;
+                        }
+
+                        const isPrimary = roleTypeStr.includes('primary') || (roleItem.role_type === null || !roleItem.role_type);
+
+                        // Check if role already exists
+                        const existing = await manager.query(
+                            `SELECT id FROM product_organization_roles
+                             WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [productId, orgId, roleType],
+                        );
+
+                        if (existing && existing.length > 0) {
+                            await manager.query(
+                                `UPDATE product_organization_roles
+                                 SET is_primary_for_role = $1, notes = $2, updated_at = NOW()
+                                 WHERE id = $3`,
+                                [isPrimary, roleItem.notes || null, existing[0].id],
+                            );
+                        } else {
+                            await manager.query(
+                                `INSERT INTO product_organization_roles
+                                 (product_id, organization_id, role_type, is_primary_for_role, notes)
+                                 VALUES ($1, $2, $3, $4, $5)`,
+                                [productId, orgId, roleType, isPrimary, roleItem.notes || null],
+                            );
+                        }
+                    }
+                }
+            }
+
+            if (productData.testers && Array.isArray(productData.testers)) {
+                for (const roleItem of productData.testers) {
+                    const orgId = organizationMap.get(roleItem.organization_name);
+                    if (orgId) {
+                        const isPrimary = roleItem.role_type === 'Primary' || roleItem.role_type === null || !roleItem.role_type;
+
+                        // Check if role already exists
+                        const existing = await manager.query(
+                            `SELECT id FROM product_organization_roles
+                             WHERE product_id = $1 AND organization_id = $2 AND role_type = $3 AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [productId, orgId, OrganizationType.TESTER],
+                        );
+
+                        if (existing && existing.length > 0) {
+                            await manager.query(
+                                `UPDATE product_organization_roles
+                                 SET is_primary_for_role = $1, notes = $2, updated_at = NOW()
+                                 WHERE id = $3`,
+                                [isPrimary, roleItem.notes || null, existing[0].id],
+                            );
+                        } else {
+                            await manager.query(
+                                `INSERT INTO product_organization_roles
+                                 (product_id, organization_id, role_type, is_primary_for_role, notes)
+                                 VALUES ($1, $2, $3, $4, $5)`,
+                                [productId, orgId, OrganizationType.TESTER, isPrimary, roleItem.notes || null],
+                            );
+                        }
+                    }
+                }
+            }
+        } catch (error) {
+            this.logger.error(`Failed to process product-organization roles for product ${productId}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Helper: Process process configurations
+     */
+    private async processPConfigurations(
+        clientRecordId: string,
+        processConfigs: any,
+        organizationMap: Map<string, string>,
+        productMap: Map<string, string>,
+        contactMap: Map<string, string>,
+        manager: any,
+    ): Promise<void> {
+        try {
+            if (processConfigs.disposition_process) {
+                // Check if config exists
+                const existing = await manager.query(
+                    `SELECT id FROM disposition_process_configs
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                let configId: string;
+                if (existing && existing.length > 0) {
+                    // Update existing config
+                    configId = existing[0].id;
+                    await manager.query(
+                        `UPDATE disposition_process_configs
+                         SET sampling_required = $1, sampling_notes = $2,
+                             packaging_inspection_by_qnc = $3, packaging_inspection_by_qnc_comments = $4,
+                             test_sample_requires_datalogger = $5, test_sample_requires_datalogger_comments = $6,
+                             approval_email_to = $7, approval_email_cc = $8, notes = $9, updated_at = NOW()
+                         WHERE id = $10`,
+                        [
+                            processConfigs.disposition_process.sampling_required || false,
+                            processConfigs.disposition_process.sampling_notes || null,
+                            processConfigs.disposition_process.packaging_inspection_by_qnc || false,
+                            processConfigs.disposition_process.packaging_inspection_by_qnc_comments || null,
+                            processConfigs.disposition_process.test_sample_requires_datalogger || false,
+                            processConfigs.disposition_process.test_sample_requires_datalogger_comments || null,
+                            processConfigs.disposition_process.approval_email_to || null,
+                            processConfigs.disposition_process.approval_email_cc || null,
+                            processConfigs.disposition_process.notes || null,
+                            configId,
+                        ],
+                    );
+                } else {
+                    // Insert new config
+                    const dispConfig = await manager.query(
+                        `INSERT INTO disposition_process_configs
+                         (client_information_record_id, sampling_required, sampling_notes,
+                          packaging_inspection_by_qnc, packaging_inspection_by_qnc_comments,
+                          test_sample_requires_datalogger, test_sample_requires_datalogger_comments,
+                          approval_email_to, approval_email_cc, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                         RETURNING id`,
+                        [
+                            clientRecordId,
+                            processConfigs.disposition_process.sampling_required || false,
+                            processConfigs.disposition_process.sampling_notes || null,
+                            processConfigs.disposition_process.packaging_inspection_by_qnc || false,
+                            processConfigs.disposition_process.packaging_inspection_by_qnc_comments || null,
+                            processConfigs.disposition_process.test_sample_requires_datalogger || false,
+                            processConfigs.disposition_process.test_sample_requires_datalogger_comments || null,
+                            processConfigs.disposition_process.approval_email_to || null,
+                            processConfigs.disposition_process.approval_email_cc || null,
+                            processConfigs.disposition_process.notes || null,
+                        ],
+                    );
+                    configId = dispConfig[0].id;
+                }
+
+
+                if (processConfigs.disposition_process.product_qa_package_providers && Array.isArray(processConfigs.disposition_process.product_qa_package_providers)) {
+                    for (const provider of processConfigs.disposition_process.product_qa_package_providers) {
+
+                        let contactId: string | null = null;
+                        if (provider.contact_name || provider.contact_email) {
+                            const contactKey = `${provider.contact_name || ''}_${provider.contact_email || ''}`;
+                            contactId = contactMap.get(contactKey) || null;
+                            if (!contactId) {
+                                const fullName = provider.contact_name || 'NA';
+                                const contactResult = await manager.query(
+                                    `INSERT INTO contacts (full_name, email)
+                                 VALUES ($1, $2)
+                                 RETURNING id`,
+                                    [fullName, provider.contact_email || null],
+                                );
+                                if (contactResult && contactResult.length > 0 && contactResult[0].id) {
+                                    contactId = contactResult[0].id;
+                                    if (contactId) {
+                                        contactMap.set(contactKey, contactId);
+                                    }
+                                }
+                            }
+                        }
+
+                        if (contactId && configId) {
+
+                            await manager.query(
+                                `INSERT INTO disposition_process_contacts 
+                             (disposition_process_config_id, contact_id, contact_type)
+                             VALUES ($1, $2, $3)
+                             ON CONFLICT DO NOTHING`,
+                                [configId, contactId, 'QA_DOC_PACKAGE_PROVIDER'],
+                            );
+                        }
+                    }
+                }
+
+                if (processConfigs.disposition_process.receiving_docs_provider_contacts && Array.isArray(processConfigs.disposition_process.receiving_docs_provider_contacts)) {
+                    for (const contactData of processConfigs.disposition_process.receiving_docs_provider_contacts) {
+                        const contactId = await this.processContact(contactData, manager);
+                        if (contactId) {
+                            const contactKey = `${contactData.full_name}_${contactData.email}`;
+                            contactMap.set(contactKey, contactId);
+                            await manager.query(
+                                `INSERT INTO disposition_process_contacts 
+                             (disposition_process_config_id, contact_id, contact_type)
+                             VALUES ($1, $2, $3)
+                             ON CONFLICT DO NOTHING`,
+                                [configId, contactId, 'RECEIVING_DOCS_PROVIDER'],
+                            );
+                        }
+                    }
+                }
+            }
+
+            if (processConfigs.hc_lot_release) {
+                if (processConfigs.hc_lot_release.products && Array.isArray(processConfigs.hc_lot_release.products)) {
+                    for (const productName of processConfigs.hc_lot_release.products) {
+                        const productId = productMap.get(productName);
+                        if (productId) {
+                            // Check if config exists
+                            const existing = await manager.query(
+                                `SELECT id FROM hc_lot_release_configs
+                                 WHERE client_information_record_id = $1 AND product_id = $2 AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [clientRecordId, productId],
+                            );
+
+                            if (existing && existing.length > 0) {
+                                await manager.query(
+                                    `UPDATE hc_lot_release_configs
+                                     SET submitted_by = $1, submission_email_to = $2, notes = $3, updated_at = NOW()
+                                     WHERE id = $4`,
+                                    [
+                                        processConfigs.hc_lot_release.submitted_by || null,
+                                        processConfigs.hc_lot_release.submission_email_to || null,
+                                        processConfigs.hc_lot_release.notes || null,
+                                        existing[0].id,
+                                    ],
+                                );
+                            } else {
+                                await manager.query(
+                                    `INSERT INTO hc_lot_release_configs
+                                     (client_information_record_id, product_id, submitted_by, submission_email_to, notes)
+                                     VALUES ($1, $2, $3, $4, $5)`,
+                                    [
+                                        clientRecordId,
+                                        productId,
+                                        processConfigs.hc_lot_release.submitted_by || null,
+                                        processConfigs.hc_lot_release.submission_email_to || null,
+                                        processConfigs.hc_lot_release.notes || null,
+                                    ],
+                                );
+                            }
+                        }
+                    }
+                } else {
+                    // Check if config exists (without product_id)
+                    const existing = await manager.query(
+                        `SELECT id FROM hc_lot_release_configs
+                         WHERE client_information_record_id = $1 AND product_id IS NULL AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [clientRecordId],
+                    );
+
+                    if (existing && existing.length > 0) {
+                        await manager.query(
+                            `UPDATE hc_lot_release_configs
+                             SET submitted_by = $1, submission_email_to = $2, notes = $3, updated_at = NOW()
+                             WHERE id = $4`,
+                            [
+                                processConfigs.hc_lot_release.submitted_by || null,
+                                processConfigs.hc_lot_release.submission_email_to || null,
+                                processConfigs.hc_lot_release.notes || null,
+                                existing[0].id,
+                            ],
+                        );
+                    } else {
+                        await manager.query(
+                            `INSERT INTO hc_lot_release_configs
+                             (client_information_record_id, submitted_by, submission_email_to, notes)
+                             VALUES ($1, $2, $3, $4)`,
+                            [
+                                clientRecordId,
+                                processConfigs.hc_lot_release.submitted_by || null,
+                                processConfigs.hc_lot_release.submission_email_to || null,
+                                processConfigs.hc_lot_release.notes || null,
+                            ],
+                        );
+                    }
+                }
+            }
+
+            if (processConfigs.complaints_process) {
+                let intakeOrgId: string | null = null;
+                if (processConfigs.complaints_process.intake_organization_name) {
+                    intakeOrgId = organizationMap.get(processConfigs.complaints_process.intake_organization_name) || null;
+                }
+
+                // Check if config exists
+                const existing = await manager.query(
+                    `SELECT id FROM complaints_process_configs
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE complaints_process_configs
+                         SET intake_report_organization_id = $1, intake_report_phone = $2,
+                             first_provided_to_email = $3, qnc_receives_from_email = $4,
+                             reconciliation_required = $5, notes = $6, updated_at = NOW()
+                         WHERE id = $7`,
+                        [
+                            intakeOrgId,
+                            processConfigs.complaints_process.intake_phone || null,
+                            processConfigs.complaints_process.first_provided_to_email || null,
+                            processConfigs.complaints_process.qnc_receives_from_email || null,
+                            processConfigs.complaints_process.reconciliation_required || false,
+                            processConfigs.complaints_process.notes || null,
+                            existing[0].id,
+                        ],
+                    );
+                } else {
+                    await manager.query(
+                        `INSERT INTO complaints_process_configs
+                         (client_information_record_id, intake_report_organization_id, intake_report_phone,
+                          first_provided_to_email, qnc_receives_from_email, reconciliation_required, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                        [
+                            clientRecordId,
+                            intakeOrgId,
+                            processConfigs.complaints_process.intake_phone || null,
+                            processConfigs.complaints_process.first_provided_to_email || null,
+                            processConfigs.complaints_process.qnc_receives_from_email || null,
+                            processConfigs.complaints_process.reconciliation_required || false,
+                            processConfigs.complaints_process.notes || null,
+                        ],
+                    );
+                }
+            }
+
+            if (processConfigs.pharmacovigilance_process) {
+                let assessmentOrgId: string | null = null;
+                if (processConfigs.pharmacovigilance_process.assessment_organization_name) {
+                    assessmentOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.assessment_organization_name) || null;
+                }
+                let pmsOrgId: string | null = null;
+                if (processConfigs.pharmacovigilance_process.pms_organization_name) {
+                    pmsOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.pms_organization_name) || null;
+                }
+                let literatureSearchOrgId: string | null = null;
+                if (processConfigs.pharmacovigilance_process.literature_search_organization_name) {
+                    literatureSearchOrgId = organizationMap.get(processConfigs.pharmacovigilance_process.literature_search_organization_name) || null;
+                }
+
+                // Check if config exists
+                const existing = await manager.query(
+                    `SELECT id FROM pv_process_configs
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE pv_process_configs
+                         SET ae_assessment_organization_id = $1, ae_reporting_email = $2,
+                             pms_organization_id = $3, pms_email = $4,
+                             literature_search_organization_id = $5, notes = $6, updated_at = NOW()
+                         WHERE id = $7`,
+                        [
+                            assessmentOrgId,
+                            processConfigs.pharmacovigilance_process.reporting_email || null,
+                            pmsOrgId,
+                            processConfigs.pharmacovigilance_process.pms_email || null,
+                            literatureSearchOrgId,
+                            processConfigs.pharmacovigilance_process.notes || null,
+                            existing[0].id,
+                        ],
+                    );
+                } else {
+                    await manager.query(
+                        `INSERT INTO pv_process_configs
+                         (client_information_record_id, ae_assessment_organization_id, ae_reporting_email,
+                          pms_organization_id, pms_email, literature_search_organization_id, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                        [
+                            clientRecordId,
+                            assessmentOrgId,
+                            processConfigs.pharmacovigilance_process.reporting_email || null,
+                            pmsOrgId,
+                            processConfigs.pharmacovigilance_process.pms_email || null,
+                            literatureSearchOrgId,
+                            processConfigs.pharmacovigilance_process.notes || null,
+                        ],
+                    );
+                }
+            }
+
+            if (processConfigs.recall_process) {
+                let emergencyContact1Id: string | null = null;
+                let emergencyContact2Id: string | null = null;
+                let reportingToHcContactId: string | null = null;
+                let followUpToHcContactId: string | null = null;
+
+                const findContactId = async (contactName: string): Promise<string | null> => {
+                    for (const [key, id] of contactMap.entries()) {
+                        if (key.toLowerCase().includes(contactName.toLowerCase())) {
+                            return id;
+                        }
+                    }
+                    const result = await manager.query(
+                        `SELECT id FROM contacts WHERE LOWER(full_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
+                        [contactName],
+                    );
+                    return result && result.length > 0 ? result[0].id : null;
+                };
+
+                if (processConfigs.recall_process.emergency_contact_1_name) {
+                    emergencyContact1Id = await findContactId(processConfigs.recall_process.emergency_contact_1_name);
+                }
+                if (processConfigs.recall_process.emergency_contact_2_name) {
+                    emergencyContact2Id = await findContactId(processConfigs.recall_process.emergency_contact_2_name);
+                }
+                if (processConfigs.recall_process.reporting_to_hc_contact_name) {
+                    reportingToHcContactId = await findContactId(processConfigs.recall_process.reporting_to_hc_contact_name);
+                }
+                if (processConfigs.recall_process.follow_up_to_hc_contact_name) {
+                    followUpToHcContactId = await findContactId(processConfigs.recall_process.follow_up_to_hc_contact_name);
+                }
+
+                // Check if config exists
+                const existing = await manager.query(
+                    `SELECT id FROM recall_process_configs
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE recall_process_configs
+                         SET emergency_contact1_id = $1, emergency_contact2_id = $2,
+                             reporting_to_hc_contact_id = $3, follow_up_to_hc_contact_id = $4,
+                             notes = $5, updated_at = NOW()
+                         WHERE id = $6`,
+                        [
+                            emergencyContact1Id,
+                            emergencyContact2Id,
+                            reportingToHcContactId,
+                            followUpToHcContactId,
+                            processConfigs.recall_process.notes || null,
+                            existing[0].id,
+                        ],
+                    );
+                } else {
+                    await manager.query(
+                        `INSERT INTO recall_process_configs
+                         (client_information_record_id, emergency_contact1_id, emergency_contact2_id,
+                          reporting_to_hc_contact_id, follow_up_to_hc_contact_id, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6)`,
+                        [
+                            clientRecordId,
+                            emergencyContact1Id,
+                            emergencyContact2Id,
+                            reportingToHcContactId,
+                            followUpToHcContactId,
+                            processConfigs.recall_process.notes || null,
+                        ],
+                    );
+                }
+            }
+
+            if (processConfigs.temp_excursion_post_release_process) {
+                // Check if config exists
+                const existing = await manager.query(
+                    `SELECT id FROM temp_excursion_post_release_configs
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE temp_excursion_post_release_configs
+                         SET how_event_logged = $1, client_procedure_ref = $2,
+                             client_qa_contact_email = $3, notes = $4, updated_at = NOW()
+                         WHERE id = $5`,
+                        [
+                            processConfigs.temp_excursion_post_release_process.event_logging_method || null,
+                            processConfigs.temp_excursion_post_release_process.client_procedure_ref || null,
+                            processConfigs.temp_excursion_post_release_process.client_qa_contact_email || null,
+                            processConfigs.temp_excursion_post_release_process.notes || null,
+                            existing[0].id,
+                        ],
+                    );
+                } else {
+                    await manager.query(
+                        `INSERT INTO temp_excursion_post_release_configs
+                         (client_information_record_id, how_event_logged, client_procedure_ref,
+                          client_qa_contact_email, notes)
+                         VALUES ($1, $2, $3, $4, $5)`,
+                        [
+                            clientRecordId,
+                            processConfigs.temp_excursion_post_release_process.event_logging_method || null,
+                            processConfigs.temp_excursion_post_release_process.client_procedure_ref || null,
+                            processConfigs.temp_excursion_post_release_process.client_qa_contact_email || null,
+                            processConfigs.temp_excursion_post_release_process.notes || null,
+                        ],
+                    );
+                }
+            }
+
+            if (processConfigs.returns_process) {
+                // Check if config exists
+                const existing = await manager.query(
+                    `SELECT id FROM returns_process_configs
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE returns_process_configs
+                         SET has_no_return_policy = $1, no_return_policy_comments = $2,
+                             uses_warehouse_returns_form = $3, warehouse_returns_form_comments = $4,
+                             notes = $5, updated_at = NOW()
+                         WHERE id = $6`,
+                        [
+                            processConfigs.returns_process.has_no_return_policy || false,
+                            processConfigs.returns_process.no_return_policy_comments || null,
+                            processConfigs.returns_process.uses_warehouse_returns_form || false,
+                            processConfigs.returns_process.warehouse_returns_form_comments || null,
+                            processConfigs.returns_process.notes || null,
+                            existing[0].id,
+                        ],
+                    );
+                } else {
+                    await manager.query(
+                        `INSERT INTO returns_process_configs
+                         (client_information_record_id, has_no_return_policy, no_return_policy_comments,
+                          uses_warehouse_returns_form, warehouse_returns_form_comments, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6)`,
+                        [
+                            clientRecordId,
+                            processConfigs.returns_process.has_no_return_policy || false,
+                            processConfigs.returns_process.no_return_policy_comments || null,
+                            processConfigs.returns_process.uses_warehouse_returns_form || false,
+                            processConfigs.returns_process.warehouse_returns_form_comments || null,
+                            processConfigs.returns_process.notes || null,
+                        ],
+                    );
+                }
+            }
+
+            if (processConfigs.destruction_process) {
+                // Check if config exists
+                const existing = await manager.query(
+                    `SELECT id FROM destruction_process_configs
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE destruction_process_configs
+                         SET approved_by_qnc_only = $1, approved_by_qnc_and_client = $2,
+                             warehouse_damage_report_ref = $3, short_dated_report_details = $4,
+                             certificate_of_destruction_req = $5, notes = $6, updated_at = NOW()
+                         WHERE id = $7`,
+                        [
+                            processConfigs.destruction_process.approved_by_qnc_only || false,
+                            processConfigs.destruction_process.approved_by_qnc_and_client || false,
+                            processConfigs.destruction_process.warehouse_damage_report_ref || null,
+                            processConfigs.destruction_process.short_dated_report_details || null,
+                            processConfigs.destruction_process.certificate_of_destruction_req || false,
+                            processConfigs.destruction_process.notes || null,
+                            existing[0].id,
+                        ],
+                    );
+                } else {
+                    await manager.query(
+                        `INSERT INTO destruction_process_configs
+                         (client_information_record_id, approved_by_qnc_only, approved_by_qnc_and_client,
+                          warehouse_damage_report_ref, short_dated_report_details, certificate_of_destruction_req, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                        [
+                            clientRecordId,
+                            processConfigs.destruction_process.approved_by_qnc_only || false,
+                            processConfigs.destruction_process.approved_by_qnc_and_client || false,
+                            processConfigs.destruction_process.warehouse_damage_report_ref || null,
+                            processConfigs.destruction_process.short_dated_report_details || null,
+                            processConfigs.destruction_process.certificate_of_destruction_req || false,
+                            processConfigs.destruction_process.notes || null,
+                        ],
+                    );
+                }
+            }
+        } catch (error) {
+            this.logger.error(`Failed to process configurations for client record ${clientRecordId}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Helper: Process warehouse configurations
+     * Links warehouses to the client organization
+     */
+    private async processWarehouseConfigurations(
+        clientRecordId: string,
+        warehouseConfigs: any[],
+        clientOrgId: string | null,
+        productMap: Map<string, string>,
+        manager: any,
+    ): Promise<void> {
+        if (!clientOrgId) {
+            this.logger.warn('Client organization ID not found, cannot link warehouses');
+            return;
+        }
+
+        try {
+            for (const warehouseConfig of warehouseConfigs) {
+                // Check if warehouse detail exists by warehouse_name and client_information_record_id
+                const existing = await manager.query(
+                    `SELECT id FROM warehouse_details
+                     WHERE client_information_record_id = $1
+                     AND COALESCE(warehouse_name, '') = COALESCE($2, '')
+                     AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId, warehouseConfig.warehouse_organization_name || null],
+                );
+
+                let warehouseDetailId: string;
+                if (existing && existing.length > 0) {
+                    // Update existing warehouse
+                    warehouseDetailId = existing[0].id;
+                    await manager.query(
+                        `UPDATE warehouse_details
+                         SET organization_id = $1, warehouse_address = $2, client_importer_del_annex = $3,
+                             has_own_qms = $4, uses_qnc_qms = $5, temp_monitoring_vendor = $6,
+                             temp_monitoring_report_frequency = $7, temp_monitoring_self_inspection = $8,
+                             sanitation_performed_by = $9, sanitation_self_inspection_freq = $10,
+                             pest_control_vendor = $11, pest_control_self_inspection_freq = $12,
+                             notes = $13, updated_at = NOW()
+                         WHERE id = $14`,
+                        [
+                            clientOrgId,
+                            warehouseConfig.warehouse_address || null,
+                            warehouseConfig.on_client_del_annex || false,
+                            warehouseConfig.has_own_qms || false,
+                            warehouseConfig.uses_qnc_qms || false,
+                            warehouseConfig.temperature_monitoring?.vendor || null,
+                            warehouseConfig.temperature_monitoring?.report_frequency || null,
+                            warehouseConfig.temperature_monitoring?.self_inspection || false,
+                            warehouseConfig.sanitation?.performed_by || null,
+                            warehouseConfig.sanitation?.self_inspection_frequency || null,
+                            warehouseConfig.pest_control?.vendor || null,
+                            warehouseConfig.pest_control?.self_inspection_frequency || null,
+                            warehouseConfig.notes || null,
+                            warehouseDetailId,
+                        ],
+                    );
+                } else {
+                    // Insert new warehouse
+                    const warehouseResult = await manager.query(
+                        `INSERT INTO warehouse_details
+                         (client_information_record_id, organization_id, warehouse_name, warehouse_address, client_importer_del_annex,
+                          has_own_qms, uses_qnc_qms, temp_monitoring_vendor, temp_monitoring_report_frequency,
+                          temp_monitoring_self_inspection, sanitation_performed_by, sanitation_self_inspection_freq,
+                          pest_control_vendor, pest_control_self_inspection_freq, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                         RETURNING id`,
+                        [
+                            clientRecordId,
+                            clientOrgId,
+                            warehouseConfig.warehouse_organization_name || null,
+                            warehouseConfig.warehouse_address || null,
+                            warehouseConfig.on_client_del_annex || false,
+                            warehouseConfig.has_own_qms || false,
+                            warehouseConfig.uses_qnc_qms || false,
+                            warehouseConfig.temperature_monitoring?.vendor || null,
+                            warehouseConfig.temperature_monitoring?.report_frequency || null,
+                            warehouseConfig.temperature_monitoring?.self_inspection || false,
+                            warehouseConfig.sanitation?.performed_by || null,
+                            warehouseConfig.sanitation?.self_inspection_frequency || null,
+                            warehouseConfig.pest_control?.vendor || null,
+                            warehouseConfig.pest_control?.self_inspection_frequency || null,
+                            warehouseConfig.notes || null,
+                        ],
+                    );
+                    warehouseDetailId = warehouseResult[0].id;
+                }
+
+                if (warehouseConfig.sops && Array.isArray(warehouseConfig.sops)) {
+                    for (const sop of warehouseConfig.sops) {
+                        if (sop.sop_number) {
+                            // Check if SOP exists
+                            const existing = await manager.query(
+                                `SELECT id FROM sops
+                                 WHERE warehouse_detail_id = $1 AND sop_number = $2 AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [warehouseDetailId, sop.sop_number],
+                            );
+
+                            if (existing && existing.length > 0) {
+                                await manager.query(
+                                    `UPDATE sops
+                                     SET sop_revision = $1, sop_title = $2, context = $3, updated_at = NOW()
+                                     WHERE id = $4`,
+                                    [sop.sop_revision || null, sop.sop_title || null, sop.context || null, existing[0].id],
+                                );
+                            } else {
+                                await manager.query(
+                                    `INSERT INTO sops (warehouse_detail_id, sop_number, sop_revision, sop_title, context)
+                                     VALUES ($1, $2, $3, $4, $5)`,
+                                    [
+                                        warehouseDetailId,
+                                        sop.sop_number,
+                                        sop.sop_revision || null,
+                                        sop.sop_title || null,
+                                        sop.context || null,
+                                    ],
+                                );
+                            }
+                        }
+                    }
+                }
+
+                if (warehouseConfig.product_management) {
+                    const storageCapabilities = warehouseConfig.product_management.storage_capabilities || [];
+                    const hasAmbient15_30C = storageCapabilities.some((cap: string) =>
+                        cap.toLowerCase().includes('ambient 15-30') || cap.toLowerCase().includes('ambient 15-30°c')
+                    );
+                    const hasAmbient15_25C = storageCapabilities.some((cap: string) =>
+                        cap.toLowerCase().includes('ambient 15-25') || cap.toLowerCase().includes('ambient 15-25°c')
+                    );
+                    const hasColdChain2_8C = storageCapabilities.some((cap: string) =>
+                        cap.toLowerCase().includes('cold chain 2-8') || cap.toLowerCase().includes('cold chain 2-8°c') ||
+                        cap.toLowerCase().includes('2-8°c') || cap.toLowerCase().includes('2-8 c')
+                    );
+                    const hasAerosolCage = storageCapabilities.some((cap: string) =>
+                        cap.toLowerCase().includes('aerosol')
+                    );
+                    const hasControlledDrugCage = storageCapabilities.some((cap: string) =>
+                        cap.toLowerCase().includes('controlled drug') || cap.toLowerCase().includes('controlled')
+                    );
+
+                    // Check if warehouse product management exists
+                    const existing = await manager.query(
+                        `SELECT id FROM warehouse_product_management
+                         WHERE warehouse_detail_id = $1 AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [warehouseDetailId],
+                    );
+
+                    if (existing && existing.length > 0) {
+                        await manager.query(
+                            `UPDATE warehouse_product_management
+                             SET status_control_primary = $1, wms_system_name = $2, placard_control_ref = $3,
+                                 new_product_setup_process = $4, storage_ambient15_30_c = $5, storage_ambient15_25_c = $6,
+                                 storage_cold_chain2_8_c = $7, storage_aerosol_cage = $8, storage_controlled_drug_cage = $9,
+                                 product_tracking_unit = $10, wms_screenshot_on_receipt = $11,
+                                 wms_screenshot_on_disposition = $12, updated_at = NOW()
+                             WHERE id = $13`,
+                            [
+                                warehouseConfig.product_management.status_control_primary || null,
+                                warehouseConfig.product_management.wms_system_name || null,
+                                warehouseConfig.product_management.placard_control_ref || null,
+                                warehouseConfig.product_management.new_product_setup_process || null,
+                                hasAmbient15_30C,
+                                hasAmbient15_25C,
+                                hasColdChain2_8C,
+                                hasAerosolCage,
+                                hasControlledDrugCage,
+                                warehouseConfig.product_management.product_tracking_unit || null,
+                                warehouseConfig.product_management.wms_screenshot_on_receipt || false,
+                                warehouseConfig.product_management.wms_screenshot_on_disposition || false,
+                                existing[0].id,
+                            ],
+                        );
+                    } else {
+                        await manager.query(
+                            `INSERT INTO warehouse_product_management
+                             (warehouse_detail_id, status_control_primary, wms_system_name, placard_control_ref,
+                              new_product_setup_process, storage_ambient15_30_c, storage_ambient15_25_c,
+                              storage_cold_chain2_8_c, storage_aerosol_cage, storage_controlled_drug_cage,
+                              product_tracking_unit, wms_screenshot_on_receipt, wms_screenshot_on_disposition)
+                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+                            [
+                                warehouseDetailId,
+                                warehouseConfig.product_management.status_control_primary || null,
+                                warehouseConfig.product_management.wms_system_name || null,
+                                warehouseConfig.product_management.placard_control_ref || null,
+                                warehouseConfig.product_management.new_product_setup_process || null,
+                                hasAmbient15_30C,
+                                hasAmbient15_25C,
+                                hasColdChain2_8C,
+                                hasAerosolCage,
+                                hasControlledDrugCage,
+                                warehouseConfig.product_management.product_tracking_unit || null,
+                                warehouseConfig.product_management.wms_screenshot_on_receipt || false,
+                                warehouseConfig.product_management.wms_screenshot_on_disposition || false,
+                            ],
+                        );
+                    }
+                }
+
+                if (warehouseConfig.inbound_shipping_processes && Array.isArray(warehouseConfig.inbound_shipping_processes)) {
+                    for (const inbound of warehouseConfig.inbound_shipping_processes) {
+                        const productId = productMap.get(inbound.product_name);
+
+                        // Check if shipping config exists
+                        const existing = await manager.query(
+                            `SELECT id FROM shipping_process_configs
+                             WHERE warehouse_detail_id = $1 AND direction = $2
+                             AND (product_id = $3 OR (product_id IS NULL AND $3 IS NULL))
+                             AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [warehouseDetailId, 'INBOUND', productId || null],
+                        );
+
+                        if (existing && existing.length > 0) {
+                            await manager.query(
+                                `UPDATE shipping_process_configs
+                                 SET container_or_vehicle_type = $1, logger_type = $2,
+                                     transportation_provider_name = $3, updated_at = NOW()
+                                 WHERE id = $4`,
+                                [
+                                    inbound.container_type || null,
+                                    inbound.logger_type || null,
+                                    inbound.provider_name || null,
+                                    existing[0].id,
+                                ],
+                            );
+                        } else {
+                            await manager.query(
+                                `INSERT INTO shipping_process_configs
+                                 (warehouse_detail_id, product_id, direction, container_or_vehicle_type, logger_type, transportation_provider_name)
+                                 VALUES ($1, $2, $3, $4, $5, $6)`,
+                                [
+                                    warehouseDetailId,
+                                    productId,
+                                    'INBOUND',
+                                    inbound.container_type || null,
+                                    inbound.logger_type || null,
+                                    inbound.provider_name || null,
+                                ],
+                            );
+                        }
+                    }
+                }
+
+                if (warehouseConfig.outbound_shipping_process) {
+                    // Check if shipping config exists
+                    const existing = await manager.query(
+                        `SELECT id FROM shipping_process_configs
+                         WHERE warehouse_detail_id = $1 AND direction = $2
+                         AND product_id IS NULL
+                         AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [warehouseDetailId, 'OUTBOUND'],
+                    );
+
+                    if (existing && existing.length > 0) {
+                        await manager.query(
+                            `UPDATE shipping_process_configs
+                             SET controlled_temp_shipping_used = $1, container_or_vehicle_type = $2,
+                                 transportation_provider_name = $3, updated_at = NOW()
+                             WHERE id = $4`,
+                            [
+                                warehouseConfig.outbound_shipping_process.controlled_temp_shipping_used || false,
+                                warehouseConfig.outbound_shipping_process.container_type || null,
+                                warehouseConfig.outbound_shipping_process.provider_name || null,
+                                existing[0].id,
+                            ],
+                        );
+                    } else {
+                        await manager.query(
+                            `INSERT INTO shipping_process_configs
+                             (warehouse_detail_id, direction, controlled_temp_shipping_used, container_or_vehicle_type, transportation_provider_name)
+                             VALUES ($1, $2, $3, $4, $5)`,
+                            [
+                                warehouseDetailId,
+                                'OUTBOUND',
+                                warehouseConfig.outbound_shipping_process.controlled_temp_shipping_used || false,
+                                warehouseConfig.outbound_shipping_process.container_type || null,
+                                warehouseConfig.outbound_shipping_process.provider_name || null,
+                            ],
+                        );
+                    }
+                }
+            }
+        } catch (error) {
+            this.logger.error(`Failed to process warehouse configurations for client record ${clientRecordId}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    /**
+     * Helper: Process document approval
+     */
+    private async processDocumentApproval(clientRecordId: string, approvalData: any, manager: any): Promise<void> {
+        try {
+            // Check if document approval exists
+            const existing = await manager.query(
+                `SELECT id FROM client_information_record_document_approvals
+                 WHERE client_information_record_id = $1
+                 LIMIT 1`,
+                [clientRecordId],
+            );
+
+            if (existing && existing.length > 0) {
+                await manager.query(
+                    `UPDATE client_information_record_document_approvals
+                     SET signer_name = $1, signing_time = $2, signing_reason = $3, updated_at = NOW()
+                     WHERE id = $4`,
+                    [
+                        approvalData.signer_name || null,
+                        approvalData.signing_time ? new Date(approvalData.signing_time) : null,
+                        approvalData.signing_reason || null,
+                        existing[0].id,
+                    ],
+                );
+            } else {
+                await manager.query(
+                    `INSERT INTO client_information_record_document_approvals
+                     (client_information_record_id, signer_name, signing_time, signing_reason)
+                     VALUES ($1, $2, $3, $4)`,
+                    [
+                        clientRecordId,
+                        approvalData.signer_name || null,
+                        approvalData.signing_time ? new Date(approvalData.signing_time) : null,
+                        approvalData.signing_reason || null,
+                    ],
+                );
+            }
+        } catch (error) {
+            this.logger.error(`Failed to process document approval for client record ${clientRecordId}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
 }

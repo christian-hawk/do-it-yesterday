@@ -1,4 +1,4 @@
-import { Component, OnInit, signal, inject, ViewChild } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -10,12 +10,16 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { TagModule } from 'primeng/tag';
 import { ToolbarModule } from 'primeng/toolbar';
+import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { MenuItem, MessageService, ConfirmationService } from 'primeng/api';
 import { ProductService } from '@/app/core/services/product.service';
+import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
 import { ProductResponseDto } from '@qc/shared/dto';
 import { HeaderComponent } from '@/app/shared/components';
 import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
 import { CanAccessDirective } from '@/app/shared/directives';
+import { InProcessDocument } from '@/app/shared/types';
+import { Subscription } from 'rxjs';
 
 @Component({
     selector: 'qc-products-list',
@@ -35,16 +39,72 @@ import { CanAccessDirective } from '@/app/shared/directives';
         RouterLink,
         HeaderComponent,
         CanAccessDirective,
+        ProgressSpinnerModule,
     ],
     providers: [MessageService, ConfirmationService],
     template: `
         <qc-header title="Master Product Database">
             <div class="flex gap-4">
                 <div *canAccess="'create'" canAccessSubject="'products'">
-                    <p-button label="Create New Product" (click)="createNewProduct()" />
+                    <p-button
+                        label="Import MPD"
+                        icon="pi pi-upload"
+                        (click)="importMpd()"
+                        severity="secondary"
+                        variant="outlined"
+                    />
+                </div>
+                <div *canAccess="'create'" canAccessSubject="'products'">
+                    <p-button
+                        label="Create New Product"
+                        icon="pi pi-plus"
+                        (click)="createNewProduct()"
+                    />
                 </div>
             </div>
         </qc-header>
+
+        <!-- In-Process Documents Banner -->
+        <div *ngIf="inProcessDocuments().length > 0" class="mx-10 mt-6">
+            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div class="flex items-start gap-3">
+                    <i class="pi pi-spin pi-spinner text-blue-600 text-xl mt-1"></i>
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-blue-900 mb-2">
+                            Processing Documents ({{ inProcessDocuments().length }})
+                        </h3>
+                        <div class="space-y-2">
+                            <div
+                                *ngFor="let doc of inProcessDocuments()"
+                                class="flex items-center justify-between bg-white rounded p-3 border border-blue-100"
+                            >
+                                <div class="flex-1">
+                                    <div class="font-medium text-gray-900">{{ doc.filename }}</div>
+                                    <div class="text-sm text-gray-500 mt-1">
+                                        Processing for {{ mlJobStatusService.formatDuration(doc.processingDurationSeconds || 0) }}
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <p-tag
+                                        [value]="mlJobStatusService.getStatusLabel(doc.mlJobStatus)"
+                                        [severity]="getTagSeverity(doc.mlJobStatus)"
+                                        [icon]="mlJobStatusService.getStatusIcon(doc.mlJobStatus)"
+                                    />
+                                    <p-button
+                                        icon="pi pi-refresh"
+                                        variant="text"
+                                        size="small"
+                                        [loading]="syncingDocumentId() === doc.documentId"
+                                        (click)="syncDocumentStatus(doc.documentId)"
+                                        pTooltip="Sync Status"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div class="p-10">
             <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
@@ -131,10 +191,11 @@ import { CanAccessDirective } from '@/app/shared/directives';
         <p-toast position="bottom-right" />
     `,
 })
-export class ProductsListComponent implements OnInit {
+export class ProductsListComponent implements OnInit, OnDestroy {
     @ViewChild('cm') cm!: ContextMenu;
 
     private productService = inject(ProductService);
+    protected mlJobStatusService = inject(MLJobStatusService);
     private messageService = inject(MessageService);
     private confirmationService = inject(ConfirmationService);
     private router = inject(Router);
@@ -143,9 +204,14 @@ export class ProductsListComponent implements OnInit {
 
     products = signal<ProductResponseDto[]>([]);
     filteredProducts = signal<ProductResponseDto[]>([]);
+    inProcessDocuments = signal<InProcessDocument[]>([]);
+    syncingDocumentId = signal<string | null>(null);
     loading = signal(false);
     filterForm: FormGroup;
     contextMenuItems: MenuItem[] = [];
+
+    private pollingSubscription?: Subscription;
+    private statusChangeSubscription?: Subscription;
 
     constructor() {
         this.filterForm = this.fb.group({
@@ -159,6 +225,102 @@ export class ProductsListComponent implements OnInit {
 
     ngOnInit() {
         this.loadProducts();
+        this.startPollingForInProcessDocuments();
+        this.subscribeToStatusChanges();
+    }
+
+    ngOnDestroy(): void {
+        this.stopPolling();
+        this.statusChangeSubscription?.unsubscribe();
+    }
+
+    private startPollingForInProcessDocuments(): void {
+        this.pollingSubscription = this.mlJobStatusService
+            .startPolling('MPD')
+            .subscribe({
+                next: (documents) => {
+                    this.inProcessDocuments.set(documents);
+                },
+                error: (error) => {
+                    console.error('Error polling for in-process documents:', error);
+                }
+            });
+    }
+
+    private stopPolling(): void {
+        this.mlJobStatusService.stopPolling();
+        this.pollingSubscription?.unsubscribe();
+    }
+
+    private subscribeToStatusChanges(): void {
+        this.statusChangeSubscription = this.mlJobStatusService.onDocumentStatusChanged$.subscribe({
+            next: ({ documentId, status }) => {
+                // Show toast notification based on status
+                if (status.mlJobStatus === 'COMPLETED') {
+                    this.messageService.add({
+                        severity: 'success',
+                        summary: 'Document Processed',
+                        detail: `MPD document processing completed successfully${status.confidence ? ` (${status.confidence.toFixed(1)}% confidence)` : ''}`,
+                        life: 5000,
+                    });
+                    // Reload products to show the newly imported products
+                    this.loadProducts();
+                } else if (status.mlJobStatus === 'FAILED' || status.mlJobStatus === 'REJECTED') {
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Processing Failed',
+                        detail: status.mlErrorMessage || 'Document processing failed. Please try again.',
+                        life: 7000,
+                    });
+                }
+            }
+        });
+    }
+
+    syncDocumentStatus(documentId: string): void {
+        this.syncingDocumentId.set(documentId);
+        this.mlJobStatusService.syncDocumentStatus(documentId, 'MPD').subscribe({
+            next: (status) => {
+                this.syncingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'info',
+                    summary: 'Status Updated',
+                    detail: `Document status: ${this.mlJobStatusService.getStatusLabel(status.mlJobStatus)}`,
+                    life: 3000,
+                });
+
+                // If terminal state, refresh the products list
+                if (this.mlJobStatusService.isTerminal(status.mlJobStatus)) {
+                    this.loadProducts();
+                }
+            },
+            error: (error) => {
+                this.syncingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Sync Failed',
+                    detail: 'Failed to sync document status. Please try again.',
+                    life: 5000,
+                });
+                console.error('Error syncing document status:', error);
+            }
+        });
+    }
+
+    getTagSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | undefined {
+        switch (status) {
+            case 'PENDING':
+                return 'info';
+            case 'RUNNING':
+                return 'warn';
+            case 'COMPLETED':
+                return 'success';
+            case 'FAILED':
+            case 'REJECTED':
+                return 'danger';
+            default:
+                return 'secondary';
+        }
     }
 
     loadProducts() {
@@ -201,6 +363,10 @@ export class ProductsListComponent implements OnInit {
 
     createNewProduct(): void {
         this.router.navigate(['/mpd/products/new']);
+    }
+
+    importMpd(): void {
+        this.router.navigate(['/mpd/import']);
     }
 
     deleteProduct(product: ProductResponseDto): void {

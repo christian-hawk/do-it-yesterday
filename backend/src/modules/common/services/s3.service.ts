@@ -25,37 +25,118 @@ export class S3Service {
     }
 
     /**
-     * Upload a document to S3
+     * Internal helper to upload any content to S3
+     */
+    private async putObjectToBucket(
+        bucket: string,
+        key: string,
+        body: Buffer | string,
+        contentType: string,
+        metadata?: Record<string, string>,
+    ): Promise<void> {
+        await this.s3Client.send(
+            new PutObjectCommand({
+                Bucket: bucket,
+                Key: key,
+                Body: body as any,
+                ContentType: contentType,
+                Metadata: metadata,
+            }),
+        );
+    }
+
+    private computeSha256(buffer: Buffer): string {
+        return crypto.createHash('sha256').update(buffer).digest('hex');
+    }
+
+    /**
+     * Upload a document to S3 (unified API with backward compatibility)
+     *
+     * Back-compat signature (shipments):
+     *  uploadDocument(file, shipmentId, documentId)
+     *
+     * Unified signature (preferred):
+     *  uploadDocument({ type: 'shipment'|'cir'|'mpd', file, shipmentId?, clientRecordId?, documentId })
      */
     async uploadDocument(
         file: Express.Multer.File,
         shipmentId: string,
         documentId: string,
+    ): Promise<{ storageUri: string; sha256: string }>;
+    async uploadDocument(
+        options:
+            | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
+            | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
+            | { type: 'mpd'; file: Express.Multer.File; documentId: string },
+    ): Promise<{ storageUri: string; sha256: string }>;
+    async uploadDocument(
+        arg1: any,
+        arg2?: any,
+        arg3?: any,
     ): Promise<{ storageUri: string; sha256: string }> {
-        const key = `shipments/${shipmentId}/${documentId}/${file.originalname}`;
-
-        // Calculate SHA256 hash
-        const sha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
-
         try {
-            await this.s3Client.send(
-                new PutObjectCommand({
-                    Bucket: this.documentsBucket,
-                    Key: key,
-                    Body: file.buffer,
-                    ContentType: file.mimetype,
-                    Metadata: {
-                        shipmentId,
-                        documentId,
-                        originalName: file.originalname,
-                        sha256,
-                    },
-                }),
-            );
+            // Legacy signature: (file, shipmentId, documentId)
+            if (arg1?.buffer && typeof arg2 === 'string' && typeof arg3 === 'string') {
+                const file: Express.Multer.File = arg1;
+                const shipmentId: string = arg2;
+                const documentId: string = arg3;
+                const key = `shipments/${shipmentId}/${documentId}/${file.originalname}`;
+                const sha256 = this.computeSha256(file.buffer);
+                await this.putObjectToBucket(this.documentsBucket, key, file.buffer, file.mimetype, {
+                    shipmentId,
+                    documentId,
+                    originalName: file.originalname,
+                    sha256,
+                });
+                const storageUri = `s3://${this.documentsBucket}/${key}`;
+                this.logger.log(`Uploaded document to S3: ${storageUri}`);
+                return { storageUri, sha256 };
+            }
 
+            // Unified signature
+            const options = arg1 as
+                | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
+                | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
+                | { type: 'mpd'; file: Express.Multer.File; documentId: string };
+
+            const { file } = options as any;
+            let key = '';
+            let metadata: Record<string, string> = {};
+
+            if (options.type === 'shipment') {
+                key = `shipments/${options.shipmentId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    shipmentId: options.shipmentId,
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'cir') {
+                const pathPrefix = options.clientRecordId
+                    ? `client-information-records/${options.clientRecordId}/${options.documentId}`
+                    : `client-information-records/pending/${options.documentId}`;
+                key = `${pathPrefix}/${file.originalname}`;
+                metadata = {
+                    clientRecordId: options.clientRecordId || '',
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'mpd') {
+                key = `master-product-database/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else {
+                throw new Error('Invalid uploadDocument options.type');
+            }
+
+            const sha256 = this.computeSha256(file.buffer);
+            await this.putObjectToBucket(this.documentsBucket, key, file.buffer, file.mimetype, {
+                ...metadata,
+                sha256,
+            });
             const storageUri = `s3://${this.documentsBucket}/${key}`;
             this.logger.log(`Uploaded document to S3: ${storageUri}`);
-
             return { storageUri, sha256 };
         } catch (error) {
             this.logger.error(`Failed to upload document to S3: ${error.message}`, error.stack);
@@ -97,17 +178,7 @@ export class S3Service {
         const key = `exports/${shipmentId}/disposition-${Date.now()}.csv`;
 
         try {
-            await this.s3Client.send(
-                new PutObjectCommand({
-                    Bucket: this.exportsBucket,
-                    Key: key,
-                    Body: csvContent,
-                    ContentType: 'text/csv',
-                    Metadata: {
-                        shipmentId,
-                    },
-                }),
-            );
+            await this.putObjectToBucket(this.exportsBucket, key, csvContent, 'text/csv', { shipmentId });
 
             const storageUri = `s3://${this.exportsBucket}/${key}`;
             this.logger.log(`Uploaded CSV export to S3: ${storageUri}`);
@@ -189,6 +260,7 @@ export class S3Service {
     getS3Uri(storageUri: string): string {
         return storageUri;
     }
+
 
     /**
      * Get documents bucket name

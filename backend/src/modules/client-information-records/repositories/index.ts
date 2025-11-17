@@ -15,3 +15,4 @@ export * from './temp-excursion-post-release-config.repository';
 export * from './hc-lot-release-config.repository';
 export * from './medical-device-release-config.repository';
 export * from './mandatory-problem-reporting-config.repository';
+export * from './cir-documents.repository';

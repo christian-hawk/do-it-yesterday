@@ -544,7 +544,12 @@ export class ShipmentsService {
 
         try {
             // Upload to S3
-            const { storageUri, sha256 } = await this.s3Service.uploadDocument(file, shipmentId, doc.id);
+            const { storageUri, sha256 } = await this.s3Service.uploadDocument({
+                type: 'shipment',
+                file,
+                shipmentId,
+                documentId: doc.id,
+            });
 
             // Update document with S3 URI and hash
             await this.shipmentDocumentsRepository.update(

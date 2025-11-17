@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "Fabricator Deviation Report Data Extraction",
+    "title": "Fabricator Deviation Report",
     "version": "1.0.0"
   },
   "components": {

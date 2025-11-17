@@ -13,12 +13,16 @@ import {
     UploadedFile,
     HttpCode,
     HttpStatus,
+    BadRequestException,
+    NotFoundException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
-import { JWTAuthGuard } from '@qc/modules/auth/guards';
+import { JWTAuthGuard, Public } from '@qc/modules/auth';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
+import { InProcessDocumentDto, DocumentStatusDto } from '@qc/modules/common';
+import { MLJobStatusService } from '@qc/modules/ml-job-status';
 import {
     PaginationQueryDto,
     CreateProductRequestDto,
@@ -58,6 +62,7 @@ export class ProductController {
         private readonly batchRecordsService: BatchRecordsService,
         private readonly changeControlFormsService: ChangeControlFormsService,
         private readonly deviationsService: DeviationsService,
+        private readonly mlJobStatusService: MLJobStatusService,
     ) {}
 
     @Post()
@@ -73,42 +78,111 @@ export class ProductController {
     @Post('upload-pdf')
     @HttpCode(HttpStatus.OK)
     @UseInterceptors(FileInterceptor('pdfFile'))
-    @ApiOperation({ summary: 'Upload PDF for AI processing' })
+    @ApiOperation({ summary: 'Upload PDF or Excel for AI processing and extraction' })
     @ApiBody({
-        description: 'PDF file upload',
+        description: 'PDF or Excel file upload for Master Product Database processing. Use multipart/form-data with field: pdfFile (file).',
         schema: {
             type: 'object',
             properties: {
                 pdfFile: {
                     type: 'string',
                     format: 'binary',
+                    description: 'The PDF or Excel file to upload',
                 },
+            },
+            required: ['pdfFile'],
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'File uploaded successfully and sent to ML pipeline for processing',
+        schema: {
+            type: 'object',
+            properties: {
+                documentId: { type: 'string', format: 'uuid' },
+                documentType: { type: 'string', example: 'MasterProductDatabase' },
+                status: { type: 'string', example: 'processing' },
+                mlJobId: { type: 'string' },
+                message: { type: 'string' },
             },
         },
     })
-    @ApiResponse({ status: 200, description: 'File uploaded successfully' })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<{ message: string; filename: string }> {
+    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<any> {
         if (!file) {
-            throw new Error('No file uploaded');
+            throw new BadRequestException('File is required');
         }
 
-        if (file.mimetype !== 'application/pdf') {
-            throw new Error('Only PDF files are allowed');
+        // Accept both PDF and Excel files for MPD
+        const allowedMimeTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'];
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+            throw new BadRequestException('Only PDF and Excel files are allowed');
         }
 
-        // TODO: Implement AI processing logic here
-        // For now, just return a success response
-        console.log('PDF uploaded:', {
-            originalname: file.originalname,
-            mimetype: file.mimetype,
-            size: file.size,
-        });
+        return await this.productService.processAndStoreDocument(file);
+    }
+
+    @Public()
+    @Post('documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for MPD document processing' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleMLCallback(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleMLCallback(documentId, payload);
+    }
+
+    @Get('documents/in-process')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all MPD documents currently being processed by ML pipeline' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of documents being processed',
+        type: [InProcessDocumentDto],
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getInProcessDocuments(): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.getInProcessDocuments('MPD');
+    }
+
+    @Post('documents/:documentId/sync-status')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually sync ML job status for an MPD document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Document status synced successfully',
+        type: DocumentStatusDto,
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async syncDocumentStatus(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<DocumentStatusDto> {
+        await this.mlJobStatusService.syncJobStatus(documentId, 'MPD');
+
+        // Fetch updated document to return status
+        const doc = await this.productService.getDocumentById(documentId);
+
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
 
         return {
-            message: 'File uploaded successfully. AI processing is coming soon.',
-            filename: file.originalname,
+            documentId: doc.id,
+            mlJobStatus: doc.mlJobStatus!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            mlValidationStatus: doc.mlValidationStatus || undefined,
+            parseStatus: doc.parseStatus || 'Pending',
+            mlErrorMessage: doc.mlErrorMessage || undefined,
         };
     }
 

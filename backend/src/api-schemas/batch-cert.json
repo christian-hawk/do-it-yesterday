@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.com/schemas/batch_certificate.schema.json",
-  "title": "Batch Certificate Schema",
+  "title": "Batch Certificate",
   "description": "Standardized schema for parsing and validating Batch Certificate documents, including alias extraction for LLM-based document interpretation.",
   "type": "object",
   "properties": {

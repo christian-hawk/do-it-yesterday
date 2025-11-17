@@ -71,6 +71,6 @@ import {
         DocumentValidator,
         SpecificationValidator,
     ],
-    exports: [ShipmentsService, FieldValidationService],
+    exports: [ShipmentsService, FieldValidationService, MLPipelineService, SchemaConverterService],
 })
 export class ShipmentsModule {}
