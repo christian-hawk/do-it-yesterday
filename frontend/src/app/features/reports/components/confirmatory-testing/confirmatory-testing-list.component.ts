@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService, ConfirmationService, MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
@@ -203,10 +204,20 @@ export class ConfirmatoryTestingListComponent implements OnInit {
             },
             error: (error: unknown) => {
                 console.error('Error loading schedules:', error);
+                
+                // Extract error message from backend response
+                let errorMessage = 'Failed to load confirmatory testing schedules';
+                if (error instanceof HttpErrorResponse) {
+                    const httpError = error as HttpErrorResponse;
+                    errorMessage = httpError.error?.message || httpError.message || errorMessage;
+                } else if (error instanceof Error) {
+                    errorMessage = error.message;
+                }
+                
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to load confirmatory testing schedules',
+                    detail: errorMessage,
                 });
                 this.loading.set(false);
             },
@@ -366,10 +377,20 @@ export class ConfirmatoryTestingListComponent implements OnInit {
                 },
                 error: (error: unknown) => {
                     console.error('Error updating schedule:', error);
+                    
+                    // Extract error message from backend response
+                    let errorMessage = 'Failed to update schedule';
+                    if (error instanceof HttpErrorResponse) {
+                        const httpError = error as HttpErrorResponse;
+                        errorMessage = httpError.error?.message || httpError.message || errorMessage;
+                    } else if (error instanceof Error) {
+                        errorMessage = error.message;
+                    }
+                    
                     this.messageService.add({
                         severity: 'error',
                         summary: 'Error',
-                        detail: 'Failed to update schedule',
+                        detail: errorMessage,
                     });
                 },
             });
@@ -387,10 +408,20 @@ export class ConfirmatoryTestingListComponent implements OnInit {
             },
             error: (error: unknown) => {
                 console.error('Error deleting schedule:', error);
+                
+                // Extract error message from backend response
+                let errorMessage = 'Failed to delete schedule';
+                if (error instanceof HttpErrorResponse) {
+                    const httpError = error as HttpErrorResponse;
+                    errorMessage = httpError.error?.message || httpError.message || errorMessage;
+                } else if (error instanceof Error) {
+                    errorMessage = error.message;
+                }
+                
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to delete schedule',
+                    detail: errorMessage,
                 });
             },
         });

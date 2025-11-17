@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal, computed } 
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MessageService, ConfirmationService } from 'primeng/api';
 import { forkJoin, of } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -248,6 +249,7 @@ type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate
                                                 optionLabel="label"
                                                 optionValue="value"
                                                 styleClass="w-full"
+                                                appendTo="body"
                                             />
                                         </td>
                                         <td>
@@ -257,6 +259,7 @@ type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate
                                                 dateFormat="yy-mm-dd"
                                                 [showIcon]="true"
                                                 styleClass="w-full"
+                                                appendTo="body"
                                             />
                                         </td>
                                         <td>
@@ -373,12 +376,22 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
             next: (schedule) => {
                 this.populateForm(schedule);
             },
-            error: (error) => {
+            error: (error: unknown) => {
                 console.error('Error loading schedule:', error);
+                
+                // Extract error message from backend response
+                let errorMessage = 'Failed to load schedule';
+                if (error instanceof HttpErrorResponse) {
+                    const httpError = error as HttpErrorResponse;
+                    errorMessage = httpError.error?.message || httpError.message || errorMessage;
+                } else if (error instanceof Error) {
+                    errorMessage = error.message;
+                }
+                
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to load schedule',
+                    detail: errorMessage,
                 });
             },
         });
@@ -471,6 +484,28 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
                 return;
             }
 
+            const product = this.selectedProduct()!;
+            
+            // Validate that product has a clientProductNumber (required for productNumber field)
+            if (!product.clientProductNumber || product.clientProductNumber.trim() === '') {
+                this.messageService.add({
+                    severity: 'warn',
+                    summary: 'Validation Error',
+                    detail: 'Selected product must have a product number. Please select a different product.',
+                });
+                return;
+            }
+
+            // Validate that product has a productName (required for productBrandName field)
+            if (!product.productName || product.productName.trim() === '') {
+                this.messageService.add({
+                    severity: 'warn',
+                    summary: 'Validation Error',
+                    detail: 'Selected product must have a product name. Please select a different product.',
+                });
+                return;
+            }
+
             if (!this.validateYearlyTests()) {
                 return;
             }
@@ -478,12 +513,11 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
             this.saving.set(true);
 
             const formData = this.form.value;
-            const product = this.selectedProduct()!;
 
             const scheduleData = {
                 productId: product.id,
-                productNumber: product.clientProductNumber || '',
-                productBrandName: product.productName,
+                productNumber: product.clientProductNumber.trim(),
+                productBrandName: product.productName.trim(),
                 din: product.din,
                 npn: product.npn,
                 fabricator: formData.fabricator,
@@ -502,12 +536,22 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
                 // Save yearly tests
                 this.saveYearlyTests(schedule.id);
             },
-            error: (error) => {
+            error: (error: unknown) => {
                 console.error('Error creating schedule:', error);
+                
+                // Extract error message from backend response
+                let errorMessage = 'Failed to create schedule';
+                if (error instanceof HttpErrorResponse) {
+                    const httpError = error as HttpErrorResponse;
+                    errorMessage = httpError.error?.message || httpError.message || errorMessage;
+                } else if (error instanceof Error) {
+                    errorMessage = error.message;
+                }
+                
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to create schedule',
+                    detail: errorMessage,
                 });
                 this.saving.set(false);
             },
@@ -565,10 +609,20 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
             },
             error: (error: unknown) => {
                 console.error('Error saving yearly tests:', error);
+                
+                // Extract error message from backend response
+                let errorMessage = 'Failed to save yearly tests';
+                if (error instanceof HttpErrorResponse) {
+                    const httpError = error as HttpErrorResponse;
+                    errorMessage = httpError.error?.message || httpError.message || errorMessage;
+                } else if (error instanceof Error) {
+                    errorMessage = error.message;
+                }
+                
                 this.messageService.add({
                     severity: 'error',
                     summary: 'Error',
-                    detail: 'Failed to save yearly tests',
+                    detail: errorMessage,
                 });
                 this.saving.set(false);
             },
