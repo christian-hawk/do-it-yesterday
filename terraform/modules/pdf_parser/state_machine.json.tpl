@@ -5,8 +5,8 @@
 		"DocTypeValidationTask": {
 			"Type": "Task",
             "Resource": "${doc_type_validation_lambda_arn}",
-			"ResultPath": "$.validationResult",
-			"Next": "CheckDocTypeValidation",
+			"ResultPath": "$.docTypeValidation",
+			"Next": "OCRTask",
 			"Catch": [
 				{
 					"ErrorEquals": [
@@ -14,50 +14,6 @@
 					],
 					"ResultPath": "$.error",
 					"Next": "HandleFailure"
-				}
-			]
-		},
-		"CheckDocTypeValidation": {
-			"Type": "Choice",
-			"Choices": [
-				{
-					"Variable": "$.validationResult.valid",
-					"BooleanEquals": true,
-					"Next": "OCRTask"
-				}
-			],
-			"Default": "HandleDocTypeValidationFailure"
-		},
-		"HandleDocTypeValidationFailure": {
-			"Type": "Task",
-            "Resource": "${persistence_lambda_arn}",
-			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"workflowStatus": "REJECTED",
-				"rejectionReason.$": "$.validationResult.reason"
-			},
-			"ResultPath": "$.persistenceResult",
-			"Next": "DeliverDocTypeValidationFailureWebhook"
-		},
-		"DeliverDocTypeValidationFailureWebhook": {
-			"Type": "Task",
-            "Resource": "${webhook_lambda_arn}",
-			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"status": "REJECTED",
-				"rejectionReason.$": "$.validationResult.reason"
-			},
-			"ResultPath": "$.webhookResult",
-			"Next": "FailureState",
-			"Catch": [
-				{
-					"ErrorEquals": [
-						"States.ALL"
-					],
-					"ResultPath": "$.webhookError",
-					"Next": "FailureState"
 				}
 			]
 		},
@@ -83,6 +39,7 @@
 				"callbackUrl.$": "$.callbackUrl",
 				"schema.$": "$.schema",
 				"ocrResult.$": "$.ocrResult",
+				"docTypeValidation.$": "$.docTypeValidation",
 				"retryCount": 0,
 				"validationErrors": []
 			},
@@ -150,6 +107,7 @@
 				"callbackUrl.$": "$.callbackUrl",
 				"schema.$": "$.schema",
 				"ocrResult.$": "$.ocrResult",
+				"docTypeValidation.$": "$.docTypeValidation",
 				"retryCount.$": "States.MathAdd($.retryCount, 1)",
 				"validationErrors.$": "$.validationResult.errors"
 			},
@@ -171,7 +129,8 @@
 						"validation_status.$": "$.validationResult.validation_status",
 						"validation_error.$": "$.validationResult.validation_error"
 					}
-				}
+				},
+				"docTypeValidation.$": "$.docTypeValidation"
 			},
 			"Next": "PersistSuccess"
 		},
@@ -183,7 +142,8 @@
 				"callbackUrl.$": "$.callbackUrl",
 				"ocrResult.$": "$.ocrResult",
 				"llmResult.$": "$.llmResult",
-				"validationResult.$": "$.llmResult.validation_result"
+				"validationResult.$": "$.llmResult.validation_result",
+				"docTypeValidation.$": "$.docTypeValidation"
 			},
 			"ResultPath": "$.persistenceResult",
 			"Next": "DeliverSuccessWebhook",
@@ -218,7 +178,8 @@
 				"ocrProcessingTimeSeconds.$": "$.ocrResult.ocr_processing_time_seconds",
 				"llmProcessingTimeSeconds.$": "$.llmResult.llm_processing_time_seconds",
 				"llmTokenUsage.$": "$.llmResult.token_usage",
-				"validationResult.$": "$.llmResult.validation_result"
+				"validationResult.$": "$.llmResult.validation_result",
+				"docTypeValidation.$": "$.persistenceResult.docTypeValidation"
 			},
 			"ResultPath": "$.webhookResult",
 			"Next": "SuccessState",
