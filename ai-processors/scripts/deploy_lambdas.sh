@@ -108,6 +108,7 @@ echo "=========================================="
 echo "Packaging Lambda functions..."
 echo "=========================================="
 ./scripts/package_lambda.sh api_handler
+./scripts/package_lambda.sh file_type_detection_task
 ./scripts/package_lambda.sh doc_type_validation_task
 ./scripts/package_lambda.sh ocr_task
 ./scripts/package_lambda.sh llm_task
@@ -161,6 +162,9 @@ setup_textract_env() {
 
     echo "$extra_env"
 }
+
+# File Type Detection Task (detects PDF/XLS/XLSX via extension + MIME validation)
+deploy_lambda "file-type-detection-task" "file_type_detection_task" 60 256
 
 # Document Type Validation Task (validates title on first page before OCR)
 # Uses Textractor for OCR, so needs same layer and env vars as OCR task

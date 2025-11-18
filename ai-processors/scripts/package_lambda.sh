@@ -49,9 +49,9 @@ rm -f "$ZIP_FILE"
 # Create package directory
 mkdir -p "$PACKAGE_DIR"
 
-# Copy Lambda handler
-echo "Copying Lambda handler..."
-cp "${LAMBDA_DIR}/handler.py" "$PACKAGE_DIR/"
+# Copy Lambda code (excluding __pycache__ and requirements.txt)
+echo "Copying Lambda code..."
+rsync -a --exclude='__pycache__' --exclude='requirements.txt' "${LAMBDA_DIR}/" "$PACKAGE_DIR/"
 
 # Copy shared modules (models, services, utils)
 echo "Copying shared modules..."
