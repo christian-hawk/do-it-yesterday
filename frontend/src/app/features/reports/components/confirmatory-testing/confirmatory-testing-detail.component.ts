@@ -7,6 +7,8 @@ import { ToastModule } from 'primeng/toast';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { CardModule } from 'primeng/card';
+import { RippleModule } from 'primeng/ripple';
+import { TooltipModule } from 'primeng/tooltip';
 import { HeaderComponent } from '@/app/shared/components';
 import { ConfirmatoryTestingService } from '@/app/core/services';
 import { ConfirmatoryTestingScheduleResponseDto, TestingStatus } from '@qc/shared';
@@ -22,6 +24,8 @@ import { CanAccessDirective } from '@/app/shared/directives';
         TableModule,
         TagModule,
         CardModule,
+        RippleModule,
+        TooltipModule,
         RouterLink,
         HeaderComponent,
         CanAccessDirective,
@@ -98,9 +102,11 @@ import { CanAccessDirective } from '@/app/shared/directives';
                             [value]="sortedYearlyTests()"
                             styleClass="p-datatable-sm"
                             responsiveLayout="scroll"
+                            dataKey="id"
                         >
                             <ng-template pTemplate="header">
                                 <tr>
+                                    <th style="width: 5rem">Actions</th>
                                     <th>Year</th>
                                     <th>Lot Number</th>
                                     <th>Bulk Lot Number</th>
@@ -111,6 +117,19 @@ import { CanAccessDirective } from '@/app/shared/directives';
                             </ng-template>
                             <ng-template pTemplate="body" let-test>
                                 <tr [class.bg-lime-50]="isCurrentYear(test.year)">
+                                    <td>
+                                        <button
+                                            type="button"
+                                            pButton
+                                            pRipple
+                                            class="p-button-text p-button-rounded p-button-plain"
+                                            icon="pi pi-history"
+                                            [routerLink]="['/reports/confirmatory-testing', scheduleId(), 'audit-log', test.id]"
+                                            [queryParams]="{year: test.year}"
+                                            pTooltip="View Audit Log"
+                                            tooltipPosition="top"
+                                        ></button>
+                                    </td>
                                     <td>
                                         <span class="font-medium">
                                             {{ test.year }}
@@ -133,7 +152,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
                             </ng-template>
                             <ng-template pTemplate="emptymessage">
                                 <tr>
-                                    <td colspan="6" class="text-center py-8 text-gray-500">
+                                    <td colspan="7" class="text-center py-8 text-gray-500">
                                         <i class="pi pi-calendar-times text-4xl mb-3 block"></i>
                                         <p>No yearly tests recorded yet</p>
                                     </td>
@@ -186,7 +205,7 @@ export class ConfirmatoryTestingDetailComponent implements OnInit {
     sortedYearlyTests = signal<any[]>([]);
 
     ngOnInit() {
-        this.route.paramMap.subscribe((params) => {
+        this.route.paramMap.subscribe((params: any) => {
             const id = params.get('id');
             if (id) {
                 this.scheduleId.set(id);
@@ -197,13 +216,13 @@ export class ConfirmatoryTestingDetailComponent implements OnInit {
 
     loadSchedule(id: string) {
         this.confirmatoryTestingService.getSchedule(id).subscribe({
-            next: (schedule) => {
+            next: (schedule: ConfirmatoryTestingScheduleResponseDto) => {
                 this.schedule.set(schedule);
                 // Sort yearly tests by year descending
                 const sorted = [...(schedule.yearlyTests || [])].sort((a, b) => b.year - a.year);
                 this.sortedYearlyTests.set(sorted);
             },
-            error: (error) => {
+            error: (error: any) => {
                 console.error('Error loading schedule:', error);
                 this.messageService.add({
                     severity: 'error',

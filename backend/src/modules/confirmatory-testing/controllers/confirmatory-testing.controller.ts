@@ -8,8 +8,10 @@ import {
     Patch,
     Post,
     Query,
+    Req,
     UseGuards,
 } from '@nestjs/common';
+import { Request } from 'express';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import {
@@ -122,8 +124,15 @@ export class ConfirmatoryTestingController {
     async addYearlyTest(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() body: CreateYearlyTestRecordRequestDto,
+        @GetCurrentUser() currentUser: UserBasicInfo,
+        @Req() req: Request,
     ) {
-        const record = await this.confirmatoryTestingService.addYearlyTest(id, body);
+        const record = await this.confirmatoryTestingService.addYearlyTest(
+            id,
+            body,
+            currentUser?.id,
+            req,
+        );
         return plainToInstance(YearlyTestRecordResponseDto, record, {
             excludeExtraneousValues: true,
         });
@@ -140,8 +149,16 @@ export class ConfirmatoryTestingController {
         @Param('id', ParseUUIDPipe) id: string,
         @Param('testId', ParseUUIDPipe) testId: string,
         @Body() body: UpdateYearlyTestRecordRequestDto,
+        @GetCurrentUser() currentUser: UserBasicInfo,
+        @Req() req: Request,
     ) {
-        const record = await this.confirmatoryTestingService.updateYearlyTest(id, testId, body);
+        const record = await this.confirmatoryTestingService.updateYearlyTest(
+            id,
+            testId,
+            body,
+            currentUser?.id,
+            req,
+        );
         return plainToInstance(YearlyTestRecordResponseDto, record, {
             excludeExtraneousValues: true,
         });
@@ -156,8 +173,10 @@ export class ConfirmatoryTestingController {
     async removeYearlyTest(
         @Param('id', ParseUUIDPipe) id: string,
         @Param('testId', ParseUUIDPipe) testId: string,
+        @GetCurrentUser() currentUser: UserBasicInfo,
+        @Req() req: Request,
     ): Promise<void> {
-        await this.confirmatoryTestingService.removeYearlyTest(id, testId);
+        await this.confirmatoryTestingService.removeYearlyTest(id, testId, currentUser?.id, req);
     }
 
     @Get('check/:productId')

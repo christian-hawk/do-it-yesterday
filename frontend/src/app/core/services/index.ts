@@ -1,4 +1,5 @@
 export * from './api.service';
+export * from './audit-log.service';
 export * from './auth.service';
 export * from './auth-challenge.service';
 export * from './challenge-processor.service';

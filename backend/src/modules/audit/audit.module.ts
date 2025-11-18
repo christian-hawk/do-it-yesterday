@@ -6,6 +6,7 @@ import { AuditLogRepository } from './repositories';
 import { AuditLogService } from './services';
 import { AuditLogListener } from './listeners';
 import { AuditInterceptor } from './interceptors';
+import { AuditLogController } from './controllers/audit-log.controller';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
@@ -13,6 +14,7 @@ import { AuthModule } from '../auth/auth.module';
         TypeOrmModule.forFeature([AuditLogEntity]),
         AuthModule, // For UserAgentService dependency
     ],
+    controllers: [AuditLogController],
     providers: [
         AuditLogRepository,
         AuditLogService,

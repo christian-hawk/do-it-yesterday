@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsModule } from '@qc/modules/products';
 import { NotificationsModule } from '@qc/modules/notifications';
 import { RbacModule } from '@qc/modules/rbac/rbac.module';
+import { AuditModule } from '@qc/modules/audit/audit.module';
 import { ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity } from './entities';
 import { ConfirmatoryTestingScheduleRepository, YearlyTestRecordRepository } from './repositories';
 import { ConfirmatoryTestingService, ConfirmatoryTestingReminderService } from './services';
@@ -17,6 +18,7 @@ import {
         ProductsModule,
         NotificationsModule,
         RbacModule,
+        AuditModule,
     ],
     controllers: [ConfirmatoryTestingController, ProductConfirmatoryTestingController],
     providers: [

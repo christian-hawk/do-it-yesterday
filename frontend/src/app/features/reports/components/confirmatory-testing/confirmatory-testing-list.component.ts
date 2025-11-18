@@ -79,7 +79,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
                                 <th>Product Number</th>
                                 <th>Product Brand and Name</th>
                                 <th>DIN/NPN</th>
-                                <th>{{ currentYear }} Status</th>
+                                <th>Status</th>
                                 <th>Active</th>
                                 <th>Last Updated</th>
                                 <th></th>
@@ -245,38 +245,64 @@ export class ConfirmatoryTestingListComponent implements OnInit {
     }
 
     getYearStatusLabel(schedule: ConfirmatoryTestingScheduleResponseDto): string {
+        // First try to find current year's test
         const currentYearTest = schedule.yearlyTests?.find((test) => test.year === this.currentYear);
-
-        if (!currentYearTest) {
-            return 'Not Scheduled';
+        if (currentYearTest) {
+            return currentYearTest.testingStatus;
         }
 
-        return currentYearTest.testingStatus;
+        // If no current year test, find the most recent year's test
+        if (schedule.yearlyTests && schedule.yearlyTests.length > 0) {
+            const sortedTests = [...schedule.yearlyTests].sort((a, b) => b.year - a.year);
+            return sortedTests[0].testingStatus;
+        }
+
+        return 'Not Scheduled';
     }
 
     getYearStatusSeverity(
         schedule: ConfirmatoryTestingScheduleResponseDto,
     ): 'success' | 'info' | 'warning' | 'danger' | 'secondary' | 'contrast' | undefined {
+        // First try to find current year's test
         const currentYearTest = schedule.yearlyTests?.find((test) => test.year === this.currentYear);
-
-        if (!currentYearTest) {
-            return 'danger';
+        if (currentYearTest) {
+            switch (currentYearTest.testingStatus) {
+                case TestingStatus.COMPLETE:
+                    return 'success';
+                case TestingStatus.IN_PROGRESS:
+                    return 'info';
+                case TestingStatus.SCHEDULED:
+                    return 'info';
+                case TestingStatus.TBD:
+                    return 'warning';
+                case TestingStatus.NOT_SCHEDULED:
+                    return 'danger';
+                default:
+                    return 'secondary';
+            }
         }
 
-        switch (currentYearTest.testingStatus) {
-            case TestingStatus.COMPLETE:
-                return 'success';
-            case TestingStatus.IN_PROGRESS:
-                return 'info';
-            case TestingStatus.SCHEDULED:
-                return 'info';
-            case TestingStatus.TBD:
-                return 'warning';
-            case TestingStatus.NOT_SCHEDULED:
-                return 'danger';
-            default:
-                return 'secondary';
+        // If no current year test, find the most recent year's test
+        if (schedule.yearlyTests && schedule.yearlyTests.length > 0) {
+            const sortedTests = [...schedule.yearlyTests].sort((a, b) => b.year - a.year);
+            const mostRecentTest = sortedTests[0];
+            switch (mostRecentTest.testingStatus) {
+                case TestingStatus.COMPLETE:
+                    return 'success';
+                case TestingStatus.IN_PROGRESS:
+                    return 'info';
+                case TestingStatus.SCHEDULED:
+                    return 'info';
+                case TestingStatus.TBD:
+                    return 'warning';
+                case TestingStatus.NOT_SCHEDULED:
+                    return 'danger';
+                default:
+                    return 'secondary';
+            }
         }
+
+        return 'danger';
     }
 
     formatDate(date: Date | string | undefined): string {

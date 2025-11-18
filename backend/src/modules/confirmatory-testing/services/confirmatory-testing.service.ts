@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Request } from 'express';
 import {
     CreateConfirmatoryTestingScheduleRequestDto,
     CreateYearlyTestRecordRequestDto,
@@ -11,6 +12,8 @@ import { ConfirmatoryTestingScheduleRepository, YearlyTestRecordRepository } fro
 import { ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity } from '../entities';
 import { ProductService } from '@qc/modules/products/services/products.service';
 import { TestingStatus } from '@qc/shared/enums';
+import { AuditLogService } from '@qc/modules/audit/services/audit-log.service';
+import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
 
 interface ScheduleCreateOptions {
     createdBy?: string;
@@ -33,6 +36,7 @@ export class ConfirmatoryTestingService {
         private readonly scheduleRepository: ConfirmatoryTestingScheduleRepository,
         private readonly yearlyTestRepository: YearlyTestRecordRepository,
         private readonly productService: ProductService,
+        private readonly auditLogService: AuditLogService,
     ) {}
 
     async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ConfirmatoryTestingScheduleEntity>> {
@@ -157,6 +161,8 @@ export class ConfirmatoryTestingService {
     async addYearlyTest(
         scheduleId: string,
         data: CreateYearlyTestRecordRequestDto,
+        userId?: string | null,
+        req?: Request,
     ): Promise<YearlyTestRecordEntity> {
         await this.findOne(scheduleId);
 
@@ -168,7 +174,29 @@ export class ConfirmatoryTestingService {
                 testingCompleteDate: this.parseDate(data.testingCompleteDate),
             });
 
-            return await this.yearlyTestRepository.save<YearlyTestRecordEntity>(record);
+            const savedRecord = await this.yearlyTestRepository.save<YearlyTestRecordEntity>(record);
+
+            // Create audit log for yearly test record creation
+            await this.auditLogService.logUserAction(
+                userId || '',
+                'yearly_test_record',
+                savedRecord.id,
+                AuditAction.CONFIRMATORY_TESTING_YEARLY_TEST_CREATED,
+                AuditOutcome.SUCCESS,
+                {
+                    scheduleId: savedRecord.scheduleId,
+                    year: savedRecord.year,
+                    scheduledDate: savedRecord.scheduledDate?.toISOString() || null,
+                    lotNumber: savedRecord.lotNumber || null,
+                    bulkLotNumber: savedRecord.bulkLotNumber || null,
+                    testingStatus: savedRecord.testingStatus,
+                    testingCompleteDate: savedRecord.testingCompleteDate?.toISOString() || null,
+                    notes: savedRecord.notes || null,
+                },
+                req,
+            );
+
+            return savedRecord;
         } catch (error: any) {
             if (error?.code === '23505') {
                 throw new ConflictException(
@@ -183,8 +211,22 @@ export class ConfirmatoryTestingService {
         scheduleId: string,
         recordId: string,
         data: UpdateYearlyTestRecordRequestDto,
+        userId?: string | null,
+        req?: Request,
     ): Promise<YearlyTestRecordEntity> {
         const record = await this.findYearlyTest(scheduleId, recordId);
+
+        // Capture old values before update
+        const oldValues = {
+            year: record.year,
+            scheduledDate: record.scheduledDate,
+            lotNumber: record.lotNumber,
+            bulkLotNumber: record.bulkLotNumber,
+            testingStatus: record.testingStatus,
+            testingCompleteDate: record.testingCompleteDate,
+            notes: record.notes,
+        };
+
         Object.assign(record, data);
 
         if (data.scheduledDate !== undefined) {
@@ -195,12 +237,105 @@ export class ConfirmatoryTestingService {
             record.testingCompleteDate = this.parseDate(data.testingCompleteDate);
         }
 
-        return await this.yearlyTestRepository.save<YearlyTestRecordEntity>(record);
+        const savedRecord = await this.yearlyTestRepository.save<YearlyTestRecordEntity>(record);
+
+        // Determine which fields changed
+        const changedFields: string[] = [];
+        const changes: Record<string, { old: any; new: any }> = {};
+
+        if (oldValues.year !== savedRecord.year) {
+            changedFields.push('year');
+            changes.year = { old: oldValues.year, new: savedRecord.year };
+        }
+        if (
+            (oldValues.scheduledDate?.getTime() || null) !==
+            (savedRecord.scheduledDate?.getTime() || null)
+        ) {
+            changedFields.push('scheduledDate');
+            changes.scheduledDate = {
+                old: oldValues.scheduledDate?.toISOString() || null,
+                new: savedRecord.scheduledDate?.toISOString() || null,
+            };
+        }
+        if (oldValues.lotNumber !== savedRecord.lotNumber) {
+            changedFields.push('lotNumber');
+            changes.lotNumber = { old: oldValues.lotNumber, new: savedRecord.lotNumber };
+        }
+        if (oldValues.bulkLotNumber !== savedRecord.bulkLotNumber) {
+            changedFields.push('bulkLotNumber');
+            changes.bulkLotNumber = { old: oldValues.bulkLotNumber, new: savedRecord.bulkLotNumber };
+        }
+        if (oldValues.testingStatus !== savedRecord.testingStatus) {
+            changedFields.push('testingStatus');
+            changes.testingStatus = { old: oldValues.testingStatus, new: savedRecord.testingStatus };
+        }
+        if (
+            (oldValues.testingCompleteDate?.getTime() || null) !==
+            (savedRecord.testingCompleteDate?.getTime() || null)
+        ) {
+            changedFields.push('testingCompleteDate');
+            changes.testingCompleteDate = {
+                old: oldValues.testingCompleteDate?.toISOString() || null,
+                new: savedRecord.testingCompleteDate?.toISOString() || null,
+            };
+        }
+        if (oldValues.notes !== savedRecord.notes) {
+            changedFields.push('notes');
+            changes.notes = { old: oldValues.notes, new: savedRecord.notes };
+        }
+
+        // Create audit log for yearly test record update
+        if (changedFields.length > 0) {
+            await this.auditLogService.logUserAction(
+                userId || '',
+                'yearly_test_record',
+                savedRecord.id,
+                AuditAction.CONFIRMATORY_TESTING_YEARLY_TEST_UPDATED,
+                AuditOutcome.SUCCESS,
+                {
+                    scheduleId: savedRecord.scheduleId,
+                    changedFields,
+                    changes,
+                },
+                req,
+            );
+        }
+
+        return savedRecord;
     }
 
-    async removeYearlyTest(scheduleId: string, recordId: string): Promise<void> {
+    async removeYearlyTest(
+        scheduleId: string,
+        recordId: string,
+        userId?: string | null,
+        req?: Request,
+    ): Promise<void> {
         const record = await this.findYearlyTest(scheduleId, recordId);
+
+        // Capture record data before deletion
+        const recordData = {
+            scheduleId: record.scheduleId,
+            year: record.year,
+            scheduledDate: record.scheduledDate?.toISOString() || null,
+            lotNumber: record.lotNumber || null,
+            bulkLotNumber: record.bulkLotNumber || null,
+            testingStatus: record.testingStatus,
+            testingCompleteDate: record.testingCompleteDate?.toISOString() || null,
+            notes: record.notes || null,
+        };
+
         await this.yearlyTestRepository.softRemove(record);
+
+        // Create audit log for yearly test record deletion
+        await this.auditLogService.logUserAction(
+            userId || '',
+            'yearly_test_record',
+            recordId,
+            AuditAction.CONFIRMATORY_TESTING_YEARLY_TEST_DELETED,
+            AuditOutcome.SUCCESS,
+            recordData,
+            req,
+        );
     }
 
     async checkIfDue(productId: string): Promise<CheckIfDueResult> {
