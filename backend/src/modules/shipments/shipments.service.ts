@@ -660,7 +660,7 @@ export class ShipmentsService {
         }
 
         // Handle FAILED status (ai-processors format)
-        if (payload.status === 'FAILED') {
+        if (payload.status === 'REJECTED' || payload.status === 'FAILED') {
             await this.shipmentDocumentsRepository.update(
                 { id: documentId } as any,
                 {
@@ -2455,17 +2455,16 @@ export class ShipmentsService {
             );
         }
 
-        // Fetch products and their sample requirements
-        const productsWithRequirements = await Promise.all(
-            productIds.map(async (productId) => {
-                const product = await this.productsService.findOne(productId);
-                const sampleRequirements = await this.productSampleRequirementsService.findByProductId(productId);
-                return {
-                    product,
-                    sampleRequirements,
-                };
-            }),
-        );
+        // Fetch products and their sample requirements sequentially to avoid DB performance issues
+        const productsWithRequirements: Array<{ product: any; sampleRequirements: any }> = [];
+        for (const productId of productIds) {
+            const product = await this.productsService.findOne(productId);
+            const sampleRequirements = await this.productSampleRequirementsService.findByProductId(productId);
+            productsWithRequirements.push({
+                product,
+                sampleRequirements,
+            });
+        }
 
         return {
             data: {

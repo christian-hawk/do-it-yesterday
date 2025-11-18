@@ -553,7 +553,32 @@ export class ProductService {
 
         const dinNpnOwnerName = variant.din_npn_owner?.organization_name || 'NA';
         const dinNpnOwnerId = dinNpnOwnerName ? organizationMap.get(dinNpnOwnerName) || null : null;
-        const { sizeValue, sizeUnit } = this.parseSizeAndUnit(variant.size);
+        
+        // Extract size from package_quantity if available, otherwise fall back to variant.size
+        let sizeValue: number | null = null;
+        let sizeUnit: SizeUnit | null = null;
+        
+        if (variant.package_quantity?.value && variant.package_quantity?.unit) {
+            sizeValue = variant.package_quantity.value;
+            // Map the unit string to SizeUnit enum
+            const unitLower = variant.package_quantity.unit.toLowerCase();
+            if (unitLower.includes('vial')) {
+                sizeUnit = SizeUnit.VIALS;
+            } else if (unitLower.includes('tablet')) {
+                sizeUnit = SizeUnit.TABLETS;
+            } else if (unitLower.includes('capsule')) {
+                sizeUnit = SizeUnit.CAPSULES;
+            } else if (unitLower.includes('bottle')) {
+                sizeUnit = SizeUnit.BOTTLES;
+            } else if (unitLower.includes('carton') || unitLower.includes('pack') || unitLower.includes('box')) {
+                sizeUnit = SizeUnit.BOXES;
+            }
+        } else {
+            // Fallback to parsing variant.size
+            const parsed = this.parseSizeAndUnit(variant.size);
+            sizeValue = parsed.sizeValue;
+            sizeUnit = parsed.sizeUnit;
+        }
 
         // Use product_number (client_product_number) as the unique identifier for variants
         // Fall back to product_name only if product_number is not available
@@ -584,12 +609,13 @@ export class ProductService {
                     din = $7,
                     npn = $8,
                     active_ingredients = $9,
-                    shelf_life_months = $10,
-                    schedule = $11,
-                    labelled_storage_conditions = $12,
-                    mah_organization_id = $13,
-                    batch_sizes = $14,
-                    general_comments = $15,
+                    dosage_strength = $10,
+                    shelf_life_months = $11,
+                    schedule = $12,
+                    labelled_storage_conditions = $13,
+                    mah_organization_id = $14,
+                    batch_sizes = $15,
+                    general_comments = $16,
                     updated_at = NOW()
                 WHERE id = $1 AND deleted_at IS NULL`,
                 [
@@ -601,7 +627,8 @@ export class ProductService {
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
-                    variant.active_ingredient_and_strength || null,
+                    variant.active_ingredient || null,
+                    variant.dosage_strength || null,
                     variant.shelf_life_months || null,
                     this.getScheduleEnum(variant.schedule || 'NA'),
                     variant.storage_conditions || null,
@@ -615,10 +642,10 @@ export class ProductService {
             const result = await manager.query(
                 `INSERT INTO products (
                     product_name, alternate_name, client_product_number, size, size_unit, dosage_form,
-                    din, npn, active_ingredients, shelf_life_months, schedule, labelled_storage_conditions,
+                    din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule, labelled_storage_conditions,
                     mah_organization_id, batch_sizes, general_comments
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
                 RETURNING id`,
                 [
                     productBrandName,
@@ -629,7 +656,8 @@ export class ProductService {
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
-                    variant.active_ingredient_and_strength || null,
+                    variant.active_ingredient || null,
+                    variant.dosage_strength || null,
                     variant.shelf_life_months || null,
                     this.getScheduleEnum(variant.schedule || 'NA'),
                     variant.storage_conditions || null,

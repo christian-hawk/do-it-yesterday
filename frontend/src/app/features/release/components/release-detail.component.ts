@@ -226,7 +226,8 @@ interface ShipmentDetail {
                                 </div>
                             </div>
                             <div class="space-y-3">
-                                <div *ngFor="let field of documentsProvidedFields" class="py-2 border-b border-neutral-100 last:border-b-0">
+                                <div *ngFor="let field of documentsProvidedFields" class="py-2 border-b border-neutral-100 last:border-b-0"
+                                     [hidden]="shouldHideDocumentField(field)">
                                     <!-- Provision Field with Dropdown and Optional Upload -->
                                     <div *ngIf="field.provisionField" class="flex items-start gap-3">
                                         <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
@@ -1070,6 +1071,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     receivingReportFileName = '';
     isUploadingReceivingReport = false;
     firstDocumentType = 'ReceivingInspectionForm'; // Default to Receiving Report
+    uploadedFirstDocumentType: string | null = null; // Track which document was actually uploaded first
 
     // Sample Request generation
     generatingSampleRequest = false;
@@ -1080,6 +1082,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     // Document Provision Data
     documentProvision: any = {
         // Original fields with file upload
+        receivingReportStatus: 'N/A',
+        receivingReportDocumentId: null,
         fabCoaStatus: 'N/A',
         fabCoaDocumentId: null,
         fabCocStatus: 'N/A',
@@ -1143,6 +1147,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Document type mapping for provision fields (all with LLM processing)
     provisionDocumentTypeMapping: Record<string, string> = {
+        'receivingReportStatus': 'ReceivingInspectionForm',
         'fabCoaStatus': 'CertificateOfAnalysis',
         'fabCocStatus': 'CertificateOfConformance',
         'fabComStatus': 'CertificateOfManufacture',
@@ -1170,6 +1175,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     ];
 
     documentsProvidedFields = [
+        { label: 'Receiving Report', fieldKey: 'receivingReportStatus', provisionField: true },
         { label: "Fabricator's/Manufacturer's C of A", fieldKey: 'fabCoaStatus', provisionField: true },
         { label: "Fabricator's/Manufacturer's C of C", fieldKey: 'fabCocStatus', provisionField: true },
         { label: "Fabricator's/Manufacturer's C of M", fieldKey: 'fabComStatus', provisionField: true },
@@ -1938,6 +1944,40 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             });
     }
 
+    /**
+     * Get the type of the first document uploaded (ReceivingInspectionForm or CertificateOfAnalysis)
+     */
+    getFirstUploadedDocumentType(): string | null {
+        if (!this.shipment?.documents) return null;
+        
+        const firstDoc = this.shipment.documents.find(d =>
+            d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
+        );
+        
+        return firstDoc?.type || null;
+    }
+
+    /**
+     * Determine if a document field should be hidden based on the first uploaded document type
+     * - If CertificateOfAnalysis is uploaded first: hide fabCoaStatus (show receivingReportStatus instead)
+     * - If ReceivingInspectionForm is uploaded first: hide receivingReportStatus (show fabCoaStatus instead)
+     */
+    shouldHideDocumentField(field: any): boolean {
+        const firstDocType = this.getFirstUploadedDocumentType();
+        
+        // If CertificateOfAnalysis is uploaded first, hide Fabricator's C of A and show Receiving Report
+        if (firstDocType === 'CertificateOfAnalysis') {
+            return field.fieldKey === 'fabCoaStatus';
+        }
+        
+        // If ReceivingInspectionForm is uploaded first, hide Receiving Report and show Fabricator's C of A
+        if (firstDocType === 'ReceivingInspectionForm') {
+            return field.fieldKey === 'receivingReportStatus';
+        }
+        
+        // Default: hide Receiving Report (show Fabricator's C of A by default)
+        return field.fieldKey === 'receivingReportStatus';
+    }
 
     getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
         if (!this.shipment?.documents) return null;
@@ -2231,6 +2271,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
                 this.documentProvision = {
                     // Original fields with file upload
+                    receivingReportStatus: data.receiving_report_status ?? 'N/A',
+                    receivingReportDocumentId: data.receiving_report_document_id ?? null,
                     fabCoaStatus: data.fab_coa_status ?? 'N/A',
                     fabCoaDocumentId: data.fab_coa_document_id ?? null,
                     fabCocStatus: data.fab_coc_status ?? 'N/A',
@@ -2334,6 +2376,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // Convert camelCase to snake_case for backend
         const payload = {
+            receiving_report_status: this.documentProvision.receivingReportStatus || 'N/A',
+            receiving_report_document_id: this.documentProvision.receivingReportDocumentId || null,
             fab_coa_status: this.documentProvision.fabCoaStatus || 'N/A',
             fab_coa_document_id: this.documentProvision.fabCoaDocumentId || null,
             fab_coc_status: this.documentProvision.fabCocStatus || 'N/A',

@@ -63,6 +63,10 @@ export class ProductEntity {
     @Column({ type: 'text', nullable: true, name: 'active_ingredients' })
     activeIngredients: string;
 
+    @ApiProperty({ example: '80mg/ml (200 mg/2.5 mL)', description: 'Dosage strength and concentration' })
+    @Column({ type: 'text', nullable: true, name: 'dosage_strength' })
+    dosageStrength: string;
+
     @ApiProperty({ example: 30, description: 'Shelf life in months' })
     @Column({ type: 'int', nullable: true, name: 'shelf_life_months' })
     shelfLifeMonths: number;
