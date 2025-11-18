@@ -25,7 +25,8 @@ import {
     UpdateYearlyTestRecordRequestDto,
 } from '@qc/shared';
 
-type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate'> & {
+type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate' | 'scheduledDate'> & {
+    scheduledDate: Date | null;
     testingCompleteDate: Date | null;
 };
 
@@ -205,6 +206,7 @@ type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate
                                         <th>Lot Number</th>
                                         <th>Bulk Lot Number</th>
                                         <th>Status</th>
+                                        <th>Scheduled Date</th>
                                         <th>Completed Date</th>
                                         <th>Notes</th>
                                         <th></th>
@@ -250,6 +252,17 @@ type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate
                                                 optionValue="value"
                                                 styleClass="w-full"
                                                 appendTo="body"
+                                            />
+                                        </td>
+                                        <td>
+                                            <p-calendar
+                                                [(ngModel)]="test.scheduledDate"
+                                                [ngModelOptions]="{ standalone: true }"
+                                                dateFormat="yy-mm-dd"
+                                                [showIcon]="true"
+                                                styleClass="w-full"
+                                                appendTo="body"
+                                                placeholder="Select scheduled date"
                                             />
                                         </td>
                                         <td>
@@ -424,6 +437,7 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
         this.existingYearlyTests.set(
             editableTests.map((test) => ({
                 ...test,
+                scheduledDate: test.scheduledDate ? new Date(test.scheduledDate) : null,
                 testingCompleteDate: test.testingCompleteDate ? new Date(test.testingCompleteDate) : null,
             })),
         );
@@ -445,6 +459,7 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
                 lotNumber: '',
                 bulkLotNumber: '',
                 testingStatus: TestingStatus.NOT_SCHEDULED,
+                scheduledDate: null,
                 testingCompleteDate: null,
                 notes: '',
             } as EditableYearlyTest,
@@ -632,6 +647,7 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
     private toEditableYearlyTest(test: YearlyTestRecordResponseDto): EditableYearlyTest {
         return {
             ...test,
+            scheduledDate: test.scheduledDate ? new Date(test.scheduledDate) : null,
             testingCompleteDate: test.testingCompleteDate ? new Date(test.testingCompleteDate) : null,
         } as EditableYearlyTest;
     }
@@ -642,6 +658,7 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
             lotNumber: this.normalizeOptionalString(test.lotNumber),
             bulkLotNumber: this.normalizeOptionalString(test.bulkLotNumber),
             testingStatus: test.testingStatus,
+            scheduledDate: this.formatDateForApi(test.scheduledDate) ?? undefined,
             testingCompleteDate: this.formatDateForApi(test.testingCompleteDate) ?? undefined,
             notes: this.normalizeOptionalString(test.notes),
         };
@@ -663,11 +680,17 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
             (payload as any).bulkLotNumber = bulkLotNumber;
         }
 
+        // Include scheduledDate if changed or has value
+        // Send null to explicitly clear, send value if set, omit if untouched
+        const formattedScheduledDate = this.formatDateForApi(test.scheduledDate);
+        if (formattedScheduledDate !== undefined) {
+            (payload as any).scheduledDate = formattedScheduledDate;
+        }
+
+        // Include testingCompleteDate if changed or has value
         const formattedDate = this.formatDateForApi(test.testingCompleteDate);
-        if (formattedDate === null) {
-            (payload as any).testingCompleteDate = null;
-        } else if (formattedDate !== undefined) {
-            payload.testingCompleteDate = formattedDate;
+        if (formattedDate !== undefined) {
+            (payload as any).testingCompleteDate = formattedDate;
         }
 
         const notes = this.normalizeOptionalStringForUpdate(test.notes);
@@ -692,10 +715,13 @@ export class ConfirmatoryTestingFormComponent implements OnInit {
             original.testingStatus !== updated.testingStatus ||
             normalizeText(original.notes) !== normalizeText(updated.notes);
 
-        const originalDate = this.formatDateForComparison(original.testingCompleteDate);
-        const updatedDate = this.formatDateForComparison(updated.testingCompleteDate);
+        const originalScheduledDate = this.formatDateForComparison(original.scheduledDate);
+        const updatedScheduledDate = this.formatDateForComparison(updated.scheduledDate);
 
-        return hasChangedField || originalDate !== updatedDate;
+        const originalCompleteDate = this.formatDateForComparison(original.testingCompleteDate);
+        const updatedCompleteDate = this.formatDateForComparison(updated.testingCompleteDate);
+
+        return hasChangedField || originalScheduledDate !== updatedScheduledDate || originalCompleteDate !== updatedCompleteDate;
     }
 
     private normalizeOptionalString(value?: string | null): string | undefined {

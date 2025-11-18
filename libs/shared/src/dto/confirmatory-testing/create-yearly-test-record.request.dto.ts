@@ -37,6 +37,14 @@ export class CreateYearlyTestRecordRequestDto {
     testingStatus: TestingStatus;
 
     /**
+     * Date when the test is scheduled
+     * @example '2025-03-15'
+     */
+    @IsOptional()
+    @IsDateString()
+    scheduledDate?: string;
+
+    /**
      * Date when testing was completed
      * @example '2025-03-15'
      */
