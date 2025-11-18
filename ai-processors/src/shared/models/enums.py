@@ -24,4 +24,5 @@ class DocumentInputType(str, Enum):
     """
 
     PDF = "PDF"
-    SPREADSHEET = "SPREADSHEET"
+    XLSX = "XLSX"
+    XLS = "XLS"
