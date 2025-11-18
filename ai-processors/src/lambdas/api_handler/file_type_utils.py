@@ -3,6 +3,8 @@
 Provides functions to infer document types from file extensions and MIME type validation.
 """
 
+from io import BytesIO
+from zipfile import ZipFile
 from src.shared.models.enums import DocumentInputType
 
 
@@ -75,4 +77,11 @@ def is_xlsx_mime_type(file_bytes: bytes) -> bool:
     Returns:
         True if the file is an XLSX, False otherwise
     """
-    pass
+    try:
+        buffer = BytesIO(file_bytes)
+        with ZipFile(buffer) as zip_file:
+            return any(file.startswith('xl/') for file in zip_file.namelist())
+    except Exception:
+        return False
+    with ZipFile(buffer) as zip_file:
+        return True

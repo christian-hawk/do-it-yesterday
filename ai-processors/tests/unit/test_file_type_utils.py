@@ -12,7 +12,7 @@ higher-level components (e.g., api_handler) via an adapter.
 
 import io
 import zipfile
-
+from unittest.mock import Mock, patch
 import pytest
 
 from src.shared.models.enums import DocumentInputType
@@ -23,6 +23,53 @@ from src.lambdas.api_handler.file_type_utils import (
     is_xlsx_mime_type,
     is_zip_mime_type,
 )
+
+def test_is_xlsx_mime_type_uses_bytesio():
+    
+    fake_xlsx_bytes = b"abc"
+    mock_bytesio = Mock(return_value=Mock())
+    
+    with patch('src.lambdas.api_handler.file_type_utils.BytesIO', mock_bytesio), \
+                 patch('src.lambdas.api_handler.file_type_utils.ZipFile'):
+                is_xlsx_mime_type(fake_xlsx_bytes)
+    
+    mock_bytesio.assert_called_once_with(fake_xlsx_bytes)
+
+def test_is_xlsx_mime_type_returns_false_if_bytesio_throws_exception():
+    fake_xlsx_bytes = b"abc"
+    mock_bytesio = Mock(side_effect=Exception("Test exception"))
+
+    with patch('src.lambdas.api_handler.file_type_utils.BytesIO', mock_bytesio), \
+                 patch('src.lambdas.api_handler.file_type_utils.ZipFile'):
+                assert is_xlsx_mime_type(fake_xlsx_bytes) is False
+
+
+def test_is_xlsx_mime_type_passes_bytesio_to_zipfile():
+    """Verifica se o resultado de BytesIO é passado para ZipFile via context manager."""
+    fake_xlsx_bytes = b"abc"
+    mocked_buffer_response = Mock()
+    
+    with patch('src.lambdas.api_handler.file_type_utils.BytesIO',
+               return_value=mocked_buffer_response) as mock_bytesio, \
+         patch('src.lambdas.api_handler.file_type_utils.ZipFile') as mock_zipfile:
+
+        # Simula uso como context manager: with ZipFile(BytesIO(...)) as zf:
+        mock_zipfile.return_value.__enter__.return_value = Mock()
+
+        is_xlsx_mime_type(fake_xlsx_bytes)
+    
+    mock_zipfile.assert_called_once_with(mocked_buffer_response)
+    assert mock_zipfile.return_value.__enter__.called
+
+def test_is_xlsx_mime_type_returns_false_if_zipfile_raises_exception():
+    fake_xlsx_bytes = b"abc"
+    mocked_buffer_response = Mock()
+    mock_zipfile = Mock(side_effect=Exception("Test exception"))
+    
+    with patch('src.lambdas.api_handler.file_type_utils.BytesIO',
+               return_value=mocked_buffer_response), \
+                patch('src.lambdas.api_handler.file_type_utils.ZipFile', mock_zipfile):
+        assert is_xlsx_mime_type(fake_xlsx_bytes) is False
 
 
 def test_infer_file_type_return_pdf():
