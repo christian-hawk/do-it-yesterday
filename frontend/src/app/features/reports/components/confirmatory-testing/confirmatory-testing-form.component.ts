@@ -209,7 +209,6 @@ type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate
                                         <th>Scheduled Date</th>
                                         <th>Completed Date</th>
                                         <th>Notes</th>
-                                        <th></th>
                                     </tr>
                                 </ng-template>
                                 <ng-template pTemplate="body" let-test let-i="rowIndex">
@@ -282,15 +281,6 @@ type EditableYearlyTest = Omit<YearlyTestRecordResponseDto, 'testingCompleteDate
                                                 [(ngModel)]="test.notes"
                                                 [ngModelOptions]="{ standalone: true }"
                                                 class="w-full"
-                                            />
-                                        </td>
-                                        <td>
-                                            <p-button
-                                                icon="pi pi-trash"
-                                                severity="danger"
-                                                variant="text"
-                                                size="small"
-                                                (click)="removeYearlyTest(i)"
                                             />
                                         </td>
                                     </tr>
