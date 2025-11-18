@@ -34,15 +34,6 @@ def test_job_id():
 
 
 @pytest.fixture
-def mock_env(monkeypatch):
-    """Set up environment variables for Lambda handler."""
-    monkeypatch.setenv("JOBS_TABLE_NAME", TABLE_NAME)
-    monkeypatch.setenv("BUCKET_NAME", BUCKET_NAME)
-    monkeypatch.setenv("AWS_REGION", "us-east-1")
-    monkeypatch.setenv("AWS_ENDPOINT_URL", LOCALSTACK_ENDPOINT)
-
-
-@pytest.fixture
 def completed_event_with_failed_doc_type_valid_schema(test_job_id):
     """Scenario 3: Pipeline completed, doc type failed, schema valid.
 
@@ -87,7 +78,7 @@ def completed_event_with_failed_doc_type_valid_schema(test_job_id):
 
 @pytest.mark.integration
 def test_doc_type_validation_field_persists_to_dynamodb(
-    mock_env, localstack_dynamodb,
+    localstack_dynamodb,
     completed_event_with_failed_doc_type_valid_schema, test_job_id
 ):
     """Integration test: Verify docTypeValidation field is persisted to DynamoDB.
@@ -112,7 +103,7 @@ def test_doc_type_validation_field_persists_to_dynamodb(
 
 @pytest.mark.integration
 def test_doc_type_validation_transforms_field_naming(
-    mock_env, localstack_dynamodb,
+    localstack_dynamodb,
     completed_event_with_failed_doc_type_valid_schema, test_job_id
 ):
     """Integration test: Verify DynamoDB uses camelCase naming.
@@ -141,7 +132,7 @@ def test_doc_type_validation_transforms_field_naming(
 
 @pytest.mark.integration
 def test_doc_type_validation_preserves_field_types(
-    mock_env, localstack_dynamodb,
+    localstack_dynamodb,
     completed_event_with_failed_doc_type_valid_schema, test_job_id
 ):
     """Integration test: Verify field types are preserved during DynamoDB round-trip.
