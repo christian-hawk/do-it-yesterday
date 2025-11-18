@@ -54,6 +54,18 @@ def is_xls_mime_type(file_bytes: bytes) -> bool:
     return file_bytes.startswith(b'\xD0\xCF\x11\xE0\x00\x00\x00\x00')
 
 
+def is_zip_mime_type(file_bytes: bytes) -> bool:
+    """Check if file bytes represent a ZIP archive.
+
+    Args:
+        file_bytes: Raw bytes of the file
+
+    Returns:
+        True if the file is a ZIP, False otherwise
+    """
+    return file_bytes.startswith(b'PK\x03\x04')
+
+
 def is_xlsx_mime_type(file_bytes: bytes) -> bool:
     """Check if file bytes represent an XLSX (OOXML) document.
 

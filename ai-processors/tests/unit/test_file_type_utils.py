@@ -21,6 +21,7 @@ from src.lambdas.api_handler.file_type_utils import (
     is_pdf_mime_type,
     is_xls_mime_type,
     is_xlsx_mime_type,
+    is_zip_mime_type,
 )
 
 
@@ -99,5 +100,17 @@ def test_is_xlsx_mime_type_return_false_for_non_zip_content():
     """is_xlsx_mime_type returns False for non-ZIP bytes."""
     not_zip = b"%PDF-1.4\nnot-a-zip"
     assert is_xlsx_mime_type(not_zip) is False
+
+
+def test_is_zip_mime_type_return_true_for_valid_zip_header():
+    """is_zip_mime_type returns True for basic PK zip header."""
+    zip_bytes = b"PK\x03\x04rest-of-file"
+    assert is_zip_mime_type(zip_bytes) is True
+
+
+def test_is_zip_mime_type_return_false_for_non_zip_content():
+    """is_zip_mime_type returns False for non-zip content."""
+    not_zip = b"%PDF-1.4\nnot-a-zip"
+    assert is_zip_mime_type(not_zip) is False
 
 
