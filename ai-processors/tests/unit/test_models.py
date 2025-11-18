@@ -1,6 +1,7 @@
 """Unit tests for shared models and contracts."""
 
 import pytest
+
 from src.shared.models import (
     JobStatus,
     OCRResult,
@@ -14,6 +15,7 @@ from src.shared.models import (
     WorkflowError,
 )
 from src.shared.models.api_models import GetJobResponseFinished
+from src.shared.models.enums import DocumentInputType
 
 
 def test_job_status_enum():
@@ -114,6 +116,7 @@ def test_job_record_with_aliases():
         fileUrl="s3://bucket/doc.pdf",
         callbackUrl="https://api.example.com/webhook",
         schemaChecksum="sha256:abc123",
+        inputType=DocumentInputType.PDF,
         validationResult={
             "validation_status": "VALID",
             "validation_error": None
@@ -150,7 +153,8 @@ def test_job_record_without_optional_fields():
         callbackUrl="https://api.example.com/webhook",
         schemaChecksum="sha256:abc123",
         createdAt="2025-09-30T10:00:00Z",
-        updatedAt="2025-09-30T10:00:00Z"
+        updatedAt="2025-09-30T10:00:00Z",
+        inputType=DocumentInputType.PDF,
     )
 
     assert job_record.validation_result is None
@@ -268,6 +272,7 @@ def test_job_record_with_validation_result():
         schemaChecksum="sha256:abc123",
         createdAt="2025-09-30T10:00:00Z",
         updatedAt="2025-09-30T10:05:00Z",
+        inputType=DocumentInputType.PDF,
         validationResult={
             "validation_status": "VALID",
             "validation_error": None
@@ -285,6 +290,7 @@ def test_job_record_with_validation_result():
         schemaChecksum="sha256:abc123",
         createdAt="2025-09-30T10:00:00Z",
         updatedAt="2025-09-30T10:05:00Z",
+        inputType=DocumentInputType.PDF,
         validationResult={
             "validation_status": "LOW_CONFIDENCE",
             "validation_error": "Missing required field: client_name"
@@ -301,7 +307,8 @@ def test_job_record_with_validation_result():
         callbackUrl="https://api.example.com/webhook",
         schemaChecksum="sha256:abc123",
         createdAt="2025-09-30T10:00:00Z",
-        updatedAt="2025-09-30T10:00:00Z"
+        updatedAt="2025-09-30T10:00:00Z",
+        inputType=DocumentInputType.PDF,
     )
     assert job_no_validation.validation_result is None
 
