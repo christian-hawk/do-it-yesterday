@@ -270,24 +270,6 @@ class TestFileTypeDetection():
 
         mock_is_xlsx.assert_called_once_with(file_bytes)
 
-    def test_detect_file_type_calls_is_zip_mime_type(self):
-        """detect_file_type must call is_zip_mime_type if infer_file_type_from_extension returns XLSX"""
-        file_bytes = b"file-bytes"
-        filename = "valid.name"
-
-        with patch(
-            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
-            return_value=DocumentInputType.XLSX,
-        ), patch(
-            "src.lambdas.api_handler.file_type_utils.is_xlsx_mime_type",
-            return_value=True,
-        ), patch(
-            "src.lambdas.api_handler.file_type_utils.is_zip_mime_type",
-            return_value=True,
-        ) as mock_is_zip:
-            detect_file_type(filename, file_bytes)
-
-        mock_is_zip.assert_called_once_with(file_bytes)
 
     def test_detect_file_type_throws_if_is_pdf_mime_type_returns_false(self):
         """detect_file_type must raise if PDF MIME validation fails."""

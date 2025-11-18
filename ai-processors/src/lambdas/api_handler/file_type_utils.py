@@ -1,9 +1,5 @@
-"""File type detection utilities.
-
-Provides functions to infer document types from file extensions and MIME type validation.
-"""
-
 from io import BytesIO
+from pathlib import Path
 from zipfile import ZipFile
 from src.shared.models.enums import DocumentInputType
 
@@ -20,16 +16,17 @@ def infer_file_type_from_extension(filename: str) -> DocumentInputType:
     Raises:
         ValueError: If the file extension is not supported
     """
-    lower_filename = filename.lower()
+    suffix = Path(filename).suffix.lower()
+    extension_to_document_type = {
+        '.pdf': DocumentInputType.PDF,
+        '.xlsx': DocumentInputType.XLSX,
+        '.xls': DocumentInputType.XLS,
+    }
 
-    if lower_filename.endswith('.pdf'):
-        return DocumentInputType.PDF
-    elif lower_filename.endswith('.xlsx'):
-        return DocumentInputType.XLSX
-    elif lower_filename.endswith('.xls'):
-        return DocumentInputType.XLS
-    else:
-        raise ValueError(f"Unsupported document type for file: {filename}")
+    try:
+        return extension_to_document_type[suffix]
+    except KeyError as exc:
+        raise ValueError(f"Unsupported document type for file: {filename}") from exc
 
 
 def is_pdf_mime_type(file_bytes: bytes) -> bool:
@@ -101,16 +98,16 @@ def detect_file_type(filename: str, file_bytes: bytes) -> DocumentInputType:
         ValueError: If file type validation fails
     """
     file_type = infer_file_type_from_extension(filename)
+    mime_validators = {
+        DocumentInputType.PDF: is_pdf_mime_type,
+        DocumentInputType.XLS: is_xls_mime_type,
+        DocumentInputType.XLSX: is_xlsx_mime_type,
+    }
 
-    if file_type == DocumentInputType.PDF:
-        if not is_pdf_mime_type(file_bytes):
-            raise ValueError(f"File {filename} has PDF extension but MIME type validation failed")
-    elif file_type == DocumentInputType.XLS:
-        if not is_xls_mime_type(file_bytes):
-            raise ValueError(f"File {filename} has XLS extension but MIME type validation failed")
-    elif file_type == DocumentInputType.XLSX:
-        is_zip_mime_type(file_bytes)
-        if not is_xlsx_mime_type(file_bytes):
-            raise ValueError(f"File {filename} has XLSX extension but MIME type validation failed")
+    validator = mime_validators[file_type]
+    if not validator(file_bytes):
+        raise ValueError(
+            f"File {filename} has {file_type.value} extension but MIME type validation failed"
+        )
 
     return file_type
