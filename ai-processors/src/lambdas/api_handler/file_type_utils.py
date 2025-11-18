@@ -85,3 +85,32 @@ def is_xlsx_mime_type(file_bytes: bytes) -> bool:
             return any(file.startswith('xl/') for file in zip_file.namelist())
     except Exception:
         return False
+
+
+def detect_file_type(filename: str, file_bytes: bytes) -> DocumentInputType:
+    """Detect and validate file type using both extension and MIME type.
+
+    Args:
+        filename: The filename to analyze
+        file_bytes: Raw bytes of the file
+
+    Returns:
+        DocumentInputType enum value
+
+    Raises:
+        ValueError: If file type validation fails
+    """
+    file_type = infer_file_type_from_extension(filename)
+
+    if file_type == DocumentInputType.PDF:
+        if not is_pdf_mime_type(file_bytes):
+            raise ValueError(f"File {filename} has PDF extension but MIME type validation failed")
+    elif file_type == DocumentInputType.XLS:
+        if not is_xls_mime_type(file_bytes):
+            raise ValueError(f"File {filename} has XLS extension but MIME type validation failed")
+    elif file_type == DocumentInputType.XLSX:
+        is_zip_mime_type(file_bytes)
+        if not is_xlsx_mime_type(file_bytes):
+            raise ValueError(f"File {filename} has XLSX extension but MIME type validation failed")
+
+    return file_type

@@ -22,6 +22,7 @@ from src.lambdas.api_handler.file_type_utils import (
     is_xls_mime_type,
     is_xlsx_mime_type,
     is_zip_mime_type,
+    detect_file_type,
 )
 
 class TestFileTypeUtils():
@@ -187,23 +188,202 @@ class TestFileTypeUtils():
 
 class TestFileTypeDetection():
     def test_detect_file_type_is_called_with_bytes(self):
-        pass
+        """detect_file_type must forward raw bytes to the MIME helper."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.PDF,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_pdf_mime_type",
+            return_value=True,
+        ) as mock_is_pdf:
+            detect_file_type(filename, file_bytes)
+
+        mock_is_pdf.assert_called_once_with(file_bytes)
 
     def test_detect_file_type_calls_infer_file_type_from_extension(self):
-        pass
+        """detect_file_type must use infer_file_type_from_extension for routing."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.PDF,
+        ) as mock_infer, patch(
+            "src.lambdas.api_handler.file_type_utils.is_pdf_mime_type",
+            return_value=True,
+        ):
+            detect_file_type(filename, file_bytes)
+
+        mock_infer.assert_called_once_with(filename)
 
     def test_detect_file_type_calls_is_pdf_mime_type(self):
         """detect_file_type must call is_pdf_mime_type infer_file_type_from_extension returns PDF"""
-        pass
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.PDF,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_pdf_mime_type",
+            return_value=True,
+        ) as mock_is_pdf:
+            detect_file_type(filename, file_bytes)
+
+        mock_is_pdf.assert_called_once_with(file_bytes)
 
     def test_detect_file_type_calls_is_xls_mime_type(self):
         """detect_file_type must call is_xls_mime_type if infer_file_type_from_extension returns XLS"""
-        pass
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.XLS,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_xls_mime_type",
+            return_value=True,
+        ) as mock_is_xls:
+            detect_file_type(filename, file_bytes)
+
+        mock_is_xls.assert_called_once_with(file_bytes)
 
     def test_detect_file_type_calls_is_xlsx_mime_type(self):
         """detect_file_type must call is_xlsx_mime_type if infer_file_type_from_extension returns XLSX"""
-        pass
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.XLSX,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_xlsx_mime_type",
+            return_value=True,
+        ) as mock_is_xlsx, patch(
+            "src.lambdas.api_handler.file_type_utils.is_zip_mime_type",
+            return_value=True,
+        ):
+            detect_file_type(filename, file_bytes)
+
+        mock_is_xlsx.assert_called_once_with(file_bytes)
 
     def test_detect_file_type_calls_is_zip_mime_type(self):
         """detect_file_type must call is_zip_mime_type if infer_file_type_from_extension returns XLSX"""
-        pass
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.XLSX,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_xlsx_mime_type",
+            return_value=True,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_zip_mime_type",
+            return_value=True,
+        ) as mock_is_zip:
+            detect_file_type(filename, file_bytes)
+
+        mock_is_zip.assert_called_once_with(file_bytes)
+
+    def test_detect_file_type_throws_if_is_pdf_mime_type_returns_false(self):
+        """detect_file_type must raise if PDF MIME validation fails."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.PDF,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_pdf_mime_type",
+            return_value=False,
+        ):
+            with pytest.raises(ValueError):
+                detect_file_type(filename, file_bytes)
+
+    def test_detect_file_type_throws_if_is_xls_mime_type_returns_false(self):
+        """detect_file_type must raise if XLS MIME validation fails."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.XLS,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_xls_mime_type",
+            return_value=False,
+        ):
+            with pytest.raises(ValueError):
+                detect_file_type(filename, file_bytes)
+
+    def test_detect_file_type_throws_if_is_xslx_mime_type_returns_false(self):
+        """detect_file_type must raise if XLSX MIME validation fails."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.XLSX,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_zip_mime_type",
+            return_value=True,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_xlsx_mime_type",
+            return_value=False,
+        ):
+            with pytest.raises(ValueError):
+                detect_file_type(filename, file_bytes)
+
+    def test_detect_file_type_returns_pdf_when_mime_valid(self):
+        """detect_file_type must return PDF when extension and MIME both match."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.PDF,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_pdf_mime_type",
+            return_value=True,
+        ):
+            result = detect_file_type(filename, file_bytes)
+
+        assert result is DocumentInputType.PDF
+
+    def test_detect_file_type_returns_xls_when_mime_valid(self):
+        """detect_file_type must return XLS when extension and MIME both match."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.XLS,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_xls_mime_type",
+            return_value=True,
+        ):
+            result = detect_file_type(filename, file_bytes)
+
+        assert result is DocumentInputType.XLS
+
+    def test_detect_file_type_returns_xlsx_when_mime_valid(self):
+        """detect_file_type must return XLSX when extension and MIME both match."""
+        file_bytes = b"file-bytes"
+        filename = "valid.name"
+
+        with patch(
+            "src.lambdas.api_handler.file_type_utils.infer_file_type_from_extension",
+            return_value=DocumentInputType.XLSX,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_zip_mime_type",
+            return_value=True,
+        ), patch(
+            "src.lambdas.api_handler.file_type_utils.is_xlsx_mime_type",
+            return_value=True,
+        ):
+            result = detect_file_type(filename, file_bytes)
+
+        assert result is DocumentInputType.XLSX
