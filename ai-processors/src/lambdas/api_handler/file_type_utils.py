@@ -39,7 +39,7 @@ def is_pdf_mime_type(file_bytes: bytes) -> bool:
     Returns:
         True if the file is a PDF, False otherwise
     """
-    pass
+    return file_bytes.startswith(b'%PDF-')
 
 
 def is_xls_mime_type(file_bytes: bytes) -> bool:
