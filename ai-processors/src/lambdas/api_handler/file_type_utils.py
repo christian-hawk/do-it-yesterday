@@ -51,7 +51,7 @@ def is_xls_mime_type(file_bytes: bytes) -> bool:
     Returns:
         True if the file is an XLS, False otherwise
     """
-    pass
+    return file_bytes.startswith(b'\xD0\xCF\x11\xE0\x00\x00\x00\x00')
 
 
 def is_xlsx_mime_type(file_bytes: bytes) -> bool:
