@@ -49,9 +49,10 @@ rm -f "$ZIP_FILE"
 # Create package directory
 mkdir -p "$PACKAGE_DIR"
 
-# Copy Lambda code (excluding __pycache__ and requirements.txt)
+# Copy Lambda code maintaining package structure
 echo "Copying Lambda code..."
-rsync -a --exclude='__pycache__' --exclude='requirements.txt' "${LAMBDA_DIR}/" "$PACKAGE_DIR/"
+mkdir -p "${PACKAGE_DIR}/src/lambdas/${LAMBDA_NAME}"
+rsync -a --exclude='__pycache__' --exclude='requirements.txt' "${LAMBDA_DIR}/" "${PACKAGE_DIR}/src/lambdas/${LAMBDA_NAME}/"
 
 # Copy shared modules (models, services, utils)
 echo "Copying shared modules..."
@@ -63,6 +64,7 @@ cp -r src/shared/utils "${PACKAGE_DIR}/src/shared/"
 # Create __init__.py files to make packages importable
 touch "${PACKAGE_DIR}/src/__init__.py"
 touch "${PACKAGE_DIR}/src/shared/__init__.py"
+touch "${PACKAGE_DIR}/src/lambdas/__init__.py"
 
 # Install dependencies if requirements.txt exists
 if [ -f "${LAMBDA_DIR}/requirements.txt" ]; then

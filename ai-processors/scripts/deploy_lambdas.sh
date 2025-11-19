@@ -22,7 +22,7 @@ ENDPOINT_URL="http://localhost:4566"
 REGION="us-east-1"
 ACCOUNT_ID="000000000000"
 RUNTIME="python3.13"
-HANDLER="handler.lambda_handler"
+HANDLER="src.lambdas.LAMBDA_NAME.handler.lambda_handler"
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/lambda-execution-role"
 
 TABLE_NAME="JobsTable"
@@ -60,11 +60,13 @@ deploy_lambda() {
     local layer_arns="${6:-}"
 
     local zip_file="dist/${zip_name}.zip"
+    local handler="${HANDLER/LAMBDA_NAME/${zip_name}}"
     local env_vars="$BASE_ENV"
     [ -n "$extra_env" ] && env_vars="${env_vars},${extra_env}"
 
     echo "Deploying ${function_name}..."
     echo "  Zip: ${zip_file}"
+    echo "  Handler: ${handler}"
     echo "  Timeout: ${timeout}s, Memory: ${memory}MB"
     [ -n "$layer_arns" ] && echo "  Layers: ${layer_arns}"
 
@@ -80,6 +82,7 @@ deploy_lambda() {
 
         aws --endpoint-url="$ENDPOINT_URL" lambda update-function-configuration \
             --function-name "$function_name" \
+            --handler "$handler" \
             --timeout "$timeout" \
             --memory-size "$memory" \
             --environment Variables="{${env_vars}}" \
@@ -93,7 +96,7 @@ deploy_lambda() {
             --function-name "$function_name" \
             --runtime "$RUNTIME" \
             --role "$ROLE_ARN" \
-            --handler "$HANDLER" \
+            --handler "$handler" \
             --zip-file "fileb://${zip_file}" \
             --timeout "$timeout" \
             --memory-size "$memory" \
