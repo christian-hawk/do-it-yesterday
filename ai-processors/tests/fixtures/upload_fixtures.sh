@@ -14,6 +14,7 @@ fi
 
 ENDPOINT_URL="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 REGION="${AWS_REGION:-us-east-1}"
+BUCKET="${BUCKET_NAME:-doc-pipe-poc-bucket}"
 FIXTURES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 echo "📤 Uploading test fixtures to S3..."
