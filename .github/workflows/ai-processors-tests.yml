@@ -102,7 +102,7 @@ jobs:
         working-directory: ai-processors
         run: |
           chmod +x tests/fixtures/upload_fixtures.sh
-          ./tests/fixtures/upload_fixtures.sh
+          ./tests/fixtures/upload_fixtures.sh .env.integration.test
 
       - name: Run integration tests
         working-directory: ai-processors
