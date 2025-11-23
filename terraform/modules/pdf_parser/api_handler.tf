@@ -135,7 +135,7 @@ resource "aws_lambda_function" "api_handler" {
   function_name = "${var.environment}-${var.name}-api-handler"
   description   = "api handler for Amazon Textract"
   role          = aws_iam_role.api_handler_lambda_exec.arn
-  handler       = "handler.lambda_handler"
+  handler       = "src.lambdas.api_handler.handler.lambda_handler"
   runtime       = "python3.13"
 
   filename      = data.archive_file.api_handler_zip.output_path

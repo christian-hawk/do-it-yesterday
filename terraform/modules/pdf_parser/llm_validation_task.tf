@@ -123,14 +123,14 @@ resource "aws_lambda_function" "llm_validation_task" {
   function_name = "${var.environment}-${var.name}-llm-validation-task"
   description   = "llm task for Amazon Textract"
   role          = aws_iam_role.llm_validation_task_lambda_exec.arn
-  handler       = "handler.lambda_handler"
+  handler       = "src.lambdas.llm_validation_task.handler.lambda_handler"
   runtime       = "python3.13"
 
   filename      = data.archive_file.llm_validation_task_zip.output_path
   source_code_hash = data.archive_file.llm_validation_task_zip.output_base64sha256
 
   timeout     = 720
-  memory_size = 1024
+  memory_size = 512
 
   environment {
     variables = local.llm_validation_lambda_env

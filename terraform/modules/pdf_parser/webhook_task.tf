@@ -123,7 +123,7 @@ resource "aws_lambda_function" "webhook_task" {
   function_name = "${var.environment}-${var.name}-webhook-task"
   description   = "webhook task for Amazon Textract"
   role          = aws_iam_role.webhook_lambda_exec.arn
-  handler       = "handler.lambda_handler"
+  handler       = "src.lambdas.webhook_task.handler.lambda_handler"
   runtime       = "python3.13"
 
   filename      = data.archive_file.webhook_task_zip.output_path

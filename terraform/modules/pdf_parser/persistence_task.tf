@@ -123,14 +123,14 @@ resource "aws_lambda_function" "persistence_task" {
   function_name = "${var.environment}-${var.name}-persistence-task"
   description   = "persistence task for Amazon Textract"
   role          = aws_iam_role.persistence_lambda_exec.arn
-  handler       = "handler.lambda_handler"
+  handler       = "src.lambdas.persistence_task.handler.lambda_handler"
   runtime       = "python3.13"
 
   filename      = data.archive_file.persistence_task_zip.output_path
   source_code_hash = data.archive_file.persistence_task_zip.output_base64sha256
 
   timeout     = 120
-  memory_size = 128
+  memory_size = 256
 
   environment {
     variables = local.persistence_lambda_env
