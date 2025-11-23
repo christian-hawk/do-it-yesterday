@@ -40,10 +40,12 @@ resource "aws_sfn_state_machine" "pipeline" {
   role_arn = aws_iam_role.step_functions.arn
 
   definition = templatefile("${path.module}/${local.definition_template}", {
+    file_type_detection_lambda_arn = aws_lambda_function.file_type_detection_task.arn
+    xls_to_markdown_lambda_arn     = aws_lambda_function.xls_to_markdown_task.arn
+    doc_type_validation_lambda_arn = aws_lambda_function.doc_type_validation_task.arn
     ocr_lambda_arn                 = aws_lambda_function.ocr_task.arn
     llm_lambda_arn                 = aws_lambda_function.llm_task.arn
     llm_validation_lambda_arn      = aws_lambda_function.llm_validation_task.arn
-    doc_type_validation_lambda_arn = aws_lambda_function.doc_type_validation_task.arn
     persistence_lambda_arn         = aws_lambda_function.persistence_task.arn
     webhook_lambda_arn             = aws_lambda_function.webhook_task.arn
   })
@@ -69,10 +71,12 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
       "lambda:InvokeAsync"
     ]
     resources = [
+      aws_lambda_function.file_type_detection_task.arn,
+      aws_lambda_function.xls_to_markdown_task.arn,
+      aws_lambda_function.doc_type_validation_task.arn,
       aws_lambda_function.ocr_task.arn,
       aws_lambda_function.llm_task.arn,
       aws_lambda_function.llm_validation_task.arn,
-      aws_lambda_function.doc_type_validation_task.arn,
       aws_lambda_function.persistence_task.arn,
       aws_lambda_function.webhook_task.arn
     ]
