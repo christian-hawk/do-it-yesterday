@@ -97,19 +97,20 @@ def test_webhook_success_payload_requires_llm_token_usage():
         )
 
 
-def test_webhook_success_payload_requires_doc_type_validation():
-    with pytest.raises(ValidationError):
-        WebhookSuccessPayload(
-            jobId="abc123",
-            status="COMPLETED",
-            timestamp="2025-10-03T14:30:00Z",
-            confidence=98.5,
-            resultUrl="s3://bucket/results/abc123.json",
-            ocrProcessingTimeSeconds=92.5,
-            llmProcessingTimeSeconds=221.4,
-            llmTokenUsage={"prompt_tokens": 1000, "completion_tokens": 500},
-            validationResult={"validation_status": "VALID", "validation_error": None}
-        )
+def test_webhook_success_payload_allows_missing_doc_type_validation():
+    """Test that docTypeValidation is optional (XLS files don't have it)."""
+    payload = WebhookSuccessPayload(
+        jobId="abc123",
+        status="COMPLETED",
+        timestamp="2025-10-03T14:30:00Z",
+        confidence=98.5,
+        resultUrl="s3://bucket/results/abc123.json",
+        ocrProcessingTimeSeconds=92.5,
+        llmProcessingTimeSeconds=221.4,
+        llmTokenUsage={"prompt_tokens": 1000, "completion_tokens": 500},
+        validationResult={"validation_status": "VALID", "validation_error": None}
+    )
+    assert payload.doc_type_validation is None
 
 
 def test_webhook_success_payload_requires_validation_result():
@@ -127,19 +128,20 @@ def test_webhook_success_payload_requires_validation_result():
         )
 
 
-def test_webhook_success_payload_requires_ocr_processing_time():
-    with pytest.raises(ValidationError):
-        WebhookSuccessPayload(
-            jobId="abc123",
-            status="COMPLETED",
-            timestamp="2025-10-03T14:30:00Z",
-            confidence=98.5,
-            resultUrl="s3://bucket/results/abc123.json",
-            llmProcessingTimeSeconds=221.4,
-            llmTokenUsage={"prompt_tokens": 1000, "completion_tokens": 500},
-            docTypeValidation={"valid": True, "title_found": True},
-            validationResult={"validation_status": "VALID", "validation_error": None}
-        )
+def test_webhook_success_payload_allows_missing_ocr_processing_time():
+    """Test that ocrProcessingTimeSeconds is optional (XLS files don't have OCR)."""
+    payload = WebhookSuccessPayload(
+        jobId="abc123",
+        status="COMPLETED",
+        timestamp="2025-10-03T14:30:00Z",
+        confidence=98.5,
+        resultUrl="s3://bucket/results/abc123.json",
+        llmProcessingTimeSeconds=221.4,
+        llmTokenUsage={"prompt_tokens": 1000, "completion_tokens": 500},
+        docTypeValidation={"valid": True, "title_found": True},
+        validationResult={"validation_status": "VALID", "validation_error": None}
+    )
+    assert payload.ocr_processing_time_seconds is None
 
 
 def test_webhook_success_payload_requires_llm_processing_time():

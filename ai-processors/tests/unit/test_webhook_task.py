@@ -1,7 +1,7 @@
 """Unit tests for Webhook Task Lambda."""
 
 import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 from requests.exceptions import Timeout, RequestException
 
 
@@ -29,18 +29,29 @@ def mock_requests():
 
 @pytest.fixture
 def completed_event():
-    """Sample Step Functions event for COMPLETED job."""
+    """Sample Step Functions event for COMPLETED job (PDF with OCR)."""
     return {
         'jobId': 'test-job-123',
         'callbackUrl': 'https://api.example.com/webhook',
         'status': 'COMPLETED',
-        'resultUrl': 's3://bucket/results/test-job-123.json',
-        'confidence': 95.5,
-        'ocrProcessingTimeSeconds': 2.5,
-        'llmProcessingTimeSeconds': 5.3,
-        'llmTokenUsage': {
-            'promptTokens': 150,
-            'completionTokens': 20
+        'fileTypeDetection': {
+            'inputType': 'PDF'
+        },
+        'ocrResult': {
+            'confidence': 95.5,
+            'ocr_processing_time_seconds': 2.5
+        },
+        'llmResult': {
+            's3_result_key': 'results/test-job-123.json',
+            'llm_processing_time_seconds': 5.3,
+            'token_usage': {
+                'prompt_tokens': 150,
+                'completion_tokens': 20
+            },
+            'validation_result': {
+                'validation_status': 'VALID',
+                'validation_error': None
+            }
         }
     }
 
@@ -68,17 +79,24 @@ def completed_event_with_failed_doc_type_but_valid_schema():
         'jobId': 'test-job-doc-type',
         'callbackUrl': 'https://api.example.com/webhook',
         'status': 'COMPLETED',
-        'resultUrl': 's3://bucket/results/test-job-doc-type.json',
-        'confidence': 92.0,
-        'ocrProcessingTimeSeconds': 2.8,
-        'llmProcessingTimeSeconds': 5.1,
-        'llmTokenUsage': {
-            'promptTokens': 160,
-            'completionTokens': 25
+        'fileTypeDetection': {
+            'inputType': 'PDF'
         },
-        'validationResult': {
-            'validation_status': 'VALID',
-            'validation_error': None
+        'ocrResult': {
+            'confidence': 92.0,
+            'ocr_processing_time_seconds': 2.8
+        },
+        'llmResult': {
+            's3_result_key': 'results/test-job-doc-type.json',
+            'llm_processing_time_seconds': 5.1,
+            'token_usage': {
+                'prompt_tokens': 160,
+                'completion_tokens': 25
+            },
+            'validation_result': {
+                'validation_status': 'VALID',
+                'validation_error': None
+            }
         },
         'docTypeValidation': {
             'valid': False,
@@ -111,12 +129,14 @@ def test_webhook_completed_payload_structure(mock_env, mock_requests, mock_dynam
     assert payload['jobId'] == 'test-job-123'
     assert payload['status'] == 'COMPLETED'
     assert 'timestamp' in payload
-    assert payload['resultUrl'] == 's3://bucket/results/test-job-123.json'
+    assert payload['resultUrl'] == 's3://test-bucket/results/test-job-123.json'
+    assert payload['inputType'] == 'PDF'
     assert payload['confidence'] == 95.5
     assert payload['ocrProcessingTimeSeconds'] == 2.5
     assert payload['llmProcessingTimeSeconds'] == 5.3
-    assert payload['llmTokenUsage']['promptTokens'] == 150
-    assert payload['llmTokenUsage']['completionTokens'] == 20
+    assert payload['llmTokenUsage']['prompt_tokens'] == 150
+    assert payload['llmTokenUsage']['completion_tokens'] == 20
+    assert payload['validationResult']['validation_status'] == 'VALID'
 
 
 def test_webhook_failed_payload_structure(mock_env, mock_requests, mock_dynamodb_client, failed_event):
@@ -436,11 +456,19 @@ def test_build_webhook_payload_completed(mock_env):
     event = {
         'jobId': 'test-123',
         'status': 'COMPLETED',
-        'resultUrl': 's3://bucket/result.json',
-        'confidence': 95.0,
-        'ocrProcessingTimeSeconds': 2.0,
-        'llmProcessingTimeSeconds': 5.0,
-        'llmTokenUsage': {'promptTokens': 100, 'completionTokens': 50}
+        'fileTypeDetection': {
+            'inputType': 'PDF'
+        },
+        'ocrResult': {
+            'confidence': 95.0,
+            'ocr_processing_time_seconds': 2.0
+        },
+        'llmResult': {
+            's3_result_key': 'result.json',
+            'llm_processing_time_seconds': 5.0,
+            'token_usage': {'prompt_tokens': 100, 'completion_tokens': 50},
+            'validation_result': {'validation_status': 'VALID', 'validation_error': None}
+        }
     }
 
     payload = build_webhook_payload(event)
@@ -448,7 +476,7 @@ def test_build_webhook_payload_completed(mock_env):
     assert payload['jobId'] == 'test-123'
     assert payload['status'] == 'COMPLETED'
     assert 'timestamp' in payload
-    assert payload['resultUrl'] == 's3://bucket/result.json'
+    assert 's3://test-bucket/result.json' in payload['resultUrl']
     assert payload['confidence'] == 95.0
 
 
@@ -517,17 +545,24 @@ def test_completed_webhook_includes_validation_result(mock_env, mock_requests, m
         "jobId": "test123",
         "callbackUrl": "https://example.com/webhook",
         "status": "COMPLETED",
-        "resultUrl": "s3://bucket/results/test123/data.json",
-        "confidence": 98.5,
-        "ocrProcessingTimeSeconds": 90.0,
-        "llmProcessingTimeSeconds": 220.0,
-        "llmTokenUsage": {
-            "prompt_tokens": 1000,
-            "completion_tokens": 500
+        "fileTypeDetection": {
+            "inputType": "PDF"
         },
-        "validationResult": {
-            "validation_status": "VALID",
-            "validation_error": None
+        "ocrResult": {
+            "confidence": 98.5,
+            "ocr_processing_time_seconds": 90.0
+        },
+        "llmResult": {
+            "s3_result_key": "results/test123/data.json",
+            "llm_processing_time_seconds": 220.0,
+            "token_usage": {
+                "prompt_tokens": 1000,
+                "completion_tokens": 500
+            },
+            "validation_result": {
+                "validation_status": "VALID",
+                "validation_error": None
+            }
         }
     }
 
@@ -535,7 +570,7 @@ def test_completed_webhook_includes_validation_result(mock_env, mock_requests, m
     mock_response.status_code = 200
     mock_requests.post.return_value = mock_response
 
-    result = lambda_handler(event, None)
+    lambda_handler(event, None)
 
     # Verify webhook POST was called
     mock_requests.post.assert_called_once()
@@ -556,17 +591,24 @@ def test_completed_webhook_includes_low_confidence(mock_env, mock_requests, mock
         "jobId": "test456",
         "callbackUrl": "https://example.com/webhook",
         "status": "COMPLETED",
-        "resultUrl": "s3://bucket/results/test456/data.json",
-        "confidence": 72.0,
-        "ocrProcessingTimeSeconds": 85.0,
-        "llmProcessingTimeSeconds": 195.0,
-        "llmTokenUsage": {
-            "prompt_tokens": 1200,
-            "completion_tokens": 400
+        "fileTypeDetection": {
+            "inputType": "PDF"
         },
-        "validationResult": {
-            "validation_status": "LOW_CONFIDENCE",
-            "validation_error": "Schema validation failed: multiple errors"
+        "ocrResult": {
+            "confidence": 72.0,
+            "ocr_processing_time_seconds": 85.0
+        },
+        "llmResult": {
+            "s3_result_key": "results/test456/data.json",
+            "llm_processing_time_seconds": 195.0,
+            "token_usage": {
+                "prompt_tokens": 1200,
+                "completion_tokens": 400
+            },
+            "validation_result": {
+                "validation_status": "LOW_CONFIDENCE",
+                "validation_error": "Schema validation failed: multiple errors"
+            }
         }
     }
 
@@ -574,7 +616,7 @@ def test_completed_webhook_includes_low_confidence(mock_env, mock_requests, mock
     mock_response.status_code = 200
     mock_requests.post.return_value = mock_response
 
-    result = lambda_handler(event, None)
+    lambda_handler(event, None)
 
     # Verify webhook POST was called
     mock_requests.post.assert_called_once()
@@ -589,7 +631,7 @@ def test_completed_webhook_includes_low_confidence(mock_env, mock_requests, mock
     # Verify other fields are still present
     assert payload['jobId'] == 'test456'
     assert payload['status'] == 'COMPLETED'
-    assert payload['resultUrl'] == 's3://bucket/results/test456/data.json'
+    assert payload['resultUrl'] == 's3://test-bucket/results/test456/data.json'
     assert payload['confidence'] == 72.0
 
 

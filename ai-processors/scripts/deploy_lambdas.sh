@@ -113,6 +113,7 @@ echo "=========================================="
 ./scripts/package_lambda.sh api_handler
 ./scripts/package_lambda.sh file_type_detection_task
 ./scripts/package_lambda.sh doc_type_validation_task
+./scripts/package_lambda.sh xls_to_markdown_task
 ./scripts/package_lambda.sh ocr_task
 ./scripts/package_lambda.sh llm_task
 ./scripts/package_lambda.sh llm_validation_task
@@ -158,6 +159,9 @@ setup_textract_env() {
         extra_env="${extra_env},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
         extra_env="${extra_env},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
         extra_env="${extra_env},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+        if [ -n "${AWS_SESSION_TOKEN}" ]; then
+            extra_env="${extra_env},AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}"
+        fi
         echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}" >&2
     else
         echo "${task_name} using LocalStack Textract" >&2
@@ -168,6 +172,9 @@ setup_textract_env() {
 
 # File Type Detection Task (detects PDF/XLS/XLSX via extension + MIME validation)
 deploy_lambda "file-type-detection-task" "file_type_detection_task" 60 256
+
+# XLS to Markdown Task (converts XLS/XLSX files to markdown format)
+deploy_lambda "xls-to-markdown-task" "xls_to_markdown_task" 120 1024 "" "${TEXTRACTOR_LAYER_ARN}"
 
 # Document Type Validation Task (validates title on first page before OCR)
 # Uses Textractor for OCR, so needs same layer and env vars as OCR task

@@ -1,6 +1,6 @@
 """Webhook payload models for job completion notifications."""
 
-from typing import Any, Dict, Literal
+from typing import Any, Dict, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -28,8 +28,8 @@ class WebhookSuccessPayload(BaseModel):
         alias="resultUrl",
         description="S3 URL of extracted JSON data"
     )
-    ocr_processing_time_seconds: float = Field(
-        ...,
+    ocr_processing_time_seconds: Optional[float] = Field(
+        None,
         alias="ocrProcessingTimeSeconds",
         description="OCR processing duration in seconds"
     )
@@ -43,10 +43,11 @@ class WebhookSuccessPayload(BaseModel):
         alias="llmTokenUsage",
         description="LLM token consumption metrics: {prompt_tokens: int, completion_tokens: int}"
     )
-    doc_type_validation: Dict[str, Any] = Field(
-        ...,
+
+    doc_type_validation: Optional[Dict[str, Any]] = Field(
+        None,
         alias="docTypeValidation",
-        description="Document type validation result: {valid: bool, title_found: bool, reason: str|None, page_text_preview: str|None}"
+        description="Document type validation result: {valid: bool, title_found: bool, reason: str|None, page_text_preview: str|None}",
     )
     validation_result: Dict[str, Any] = Field(
         ...,

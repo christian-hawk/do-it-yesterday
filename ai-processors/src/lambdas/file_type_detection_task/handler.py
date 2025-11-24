@@ -8,7 +8,7 @@ import os
 import boto3
 from urllib.parse import urlparse
 
-from src.shared.models.enums import DocumentInputType, JobStatus
+from src.shared.models.enums import DocumentInputType
 from src.shared.services.dynamodb_service import DynamoDBService
 from .file_type_utils import detect_file_type
 
@@ -46,8 +46,7 @@ def lambda_handler(event, context):
     dynamodb_service.update_job(
         job_id,
         {
-            'input_type': input_type,
-            'status': JobStatus.RUNNING
+            'input_type': input_type
         }
     )
 

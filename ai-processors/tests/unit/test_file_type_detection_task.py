@@ -111,8 +111,8 @@ class TestFileTypeDetectionHandler:
             lambda_handler(sample_event, {})
             mock_ddb_class.assert_called_once_with(table_name='JobsTable')
 
-    def test_handler_updates_dynamodb_with_input_type_and_status(self, sample_event):
-        """Handler must update DynamoDB with inputType and status=RUNNING."""
+    def test_handler_updates_dynamodb_with_input_type(self, sample_event):
+        """Handler must update DynamoDB with inputType"""
         with patch('src.lambdas.file_type_detection_task.handler.boto3.client') as mock_boto, \
              patch('src.lambdas.file_type_detection_task.handler.detect_file_type') as mock_detect, \
              patch('src.lambdas.file_type_detection_task.handler.DynamoDBService') as mock_ddb_class:
@@ -130,8 +130,7 @@ class TestFileTypeDetectionHandler:
             mock_ddb.update_job.assert_called_once_with(
                 'test-job-123',
                 {
-                    'input_type': DocumentInputType.PDF,
-                    'status': JobStatus.RUNNING
+                    'input_type': DocumentInputType.PDF
                 }
             )
 

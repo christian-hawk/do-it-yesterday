@@ -6,10 +6,11 @@ Implements retry logic and updates DynamoDB with delivery status.
 
 import os
 import time
+from typing import Dict, Any, Optional
+
 import boto3
 import requests
 from requests.exceptions import Timeout, RequestException
-from typing import Dict, Any, Optional
 
 from src.shared.utils import get_logger, get_current_timestamp
 
@@ -18,6 +19,7 @@ logger = get_logger("webhook_task")
 
 # Environment variables
 JOBS_TABLE_NAME = os.environ['JOBS_TABLE_NAME']
+BUCKET_NAME = os.environ['BUCKET_NAME']
 ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
 
 # Initialize DynamoDB client (using client instead of resource for granular control)
@@ -51,10 +53,9 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """
     job_id = event['jobId']
     callback_url = event['callbackUrl']
-    status = event['status']
 
     logger.info(
-        f"Starting webhook delivery for {status} job",
+        "Starting webhook delivery for job",
         extra={"job_id": job_id}
     )
 
@@ -86,12 +87,13 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
 
     if delivery_success:
         logger.info(
-            f"Webhook delivered successfully",
+            "Webhook delivered successfully",
             extra={"job_id": job_id}
         )
     else:
         logger.warning(
-            f"Webhook delivery failed: {delivery_error}",
+            "Webhook delivery failed: %s",
+            delivery_error,
             extra={"job_id": job_id}
         )
 
@@ -108,28 +110,46 @@ def build_webhook_payload(event: Dict[str, Any]) -> Dict[str, Any]:
         Webhook payload dict with jobId, status, timestamp, and status-specific fields.
     """
     job_id = event['jobId']
-    status = event['status']
+    status = event.get('status')
     timestamp = get_current_timestamp()
+
+    if status == "FAILED":
+        return {
+            "jobId": job_id,
+            "status": status,
+            "timestamp": timestamp,
+            "errorMessage": event['errorMessage']
+        }
+
+    # SUCCESS path - extract from complete event structure
+    status = "COMPLETED"
+    llm_result = event['llmResult']
+    file_type_detection = event['fileTypeDetection']
+    file_input_type = file_type_detection['inputType']
+
+    # Build resultUrl from S3 key
+    result_url = f"s3://{BUCKET_NAME}/{llm_result['s3_result_key']}"
 
     payload = {
         "jobId": job_id,
         "status": status,
-        "timestamp": timestamp
+        "timestamp": timestamp,
+        "inputType": file_input_type,
+        "resultUrl": result_url,
+        "llmProcessingTimeSeconds": llm_result['llm_processing_time_seconds'],
+        "llmTokenUsage": llm_result['token_usage'],
+        "validationResult": llm_result['validation_result']
     }
 
-    if status == "COMPLETED":
-        # Add success fields
-        payload["resultUrl"] = event.get('resultUrl')
-        payload["confidence"] = event.get('confidence')
-        payload["ocrProcessingTimeSeconds"] = event.get('ocrProcessingTimeSeconds')
-        payload["llmProcessingTimeSeconds"] = event.get('llmProcessingTimeSeconds')
-        payload["llmTokenUsage"] = event.get('llmTokenUsage')
-        payload["validationResult"] = event.get('validationResult')
-        payload["docTypeValidation"] = event.get('docTypeValidation')
+    # Add docTypeValidation if present (PDF only)
+    if 'docTypeValidation' in event:
+        payload['docTypeValidation'] = event['docTypeValidation']
 
-    elif status == "FAILED":
-        # Add failure fields
-        payload["errorMessage"] = event.get('errorMessage')
+    # Add OCR fields if ocrResult exists (PDF only)
+    if 'ocrResult' in event:
+        ocr_result = event['ocrResult']
+        payload['confidence'] = ocr_result['confidence']
+        payload['ocrProcessingTimeSeconds'] = ocr_result['ocr_processing_time_seconds']
 
     return payload
 
@@ -159,7 +179,9 @@ def deliver_webhook(
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             logger.info(
-                f"Webhook delivery attempt {attempt}/{MAX_RETRIES}",
+                "Webhook delivery attempt %s/%s",
+                attempt,
+                MAX_RETRIES,
                 extra={
                     "job_id": job_id,
                     "callback_url": callback_url,
@@ -177,7 +199,8 @@ def deliver_webhook(
             # Accept any 2xx status as success
             if 200 <= response.status_code < 300:
                 logger.info(
-                    f"Webhook delivered successfully with status code {response.status_code}",
+                    "Webhook delivered successfully with status code %s",
+                    response.status_code,
                     extra={
                         "job_id": job_id,
                         "callback_url": callback_url,
@@ -190,7 +213,7 @@ def deliver_webhook(
             # Non-2xx response
             error_msg = f"HTTP {response.status_code}: {response.text[:200]}"
             logger.warning(
-                f"Webhook delivery received non-2xx response",
+                "Webhook delivery received non-2xx response",
                 extra={
                     "job_id": job_id,
                     "callback_url": callback_url,
@@ -202,7 +225,7 @@ def deliver_webhook(
             # Retry on 5xx errors, fail immediately on 4xx
             if 400 <= response.status_code < 500:
                 logger.warning(
-                    f"Webhook delivery failed with client error (will not retry)",
+                    "Webhook delivery failed with client error (will not retry)",
                     extra={
                         "job_id": job_id,
                         "status_code": response.status_code
@@ -213,7 +236,8 @@ def deliver_webhook(
         except Timeout:
             error_msg = f"Request timeout after {REQUEST_TIMEOUT_SECONDS}s"
             logger.warning(
-                f"Webhook delivery timeout on attempt {attempt}",
+                "Webhook delivery timeout on attempt %s",
+                attempt,
                 extra={
                     "job_id": job_id,
                     "callback_url": callback_url,
@@ -224,7 +248,9 @@ def deliver_webhook(
         except RequestException as e:
             error_msg = f"Request exception: {str(e)}"
             logger.warning(
-                f"Webhook delivery exception on attempt {attempt}: {str(e)}",
+                "Webhook delivery exception on attempt %s: %s",
+                attempt,
+                str(e),
                 extra={
                     "job_id": job_id,
                     "callback_url": callback_url,
@@ -235,7 +261,9 @@ def deliver_webhook(
         except Exception as e:
             error_msg = f"Unexpected error: {str(e)}"
             logger.warning(
-                f"Unexpected error during webhook delivery on attempt {attempt}: {str(e)}",
+                "Unexpected error during webhook delivery on attempt %s: %s",
+                attempt,
+                str(e),
                 extra={
                     "job_id": job_id,
                     "callback_url": callback_url,
@@ -246,7 +274,8 @@ def deliver_webhook(
         # Wait before retry (except on last attempt)
         if attempt < MAX_RETRIES:
             logger.info(
-                f"Waiting {RETRY_DELAY_SECONDS}s before retry",
+                "Waiting %ss before retry",
+                RETRY_DELAY_SECONDS,
                 extra={
                     "job_id": job_id,
                     "attempt": attempt
@@ -256,7 +285,8 @@ def deliver_webhook(
 
     # All retries exhausted
     logger.warning(
-        f"Webhook delivery failed after {MAX_RETRIES} attempts",
+        "Webhook delivery failed after %s attempts",
+        MAX_RETRIES,
         extra={
             "job_id": job_id,
             "callback_url": callback_url
@@ -293,6 +323,7 @@ def update_webhook_status(
                 ":delivered": {"BOOL": False},
                 ":updatedAt": {"S": get_current_timestamp()}
             }
+        logger.info("Updating DynamoDB with webhook delivery status: %s...", delivered, extra={"job_id": job_id})
 
         dynamodb_client.update_item(
             TableName=JOBS_TABLE_NAME,
@@ -302,14 +333,16 @@ def update_webhook_status(
         )
 
         logger.info(
-            f"DynamoDB updated with webhook delivery status: {delivered}",
+            "DynamoDB updated with webhook delivery status: %s",
+            delivered,
             extra={"job_id": job_id}
         )
 
     except Exception as e:
         # Log error but don't fail the Lambda - webhook delivery status is metadata
         logger.error(
-            f"Failed to update DynamoDB with webhook status: {str(e)}",
+            "Failed to update DynamoDB with webhook status: %s",
+            str(e),
             extra={"job_id": job_id},
             exc_info=True
         )

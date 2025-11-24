@@ -16,7 +16,7 @@ GREEN='\033[0;32m'
 RED='\033[0;31m'
 NC='\033[0m' # No Color
 
-DEFINITION_FILE="src/step_functions/definitions/ocr_llm_pipeline.json"
+DEFINITION_FILE="src/step_functions/definitions/ocr_llm_pipeline.asl.json"
 STATE_MACHINE_NAME="ocr-llm-pipeline"
 ENDPOINT_URL="http://localhost:4566"
 REGION="${AWS_REGION:-us-east-1}"

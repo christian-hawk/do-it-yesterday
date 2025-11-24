@@ -50,7 +50,7 @@ def is_xls_mime_type(file_bytes: bytes) -> bool:
     Returns:
         True if the file is an XLS, False otherwise
     """
-    return file_bytes.startswith(b'\xD0\xCF\x11\xE0\x00\x00\x00\x00')
+    return file_bytes.startswith(b'\xD0\xCF\x11\xE0')
 
 
 def is_zip_mime_type(file_bytes: bytes) -> bool:

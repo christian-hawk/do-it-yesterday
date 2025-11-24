@@ -20,7 +20,7 @@ from textractor.data.constants import TextractFeatures
 from contextlib import contextmanager
 from pydantic import BaseModel, Field
 
-from src.shared.models import OCRResult, JobStatus
+from src.shared.models import OCRResult
 from src.shared.services import S3Service, DynamoDBService
 from src.shared.utils import get_logger
 
@@ -103,13 +103,15 @@ def get_bridge_s3_client():
 
     aws_access_key = os.environ.get('AWS_ACCESS_KEY_ID')
     aws_secret_access_key = os.environ.get('AWS_SECRET_ACCESS_KEY')
+    aws_session_token = os.environ.get('AWS_SESSION_TOKEN')
 
-    with temporary_aws_env(remove_endpoint=True, remove_session_token=True):
+    with temporary_aws_env(remove_endpoint=IS_LOCAL_DEV, remove_session_token=False):
         return boto3.client(
             's3',
             region_name=AWS_REGION,
             aws_access_key_id=aws_access_key,
-            aws_secret_access_key=aws_secret_access_key
+            aws_secret_access_key=aws_secret_access_key,
+            aws_session_token=aws_session_token
         )
 
 
@@ -128,9 +130,8 @@ def lambda_handler(event, context) -> dict[str, Any]:
     file_url = event['fileUrl']
 
     s3_service = S3Service()
-    dynamodb_service = DynamoDBService(table_name=JOBS_TABLE_NAME,)
 
-    logger.info(f"Starting OCR task", extra={"job_id": job_id})
+    logger.info("Starting OCR task", extra={"job_id": job_id})
 
 
     parsed_url = urlparse(file_url)
@@ -238,7 +239,7 @@ def _process_document_with_textract(
     with bridge_document_lifecycle(job_id, source_bucket, source_key) as (bucket, key):
         context = temporary_aws_env(
             remove_endpoint=bool(AWS_BRIDGE_BUCKET),
-            remove_session_token=bool(AWS_BRIDGE_BUCKET)
+            remove_session_token=False
         )
 
         with context:
@@ -305,11 +306,11 @@ def _bridge_document_to_aws(
         ValueError: If bucket is not accessible.
     """
     logger.info(
-        f"Bridging document from Source to AWS",
+        "Bridging document from Source to AWS",
         extra={"job_id": job_id, "source_key": source_key}
     )
 
-    logger.debug(f"Downloading document from Source S3", extra={"job_id": job_id, "source_bucket": source_bucket, "source_key": source_key})
+    logger.debug("Downloading document from Source S3", extra={"job_id": job_id, "source_bucket": source_bucket, "source_key": source_key})
 
 
 
@@ -323,8 +324,8 @@ def _bridge_document_to_aws(
 
     bridge_s3_client = get_bridge_s3_client()
 
-    logger.info(f"Uploading to AWS S3: Bucket={bridge_bucket_name}, Key={bridge_key}")
-    logger.debug(f"Uploading document to AWS S3", extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name, "bridge_key": bridge_key})
+    logger.info("Uploading to AWS S3: Bucket={bridge_bucket_name}, Key={bridge_key}")
+    logger.debug("Uploading document to AWS S3", extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name, "bridge_key": bridge_key})
 
 
 
@@ -332,14 +333,14 @@ def _bridge_document_to_aws(
     try:
         # Do not log credentials
         bridge_s3_client.head_bucket(Bucket=bridge_bucket_name)
-        logger.debug(f"Bridge bucket is accessible", extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name})
+        logger.debug("Bridge bucket is accessible", extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name})
     except ClientError as e:
         error_code = e.response.get('Error', {}).get('Code', 'Unknown')
         logger.error(
             f"Bridge bucket is not accessible: {error_code}",
             extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name, "error": str(e)}
         )
-        raise ValueError(f"AWS bridge bucket '{bridge_bucket_name}' is not accessible: {error_code}") from e
+        raise ValueError("AWS bridge bucket '{bridge_bucket_name}' is not accessible: {error_code}") from e
 
     logger.debug(f"Uploading to real AWS S3 bridge bucket {bridge_bucket_name} with key {bridge_key}", extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name, "bridge_key": bridge_key})
     bridge_s3_client.put_object(
@@ -350,7 +351,7 @@ def _bridge_document_to_aws(
     )
 
     logger.info(
-        f"Document bridged to AWS S3",
+        "Document bridged to AWS S3",
         extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name, "bridge_key": bridge_key}
     )
 
@@ -372,7 +373,7 @@ def _cleanup_bridge_document(bridge_bucket: str, bridge_key: str, job_id: str, b
     try:
         bridge_s3_client.delete_object(Bucket=bridge_bucket, Key=bridge_key)
         logger.info(
-            f"Cleaned up bridge document",
+            "Cleaned up bridge document",
             extra={"job_id": job_id, "bridge_key": bridge_key}
         )
     except ClientError as e:

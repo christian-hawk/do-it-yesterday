@@ -54,7 +54,8 @@ def lambda_handler(event: dict, context) -> dict:
     retry_count = event.get("retryCount", 0)
 
     logger.info(
-        f"Starting LLM validation task on job_id {job_id}",
+        "Starting LLM validation task on job_id %s",
+        job_id,
         extra={"job_id": job_id, "retry_count": retry_count}
     )
 
@@ -62,14 +63,16 @@ def lambda_handler(event: dict, context) -> dict:
         s3_service = S3Service()
 
         logger.info(
-            f"Downloading LLM result from S3: {llm_result['s3_result_key']}",
+            "Downloading LLM result from S3: %s",
+            llm_result['s3_result_key'],
             extra={"job_id": job_id}
         )
         data_json = s3_service.download(BUCKET_NAME, llm_result["s3_result_key"])
         data = json.loads(data_json)
 
         logger.info(
-            f"Running schema validation on job_id {job_id}",
+            "Running schema validation on job_id %s",
+            job_id,
             extra={"job_id": job_id}
         )
         is_valid, errors = validate_against_schema(data, schema)
@@ -86,13 +89,16 @@ def lambda_handler(event: dict, context) -> dict:
             }
 
         logger.warning(
-            f"Validation failed - {len(errors)} error(s) found",
+            "Validation failed - %s error(s) found",
+            len(errors),
             extra={"job_id": job_id, "error_count": len(errors)}
         )
 
         if retry_count < MAX_RETRIES:
             logger.info(
-                f"Will retry - attempt {retry_count + 1}/{MAX_RETRIES + 1}",
+                "Will retry - attempt %s/%s",
+                retry_count + 1,
+                MAX_RETRIES + 1,
                 extra={"job_id": job_id, "retry_count": retry_count}
             )
             return {
@@ -103,7 +109,7 @@ def lambda_handler(event: dict, context) -> dict:
 
         error_message = format_validation_errors(errors)
         logger.warning(
-            f"Max retries reached - marking as LOW_CONFIDENCE",
+            "Max retries reached - marking as LOW_CONFIDENCE",
             extra={"job_id": job_id, "total_errors": len(errors)}
         )
         return {
@@ -114,7 +120,8 @@ def lambda_handler(event: dict, context) -> dict:
 
     except Exception as e:
         logger.error(
-            f"Validation task failed with exception: {str(e)}",
+            "Validation task failed with exception: %s",
+            str(e),
             extra={"job_id": job_id},
             exc_info=True
         )

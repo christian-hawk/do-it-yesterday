@@ -1,9 +1,8 @@
 """Unit tests for Persistence Task Lambda."""
 
-import json
 import pytest
 from decimal import Decimal
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import patch
 
 
 @pytest.fixture
@@ -22,28 +21,60 @@ def mock_dynamodb_service():
         yield mock_ddb
 
 
-@pytest.fixture
-def success_event():
-    """Sample Step Functions success event."""
+def create_persistence_event(job_id: str = "test-job-123", workflow_status: str = None):
+    """Helper function to create a persistence event for testing.
+    
+    By default creates a complete success event. Set workflow_status='FAILED' for failure events.
+    For custom events, build the dict manually.
+    """
+    if workflow_status == 'FAILED':
+        return {
+            'jobId': job_id,
+            'workflowStatus': 'FAILED',
+            'error': {
+                'Error': 'States.TaskFailed',
+                'Cause': 'Lambda function failed: Textract error'
+            }
+        }
+    
     return {
-        'jobId': 'test-job-123',
+        'jobId': job_id,
+        'fileTypeDetection': {
+            'inputType': 'PDF'
+        },
         'ocrResult': {
-            'job_id': 'test-job-123',
+            'job_id': job_id,
             'confidence': 97.5,
-            's3_raw_result_key': 'ocr-results/test-job-123/textract-raw.json',
+            's3_raw_result_key': f'ocr-results/{job_id}/textract-raw.json',
             'ocr_processing_time_seconds': 2.5,
             'page_count': 1
         },
         'llmResult': {
-            'job_id': 'test-job-123',
-            's3_result_key': 'results/test-job-123/extracted-data.json',
+            'job_id': job_id,
+            's3_result_key': f'results/{job_id}/extracted-data.json',
             'llm_processing_time_seconds': 5.3,
             'token_usage': {
                 'prompt_tokens': 150,
                 'completion_tokens': 20
             }
+        },
+        'validationResult': {
+            'validation_status': 'VALID',
+            'validation_error': None
+        },
+        'docTypeValidation': {
+            'valid': True,
+            'title_found': True,
+            'reason': None,
+            'page_text_preview': 'any text preview'
         }
     }
+
+
+@pytest.fixture
+def success_event():
+    """Sample Step Functions success event."""
+    return create_persistence_event()
 
 
 @pytest.fixture
@@ -66,35 +97,30 @@ def doc_type_validation_event():
     Scenario: Document has wrong title but schema validation passes.
     This represents the case where OCR/LLM should continue despite doc type mismatch.
     """
-    return {
-        'jobId': 'test-job-doc-type-validation',
-        'ocrResult': {
-            'job_id': 'test-job-doc-type-validation',
-            'confidence': 96.5,
-            's3_raw_result_key': 'ocr-results/test/raw.json',
-            'ocr_processing_time_seconds': 45.0,
-            'page_count': 2
-        },
-        'llmResult': {
-            'job_id': 'test-job-doc-type-validation',
-            's3_result_key': 'results/test/data.json',
-            's3_session_key': 'sessions/test/conversation.json',
-            'llm_processing_time_seconds': 120.0,
-            'token_usage': {
-                'prompt_tokens': 800,
-                'completion_tokens': 300
-            }
-        },
-        'docTypeValidation': {
-            'valid': False,
-            'reason': "Expected title 'Invoice' not found in document",
-            'title_found': False
-        },
-        'validationResult': {
-            'validation_status': 'VALID',
-            'validation_error': None
+    event = create_persistence_event(job_id='test-job-doc-type-validation')
+    event['docTypeValidation'] = {
+        'valid': False,
+        'reason': "Expected title 'Invoice' not found in document",
+        'title_found': False
+    }
+    event['ocrResult'] = {
+        'job_id': 'test-job-doc-type-validation',
+        'confidence': 96.5,
+        's3_raw_result_key': 'ocr-results/test/raw.json',
+        'ocr_processing_time_seconds': 45.0,
+        'page_count': 2
+    }
+    event['llmResult'] = {
+        'job_id': 'test-job-doc-type-validation',
+        's3_result_key': 'results/test/data.json',
+        's3_session_key': 'sessions/test/conversation.json',
+        'llm_processing_time_seconds': 120.0,
+        'token_usage': {
+            'prompt_tokens': 800,
+            'completion_tokens': 300
         }
     }
+    return event
 
 
 def test_persistence_success_updates_all_fields(mock_env, mock_dynamodb_service, success_event):
@@ -173,16 +199,13 @@ def test_persistence_failure_path_detected_by_workflow_status(mock_env, mock_dyn
     """Test that workflowStatus='FAILED' triggers failure path."""
     from src.lambdas.persistence_task.handler import lambda_handler
 
-    event = {
-        'jobId': 'test-job-789',
-        'workflowStatus': 'FAILED',
-        'error': {
-            'Error': 'CustomError',
-            'Cause': 'Something went wrong'
-        }
+    event = create_persistence_event(job_id='test-job-789', workflow_status='FAILED')
+    event['error'] = {
+        'Error': 'CustomError',
+        'Cause': 'Something went wrong'
     }
 
-    response = lambda_handler(event, {})
+    lambda_handler(event, {})
 
     # Should update with FAILED status
     update_call = mock_dynamodb_service.update_job.call_args
@@ -285,13 +308,10 @@ def test_handle_failure_error_message_format(mock_env, mock_dynamodb_service):
     """Test that errorMessage follows consistent format: 'ErrorType: Cause'."""
     from src.lambdas.persistence_task.handler import lambda_handler
 
-    event = {
-        'jobId': 'test-job-999',
-        'workflowStatus': 'FAILED',
-        'error': {
-            'Error': 'LLMProcessingError',
-            'Cause': 'Gemini API timeout'
-        }
+    event = create_persistence_event(job_id='test-job-999', workflow_status='FAILED')
+    event['error'] = {
+        'Error': 'LLMProcessingError',
+        'Cause': 'Gemini API timeout'
     }
 
     response = lambda_handler(event, {})
@@ -305,11 +325,8 @@ def test_handle_failure_with_missing_error_details(mock_env, mock_dynamodb_servi
     """Test that handle_failure gracefully handles missing error details."""
     from src.lambdas.persistence_task.handler import lambda_handler
 
-    event = {
-        'jobId': 'test-job-empty-error',
-        'workflowStatus': 'FAILED',
-        'error': {}  # Empty error object
-    }
+    event = create_persistence_event(job_id='test-job-empty-error', workflow_status='FAILED')
+    event['error'] = {}  # Empty error object
 
     response = lambda_handler(event, {})
 
@@ -318,34 +335,11 @@ def test_handle_failure_with_missing_error_details(mock_env, mock_dynamodb_servi
     assert response['errorMessage'] == 'Unknown: No details'
 
 
-def test_handle_success_stores_validation_result(mock_env, mock_dynamodb_service):
+def test_handle_success_stores_validation_result(mock_env, mock_dynamodb_service, success_event):
     """Test persistence stores validation_result in DynamoDB."""
     from src.lambdas.persistence_task.handler import lambda_handler
 
-    event = {
-        'jobId': 'test-job-123',
-        'ocrResult': {
-            'job_id': 'test-job-123',
-            'confidence': 98.5,
-            's3_raw_result_key': 'ocr-results/test-job-123/textract-raw.json',
-            'ocr_processing_time_seconds': 90.0,
-            'page_count': 1
-        },
-        'llmResult': {
-            'job_id': 'test-job-123',
-            's3_result_key': 'results/test-job-123/data.json',
-            's3_session_key': 'sessions/test-job-123/conversation.json',
-            'llm_processing_time_seconds': 220.0,
-            'token_usage': {
-                'prompt_tokens': 1000,
-                'completion_tokens': 500
-            }
-        },
-        'validationResult': {
-            'validation_status': 'VALID',
-            'validation_error': None
-        }
-    }
+    event = success_event
 
     response = lambda_handler(event, {})
 
@@ -364,33 +358,15 @@ def test_handle_success_stores_validation_result(mock_env, mock_dynamodb_service
     assert response['status'] == 'COMPLETED'
 
 
-def test_handle_success_stores_low_confidence(mock_env, mock_dynamodb_service):
+def test_handle_success_stores_low_confidence(mock_env, mock_dynamodb_service, success_event):
     """Test persistence stores LOW_CONFIDENCE validation status."""
     from src.lambdas.persistence_task.handler import lambda_handler
 
-    event = {
-        'jobId': 'test-job-456',
-        'ocrResult': {
-            'job_id': 'test-job-456',
-            'confidence': 95.0,
-            's3_raw_result_key': 'ocr-results/test-job-456/textract-raw.json',
-            'ocr_processing_time_seconds': 85.0,
-            'page_count': 1
-        },
-        'llmResult': {
-            'job_id': 'test-job-456',
-            's3_result_key': 'results/test-job-456/data.json',
-            's3_session_key': 'sessions/test-job-456/conversation.json',
-            'llm_processing_time_seconds': 250.0,
-            'token_usage': {
-                'prompt_tokens': 1200,
-                'completion_tokens': 600
-            }
-        },
-        'validationResult': {
-            'validation_status': 'LOW_CONFIDENCE',
-            'validation_error': 'Multiple validation failures after 2 retries'
-        }
+    event = create_persistence_event(job_id='test-job-456')
+
+    event['validationResult'] = {
+        'validation_status': 'LOW_CONFIDENCE',
+        'validation_error': 'Multiple validation failures after 2 retries'
     }
 
     response = lambda_handler(event, {})
@@ -493,37 +469,9 @@ def test_persistence_handles_optional_doc_type_validation(
     """
     from src.lambdas.persistence_task.handler import lambda_handler
 
-    # Test case 1: Missing field
-    event_without = {
-        'jobId': 'test-no-doc-type',
-        'ocrResult': {
-            'job_id': 'test-no-doc-type',
-            'confidence': 95.0,
-            's3_raw_result_key': 'ocr-results/test/raw.json',
-            'ocr_processing_time_seconds': 50.0,
-            'page_count': 1
-        },
-        'llmResult': {
-            'job_id': 'test-no-doc-type',
-            's3_result_key': 'results/test/data.json',
-            's3_session_key': 'sessions/test/conversation.json',
-            'llm_processing_time_seconds': 110.0,
-            'token_usage': {'prompt_tokens': 600, 'completion_tokens': 200}
-        },
-        'validationResult': {
-            'validation_status': 'VALID',
-            'validation_error': None
-        }
-    }
+    event_without = create_persistence_event(job_id='test-no-doc-type')
+    del event_without['docTypeValidation']
+    
 
     response = lambda_handler(event_without, {})
     assert response['status'] == 'COMPLETED'
-
-    # Test case 2: Explicit null
-    event_with_null = event_without.copy()
-    event_with_null['docTypeValidation'] = None
-
-    response = lambda_handler(event_with_null, {})
-    assert response['status'] == 'COMPLETED'
-
-

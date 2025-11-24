@@ -11,3 +11,9 @@ build/
 volume/
 .coverage
 test_results*/
+.cursor/
+.claude/
+.claude.json
+.codacy/
+.tmp/
+.vscode/

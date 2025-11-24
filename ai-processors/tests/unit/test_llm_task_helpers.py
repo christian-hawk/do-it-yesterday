@@ -17,7 +17,7 @@ def test_validate_required_happy():
     [
         ("", {"type": "object"}, {"s3_raw_result_key": "k"}, "jobId is required"),
         ("job-1", {}, {"s3_raw_result_key": "k"}, "schema is required"),
-        ("job-1", {"type": "object"}, {}, "Document reference is required"),
+        ("job-1", {"type": "object"}, {}, "Document markdown reference is required"),
     ],
 )
 def test_validate_required_errors(job_id, schema, ocr_result, expected):
@@ -26,32 +26,27 @@ def test_validate_required_errors(job_id, schema, ocr_result, expected):
     assert expected in str(e.value)
 
 
-# --- get_ocr_data & extract_markdown ---
-def test_get_ocr_data_and_extract_markdown(monkeypatch):
+# --- get_markdown_data & extract_markdown ---
+def test_get_markdown_data_and_extract_markdown(monkeypatch):
     def fake_download(bucket, key):
         return json.dumps({"markdown_text": "# doc"})
 
     monkeypatch.setattr(handler.s3_service, "download", fake_download)
 
-    data = handler.get_ocr_data("some/key")
+    data = handler.get_markdown_data("some/key")
     assert data["markdown_text"] == "# doc"
-    md = handler.extract_markdown(data)
+    md = data['markdown_text']
     assert md == "# doc"
 
 
-def test_extract_markdown_missing_key():
-    with pytest.raises(KeyError):
-        handler.extract_markdown({})
-
-
-def test_get_ocr_data_propagates_client_error(monkeypatch):
+def test_get_markdown_data_propagates_client_error(monkeypatch):
     def boom(bucket, key):
         raise ClientError({"Error": {"Code": "AccessDenied"}}, "GetObject")
 
     monkeypatch.setattr(handler.s3_service, "download", boom)
 
     with pytest.raises(ClientError):
-        handler.get_ocr_data("k")
+        handler.get_markdown_data("k")
 
 
 # --- load_or_init_conversation ---

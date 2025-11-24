@@ -1,0 +1,10 @@
+# XLS to Markdown Task Lambda dependencies
+# Note: boto3 is pre-installed in AWS Lambda runtime, but listed here for local development
+# Note: pandas, openpyxl come from Lambda Layer (textractor-pandas-layer)
+
+boto3>=1.40.0
+pydantic>=2.9.0
+annotated-types==0.7.0
+tabulate>=0.9.0
+xlrd==2.0.2
+openpyxl==3.1.5

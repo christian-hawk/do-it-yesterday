@@ -1,20 +1,26 @@
 # OCR + LLM Document Processing Pipeline
 
-An automated document processing pipeline that combines OCR (AWS Textract) with LLM-based structured data extraction (Google Gemini 2.5 Pro).
+An automated document processing pipeline that combines OCR (AWS Textract) and Excel parsing with LLM-based structured data extraction (Google Gemini 2.5 Pro).
 
 ## Overview
 
-This system processes PDF documents through a serverless pipeline that:
-1. Extracts text using AWS Textract OCR (handles 73-page documents in ~90s)
-2. Extracts structured data matching a user-provided JSON Schema using Google Gemini 2.5 Pro (~220s)
-3. Stores results in S3 and provides status tracking via DynamoDB
-4. Exposes a REST API for asynchronous job management
+This system processes PDF and Excel documents through a serverless pipeline that:
+1. **Detects file type** automatically (PDF, XLS, XLSX) via extension and MIME validation
+2. **Extracts text/data** using appropriate method:
+   - **PDFs**: AWS Textract OCR (handles 73-page documents in ~90s)
+   - **Excel files**: Pandas-based parsing with intelligent header detection and markdown conversion
+3. Extracts structured data matching a user-provided JSON Schema using Google Gemini 2.5 Pro (~220s)
+4. Stores results in S3 and provides status tracking via DynamoDB
+5. Exposes a REST API for asynchronous job management
 
 **Key Features:**
+- ✅ Multi-format support: PDF, XLS, XLSX with automatic file type detection
 - ✅ Async processing with AWS Step Functions orchestration
 - ✅ Modular architecture (swap OCR or LLM providers easily)
 - ✅ JSON Schema-driven extraction
-- ✅ Markdown extraction with Textractor Lambda Layer (preserves tables, headers, structure)
+- ✅ Markdown extraction:
+  - PDFs: Textractor Lambda Layer (preserves tables, headers, structure)
+  - Excel: Intelligent header detection + pandas markdown conversion
 - ✅ JSON Schema validation with automatic retry (up to 3 attempts)
 - ✅ Feedback loop: validation errors enrich retry prompts for self-correction
 - ✅ Conversation session tracking in S3 for debugging and analysis
@@ -37,36 +43,72 @@ This system processes PDF documents through a serverless pipeline that:
 └─────┬───────────┘       └──────────────┘
       │ Start execution
       ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│    Step Functions State Machine (with Feedback Loop)                │
-│                                                                     │
-│  ┌──────┐  ┌─────────┐  ┌─────┐  ┌────────┐  ┌────────┐  ┌────────┐ │
-│  │ OCR  │─▶│Doc Type │─▶│ LLM │─▶│  LLM   │─▶│Persist │─▶│Webhook │ │
-│  │ Task │  │Validate │  │Task │◀─│Validate│  │  Task  │  │  Task  │ │
-│  └──────┘  └────┬────┘  └─────┘  └────┬───┘  └────────┘  └────────┘ │
-│                 │          ▲          │                             │
-│                 │          │          │ Invalid? Pass errors        │
-│                 │          └──────────┘ (Feedback Loop)             │
-│                 │                 Max 2 retries                     │
-│                 │                                                   │
-└─────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│               Step Functions State Machine (with Feedback Loop)              │
+│                                                                              │
+│                  ┌──────────┐                                                │
+│                  │File Type │                                                │
+│                  │Detection │                                                │
+│                  └──────────┘                                                │
+│                     │  │                                                     │
+│         PDF ────────┘  └────── XLS/XLSX                                      │
+│          │                      │                                            │
+│          ▼                      ▼                                            │
+│   ┌─────────┐             ┌────────────┐                                     │
+│   │Doc Type │             │  XLS to    │                                     │
+│   │Validate │             │  Markdown  │                                     │
+│   └────┬────┘             └─────┬──────┘                                     │
+│        │                        │                                            │
+│        ▼                        │                                            │
+│     ┌─────┐                     │                                            │
+│     │ OCR │                     │                                            │
+│     │Task │                     │                                            │
+│     └──┬──┘                     │                                            │
+│        │                        │                                            │
+│        └───────┬────────────────┘                                            │
+│                ▼                                                             │
+│              ┌─────┐  ┌────────┐  ┌────────┐  ┌────────┐                     │
+│              │ LLM │─▶│  LLM   │─▶│Persist │─▶│Webhook │                     │
+│              │Task │◀─│Validate│  │  Task  │  │  Task  │                     │
+│              └─────┘  └────┬───┘  └────────┘  └────────┘                     │
+│                 ▲          │                                                 │
+│                 │          │ Invalid? Pass errors                            │
+│                 └──────────┘ (Feedback Loop)                                 │
+│                        Max 2 retries                                         │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
      │            │           │               │
      ▼            ▼           ▼               ▼
-┌────────┐   ┌────────┐   ┌────────┐   ┌──────────────┐
-│   S3   │   │Gemini  │   │   S3   │   │Client Webhook│
-│ (PDF)  │   │  API   │   │ (JSON) │   │   Endpoint   │
-└────────┘   └────────┘   └────────┘   └──────────────┘
+┌─────────┐  ┌────────┐   ┌────────┐   ┌──────────────┐
+│   S3    │  │Gemini  │   │   S3   │   │Client Webhook│
+│(PDF/XLS)│  │  API   │   │ (JSON) │   │   Endpoint   │
+└─────────┘  └────────┘   └────────┘   └──────────────┘
 ```
 
 **Components:**
 - **API Handler**: Validates requests (including JSON Schema Draft 7 validation), creates jobs, starts Step Functions
-- **OCR Task**: Uses AWS Textract (async API) with Textractor library for markdown extraction
+- **File Type Detection Task**: Automatically detects document type (PDF, XLS, XLSX)
+  - Uses file extension + MIME type validation
+  - Routes to appropriate processing path via Choice state
+  - Updates DynamoDB with detected `inputType`
+- **Choice State**: Routes documents based on detected file type
+  - **PDF path**: → Doc Type Validation → OCR Task → LLM
+  - **Excel path**: → XLS to Markdown Task → LLM
+- **OCR Task** (PDF only): Uses AWS Textract (async API) with Textractor library for markdown extraction
   - Lambda Layer: Textractor + pandas (~32MB) for `to_markdown()` support
   - Features: TABLES, FORMS, LAYOUT, SIGNATURES for structured text extraction
-- **Doc Type Validation Task**: Validates document type by checking if expected title (from schema.title) appears in OCR text
+- **XLS to Markdown Task** (Excel only): Converts Excel files to markdown format
+  - **Intelligent Header Detection**: Heuristic-based algorithm scores rows to identify header
+  - **Metadata Extraction**: Extracts quality record code, client name from specific cells
+  - **Markdown Conversion**: Uses pandas `to_markdown()` for clean table formatting
+  - **Structure Preservation**: Maintains column relationships and data types
+  - Stores result in S3 at `xls2md/{jobId}/result.json` with metadata and markdown text
+- **Doc Type Validation Task** (PDF only): Validates document type by checking if expected title (from schema.title) appears in OCR text
   - Returns validation metadata (valid, title_found, reason) for tracking
   - Uses pypdfium2 + Pillow for lightweight PDF text extraction
-- **LLM Task**: Calls Google Gemini 2.5 Pro with markdown-formatted document text
+- **LLM Task**: Calls Google Gemini 2.5 Pro with markdown-formatted document text (from OCR or Excel conversion)
+  - Receives markdown from either OCR Task (PDFs) or XLS to Markdown Task (Excel files)
+  - Uses identical extraction logic regardless of source format
 - **LLM Validation Task**: Validates LLM output against JSON Schema with feedback loop
   - **Feedback Loop Mechanism**: Validation errors are fed back to LLM with context
   - **Self-Correction**: LLM receives error paths and messages to fix issues (e.g., "$.email: invalid format")
@@ -255,10 +297,14 @@ curl -X POST "${API_ENDPOINT}/jobs" \
 
 **Note:** The `callbackUrl` is **required**. Get a test webhook URL from [webhook.site](https://webhook.site).
 
+**Supported File Types:**
+- **PDF**: `.pdf` files (uses OCR via Textract)
+- **Excel**: `.xls`, `.xlsx` files (uses pandas-based parsing)
+
 **Schema Requirements:**
 - Must be a valid JSON Schema Draft 7
 - Must include a `title` property for document type validation (e.g., `"title": "Client Record"`)
-- The document will be validated to ensure it matches the expected type before LLM extraction
+- For PDFs: Document will be validated to ensure it matches the expected type before LLM extraction
 
 **Response (202 Accepted):**
 ```json
@@ -637,7 +683,7 @@ def lambda_handler(event, context):
 
 ### Add Human-in-the-Loop
 
-Edit `src/step_functions/definitions/ocr_llm_pipeline.json`:
+Edit `src/step_functions/definitions/ocr_llm_pipeline.asl.json`:
 
 ```json
 {
@@ -751,29 +797,24 @@ ai-processors/
 ├── src/
 │   ├── lambdas/
 │   │   ├── api_handler/                 # API Gateway integration
-│   │   ├── ocr_task/                    # Textract OCR processing (uses Layer)
-│   │   ├── doc_type_validation_task/    # Document type validation
+│   │   ├── file_type_detection_task/    # File type detection (PDF/XLS/XLSX)
+│   │   ├── ocr_task/                    # Textract OCR processing (PDFs, uses Layer)
+│   │   ├── xls_to_markdown_task/        # Excel to Markdown conversion (header detection)
+│   │   ├── doc_type_validation_task/    # Document type validation (PDFs only)
 │   │   ├── llm_task/                    # Gemini LLM extraction
 │   │   ├── llm_validation_task/         # JSON Schema validation with feedback
 │   │   ├── persistence_task/            # Result storage
 │   │   └── webhook_task/                # Webhook delivery
-│   ├── shared/                # Shared modules
-│   │   ├── models.py          # Pydantic contracts
-│   │   ├── services.py        # S3/DynamoDB clients
-│   │   └── utils.py           # Logging, checksum
+│   ├── shared/                          # Shared modules (models, services, utils)
 │   └── step_functions/
-│       └── definitions/       # State machine JSON
+│       └── definitions/                 # State machine JSON with Choice routing
 ├── tests/
-│   ├── unit/                  # Unit tests
-│   ├── integration/           # Integration tests (layer validation)
-│   ├── e2e/                   # End-to-end tests
-│   └── fixtures/              # Test data
-├── scripts/
-│   ├── deploy_all.sh          # Full deployment
-│   ├── build_textractor_layer.sh   # Build Lambda Layer
-│   ├── deploy_textractor_layer.sh  # Deploy Layer
-│   └── ...                    # Other deployment scripts
-├── docs/                       # Documentation
+│   ├── unit/                            # Unit tests
+│   ├── integration/                     # Integration tests
+│   ├── e2e/                             # End-to-end tests
+│   └── fixtures/                        # Test data (PDFs, schemas)
+├── scripts/                             # Deployment and utility scripts
+├── docs/                                # Documentation
 └── README.md
 ```
 

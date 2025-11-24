@@ -30,13 +30,13 @@ for schema in "$FIXTURES_DIR/schemas"/*.json; do
   fi
 done
 
-# Upload PDFs from fixtures/pdfs to test-docs
+# Upload all documents from fixtures/pdfs to test-docs
 echo ""
-echo "Uploading test PDFs..."
-for pdf in "$FIXTURES_DIR/pdfs"/*.pdf; do
-  if [ -f "$pdf" ]; then
-    filename=$(basename "$pdf")
-    aws --endpoint-url="$ENDPOINT_URL" --region "$REGION" s3 cp "$pdf" "s3://$BUCKET/test-docs/$filename"
+echo "Uploading test documents..."
+for doc in "$FIXTURES_DIR/pdfs"/*; do
+  if [ -f "$doc" ]; then
+    filename=$(basename "$doc")
+    aws --endpoint-url="$ENDPOINT_URL" --region "$REGION" s3 cp "$doc" "s3://$BUCKET/test-docs/$filename"
     echo "  ✅ Uploaded $filename"
   fi
 done

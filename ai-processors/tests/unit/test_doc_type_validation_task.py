@@ -18,7 +18,6 @@ def mock_env(monkeypatch):
 def mock_aws_clients():
     """Mock AWS clients and other libraries in the handler module."""
     with patch('src.lambdas.doc_type_validation_task.handler.boto3') as mock_boto3, \
-         patch('src.lambdas.doc_type_validation_task.handler.DynamoDBService') as mock_ddb_class, \
          patch('src.lambdas.doc_type_validation_task.handler.Textractor') as mock_textractor_class, \
          patch('src.lambdas.doc_type_validation_task.handler.pypdfium2') as mock_pypdfium2:
 
@@ -28,10 +27,6 @@ def mock_aws_clients():
         mock_response = {'Body': Mock()}
         mock_response['Body'].read = Mock(return_value=b'fake-pdf-content')
         mock_s3_client.get_object.return_value = mock_response
-
-        # Set up DynamoDBService mock
-        mock_ddb_instance = Mock()
-        mock_ddb_class.return_value = mock_ddb_instance
 
         # Set up Textractor mock (configured per-test)
         mock_textractor_instance = Mock()
@@ -53,7 +48,6 @@ def mock_aws_clients():
 
         yield {
             's3_client': mock_s3_client,
-            'dynamodb': mock_ddb_instance,
             'textractor': mock_textractor_instance,
             'pypdfium2': mock_pypdfium2
         }
@@ -149,23 +143,6 @@ def test_validation_handles_empty_pdf(mock_env, mock_aws_clients, step_functions
     assert result['valid'] is False
     assert result['title_found'] is False
     assert 'not found' in result['reason']
-
-
-def test_validation_updates_dynamodb_status(mock_env, mock_aws_clients, step_functions_event):
-    """Test that validation updates job status in DynamoDB."""
-    from src.lambdas.doc_type_validation_task.handler import lambda_handler
-    from src.shared.models import JobStatus
-
-    mock_doc = MagicMock()
-    mock_doc.text = "INVOICE"
-    mock_aws_clients['textractor'].detect_document_text.return_value = mock_doc
-
-    lambda_handler(step_functions_event, None)
-
-    mock_aws_clients['dynamodb'].update_job.assert_called_once_with(
-        'test-job-123',
-        {'status': JobStatus.RUNNING}
-    )
 
 
 def test_validation_raises_exception_on_textract_error(mock_env, mock_aws_clients, step_functions_event):

@@ -57,7 +57,7 @@ class TestFileTypeDetectionSuccess:
         # Create initial job record
         dynamodb_table.put_item(Item={
             'jobId': test_job_id,
-            'status': 'PENDING',
+            'status': 'RUNNING',
             'fileUrl': f's3://{BUCKET_NAME}/{s3_key}',
             'callbackUrl': 'https://example.com/webhook',
             'schemaChecksum': 'sha256:test',
@@ -84,7 +84,6 @@ class TestFileTypeDetectionSuccess:
         # Verify DynamoDB was updated
         item = dynamodb_table.get_item(Key={'jobId': test_job_id})['Item']
         assert item['inputType'] == 'PDF'
-        assert item['status'] == 'RUNNING'
 
     @pytest.mark.integration
     def test_file_type_detection_task_detects_xls(self, lambda_client, s3_client, dynamodb_table, test_job_id):
@@ -102,7 +101,7 @@ class TestFileTypeDetectionSuccess:
         # Create initial job record
         dynamodb_table.put_item(Item={
             'jobId': test_job_id,
-            'status': 'PENDING',
+            'status': 'RUNNING',
             'fileUrl': f's3://{BUCKET_NAME}/{s3_key}',
             'callbackUrl': 'https://example.com/webhook',
             'schemaChecksum': 'sha256:test',
@@ -129,7 +128,6 @@ class TestFileTypeDetectionSuccess:
         # Verify DynamoDB was updated
         item = dynamodb_table.get_item(Key={'jobId': test_job_id})['Item']
         assert item['inputType'] == 'XLS'
-        assert item['status'] == 'RUNNING'
 
     @pytest.mark.integration
     def test_file_type_detection_task_detects_xlsx(self, lambda_client, s3_client, dynamodb_table, test_job_id):
@@ -152,7 +150,7 @@ class TestFileTypeDetectionSuccess:
         # Create initial job record
         dynamodb_table.put_item(Item={
             'jobId': test_job_id,
-            'status': 'PENDING',
+            'status': 'RUNNING',
             'fileUrl': f's3://{BUCKET_NAME}/{s3_key}',
             'callbackUrl': 'https://example.com/webhook',
             'schemaChecksum': 'sha256:test',
@@ -179,7 +177,6 @@ class TestFileTypeDetectionSuccess:
         # Verify DynamoDB was updated
         item = dynamodb_table.get_item(Key={'jobId': test_job_id})['Item']
         assert item['inputType'] == 'XLSX'
-        assert item['status'] == 'RUNNING'
 
 
 class TestFileTypeDetectionFailures:
@@ -201,7 +198,7 @@ class TestFileTypeDetectionFailures:
         # Create initial job record
         dynamodb_table.put_item(Item={
             'jobId': test_job_id,
-            'status': 'PENDING',
+            'status': 'RUNNING',
             'fileUrl': f's3://{BUCKET_NAME}/{s3_key}',
             'callbackUrl': 'https://example.com/webhook',
             'schemaChecksum': 'sha256:test',
@@ -227,7 +224,7 @@ class TestFileTypeDetectionFailures:
         # Verify DynamoDB was NOT updated with inputType
         item = dynamodb_table.get_item(Key={'jobId': test_job_id})['Item']
         assert 'inputType' not in item
-        assert item['status'] == 'PENDING'
+        assert item['status'] == 'RUNNING'
 
     @pytest.mark.integration
     def test_file_type_detection_task_fails_for_mime_mismatch(self, lambda_client, s3_client, dynamodb_table, test_job_id):
@@ -245,7 +242,7 @@ class TestFileTypeDetectionFailures:
         # Create initial job record
         dynamodb_table.put_item(Item={
             'jobId': test_job_id,
-            'status': 'PENDING',
+            'status': 'RUNNING',
             'fileUrl': f's3://{BUCKET_NAME}/{s3_key}',
             'callbackUrl': 'https://example.com/webhook',
             'schemaChecksum': 'sha256:test',
@@ -271,4 +268,4 @@ class TestFileTypeDetectionFailures:
         # Verify DynamoDB was NOT updated with inputType
         item = dynamodb_table.get_item(Key={'jobId': test_job_id})['Item']
         assert 'inputType' not in item
-        assert item['status'] == 'PENDING'
+        assert item['status'] == 'RUNNING'

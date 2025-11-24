@@ -17,6 +17,7 @@ from src.shared.models import (
 from src.shared.models.api_models import GetJobResponseFinished
 from src.shared.models.enums import DocumentInputType
 
+from pydantic import ValidationError
 
 def test_job_status_enum():
     """Test JobStatus enumeration values."""
@@ -366,13 +367,11 @@ def test_get_job_response_finished():
 
 def test_get_job_response_finished_missing_required_fields():
     """Test GetJobResponseFinished fails when required fields are missing."""
-    from pydantic import ValidationError
-
+    
     # Missing confidence
     with pytest.raises(ValidationError):
         GetJobResponseFinished(
             jobId="test123",
-            status="COMPLETED",
             callbackUrl="https://api.example.com/webhook",
             resultUrl="s3://bucket/results/test123.json",
             ocrProcessingTimeSeconds=2.5,

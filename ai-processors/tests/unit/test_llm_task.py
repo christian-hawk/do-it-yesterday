@@ -100,6 +100,9 @@ def step_functions_event():
             'name': {'type': 'string'},
             'age': {'type': 'number'}
         },
+        'fileTypeDetection': {
+            'inputType': 'PDF'
+        },
         'ocrResult': {
             'job_id': 'test-job-123',
             'confidence': 98.5,
@@ -354,7 +357,7 @@ def test_build_user_prompt_with_retry(mock_env):
 
 
 def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_gemini_api, mock_session_s3, sample_ocr_s3_data, sample_llm_response):
-    """Test handler accepts retryCount and validationErrors."""
+    """Test handler accepts retryCount and validationResult.errors."""
     from src.lambdas.llm_task.handler import lambda_handler
 
     event = {
@@ -363,10 +366,15 @@ def test_lambda_handler_accepts_retry_params(mock_env, mock_aws_services, mock_g
         "ocrResult": {
             "s3_raw_result_key": "ocr/test123/raw-ocr.json"
         },
+        'fileTypeDetection': {
+            'inputType': 'PDF'
+        },
         "retryCount": 1,
-        "validationErrors": [
-            {"path": "$.name", "message": "Missing required field"}
-        ]
+        "validationResult": {
+            "errors": [
+                {"path": "$.name", "message": "Missing required field"}
+            ]
+        }
     }
 
     # Mock S3 and Gemini
@@ -388,8 +396,13 @@ def test_lambda_handler_uses_build_user_prompt_on_retry(mock_env, mock_aws_servi
         "jobId": "test123",
         "schema": {"type": "object"},
         "ocrResult": {"s3_raw_result_key": "ocr/test123/raw-ocr.json"},
+        'fileTypeDetection': {
+            'inputType': 'PDF'
+        },
         "retryCount": 1,
-        "validationErrors": [{"path": "$.name", "message": "Error"}]
+        "validationResult": {
+            "errors": [{"path": "$.name", "message": "Error"}]
+        }
     }
 
     # Mock S3 and Gemini
@@ -418,8 +431,14 @@ def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini
         "jobId": "test123",
         "schema": {"type": "object", "properties": {"name": {"type": "string"}}},
         "ocrResult": {"s3_raw_result_key": "ocr/test123/raw-ocr.json"},
+        'fileTypeDetection': {
+            'inputType': 'PDF'
+        },
         "retryCount": 0,
-        "validationErrors": []
+        "validationResult": {
+            "errors": []
+        },
+
     }
 
     # Mock Gemini API
