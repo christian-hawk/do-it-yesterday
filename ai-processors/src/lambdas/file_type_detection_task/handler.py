@@ -5,11 +5,11 @@ updates DynamoDB, and returns inputType for Step Functions routing.
 """
 
 import os
-import boto3
 from urllib.parse import urlparse
 
 from src.shared.models.enums import DocumentInputType
 from src.shared.services.dynamodb_service import DynamoDBService
+from src.shared.services.s3_service import S3Service
 from .file_type_utils import detect_file_type
 
 
@@ -31,16 +31,15 @@ def lambda_handler(event, context):
     job_id = event['jobId']
     file_url = event['fileUrl']
 
-    parsed_url = urlparse(file_url)
-    bucket = parsed_url.netloc
-    key = parsed_url.path.lstrip('/')
+    parsed_file_url = urlparse(file_url)
+    bucket = parsed_file_url.netloc
+    key = parsed_file_url.path.lstrip('/')
 
-    s3_client = boto3.client('s3')
-    response = s3_client.get_object(Bucket=bucket, Key=key)
-    file_bytes = response['Body'].read()
-
+    s3_service = S3Service()
+    file_bytes = s3_service.download(bucket, key, as_bytes=True)
+   
     filename = key.split('/')[-1]
-    input_type = detect_file_type(filename, file_bytes)
+    input_type: DocumentInputType = detect_file_type(filename, file_bytes)
 
     dynamodb_service = DynamoDBService(table_name=table_name)
     dynamodb_service.update_job(
