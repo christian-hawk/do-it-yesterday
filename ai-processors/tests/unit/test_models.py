@@ -336,7 +336,8 @@ def test_get_job_response_finished():
         docTypeValidation={
             "valid": True,
             "title_found": True
-        }
+        },
+        inputType="PDF"
     )
 
     assert response.confidence == 95.0
@@ -360,6 +361,7 @@ def test_get_job_response_finished():
         webhookDelivered=False,
         validationResult={"validation_status": "VALID"},
         docTypeValidation={"valid": False, "title_found": False},
+        inputType="PDF",
         errorMessage="Processing failed"
     )
     assert response_failed.error_message == "Processing failed"
