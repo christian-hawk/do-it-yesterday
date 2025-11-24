@@ -22,6 +22,8 @@ def infer_file_type_from_extension(filename: str) -> DocumentInputType:
         '.pdf': DocumentInputType.PDF,
         '.xlsx': DocumentInputType.XLSX,
         '.xls': DocumentInputType.XLS,
+        '.jpeg': DocumentInputType.JPEG,
+        '.jpg': DocumentInputType.JPEG
     }
 
     try:
