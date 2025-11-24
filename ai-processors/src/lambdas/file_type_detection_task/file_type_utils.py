@@ -86,6 +86,16 @@ def is_xlsx_mime_type(file_bytes: bytes) -> bool:
     except BadZipFile:
         return False
 
+def is_jpeg_mime_type(file_bytes: bytes) -> bool:
+    """Check if file bytes represent a JPEG image.
+
+    Args:
+        file_bytes: Raw bytes of the file
+
+    Returns:
+        True if the file is a JPEG, False otherwise
+    """
+    return file_bytes.startswith(b'\xFF\xD8\xFF\xE0')
 
 def detect_file_type(filename: str, file_bytes: bytes) -> DocumentInputType:
     """Detect and validate file type using both extension and MIME type.
