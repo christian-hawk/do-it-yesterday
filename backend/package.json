@@ -26,7 +26,8 @@
         "migration:validate": "ts-node -r tsconfig-paths/register -r dotenv/config src/migrations/cli.ts validate",
         "migration:backup": "ts-node -r tsconfig-paths/register -r dotenv/config src/migrations/scripts/backup.ts",
         "db:setup": "npm run migration:run",
-        "db:reset": "npm run migration:rollback -- --steps=999 && npm run migration:run"
+        "db:reset": "npm run migration:rollback -- --steps=999 && npm run migration:run",
+        "seed:template": "ts-node -r tsconfig-paths/register -r dotenv/config src/scripts/seed-pdf-templates.ts"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.908.0",

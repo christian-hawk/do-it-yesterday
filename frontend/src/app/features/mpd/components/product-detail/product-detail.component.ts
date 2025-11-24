@@ -5,7 +5,6 @@ import { Button } from 'primeng/button';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
-import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
 import { CanAccessDirective } from '@/app/shared/directives';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsService } from '@/app/core/services/product-testing-requirements.service';
@@ -257,4 +256,5 @@ export class ProductDetailComponent implements OnInit {
             queryParamsHandling: 'merge',
         });
     }
+
 }

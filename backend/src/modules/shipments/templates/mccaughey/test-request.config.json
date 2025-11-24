@@ -1,0 +1,113 @@
+{
+  "templateId": "mccaughey-sample-submission",
+  "templateName": "McCaughey Sample Submission Form",
+  "tableFormat": "single-row-numbered",
+  "version": "1.0.0",
+  "fields": [
+    {
+      "name": "productId",
+      "label": "Product",
+      "type": "dropdown",
+      "required": true,
+      "source": "products",
+      "description": "Select product from shipment"
+    },
+    {
+      "name": "batchNumber",
+      "label": "Batch/Lot Number",
+      "type": "text",
+      "required": true,
+      "readonly": true,
+      "description": "Auto-filled from product"
+    },
+    {
+      "name": "reportingContactId",
+      "label": "Reporting Information Contact",
+      "type": "dropdown",
+      "required": true,
+      "source": "client-contacts",
+      "description": "Select contact for reporting information"
+    },
+    {
+      "name": "billingContactId",
+      "label": "Billing Account Information Contact",
+      "type": "dropdown",
+      "required": true,
+      "source": "client-contacts",
+      "description": "Select contact for billing information"
+    },
+    {
+      "name": "country",
+      "label": "Country Product Will Be Sold In",
+      "type": "dropdown",
+      "required": true,
+      "options": [
+        {
+          "label": "Canada",
+          "value": "Canada"
+        },
+        {
+          "label": "USA",
+          "value": "USA"
+        },
+        {
+          "label": "Other",
+          "value": "Other"
+        }
+      ],
+      "description": "Select country where product will be sold"
+    },
+    {
+      "name": "sampleType",
+      "label": "Sample Type/Code",
+      "type": "text",
+      "required": true,
+      "description": "Enter sample type or code"
+    },
+    {
+      "name": "materialStage",
+      "label": "Material Stage",
+      "type": "text",
+      "required": true,
+      "description": "Enter material stage (e.g., Finished Product)"
+    },
+    {
+      "name": "sampleHandling",
+      "label": "Sample Handling",
+      "type": "text",
+      "required": true,
+      "description": "Enter sample handling requirements (e.g., Normal)"
+    },
+    {
+      "name": "storageCondition",
+      "label": "Storage Condition",
+      "type": "text",
+      "required": true,
+      "description": "Enter storage condition (e.g., Room Temperature)"
+    },
+    {
+      "name": "sampleName",
+      "label": "Sample Name",
+      "type": "text",
+      "required": true,
+      "description": "Enter sample name"
+    },
+    {
+      "name": "sampleQuantity",
+      "label": "Sample Quantity",
+      "type": "text",
+      "required": false,
+      "description": "Enter sample quantity (e.g., 3 units)"
+    }
+  ],
+  "pdfConfig": {
+    "format": "A4",
+    "margin": {
+      "top": "15mm",
+      "right": "15mm",
+      "bottom": "15mm",
+      "left": "15mm"
+    }
+  },
+  "tableFormat": "single-row-numbered"
+}

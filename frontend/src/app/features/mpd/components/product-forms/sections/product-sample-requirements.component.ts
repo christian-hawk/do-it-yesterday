@@ -40,6 +40,7 @@ import {
                     <tr>
                         <th>Pkg. Size</th>
                         <th>QTY for Testing</th>
+                        <th>QTY for ID Testing</th>
                         <th>QTY for Q&C</th>
                         <th>QTY for Retains</th>
                         <th>QTY for Other Samples</th>
@@ -51,6 +52,7 @@ import {
                     <tr>
                         <td>{{ item.packageSize || '-' }}</td>
                         <td>{{ item.qtyForTesting || '-' }}</td>
+                        <td>{{ item.qtyForIdTesting || '-' }}</td>
                         <td>{{ item.qtyForQc || '-' }}</td>
                         <td>{{ item.qtyForRetains || '-' }}</td>
                         <td>{{ item.qtyForOtherSamples || '-' }}</td>
@@ -82,7 +84,7 @@ import {
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="7" class="text-center p-4 text-gray-500">No sample requirements defined yet</td>
+                        <td colspan="8" class="text-center p-4 text-gray-500">No sample requirements defined yet</td>
                     </tr>
                 </ng-template>
             </p-table>

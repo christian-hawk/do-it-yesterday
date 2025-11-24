@@ -9,6 +9,7 @@ export interface ProductSampleRequirementsResponseDto {
     productId: string;
     packageSize: string;
     qtyForTesting: string;
+    qtyForIdTesting?: string;
     qtyForQc: string;
     qtyForRetains: string;
     qtyForOtherSamples: string;
@@ -24,6 +25,7 @@ export interface ProductSampleRequirementsResponseDto {
 export interface CreateProductSampleRequirementDto {
     packageSize: string;
     qtyForTesting: string;
+    qtyForIdTesting?: string;
     qtyForQc: string;
     qtyForRetains: string;
     qtyForOtherSamples: string;

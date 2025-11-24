@@ -12,11 +12,13 @@ import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
+import { DialogService as PrimeDialogService } from 'primeng/dynamicdialog';
 import { DialogService } from '@/app/core/services/dialog.service';
 import { ValidationDisplayComponent } from '@/app/shared/components/validation-display/validation-display.component';
 import { ValidationBadgeComponent } from '@/app/shared/components/validation-badge/validation-badge.component';
 import { PROCESSING_TIMEOUT_MS } from '@/app/core/constants/app.constants';
 import { ValidationService } from '@/app/shared/services/validation.service';
+import { DynamicTestRequestDialogComponent } from '@/app/shared/components/dialogs/dynamic-test-request-dialog.component';
 
 interface DocumentDetail {
     id: string;
@@ -30,6 +32,7 @@ interface DocumentDetail {
     tables?: any[];
     updatedAt?: string | Date; // When document was last updated
     createdAt?: string | Date; // When document was created
+    uploadedAt?: string | Date;
 }
 
 interface ShipmentDetail {
@@ -54,6 +57,7 @@ interface ShipmentDetail {
     selector: 'qc-release-detail',
     standalone: true,
     imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    providers: [PrimeDialogService],
     template: `
         <qc-header title="Release {{ shipment?.shipmentRef || shipment?.id?.slice(0,8) || '' }}"></qc-header>
         <div class="p-10">
@@ -116,6 +120,24 @@ interface ShipmentDetail {
                                     (click)="generateSampleRequestPDF()"
                                     severity="success"
                                     [loading]="generatingSampleRequest"
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Generate Test Request Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="isReceivingReportValidated() ">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-lg font-semibold mb-2">Test Request Form</h3>
+                                    <p class="text-sm text-neutral-600">Generate a PDF test request form for additional testing after importation.</p>
+                                </div>
+                                <p-button
+                                    label="Generate Test Request"
+                                    icon="pi pi-file-pdf"
+                                    severity="secondary"
+                                    (click)="openGenerateTestRequestDialog()"
+                                    [loading]="generatingTestRequest"
+                                    *canAccess="'read'" canAccessSubject="'products'"
                                 />
                             </div>
                         </div>
@@ -1041,6 +1063,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly route = inject(ActivatedRoute);
     private readonly dialogService = inject(DialogService);
     private readonly validationService = inject(ValidationService);
+    private readonly primeDialogService = inject(PrimeDialogService);
 
     id = '';
     shipment: ShipmentDetail | null = null;
@@ -1076,14 +1099,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     // Sample Request generation
     generatingSampleRequest = false;
 
+    // Test Request generation
+    generatingTestRequest = false;
+
     // Tab management
     activeTabIndex: number = 0;
 
     // Document Provision Data
     documentProvision: any = {
         // Original fields with file upload
-        receivingReportStatus: 'N/A',
-        receivingReportDocumentId: null,
+        warehouseReceivingReportStatus: 'N/A',
+        warehouseReceivingReportDocumentId: null,
         fabCoaStatus: 'N/A',
         fabCoaDocumentId: null,
         fabCocStatus: 'N/A',
@@ -1147,7 +1173,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Document type mapping for provision fields (all with LLM processing)
     provisionDocumentTypeMapping: Record<string, string> = {
-        'receivingReportStatus': 'ReceivingInspectionForm',
+        'warehouseReceivingReportStatus': 'ReceivingInspectionForm',
         'fabCoaStatus': 'CertificateOfAnalysis',
         'fabCocStatus': 'CertificateOfConformance',
         'fabComStatus': 'CertificateOfManufacture',
@@ -1162,7 +1188,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     provisionSaveStatus: 'idle' | 'saving' | 'saved' | 'error' = 'idle';
 
     qcoReviewFields = [
-        { label: 'QCI Customer', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.customer_name_or_code' },
+        { label: 'QCI Customer', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.client_supplier_shipper' },
         { label: 'Receiving Date', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.date_of_receipt', isDate: true },
         { label: 'Receiving#', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.document_number' },
         { label: 'Brand, Product Name, Size', documentType: 'BatchCertificate', fieldKey: 'product_information.product_name' },
@@ -1175,7 +1201,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     ];
 
     documentsProvidedFields = [
-        { label: 'Receiving Report', fieldKey: 'receivingReportStatus', provisionField: true },
+        { label: 'Warehouse Receiving Report', fieldKey: 'warehouseReceivingReportStatus', provisionField: true },
         { label: "Fabricator's/Manufacturer's C of A", fieldKey: 'fabCoaStatus', provisionField: true },
         { label: "Fabricator's/Manufacturer's C of C", fieldKey: 'fabCocStatus', provisionField: true },
         { label: "Fabricator's/Manufacturer's C of M", fieldKey: 'fabComStatus', provisionField: true },
@@ -1543,10 +1569,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.tablesChanged[docId] = tables.some(table => {
             // Quick reference check first (most efficient)
             if (table._editRows === table._originalRows) return false;
-            
+
             // Check length first (faster than deep comparison)
             if (table._editRows.length !== table._originalRows.length) return true;
-            
+
             // Deep comparison only if lengths match
             return JSON.stringify(table._editRows) !== JSON.stringify(table._originalRows);
         });
@@ -1917,31 +1943,75 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         }
     }
 
-    uploadReceivingReport(): void {
+    async uploadReceivingReport(): Promise<void> {
         if (!this.pendingReceivingReportFile) return;
 
         this.isUploadingReceivingReport = true;
+        // Determine which field key to use based on document type
+        const fieldKey = this.firstDocumentType === 'ReceivingInspectionForm'
+            ? 'warehouseReceivingReportStatus'
+            : 'fabCoaStatus';
+
+        // Set uploading status
+        this.provisionUploadStatus[fieldKey] = { uploading: true };
+
         const formData = new FormData();
         formData.append('file', this.pendingReceivingReportFile);
         formData.append('documentType', this.firstDocumentType);
 
-        this.http.post(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData)
-            .subscribe({
-                next: () => {
-                    this.isUploadingReceivingReport = false;
-                    this.pendingReceivingReportFile = null;
-                    this.receivingReportFileName = '';
-                    this.load(); // Reload to show the uploaded document
-                },
-                error: async (error) => {
-                    this.isUploadingReceivingReport = false;
-                    console.error('Error uploading document:', error);
-                    await this.dialogService.error(
-                        error.error?.message || 'Failed to upload document',
-                        'Upload Failed'
-                    );
-                }
-            });
+        try {
+            console.log(`📤 Uploading first document with type: ${this.firstDocumentType}`);
+            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+
+            const payload = res?.data || res;
+
+            if (payload) {
+                console.log('✅ Document uploaded:', payload);
+
+                // Update the document ID in provision data
+                const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+                this.documentProvision[fieldKey] = 'Yes';
+                this.documentProvision[documentIdKey] = payload.documentId;
+                console.log(`🔗 Linked document ID ${payload.documentId} to ${documentIdKey}`);
+
+                // Update upload status with document info
+                this.provisionUploadStatus[fieldKey] = {
+                    uploading: false,
+                    documentId: payload.documentId,
+                    status: payload.status || 'processing'
+                };
+
+                // Clear the pending file
+                this.pendingReceivingReportFile = null;
+                this.receivingReportFileName = '';
+
+                // Save the provision data with the new document ID
+                await this.saveDocumentProvisionAsync();
+                console.log('💾 Provision data saved');
+
+                // Reload shipment to get updated documents list
+                await this.loadShipmentAsync();
+                console.log('🔄 Shipment reloaded');
+
+                // Reload provision data
+                this.loadDocumentProvision();
+                console.log('📋 Provision data reloaded');
+
+                // Show success message
+                await this.dialogService.success(
+                    `Your document has been uploaded and is being processed by our AI system.\n\nYou can continue working while processing completes in the background.`,
+                    'Document Uploaded'
+                );
+            }
+        } catch (error: any) {
+            console.error('❌ Error uploading first document:', error);
+            this.isUploadingReceivingReport = false;
+            this.provisionUploadStatus[fieldKey] = { uploading: false };
+            await this.dialogService.error(
+                error?.error?.message || 'Failed to upload document',
+                'Upload Failed'
+            );
+        }
     }
 
     /**
@@ -1949,34 +2019,34 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
      */
     getFirstUploadedDocumentType(): string | null {
         if (!this.shipment?.documents) return null;
-        
+
         const firstDoc = this.shipment.documents.find(d =>
             d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
         );
-        
+
         return firstDoc?.type || null;
     }
 
     /**
      * Determine if a document field should be hidden based on the first uploaded document type
-     * - If CertificateOfAnalysis is uploaded first: hide fabCoaStatus (show receivingReportStatus instead)
-     * - If ReceivingInspectionForm is uploaded first: hide receivingReportStatus (show fabCoaStatus instead)
+     * - If CertificateOfAnalysis is uploaded first: hide fabCoaStatus (show warehouseReceivingReportStatus instead)
+     * - If ReceivingInspectionForm is uploaded first: hide warehouseReceivingReportStatus (show fabCoaStatus instead)
      */
     shouldHideDocumentField(field: any): boolean {
         const firstDocType = this.getFirstUploadedDocumentType();
-        
+
         // If CertificateOfAnalysis is uploaded first, hide Fabricator's C of A and show Receiving Report
         if (firstDocType === 'CertificateOfAnalysis') {
             return field.fieldKey === 'fabCoaStatus';
         }
-        
+
         // If ReceivingInspectionForm is uploaded first, hide Receiving Report and show Fabricator's C of A
         if (firstDocType === 'ReceivingInspectionForm') {
-            return field.fieldKey === 'receivingReportStatus';
+            return field.fieldKey === 'warehouseReceivingReportStatus';
         }
-        
+
         // Default: hide Receiving Report (show Fabricator's C of A by default)
-        return field.fieldKey === 'receivingReportStatus';
+        return field.fieldKey === 'warehouseReceivingReportStatus';
     }
 
     getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
@@ -2257,6 +2327,40 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         });
     }
 
+    hasBatchCertificate(): boolean {
+        return !!this.shipment?.documents?.find((d: any) => d.type === 'BatchCertificate');
+    }
+
+    openGenerateTestRequestDialog(): void {
+        if (!this.shipment?.id) {
+            this.dialogService.error('No shipment found', 'Error');
+            return;
+        }
+        const doc = this.shipment?.documents?.find((d: any) => d.type === 'BatchCertificate');
+        const batchField = doc?.parsedFields?.find((f: any) => f.fieldKey === 'product_information.batch_lot_number');
+        const batchNumber = batchField?.acceptedValueText || batchField?.valueText || 'N/A';
+
+
+
+        // Use new dynamic template-based dialog
+        const dialogRef = this.primeDialogService.open(DynamicTestRequestDialogComponent, {
+            header: 'Generate Test Request',
+            width: '700px',
+            data: {
+                shipmentId: this.shipment.id,
+                batchNumber: batchNumber
+            },
+            modal: true,
+            dismissableMask: false,
+        });
+
+        dialogRef.onClose.subscribe((result: boolean) => {
+            if (result) {
+                this.dialogService.success('Test Request PDF generated successfully', 'Success');
+            }
+        });
+    }
+
     // ==================== DOCUMENT PROVISION METHODS ====================
 
     loadDocumentProvision(): void {
@@ -2271,8 +2375,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
                 this.documentProvision = {
                     // Original fields with file upload
-                    receivingReportStatus: data.receiving_report_status ?? 'N/A',
-                    receivingReportDocumentId: data.receiving_report_document_id ?? null,
+                    warehouseReceivingReportStatus: data.warehouse_receiving_report_status ?? 'N/A',
+                    warehouseReceivingReportDocumentId: data.warehouse_receiving_report_document_id ?? null,
                     fabCoaStatus: data.fab_coa_status ?? 'N/A',
                     fabCoaDocumentId: data.fab_coa_document_id ?? null,
                     fabCocStatus: data.fab_coc_status ?? 'N/A',
@@ -2340,6 +2444,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     // Auto-save happens on each field change via onProvisionStatusChange()
     async saveDocumentProvision(): Promise<void> {
         const payload = {
+            warehouse_receiving_report_status: this.documentProvision.warehouseReceivingReportStatus || 'N/A',
+            warehouse_receiving_report_document_id: this.documentProvision.warehouseReceivingReportDocumentId || null,
             fab_coa_status: this.documentProvision.fabCoaStatus || 'N/A',
             fab_coa_document_id: this.documentProvision.fabCoaDocumentId,
             fab_coc_status: this.documentProvision.fabCocStatus || 'N/A',
@@ -2376,8 +2482,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // Convert camelCase to snake_case for backend
         const payload = {
-            receiving_report_status: this.documentProvision.receivingReportStatus || 'N/A',
-            receiving_report_document_id: this.documentProvision.receivingReportDocumentId || null,
+            warehouse_receiving_report_status: this.documentProvision.warehouseReceivingReportStatus || 'N/A',
+            warehouse_receiving_report_document_id: this.documentProvision.warehouseReceivingReportDocumentId || null,
             fab_coa_status: this.documentProvision.fabCoaStatus || 'N/A',
             fab_coa_document_id: this.documentProvision.fabCoaDocumentId || null,
             fab_coc_status: this.documentProvision.fabCocStatus || 'N/A',
@@ -2406,6 +2512,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             console.error('❌ Error saving document provision:', error);
             throw error;
         }
+    }
+
+    async saveDocumentProvisionToBackend(): Promise<void> {
+        await this.saveDocumentProvisionAsync();
     }
 
     async loadShipmentAsync(): Promise<void> {

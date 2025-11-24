@@ -425,4 +425,123 @@ export class ShipmentsController {
     ) {
         return this.shipmentsService.generateSampleRequestPDF(id, res, (req as any)?.user);
     }
+
+    // ==================== TEST REQUEST FORM ENDPOINTS ====================
+
+    @Get(':id/test-request-form/data')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get test request form data for shipment products' })
+    @ApiResponse({ status: 200, description: 'Returns test request form data with products linked to shipment' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getTestRequestFormData(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getTestRequestFormData(id, (req as any)?.user);
+    }
+
+    @Post(':id/products/:productId/generate-test-request-pdf')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Generate Test Request PDF for a product in a shipment with all testing laboratories' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                batchNumber: {
+                    type: 'string',
+                    description: 'Batch/Lot number for the product',
+                },
+                testingOrganizationId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'ID of the selected testing laboratory to be checked in PDF',
+                },
+                testingType: {
+                    type: 'string',
+                    enum: ['ID_TESTING', 'CONFIRMATORY_TESTING'],
+                    description: 'Type of testing to be checked in PDF',
+                },
+            },
+            required: ['batchNumber', 'testingOrganizationId', 'testingType'],
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'PDF generated successfully with all testing laboratories',
+        content: {
+            'application/pdf': {
+                schema: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @ApiResponse({ status: 404, description: 'Product or shipment not found' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async generateTestRequestPdf(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('productId', ParseUUIDPipe) productId: string,
+        @Body() body: { batchNumber: string; testingOrganizationId: string; testingType: string },
+        @Res() res: Response,
+    ): Promise<void> {
+        return this.shipmentsService.generateTestRequestPdf(shipmentId, productId, body, res);
+    }
+
+    @Get(':id/test-request-template-config')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get test request template configuration for shipment customer' })
+    @ApiResponse({ status: 200, description: 'Template configuration retrieved successfully' })
+    @ApiResponse({ status: 404, description: 'Shipment or template not found' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getTestRequestTemplateConfig(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+    ) {
+        return this.shipmentsService.getTestRequestTemplateConfig(shipmentId);
+    }
+
+    @Get(':id/client-contacts')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get client contacts for shipment customer' })
+    @ApiResponse({ status: 200, description: 'Client contacts retrieved successfully' })
+    @ApiResponse({ status: 404, description: 'Shipment or customer not found' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getClientContacts(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+    ) {
+        return this.shipmentsService.getClientContacts(shipmentId);
+    }
+
+    @Post(':id/products/:productId/generate-test-request-pdf-v2')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Generate test request PDF using customer-specific template (v2)' })
+    @ApiBody({
+        description: 'Dynamic form data based on template configuration',
+        schema: {
+            type: 'object',
+            additionalProperties: true,
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'PDF generated successfully using customer template',
+        content: {
+            'application/pdf': {
+                schema: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @ApiResponse({ status: 404, description: 'Product, shipment, or template not found' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async generateTestRequestPdfV2(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('productId', ParseUUIDPipe) productId: string,
+        @Body() formData: Record<string, any>,
+        @Res() res: Response,
+    ): Promise<void> {
+        return this.shipmentsService.generateTestRequestPdfV2(shipmentId, productId, formData, res);
+    }
 }

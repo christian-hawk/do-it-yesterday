@@ -109,6 +109,14 @@ export class ProductService extends ApiService {
         this.productsCache.clear();
     }
 
+    /**
+     * Get all TESTER organizations for a specific product
+     */
+    async getTesterOrganizationsForProduct(productId: string): Promise<any[]> {
+        const response = await this.http.get<any>(`${this.productsApiUrl}/${productId}/tester-organizations`).toPromise();
+        return response.data || response;
+    }
+
     private get productsApiUrl(): string {
         return `${this.apiUrl}/products`;
     }
