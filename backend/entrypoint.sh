@@ -1,9 +1,18 @@
 #!/bin/sh
 set -e
 
-# cat package.json
+echo "🚀 Starting backend deployment..."
+
 cd /app/backend
-npm run migration:run
-npm run seed:template jazz default TEST_REQUEST
-npm run seed:template mccaughey mccaughey TEST_REQUEST
+
+# Run database migrations (templates are automatically seeded via postmigration hook)
+echo "📦 Running database migrations and seeding templates..."
+npm run migration:run || {
+    echo "❌ Migration failed!"
+    exit 1
+}
+
+echo "✅ Backend initialization complete!"
+
+# Execute the main command (typically npm run start:prod)
 exec "$@"
