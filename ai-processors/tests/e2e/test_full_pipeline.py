@@ -825,11 +825,10 @@ class TestDocumentTypeValidation:
         print("   Valid: {doc_type['valid']}")
         print("   Reason: {doc_type['reason']}")
 
-    def test_doc_type_validation_success_omits_field(self, webhook_server):
-        """Test that successful doc type validation omits docTypeValidation field.
+    def test_doc_type_validation_success_includes_valid_field(self, webhook_server):
+        """Test that successful doc type validation includes docTypeValidation with valid=True.
 
-        When doc type validation succeeds, we don't need to include the field
-        in responses (backward compatibility).
+        When doc type validation succeeds, the field should be present with valid=True.
         """
         
 
