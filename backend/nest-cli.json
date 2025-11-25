@@ -6,8 +6,7 @@
         "deleteOutDir": true,
         "assets": [
             {
-                "include": "modules/shipments/templates/**/*",
-                "outDir": "dist/modules/shipments/templates"
+                "include": "modules/shipments/templates/**/*"
             }
         ],
         "plugins": [
