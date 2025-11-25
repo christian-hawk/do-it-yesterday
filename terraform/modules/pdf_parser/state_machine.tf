@@ -99,6 +99,21 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
     ]
     resources = ["*"]
   }
+
+  statement {
+    effect = "Allow"
+    actions = [
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:GetItem",
+      "dynamodb:Query",
+      "dynamodb:DescribeTable"
+    ]
+    resources = [
+      "${aws_dynamodb_table.jobs.arn}"
+    ]
+  }
+
 }
 
 resource "aws_iam_role_policy" "sfn_invoke_lambda" {
