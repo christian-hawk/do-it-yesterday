@@ -4,7 +4,11 @@ Configures pytest-httpserver to listen on 0.0.0.0 instead of 127.0.0.1
 so that Docker containers (via host.docker.internal) can reach the webhook mock server.
 """
 
-import pytest
+import os
+
+
+# Required for LocalStack containers to reach the webhook mock server
+os.environ["PYTEST_HTTPSERVER_HOST"] = "0.0.0.0"
 
 
 def httpserver_listen_address():
