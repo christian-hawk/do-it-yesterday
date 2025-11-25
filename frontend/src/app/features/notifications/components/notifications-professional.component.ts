@@ -446,37 +446,11 @@ export class NotificationsProfessionalComponent implements OnInit, AfterViewInit
     private searchQuerySignal = signal<string>('');
     
     // Computed signal for filtered notifications
+    // The backend is now responsible for all filtering (category, status, priority).
+    // This computed signal should just pass through the data received from the backend.
+    // The search logic is handled separately and replaces the contents of `allNotifications`.
     filteredNotifications = computed(() => {
-        let filtered = [...this.allNotifications()];
-        
-        // Don't apply client-side filters if we have search results from backend
-        const query = this.searchQuerySignal();
-        if (query) {
-            // Backend search results - return as is (backend already filtered)
-            return filtered;
-        }
-        
-        // Category filter
-        const category = this.selectedCategorySignal();
-        if (category !== 'all') {
-            filtered = filtered.filter((n: Notification) => n.category === category);
-        }
-        
-        // Read/Unread filter
-        const readFilter = this.selectedFilterSignal();
-        if (readFilter === 'unread') {
-            filtered = filtered.filter((n: Notification) => !n.isRead);
-        } else if (readFilter === 'read') {
-            filtered = filtered.filter((n: Notification) => n.isRead);
-        }
-        
-        // Priority filter
-        const priority = this.selectedPrioritySignal();
-        if (priority !== 'all') {
-            filtered = filtered.filter((n: Notification) => n.priority === priority);
-        }
-        
-        return filtered;
+        return [...this.allNotifications()];
     });
     
     // Make page state reactive
