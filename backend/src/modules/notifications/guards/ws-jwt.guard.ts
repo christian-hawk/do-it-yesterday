@@ -47,7 +47,7 @@ export class WsJwtGuard implements CanActivate {
      * @param client - Socket.IO client
      * @returns Token string or null
      */
-    private extractTokenFromClient(client: Socket): string | null {
+    public extractTokenFromClient(client: Socket): string | null {
         // 1. Check Socket.IO auth object (preferred method for Socket.IO v4+)
         const authToken = (client.handshake.auth as any)?.token;
         if (authToken) {

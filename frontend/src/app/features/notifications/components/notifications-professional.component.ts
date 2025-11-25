@@ -182,7 +182,7 @@ interface NotificationGroup {
                                         <i [class]="tab.icon"></i>
                                     </span>
                                     <span>{{ tab.label }}</span>
-                                    @if (tab.count > 0) {
+                                    @if (tab.category === 'all' && tab.count > 0) {
                                         <span class="px-2 py-0.5 text-xs rounded-full bg-white text-gray-700 font-medium">{{ tab.count }}</span>
                                     }
                                 </button>

@@ -38,6 +38,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
         private readonly notificationService: NotificationService,
         private readonly configService: ConfigService,
         private readonly jwtService: JwtService,
+        private readonly wsJwtGuard: WsJwtGuard,
     ) {}
 
     /**
@@ -49,7 +50,7 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
     async handleConnection(@ConnectedSocket() client: Socket) {
         try {
             // Extract and validate token
-            const token = this.extractToken(client);
+            const token = this.wsJwtGuard.extractTokenFromClient(client);
             if (!token) {
                 this.logger.warn('Connection attempt without token');
                 client.disconnect();
@@ -191,33 +192,5 @@ export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisco
         }
     }
 
-    /**
-     * Extracts JWT token from client handshake.
-     * Similar to REST API's extractTokenFromHeader, but adapted for WebSocket.
-     *
-     * @param client - Socket.IO client
-     * @returns Token string or null
-     */
-    private extractToken(client: Socket): string | null {
-        // 1. Check Socket.IO auth object (preferred method for Socket.IO v4+)
-        const authToken = (client.handshake.auth as any)?.token;
-        if (authToken) {
-            return authToken;
-        }
-
-        // 2. Check authorization header (same as REST API)
-        const [type, token] = client.handshake.headers.authorization?.split(' ') ?? [];
-        if (type === 'Bearer' && token) {
-            return token;
-        }
-
-        // 3. Fallback: Check query parameter (for backward compatibility)
-        const tokenFromQuery = client.handshake.query.token as string;
-        if (tokenFromQuery) {
-            return tokenFromQuery;
-        }
-
-        return null;
-    }
 }
 
