@@ -4,17 +4,17 @@ An automated document processing pipeline that combines OCR (AWS Textract) and E
 
 ## Overview
 
-This system processes PDF and Excel documents through a serverless pipeline that:
-1. **Detects file type** automatically (PDF, XLS, XLSX) via extension and MIME validation
+This system processes PDF, Excel, and JPEG documents through a serverless pipeline that:
+1. **Detects file type** automatically (PDF, XLS, XLSX, JPEG) via extension and MIME validation
 2. **Extracts text/data** using appropriate method:
-   - **PDFs**: AWS Textract OCR (handles 73-page documents in ~90s)
+   - **PDFs/JPEGs**: AWS Textract OCR (handles 73-page documents in ~90s)
    - **Excel files**: Pandas-based parsing with intelligent header detection and markdown conversion
 3. Extracts structured data matching a user-provided JSON Schema using Google Gemini 2.5 Pro (~220s)
 4. Stores results in S3 and provides status tracking via DynamoDB
 5. Exposes a REST API for asynchronous job management
 
 **Key Features:**
-- ✅ Multi-format support: PDF, XLS, XLSX with automatic file type detection
+- ✅ Multi-format support: PDF, XLS, XLSX, JPEG with automatic file type detection
 - ✅ Async processing with AWS Step Functions orchestration
 - ✅ Modular architecture (swap OCR or LLM providers easily)
 - ✅ JSON Schema-driven extraction
@@ -87,14 +87,15 @@ This system processes PDF and Excel documents through a serverless pipeline that
 
 **Components:**
 - **API Handler**: Validates requests (including JSON Schema Draft 7 validation), creates jobs, starts Step Functions
-- **File Type Detection Task**: Automatically detects document type (PDF, XLS, XLSX)
+- **File Type Detection Task**: Automatically detects document type (PDF, XLS, XLSX, JPEG)
   - Uses file extension + MIME type validation
   - Routes to appropriate processing path via Choice state
   - Updates DynamoDB with detected `inputType`
 - **Choice State**: Routes documents based on detected file type
   - **PDF path**: → Doc Type Validation → OCR Task → LLM
+  - **JPEG path**: → OCR Task → LLM
   - **Excel path**: → XLS to Markdown Task → LLM
-- **OCR Task** (PDF only): Uses AWS Textract (async API) with Textractor library for markdown extraction
+- **OCR Task** (PDF/JPEG): Uses AWS Textract (async API) with Textractor library for markdown extraction
   - Lambda Layer: Textractor + pandas (~32MB) for `to_markdown()` support
   - Features: TABLES, FORMS, LAYOUT, SIGNATURES for structured text extraction
 - **XLS to Markdown Task** (Excel only): Converts Excel files to markdown format
@@ -299,6 +300,7 @@ curl -X POST "${API_ENDPOINT}/jobs" \
 
 **Supported File Types:**
 - **PDF**: `.pdf` files (uses OCR via Textract)
+- **JPEG**: `.jpeg`, `.jpg` files (uses OCR via Textract)
 - **Excel**: `.xls`, `.xlsx` files (uses pandas-based parsing)
 
 **Schema Requirements:**
@@ -329,6 +331,7 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
   "callbackUrl": "https://webhook.site/your-unique-id",
   "webhookDelivered": true,
   "webhookDeliveredAt": "2025-10-03T14:32:15Z",
+  "inputType": "PDF",
   "confidence": 98.97,
   "resultUrl": "s3://doc-pipe-poc-bucket/results/abc123def456/extracted-data.json",
   "ocrProcessingTimeSeconds": 92.5,
@@ -358,6 +361,7 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
   "callbackUrl": "https://webhook.site/your-unique-id",
   "webhookDelivered": true,
   "webhookDeliveredAt": "2025-10-03T14:35:20Z",
+  "inputType": "PDF",
   "confidence": 97.50,
   "resultUrl": "s3://doc-pipe-poc-bucket/results/def789ghi012/extracted-data.json",
   "ocrProcessingTimeSeconds": 88.3,
@@ -382,8 +386,13 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
 **Status Values:**
 - `PENDING`: Job queued, not started
 - `RUNNING`: OCR or LLM processing in progress
-- `COMPLETED`: Processing finished, results available (check `validationResult` and `docTypeValidation` for quality)
+- `COMPLETED`: Processing finished, results available (check `validationResult` for quality; `docTypeValidation` available for PDFs)
 - `FAILED`: Processing failed due to technical error, see `errorMessage`
+
+**Note on Optional Fields:**
+- `confidence`, `ocrProcessingTimeSeconds`: Only present for PDF/JPEG (OCR path)
+- `docTypeValidation`: Only present for PDF
+- Excel files (XLS/XLSX) do not include OCR-related fields
 
 ### Retrieve Results
 
@@ -401,12 +410,13 @@ cat result.json | jq .
 
 When your job completes or fails, the system automatically POSTs to your `callbackUrl`:
 
-**Success Payload:**
+**Success Payload (PDF example):**
 ```json
 {
   "jobId": "abc123def456",
   "status": "COMPLETED",
   "timestamp": "2025-10-03T14:32:15Z",
+  "inputType": "PDF",
   "confidence": 98.97,
   "resultUrl": "s3://bucket/results/abc123def456/extracted-data.json",
   "ocrProcessingTimeSeconds": 92.5,
