@@ -56,6 +56,38 @@ def failed_event():
     }
 
 
+@pytest.fixture
+def completed_event_with_failed_doc_type_but_valid_schema():
+    """Sample Step Functions event for COMPLETED job with failed doc type but valid schema.
+
+    Business scenario: Pipeline completed OCR/LLM processing successfully, document type
+    validation failed (wrong document title), but schema extraction was valid. Both
+    validation results are independent and reported separately to the webhook consumer.
+    """
+    return {
+        'jobId': 'test-job-doc-type',
+        'callbackUrl': 'https://api.example.com/webhook',
+        'status': 'COMPLETED',
+        'resultUrl': 's3://bucket/results/test-job-doc-type.json',
+        'confidence': 92.0,
+        'ocrProcessingTimeSeconds': 2.8,
+        'llmProcessingTimeSeconds': 5.1,
+        'llmTokenUsage': {
+            'promptTokens': 160,
+            'completionTokens': 25
+        },
+        'validationResult': {
+            'validation_status': 'VALID',
+            'validation_error': None
+        },
+        'docTypeValidation': {
+            'valid': False,
+            'reason': "Expected title 'Invoice' not found in document",
+            'title_found': False
+        }
+    }
+
+
 def test_webhook_completed_payload_structure(mock_env, mock_requests, mock_dynamodb_client, completed_event):
     """Test that webhook payload for COMPLETED status includes all required fields."""
     from src.lambdas.webhook_task.handler import lambda_handler
@@ -561,23 +593,48 @@ def test_completed_webhook_includes_low_confidence(mock_env, mock_requests, mock
     assert payload['confidence'] == 72.0
 
 
-def test_build_webhook_payload_rejected(mock_env):
-    """Test webhook payload builder for REJECTED status."""
-    from src.lambdas.webhook_task.handler import build_webhook_payload
+# ============================================================================
+# Document Type Validation Tests (Consolidated)
+# ============================================================================
+# Business Rule: When document type validation fails, the pipeline continues
+# processing (OCR/LLM) and marks the job as COMPLETED. The docTypeValidation
+# result is included in the webhook payload as a separate field alongside
+# validationResult (schema validation). Both validations are independent.
+# ============================================================================
 
-    event = {
-        'jobId': 'test-789',
-        'status': 'REJECTED',
-        'rejectionReason': 'Document type: schema.title not provided'
-    }
 
-    payload = build_webhook_payload(event)
+def test_webhook_includes_complete_doc_type_validation(
+    mock_env, mock_requests, mock_dynamodb_client,
+    completed_event_with_failed_doc_type_but_valid_schema
+):
+    """Test webhook payload includes complete docTypeValidation object.
 
-    assert payload['jobId'] == 'test-789'
-    assert payload['status'] == 'REJECTED'
-    assert 'timestamp' in payload
-    assert payload['rejectionReason'] == 'Document type: schema.title not provided'
-    # Should NOT include success or failure fields
-    assert 'resultUrl' not in payload
-    assert 'confidence' not in payload
-    assert 'errorMessage' not in payload
+    Business Rule: docTypeValidation must be included in webhook
+    payload alongside validationResult to allow consumers to make decisions
+    based on both validation types. Job status is COMPLETED even when doc type fails.
+
+    This tests the core behavior: independent validations, COMPLETED status despite
+    doc type mismatch.
+    """
+    from src.lambdas.webhook_task.handler import lambda_handler
+
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_requests.post.return_value = mock_response
+
+    lambda_handler(completed_event_with_failed_doc_type_but_valid_schema, None)
+
+    payload = mock_requests.post.call_args[1]['json']
+
+    # Verify both validation types in payload (independent reporting)
+    assert 'docTypeValidation' in payload
+    assert 'validationResult' in payload
+
+    # Verify docTypeValidation structure matches event
+    expected_doc_type = completed_event_with_failed_doc_type_but_valid_schema['docTypeValidation']
+    assert payload['docTypeValidation'] == expected_doc_type
+
+    # Verify job status is COMPLETED despite invalid doc type
+    assert payload['status'] == 'COMPLETED'
+
+

@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { ProductRepository, MpdDocumentsRepository } from '../repositories';
-import { ProductEntity } from '../entities';
+import { ProductEntity, ProductOrganizationRoleEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
@@ -18,6 +20,8 @@ export class ProductService {
         private readonly mpdDocumentsRepository: MpdDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
+        @InjectRepository(ProductOrganizationRoleEntity)
+        private readonly productOrganizationRoleRepository: Repository<ProductOrganizationRoleEntity>,
     ) {}
 
     /**
@@ -361,7 +365,7 @@ export class ProductService {
             if (extractedData.products && Array.isArray(extractedData.products)) {
                 for (const productBrand of extractedData.products) {
                     if (
-                        !productBrand.product_brand_name ||
+                        !productBrand.product_name ||
                         !productBrand.variants ||
                         !Array.isArray(productBrand.variants)
                     ) {
@@ -372,7 +376,7 @@ export class ProductService {
                         await this.processOrganizationsFromVariant(variant, organizationMap, manager);
 
                         const productId = await this.processProductFromVariant(
-                            productBrand.product_brand_name,
+                            productBrand.product_name,
                             productBrand.alternate_name,
                             variant,
                             organizationMap,
@@ -553,23 +557,48 @@ export class ProductService {
 
         const dinNpnOwnerName = variant.din_npn_owner?.organization_name || 'NA';
         const dinNpnOwnerId = dinNpnOwnerName ? organizationMap.get(dinNpnOwnerName) || null : null;
-        const { sizeValue, sizeUnit } = this.parseSizeAndUnit(variant.size);
+        
+        // Extract size from package_quantity if available, otherwise fall back to variant.size
+        let sizeValue: number | null = null;
+        let sizeUnit: SizeUnit | null = null;
+        
+        if (variant.package_quantity?.value && variant.package_quantity?.unit) {
+            sizeValue = variant.package_quantity.value;
+            // Map the unit string to SizeUnit enum
+            const unitLower = variant.package_quantity.unit.toLowerCase();
+            if (unitLower.includes('vial')) {
+                sizeUnit = SizeUnit.VIALS;
+            } else if (unitLower.includes('tablet')) {
+                sizeUnit = SizeUnit.TABLETS;
+            } else if (unitLower.includes('capsule')) {
+                sizeUnit = SizeUnit.CAPSULES;
+            } else if (unitLower.includes('bottle')) {
+                sizeUnit = SizeUnit.BOTTLES;
+            } else if (unitLower.includes('carton') || unitLower.includes('pack') || unitLower.includes('box')) {
+                sizeUnit = SizeUnit.BOXES;
+            }
+        } else {
+            // Fallback to parsing variant.size
+            const parsed = this.parseSizeAndUnit(variant.size);
+            sizeValue = parsed.sizeValue;
+            sizeUnit = parsed.sizeUnit;
+        }
 
         // Use product_number (client_product_number) as the unique identifier for variants
         // Fall back to product_name only if product_number is not available
-        let existing;
-        if (variant.product_number) {
-            existing = await manager.query(
-                `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
-                [variant.product_number],
-            );
-        } else {
+        // let existing;
+        // if (variant.product_number) {
+        //     existing = await manager.query(
+        //         `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
+        //         [variant.product_number],
+        //     );
+        // } else {
             // Fallback: If no product_number, use case-insensitive product_name lookup
-            existing = await manager.query(
+        let  existing = await manager.query(
                 `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
                 [productBrandName],
             );
-        }
+        // }
 
         let productId: string;
         if (existing && existing.length > 0) {
@@ -584,12 +613,13 @@ export class ProductService {
                     din = $7,
                     npn = $8,
                     active_ingredients = $9,
-                    shelf_life_months = $10,
-                    schedule = $11,
-                    labelled_storage_conditions = $12,
-                    mah_organization_id = $13,
-                    batch_sizes = $14,
-                    general_comments = $15,
+                    dosage_strength = $10,
+                    shelf_life_months = $11,
+                    schedule = $12,
+                    labelled_storage_conditions = $13,
+                    mah_organization_id = $14,
+                    batch_sizes = $15,
+                    general_comments = $16,
                     updated_at = NOW()
                 WHERE id = $1 AND deleted_at IS NULL`,
                 [
@@ -601,7 +631,8 @@ export class ProductService {
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
-                    variant.active_ingredient_and_strength || null,
+                    variant.active_ingredient || null,
+                    variant.dosage_strength || null,
                     variant.shelf_life_months || null,
                     this.getScheduleEnum(variant.schedule || 'NA'),
                     variant.storage_conditions || null,
@@ -615,10 +646,10 @@ export class ProductService {
             const result = await manager.query(
                 `INSERT INTO products (
                     product_name, alternate_name, client_product_number, size, size_unit, dosage_form,
-                    din, npn, active_ingredients, shelf_life_months, schedule, labelled_storage_conditions,
+                    din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule, labelled_storage_conditions,
                     mah_organization_id, batch_sizes, general_comments
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
                 RETURNING id`,
                 [
                     productBrandName,
@@ -629,7 +660,8 @@ export class ProductService {
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
-                    variant.active_ingredient_and_strength || null,
+                    variant.active_ingredient || null,
+                    variant.dosage_strength || null,
                     variant.shelf_life_months || null,
                     this.getScheduleEnum(variant.schedule || 'NA'),
                     variant.storage_conditions || null,
@@ -935,7 +967,7 @@ export class ProductService {
         if (
             variant.confirmatory_finished_product_specification_and_revision &&
             variant.confirmatory_finished_product_specification_and_revision !==
-                variant.finished_product_specification_and_revision
+            variant.finished_product_specification_and_revision
         ) {
             const specParts = this.parseSpecificationString(
                 variant.confirmatory_finished_product_specification_and_revision,
@@ -1331,5 +1363,37 @@ export class ProductService {
                 );
             }
         }
+    }
+
+    /**
+     * Get all TESTER organizations associated with a specific product
+     *
+     * @param productId - The product ID
+     * @returns Promise containing array of TESTER organizations
+     * @throws {NotFoundException} When product is not found
+     */
+    async getTesterOrganizationsForProduct(productId: string): Promise<any[]> {
+        // First verify the product exists
+        const product = await this.findOne(productId);
+        if (!product) {
+            throw new NotFoundException(`Product with ID ${productId} not found`);
+        }
+
+        // Get all organization roles for this product with TESTER type
+        const testerRoles = await this.productOrganizationRoleRepository.find({
+            where: {
+                productId,
+                roleType: OrganizationType.TESTER,
+            },
+            relations: ['organization'],
+        });
+
+        // Map to return organization details
+        return testerRoles.map((role) => ({
+            id: role.organization.id,
+            organizationName: role.organization.organizationName,
+            address: role.organization.address,
+            country: role.organization.country,
+        }));
     }
 }

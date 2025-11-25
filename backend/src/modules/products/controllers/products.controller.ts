@@ -33,6 +33,7 @@ import {
 import { ProductService } from '../services/products.service';
 import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
 import { ProductTestingRequirementsService } from '../services/product-testing-requirements.service';
+import { ProductSampleRequirementsService } from '../services/product-sample-requirements.service';
 import { SpecificationsService } from '../services/specifications.service';
 import { PackagingComponentsService } from '../services/packaging-components.service';
 import { BatchRecordsService } from '../services/batch-records.service';
@@ -40,6 +41,7 @@ import { ChangeControlFormsService } from '../services/change-control-forms.serv
 import { DeviationsService } from '../services/deviations.service';
 import {
     ProductTestingRequirementsEntity,
+    ProductSampleRequirementsEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     BatchRecordsEntity,
@@ -47,6 +49,7 @@ import {
     DeviationsEntity,
 } from '../entities';
 import { OrganizationType } from '@qc/shared/enums';
+import { OrganizationService } from '@qc/modules/organizations/services/organizations.service';
 
 @ApiTags('Products')
 @Controller('products')
@@ -57,13 +60,15 @@ export class ProductController {
         private readonly productService: ProductService,
         private readonly productOrganizationRoleService: ProductOrganizationRoleService,
         private readonly productTestingRequirementsService: ProductTestingRequirementsService,
+        private readonly productSampleRequirementsService: ProductSampleRequirementsService,
         private readonly specificationsService: SpecificationsService,
         private readonly packagingComponentsService: PackagingComponentsService,
         private readonly batchRecordsService: BatchRecordsService,
         private readonly changeControlFormsService: ChangeControlFormsService,
         private readonly deviationsService: DeviationsService,
         private readonly mlJobStatusService: MLJobStatusService,
-    ) {}
+        private readonly organizationService: OrganizationService,
+    ) { }
 
     @Post()
     @ApiOperation({ summary: 'Create a new product' })
@@ -355,6 +360,100 @@ export class ProductController {
         await this.productTestingRequirementsService.remove(requirementId);
     }
 
+    // Sample Requirements endpoints
+    @Get(':id/sample-requirements')
+    @ApiOperation({ summary: 'Get sample requirements for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Sample requirements retrieved successfully',
+        type: [ProductSampleRequirementsEntity],
+    })
+    async getSampleRequirements(@Param('id', ParseUUIDPipe) id: string): Promise<ProductSampleRequirementsEntity[]> {
+        // Verify product exists first
+        await this.productService.findOne(id);
+
+        const requirements = await this.productSampleRequirementsService.findByProductId(id);
+        return plainToInstance(ProductSampleRequirementsEntity, requirements);
+    }
+
+    @Post(':id/sample-requirements')
+    @ApiOperation({ summary: 'Add sample requirement to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductSampleRequirementsEntity })
+    @ApiResourceResponse(ProductSampleRequirementsEntity, { status: 201 })
+    async addSampleRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ProductSampleRequirementsEntity>,
+    ): Promise<ProductSampleRequirementsEntity> {
+        const requirement = await this.productSampleRequirementsService.create({
+            ...body,
+            productId: id,
+        });
+        return plainToInstance(ProductSampleRequirementsEntity, requirement);
+    }
+
+    @Patch(':id/sample-requirements/:requirementId')
+    @ApiOperation({ summary: 'Update sample requirement for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'requirementId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductSampleRequirementsEntity })
+    @ApiResourceResponse(ProductSampleRequirementsEntity)
+    async updateSampleRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('requirementId', ParseUUIDPipe) requirementId: string,
+        @Body() body: Partial<ProductSampleRequirementsEntity>,
+    ): Promise<ProductSampleRequirementsEntity> {
+        const requirement = await this.productSampleRequirementsService.update(requirementId, body);
+        return plainToInstance(ProductSampleRequirementsEntity, requirement);
+    }
+
+    @Delete(':id/sample-requirements/:requirementId')
+    @ApiOperation({ summary: 'Remove sample requirement from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'requirementId', type: 'string', format: 'uuid' })
+    async removeSampleRequirement(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('requirementId', ParseUUIDPipe) requirementId: string,
+    ): Promise<void> {
+        await this.productSampleRequirementsService.remove(requirementId);
+    }
+
+    @Post('sample-request-form/data')
+    @ApiOperation({ summary: 'Get sample request form data for selected products' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                productIds: {
+                    type: 'array',
+                    items: { type: 'string', format: 'uuid' },
+                    description: 'Array of product IDs to include in the sample request form',
+                },
+            },
+            required: ['productIds'],
+        },
+    })
+    async getSampleRequestFormData(@Body() body: { productIds: string[] }): Promise<any> {
+        // Fetch products and their sample requirements
+        const productsWithRequirements = await Promise.all(
+            body.productIds.map(async (productId) => {
+                const product = await this.productService.findOne(productId);
+                const sampleRequirements = await this.productSampleRequirementsService.findByProductId(productId);
+                return {
+                    product,
+                    sampleRequirements,
+                };
+            }),
+        );
+
+        return {
+            data: productsWithRequirements,
+            generatedDate: new Date().toISOString(),
+        };
+    }
+
+
     // Specifications endpoints
     @Get(':id/specifications')
     @ApiOperation({ summary: 'Get specifications for a product' })
@@ -608,6 +707,29 @@ export class ProductController {
         @Param('deviationId', ParseUUIDPipe) deviationId: string,
     ): Promise<void> {
         await this.deviationsService.remove(deviationId);
+    }
+
+    @Get(':id/tester-organizations')
+    @ApiOperation({ summary: 'Get all TESTER organizations for a specific product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid', description: 'Product ID' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of TESTER organizations associated with the product',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    organizationName: { type: 'string' },
+                    address: { type: 'string' },
+                    country: { type: 'string' },
+                },
+            },
+        },
+    })
+    async getTesterOrganizationsForProduct(@Param('id') productId: string) {
+        return this.productService.getTesterOrganizationsForProduct(productId);
     }
 
     @Patch(':id')

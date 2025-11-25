@@ -99,6 +99,16 @@ class GetJobResponse(BaseModel):
         alias="webhookDeliveredAt",
         description="ISO 8601 timestamp of webhook delivery (only present if webhook was delivered)"
     )
+    validation_result: Optional[Dict[str, Any]] = Field(
+        None,
+        alias="validationResult",
+        description="Validation outcome: {validation_status: 'VALID'|'LOW_CONFIDENCE', validation_error: str|None}"
+    )
+    doc_type_validation: Optional[Dict[str, Any]] = Field(
+        None,
+        alias="docTypeValidation",
+        description="Document type validation result: {valid: bool, reason: str, title_found: bool, page_text_preview: str}"
+    )
 
     class Config:
         populate_by_name = True
@@ -113,3 +123,54 @@ class GetJobResponse(BaseModel):
                 "webhookDeliveredAt": "2025-10-03T14:30:00Z"
             }
         }
+
+
+class GetJobResponseFinished(GetJobResponse):
+    """GET /jobs/{jobId} response when status is COMPLETED or FAILED.
+    
+    When the process has finished, all fields are required except error_message.
+    """
+    confidence: float = Field(
+        ...,
+        ge=0.0,
+        le=100.0,
+        alias="confidence",
+        description="OCR confidence score"
+    )
+    result_url: str = Field(
+        ...,
+        alias="resultUrl",
+        description="S3 URL of extracted JSON"
+    )
+    ocr_processing_time_seconds: float = Field(
+        ...,
+        alias="ocrProcessingTimeSeconds",
+        description="OCR processing time in seconds"
+    )
+    llm_processing_time_seconds: float = Field(
+        ...,
+        alias="llmProcessingTimeSeconds",
+        description="LLM processing time in seconds"
+    )
+    llm_token_usage: dict = Field(
+        ...,
+        alias="llmTokenUsage",
+        description="LLM token usage metrics"
+    )
+    webhook_delivered: bool = Field(
+        ...,
+        alias="webhookDelivered",
+        description="Whether webhook was successfully delivered"
+    )
+    validation_result: Dict[str, Any] = Field(
+        ...,
+        alias="validationResult",
+        description="Validation outcome: {validation_status: 'VALID'|'LOW_CONFIDENCE', validation_error: str|None}"
+    )
+    doc_type_validation: Dict[str, Any] = Field(
+        ...,
+        alias="docTypeValidation",
+        description="Document type validation result: {valid: bool, reason: str, title_found: bool, page_text_preview: str}"
+    )
+    # error_message remains optional (only present in FAILED)
+

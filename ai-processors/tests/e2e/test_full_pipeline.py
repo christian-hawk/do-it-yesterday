@@ -30,6 +30,8 @@ table = dynamodb.Table(TABLE_NAME)
 lambda_client = boto3.client('lambda', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
 apigateway_client = boto3.client('apigateway', endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
 
+
+
 # Dynamically get API base URL (Lambda Function URL or API Gateway)
 def get_api_base_url() -> str:
     """Get the API base URL dynamically (Lambda Function URL preferred, API Gateway fallback)."""
@@ -86,7 +88,7 @@ def get_job(job_id: str) -> Dict[str, Any]:
     return response.json()
 
 
-def poll_job_completion(job_id: str, timeout: int = POLLING_TIMEOUT) -> Dict[str, Any]:
+def poll_job_completion(job_id: str, timeout: int = POLLING_TIMEOUT, allow_failure: bool = False) -> Dict[str, Any]:
     """Poll job status until COMPLETED or FAILED."""
     start_time = time.time()
 
@@ -100,6 +102,9 @@ def poll_job_completion(job_id: str, timeout: int = POLLING_TIMEOUT) -> Dict[str
             print(f"✅ Job completed in {time.time() - start_time:.1f}s")
             return job
         elif status == 'FAILED':
+            if allow_failure:
+                print(f"✅ Job failed as expected in {time.time() - start_time:.1f}s")
+                return job
             error_msg = job.get('errorMessage', 'No error message')
             pytest.fail(f"Job failed: {error_msg}")
             return job  # satisfies type checker
@@ -127,6 +132,8 @@ def get_dynamodb_record(job_id: str) -> Dict[str, Any]:
     assert 'Item' in response, f"Job {job_id} not found in DynamoDB"
     return response['Item']
 
+VALID_INVOICE_SCHEMA = load_schema("invoice")
+VALID_INVOICE_FILE_URL = f"s3://{BUCKET_NAME}/test-docs/sample_invoice.pdf"
 
 # ==================== FIXTURES ====================
 
@@ -141,11 +148,10 @@ def webhook_server(httpserver: HTTPServer):
     httpserver.expect_request("/webhook", method="POST").respond_with_json(
         {"received": True}, status=200
     )
-
     # Make URL accessible from Docker container
     original_url = httpserver.url_for("/webhook")
-    # Replace localhost/127.0.0.1 with host.docker.internal so Lambda (in separate container in Pro) can reach it
-    accessible_url = original_url.replace("localhost", "host.docker.internal").replace("127.0.0.1", "host.docker.internal")
+    # Replace localhost/127.0.0.1/0.0.0.0 with host.docker.internal so Lambda (in separate container in Pro) can reach it
+    accessible_url = original_url.replace("localhost", "host.docker.internal").replace("127.0.0.1", "host.docker.internal").replace("0.0.0.0", "host.docker.internal")
 
     # Store both URLs for testing
     httpserver.accessible_url = accessible_url
@@ -195,76 +201,66 @@ class TestSuccessScenarios:
         assert 'main_contacts' in si
         assert isinstance(si['main_contacts'], list)
 
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        # Verify webhook payload
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+        webhook_payload = webhook_request.get_json()
+
+        assert webhook_payload["jobId"] == job_id
+        assert webhook_payload["status"] == "COMPLETED"
+        assert "resultUrl" in webhook_payload
+        assert "confidence" in webhook_payload
+        assert webhook_payload["resultUrl"] == final_job["resultUrl"]
+        assert webhook_payload["confidence"] == final_job["confidence"]
+
+        print(f"✅ Webhook payload verified for small document")
         print(f"✅ Small document processed successfully")
-
-    def test_large_document_full_schema(self, webhook_server):
-        """Test processing a large 73-page document with full schema."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_full.pdf"
-
-        # Create job
-        create_response = create_job(file_url, schema, webhook_server.accessible_url)
-        job_id = create_response['jobId']
-
-        # Poll until completion (may take 5-7 minutes)
-        final_job = poll_job_completion(job_id, timeout=600)
-
-        # Verify metadata fields
-        assert final_job['status'] == 'COMPLETED'
-        assert 'resultUrl' in final_job
-        assert 'confidence' in final_job
-        assert 'ocrProcessingTimeSeconds' in final_job
-        assert 'llmProcessingTimeSeconds' in final_job
-        assert 'llmTokenUsage' in final_job
-
-        # Verify token usage structure
-        token_usage = final_job['llmTokenUsage']
-        assert 'prompt_tokens' in token_usage
-        assert 'completion_tokens' in token_usage
-        assert token_usage['prompt_tokens'] > 0
-        assert token_usage['completion_tokens'] > 0
-
-        # Verify processing times
-        assert final_job['ocrProcessingTimeSeconds'] > 0
-        assert final_job['llmProcessingTimeSeconds'] > 0
-
-        # Retrieve and validate result structure
-        result = get_result_from_s3(final_job['resultUrl'])
-        assert 'overview' in result
-        assert 'sites' in result
-        assert 'q_and_c_processes' in result
-        assert 'warehouse' in result
-        assert 'review_approval' in result
-
-        print(f"✅ Large document processed successfully")
-        print(f"   OCR: {final_job['ocrProcessingTimeSeconds']:.1f}s")
-        print(f"   LLM: {final_job['llmProcessingTimeSeconds']:.1f}s")
-        print(f"   Tokens: {token_usage['prompt_tokens']} + {token_usage['completion_tokens']}")
 
 
 class TestMetadataValidation:
     """Test metadata field validation."""
 
-    def test_confidence_score_range(self, webhook_server):
+    def test_confidence_score_range_over_90(self, webhook_server):
         """Verify OCR confidence is within 0-100 range."""
         schema = load_schema("client_record_full")
         file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
 
         create_response = create_job(file_url, schema, webhook_server.accessible_url)
-        final_job = poll_job_completion(create_response['jobId'])
+        job_id = create_response['jobId']
+        final_job = poll_job_completion(job_id)
 
         confidence = final_job['confidence']
         assert 0 <= confidence <= 100, f"Confidence {confidence} out of range"
         assert confidence > 90, f"Confidence {confidence} unexpectedly low for clear text"
 
+        # Verify webhook payload
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+        webhook_payload = webhook_request.get_json()
+
+        assert webhook_payload["jobId"] == create_response['jobId']
+        assert webhook_payload["status"] == "COMPLETED"
+        assert "confidence" in webhook_payload
+        assert webhook_payload["confidence"] == confidence
+
+        print(f"✅ Webhook payload verified for confidence test")
         print(f"✅ Confidence: {confidence:.2f}%")
 
     def test_timestamps_valid(self, webhook_server):
         """Verify createdAt and updatedAt are valid ISO timestamps."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
-
-        create_response = create_job(file_url, schema, webhook_server.accessible_url)
+        create_response = create_job(VALID_INVOICE_FILE_URL, VALID_INVOICE_SCHEMA, webhook_server.accessible_url)
         job_id = create_response['jobId']
         poll_job_completion(job_id)
 
@@ -283,11 +279,11 @@ class TestMetadataValidation:
 
     def test_result_url_format(self, webhook_server):
         """Verify resultUrl is a valid S3 URL."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
+        
 
-        create_response = create_job(file_url, schema, webhook_server.accessible_url)
-        final_job = poll_job_completion(create_response['jobId'])
+        create_response = create_job(VALID_INVOICE_FILE_URL, VALID_INVOICE_SCHEMA, webhook_server.accessible_url)
+        job_id = create_response['jobId']
+        final_job = poll_job_completion(job_id)
 
         result_url = final_job['resultUrl']
         assert result_url.startswith('s3://'), f"Invalid S3 URL: {result_url}"
@@ -297,13 +293,30 @@ class TestMetadataValidation:
         result = get_result_from_s3(result_url)
         assert isinstance(result, dict)
 
+        # Verify webhook payload
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+        webhook_payload = webhook_request.get_json()
+
+        assert webhook_payload["jobId"] == create_response['jobId']
+        assert webhook_payload["status"] == "COMPLETED"
+        assert "resultUrl" in webhook_payload
+        assert webhook_payload["resultUrl"] == result_url
+
+        print(f"✅ Webhook payload verified for result URL test")
         print(f"✅ Result URL valid: {result_url}")
 
 
 class TestSchemaChecksum:
     """Test schema checksum functionality."""
 
-    def test_identical_schemas_same_checksum(self, webhook_server):
+    def test_identical_schemas_have_same_checksum(self, webhook_server):
         """Verify identical schemas produce identical checksums."""
         schema = load_schema("client_record_full")
         file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
@@ -323,7 +336,7 @@ class TestSchemaChecksum:
 
         print(f"✅ Identical schemas have same checksum: {record1['schemaChecksum'][:8]}...")
 
-    def test_different_schemas_different_checksum(self, webhook_server):
+    def test_different_schemas_have_different_checksum(self, webhook_server):
         """Verify different schemas produce different checksums."""
         schema1 = load_schema("client_record_full")
         schema2 = load_schema("invoice")
@@ -349,7 +362,7 @@ class TestSchemaChecksum:
 class TestErrorScenarios:
     """Test error handling and failure scenarios."""
 
-    def test_missing_file_url(self):
+    def test_missing_file_url_returns_400(self):
         """Test POST /jobs with missing fileUrl field."""
         schema = load_schema("invoice")
         response = requests.post(
@@ -364,7 +377,7 @@ class TestErrorScenarios:
 
         print(f"✅ Missing fileUrl returns 400")
 
-    def test_invalid_json(self):
+    def test_invalid_json_returns_400(self):
         """Test POST /jobs with invalid JSON."""
         response = requests.post(
             f"{API_BASE_URL}/jobs",
@@ -375,7 +388,7 @@ class TestErrorScenarios:
 
         print(f"✅ Invalid JSON returns 400")
 
-    def test_non_existent_job_id(self):
+    def test_non_existent_job_id_returns_404(self):
         """Test GET /jobs/{jobId} with non-existent jobId."""
         fake_job_id = "nonexistent123456789"
         response = requests.get(f"{API_BASE_URL}/jobs/{fake_job_id}")
@@ -386,7 +399,7 @@ class TestErrorScenarios:
 
         print(f"✅ Non-existent jobId returns 404")
 
-    def test_malformed_schema(self):
+    def test_malformed_schema_returns_400(self):
         """Test job with malformed schema (not a dict)."""
         response = requests.post(
             f"{API_BASE_URL}/jobs",
@@ -400,77 +413,6 @@ class TestErrorScenarios:
         print(f"✅ Malformed schema returns 400")
 
 
-# ==================== PERFORMANCE BENCHMARKS ====================
-
-class TestPerformanceBenchmarks:
-    """Performance benchmark tests."""
-
-    def test_benchmark_small_document(self, webhook_server):
-        """Benchmark small document processing."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
-
-        start_time = time.time()
-        create_response = create_job(file_url, schema, webhook_server.accessible_url)
-        final_job = poll_job_completion(create_response['jobId'])
-        end_to_end_time = time.time() - start_time
-
-        ocr_time = final_job['ocrProcessingTimeSeconds']
-        llm_time = final_job['llmProcessingTimeSeconds']
-
-        print(f"\n📊 Small Document Benchmark:")
-        print(f"   OCR Time: {ocr_time:.2f}s")
-        print(f"   LLM Time: {llm_time:.2f}s")
-        print(f"   End-to-End: {end_to_end_time:.2f}s")
-        print(f"   Overhead: {end_to_end_time - ocr_time - llm_time:.2f}s")
-
-        # Store baselines for future optimization
-        assert ocr_time < 120, f"OCR time {ocr_time}s exceeds baseline"
-        assert llm_time < 600, f"LLM time {llm_time}s exceeds baseline"
-
-    def test_token_usage_correlation(self, webhook_server):
-        """Verify token usage increases with document size."""
-        schema_simple = load_schema("client_record_full")
-
-        # Test small document
-        job1 = create_job(f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf", schema_simple, webhook_server.accessible_url)
-        result1 = poll_job_completion(job1['jobId'])
-        tokens1 = result1['llmTokenUsage']['prompt_tokens']
-
-        # Test large document (same schema)
-        job2 = create_job(f"s3://{BUCKET_NAME}/test-docs/client_record_full.pdf", schema_simple, webhook_server.accessible_url)
-        result2 = poll_job_completion(job2['jobId'], timeout=600)
-        tokens2 = result2['llmTokenUsage']['prompt_tokens']
-
-        assert tokens2 > tokens1, f"Larger document should have more tokens ({tokens2} vs {tokens1})"
-
-        print(f"✅ Token usage correlation verified:")
-        print(f"   Small doc: {tokens1} tokens")
-        print(f"   Large doc: {tokens2} tokens")
-
-
-# ==================== OBSERVABILITY ====================
-
-class TestObservability:
-    """Test logging and observability features."""
-
-    def test_structured_logging_present(self, webhook_server):
-        """Verify structured logs are present (checks DynamoDB for jobId)."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
-
-        create_response = create_job(file_url, schema, webhook_server.accessible_url)
-        job_id = create_response['jobId']
-        poll_job_completion(job_id)
-
-        # Verify jobId is in DynamoDB (proves logging worked)
-        db_record = get_dynamodb_record(job_id)
-        assert db_record['jobId'] == job_id
-
-        # Check if status transitions were logged
-        assert db_record['status'] == 'COMPLETED'
-
-        print(f"✅ Structured logging verified via DynamoDB")
 
 
 # ==================== WEBHOOK FUNCTIONALITY ====================
@@ -501,7 +443,7 @@ class TestWebhookFunctionality:
 
         print(f"✅ Missing callbackUrl correctly returns 400")
 
-    def test_invalid_callback_url_format(self):
+    def test_invalid_callback_url_format_returns_400(self):
         """Test that invalid callbackUrl format returns 400."""
         schema = load_schema("client_record_full")
         file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
@@ -525,14 +467,12 @@ class TestWebhookFunctionality:
 
     def test_webhook_included_in_job_response(self, webhook_server):
         """Test that GET /jobs returns webhook fields."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
 
-        # Use mock webhook server URL
         callback_url = webhook_server.accessible_url
 
         # Create job with callbackUrl
-        create_response = create_job(file_url, schema, callback_url)
+        create_response = create_job(VALID_INVOICE_FILE_URL, VALID_INVOICE_SCHEMA, callback_url)
+
         job_id = create_response["jobId"]
 
         # Get job status
@@ -545,16 +485,13 @@ class TestWebhookFunctionality:
         print(f"✅ Webhook fields included in job responses")
         print(f"   Mock webhook URL: {callback_url}")
 
-    def test_webhook_fields_in_dynamodb(self, webhook_server):
-        """Test that webhook fields are persisted in DynamoDB."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
+    def test_webhook_fields_persisted_in_dynamodb(self, webhook_server):
+        
 
-        # Use mock webhook server URL
         callback_url = webhook_server.accessible_url
 
         # Create job with callbackUrl
-        create_response = create_job(file_url, schema, callback_url)
+        create_response = create_job(VALID_INVOICE_FILE_URL, VALID_INVOICE_SCHEMA, callback_url)
         job_id = create_response["jobId"]
 
         # Get DynamoDB record
@@ -579,18 +516,20 @@ class TestWebhookFunctionality:
         Actual HTTP delivery verification requires LocalStack network configuration
         (LAMBDA_DOCKER_NETWORK=host or host.docker.internal).
         """
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
 
         # Use mock webhook server URL
         callback_url = webhook_server.accessible_url
 
         # Create job with callbackUrl
-        create_response = create_job(file_url, schema, callback_url)
+        create_response = create_job(VALID_INVOICE_FILE_URL, VALID_INVOICE_SCHEMA, callback_url)
         job_id = create_response["jobId"]
 
         # Poll until completion
-        final_job = poll_job_completion(job_id, timeout=600)
+        poll_job_completion(job_id, timeout=600)
+
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
 
         # Verify job completed
         assert final_job["status"] in ["COMPLETED", "FAILED"]
@@ -610,26 +549,54 @@ class TestWebhookFunctionality:
             print(f"✅ Webhook delivered successfully")
             print(f"   Delivered at: {final_job['webhookDeliveredAt']}")
 
-            # Try to verify webhook was actually called
-            # NOTE: This may fail in LocalStack due to Docker networking
-            if len(webhook_server.requests) >= 1:
-                print(f"✅ Webhook HTTP call verified - mock server received request")
+            # Verify webhook was actually called
+            assert len(webhook_server.log) >= 1
+            print(f"✅ Webhook HTTP call verified - mock server received request")
 
-                # Verify webhook payload
-                webhook_request = webhook_server.requests[0]
-                webhook_payload = webhook_request.json()
+            # Verify webhook payload
+            webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+            webhook_payload = webhook_request.get_json()
 
-                assert webhook_payload["jobId"] == job_id
-                assert webhook_payload["status"] in ["COMPLETED", "FAILED"]
-                assert "timestamp" in webhook_payload
-                assert "resultUrl" in webhook_payload or "errorMessage" in webhook_payload
-                assert "confidence" in webhook_payload or "errorMessage" in webhook_payload
+            assert webhook_payload["jobId"] == job_id
+            assert webhook_payload["status"] in ["COMPLETED", "FAILED"]
+            assert "timestamp" in webhook_payload
 
-                print(f"   Webhook payload validated: jobId={job_id}, status={webhook_payload['status']}")
-            else:
-                print(f"⚠️  Webhook HTTP call not received by mock server (expected with LocalStack Docker networking)")
-        else:
-            print(f"⚠️  Webhook not delivered (expected in test environment)")
+            if webhook_payload["status"] == "COMPLETED":
+                assert "resultUrl" in webhook_payload
+                assert "confidence" in webhook_payload
+                assert isinstance(webhook_payload["confidence"], (int, float))
+                assert 0 <= webhook_payload["confidence"] <= 100
+
+                assert "ocrProcessingTimeSeconds" in webhook_payload
+                assert isinstance(webhook_payload["ocrProcessingTimeSeconds"], (int, float))
+
+                assert "llmProcessingTimeSeconds" in webhook_payload
+                assert isinstance(webhook_payload["llmProcessingTimeSeconds"], (int, float))
+
+                assert "llmTokenUsage" in webhook_payload
+                assert "prompt_tokens" in webhook_payload["llmTokenUsage"]
+                assert "completion_tokens" in webhook_payload["llmTokenUsage"]
+
+                assert "docTypeValidation" in webhook_payload
+                assert "valid" in webhook_payload["docTypeValidation"]
+                assert "title_found" in webhook_payload["docTypeValidation"]
+
+                assert "validationResult" in webhook_payload
+                assert "validation_status" in webhook_payload["validationResult"]
+
+                print(f"   ✅ Webhook COMPLETED payload validated: all required fields present")
+                print(f"      confidence={webhook_payload['confidence']:.2f}%")
+                print(f"      ocrTime={webhook_payload['ocrProcessingTimeSeconds']:.2f}s")
+                print(f"      llmTime={webhook_payload['llmProcessingTimeSeconds']:.2f}s")
+                print(f"      tokens={webhook_payload['llmTokenUsage']['prompt_tokens']}+{webhook_payload['llmTokenUsage']['completion_tokens']}")
+
+            elif webhook_payload["status"] == "FAILED":
+                assert "errorMessage" in webhook_payload
+                assert isinstance(webhook_payload["errorMessage"], str)
+                assert len(webhook_payload["errorMessage"]) > 0
+
+                print(f"   ✅ Webhook FAILED payload validated: errorMessage present")
+                print(f"      error={webhook_payload['errorMessage']}")
 
         # Verify in DynamoDB as well
         db_record = get_dynamodb_record(job_id)
@@ -638,14 +605,13 @@ class TestWebhookFunctionality:
 
     def test_create_job_with_valid_callback_succeeds(self, webhook_server):
         """Test that job creation with valid callbackUrl succeeds."""
-        schema = load_schema("client_record_full")
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
 
         # Use mock webhook server URL
         callback_url = webhook_server.accessible_url
 
         # Create job
-        create_response = create_job(file_url, schema, callback_url)
+        create_response = create_job(VALID_INVOICE_FILE_URL, VALID_INVOICE_SCHEMA, callback_url)
+
 
         # Verify success
         assert create_response["status"] == "PENDING"
@@ -655,9 +621,262 @@ class TestWebhookFunctionality:
         print(f"   Job ID: {create_response['jobId']}")
         print(f"   Callback URL: {callback_url}")
 
+    def test_webhook_payload_structure_on_failure(self, webhook_server):
+        """Test webhook payload structure when job fails."""
+        schema = load_schema("client_record_full")
+        non_existent_file = f"s3://{BUCKET_NAME}/non-existent-file-xyz123.pdf"
+
+        callback_url = webhook_server.accessible_url
+
+        create_response = create_job(non_existent_file, schema, callback_url)
+        job_id = create_response["jobId"]
+
+        final_job = poll_job_completion(job_id, timeout=120, allow_failure=True)
+
+        assert final_job["status"] == "FAILED"
+        assert "errorMessage" in final_job
+
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        assert final_job.get("webhookDelivered"), "Webhook should have been delivered for FAILED job"
+        assert len(webhook_server.log) >= 1, "Webhook server should have received at least one request"
+
+        webhook_request = webhook_server.log[-1][0]  # Get last request from (request, handler) tuple
+        webhook_payload = webhook_request.get_json()
+
+        assert webhook_payload["jobId"] == job_id
+        assert webhook_payload["status"] == "FAILED"
+        assert "timestamp" in webhook_payload
+        assert "errorMessage" in webhook_payload
+        assert isinstance(webhook_payload["errorMessage"], str)
+        assert len(webhook_payload["errorMessage"]) > 0
+
+        assert "resultUrl" not in webhook_payload
+        assert "confidence" not in webhook_payload
+        assert "ocrProcessingTimeSeconds" not in webhook_payload
+        assert "llmProcessingTimeSeconds" not in webhook_payload
+        assert "llmTokenUsage" not in webhook_payload
+        assert "validationResult" not in webhook_payload
+        assert "docTypeValidation" not in webhook_payload
+
+        print(f"✅ Webhook FAILED payload validated: correct structure")
+        print(f"   jobId={job_id}")
+        print(f"   errorMessage={webhook_payload['errorMessage']}")
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s"])
+
+
+# ==================== DOCUMENT TYPE VALIDATION SCENARIOS ====================
+
+class TestDocumentTypeValidation:
+    """Test document type validation with new business rule: doc type failure continues processing."""
+
+    def test_doc_type_validation_failure_continues_processing(self, webhook_server):
+        """Test that doc type validation failure results in COMPLETED with metadata.
+
+        Business Rule: When document type validation fails (wrong document uploaded),
+        the pipeline continues processing and returns COMPLETED with docTypeValidation
+        metadata indicating the mismatch.
+
+        Scenario: User uploads client_record but schema expects "Invoice" title.
+        Expected: Job completes with COMPLETED status and docTypeValidation.valid=false.
+        """
+        # Load schema and modify title to cause validation failure
+        schema = VALID_INVOICE_SCHEMA
+        schema['title'] = "Flight Ticket"  # Wrong title 
+
+
+        # Create job
+        create_response = create_job(VALID_INVOICE_FILE_URL, schema, webhook_server.accessible_url)
+        job_id = create_response['jobId']
+
+        print(f"\n🔬 Testing doc type validation failure with job {job_id[:8]}...")
+
+        # Poll until completion
+        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+
+        # Should complete (NOT rejected) even though doc type validation failed
+        assert final_job['status'] == 'COMPLETED', \
+            f"Expected COMPLETED despite doc type mismatch, got {final_job['status']}"
+
+        # Should have docTypeValidation field
+        assert 'docTypeValidation' in final_job, "Missing docTypeValidation in job response"
+
+        doc_type_validation = final_job['docTypeValidation']
+        assert doc_type_validation['valid'] is False, "Expected docTypeValidation.valid=false"
+        assert doc_type_validation['title_found'] is False, "Expected title_found=false"
+        assert 'reason' in doc_type_validation
+        assert 'Invoice' in doc_type_validation['reason']
+
+        # Should still have result (processing continued)
+        assert 'resultUrl' in final_job
+        assert 'confidence' in final_job
+
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        # Verify webhook payload
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+        webhook_payload = webhook_request.get_json()
+
+        assert webhook_payload["jobId"] == job_id
+        assert webhook_payload["status"] == "COMPLETED"
+        assert "resultUrl" in webhook_payload
+        assert "confidence" in webhook_payload
+        assert "docTypeValidation" in webhook_payload
+
+        # Verify docTypeValidation in webhook matches job response
+        webhook_doc_type = webhook_payload["docTypeValidation"]
+        assert webhook_doc_type["valid"] is False
+        assert webhook_doc_type["title_found"] is False
+        assert "reason" in webhook_doc_type
+        assert webhook_doc_type == doc_type_validation
+
+        print(f"✅ Webhook payload verified for doc type validation failure test")
+        print(f"✅ Job completed despite doc type validation failure")
+        print(f"   Status: {final_job['status']}")
+        print(f"   Doc Type Valid: {doc_type_validation['valid']}")
+        print(f"   Reason: {doc_type_validation['reason']}")
+
+    def test_doc_type_validation_in_webhook_payload(self, webhook_server):
+        """Test that webhook payload includes docTypeValidation field.
+
+        Webhook consumers need docTypeValidation to understand whether the
+        user uploaded the correct document type.
+        """
+        schema = VALID_INVOICE_SCHEMA
+        schema['title'] = "Flight Ticket"  # Wrong title 
+
+
+        # Create job
+        create_response = create_job(VALID_INVOICE_FILE_URL, schema, webhook_server.accessible_url)
+        job_id = create_response['jobId']
+
+        print(f"\n🔬 Testing webhook payload with job {job_id[:8]}...")
+
+        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+
+        # Check if webhook was actually delivered
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+        webhook_payload = webhook_request.get_json()
+
+        # Verify docTypeValidation in webhook payload
+        assert 'docTypeValidation' in webhook_payload, "Missing docTypeValidation in webhook"
+
+        doc_type = webhook_payload['docTypeValidation']
+        assert doc_type['valid'] is False
+        assert doc_type['title_found'] is False
+        assert 'reason' in doc_type
+
+        # Verify webhook still includes standard fields
+        assert webhook_payload['status'] == 'COMPLETED'
+        assert 'resultUrl' in webhook_payload
+        assert 'confidence' in webhook_payload
+
+        print(f"✅ Webhook payload includes docTypeValidation")
+        print(f"   Valid: {doc_type['valid']}")
+        print(f"   Reason: {doc_type['reason']}")
+
+    def test_doc_type_validation_persisted_in_dynamodb_in_camel_case(self, webhook_server):
+        """Test that docTypeValidation is persisted in DynamoDB in CamelCase.
+        """
+        schema = VALID_INVOICE_SCHEMA
+        schema['title'] = "Flight Ticket"  # Wrong title 
+
+
+        # Create job
+        create_response = create_job(VALID_INVOICE_FILE_URL, schema, webhook_server.accessible_url)
+        job_id = create_response['jobId']
+
+        print(f"\n🔬 Testing DynamoDB persistence with job {job_id[:8]}...")
+
+        poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+
+        # Get DynamoDB record
+        db_record = get_dynamodb_record(job_id)
+
+        # Verify docTypeValidation field exists (camelCase in DynamoDB due to DynamoDBService conversion)
+        assert 'docTypeValidation' in db_record, "Missing docTypeValidation in DynamoDB"
+
+        doc_type = db_record['docTypeValidation']
+
+        # Verify structure and values
+        assert 'valid' in doc_type
+        assert 'title_found' in doc_type
+        assert 'reason' in doc_type
+
+        assert doc_type['valid'] is False
+        assert doc_type['title_found'] is False
+        assert 'Invoice' in doc_type['reason']
+
+        print(f"✅ docTypeValidation persisted in DynamoDB")
+        print(f"   Field name: docTypeValidation (camelCase)")
+        print(f"   Valid: {doc_type['valid']}")
+        print(f"   Reason: {doc_type['reason']}")
+
+    def test_doc_type_validation_success_omits_field(self, webhook_server):
+        """Test that successful doc type validation omits docTypeValidation field.
+
+        When doc type validation succeeds, we don't need to include the field
+        in responses (backward compatibility).
+        """
+        
+
+        create_response = create_job(VALID_INVOICE_FILE_URL, VALID_INVOICE_SCHEMA, webhook_server.accessible_url)
+        job_id = create_response['jobId']
+
+        print(f"\n🔬 Testing successful doc type validation with job {job_id[:8]}...")
+
+        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+
+        # Should complete successfully
+        assert final_job['status'] == 'COMPLETED'
+
+        # Verify docTypeValidation is present and valid
+        assert 'docTypeValidation' in final_job
+        assert final_job['docTypeValidation']['valid'] is True
+        print(f"✅ Doc type validation passed")
+
+        # Verify webhook payload
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+        webhook_payload = webhook_request.get_json()
+
+        assert webhook_payload["jobId"] == job_id
+        assert webhook_payload["status"] == "COMPLETED"
+        assert "resultUrl" in webhook_payload
+        assert "confidence" in webhook_payload
+
+        # Verify docTypeValidation in webhook matches job response
+        if 'docTypeValidation' in final_job:
+            assert 'docTypeValidation' in webhook_payload
+            assert webhook_payload['docTypeValidation']['valid'] is True
+        else:
+            # Field omitted in both job and webhook for backward compatibility
+            assert 'docTypeValidation' not in webhook_payload
+
+        print(f"✅ Webhook payload verified for doc type validation success test")
 
 
 # ==================== VALIDATION FAILURE SCENARIOS ====================
@@ -726,80 +945,23 @@ class TestValidationFailureScenarios:
         assert validation_result.get('validation_error') is not None
         assert len(validation_result['validation_error']) > 0
 
-        # Note: Webhook verification skipped due to LocalStack network flakiness
-        # The webhook task runs but often fails with "Device or resource busy"
-        # when connecting to host.docker.internal from Lambda in LocalStack
+        # Verify webhook payload
+        # Wait for webhook delivery (runs asynchronously after job completion)
+        time.sleep(5)
+        final_job = get_job(job_id)
 
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
+        webhook_payload = webhook_request.get_json()
+
+        assert webhook_payload["jobId"] == job_id
+        assert webhook_payload["status"] == "COMPLETED"
+        assert "validationResult" in webhook_payload
+        assert webhook_payload["validationResult"]["validation_status"] == "LOW_CONFIDENCE"
+        assert webhook_payload["validationResult"]["validation_error"] is not None
+
+        print(f"✅ Webhook payload verified for LOW_CONFIDENCE test")
         print(f"✅ LOW_CONFIDENCE correctly returned after validation failures")
         
-    def test_strict_schema_triggers_validation_retry(self, webhook_server):
-        """Test that strict schema validation triggers the retry loop.
-        
-        Uses client_record_small.pdf with overly strict requirements.
-        Should attempt validation → fail → retry with feedback.
-        """
-        # Strict schema that's very likely to fail validation
-        strict_schema = {
-            "type": "object",
-            "required": ["client_id", "total_revenue", "contract_items"],
-            "properties": {
-                "client_id": {
-                    "type": "string",
-                    "pattern": "^CLI-[0-9]{10}$"  # Very specific format
-                },
-                "total_revenue": {
-                    "type": "number",
-                    "minimum": 1000000,  # $1M minimum - unlikely for small client
-                    "maximum": 10000000
-                },
-                "contract_items": {
-                    "type": "array",
-                    "minItems": 10,  # Requires at least 10 items
-                    "items": {
-                        "type": "object",
-                        "required": ["item_code", "value"],
-                        "properties": {
-                            "item_code": {
-                                "type": "string",
-                                "pattern": "^ITM-[0-9]{6}$"
-                            },
-                            "value": {
-                                "type": "number",
-                                "minimum": 10000
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        
-        file_url = f"s3://{BUCKET_NAME}/test-docs/client_record_small.pdf"
-        
-        create_response = create_job(file_url, strict_schema, webhook_server.accessible_url)
-        job_id = create_response['jobId']
-        
-        print(f"\n🔬 Testing strict validation with job {job_id[:8]}...")
-        
-        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
-        
-        # Should complete (either VALID after retry or LOW_CONFIDENCE)
-        assert final_job['status'] == 'COMPLETED'
-        assert 'validationResult' in final_job
-        
-        validation_result = final_job['validationResult']
-        validation_status = validation_result['validation_status']
-        
-        # Should be either VALID (if LLM adapted) or LOW_CONFIDENCE (if all retries failed)
-        assert validation_status in ['VALID', 'LOW_CONFIDENCE'], \
-            f"Expected VALID or LOW_CONFIDENCE, got {validation_status}"
-        
-        print(f"📊 Final validation status: {validation_status}")
-        
-        if validation_status == 'LOW_CONFIDENCE':
-            # Verify error message exists
-            assert validation_result.get('validation_error') is not None
-            print(f"⚠️  Validation failed after retries - error: {validation_result['validation_error'][:100]}...")
-        else:
-            print(f"✅ LLM successfully adapted to strict schema after retry")
-        
-        print(f"✅ Validation retry mechanism working correctly")

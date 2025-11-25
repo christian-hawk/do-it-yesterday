@@ -1,9 +1,14 @@
 #!/bin/bash
 set -e
 
-# Load .env file if it exists
-if [ -f .env ]; then
-    export $(grep -v '^#' .env | xargs)
+# Accept .env file name as first parameter (default: .env)
+ENV_FILE="${1:-.env}"
+
+# Load .env file if it exists (using set -a to export all variables)
+if [ -f "${ENV_FILE}" ]; then
+    set -a
+    source "${ENV_FILE}"
+    set +a
 fi
 
 ENDPOINT_URL="${AWS_ENDPOINT_URL:-http://localhost:4566}"
@@ -24,7 +29,7 @@ echo ""
 # Check if layer zip exists, if not build it
 if [ ! -f "${LAYER_ZIP}" ]; then
     echo -e "${YELLOW}Layer zip not found, building it first...${NC}"
-    ./scripts/build_textractor_layer.sh
+    ./scripts/build_textractor_layer.sh "${ENV_FILE}"
     echo ""
 fi
 

@@ -59,6 +59,44 @@ def failure_event():
     }
 
 
+@pytest.fixture
+def doc_type_validation_event():
+    """Sample event with doc type validation failure but valid schema.
+
+    Scenario: Document has wrong title but schema validation passes.
+    This represents the case where OCR/LLM should continue despite doc type mismatch.
+    """
+    return {
+        'jobId': 'test-job-doc-type-validation',
+        'ocrResult': {
+            'job_id': 'test-job-doc-type-validation',
+            'confidence': 96.5,
+            's3_raw_result_key': 'ocr-results/test/raw.json',
+            'ocr_processing_time_seconds': 45.0,
+            'page_count': 2
+        },
+        'llmResult': {
+            'job_id': 'test-job-doc-type-validation',
+            's3_result_key': 'results/test/data.json',
+            's3_session_key': 'sessions/test/conversation.json',
+            'llm_processing_time_seconds': 120.0,
+            'token_usage': {
+                'prompt_tokens': 800,
+                'completion_tokens': 300
+            }
+        },
+        'docTypeValidation': {
+            'valid': False,
+            'reason': "Expected title 'Invoice' not found in document",
+            'title_found': False
+        },
+        'validationResult': {
+            'validation_status': 'VALID',
+            'validation_error': None
+        }
+    }
+
+
 def test_persistence_success_updates_all_fields(mock_env, mock_dynamodb_service, success_event):
     """Test that success path updates all metadata fields in DynamoDB."""
     from src.lambdas.persistence_task.handler import lambda_handler
@@ -372,35 +410,120 @@ def test_handle_success_stores_low_confidence(mock_env, mock_dynamodb_service):
     assert response['status'] == 'COMPLETED'
 
 
-def test_persistence_rejected_when_no_title_in_schema(mock_env, mock_dynamodb_service):
-    """Test that workflowStatus='REJECTED' is handled correctly."""
+# ============================================================================
+# Document Type Validation Tests (Consolidated)
+# ============================================================================
+
+
+def test_persistence_stores_doc_type_validation_with_all_fields(
+    mock_env, mock_dynamodb_service, doc_type_validation_event
+):
+    """Test docTypeValidation is stored in snake_case with all fields preserved.
+
+    Business Rule: When docTypeValidation is present in event, persist all fields
+    to DynamoDB in snake_case format (camelCase in event -> snake_case in DB).
+    Job completes successfully (COMPLETED) even when doc type validation fails.
+
+    This tests the core behavior: doc type mismatch results in COMPLETED status with metadata.
+    """
     from src.lambdas.persistence_task.handler import lambda_handler
 
-    event = {
-        'jobId': 'test-job-rejected',
-        'callbackUrl': 'https://webhook.site/test',
-        'workflowStatus': 'REJECTED',
-        'rejectionReason': 'Document type: schema.title not provided'
+    response = lambda_handler(doc_type_validation_event, {})
+
+    update_call = mock_dynamodb_service.update_job.call_args
+    updates = update_call[0][1]
+
+    # Verify field naming convention (camelCase -> snake_case)
+    assert 'doc_type_validation' in updates, "Missing doc_type_validation in DynamoDB update"
+
+    # Verify all fields preserved correctly
+    doc_type = updates['doc_type_validation']
+    expected_reason = doc_type_validation_event['docTypeValidation']['reason']
+    assert doc_type['valid'] is False
+    assert doc_type['title_found'] is False
+    assert doc_type['reason'] == expected_reason
+
+    # Verify job completes despite invalid doc type
+    assert updates['status'] == 'COMPLETED'
+
+    # Verify response includes field for Step Functions
+    assert 'docTypeValidation' in response
+
+
+def test_persistence_stores_both_validation_types_independently(
+    mock_env, mock_dynamodb_service, doc_type_validation_event
+):
+    """Test doc_type_validation and validation_result are stored independently.
+
+    Business Rule: Document type validation (title check) and schema validation
+    (LLM extraction quality) are independent validations. Both must be persisted
+    to provide complete validation context for consumers.
+
+    Key Scenario: Doc type fails (wrong title) BUT schema validation passes
+    (data extracted correctly with good confidence).
+    """
+    from src.lambdas.persistence_task.handler import lambda_handler
+
+    lambda_handler(doc_type_validation_event, {})
+
+    updates = mock_dynamodb_service.update_job.call_args[0][1]
+
+    # Verify both validation types present
+    assert 'doc_type_validation' in updates
+    assert 'validation_result' in updates
+
+    # Verify doc type failed
+    assert updates['doc_type_validation']['valid'] is False
+
+    # Verify schema validation passed (independent result)
+    assert updates['validation_result']['validation_status'] == 'VALID'
+
+
+def test_persistence_handles_optional_doc_type_validation(
+    mock_env, mock_dynamodb_service
+):
+    """Test handler gracefully handles missing or null docTypeValidation.
+
+    Business Rule: docTypeValidation is optional. When absent (schemas without
+    title field) or explicitly null, handler should continue without error.
+
+    Edge cases covered:
+    - docTypeValidation field missing entirely
+    - docTypeValidation explicitly set to None
+    """
+    from src.lambdas.persistence_task.handler import lambda_handler
+
+    # Test case 1: Missing field
+    event_without = {
+        'jobId': 'test-no-doc-type',
+        'ocrResult': {
+            'job_id': 'test-no-doc-type',
+            'confidence': 95.0,
+            's3_raw_result_key': 'ocr-results/test/raw.json',
+            'ocr_processing_time_seconds': 50.0,
+            'page_count': 1
+        },
+        'llmResult': {
+            'job_id': 'test-no-doc-type',
+            's3_result_key': 'results/test/data.json',
+            's3_session_key': 'sessions/test/conversation.json',
+            'llm_processing_time_seconds': 110.0,
+            'token_usage': {'prompt_tokens': 600, 'completion_tokens': 200}
+        },
+        'validationResult': {
+            'validation_status': 'VALID',
+            'validation_error': None
+        }
     }
 
-    response = lambda_handler(event, {})
+    response = lambda_handler(event_without, {})
+    assert response['status'] == 'COMPLETED'
 
-    # Verify DynamoDB update was called
-    assert mock_dynamodb_service.update_job.called
-    update_call = mock_dynamodb_service.update_job.call_args
+    # Test case 2: Explicit null
+    event_with_null = event_without.copy()
+    event_with_null['docTypeValidation'] = None
 
-    # Check job_id
-    assert update_call[0][0] == 'test-job-rejected'
+    response = lambda_handler(event_with_null, {})
+    assert response['status'] == 'COMPLETED'
 
-    # Check updates dict
-    updates = update_call[0][1]
-    assert updates['status'] == 'REJECTED'
-    assert 'rejection_reason' in updates
-    assert updates['rejection_reason'] == 'Document type: schema.title not provided'
-    assert 'updated_at' in updates
 
-    # Check response
-    assert response['jobId'] == 'test-job-rejected'
-    assert response['status'] == 'REJECTED'
-    assert 'rejectionReason' in response
-    assert response['rejectionReason'] == 'Document type: schema.title not provided'

@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sample Submission Form</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 10pt;
+            color: #000;
+            background: white;
+        }
+        .container {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 15mm;
+            background: white;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+        }
+        .logo-section {
+            flex: 1;
+        }
+        .logo-section h2 {
+            color: #0066cc;
+            font-size: 16pt;
+            margin-bottom: 3px;
+        }
+        .logo-section .address {
+            font-size: 9pt;
+            line-height: 1.4;
+        }
+        .title-section {
+            flex: 1;
+            text-align: right;
+        }
+        .title-section h1 {
+            font-size: 18pt;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .purchase-order {
+            background: #000;
+            color: #fff;
+            padding: 8px 12px;
+            font-weight: bold;
+            font-size: 11pt;
+        }
+        .section-header {
+            background: #000;
+            color: #fff;
+            padding: 6px 10px;
+            font-weight: bold;
+            font-size: 11pt;
+            margin-top: 15px;
+            margin-bottom: 0;
+        }
+        .section-subheader {
+            background: #666;
+            color: #fff;
+            padding: 5px 10px;
+            font-weight: bold;
+            font-size: 10pt;
+            margin-top: 0;
+        }
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 0;
+        }
+        .info-table td {
+            border: 1px solid #000;
+            padding: 6px 8px;
+            font-size: 9pt;
+        }
+        .info-table .label {
+            font-weight: bold;
+            background: #f5f5f5;
+            width: 20%;
+        }
+        .info-table .value {
+            background: #fff;
+        }
+        .two-column {
+            display: flex;
+            gap: 0;
+        }
+        .two-column .column {
+            flex: 1;
+        }
+        .service-options {
+            margin: 15px 0;
+        }
+        .checkbox-group {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            padding: 8px 0;
+        }
+        .checkbox {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #000;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 5px;
+        }
+        .checkbox.checked::after {
+            content: '✓';
+            display: block;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            line-height: 12px;
+        }
+        .sample-info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0;
+        }
+        .sample-info-table td {
+            border: 1px solid #000;
+            padding: 8px;
+            font-size: 9pt;
+        }
+        .sample-info-table .field-label {
+            font-weight: bold;
+            background: #f5f5f5;
+            width: 25%;
+        }
+        .testing-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0;
+        }
+        .testing-table th {
+            border: 1px solid #000;
+            padding: 8px;
+            background: #f5f5f5;
+            font-weight: bold;
+            text-align: center;
+            font-size: 10pt;
+        }
+        .testing-table td {
+            border: 1px solid #000;
+            padding: 8px;
+            font-size: 9pt;
+            text-align: center;
+        }
+        .testing-table .row-number {
+            width: 5%;
+            font-weight: bold;
+        }
+        .testing-table .test-name {
+            width: 30%;
+            text-align: left;
+        }
+        .testing-table .method {
+            width: 40%;
+            text-align: left;
+        }
+        .testing-table .spec {
+            width: 25%;
+        }
+        .note {
+            font-size: 8pt;
+            font-style: italic;
+            margin-top: 10px;
+            padding: 5px;
+            background: #f9f9f9;
+            border-left: 3px solid #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo-section">
+                <h2>Canadian Analytical Laboratories</h2>
+                <div class="address">
+                    6733 Kitimat Road, Mississauga, Ontario, Canada L5N 1W3<br>
+                    Phone: (416) 286-3332 | Fax: (416) 286-3885<br>
+                    Email: info@cal-laboratories.com | www.cal-laboratories.com
+                </div>
+            </div>
+            <div class="title-section">
+                <h1>SAMPLE SUBMISSION FORM</h1>
+                <div class="purchase-order">
+                    Client Purchase Order #
+                </div>
+            </div>
+        </div>
+
+        <!-- Client Information -->
+        <div class="section-header">
+            Client Information <span style="font-size: 9pt; font-weight: normal;">(For new clients, please include Reporting and Billing Account Information)</span>
+        </div>
+        <table class="info-table">
+            <tr>
+                <td class="label">Full Name</td>
+                <td class="value" colspan="3">{{clientFullName}}</td>
+                <td class="label">Company Name</td>
+                <td class="value" colspan="3">{{clientCompanyName}}</td>
+            </tr>
+            <tr>
+                <td class="label">Email</td>
+                <td class="value" colspan="3">{{clientEmail}}</td>
+                <td class="label">Phone</td>
+                <td class="value">{{clientPhone}}</td>
+                <td class="label">Ext</td>
+                <td class="value">{{clientExt}}</td>
+            </tr>
+        </table>
+
+        <!-- Reporting and Billing Information -->
+        <div class="two-column">
+            <div class="column">
+                <div class="section-subheader">
+                    Reporting Information <span style="font-size: 8pt; font-weight: normal;">(Current clients: Please complete if information has changed)</span>
+                </div>
+                <table class="info-table">
+                    <tr>
+                        <td class="label">Full Name</td>
+                        <td class="value">{{reportingFullName}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Company Name</td>
+                        <td class="value">{{reportingCompanyName}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Address</td>
+                        <td class="value">{{reportingAddress}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">City</td>
+                        <td class="value">{{reportingCity}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Prov/State</td>
+                        <td class="value">{{reportingProvState}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Postal Code</td>
+                        <td class="value">{{reportingPostalCode}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Country</td>
+                        <td class="value">{{reportingCountry}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Email</td>
+                        <td class="value">{{reportingEmail}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Phone</td>
+                        <td class="value">{{reportingPhone}}</td>
+                    </tr>
+                </table>
+            </div>
+            <div class="column">
+                <div class="section-subheader">
+                    Billing Account Information <span style="font-size: 8pt; font-weight: normal;">(Current clients: Please complete if information has changed)</span>
+                </div>
+                <table class="info-table">
+                    <tr>
+                        <td class="label">Full Name</td>
+                        <td class="value">{{billingFullName}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Company Name</td>
+                        <td class="value">{{billingCompanyName}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Address</td>
+                        <td class="value">{{billingAddress}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">City</td>
+                        <td class="value">{{billingCity}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Prov/State</td>
+                        <td class="value">{{billingProvState}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Postal Code</td>
+                        <td class="value">{{billingPostalCode}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Country</td>
+                        <td class="value">{{billingCountry}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Email</td>
+                        <td class="value">{{billingEmail}}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Phone</td>
+                        <td class="value">{{billingPhone}}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Service Options -->
+        <div class="section-header">
+            Service Options <span style="font-size: 9pt; font-weight: normal;">(*Pre-Approval required for Rush Orders)</span>
+        </div>
+        <div class="service-options">
+            <table class="info-table">
+                <tr>
+                    <td class="label">Service Option</td>
+                    <td class="value">Regular - 7 to 10 Business days (Standard charges)</td>
+                    <td class="label">Data Delivery</td>
+                    <td class="value">E-mail (No Charge)</td>
+                </tr>
+                <tr>
+                    <td class="label" colspan="4">Country Product Will Be Sold In:</td>
+                </tr>
+                <tr>
+                    <td colspan="4" style="padding: 10px;">
+                        <div class="checkbox-group">
+                            <label>
+                                <span class="checkbox {{#if countryCanada}}checked{{/if}}"></span> Canada
+                            </label>
+                            <label>
+                                <span class="checkbox {{#if countryUSA}}checked{{/if}}"></span> USA
+                            </label>
+                            <label>
+                                <span class="checkbox {{#if countryOther}}checked{{/if}}"></span> Other (Please Specify): {{countryOtherText}}
+                            </label>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Sample Information -->
+        <div class="section-header">
+            Sample Information <span style="font-size: 9pt; font-weight: normal;">(Please complete this form for each sample OR same group of samples. Attach additional sample information separately.)</span>
+        </div>
+        <table class="sample-info-table">
+            <tr>
+                <td class="field-label">Sample Type/Code</td>
+                <td>{{sampleType}}</td>
+                <td class="field-label">Material Stage</td>
+                <td>{{materialStage}}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Sample Handling</td>
+                <td>{{sampleHandling}}</td>
+                <td class="field-label">Storage Condition</td>
+                <td>{{storageCondition}}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Sample Name</td>
+                <td colspan="3">{{sampleName}}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Product Name</td>
+                <td>{{productName}}</td>
+                <td class="field-label">Batch/Lot Number</td>
+                <td>{{batchNumber}}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Sample Quantity</td>
+                <td colspan="3">{{sampleQuantity}}</td>
+            </tr>
+        </table>
+
+        <!-- Testing Requirements Table -->
+        <table class="testing-table">
+            <thead>
+                <tr>
+                    <th class="row-number">#</th>
+                    <th class="test-name">Test</th>
+                    <th class="method">Method ¹</th>
+                    <th class="spec">Specification</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{testingRequirementsRows}}
+            </tbody>
+        </table>
+
+        <div class="note">
+            ¹ For drug products, methods are required to be validated/verified. Validated methods need to be transferred and their suitability verified at contract test labs. Please advise if this service is required.
+        </div>
+    </div>
+</body>
+</html>

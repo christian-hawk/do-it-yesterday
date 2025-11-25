@@ -10,6 +10,6 @@ import { ContactsModule } from '@qc/modules/contacts';
     imports: [TypeOrmModule.forFeature([OrganizationEntity]), ContactsModule],
     controllers: [OrganizationsController],
     providers: [OrganizationService, OrganizationRepository],
-    exports: [OrganizationService],
+    exports: [OrganizationService, TypeOrmModule],
 })
 export class OrganizationsModule {}

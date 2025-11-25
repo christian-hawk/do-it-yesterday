@@ -13,6 +13,7 @@ import {
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ProductOrganizationRoleEntity } from './product-organization-role.entity';
 import { ProductTestingRequirementsEntity } from './product-testing-requirements.entity';
+import { ProductSampleRequirementsEntity } from './product-sample-requirements.entity';
 import { SpecificationsEntity } from './specifications.entity';
 import { PackagingComponentsEntity } from './packaging-components.entity';
 import { ChangeControlFormsEntity } from './change-control-forms.entity';
@@ -61,6 +62,10 @@ export class ProductEntity {
     @ApiProperty({ example: 'Lactic acid 10%, Urea 20%', description: 'List of active ingredients and strengths' })
     @Column({ type: 'text', nullable: true, name: 'active_ingredients' })
     activeIngredients: string;
+
+    @ApiProperty({ example: '80mg/ml (200 mg/2.5 mL)', description: 'Dosage strength and concentration' })
+    @Column({ type: 'text', nullable: true, name: 'dosage_strength' })
+    dosageStrength: string;
 
     @ApiProperty({ example: 30, description: 'Shelf life in months' })
     @Column({ type: 'int', nullable: true, name: 'shelf_life_months' })
@@ -146,6 +151,11 @@ export class ProductEntity {
         cascade: true,
     })
     testingRequirements: ProductTestingRequirementsEntity[];
+
+    @OneToMany(() => ProductSampleRequirementsEntity, (sampleRequirement) => sampleRequirement.product, {
+        cascade: true,
+    })
+    sampleRequirements: ProductSampleRequirementsEntity[];
 
     @OneToMany(() => SpecificationsEntity, (specification) => specification.product, { cascade: true })
     specifications: SpecificationsEntity[];

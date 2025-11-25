@@ -18,6 +18,10 @@ from .api_models import (
     CreateJobResponse,
     GetJobResponse
 )
+from .webhook_models import (
+    WebhookSuccessPayload,
+    WebhookFailurePayload
+)
 from .error import ErrorResponse, WorkflowError
 
 __all__ = [
@@ -38,6 +42,10 @@ __all__ = [
     "CreateJobRequest",
     "CreateJobResponse",
     "GetJobResponse",
+
+    # Webhook Models
+    "WebhookSuccessPayload",
+    "WebhookFailurePayload",
 
     # Error Handling
     "ErrorResponse",

@@ -1,0 +1,59 @@
+{
+  "templateId": "jazz-test-request",
+  "templateName": "Jazz Test Request Form",
+  "tableFormat": "two-column",
+  "version": "1.0.0",
+  "fields": [
+    {
+      "name": "productId",
+      "label": "Product",
+      "type": "dropdown",
+      "required": true,
+      "source": "products",
+      "description": "Select product from shipment"
+    },
+    {
+      "name": "batchNumber",
+      "label": "Batch/Lot Number",
+      "type": "text",
+      "required": true,
+      "readonly": true,
+      "description": "Auto-filled from product"
+    },
+    {
+      "name": "testingOrganizationId",
+      "label": "Testing Laboratory",
+      "type": "dropdown",
+      "required": true,
+      "source": "tester-organizations",
+      "description": "Select testing laboratory"
+    },
+    {
+      "name": "testingType",
+      "label": "Testing Type",
+      "type": "dropdown",
+      "required": true,
+      "options": [
+        {
+          "label": "ID Testing",
+          "value": "ID_TESTING"
+        },
+        {
+          "label": "Confirmatory Testing",
+          "value": "CONFIRMATORY_TESTING"
+        }
+      ],
+      "description": "Select type of testing"
+    }
+  ],
+  "pdfConfig": {
+    "format": "A4",
+    "margin": {
+      "top": "20mm",
+      "right": "15mm",
+      "bottom": "20mm",
+      "left": "15mm"
+    }
+  },
+  "tableFormat": "two-column"
+}

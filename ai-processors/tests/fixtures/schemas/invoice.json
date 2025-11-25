@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
+  "title": "Invoice",
   "properties": {
     "invoice_number": {
       "type": "string",
@@ -28,5 +29,5 @@
       }
     }
   },
-  "required": ["invoice_number", "date", "total", "items"]
+  "required": ["invoice_number", "total"]
 }

@@ -1,6 +1,7 @@
 export * from './products.service';
 export * from './product-organization-role.service';
 export * from './product-testing-requirements.service';
+export * from './product-sample-requirements.service';
 export * from './specifications.service';
 export * from './packaging-components.service';
 export * from './change-control-forms.service';

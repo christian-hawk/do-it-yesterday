@@ -16,23 +16,32 @@ import {
     ShipmentAssigneeEntity,
     ShipmentChecklistItemEntity,
 } from './entities';
+import { PdfTemplateEntity } from './entities/pdf-template.entity';
 import { DocumentFieldValidationEntity } from './entities/document-field-validation.entity';
 import { ShipmentsRepository } from './repositories/shipments.repository';
 import { DocumentProcessingService } from './services/document-processing.service';
 import { MLPipelineService } from './services/ml-pipeline.service';
 import { SchemaConverterService } from './services/schema-converter.service';
 import { FieldValidationService } from './services/field-validation.service';
+import { PdfGeneratorService } from './services/pdf-generator.service';
+import { TestRequestPdfService } from './services/test-request-pdf.service';
+import { PdfTemplateService } from './services/pdf-template.service';
+import { TemplateLoaderService } from './services/template-loader.service';
+import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pdf.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
 import { AuditModule } from '@qc/modules/audit/audit.module';
 import { ProductsModule } from '@qc/modules/products/products.module';
+import { OrganizationsModule } from '@qc/modules/organizations';
 import {
-    ManufacturerValidator,
-    ProductValidator,
-    DocumentValidator,
-    SpecificationValidator,
-} from './validators';
+    ProductEntity,
+    ProductTestingRequirementsEntity,
+    ProductSampleRequirementsEntity,
+} from '@qc/modules/products/entities';
+import { ManufacturerValidator, ProductValidator, DocumentValidator, SpecificationValidator } from './validators';
+import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
+import { ClientInformationRecordEntity } from '@qc/modules/client-information-records/entities';
 
 @Module({
     imports: [
@@ -49,10 +58,18 @@ import {
             DeviationEntity,
             ShipmentAssigneeEntity,
             ShipmentChecklistItemEntity,
+            ProductEntity,
+            ProductTestingRequirementsEntity,
+            ProductSampleRequirementsEntity,
+            PdfTemplateEntity,
+            ContactEntity,
+            EntityContactEntity,
+            ClientInformationRecordEntity,
         ]),
         HttpModule,
         AuditModule,
         ProductsModule,
+        OrganizationsModule,
     ],
     controllers: [ShipmentsController],
     providers: [
@@ -65,6 +82,11 @@ import {
         MLPipelineService,
         SchemaConverterService,
         FieldValidationService,
+        PdfGeneratorService,
+        TestRequestPdfService,
+        PdfTemplateService,
+        TemplateLoaderService,
+        DynamicTestRequestPdfService,
         // Validators
         ManufacturerValidator,
         ProductValidator,
@@ -73,4 +95,4 @@ import {
     ],
     exports: [ShipmentsService, FieldValidationService, MLPipelineService, SchemaConverterService],
 })
-export class ShipmentsModule {}
+export class ShipmentsModule { }

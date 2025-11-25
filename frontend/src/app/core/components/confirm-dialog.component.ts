@@ -19,8 +19,13 @@ interface ConfirmDialogData {
     template: `
         <div class="confirm-dialog">
             <div class="confirm-dialog-header" [ngClass]="'confirm-' + data.type">
-                <i [class]="getIconClass()"></i>
-                <h2>{{ data.title }}</h2>
+                <div class="flex items-center gap-3 flex-1">
+                    <i [class]="getIconClass()"></i>
+                    <h2>{{ data.title }}</h2>
+                </div>
+                <button type="button" class="p-2 hover:bg-gray-100 rounded-lg" (click)="close(false)">
+                    <i class="pi pi-times text-gray-400"></i>
+                </button>
             </div>
             <div class="confirm-dialog-content">
                 <p>{{ data.message }}</p>
@@ -55,6 +60,7 @@ interface ConfirmDialogData {
         .confirm-dialog-header {
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 0.75rem;
             padding: 1.5rem;
             border-bottom: 1px solid var(--p-content-border-color);

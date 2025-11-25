@@ -5,10 +5,10 @@ import { Button } from 'primeng/button';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
-import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
 import { CanAccessDirective } from '@/app/shared/directives';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsService } from '@/app/core/services/product-testing-requirements.service';
+import { ProductSampleRequirementsService } from '@/app/core/services/product-sample-requirements.service';
 import { SpecificationsService } from '@/app/core/services/specifications.service';
 import { PackagingComponentsService } from '@/app/core/services/packaging-components.service';
 import { BatchRecordsService } from '@/app/core/services/batch-records.service';
@@ -24,6 +24,7 @@ import { ProductTimestampsSidebarComponent } from './product-timestamps-sidebar.
 import { TabNavigationComponent } from './tab-navigation.component';
 import { ProductOrganizationsTabComponent } from './product-organizations-tab.component';
 import { ProductTestingRequirementsTabComponent } from './product-testing-requirements-tab.component';
+import { ProductSampleRequirementsTabComponent } from './product-sample-requirements-tab.component';
 import { ProductPackagingTabComponent } from './product-packaging-tab.component';
 import { ProductBatchRecordsTabComponent } from './product-batch-records-tab.component';
 import { ProductDeviationsTabComponent } from './product-deviations-tab.component';
@@ -47,6 +48,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
         TabNavigationComponent,
         ProductOrganizationsTabComponent,
         ProductTestingRequirementsTabComponent,
+        ProductSampleRequirementsTabComponent,
         ProductPackagingTabComponent,
         ProductBatchRecordsTabComponent,
         ProductDeviationsTabComponent,
@@ -89,6 +91,9 @@ import { ProductResponseDto } from '@qc/shared/dto';
                     <qc-product-testing-requirements-tab *ngIf="activeTab() === 'testing'" [productId]="productId()">
                     </qc-product-testing-requirements-tab>
 
+                    <qc-product-sample-requirements-tab *ngIf="activeTab() === 'samples'" [productId]="productId()">
+                    </qc-product-sample-requirements-tab>
+
                     <qc-product-packaging-tab *ngIf="activeTab() === 'packaging'" [productId]="productId()">
                     </qc-product-packaging-tab>
 
@@ -115,6 +120,7 @@ export class ProductDetailComponent implements OnInit {
     statistics = signal<{
         organizations: number;
         testingRequirements: number;
+        sampleRequirements: number;
         packagingComponents: number;
         batchRecords: number;
         deviations: number;
@@ -123,6 +129,7 @@ export class ProductDetailComponent implements OnInit {
     }>({
         organizations: 0,
         testingRequirements: 0,
+        sampleRequirements: 0,
         packagingComponents: 0,
         batchRecords: 0,
         deviations: 0,
@@ -137,6 +144,7 @@ export class ProductDetailComponent implements OnInit {
     tabs = [
         { id: 'organizations', label: 'Organizations' },
         { id: 'testing', label: 'Testing Requirements' },
+        { id: 'samples', label: 'Sample Request Summary' },
         { id: 'packaging', label: 'Packaging' },
         { id: 'batches', label: 'Batch Records' },
         { id: 'deviations', label: 'Deviations' },
@@ -148,6 +156,7 @@ export class ProductDetailComponent implements OnInit {
     private router = inject(Router);
     private productService = inject(ProductService);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
+    private sampleRequirementsService = inject(ProductSampleRequirementsService);
     private specificationsService = inject(SpecificationsService);
     private packagingComponentsService = inject(PackagingComponentsService);
     private batchRecordsService = inject(BatchRecordsService);
@@ -199,6 +208,10 @@ export class ProductDetailComponent implements OnInit {
                 map((requirements) => (Array.isArray(requirements) ? requirements.length : 0)),
                 catchError(() => of(0)),
             ),
+            sampleRequirements: this.sampleRequirementsService.getByProductId(id).pipe(
+                map((requirements) => (Array.isArray(requirements) ? requirements.length : 0)),
+                catchError(() => of(0)),
+            ),
             packagingComponents: this.packagingComponentsService.getByProductId(id).pipe(
                 map((components) => (Array.isArray(components) ? components.length : 0)),
                 catchError(() => of(0)),
@@ -243,4 +256,5 @@ export class ProductDetailComponent implements OnInit {
             queryParamsHandling: 'merge',
         });
     }
+
 }

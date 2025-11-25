@@ -68,13 +68,13 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
                             <i
                                 class="pi"
                                 [ngClass]="
-                                    item.isPrimaryForRole || item?.data.isPrimaryForRole
+                                    item.isPrimaryForRole || item?.data?.isPrimaryForRole
                                         ? 'pi-check text-green-500'
                                         : 'pi-times text-red-500'
                                 "
                             ></i>
                         </td>
-                        <td>{{ item.notes || item.data.notes || '-' }}</td>
+                        <td>{{ item.notes || item?.data?.notes || '-' }}</td>
                         <td>
                             <p-button
                                 icon="pi pi-pencil"

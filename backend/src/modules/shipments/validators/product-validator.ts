@@ -333,6 +333,7 @@ export class ProductValidator extends BaseValidator {
 
     /**
      * Validate strength/dosage against Master Product Database
+     * Now uses dosage_strength field from MPD instead of size/sizeUnit
      */
     async validateStrengthDosage(
         productId: string,
@@ -348,13 +349,13 @@ export class ProductValidator extends BaseValidator {
             const product = await this.productsService.findOne(productId);
             this.logger.log(`✅ Product found: "${(product as any).productName || 'N/A'}"`);
 
-            const productSize = (product as any).size;
-            const productSizeUnit = (product as any).sizeUnit;
+            // Try to get dosage_strength from product (if column exists)
+            // Otherwise fall back to active_ingredients which may contain strength info
+            const dosageStrength = (product as any).dosageStrength || (product as any).activeIngredients;
 
-            this.logger.log(`   MPD size: "${productSize || 'NULL'}"`);
-            this.logger.log(`   MPD size_unit: "${productSizeUnit || 'NULL'}"`);
+            this.logger.log(`   MPD dosage_strength/active_ingredients: "${dosageStrength || 'NULL'}"`);
 
-            if (!productSize || !productSizeUnit) {
+            if (!dosageStrength) {
                 this.logger.warn('⚠️  No strength/dosage information in MPD');
                 this.logFooter();
                 return {
@@ -373,11 +374,8 @@ export class ProductValidator extends BaseValidator {
                 };
             }
 
-            // Build expected strength string from MPD
-            const expectedStrength = `${productSize}${productSizeUnit}`;
-
             // Use base class fuzzy matching
-            return this.performFuzzyMatch('strength_dosage', parsedStrength, expectedStrength, 'Strength/dosage');
+            return this.performFuzzyMatch('strength_dosage', parsedStrength, dosageStrength, 'Strength/dosage');
         } catch (error: any) {
             this.logger.error(`❌ Error validating strength/dosage: ${error.message}`, error.stack);
             this.logFooter();
@@ -387,6 +385,7 @@ export class ProductValidator extends BaseValidator {
 
     /**
      * Validate package size against Master Product Database
+     * Now uses size and sizeUnit fields which represent package quantity
      */
     async validatePackageSize(
         productId: string,
@@ -402,12 +401,14 @@ export class ProductValidator extends BaseValidator {
             const product = await this.productsService.findOne(productId);
             this.logger.log(`✅ Product found: "${(product as any).productName || 'N/A'}"`);
 
-            const productPackageSize = (product as any).packageSize || (product as any).packSize;
+            // Use size and sizeUnit which now represent package quantity (e.g., "10 vials")
+            const productSize = (product as any).size;
+            const productSizeUnit = (product as any).sizeUnit;
 
-            this.logger.log(`   MPD packageSize field: "${(product as any).packageSize || 'NULL'}"`);
-            this.logger.log(`   MPD packSize field: "${(product as any).packSize || 'NULL'}"`);
+            this.logger.log(`   MPD size: "${productSize || 'NULL'}"`);
+            this.logger.log(`   MPD size_unit: "${productSizeUnit || 'NULL'}"`);
 
-            if (!productPackageSize) {
+            if (!productSize || !productSizeUnit) {
                 this.logger.warn('⚠️  No package size information in MPD');
                 this.logFooter();
                 return {
@@ -426,11 +427,18 @@ export class ProductValidator extends BaseValidator {
                 };
             }
 
+            // Build expected package size string from MPD (e.g., "10 VIALS")
+            const expectedPackageSize = `${productSize} ${productSizeUnit}`;
+
+            this.logger.log(`\n🔍 COMPARISON:`);
+            this.logger.log(`   Parsed:   "${parsedPackageSize}"`);
+            this.logger.log(`   Expected: "${expectedPackageSize}"`);
+
             // Use base class fuzzy matching
             return this.performFuzzyMatch(
                 'package_size',
                 parsedPackageSize,
-                String(productPackageSize),
+                expectedPackageSize,
                 'Package size',
             );
         } catch (error: any) {

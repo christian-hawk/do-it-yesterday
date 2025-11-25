@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background: white;
+            color: black;
+        }
+        .container {
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 20px;
+            background: white;
+        }
+        .header {
+            border: 2px solid black;
+            margin-bottom: 20px;
+        }
+        .header-row {
+            display: flex;
+        }
+        .header-row:first-child {
+            border-bottom: 2px solid black;
+        }
+        .header-section {
+            padding: 12px;
+            border-right: 2px solid black;
+            flex: 1;
+        }
+        .header-section:last-child {
+            border-right: none;
+        }
+        .logo-section {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .form-label {
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .form-value {
+            font-size: 12px;
+        }
+        .title {
+            font-size: 18px;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .subtitle {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            background-color: #e0e0e0;
+            padding: 8px;
+            margin-bottom: 15px;
+        }
+        .info-table {
+            width: 100%;
+            border: 2px solid black;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        .info-table td {
+            border: 1px solid black;
+            padding: 12px;
+        }
+        .info-label {
+            font-weight: bold;
+            width: 30%;
+        }
+        .testing-table {
+            width: 100%;
+            border: 2px solid black;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+        }
+        .testing-table th {
+            border: 1px solid black;
+            padding: 8px;
+            background-color: #f0f0f0;
+            font-weight: bold;
+            text-align: left;
+            font-size: 13px;
+        }
+        .testing-table td {
+            border: 1px solid black;
+            padding: 8px;
+            font-size: 12px;
+        }
+        .border-cell {
+            border: 1px solid black;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .note {
+            font-size: 10px;
+            font-weight: small;
+            margin-bottom: 15px;
+        }
+        .samples-section-table {
+            width: 100%;
+            border: 2px solid black;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        .samples-section-table th {
+            border: 1px solid black;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            background-color: #e0e0e0;
+            text-align: left;
+            position: relative;
+        }
+        .samples-section-table td {
+            border: 1px solid black;
+            padding: 10px;
+            font-size: 12px;
+        }
+        .checkbox {
+            width: 18px;
+            height: 18px;
+            border: 2px solid black;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+        .checkbox.checked::after {
+            content: 'X';
+            display: block;
+            text-align: center;
+            font-size: 14px;
+            font-weight: bold;
+            line-height: 18px;
+        }
+        .samples-box {
+            clear: both;
+            margin-top: 10px;
+        }
+        .signature-section {
+            margin-top: 40px;
+            display: flex;
+            gap: 40px;
+        }
+        .signature-line {
+            flex: 1;
+        }
+        .signature-line-text {
+            border-bottom: 1px solid black;
+            height: 30px;
+            margin-bottom: 5px;
+        }
+        .signature-label {
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .lab-item {
+            border: 2px solid black;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+        .lab-header {
+            font-weight: bold;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+        .lab-details {
+            font-size: 11px;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header Section -->
+        <div class="header">
+            <div class="header-row">
+                <div class="header-section logo-section">
+                    Jazz Pharmaceuticals
+                </div>
+                <div class="header-section" style="flex-grow: 1; text-align: center;">
+                    <div class="form-label">FORM</div>
+                </div>
+            </div>
+            <div class="header-row">
+                <div class="header-section">
+                    <div class="form-label">Document Number</div>
+                    <div class="form-value">JV-QDOC-XXXXX</div>
+                </div>
+                <div class="header-section">
+                    <div class="form-label">Name</div>
+                    <div class="form-value">Test Request Form for additional Testing after Importation of {{productName}} to Canada</div>
+                </div>
+                <div class="header-section">
+                    <div class="form-label">Version</div>
+                    <div class="form-value">1.0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Title -->
+        <div class="title">Test Request Form for additional Testing after Importation of {{productName}} to Canada</div>
+
+        <!-- Subtitle -->
+        <div class="subtitle">TEST REQUEST FORM FOR TESTING AFTER IMPORTATION TO CANADA</div>
+
+        <!-- Info Table -->
+        <table class="info-table">
+            <tr>
+                <td class="info-label">Product: {{productName}}</td>
+                <td class="info-label">Batch Number: {{batchNumber}}</td>
+            </tr>
+        </table>
+
+        <!-- Testing Laboratories Section -->
+        {{testingLaboratoriesHtml}}
+
+        <!-- Testing Table -->
+        <table class="testing-table">
+            <thead>
+                <tr>
+                    <th>Tests required</th>
+                    <th class="text-center">Y/N</th>
+                    <th>Tests required</th>
+                    <th class="text-center">Y/N</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{testingRequirementsRows}}
+            </tbody>
+        </table>
+
+        <!-- Note -->
+        <div class="note">Mark only applicable tests</div>
+
+        <!-- Samples Section (ID Testing and Confirmatory Testing) -->
+        <table class="samples-section-table">
+            <thead>
+                <tr>
+                    <th style="width: 50%;">
+                        ID Testing
+                        <span class="checkbox {{#if idTesting}}checked{{/if}}"></span>
+                    </th>
+                    <th style="width: 50%;">
+                        Confirmatory Testing
+                        <span class="checkbox {{#if confirmatoryTesting}}checked{{/if}}"></span>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Samples:</strong> {{idTestingTotal}} ({{perUnitSize}})</td>
+                    <td><strong>Samples:</strong> {{totalSamples}} ({{perUnitSize}})</td>
+                </tr>
+                <tr>
+                    <td><strong>Contingency:</strong> N/A</td>
+                    <td><strong>Contingency:</strong> N/A</td>
+                </tr>
+                <tr>
+                    <td><strong>Total Number of Samples:</strong> {{idTestingTotal}}</td>
+                    <td><strong>Total Number of Samples:</strong> {{totalSamples}}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Signature Section -->
+        <div class="samples-box"></div>
+        <div class="signature-section">
+            <div class="signature-line">
+                <div class="signature-line-text"></div>
+                <div class="signature-label">Signature</div>
+            </div>
+            <div class="signature-line">
+                <div class="signature-line-text"></div>
+                <div class="signature-label">Date</div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

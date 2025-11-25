@@ -105,7 +105,7 @@ jobs:
           GEMINI_API_KEY: test-key
         run: |
           chmod +x scripts/deploy_all.sh
-          ./scripts/deploy_all.sh
+          ./scripts/deploy_all.sh .env.integration.test
 
       - name: Upload test fixtures (S3)
         working-directory: ai-processors

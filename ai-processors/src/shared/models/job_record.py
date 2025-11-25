@@ -12,8 +12,9 @@ class JobRecord(BaseModel):
     Represents the complete job state stored in DynamoDB.
     Matches the schema defined in PRD section 5.
 
-    Note: validation_result is REQUIRED to track the validation outcome
-    of LLM-extracted data.
+    Note: validation_result and doc_type_validation are optional as they are
+    added incrementally during the workflow. DynamoDB is schemaless, so these
+    fields may not exist in early stages.
     """
     job_id: str = Field(..., alias="jobId", description="Primary key - unique job identifier")
     status: JobStatus = Field(..., description="Job status (PENDING, RUNNING, COMPLETED, FAILED)")
@@ -21,10 +22,15 @@ class JobRecord(BaseModel):
     callback_url: str = Field(..., alias="callbackUrl", description="Webhook URL for job completion/failure notifications")
     schema_checksum: str = Field(..., alias="schemaChecksum", description="SHA-256 checksum of the schema")
     rejection_reason: Optional[str] = Field(None, alias="rejectionReason", description="Reason for rejection")
-    validation_result: dict[str, Any] = Field(
-        ...,
+    validation_result: Optional[dict[str, Any]] = Field(
+        None,
         alias="validationResult",
         description="Validation outcome: {validation_status: 'VALID'|'LOW_CONFIDENCE', validation_error: str|None}"
+    )
+    doc_type_validation: Optional[dict[str, Any]] = Field(
+        None,
+        alias="docTypeValidation",
+        description="Document type validation result: {valid: bool, reason: str, title_found: bool, page_text_preview: str}"
     )
     confidence: Optional[float] = Field(None, ge=0.0, le=100.0, description="OCR confidence score (0-100)")
     result_url: Optional[str] = Field(None, alias="resultUrl", description="S3 URL of the extracted JSON result")
@@ -73,6 +79,12 @@ class JobRecord(BaseModel):
                 "validationResult": {
                     "validation_status": "VALID",
                     "validation_error": None
+                },
+                "docTypeValidation": {
+                    "valid": False,
+                    "reason": "Document type: Expected title 'Invoice' not found in document",
+                    "title_found": False,
+                    "page_text_preview": "QUALITY RECORD..."
                 },
                 "confidence": 92.5,
                 "resultUrl": "s3://bucket/results/abc123.json",

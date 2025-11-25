@@ -8,10 +8,11 @@ Automation scripts for deployment, testing, and infrastructure management.
 
 ### Deployment Scripts
 
-**setup_localstack.sh**
+**setup_localstack.sh [env_file]**
 - Creates S3 bucket and DynamoDB table in LocalStack
 - Idempotent (safe to run multiple times)
 - Run first before deploying infrastructure
+- Optional: specify .env file to load (default: .env)
 
 **package_lambda.sh <lambda_name>**
 - Packages a single Lambda function with dependencies
@@ -23,25 +24,29 @@ Automation scripts for deployment, testing, and infrastructure management.
 - Creates IAM roles for Lambda and Step Functions
 - Grants necessary permissions (S3, DynamoDB, Textract, etc.)
 
-**deploy_lambdas.sh**
+**deploy_lambdas.sh [env_file]**
 - Deploys all 4 Lambda functions to LocalStack
 - Sets environment variables (GEMINI_API_KEY, etc.)
 - Configures timeouts and memory limits
+- Optional: specify .env file to load (default: .env)
 
-**deploy_state_machine.sh**
+**deploy_state_machine.sh [env_file]**
 - Deploys Step Functions state machine
 - Updates ARNs in state machine definition
 - Creates ocr-llm-pipeline
+- Optional: specify .env file to load (default: .env)
 
 **deploy_api_gateway.sh**
 - Creates REST API with POST /jobs and GET /jobs/{jobId}
 - Integrates with api-handler Lambda
 - Deploys to 'dev' stage
 
-**deploy_all.sh**
+**deploy_all.sh [env_file]**
 - Master deployment script
 - Runs all deployment scripts in correct order
 - Use this for full infrastructure deployment
+- Optional: specify .env file to load (default: .env)
+- The specified env_file is passed to all sub-scripts
 
 ### Testing Scripts
 
@@ -63,8 +68,11 @@ Automation scripts for deployment, testing, and infrastructure management.
 # Start LocalStack first
 docker-compose up -d
 
-# Deploy everything
+# Deploy everything (uses .env by default)
 ./scripts/deploy_all.sh
+
+# Or deploy with a specific .env file
+./scripts/deploy_all.sh .env.integration.test
 
 # Upload test fixtures
 ./tests/fixtures/upload_fixtures.sh
@@ -83,8 +91,23 @@ aws --endpoint-url=http://localhost:4566 lambda update-function-code \
 
 ### Re-deploy After Changes
 ```bash
-./scripts/deploy_all.sh  # Redeploys everything
+./scripts/deploy_all.sh  # Redeploys everything (uses .env)
+./scripts/deploy_all.sh .env.integration.test  # Use specific env file
 ```
+
+### Environment Files
+All deployment scripts accept an optional `.env` file parameter:
+- **Default**: Uses `.env` if no parameter is provided
+- **Integration tests**: Use `.env.integration.test` for test environments
+- **Example**: `./scripts/deploy_all.sh .env.integration.test`
+
+Scripts that support the `[env_file]` parameter:
+- `setup_localstack.sh`
+- `deploy_lambdas.sh`
+- `deploy_state_machine.sh`
+- `deploy_textractor_layer.sh`
+- `build_textractor_layer.sh`
+- `deploy_all.sh` (passes the parameter to all sub-scripts)
 
 ## Developer Notes
 

@@ -37,11 +37,10 @@ def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         event: Step Functions input containing:
             - jobId (str): Job identifier
             - callbackUrl (str): Webhook URL
-            - status (str): "COMPLETED", "FAILED", or "REJECTED"
+            - status (str): "COMPLETED" or "FAILED"
             - For COMPLETED: resultUrl, confidence, ocrProcessingTimeSeconds,
               llmProcessingTimeSeconds, llmTokenUsage, validationResult
             - For FAILED: errorMessage
-            - For REJECTED: rejectionReason
         context: Lambda context object.
 
     Returns:
@@ -126,14 +125,11 @@ def build_webhook_payload(event: Dict[str, Any]) -> Dict[str, Any]:
         payload["llmProcessingTimeSeconds"] = event.get('llmProcessingTimeSeconds')
         payload["llmTokenUsage"] = event.get('llmTokenUsage')
         payload["validationResult"] = event.get('validationResult')
+        payload["docTypeValidation"] = event.get('docTypeValidation')
 
     elif status == "FAILED":
         # Add failure fields
         payload["errorMessage"] = event.get('errorMessage')
-
-    elif status == "REJECTED":
-        # Add rejection fields
-        payload["rejectionReason"] = event.get('rejectionReason')
 
     return payload
 

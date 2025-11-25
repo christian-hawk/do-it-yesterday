@@ -71,7 +71,7 @@ module "iam" {
   open_id_thumbprint      = "d89e3bd43d5d909b47a18977aa9d5ce36cee184c"
   OIDC_audience           = "sts.amazonaws.com"
   github_org              = "TeammateAI"
-  github_repos        = [ "tai-quality-and-compliance" ]
+  github_repos            = ["tai-quality-and-compliance"]
 }
 
 
@@ -86,13 +86,13 @@ module "security_groups" {
       description = "ECS security group"
       ingress_rules = [
         {
-          from_port   = 8000              # Backend Traffic
+          from_port   = 8000 # Backend Traffic
           to_port     = 8000
           protocol    = "tcp"
           cidr_blocks = [var.vpc_cidr]
         },
         {
-          from_port   = 80                # Frontend Traffic
+          from_port   = 80 # Frontend Traffic
           to_port     = 80
           protocol    = "tcp"
           cidr_blocks = [var.vpc_cidr]
@@ -172,8 +172,8 @@ module "security_groups" {
       ]
     },
     "ec2_security_group" = {
-      name          = "${var.environment}-${var.name}-bastion-sg"
-      description   = "Amazon EC2 bastion security group"
+      name        = "${var.environment}-${var.name}-bastion-sg"
+      description = "Amazon EC2 bastion security group"
       ingress_rules = [
         {
           from_port   = 22
@@ -212,8 +212,8 @@ module "security_groups" {
     #   ]
     # },
     "vpn_security_group" = {
-      name          = "${var.environment}-${var.name}-vpn-sg"
-      description   = "Amazon EC2 bastion security group"
+      name        = "${var.environment}-${var.name}-vpn-sg"
+      description = "Amazon EC2 bastion security group"
       ingress_rules = [
         {
           from_port   = 443
@@ -240,24 +240,24 @@ module "security_groups" {
 module "ec2_bastion" {
   source = "../../modules/ec2_bastion"
 
-  region                  = var.region
-  environment             = var.environment
-  name                    = var.name
-  subnet_id               = module.vpc.subnet_ids_public[0]
-  vpc_security_group_ids  = [module.security_groups.security_group_info["ec2_security_group"].id]
-  ami_id                  = "ami-0bade3941f267d2b8"  # use this ami for us-east-1 ami-071226ecf16aa7d96
-  instance_type           = "t2.micro"
-  volume_size             = 30
-  route53_zone_name       = "onteammateai.com"
-  route53_zone_id         = "Z103878220CSPR27K8YKB"
+  region                 = var.region
+  environment            = var.environment
+  name                   = var.name
+  subnet_id              = module.vpc.subnet_ids_public[0]
+  vpc_security_group_ids = [module.security_groups.security_group_info["ec2_security_group"].id]
+  ami_id                 = "ami-0bade3941f267d2b8" # use this ami for us-east-1 ami-071226ecf16aa7d96
+  instance_type          = "t2.micro"
+  volume_size            = 30
+  route53_zone_name      = "onteammateai.com"
+  route53_zone_id        = "Z103878220CSPR27K8YKB"
 
   # Add developers keys as needed for access to VPC resources through the bastion via SSH
   authorized_keys = [
     "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC2a2IGeKpouphOLXuyhcxHgZ3q/5ONkaPlXtswAGXP+yqbn9NF3EzwG6pMO4vi34d4OvQATUwTlfa7aRB5s7zfYK7PfONu5PZd0HtaNuSrSLlB0+hvq8B4t96H0NMgOuW4+eKtUkaDy3jYPGFw1tTFmlRYrqFNobD7DroNcnVq5Y0X3jByeuxLDqCjG+H9gy6UxvRqQgplnsmeKI1vEAWe7QFiu5sN4AKXGLXRMSloJuW858U9+Y9SM+fnE2pv2kYNdd0CV5eLhydPm7zu2VbhNrZli3zIkfsT3vSfkvxC+I0acTbge49sk+HHzuOyhaBrVZ2G4E2CELzix2ofUGqD mohamedinjed.mansouri@infor.com",
     "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDqhBQkbmPnFeYQC9Zt9dOQA1qH8Nu09Gv0MSef6nwcX2OaPqiIA+t79edsNJPrMZ0Gjc9guLsaFaDJwB/o20NebA0t0g83jbIYE/PoKWLsLpOg0QAYQl7TfgYFchc6zNWaYPNh5PotMJB8elUI52yrA5aIiNHAI9v2OXqq9hCde/g/jE0ltX5C5W7VunnCev2uuBEj5Qm5bU/DgYT8o1KYuX82RCJ6at1XdIwCs3phg2cKqFpQhOiYnrTZWyg+vJACMcQmBPCcvBwPO0nMZwUiZevIAmMPpOPUmzzK/ZlO+DuNMoMOR/5A3esCjJAY2MvxJBTBlyLBLqLZol2s+KC9Kgem49fyNaGeFLb3hsbCYb1SZ9bhKB+JktNy2AodJlnxeTJXhD2VBixnt2QuK/zjvpl9TSHMOO4jCyNQrhzVgVU0KclLui93DRvdxe2qTtnXWzT65N+AjwlXNWN3621pdm/iPWfHWVwIPtV2MtIiW8YJQtYL+rgBlyS5Os/C1Pv60Nkvhz/E+eUxgSAwJFPFOAi5xhGxfTOxV9j7rQoFUJklVUdevpShPX+Y185whLXJfFaP+3LNBhkBXG08DwicbGWkX2QxK6CPFABvtX/RtboqRSiYGzzZ0c/UzrfBLmfBOTYV/fROrmBpzZyuTpPk8OaxbJVuys20VAMf4VV7GQ== samirhassen@Royals-MacBook-Pro.local",
-    ]
+  ]
 
-  additional_tags        = var.additional_tags
+  additional_tags = var.additional_tags
 }
 
 # module "s3" {
@@ -319,7 +319,7 @@ data "aws_secretsmanager_secret_version" "secret_version" {
 # }
 
 locals {
-  secrets     = jsondecode(data.aws_secretsmanager_secret_version.secret_version.secret_string)
+  secrets = jsondecode(data.aws_secretsmanager_secret_version.secret_version.secret_string)
   # smtp_creds  = jsondecode(data.aws_secretsmanager_secret_version.smtp_creds_version.secret_string)
 }
 
@@ -333,7 +333,7 @@ module "rds" {
   engine                          = "postgres"
   engine_version                  = "16.8"
   instance_class                  = "db.t3.micro"
-  db_name                         = "${var.name}"
+  db_name                         = var.name
   db_username                     = local.secrets["POSTGRES_USER"]
   db_password                     = local.secrets["POSTGRES_PASSWORD"]
   parameter_group_name            = "default.postgres16"
@@ -347,6 +347,18 @@ module "rds" {
   cidr_block                      = var.vpc_cidr
   vpc_security_group_ids          = [module.security_groups.security_group_info["rds_security_group"].id]
   publicly_accessible             = false
+
+  additional_tags = var.additional_tags
+}
+
+module "rds_monitoring" {
+  source = "../../modules/rds_monitoring"
+
+  name        = var.name
+  environment = var.environment
+  region      = var.region
+
+  db_instance_identifier = module.rds.identifier
 
   additional_tags = var.additional_tags
 }
@@ -488,20 +500,36 @@ module "ecs" {
   additional_tags = var.additional_tags
 }
 
+module "ecs_monitoring" {
+  source = "../../modules/ecs_monitoring"
+
+  name        = var.name
+  environment = var.environment
+  region      = var.region
+
+  cluster_arn   = module.ecs.ecs_cluster_arn
+  service_names = module.ecs.ecs_service_names
+  alb_arn       = module.ecs.alb_arn
+
+  enable_alb_widgets = true
+
+  additional_tags = var.additional_tags
+}
+
 module "shutdown_lambda" {
   source = "../../modules/hibernation_scheduler"
 
-  name               = var.name
-  environment        = var.environment
+  name        = var.name
+  environment = var.environment
 
   environment_variables = {
-    SHUTDOWN_ECS       = "true"
-    SHUTDOWN_RDS       = "true"
-    SHUTDOWN_EC2       = "true"
-    SHUTDOWN_EIPS      = "true"
-    SHUTDOWN_NAT       = "true"
-    SHUTDOWN_VPN       = "false"
-    SHUTDOWN_ALB       = "true"
+    SHUTDOWN_ECS  = "true"
+    SHUTDOWN_RDS  = "true"
+    SHUTDOWN_EC2  = "true"
+    SHUTDOWN_EIPS = "true"
+    SHUTDOWN_NAT  = "true"
+    SHUTDOWN_VPN  = "false"
+    SHUTDOWN_ALB  = "true"
 
     R53_ZONE_ID        = "Z103878220CSPR27K8YKB"
     ECS_CLUSTER        = module.ecs.ecs_cluster_arn
@@ -511,13 +539,13 @@ module "shutdown_lambda" {
     EIP_ALLOCATION_IDS = join(",", concat([module.ec2_bastion.bastion_eip_allocation_id], module.vpc.nat_eip_allocation_ids))
     NAT_GATEWAY_IDS    = join(",", module.vpc.nat_gateway_ids)
     # VPN_ENDPOINT_IDS   = ""  # VPN disabled
-    ALB_ARNs           = module.ecs.alb_arn
-    
+    ALB_ARNs = module.ecs.alb_arn
+
   }
 
-  shutdown_schedule_expression = "cron(0 0 * * ? *)"         # Every day at 00:00 UTC
+  shutdown_schedule_expression = "cron(0 0 * * ? *)" # Every day at 00:00 UTC
   # wakeup_schedule_expression   = "cron(0 9 ? * MON-FRI *)"    # Only Monday to Friday at 09:00 UTC
-  wakeup_schedule_expression   = "cron(0 0 1 1 ? 2099))"
+  wakeup_schedule_expression = "cron(0 0 1 1 ? 2099))"
 
   apigw_custom_domains = [
     for svc in module.ecs.ecs_service_names :

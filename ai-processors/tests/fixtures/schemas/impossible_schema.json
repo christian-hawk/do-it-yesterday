@@ -1,4 +1,5 @@
 {
+  "title": "Impossible Schema Title",
   "type": "object",
   "required": [
     "flight_number",
