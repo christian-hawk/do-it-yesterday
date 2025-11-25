@@ -683,7 +683,7 @@ components:
         docTypeValidation:
           allOf:
             - $ref: '#/components/schemas/DocTypeValidation'
-          description: Document type validation result - only present for PDF/JPEG
+          description: Document type validation result - only present for PDF.
         validationResult:
           $ref: '#/components/schemas/ValidationResult'
 
