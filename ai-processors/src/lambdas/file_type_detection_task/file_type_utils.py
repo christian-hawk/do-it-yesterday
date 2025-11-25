@@ -1,6 +1,7 @@
 from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
+
 from src.shared.models.enums import DocumentInputType
 
 
@@ -80,7 +81,7 @@ def is_xlsx_mime_type(file_bytes: bytes) -> bool:
         buffer = BytesIO(file_bytes)
         with ZipFile(buffer) as zip_file:
             return any(file.startswith('xl/') for file in zip_file.namelist())
-    except Exception:
+    except BadZipFile:
         return False
 
 
