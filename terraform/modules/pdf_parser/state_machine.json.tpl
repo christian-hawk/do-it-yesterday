@@ -53,7 +53,7 @@
 			"Type": "Choice",
 			"Choices": [
 				{
-					"Comment": "PDF documents goes to DocTypeValidation",
+					"Comment": "PDF documents go to DocTypeValidation",
 					"Next": "DocTypeValidationTask",
 					"Variable": "$.fileTypeDetection.inputType",
 					"StringMatches": "PDF"
@@ -71,6 +71,12 @@
 							"StringMatches": "XLSX"
 						}
 					]
+				},
+				{
+					"Comment": "JPG goes to OCRTask direclty",
+					"Variable": "$.fileTypeDetection.inputType",
+					"StringMatches": "JPEG",
+					"Next": "OCRTask"
 				}
 			]
 		},
