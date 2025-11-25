@@ -20,9 +20,6 @@ export class CreateConfirmatoryTestingTables20251107093000 implements MigrationI
             $$;
         `);
 
-        await queryRunner.query('DROP TABLE IF EXISTS confirmatory_testing_yearly_tests CASCADE;');
-        await queryRunner.query('DROP TABLE IF EXISTS confirmatory_testing_schedules CASCADE;');
-
         await queryRunner.query(`
             CREATE TABLE confirmatory_testing_schedules (
                 id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
