@@ -46,27 +46,27 @@ This system processes PDF, Excel, and JPEG documents through a serverless pipeli
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │               Step Functions State Machine (with Feedback Loop)              │
 │                                                                              │
-│                  ┌──────────┐                                                │
-│                  │File Type │                                                │
-│                  │Detection │                                                │
-│                  └──────────┘                                                │
-│                     │  │                                                     │
-│         PDF ────────┘  └────── XLS/XLSX                                      │
-│          │                      │                                            │
-│          ▼                      ▼                                            │
-│   ┌─────────┐             ┌────────────┐                                     │
-│   │Doc Type │             │  XLS to    │                                     │
-│   │Validate │             │  Markdown  │                                     │
-│   └────┬────┘             └─────┬──────┘                                     │
-│        │                        │                                            │
-│        ▼                        │                                            │
-│     ┌─────┐                     │                                            │
-│     │ OCR │                     │                                            │
-│     │Task │                     │                                            │
-│     └──┬──┘                     │                                            │
-│        │                        │                                            │
-│        └───────┬────────────────┘                                            │
-│                ▼                                                             │
+│                       ┌──────────┐                                           │
+│                       │File Type │                                           │
+│                       │Detection │                                           │
+│                       └──────────┘                                           │
+│                      /     │      \                                          │
+│           PDF ──────┘      │       └────── XLS/XLSX                          │
+│            │             JPEG                 │                              │
+│            ▼               │                  ▼                              │
+│     ┌─────────┐            │           ┌────────────┐                        │
+│     │Doc Type │            │           │  XLS to    │                        │
+│     │Validate │            │           │  Markdown  │                        │
+│     └────┬────┘            │           └─────┬──────┘                        │
+│          └───────┬─────────┴─────────────────┘                               │
+│                  ▼                                                           │
+│               ┌─────┐                                                        │
+│               │ OCR │                                                        │
+│               │Task │                                                        │
+│               └──┬──┘                                                        │
+│                  │                                                           │
+│                  │                                                           │
+│                  ▼                                                           │
 │              ┌─────┐  ┌────────┐  ┌────────┐  ┌────────┐                     │
 │              │ LLM │─▶│  LLM   │─▶│Persist │─▶│Webhook │                     │
 │              │Task │◀─│Validate│  │  Task  │  │  Task  │                     │
@@ -81,8 +81,9 @@ This system processes PDF, Excel, and JPEG documents through a serverless pipeli
      ▼            ▼           ▼               ▼
 ┌─────────┐  ┌────────┐   ┌────────┐   ┌──────────────┐
 │   S3    │  │Gemini  │   │   S3   │   │Client Webhook│
-│(PDF/XLS)│  │  API   │   │ (JSON) │   │   Endpoint   │
-└─────────┘  └────────┘   └────────┘   └──────────────┘
+│(PDF/XLS/│  │  API   │   │ (JSON) │   │   Endpoint   │
+│  JPEG)  │  └────────┘   └────────┘   └──────────────┘
+└─────────┘
 ```
 
 **Components:**
