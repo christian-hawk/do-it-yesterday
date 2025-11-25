@@ -21,7 +21,8 @@ Use this navigation page to quickly find any module's documentation.
 - [Reports](./reports.md)
 
 ### Support Modules
-- [Notifications](./notifications.md)
+- [Notifications](./notifications.md) - Overview and features
+- [Notifications Developer Guide](./notifications-developer-guide.md) - How to use notifications in your modules
 - [Collaboration](./collaboration.md)
 
 ## Related Documentation
