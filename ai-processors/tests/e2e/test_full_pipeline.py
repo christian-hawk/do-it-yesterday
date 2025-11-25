@@ -723,8 +723,8 @@ class TestDocumentTypeValidation:
         assert webhook_delivered, f"webhookDelivered = {webhook_delivered} - should be true  - {job_id}"
         assert len(webhook_server.log) >= 1, f"webhook_server.log = {webhook_server.log} - should be at least 1 - {job_id}"
 
-        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
-        webhook_payload = webhook_request.get_json()
+        webhook_payload = find_webhook_payload_by_job_id(webhook_server, job_id)
+        assert webhook_payload is not None, f"No webhook payload found for job {job_id}"
 
         assert webhook_payload["jobId"] == job_id
         assert webhook_payload["status"] == "COMPLETED"
@@ -736,7 +736,7 @@ class TestDocumentTypeValidation:
         webhook_doc_type = webhook_payload["docTypeValidation"]
         assert webhook_doc_type == doc_type_validation
 
-        print(f"✅ Webhook payload verified for doc type validation failure test")
+        print("✅ Webhook payload verified for doc type validation failure test")
         print(f"✅ Job completed despite doc type validation failure")
         print(f"   Status: {final_job['status']}")
         print(f"   Doc Type Valid: {doc_type_validation['valid']}")
@@ -768,8 +768,8 @@ class TestDocumentTypeValidation:
         assert webhook_delivered, f"webhookDelivered = {webhook_delivered} - should be true  - {job_id}"
         assert len(webhook_server.log) >= 1, f"webhook_server.log = {webhook_server.log} - should be at least 1 - {job_id}"
 
-        webhook_request = webhook_server.log[0][0]  # log is list of (request, handler) tuples
-        webhook_payload = webhook_request.get_json()
+        webhook_payload = find_webhook_payload_by_job_id(webhook_server, job_id)
+        assert webhook_payload is not None, f"No webhook payload found for job {job_id}"
 
         # Verify docTypeValidation in webhook payload
         assert 'docTypeValidation' in webhook_payload, "Missing docTypeValidation in webhook"
@@ -1136,5 +1136,95 @@ class TestXLSFileProcessing:
         print(f"✅ Webhook payload verified for XLSX file")
         print(f"   Status: {webhook_payload['status']}")
         print(f"   Input Type: {webhook_payload['inputType']}")
+        print(f"   LLM Tokens: {webhook_payload['llmTokenUsage']['prompt_tokens']}+{webhook_payload['llmTokenUsage']['completion_tokens']}")
+        print(f"   Validation: {webhook_payload['validationResult']['validation_status']}")
+
+
+# ==================== JPEG FILE TYPE SCENARIOS ====================
+
+class TestJPEGFileProcessing:
+    """Test JPEG image processing end-to-end."""
+
+    def test_jpeg_file_full_pipeline(self, webhook_server):
+        """Test complete JPEG processing pipeline from upload to webhook delivery.
+
+        Validates:
+        1. FileTypeDetection detects JPEG format
+        2. OCR extracts text from image
+        3. LLMTask extracts structured data using checklist schema
+        4. ValidationTask validates extraction
+        5. PersistenceTask saves to DynamoDB with inputType=JPEG
+        6. WebhookTask delivers with correct JPEG structure (includes OCR fields)
+        """
+        schema = load_schema("checklist_schema")
+        file_url = f"s3://{BUCKET_NAME}/test-docs/KCC_bottle_front.jpeg"
+
+        create_response = create_job(file_url, schema, webhook_server.accessible_url)
+        assert 'jobId' in create_response
+        assert create_response['status'] == 'PENDING'
+        job_id = create_response['jobId']
+
+        print(f"\n📷 Testing JPEG processing pipeline with job {job_id[:8]}...")
+
+        db_record = get_dynamodb_record(job_id)
+        assert db_record['fileUrl'] == file_url
+
+        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+
+        assert final_job['status'] == 'COMPLETED'
+        assert 'resultUrl' in final_job
+        assert 'inputType' in final_job
+        assert final_job['inputType'] == 'JPEG'
+
+        assert 'confidence' in final_job
+        assert final_job['confidence'] > 0
+
+        assert 'ocrProcessingTimeSeconds' in final_job
+        assert final_job['ocrProcessingTimeSeconds'] > 0
+
+        assert 'llmProcessingTimeSeconds' in final_job
+        assert final_job['llmProcessingTimeSeconds'] > 0
+
+        result = get_result_from_s3(final_job['resultUrl'])
+        assert isinstance(result, dict)
+
+        print(f"✅ JPEG file processed successfully")
+        print(f"   Input Type: {final_job['inputType']}")
+        print(f"   OCR Confidence: {final_job['confidence']:.2f}%")
+        print(f"   OCR Time: {final_job['ocrProcessingTimeSeconds']:.2f}s")
+        print(f"   LLM Time: {final_job['llmProcessingTimeSeconds']:.2f}s")
+
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_payload = find_webhook_payload_by_job_id(webhook_server, job_id)
+        assert webhook_payload is not None, f"No webhook payload found for job {job_id}"
+
+        assert webhook_payload["jobId"] == job_id
+        assert webhook_payload["status"] == "COMPLETED"
+        assert webhook_payload["inputType"] == "JPEG"
+        assert "resultUrl" in webhook_payload
+        assert "timestamp" in webhook_payload
+
+        assert "confidence" in webhook_payload
+        assert webhook_payload["confidence"] > 0
+
+        assert "ocrProcessingTimeSeconds" in webhook_payload
+        assert webhook_payload["ocrProcessingTimeSeconds"] > 0
+
+        assert "llmProcessingTimeSeconds" in webhook_payload
+        assert "llmTokenUsage" in webhook_payload
+        assert "validationResult" in webhook_payload
+
+        assert webhook_payload["llmTokenUsage"]["prompt_tokens"] > 0
+        assert webhook_payload["llmTokenUsage"]["completion_tokens"] > 0
+
+        print(f"✅ Webhook payload verified for JPEG file")
+        print(f"   Status: {webhook_payload['status']}")
+        print(f"   Input Type: {webhook_payload['inputType']}")
+        print(f"   Confidence: {webhook_payload['confidence']:.2f}%")
         print(f"   LLM Tokens: {webhook_payload['llmTokenUsage']['prompt_tokens']}+{webhook_payload['llmTokenUsage']['completion_tokens']}")
         print(f"   Validation: {webhook_payload['validationResult']['validation_status']}")
