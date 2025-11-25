@@ -53,18 +53,10 @@
             "Type": "Choice",
             "Choices": [
                 {
-                    "Comment": "PDF documents and JPEG goes to DocTypeValidation",
+                    "Comment": "PDF documents go to DocTypeValidation",
                     "Next": "DocTypeValidationTask",
-                    "Or": [
-                        {
-                            "Variable": "$.fileTypeDetection.inputType",
-                            "StringMatches": "PDF"
-                        },
-                        {
-                            "Variable": "$.fileTypeDetection.inputType",
-                            "StringMatches": "JPEG"
-                        }
-                    ]
+                    "Variable": "$.fileTypeDetection.inputType",
+                    "StringMatches": "PDF"
                 },
                 {
                     "Comment": "XLS/XLSX should be converted 2 markdown",
@@ -79,6 +71,12 @@
                             "StringMatches": "XLSX"
                         }
                     ]
+                },
+                {
+                    "Comment": "JPG goes to OCRTask direclty",
+                    "Variable": "$.fileTypeDetection.inputType",
+                    "StringMatches": "JPEG",
+                    "Next": "OCRTask"
                 }
             ]
         },
