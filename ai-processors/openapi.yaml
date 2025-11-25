@@ -419,6 +419,15 @@ components:
               type: integer
               description: Number of tokens in the LLM response
               example: 22827
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+          description: Detected file type - only present when COMPLETED
+          example: PDF
         docTypeValidation:
           allOf:
             - $ref: '#/components/schemas/DocTypeValidation'
@@ -483,6 +492,15 @@ components:
             completion_tokens:
               type: integer
               example: 22827
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+          description: Detected file type - may be present during RUNNING
+          example: PDF
         docTypeValidation:
           $ref: '#/components/schemas/DocTypeValidation'
         validationResult:
@@ -498,12 +516,10 @@ components:
         - status
         - callbackUrl
         - webhookDelivered
-        - confidence
         - resultUrl
-        - ocrProcessingTimeSeconds
         - llmProcessingTimeSeconds
         - llmTokenUsage
-        - docTypeValidation
+        - inputType
         - validationResult
       properties:
         jobId:
@@ -571,10 +587,19 @@ components:
               type: integer
               description: Number of tokens in the LLM response
               example: 22827
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+          description: Detected file type
+          example: PDF
         docTypeValidation:
           allOf:
             - $ref: '#/components/schemas/DocTypeValidation'
-          description: Document type validation result
+          description: Document type validation result (only present for PDF/JPEG)
         validationResult:
           allOf:
             - $ref: '#/components/schemas/ValidationResult'
@@ -606,12 +631,10 @@ components:
         - jobId
         - status
         - timestamp
-        - confidence
+        - inputType
         - resultUrl
-        - ocrProcessingTimeSeconds
         - llmProcessingTimeSeconds
         - llmTokenUsage
-        - docTypeValidation
         - validationResult
       properties:
         jobId:
@@ -625,14 +648,25 @@ components:
           type: string
           format: date-time
           example: "2025-10-03T14:30:00Z"
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+          description: Detected file type
+          example: PDF
         confidence:
           type: number
+          description: OCR confidence score (0-100%) - only present for PDF/JPEG
           example: 98.97
         resultUrl:
           type: string
           example: s3://bucket/results/abc123def456/extracted-data.json
         ocrProcessingTimeSeconds:
           type: number
+          description: OCR processing duration in seconds - only present for PDF/JPEG
           example: 92.5
         llmProcessingTimeSeconds:
           type: number
@@ -647,7 +681,9 @@ components:
               type: integer
               example: 22827
         docTypeValidation:
-          $ref: '#/components/schemas/DocTypeValidation'
+          allOf:
+            - $ref: '#/components/schemas/DocTypeValidation'
+          description: Document type validation result - only present for PDF/JPEG
         validationResult:
           $ref: '#/components/schemas/ValidationResult'
 
