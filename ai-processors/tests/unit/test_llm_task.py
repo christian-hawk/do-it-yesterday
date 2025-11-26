@@ -2,7 +2,7 @@
 
 import json
 import pytest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 import os
 
 
@@ -24,7 +24,7 @@ def mock_aws_services():
 @pytest.fixture
 def mock_gemini_api():
     """Mock Gemini REST API requests."""
-    with patch('src.lambdas.llm_task.handler.requests.post') as mock_post:
+    with patch('src.lambdas.llm_task.llm_utils.requests.post') as mock_post:
         yield mock_post
 
 
@@ -313,7 +313,7 @@ def test_llm_error_handling_gemini_api_error(mock_env, mock_aws_services, mock_g
 
 def test_build_system_prompt_no_retry(mock_env):
     """Test system prompt contains schema and instructions."""
-    from src.lambdas.llm_task.handler import build_system_prompt
+    from src.lambdas.llm_task.llm_utils import build_system_prompt
 
     schema = {"type": "object", "properties": {"name": {"type": "string"}}}
 
@@ -326,7 +326,7 @@ def test_build_system_prompt_no_retry(mock_env):
 
 def test_build_user_prompt_no_retry(mock_env):
     """Test user prompt without retry contains document."""
-    from src.lambdas.llm_task.handler import build_user_prompt
+    from src.lambdas.llm_task.llm_utils import build_user_prompt
 
     markdown_text = "# Test Document\nSome content"
 
@@ -339,7 +339,7 @@ def test_build_user_prompt_no_retry(mock_env):
 
 def test_build_user_prompt_with_retry(mock_env):
     """Test user prompt includes validation errors on retry."""
-    from src.lambdas.llm_task.handler import build_user_prompt
+    from src.lambdas.llm_task.llm_utils import build_user_prompt
 
     markdown_text = "# Test Document"
     errors = [
@@ -471,7 +471,7 @@ def test_lambda_handler_updates_session(mock_env, mock_aws_services, mock_gemini
     mock_s3.download.side_effect = download_side_effect
 
     with patch('src.lambdas.llm_task.handler.s3_service', mock_s3):
-        result = lambda_handler(event, None)
+        lambda_handler(event, None)
 
     # Verify conversation was uploaded to S3
     assert mock_s3.upload.call_count == 2  # OCR result + conversation
