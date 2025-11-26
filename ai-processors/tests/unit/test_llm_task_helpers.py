@@ -27,25 +27,33 @@ def test_validate_required_errors(job_id, schema, markdown_s3_key, expected):
     assert expected in str(e.value)
 
 
-# --- get_markdown_data ---
-def test_get_markdown_data_and_extract_markdown():
-    mock_s3 = Mock()
-    mock_s3.download.return_value = json.dumps({"markdown_text": "# doc"})
+# --- get_input_content_key ---
+def test_get_input_data_content_key_exists():
+    assert hasattr(llm_utils, "get_input_content_key")
 
-    data = llm_utils.get_markdown_data(mock_s3, "test-bucket", "some/key")
-    assert data["markdown_text"] == "# doc"
-    md = data['markdown_text']
-    assert md == "# doc"
+imput_llm_event = {"inputS3Key": "some/key"}
+
+def test_get_input_data_content_key_returns_key():
+    result = llm_utils.get_input_content_key(imput_llm_event)
+    assert result == "some/key"
+
+# --- get_input_dict ---
+def test_get_input_dict_and_extract_markdown():
+    mock_s3 = Mock()
+    mock_s3.download.return_value = json.dumps({"input_data": "valid_data"})
+
+    data = llm_utils.get_input_dict(mock_s3, "test-bucket", "some/key")
+    assert data["input_data"] == "valid_data"
 
     mock_s3.download.assert_called_once_with(bucket="test-bucket", key="some/key")
 
 
-def test_get_markdown_data_propagates_client_error():
+def test_get_input_dict_propagates_client_error():
     mock_s3 = Mock()
     mock_s3.download.side_effect = ClientError({"Error": {"Code": "AccessDenied"}}, "GetObject")
 
     with pytest.raises(ClientError):
-        llm_utils.get_markdown_data(mock_s3, "test-bucket", "k")
+        llm_utils.get_input_dict(mock_s3, "test-bucket", "k")
 
 
 # --- load_or_init_conversation ---
@@ -84,6 +92,19 @@ def test_load_or_init_conversation_no_such_key():
     out = llm_utils.load_or_init_conversation(mock_s3, "test-bucket", "job-x")
     assert out.job_id == "job-x"
     assert out.messages == []
+
+# --- build_system_prompt ---
+def test_build_system_prompt_exists():
+    assert hasattr(llm_utils, "build_system_prompt")
+
+def test_build_system_prompt_returns_prompt():
+    valid_schema = {"type": "object", "properties": {"name": {"type": "string"}}}
+    prompt_template = "Valid prompt template"
+
+    system_prompt = llm_utils.build_system_prompt(prompt_template, valid_schema)
+
+    assert prompt_template in system_prompt
+    assert json.dumps(valid_schema, indent=2) in system_prompt
 
 
 # --- build_contents ---

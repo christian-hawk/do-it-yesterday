@@ -10,7 +10,6 @@ import requests
 from botocore.exceptions import ClientError
 from src.shared.models import LLMTokenUsage
 from src.shared.models.session import Conversation, ConversationMessage
-from src.shared.models.enums import DocumentInputType
 from src.shared.services import S3Service
 from src.shared.utils import get_logger
 
@@ -67,7 +66,7 @@ def build_user_prompt(
                 """
 
 
-def build_system_prompt(schema: dict) -> str:
+def build_system_prompt(sys_prompt_template: str, schema: dict) -> str:
     """Build system prompt with JSON Schema for extraction.
 
     Args:
@@ -76,25 +75,15 @@ def build_system_prompt(schema: dict) -> str:
     Returns:
         System prompt
     """
-    # pylint: disable=line-too-long
-    # Prompt string kept on single line for readability - breaking it would make editing harder
-    return f"""You are an expert data extraction engine. Your task is to extract information from a markdown document and create a JSON **instance** based on the provided JSON Schema.
+    
+    schema_block = f"""
 
-                            **CRITICAL Instructions:**
-                            1.  Use the JSON Schema below only as a **blueprint** for the structure of your output.
-                            2.  Your output must be a single, clean JSON **object** containing the extracted data.
-                            3.  **DO NOT** include any JSON Schema keywords in your final output. The output MUST NOT contain keys like "type", "properties", "title", "description", "$ref", "definitions", or "items".
-                            4.  **NEVER INVENT OR HALLUCINATE DATA.** If a value is not found in the document, omit the key.
-                            5.  **ONLY extract data that explicitly exists in the document.** Do not make assumptions, infer missing data, or create placeholder values.
-                            6.  **STRICT DATA FIDELITY:** Do not alter, correct, or reinterpret data to fit the schema. Your task is to extract, not to correct.
-                            7.  **OMIT INVALID FIELDS:** If the source text is clearly not a valid representation for the required data type, you **MUST OMIT** the field.
-                            8.  **A MISSING FIELD IS CORRECT; AN INVENTED FIELD IS A CRITICAL ERROR.**
-                            9.  Your response must contain ONLY the JSON object and nothing else.
+    <JSON Schema>
+    {json.dumps(schema, indent=2)}
+    </JSON Schema>
+    """
 
-                            <JSON Schema>
-                            {json.dumps(schema, indent=2)}
-                            </JSON Schema>"""
-
+    return sys_prompt_template + schema_block
 
 def load_or_init_conversation(
     s3_service: S3Service,
@@ -203,8 +192,7 @@ def call_gemini(
         raise Exception(f"Gemini API error: {response.status_code} - {response.text}")
     return response.json()
 
-
-def get_markdown_data(
+def get_input_dict(
     s3_service: S3Service,
     bucket_name: str,
     s3_key: str
@@ -418,23 +406,8 @@ def save_conversation(
     )
     return key
 
-
-def get_markdown_content_key(event: dict) -> str:
-    """Get S3 key for markdown content based on input type.
-
-    Args:
-        event: Lambda event with file type detection
-
-    Returns:
-        S3 key for markdown content
-    """
-    file_type_detection = event['fileTypeDetection']
-    file_type = file_type_detection['inputType']
-
-    if file_type in (DocumentInputType.XLSX, DocumentInputType.XLS):
-        return event['xls2MarkdownResult']['s3_markdown_key']
-
-    return event['ocrResult']['s3_raw_result_key']
+def get_input_content_key(event: dict) -> str:
+    return event['inputS3Key']
 
 
 def clean_and_parse_response(llm_response_text: str) -> dict:
