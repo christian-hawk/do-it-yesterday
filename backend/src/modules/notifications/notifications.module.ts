@@ -15,6 +15,7 @@ import { NotificationEntity, NotificationPreferenceEntity, NotificationSecurityE
 import { NotificationRepository, NotificationPreferenceRepository, SecurityEventRepository } from './repositories';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
+import { WsJwtGuard } from './guards/ws-jwt.guard';
 import { ConfigKey } from '@qc/core/enums';
 
 @Module({
@@ -42,6 +43,9 @@ import { ConfigKey } from '@qc/core/enums';
         NotificationRepository,
         NotificationPreferenceRepository,
         SecurityEventRepository,
+
+        // Guards
+        WsJwtGuard,
 
         // Gateway
         NotificationsGateway,
