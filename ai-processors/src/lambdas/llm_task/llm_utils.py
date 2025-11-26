@@ -59,8 +59,8 @@ def build_user_prompt(
         return f"""
         {retry_context}
         """
-    else:
-        return f"""
+
+    return f"""
                 <Document>
                 {markdown_text}
                 </Document>
@@ -76,6 +76,8 @@ def build_system_prompt(schema: dict) -> str:
     Returns:
         System prompt
     """
+    # pylint: disable=line-too-long
+    # Prompt string kept on single line for readability - breaking it would make editing harder
     return f"""You are an expert data extraction engine. Your task is to extract information from a markdown document and create a JSON **instance** based on the provided JSON Schema.
 
                             **CRITICAL Instructions:**
@@ -256,10 +258,11 @@ def get_llm_response_text(api_response: dict) -> str:
         return api_response['candidates'][0]['content']['parts'][0]['text']
     except (KeyError, IndexError) as e:
         logger.error(
-            f"Unexpected Gemini API response structure: {api_response}",
+            "Unexpected Gemini API response structure: %s",
+            api_response,
             exc_info=True
         )
-        raise Exception(f"Invalid Gemini API response: {str(e)}")
+        raise Exception(f"Invalid Gemini API response: {str(e)}") from e
 
 
 def validate_json(cleaned_response: str) -> None:
@@ -275,7 +278,8 @@ def validate_json(cleaned_response: str) -> None:
         json.loads(cleaned_response)
     except json.JSONDecodeError as e:
         logger.error(
-            f"LLM returned invalid JSON: {cleaned_response}",
+            "LLM returned invalid JSON: %s",
+            cleaned_response,
             extra={
                 "response_length": len(cleaned_response),
                 "json_error": str(e),
@@ -283,7 +287,7 @@ def validate_json(cleaned_response: str) -> None:
             },
             exc_info=True
         )
-        raise Exception(f"Invalid JSON from LLM: {str(e)}")
+        raise Exception(f"Invalid JSON from LLM: {str(e)}") from e
 
 
 def parse_usage(api_response: dict) -> LLMTokenUsage:
@@ -343,13 +347,25 @@ def make_updated_conversation(
     Returns:
         New Conversation instance with updated totals
     """
+    new_processing_time = (
+        conversation.total_processing_time_seconds + message.processing_time_seconds
+    )
+    new_prompt_tokens = (
+        conversation.total_token_usage["prompt_tokens"]
+        + message.token_usage["prompt_tokens"]
+    )
+    new_completion_tokens = (
+        conversation.total_token_usage["completion_tokens"]
+        + message.token_usage["completion_tokens"]
+    )
+
     return Conversation(
         job_id=conversation.job_id,
         messages=[*conversation.messages, message],
-        total_processing_time_seconds=conversation.total_processing_time_seconds + message.processing_time_seconds,
+        total_processing_time_seconds=new_processing_time,
         total_token_usage={
-            "prompt_tokens": conversation.total_token_usage["prompt_tokens"] + message.token_usage["prompt_tokens"],
-            "completion_tokens": conversation.total_token_usage["completion_tokens"] + message.token_usage["completion_tokens"]
+            "prompt_tokens": new_prompt_tokens,
+            "completion_tokens": new_completion_tokens
         }
     )
 
@@ -417,8 +433,8 @@ def get_markdown_content_key(event: dict) -> str:
 
     if file_type in (DocumentInputType.XLSX, DocumentInputType.XLS):
         return event['xls2MarkdownResult']['s3_markdown_key']
-    else:
-        return event['ocrResult']['s3_raw_result_key']
+
+    return event['ocrResult']['s3_raw_result_key']
 
 
 def clean_and_parse_response(llm_response_text: str) -> dict:
@@ -436,4 +452,3 @@ def clean_and_parse_response(llm_response_text: str) -> dict:
     cleaned_response = _clean_markdown_json(llm_response_text)
     validate_json(cleaned_response)
     return json.loads(cleaned_response)
-
