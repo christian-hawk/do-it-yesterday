@@ -28,7 +28,7 @@ stepfunctions_client = boto3.client('stepfunctions', endpoint_url=ENDPOINT_URL)
 
 # Environment variables
 JOBS_TABLE_NAME = os.environ["JOBS_TABLE_NAME"]
-STATE_MACHINE_ARN = os.environ["STATE_MACHINE_ARN"]
+EXTRACTION_STATE_MACHINE_ARN = os.environ["EXTRACTION_STATE_MACHINE_ARN"]
 
 def _json_response(status_code: int, body: dict) -> dict:  # noqa: D401
     """Return a JSON API Gateway-compatible response."""
@@ -309,7 +309,7 @@ def create_job(event):
         }
 
         stepfunctions_client.start_execution(
-            stateMachineArn=STATE_MACHINE_ARN,
+            stateMachineArn=EXTRACTION_STATE_MACHINE_ARN,
             name=job_id,  # Use jobId for idempotency
             input=json.dumps(step_input)
         )
