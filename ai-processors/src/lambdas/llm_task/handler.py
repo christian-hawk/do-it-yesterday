@@ -18,9 +18,9 @@ from .llm_utils import (
     build_user_prompt,
     call_gemini,
     clean_and_parse_response,
+    get_input_content_key,
     get_llm_response_text,
-    get_markdown_content_key,
-    get_markdown_data,
+    get_input_dict,
     load_or_init_conversation,
     make_conversation_message,
     make_updated_conversation,
@@ -63,9 +63,9 @@ def lambda_handler(event, _context):
     """
     job_id = event['jobId']
     schema = event['schema']
-    markdown_content_key = get_markdown_content_key(event)
     retry_count = event.get('retryCount', 0)
     validation_errors = event.get('validationResult', {}).get('errors', [])
+    system_prompt_template = event['systemPromptTemplate']
 
     logger.info(
         "Starting LLM extraction task",
@@ -78,15 +78,17 @@ def lambda_handler(event, _context):
 
     try:
         start_time = time.time()
-        validate_required(job_id, schema, markdown_content_key)
-        s3_key = get_markdown_content_key(event)
-        logger.info(f"Reading Markdown data from S3: {s3_key}", extra={"job_id": job_id})
+        s3_key = get_input_content_key(event)
+        validate_required(job_id, schema, s3_key)
+        logger.info("Reading Markdown data from S3: %s", s3_key, extra={"job_id": job_id})
 
-        markdown_data = get_markdown_data(s3_service, BUCKET_NAME, s3_key)
-        markdown_text = markdown_data['markdown_text']
+        input_dict = get_input_dict(s3_service, BUCKET_NAME, s3_key)
+        input_data: str = input_dict['data']
 
-        system_prompt = build_system_prompt(schema)
-        user_prompt = build_user_prompt(markdown_text, retry_count, validation_errors)
+        system_prompt = build_system_prompt(system_prompt_template, schema)
+
+        # change to input data
+        user_prompt = build_user_prompt(input_data, retry_count, validation_errors)
 
         logger.info("Calling Gemini API for extraction", extra={"job_id": job_id})
 
@@ -98,9 +100,8 @@ def lambda_handler(event, _context):
             "Gemini API payload config",
             extra={
                 "job_id": job_id,
-                "generationConfig": payload['generationConfig'],
                 "has_system_instruction": 'system_instruction' in payload,
-                "document_length": len(markdown_text)
+                "document_length": len(input_data)
             }
         )
 
@@ -113,7 +114,8 @@ def lambda_handler(event, _context):
         result_s3_key = save_extracted_result(s3_service, BUCKET_NAME, job_id, extracted_data)
 
         logger.info(
-            f"Saved extraction results to S3: {result_s3_key}",
+            "Saved extraction results to S3: %s",
+            result_s3_key,
             extra={"job_id": job_id}
         )
 
@@ -140,8 +142,11 @@ def lambda_handler(event, _context):
             token_usage=total_token_usage
         )
 
+        total_tokens = token_usage.prompt_tokens + token_usage.completion_tokens
         logger.info(
-            f"LLM extraction completed - retry_count: {retry_count} - tokens: {token_usage.prompt_tokens + token_usage.completion_tokens}",
+            "LLM extraction completed - retry_count: %d - tokens: %d",
+            retry_count,
+            total_tokens,
             extra={"job_id": job_id}
         )
 
@@ -150,7 +155,8 @@ def lambda_handler(event, _context):
 
     except Exception as e:
         logger.error(
-            f"Error in LLM task: {str(e)}",
+            "Error in LLM task: %s",
+            str(e),
             extra={"job_id": job_id},
             exc_info=True
         )

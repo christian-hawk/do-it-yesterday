@@ -42,7 +42,7 @@ def _clean_markdown_json(text: str) -> str:
 
 
 def build_user_prompt(
-    markdown_text: str,
+    input_data: str,
     retry_count: int = 0,
     validation_errors: list[dict] | None = None
 ) -> str:
@@ -61,7 +61,7 @@ def build_user_prompt(
 
     return f"""
                 <Document>
-                {markdown_text}
+                {input_data}
                 </Document>
                 """
 
