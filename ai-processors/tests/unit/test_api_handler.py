@@ -4,6 +4,9 @@ import json
 import pytest
 from unittest.mock import patch
 
+from src.lambdas.api_handler.handler import create_job
+from src.lambdas.api_handler.prompts import EXTRACTION_SYSTEM_PROMPT_TEMPLATE
+
 
 @pytest.fixture
 def mock_env(monkeypatch):
@@ -663,3 +666,29 @@ def test_extract_doc_type_validation_from_dynamodb_with_null_fields():
     assert result["title_found"] is True
     assert "reason" not in result  # NULL should be skipped, not included
     assert result["page_text_preview"] == "Some preview text"  # Actual string should be included
+
+
+def test_create_job_includes_system_prompt_template_in_step_input(mock_env, mock_aws_clients):
+    """Test create_job includes systemPromptTemplate in Step Functions input."""
+    event = {
+        "body": json.dumps({
+            "fileUrl": "s3://bucket/document.pdf",
+            "callbackUrl": "https://example.com/webhook",
+            "schema": {"name": {"type": "string"}, "age": {"type": "number"}}
+        })
+    }
+
+    mock_aws_clients['dynamodb'].put_item.return_value = {}
+    mock_aws_clients['stepfunctions'].start_execution.return_value = {
+        'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
+    }
+
+    response = create_job(event)
+
+    assert response['statusCode'] == 202
+
+    # Verify Step Functions was called with the correct systemPromptTemplate
+    sf_call = mock_aws_clients['stepfunctions'].start_execution.call_args
+    execution_input = json.loads(sf_call[1]['input'])
+
+    assert execution_input['systemPromptTemplate'] == EXTRACTION_SYSTEM_PROMPT_TEMPLATE

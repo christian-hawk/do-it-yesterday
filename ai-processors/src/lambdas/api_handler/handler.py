@@ -15,6 +15,8 @@ from jsonschema.exceptions import SchemaError
 from src.shared.models import CreateJobRequest, ErrorResponse
 from src.shared.models.api_models import GetJobResponse, GetJobResponseFinished
 from src.shared.utils import get_logger, generate_schema_checksum, get_current_timestamp
+from .prompts import EXTRACTION_SYSTEM_PROMPT_TEMPLATE
+
 
 # Initialize logger
 logger = get_logger("api_handler")
@@ -302,7 +304,8 @@ def create_job(event):
             "fileUrl": request.file_url,
             "callbackUrl": str(request.callback_url),
             "schema": request.extraction_schema,
-            "jobsTableName": JOBS_TABLE_NAME
+            "jobsTableName": JOBS_TABLE_NAME,
+            "systemPromptTemplate": EXTRACTION_SYSTEM_PROMPT_TEMPLATE
         }
 
         stepfunctions_client.start_execution(
