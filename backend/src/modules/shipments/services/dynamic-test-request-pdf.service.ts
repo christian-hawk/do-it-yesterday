@@ -389,9 +389,10 @@ export class DynamicTestRequestPdfService {
      */
     async generatePdfFromHtml(html: string): Promise<Buffer> {
         const puppeteer = require('puppeteer');
+        let browser;
 
         try {
-            const browser = await puppeteer.launch({
+            browser = await puppeteer.launch({
                 headless: true,
                 executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
                 args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
@@ -411,12 +412,14 @@ export class DynamicTestRequestPdfService {
                 },
             });
 
-            await browser.close();
-
             return pdfBuffer;
         } catch (error) {
             this.logger.error('Error generating PDF:', error);
             throw error;
+        } finally {
+            if (browser) {
+                await browser.close();
+            }
         }
     }
 }

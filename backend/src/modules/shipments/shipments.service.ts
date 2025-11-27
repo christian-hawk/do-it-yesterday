@@ -2760,4 +2760,22 @@ export class ShipmentsService {
 
         return { data: mappedContacts };
     }
+    async generateOverviewPDF(shipmentId: string, overviewData: any, res: any, user?: any): Promise<void> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const pdfBuffer = await this.pdfGeneratorService.generateOverviewPDF(shipmentId, overviewData);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename=overview-summary-${shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`,
+        );
+        res.send(pdfBuffer);
+    }
+
 }

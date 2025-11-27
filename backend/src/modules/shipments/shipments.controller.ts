@@ -31,7 +31,7 @@ import { Request, Response } from 'express';
 @UseGuards(JWTAuthGuard, CaslAbilityGuard)
 @ApiBearerAuth()
 export class ShipmentsController {
-    constructor(private readonly shipmentsService: ShipmentsService) {}
+    constructor(private readonly shipmentsService: ShipmentsService) { }
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -544,4 +544,29 @@ export class ShipmentsController {
     ): Promise<void> {
         return this.shipmentsService.generateTestRequestPdfV2(shipmentId, productId, formData, res);
     }
+    @Post(':id/overview-export-pdf')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Generate overview summary PDF with all fields and values' })
+    @ApiResponse({
+        status: 200,
+        description: 'PDF file generated successfully',
+        content: {
+            'application/pdf': {
+                schema: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async generateOverviewPDF(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Body() overviewData: any,
+        @Res() res: Response,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.generateOverviewPDF(id, overviewData, res, (req as any)?.user);
+    }
+
 }

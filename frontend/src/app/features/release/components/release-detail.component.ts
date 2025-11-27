@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, ViewChildren, QueryList } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -615,9 +615,22 @@ interface ShipmentDetail {
                             </div>
                         </div>
 
-
-                        
-                       
+                        <!-- Export Overview PDF Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="getProgressPercent() >= 70">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-lg font-semibold mb-2">Export Overview Summary</h3>
+                                    <p class="text-sm text-neutral-600">Export all overview fields and their values as a PDF document.</p>
+                                </div>
+                                <p-button
+                                    label="Export PDF"
+                                    icon="pi pi-file-pdf"
+                                    (click)="exportOverviewPDF()"
+                                    severity="success"
+                                    [loading]="isExportingOverview"
+                                />
+                            </div>
+                        </div>
 
                         </div>
                     </p-tabPanel>
@@ -1065,6 +1078,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly validationService = inject(ValidationService);
     private readonly primeDialogService = inject(PrimeDialogService);
 
+    @ViewChildren(ValidationDisplayComponent) validationDisplays!: QueryList<ValidationDisplayComponent>;
+
     id = '';
     shipment: ShipmentDetail | null = null;
     private pollingInterval: any = null;
@@ -1101,6 +1116,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Test Request generation
     generatingTestRequest = false;
+    // Overview PDF export
+    isExportingOverview = false;
 
     // Tab management
     activeTabIndex: number = 0;
@@ -1272,12 +1289,21 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.stopPolling();
     }
 
-    /**
-     * TrackBy function to prevent unnecessary component re-renders in *ngFor
-     * This stops validation badges from re-fetching data on every change detection cycle
-     */
+
     trackByDocumentId(index: number, document: DocumentDetail): string {
         return document.id;
+    }
+
+    reloadValidationForDocument(documentId: string): void {
+        if (!this.validationDisplays) return;
+
+        const validationDisplay = this.validationDisplays.find(
+            display => display.documentId === documentId && display.shipmentId === this.id
+        );
+
+        if (validationDisplay) {
+            validationDisplay.reloadValidations();
+        }
     }
 
     load(includeDisposition = true): void {
@@ -1722,9 +1748,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             // Clear cache to get fresh validation results
             this.validationService.clearDocumentCache(this.shipment.id, docId);
 
-            // Wait a bit for backend to process validation results
-            await new Promise(resolve => setTimeout(resolve, 500));
-
             // Get validation summary
             const summary = await firstValueFrom(this.validationService.getDocumentValidationSummary(this.shipment.id, docId));
 
@@ -1802,13 +1825,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 tables: tablesData
             })
             .subscribe({
-                next: (response: any) => {
-                    // Mark fields as accepted
+                next: async (response: any) => {
                     this.fieldsAccepted[docId] = true;
                     fields.forEach(f => f.isAccepted = true);
-                    // Reset change tracking
                     this.fieldsChanged[docId] = false;
-                    // Update original values
                     fields.forEach(f => f._original = f._edit);
 
                     // Mark tables as accepted
@@ -1821,12 +1841,20 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     this.tablesChanged[docId] = false;
 
                     // Reload to show updated status (checklist, progress, etc.)
+                    if (this.shipment) {
+                        try {
+                            await firstValueFrom(this.validationService.validateDocument(this.shipment.id, docId));
+                            this.reloadValidationForDocument(docId);
+                        } catch (validationError) {
+                            console.error('Error during automatic re-validation:', validationError);
+                        }
+                    }
+
                     this.load();
                 },
                 error: async (error) => {
                     console.error('Error accepting fields:', error);
 
-                    // Show user-friendly error with dialog service
                     if (error.status === 401) {
                         await this.dialogService.error(
                             'You do not have permission to update this shipment. Please check your login status and try again.',
@@ -2311,15 +2339,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 this.generatingSampleRequest = false;
 
                 let errorMessage = 'Failed to generate sample request PDF. Please try again.';
-                if (error.status === 400 && error.error) {
-                    // Try to read the error message from the blob
-                    try {
-                        const text = await error.error.text();
-                        const errorObj = JSON.parse(text);
-                        errorMessage = errorObj.message || errorMessage;
-                    } catch (e) {
-                        // If we can't parse it, use default message
-                    }
+                if (error.status === 400 && error?.error?.message) {
+                    errorMessage = error?.error?.message || errorMessage;
                 }
 
                 await this.dialogService.error(errorMessage, 'Generation Failed');
@@ -2357,6 +2378,94 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         dialogRef.onClose.subscribe((result: boolean) => {
             if (result) {
                 this.dialogService.success('Test Request PDF generated successfully', 'Success');
+            }
+        });
+    }
+    exportOverviewPDF(): void {
+        if (!this.shipment?.id) return;
+
+        this.isExportingOverview = true;
+
+        const overviewData = {
+            shipmentInfo: {
+                customer: this.shipment.customerName || 'N/A',
+                shipmentRef: this.shipment.shipmentRef || 'N/A',
+                assignees: this.shipment.assignees?.map(a => `${a.email || a.userId} (${a.role})`).join(', ') || 'N/A'
+            },
+            qcoReview: {} as Record<string, any>,
+            documentsProvided: {} as Record<string, any>,
+            testingRequirements: {} as Record<string, any>,
+            disposition: {} as Record<string, any>
+        };
+
+        this.qcoReviewFields.forEach(field => {
+            overviewData.qcoReview[field.label] = this.getFieldValue(field) || 'N/A';
+        });
+
+        this.documentsProvidedFields.forEach(field => {
+            if (field.provisionField || field.inputField) {
+                overviewData.documentsProvided[field.label] = this.documentProvision[field.fieldKey] || 'N/A';
+            } else {
+                overviewData.documentsProvided[field.label] = this.getFieldValueForSection(field);
+            }
+        });
+
+        this.testingRequirementsFields.forEach(field => {
+            if (field.provisionField || field.inputField) {
+                overviewData.testingRequirements[field.label] = this.documentProvision[field.fieldKey] || 'N/A';
+            }
+        });
+
+        this.dispositionFields.forEach(field => {
+            if (field.provisionField || field.inputField) {
+                overviewData.disposition[field.label] = this.documentProvision[field.fieldKey] || 'N/A';
+            }
+        });
+
+        this.http.post(`${APP_CONFIG.apiUrl}/shipments/${this.shipment.id}/overview-export-pdf`, overviewData, {
+            responseType: 'blob'
+        }).subscribe({
+            next: (blob: Blob) => {
+                const url = window.URL.createObjectURL(blob);
+                const newWindow = window.open(url, '_blank');
+
+                if (newWindow) {
+                    setTimeout(() => {
+                        window.URL.revokeObjectURL(url);
+                    }, 100);
+
+                    this.dialogService.success(
+                        'Overview PDF generated successfully. It will open in a new tab.',
+                        'Success'
+                    );
+                } else {
+                    // Fallback to download if popup was blocked
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `overview-summary-${this.shipment?.id}-${new Date().toISOString().split('T')[0]}.pdf`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    window.URL.revokeObjectURL(url);
+
+                    this.dialogService.success(
+                        'Overview PDF generated and downloaded successfully',
+                        'Success'
+                    );
+                }
+
+                this.isExportingOverview = false;
+            },
+            error: async (error: any) => {
+                console.error('Error generating overview PDF:', error);
+                this.isExportingOverview = false;
+
+                let errorMessage = 'Failed to generate overview PDF. Please try again.';
+                if (error.status === 400 && error?.error?.message) {
+                    errorMessage = error?.error?.message || errorMessage;
+                }
+
+                await this.dialogService.error(errorMessage, 'Generation Failed');
             }
         });
     }

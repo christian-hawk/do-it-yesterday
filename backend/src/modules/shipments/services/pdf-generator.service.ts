@@ -418,6 +418,132 @@ export class PdfGeneratorService {
     }
 
     /**
+     * Generate HTML for overview PDF
+     */
+    generateOverviewHTML(shipmentId: string, overviewData: any): string {
+        const currentDate = new Date().toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        });
+
+        const generateSection = (title: string, fields: Record<string, any>) => {
+            const rows = Object.entries(fields)
+                .map(
+                    ([label, value]) => `
+                <tr>
+                    <td style="padding: 8px; border-bottom: 1px solid #e5e7eb; font-weight: 500; width: 40%;">${label}</td>
+                    <td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${value || 'N/A'}</td>
+                </tr>
+            `,
+                )
+                .join('');
+
+            return `
+            <div style="margin-bottom: 24px;">
+                <h2 style="font-size: 18px; font-weight: 600; margin-bottom: 12px; color: #1f2937; border-bottom: 2px solid #10b981; padding-bottom: 8px;">
+                    ${title}
+                </h2>
+                <table style="width: 100%; border-collapse: collapse;">
+                    ${rows}
+                </table>
+            </div>
+        `;
+        };
+
+        return `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    margin: 0;
+                    padding: 20px;
+                    color: #374151;
+                }
+                .header {
+                    text-align: center;
+                    margin-bottom: 32px;
+                    padding-bottom: 16px;
+                    border-bottom: 3px solid #10b981;
+                }
+                .header h1 {
+                    margin: 0;
+                    font-size: 24px;
+                    color: #1f2937;
+                }
+                .header p {
+                    margin: 8px 0 0 0;
+                    color: #6b7280;
+                    font-size: 14px;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h1>Shipment Overview Summary</h1>
+                <p>Shipment ID: ${shipmentId}</p>
+                <p>Generated: ${currentDate}</p>
+            </div>
+
+            ${generateSection('Shipment Information', overviewData.shipmentInfo)}
+            ${generateSection('Quality Control Officer (QCO) Review', overviewData.qcoReview)}
+            ${generateSection('Documents Provided - Available and Acceptable', overviewData.documentsProvided)}
+            ${generateSection('Testing Requirements', overviewData.testingRequirements)}
+            ${generateSection('Disposition', overviewData.disposition)}
+        </body>
+        </html>
+        `;
+    }
+
+    /**
+     * Generate overview PDF buffer
+     */
+    async generateOverviewPDF(shipmentId: string, overviewData: any): Promise<Buffer> {
+        const html = this.generateOverviewHTML(shipmentId, overviewData);
+        const puppeteer = require('puppeteer');
+        let browser;
+
+        try {
+            browser = await puppeteer.launch({
+                headless: true,
+                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
+                args: [
+                    '--no-sandbox',
+                    '--disable-setuid-sandbox',
+                    '--disable-dev-shm-usage',
+                    '--disable-gpu',
+                ],
+            });
+
+            const page = await browser.newPage();
+            await page.setContent(html, { waitUntil: 'networkidle0' });
+
+            const pdfBuffer = await page.pdf({
+                format: 'A4',
+                printBackground: true,
+                margin: {
+                    top: '20px',
+                    right: '20px',
+                    bottom: '20px',
+                    left: '20px',
+                },
+            });
+
+            return Buffer.from(pdfBuffer);
+        } catch (error) {
+            this.logger.error('Error generating overview PDF:', error);
+            throw error;
+        } finally {
+            if (browser) {
+                await browser.close();
+            }
+        }
+    }
+
+    /**
      * Format date for PDF display
      */
     private formatDate(dateString: string): string {
