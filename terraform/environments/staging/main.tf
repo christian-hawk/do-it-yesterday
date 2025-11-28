@@ -36,6 +36,7 @@ module "acm_validation" {
   certificate_arn           = module.acm.certificate_arn
 }
 
+### Disable VPN temporarily to avoid extra costs ###
 
 # module "vpn" {
 #   source = "../../modules/vpn"
@@ -255,24 +256,33 @@ module "ec2_bastion" {
   authorized_keys = [
     "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC2a2IGeKpouphOLXuyhcxHgZ3q/5ONkaPlXtswAGXP+yqbn9NF3EzwG6pMO4vi34d4OvQATUwTlfa7aRB5s7zfYK7PfONu5PZd0HtaNuSrSLlB0+hvq8B4t96H0NMgOuW4+eKtUkaDy3jYPGFw1tTFmlRYrqFNobD7DroNcnVq5Y0X3jByeuxLDqCjG+H9gy6UxvRqQgplnsmeKI1vEAWe7QFiu5sN4AKXGLXRMSloJuW858U9+Y9SM+fnE2pv2kYNdd0CV5eLhydPm7zu2VbhNrZli3zIkfsT3vSfkvxC+I0acTbge49sk+HHzuOyhaBrVZ2G4E2CELzix2ofUGqD mohamedinjed.mansouri@infor.com",
     "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDqhBQkbmPnFeYQC9Zt9dOQA1qH8Nu09Gv0MSef6nwcX2OaPqiIA+t79edsNJPrMZ0Gjc9guLsaFaDJwB/o20NebA0t0g83jbIYE/PoKWLsLpOg0QAYQl7TfgYFchc6zNWaYPNh5PotMJB8elUI52yrA5aIiNHAI9v2OXqq9hCde/g/jE0ltX5C5W7VunnCev2uuBEj5Qm5bU/DgYT8o1KYuX82RCJ6at1XdIwCs3phg2cKqFpQhOiYnrTZWyg+vJACMcQmBPCcvBwPO0nMZwUiZevIAmMPpOPUmzzK/ZlO+DuNMoMOR/5A3esCjJAY2MvxJBTBlyLBLqLZol2s+KC9Kgem49fyNaGeFLb3hsbCYb1SZ9bhKB+JktNy2AodJlnxeTJXhD2VBixnt2QuK/zjvpl9TSHMOO4jCyNQrhzVgVU0KclLui93DRvdxe2qTtnXWzT65N+AjwlXNWN3621pdm/iPWfHWVwIPtV2MtIiW8YJQtYL+rgBlyS5Os/C1Pv60Nkvhz/E+eUxgSAwJFPFOAi5xhGxfTOxV9j7rQoFUJklVUdevpShPX+Y185whLXJfFaP+3LNBhkBXG08DwicbGWkX2QxK6CPFABvtX/RtboqRSiYGzzZ0c/UzrfBLmfBOTYV/fROrmBpzZyuTpPk8OaxbJVuys20VAMf4VV7GQ== samirhassen@Royals-MacBook-Pro.local",
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQCW9lacNc78wG+by1x5bpL4wp3RU1TevLC6M9QJNxSw7yPSaYfcGuk+vS8eSqCn4f19ps6cDtr1IElTzOMb8evRdHJuF10U/9f8ux95p7i2A8Q910x6P6JYtWLTeGIfdtNxemDAxK5V5A6NCSBiIMoQuPK9kuhTYlTX1G59VaD9/80a+jTIq55i6HNcxCxV5k0ZanwBQgvM8lYAmmbcyiPj+mlN4C1m6vMcee5NdEqRKqXd6pd012wRPykerUGbwMoE7NdCjt+2OpYoXJPo+UQNulvOn+qJuMaJh14fAByP+JUt0HZhvdJegenX60WkzJGwWKHre+lCT0YFkxq9FXJJA608MuLzPhRBdTDIS9IXPkrd7Uq5xArOyduS6td600d1f0fLN+5mVCEY5wSSte27VKu0lMf3dY48ClIch1Mc4of7lirTgcHWBDldpjSdA/qfug1RqfDLLWMyZXbyPVC3nFIRmmu0lgiGkRimGseWjIWOAMZXniUna6uzw7HjM1YRVuT81+/tDQsWeK+6tDw4pl6+fubJDTMU9Xql//qgtogr/2RY2cVot7fQ0UJzvkIk4yKNm8k1Axw9jXPDMjeTpFPbrTqwpI0yNOXl94tA2dfQbjFDQHTyjiQQ9EmfARPex1S+r0EEMRN5z286yc2wrd3Y8+j2Do31p5utxodCgQ== hamzaarshad@Hamzas-MacBook-Pro.local",
   ]
 
   additional_tags = var.additional_tags
 }
 
-# module "s3" {
-#   source = "../../modules/s3"
+module "s3" {
+  source = "../../modules/s3"
 
-#   environment = var.environment
-#   name        = var.name
-#   buckets = {
-#     "qc-public" = {
-#       versioning = true
-#       public     = true
-#     },
-#   }
-#   additional_tags = var.additional_tags
-# }
+  environment = var.environment
+  name        = var.name
+  buckets = {
+    "qc-documents" = {
+      versioning = false
+      public     = false
+    },
+    "qc-pdf-parser" = {
+      versioning = false
+      public     = false
+    },
+    "qc-exports" = {
+      versioning = false
+      public     = false
+    },
+  }
+  additional_tags = var.additional_tags
+}
 
 # module "ses" {
 #   source = "../../modules/ses"
@@ -437,7 +447,14 @@ module "ecs" {
         { name = "LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
+        { name = "LOOPS_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_NOTIFICATION_TEMPLATE_ID"] },
+        { name = "LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID"] },
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
+        { name = "BACKEND_URL", value = "https://${var.environment}-${var.name}-api.onteammateai.com" },
+        { name = "ML_PIPELINE_ENDPOINT", value = "${module.pdf_parser.api_handler_function_url}jobs" }, # the var has a trailing slash
+        { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser" },      # "dev-qc-pdf-parser"
+        { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" },           # "dev-qc-exports"
+        { name = "AWS_REGION", value = var.region },
       ]
       port_mapping = [
         {
@@ -543,9 +560,8 @@ module "shutdown_lambda" {
 
   }
 
-  shutdown_schedule_expression = "cron(0 0 * * ? *)" # Every day at 00:00 UTC
-  # wakeup_schedule_expression   = "cron(0 9 ? * MON-FRI *)"    # Only Monday to Friday at 09:00 UTC
-  wakeup_schedule_expression = "cron(0 0 1 1 ? 2099))"
+  shutdown_schedule_expression = "cron(0 0 * * ? *)"       # Every day at 00:00 UTC
+  wakeup_schedule_expression   = "cron(0 9 ? * MON-FRI *)" # Only Monday to Friday at 09:00 UTC
 
   apigw_custom_domains = [
     for svc in module.ecs.ecs_service_names :
@@ -556,3 +572,47 @@ module "shutdown_lambda" {
 
   additional_tags = var.additional_tags
 }
+
+module "sqs" {
+  source = "../../modules/sqs"
+  region = var.region
+
+  queues = {
+    "dev-qc-notifications.fifo" = {
+      fifo                        = true # optional; inferred from .fifo
+      content_based_deduplication = true
+      max_receive_count           = 7
+      visibility_timeout_seconds  = 120
+      dlq_suffix                  = "-dlq"
+      tags                        = var.additional_tags
+    }
+  }
+}
+module "pdf_parser" {
+  source = "../../modules/pdf_parser"
+
+  name        = var.name
+  environment = var.environment
+  region      = var.region
+
+  ddb_table_name = "jobs-table"
+  bucket_name    = "${var.environment}-${var.name}-pdf-parser" # "dev-qc-pdf-parser"
+  gemini_api_key = local.secrets["GEMINI_API_KEY"]
+
+  additional_tags = var.additional_tags
+}
+
+module "pdf_parser_monitoring" {
+  source = "../../modules/pdf_parser_monitoring"
+
+  name        = var.name
+  environment = var.environment
+  region      = var.region
+
+  state_machine_arn     = module.pdf_parser.state_machine_arn
+  dynamodb_table_name   = module.pdf_parser.jobs_table_name
+  lambda_function_names = module.pdf_parser.lambda_function_names
+
+  additional_tags = var.additional_tags
+}
+
