@@ -215,6 +215,9 @@ def lambda_handler(event, context):
         if http_method == "GET" and path.startswith("/jobs/"):
             return get_job(event)
 
+        if http_method == "POST" and path == "/consolidation-jobs":
+            return create_consolidation_job(event)
+
         # Unsupported route
         return {
             "statusCode": 404,
@@ -240,12 +243,10 @@ def lambda_handler(event, context):
             )
         }
 
-def get_documents_from_consolidation_request(event: dict):
-    """Map consolidation request to create job request."""
+def get_documents_from_consolidation_request(event: dict) -> list[dict]:
+    """Extract documents array from consolidation request body."""
     body = json.loads(event.get("body", "{}"))
-    documents = body.get("documents", [])
-
-    return CreateJobRequest.model_validate(body)
+    return body.get("documents", [])
 
 def save_documents_to_s3(documents: list[dict], job_id: str):
     consolidation_data = {
@@ -310,7 +311,7 @@ def create_consolidation_job(event: dict):
 
         schema_checksum = generate_schema_checksum(request.extraction_schema)
 
-        job_record = make_new_job_record(job_id, request.file_url, str(request.callback_url), schema_checksum, request.input_type)
+        job_record = make_new_job_record(job_id, request.file_url, str(request.callback_url), schema_checksum, DocumentInputType.CONSOLIDATION)
 
         dynamo_service = DynamoDBService(JOBS_TABLE_NAME)
         dynamo_service.create_job(job_record)
