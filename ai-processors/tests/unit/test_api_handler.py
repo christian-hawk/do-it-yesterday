@@ -73,7 +73,7 @@ def test_create_job_success(mock_env, mock_aws_clients):
     # Verify Step Functions start_execution was called
     assert mock_aws_clients['stepfunctions'].start_execution.called
     sf_call = mock_aws_clients['stepfunctions'].start_execution.call_args
-    assert sf_call[1]['stateMachineArn'] == 'arn:aws:states:us-east-1:000000000000:stateMachine:test-machine'
+    assert sf_call[1]['stateMachineArn'] == 'arn:aws:states:us-east-1:000000000000:stateMachine:test-extraction'
     execution_input = json.loads(sf_call[1]['input'])
     assert 'jobId' in execution_input
     assert execution_input['fileUrl'] == 's3://bucket/document.pdf'
