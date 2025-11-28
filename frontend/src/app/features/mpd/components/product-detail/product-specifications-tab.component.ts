@@ -14,7 +14,8 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
             <div *ngIf="!isLoading()">
                 <div *ngIf="specifications().length > 0; else noSpecifications" class="divide-y divide-gray-200">
                     <div *ngFor="let spec of specifications()" class="p-6">
-                        <div class="mb-4">
+                        <div class="mb-4 flex justify-between items-start">
+                            <div>
                             <h4 class="text-lg font-semibold text-gray-900">{{ spec.specificationType }}</h4>
                             <div class="flex gap-4 mt-2">
                                 <span
@@ -35,6 +36,19 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
                                 >
                                     Regulatory Review Required
                                 </span>
+                                </div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button
+                                    *ngIf="spec.filePathOrReference"
+                                    (click)="downloadDocument(spec.id)"
+                                    class="px-3 py-1.5 text-sm bg-lime-500 hover:bg-lime-600 text-white rounded-lg transition-colors flex items-center gap-1"
+                                    [disabled]="downloadingSpecId() === spec.id"
+                                >
+                                    <span *ngIf="downloadingSpecId() === spec.id" class="animate-spin">⟳</span>
+                                    <span *ngIf="downloadingSpecId() !== spec.id">⬇</span>
+                                    Download
+                                </button>
                             </div>
                         </div>
 
@@ -94,6 +108,7 @@ export class ProductSpecificationsTabComponent implements OnInit {
 
     isLoading = signal<boolean>(false);
     specifications = signal<ProductSpecification[]>([]);
+    downloadingSpecId = signal<string | null>(null);
 
     ngOnInit(): void {
         this.loadSpecifications();
@@ -110,6 +125,22 @@ export class ProductSpecificationsTabComponent implements OnInit {
                 console.error('Error loading specifications:', error);
                 this.specifications.set([]);
                 this.isLoading.set(false);
+            },
+        });
+    }
+
+    downloadDocument(specificationId: string): void {
+        this.downloadingSpecId.set(specificationId);
+        this.specificationsService.getDownloadUrl(specificationId).subscribe({
+            next: (response) => {
+                // Open the signed URL in a new tab
+                window.open(response.url, '_blank');
+                this.downloadingSpecId.set(null);
+            },
+            error: (error) => {
+                console.error('Error getting download URL:', error);
+                alert('Failed to download document. Please try again.');
+                this.downloadingSpecId.set(null);
             },
         });
     }
