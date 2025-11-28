@@ -152,5 +152,23 @@ export class NotificationHelpers {
             .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
             .join(' ');
     }
+
+    /**
+     * Formats a date to a full timestamp string
+     * @param date - The date to format
+     * @returns Formatted timestamp string (e.g., "Jan 15, 2025 at 3:45 PM")
+     */
+    static getFullTimestamp(date: Date | null): string {
+        if (!date) return 'N/A';
+        const d = new Date(date);
+        return d.toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric', 
+            year: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+        });
+    }
 }
 

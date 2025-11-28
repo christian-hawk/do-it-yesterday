@@ -34,10 +34,36 @@ export enum ConfigKey {
     TWILIO_API_KEY = 'twilioApiKey',
     TWILIO_API_SECRET = 'twilioApiSecret',
     TWILIO_VERIFY_SERVICE_SID = 'twilioVerifyServiceSid',
+    TWILIO_FROM_NUMBER = 'twilioFromNumber',
+    TWILIO_ENABLED = 'twilioEnabled',
     LOOPS_API_KEY = 'loopsApiKey',
     LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID = 'loopsDeviceVerificationTemplateId',
     LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID = 'loopsEmailVerificationTemplateId',
     LOOPS_PASSWORD_RESET_TEMPLATE_ID = 'loopsPasswordResetTemplateId',
+    LOOPS_NOTIFICATION_TEMPLATE_ID = 'loopsNotificationTemplateId',
+    LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID = 'loopsSecurityNotificationTemplateId',
     FRONTEND_URL = 'frontendUrl',
     HSTS_MAX_AGE = 'hstsMaxAge',
+
+    // AWS SQS
+    AWS_SQS_NOTIFICATION_QUEUE_URL = 'awsSqsNotificationQueueUrl',
+    AWS_SQS_NOTIFICATION_DLQ_URL = 'awsSqsNotificationDlqUrl',
+    AWS_REGION = 'awsRegion',
+    AWS_ACCESS_KEY_ID = 'awsAccessKeyId',
+    AWS_SECRET_ACCESS_KEY = 'awsSecretAccessKey',
+    AWS_SESSION_TOKEN = 'awsSessionToken',
+
+    // WebSocket
+    WEBSOCKET_PORT = 'websocketPort',
+    WEBSOCKET_PATH = 'websocketPath',
+    WEBSOCKET_CORS_ORIGIN = 'websocketCorsOrigin',
+
+    // Notification Configuration
+    NOTIFICATION_SQS_BATCH_SIZE = 'notificationSqsBatchSize',
+    NOTIFICATION_SQS_POLL_INTERVAL = 'notificationSqsPollInterval',
+    NOTIFICATION_SQS_VISIBILITY_TIMEOUT = 'notificationSqsVisibilityTimeout',
+    NOTIFICATION_SQS_MAX_RETRIES = 'notificationSqsMaxRetries',
+    NOTIFICATION_TTL_DAYS = 'notificationTtlDays',
+    SECURITY_DIGEST_ENABLED = 'securityDigestEnabled',
+    SECURITY_DIGEST_CRON = 'securityDigestCron',
 }
