@@ -144,6 +144,7 @@ import { MessageService } from 'primeng/api';
                             </div>
 
                             <!-- SMS Notifications -->
+                            <!--
                             <div class="p-4 bg-gray-50 rounded-lg space-y-4">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-4">
@@ -209,6 +210,7 @@ import { MessageService } from 'primeng/api';
                                     </div>
                                 }
                             </div>
+                            -->
                         </div>
                     </div>
 
