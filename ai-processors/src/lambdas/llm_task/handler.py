@@ -14,6 +14,8 @@ from src.shared.models import LLMResult, LLMTokenUsage
 from src.shared.models.session import Conversation, ConversationMessage
 from src.shared.services import S3Service
 from src.shared.utils import get_logger
+from src.shared.models.enums import DocumentInputType
+
 
 logger = get_logger("llm_task")
 
@@ -165,22 +167,26 @@ def call_gemini(payload: dict) -> dict:
     return response.json()
 
 
-def get_ocr_data(s3_key: str) -> dict:
-    ocr_data_json = s3_service.download(bucket=BUCKET_NAME, key=s3_key)
-    return json.loads(ocr_data_json)
+def get_markdown_data(s3_key: str) -> dict:
+    """Get markdown data (dict) from S3, from OCR or XLS to Markdown task.
+
+    Args:
+        s3_key: S3 key of the markdown data
+
+    Returns:
+        Markdown data
+    """
+    markdown_data_json = s3_service.download(bucket=BUCKET_NAME, key=s3_key)
+    return json.loads(markdown_data_json)
 
 
-def extract_markdown(ocr_data: dict) -> str:
-    return ocr_data['markdown_text']
-
-
-def validate_required(job_id: str, schema: dict, ocr_result: dict) -> None:
+def validate_required(job_id: str, schema: dict, markdown_s3_key: dict) -> None:
     if not job_id:
         raise ValueError("jobId is required")
     if not schema:
         raise ValueError("schema is required")
-    if not ocr_result or 's3_raw_result_key' not in ocr_result:
-        raise ValueError("Document reference is required")
+    if not markdown_s3_key:
+        raise ValueError("Document markdown reference is required")
 
 
 def get_llm_response_text(api_response: dict) -> str:
@@ -265,15 +271,21 @@ def save_conversation(job_id: str, conversation: Conversation) -> str:
         content=conversation.model_dump_json()
     )
     return key
+def get_markdown_content_key(event: dict) -> str:
+    file_type_detection = event['fileTypeDetection']
+    file_type = file_type_detection['inputType']
 
-
+    if file_type in (DocumentInputType.XLSX, DocumentInputType.XLS):
+        return event['xls2MarkdownResult']['s3_markdown_key']
+    else:
+        return event['ocrResult']['s3_raw_result_key']
 
 def lambda_handler(event, _context):
     """Lambda handler for LLM extraction task.
 
     Args:
         event: Step Functions input with jobId, schema, ocrResult.
-               Optional: retryCount (int), validationErrors (list[dict]).
+               Optional: retryCount (int), validationResult.errors (list[dict]).
         context: Lambda context object.
 
     Returns:
@@ -281,12 +293,12 @@ def lambda_handler(event, _context):
     """
     job_id = event['jobId']
     schema = event['schema']
-    ocr_result = event['ocrResult']
+    markdown_content_key = get_markdown_content_key(event)
     retry_count = event.get('retryCount', 0)
-    validation_errors = event.get('validationErrors', [])
+    validation_errors = event.get('validationResult', {}).get('errors', [])
 
     logger.info(
-        f"Starting LLM extraction task",
+        "Starting LLM extraction task",
         extra={
             "job_id": job_id,
             "retry_count": retry_count,
@@ -296,25 +308,24 @@ def lambda_handler(event, _context):
 
     try:
         start_time = time.time()
-        validate_required(job_id, schema, ocr_result)
-        s3_key = ocr_result['s3_raw_result_key']
+        validate_required(job_id, schema, markdown_content_key)  
+        s3_key = get_markdown_content_key(event)
+        logger.info(f"Reading Markdown data from S3: {s3_key}", extra={"job_id": job_id})
 
-        logger.info(f"Reading OCR data from S3: {s3_key}", extra={"job_id": job_id})
-
-        ocr_data = get_ocr_data(s3_key)
-        markdown_text = extract_markdown(ocr_data)
+        markdown_data = get_markdown_data(s3_key)
+        markdown_text = markdown_data['markdown_text']
 
         system_prompt = build_system_prompt(schema)
         user_prompt = build_user_prompt(markdown_text, retry_count, validation_errors)
 
-        logger.info(f"Calling Gemini API for extraction", extra={"job_id": job_id})
+        logger.info("Calling Gemini API for extraction", extra={"job_id": job_id})
 
         conversation = load_or_init_conversation(job_id)
         contents = build_contents(conversation, user_prompt)
         payload = build_payload(system_prompt, contents)
 
         logger.info(
-            f"Gemini API payload config",
+            "Gemini API payload config",
             extra={
                 "job_id": job_id,
                 "generationConfig": payload['generationConfig'],

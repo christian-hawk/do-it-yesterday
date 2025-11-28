@@ -37,7 +37,7 @@ class S3Service:
             ContentType='application/json'
         )
 
-    def download(self, bucket: str, key: str) -> str:
+    def download(self, bucket: str, key: str, as_bytes: bool = False) -> str | bytes:
         """Download content from S3.
 
         Args:
@@ -51,7 +51,10 @@ class S3Service:
             ClientError: If download fails (e.g., key not found).
         """
         response = self.client.get_object(Bucket=bucket, Key=key)
-        return response['Body'].read().decode('utf-8')
+        if as_bytes:
+            return response['Body'].read()
+        else:
+            return response['Body'].read().decode('utf-8')
 
     def generate_url(self, bucket: str, key: str) -> str:
         """Generate S3 URL for an object.

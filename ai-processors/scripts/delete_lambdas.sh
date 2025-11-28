@@ -13,8 +13,12 @@ NC='\033[0m'
 # Lambda function names
 LAMBDA_FUNCTIONS=(
     "api-handler"
+    "file-type-detection-task"
+    "doc-type-validation-task"
     "ocr-task"
+    "xls-to-markdown-task"
     "llm-task"
+    "llm-validation-task"
     "persistence-task"
     "webhook-task"
 )

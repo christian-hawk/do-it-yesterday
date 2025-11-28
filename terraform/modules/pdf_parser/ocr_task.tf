@@ -123,7 +123,7 @@ resource "aws_lambda_function" "ocr_task" {
   function_name = "${var.environment}-${var.name}-ocr-task"
   description   = "OCR task for Amazon Textract"
   role          = aws_iam_role.ocr_lambda_exec.arn
-  handler       = "handler.lambda_handler"
+  handler       = "src.lambdas.ocr_task.handler.lambda_handler"
   runtime       = "python3.13"
   layers = [ 
     aws_lambda_layer_version.textractor_layer.arn

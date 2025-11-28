@@ -1,0 +1,86 @@
+[MASTER]
+# Use multiple processes to speed up Pylint
+jobs=4
+
+# Pickle collected data for later comparisons
+persistent=yes
+
+# Allow loading of arbitrary C extensions
+unsafe-load-any-extension=no
+
+[MESSAGES CONTROL]
+# Disable specific warnings
+disable=
+    C0111,  # missing-docstring (we handle this with mypy)
+    C0103,  # invalid-name (handled by naming conventions)
+    R0903,  # too-few-public-methods (Pydantic models)
+    R0913,  # too-many-arguments (use dataclass instead)
+
+[BASIC]
+# Good variable names which should always be accepted
+good-names=i,j,k,e,_,id,db
+
+# Bad variable names which should always be refused
+bad-names=foo,bar,baz,toto,tutu,tata
+
+# Regular expression matching correct function names
+function-rgx=[a-z_][a-z0-9_]{2,50}$
+
+# Regular expression matching correct variable names
+variable-rgx=[a-z_][a-z0-9_]{2,50}$
+
+# Regular expression matching correct constant names
+const-rgx=(([A-Z_][A-Z0-9_]*)|(__.*__))$
+
+# Regular expression matching correct class names
+class-rgx=[A-Z_][a-zA-Z0-9]+$
+
+[FORMAT]
+# Maximum number of characters on a single line (handled by Black)
+max-line-length=100
+
+# Maximum number of lines in a module
+max-module-lines=800
+
+[DESIGN]
+
+# Maximum number of arguments for function / method
+max-args=5
+
+# Maximum number of locals for function / method body
+max-locals=10
+
+# Maximum number of return / yield for function / method body
+max-returns=5
+
+# Maximum number of branch for function / method body
+max-branches=4
+
+# Maximum number of statements in function / method body
+max-statements=20
+
+# Maximum number of public methods for a class
+max-public-methods=10
+
+# Maximum number of attributes for a class
+max-attributes=10
+
+max-nested-blocks=3
+
+[IMPORTS]
+# Deprecated modules which should not be used
+deprecated-modules=optparse,tkinter.tix
+
+[EXCEPTIONS]
+# Exceptions that will emit a warning when being caught
+overgeneral-exceptions=builtins.BaseException,builtins.Exception
+
+[REPORTS]
+# Set the output format
+output-format=colorized
+
+# Tells whether to display a full report or only the messages
+reports=no
+
+# Activate the evaluation score
+score=yes

@@ -1,10 +1,103 @@
 {
 	"Comment": "OCR + LLM Pipeline - Processes documents through Textract OCR, Gemini LLM extraction, persistence to S3/DynamoDB, and webhook notification. Failures are routed through persistence to ensure DynamoDB is always updated and webhook callbacks are delivered.",
-	"StartAt": "DocTypeValidationTask",
+	"StartAt": "SetJobStatusRunning",
 	"States": {
+		"SetJobStatusRunning": {
+			"Type": "Task",
+			"Resource": "arn:aws:states:::dynamodb:updateItem",
+			"Parameters": {
+				"TableName.$": "$.jobsTableName",
+				"Key": {
+					"jobId": {
+						"S.$": "$.jobId"
+					}
+				},
+				"UpdateExpression": "SET #status = :status",
+				"ExpressionAttributeNames": {
+					"#status": "status"
+				},
+				"ExpressionAttributeValues": {
+					":status": {
+						"S": "RUNNING"
+					}
+				}
+			},
+			"ResultPath": null,
+			"Next": "FileTypeDetectionTask",
+			"Catch": [
+				{
+					"ErrorEquals": [
+						"States.ALL"
+					],
+					"ResultPath": "$.error",
+					"Next": "HandleFailure"
+				}
+			]
+		},
+		"FileTypeDetectionTask": {
+			"Type": "Task",
+			"Resource": "${file_type_detection_lambda_arn}",
+			"Next": "Choice",
+			"Catch": [
+				{
+					"ErrorEquals": [
+						"States.ALL"
+					],
+					"ResultPath": "$.error",
+					"Next": "HandleFailure"
+				}
+			],
+			"ResultPath": "$.fileTypeDetection"
+		},
+		"Choice": {
+			"Type": "Choice",
+			"Choices": [
+				{
+					"Comment": "PDF documents go to DocTypeValidation",
+					"Next": "DocTypeValidationTask",
+					"Variable": "$.fileTypeDetection.inputType",
+					"StringMatches": "PDF"
+				},
+				{
+					"Comment": "XLS/XLSX should be converted 2 markdown",
+					"Next": "Xls2MarkdownTask",
+					"Or": [
+						{
+							"Variable": "$.fileTypeDetection.inputType",
+							"StringMatches": "XLS"
+						},
+						{
+							"Variable": "$.fileTypeDetection.inputType",
+							"StringMatches": "XLSX"
+						}
+					]
+				},
+				{
+					"Comment": "JPG goes to OCRTask direclty",
+					"Variable": "$.fileTypeDetection.inputType",
+					"StringMatches": "JPEG",
+					"Next": "OCRTask"
+				}
+			]
+		},
+		"Xls2MarkdownTask": {
+			"Type": "Task",
+			"Resource": "${xls_to_markdown_lambda_arn}",
+			"Next": "InitializeRetryCounter",
+			"Catch": [
+				{
+					"ErrorEquals": [
+						"States.ALL"
+					],
+					"ResultPath": "$.error",
+					"Next": "HandleFailure"
+				}
+			],
+			"ResultPath": "$.xls2MarkdownResult"
+		},
 		"DocTypeValidationTask": {
 			"Type": "Task",
-            "Resource": "${doc_type_validation_lambda_arn}",
+			"Resource": "${doc_type_validation_lambda_arn}",
 			"ResultPath": "$.docTypeValidation",
 			"Next": "OCRTask",
 			"Catch": [
@@ -19,7 +112,7 @@
 		},
 		"OCRTask": {
 			"Type": "Task",
-            "Resource": "${ocr_lambda_arn}",
+			"Resource": "${ocr_lambda_arn}",
 			"ResultPath": "$.ocrResult",
 			"Next": "InitializeRetryCounter",
 			"Catch": [
@@ -34,28 +127,13 @@
 		},
 		"InitializeRetryCounter": {
 			"Type": "Pass",
-			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"schema.$": "$.schema",
-				"ocrResult.$": "$.ocrResult",
-				"docTypeValidation.$": "$.docTypeValidation",
-				"retryCount": 0,
-				"validationErrors": []
-			},
-			"Next": "LLMTask"
+			"Next": "LLMTask",
+			"Result": 0,
+			"ResultPath": "$.retryCount"
 		},
 		"LLMTask": {
 			"Type": "Task",
-            "Resource": "${llm_lambda_arn}",
-			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"schema.$": "$.schema",
-				"ocrResult.$": "$.ocrResult",
-				"retryCount.$": "$.retryCount",
-				"validationErrors.$": "$.validationErrors"
-			},
+			"Resource": "${llm_lambda_arn}",
 			"ResultPath": "$.llmResult",
 			"Next": "ValidationTask",
 			"Catch": [
@@ -70,13 +148,7 @@
 		},
 		"ValidationTask": {
 			"Type": "Task",
-            "Resource": "${llm_validation_lambda_arn}",
-			"Parameters": {
-				"jobId.$": "$.jobId",
-				"schema.$": "$.schema",
-				"llmResult.$": "$.llmResult",
-				"retryCount.$": "$.retryCount"
-			},
+			"Resource": "${llm_validation_lambda_arn}",
 			"ResultPath": "$.validationResult",
 			"Next": "CheckValidationStatus",
 			"Catch": [
@@ -95,56 +167,41 @@
 				{
 					"Variable": "$.validationResult.shouldRetry",
 					"BooleanEquals": true,
-					"Next": "IncrementRetryCounter"
+					"Next": "PrepareIncrementRetry"
 				}
 			],
 			"Default": "MergeValidationResult"
 		},
-		"IncrementRetryCounter": {
+		"PrepareIncrementRetry": {
 			"Type": "Pass",
 			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"schema.$": "$.schema",
-				"ocrResult.$": "$.ocrResult",
-				"docTypeValidation.$": "$.docTypeValidation",
-				"retryCount.$": "States.MathAdd($.retryCount, 1)",
-				"validationErrors.$": "$.validationResult.errors"
+				"original.$": "$",
+				"update": {
+					"retryCount.$": "States.MathAdd($.retryCount, 1)"
+				}
 			},
+			"Next": "ApplyIncrementRetry"
+		},
+		"ApplyIncrementRetry": {
+			"Type": "Pass",
+			"Parameters": {
+				"merged.$": "States.JsonMerge($.original, $.update, false)"
+			},
+			"OutputPath": "$.merged",
 			"Next": "LLMTask"
 		},
 		"MergeValidationResult": {
 			"Type": "Pass",
 			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"ocrResult.$": "$.ocrResult",
-				"llmResult": {
-					"job_id.$": "$.llmResult.job_id",
-					"s3_result_key.$": "$.llmResult.s3_result_key",
-					"s3_conversation_key.$": "$.llmResult.s3_conversation_key",
-					"llm_processing_time_seconds.$": "$.llmResult.llm_processing_time_seconds",
-					"token_usage.$": "$.llmResult.token_usage",
-					"validation_result": {
-						"validation_status.$": "$.validationResult.validation_status",
-						"validation_error.$": "$.validationResult.validation_error"
-					}
-				},
-				"docTypeValidation.$": "$.docTypeValidation"
+				"validation_status.$": "$.validationResult.validation_status",
+				"validation_error.$": "$.validationResult.validation_error"
 			},
+			"ResultPath": "$.llmResult.validation_result",
 			"Next": "PersistSuccess"
 		},
 		"PersistSuccess": {
 			"Type": "Task",
-            "Resource": "${persistence_lambda_arn}",
-			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"ocrResult.$": "$.ocrResult",
-				"llmResult.$": "$.llmResult",
-				"validationResult.$": "$.llmResult.validation_result",
-				"docTypeValidation.$": "$.docTypeValidation"
-			},
+			"Resource": "${persistence_lambda_arn}",
 			"ResultPath": "$.persistenceResult",
 			"Next": "DeliverSuccessWebhook",
 			"Retry": [
@@ -168,19 +225,7 @@
 		},
 		"DeliverSuccessWebhook": {
 			"Type": "Task",
-            "Resource": "${webhook_lambda_arn}",
-			"Parameters": {
-				"jobId.$": "$.jobId",
-				"callbackUrl.$": "$.callbackUrl",
-				"status": "COMPLETED",
-				"resultUrl.$": "$.persistenceResult.resultUrl",
-				"confidence.$": "$.ocrResult.confidence",
-				"ocrProcessingTimeSeconds.$": "$.ocrResult.ocr_processing_time_seconds",
-				"llmProcessingTimeSeconds.$": "$.llmResult.llm_processing_time_seconds",
-				"llmTokenUsage.$": "$.llmResult.token_usage",
-				"validationResult.$": "$.llmResult.validation_result",
-				"docTypeValidation.$": "$.persistenceResult.docTypeValidation"
-			},
+			"Resource": "${webhook_lambda_arn}",
 			"ResultPath": "$.webhookResult",
 			"Next": "SuccessState",
 			"Catch": [
@@ -195,7 +240,7 @@
 		},
 		"HandleFailure": {
 			"Type": "Task",
-            "Resource": "${persistence_lambda_arn}",
+			"Resource": "${persistence_lambda_arn}",
 			"Parameters": {
 				"jobId.$": "$.jobId",
 				"callbackUrl.$": "$.callbackUrl",
@@ -207,7 +252,7 @@
 		},
 		"DeliverFailureWebhook": {
 			"Type": "Task",
-            "Resource": "${webhook_lambda_arn}",
+			"Resource": "${webhook_lambda_arn}",
 			"Parameters": {
 				"jobId.$": "$.jobId",
 				"callbackUrl.$": "$.callbackUrl",

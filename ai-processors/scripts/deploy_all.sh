@@ -40,7 +40,7 @@ echo ""
 
 # Step 3: Deploy IAM roles
 echo -e "${BLUE}[3/5] Deploying IAM roles...${NC}"
-./scripts/deploy_iam_roles.sh
+./scripts/deploy_iam_roles.sh "${ENV_FILE}"
 echo ""
 
 # Step 4: Deploy State Machine

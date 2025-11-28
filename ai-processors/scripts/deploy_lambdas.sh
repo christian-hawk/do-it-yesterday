@@ -22,7 +22,7 @@ ENDPOINT_URL="http://localhost:4566"
 REGION="us-east-1"
 ACCOUNT_ID="000000000000"
 RUNTIME="python3.13"
-HANDLER="handler.lambda_handler"
+HANDLER="src.lambdas.LAMBDA_NAME.handler.lambda_handler"
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/lambda-execution-role"
 
 TABLE_NAME="JobsTable"
@@ -60,11 +60,13 @@ deploy_lambda() {
     local layer_arns="${6:-}"
 
     local zip_file="dist/${zip_name}.zip"
+    local handler="${HANDLER/LAMBDA_NAME/${zip_name}}"
     local env_vars="$BASE_ENV"
     [ -n "$extra_env" ] && env_vars="${env_vars},${extra_env}"
 
     echo "Deploying ${function_name}..."
     echo "  Zip: ${zip_file}"
+    echo "  Handler: ${handler}"
     echo "  Timeout: ${timeout}s, Memory: ${memory}MB"
     [ -n "$layer_arns" ] && echo "  Layers: ${layer_arns}"
 
@@ -80,6 +82,7 @@ deploy_lambda() {
 
         aws --endpoint-url="$ENDPOINT_URL" lambda update-function-configuration \
             --function-name "$function_name" \
+            --handler "$handler" \
             --timeout "$timeout" \
             --memory-size "$memory" \
             --environment Variables="{${env_vars}}" \
@@ -93,7 +96,7 @@ deploy_lambda() {
             --function-name "$function_name" \
             --runtime "$RUNTIME" \
             --role "$ROLE_ARN" \
-            --handler "$HANDLER" \
+            --handler "$handler" \
             --zip-file "fileb://${zip_file}" \
             --timeout "$timeout" \
             --memory-size "$memory" \
@@ -108,7 +111,9 @@ echo "=========================================="
 echo "Packaging Lambda functions..."
 echo "=========================================="
 ./scripts/package_lambda.sh api_handler
+./scripts/package_lambda.sh file_type_detection_task
 ./scripts/package_lambda.sh doc_type_validation_task
+./scripts/package_lambda.sh xls_to_markdown_task
 ./scripts/package_lambda.sh ocr_task
 ./scripts/package_lambda.sh llm_task
 ./scripts/package_lambda.sh llm_validation_task
@@ -154,6 +159,9 @@ setup_textract_env() {
         extra_env="${extra_env},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
         extra_env="${extra_env},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
         extra_env="${extra_env},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+        if [ -n "${AWS_SESSION_TOKEN}" ]; then
+            extra_env="${extra_env},AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}"
+        fi
         echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}" >&2
     else
         echo "${task_name} using LocalStack Textract" >&2
@@ -161,6 +169,12 @@ setup_textract_env() {
 
     echo "$extra_env"
 }
+
+# File Type Detection Task (detects PDF/XLS/XLSX via extension + MIME validation)
+deploy_lambda "file-type-detection-task" "file_type_detection_task" 60 256
+
+# XLS to Markdown Task (converts XLS/XLSX files to markdown format)
+deploy_lambda "xls-to-markdown-task" "xls_to_markdown_task" 120 1024 "" "${TEXTRACTOR_LAYER_ARN}"
 
 # Document Type Validation Task (validates title on first page before OCR)
 # Uses Textractor for OCR, so needs same layer and env vars as OCR task

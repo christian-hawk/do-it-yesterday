@@ -60,10 +60,7 @@ def handle_success(event, job_id):
     logger.info(f"Persisting successful job", extra={"job_id": job_id})
 
     try:
-        ocr_result = event['ocrResult']
-        confidence = ocr_result['confidence']
-        ocr_processing_time = ocr_result['ocr_processing_time_seconds']
-
+        ocr_result = event.get('ocrResult')
         llm_result = event['llmResult']
         result_s3_key = llm_result['s3_result_key']
         llm_processing_time = llm_result['llm_processing_time_seconds']
@@ -71,6 +68,8 @@ def handle_success(event, job_id):
 
         validation_result = event.get('validationResult')
         doc_type_validation = event.get('docTypeValidation')
+        file_type_detection = event.get('fileTypeDetection')
+        input_file_type = file_type_detection.get('inputType')
 
         # Format S3 result URL
         result_url = f"s3://{BUCKET_NAME}/{result_s3_key}"
@@ -79,10 +78,9 @@ def handle_success(event, job_id):
 
         updates = {
             'status': JobStatus.COMPLETED,
-            'confidence': Decimal(str(confidence)),
+            'input_type': input_file_type,
             'result_url': result_url,
             'updated_at': updated_at,
-            'ocr_processing_time_seconds': Decimal(str(ocr_processing_time)),
             'llm_processing_time_seconds': Decimal(str(llm_processing_time)),
             'llm_token_usage': token_usage,
             'validation_result': validation_result
@@ -92,17 +90,18 @@ def handle_success(event, job_id):
         if doc_type_validation is not None:
             updates['doc_type_validation'] = doc_type_validation
 
-        logger.info(
-            f"Persisting job completion - confidence: {confidence:.2f}%, "
-            f"OCR: {ocr_processing_time:.2f}s, LLM: {llm_processing_time:.2f}s",
-            extra={"job_id": job_id}
-        )
+        if ocr_result is not None:
+            confidence = ocr_result.get('confidence')
+            updates['confidence'] = Decimal(str(confidence))
+            ocr_processing_time = ocr_result.get('ocr_processing_time_seconds')
+            updates['ocr_processing_time_seconds'] = Decimal(str(ocr_processing_time))
+
+        logger.info("Persisting job completion", extra={"job_id": job_id})
 
         dynamodb_service.update_job(job_id, updates)
 
         logger.info(
-            f"Job completed successfully - confidence: {confidence:.2f}%, "
-            f"OCR: {ocr_processing_time:.2f}s, LLM: {llm_processing_time:.2f}s, "
+            f"Job completed successfully. - "
             f"tokens: {token_usage['prompt_tokens']} + {token_usage['completion_tokens']}",
             extra={"job_id": job_id}
         )

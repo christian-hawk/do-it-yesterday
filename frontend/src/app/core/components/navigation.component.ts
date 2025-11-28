@@ -172,6 +172,13 @@ export class NavigationComponent {
                 title: 'Reports',
                 link: ['reports'],
                 hasPermission: true,
+                children: [
+                    {
+                        title: 'Confirmatory Testing',
+                        link: ['reports/confirmatory-testing'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'annotation',
@@ -195,6 +202,12 @@ export class NavigationComponent {
                         title: 'Security',
                         icon: 'pi pi-shield',
                         link: ['notifications/security'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Preferences',
+                        icon: 'pi pi-cog',
+                        link: ['notifications/preferences'],
                         hasPermission: true,
                     },
                 ],

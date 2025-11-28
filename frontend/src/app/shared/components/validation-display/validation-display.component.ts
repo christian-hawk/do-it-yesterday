@@ -157,7 +157,7 @@ export class ValidationDisplayComponent implements OnInit {
         }
 
         this.isRefreshing = true;
-        
+
         // documentId is guaranteed to exist here due to the if check above
         const docId = this.documentId!;
         this.validationService.validateDocument(this.shipmentId, docId).subscribe({
@@ -166,12 +166,10 @@ export class ValidationDisplayComponent implements OnInit {
                 this.validationService.clearDocumentCache(this.shipmentId, docId);
                 this.summary = null; // Reset to show loading state
                 this.error = null;
-                
-                // Small delay to ensure backend has finished processing validation results
-                setTimeout(() => {
-                    this.loadValidations();
-                    this.isRefreshing = false;
-                }, 500);
+
+                // Load validations immediately - the API call has completed
+                this.loadValidations();
+                this.isRefreshing = false;
             },
             error: (err) => {
                 this.error = 'Failed to refresh validations';
@@ -245,5 +243,16 @@ export class ValidationDisplayComponent implements OnInit {
     getAllSuggestions(): string[] {
         if (!this.summary || !this.summary.results) return [];
         return this.summary.results.flatMap(r => r.suggestions || []).filter(s => s && s.trim());
+    }
+
+    reloadValidations() {
+        if (this.documentId) {
+            this.validationService.clearDocumentCache(this.shipmentId, this.documentId);
+        } else {
+            this.validationService.clearShipmentCache(this.shipmentId);
+        }
+        this.summary = null;
+        this.error = null;
+        this.loadValidations();
     }
 }

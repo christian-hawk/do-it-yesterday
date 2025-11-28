@@ -18,8 +18,6 @@ from PIL import Image
 from pydantic import BaseModel, Field
 from textractor import Textractor
 
-from src.shared.services import DynamoDBService
-from src.shared.models import JobStatus
 from src.shared.utils.logger import get_logger
 from src.shared.utils.aws import temporary_aws_env
 
@@ -35,7 +33,6 @@ class DocumentTypeValidationResult(BaseModel):
 logger = get_logger("doc_type_validation_task")
 
 BUCKET_NAME = os.environ['BUCKET_NAME']
-JOBS_TABLE_NAME = os.environ['JOBS_TABLE_NAME']
 ENV_ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
 IS_LOCAL_DEV = os.environ.get('IS_LOCAL_DEV', 'false').lower() == 'true'
 
@@ -56,8 +53,6 @@ def lambda_handler(event, context) -> dict[str, Any]:
 
     expected_title = schema.get('title')
 
-    dynamodb_service = DynamoDBService(table_name=JOBS_TABLE_NAME)
-
     logger.info(
         "Starting document validation",
         extra={"job_id": job_id, "expected_title": expected_title}
@@ -69,9 +64,6 @@ def lambda_handler(event, context) -> dict[str, Any]:
     file_s3_key = parsed_s3_file_url.path.lstrip('/')
 
     try:
-        # Update job status
-        dynamodb_service.update_job(job_id, {'status': JobStatus.RUNNING})
-
         if not expected_title:
             logger.warning(
                 "No title specified in schema, cannot validate document type",
@@ -212,7 +204,7 @@ def _get_text_from_image_with_textractor(image: Image.Image, job_id: str) -> str
     """
     logger.info("Sending image to Textract for OCR", extra={"job_id": job_id})
 
-    with temporary_aws_env(remove_endpoint=IS_LOCAL_DEV, remove_session_token=IS_LOCAL_DEV):
+    with temporary_aws_env(remove_endpoint=IS_LOCAL_DEV, remove_session_token=False):
         extractor = Textractor()
         document = extractor.detect_document_text(file_source=image)
         text = document.text

@@ -2,8 +2,11 @@
 
 import pytest
 from unittest.mock import Mock, patch
+
 from botocore.exceptions import ClientError
+
 from src.shared.models import JobRecord, JobStatus, LLMTokenUsage
+from src.shared.models.enums import DocumentInputType
 
 
 def test_s3_service_upload():
@@ -93,7 +96,8 @@ def test_dynamodb_service_create_job_record():
             schemaChecksum="sha256:abc",
             callbackUrl="https://example.com/webhook",
             createdAt="2025-09-30T10:00:00Z",
-            updatedAt="2025-09-30T10:00:00Z"
+            updatedAt="2025-09-30T10:00:00Z",
+            inputType=DocumentInputType.PDF,
         )
 
         ddb_service.create_job(job_record)
@@ -115,6 +119,7 @@ def test_dynamodb_service_get_job_record():
                 'fileUrl': 's3://bucket/doc.pdf',
                 'schemaChecksum': 'sha256:abc',
                 'callbackUrl': 'https://example.com/webhook',
+                'inputType': 'PDF',
                 'validationResult': {'validation_status': 'VALID', 'validation_error': None},
                 'docTypeValidation': {'valid': True, 'title_found': True},
                 'webhookDelivered': True,

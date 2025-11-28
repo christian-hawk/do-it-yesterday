@@ -2,6 +2,7 @@ import json
 import os
 import boto3
 from src.shared.models.session import Conversation
+from tests.helpers.event_helpers import create_llm_event
 
 BUCKET_NAME = os.environ.get('BUCKET_NAME', 'doc-pipe-poc-bucket')
 LAMBDA_ENDPOINT = 'http://localhost:4566'
@@ -11,8 +12,7 @@ def test_llm_store_conversation():
     s3 = boto3.client('s3', endpoint_url=LAMBDA_ENDPOINT)
 
     schema = json.load(open('tests/fixtures/schemas/receipt_schema.json'))
-    event = {"jobId": "test-conv-001", "schema": schema,
-             "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    event = create_llm_event("test-conv-001", schema)
 
     lambda_client.invoke(
         FunctionName='llm-task',
@@ -40,8 +40,7 @@ def test_1st_retry_should_append_to_existing_conversation():
     except:
         pass
 
-    event = {"jobId": "test-retry-001", "schema": schema,
-             "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    event = create_llm_event("test-retry-001", schema)
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -49,7 +48,7 @@ def test_1st_retry_should_append_to_existing_conversation():
     )
 
     event['retryCount'] = 1
-    event['validationErrors'] = [{"path": "$.quantity", "message": "'breathes' is not of type 'number'"}]
+    event['validationResult'] = {"errors": [{"path": "$.quantity", "message": "'breathes' is not of type 'number'"}]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -76,8 +75,7 @@ def test_user_message_should_not_repeat():
     except:
         pass
 
-    event = {"jobId": "test-no-repeat-001", "schema": schema,
-             "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    event = create_llm_event("test-no-repeat-001", schema)
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -85,10 +83,10 @@ def test_user_message_should_not_repeat():
     )
 
     event['retryCount'] = 1
-    event['validationErrors'] = [
+    event['validationResult'] = {"errors": [
         {"path": "$.quantity", "message": "'breathes' is not of type 'number'"},
         {"path": "$.price", "message": "'Worldwide' is not of type 'number'"}
-    ]
+    ]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -119,8 +117,7 @@ def test_user_message_should_not_repeat_with_2_retries():
     except:
         pass
 
-    event = {"jobId": "test-2-retries-001", "schema": schema,
-             "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    event = create_llm_event("test-2-retries-001", schema)
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -128,10 +125,10 @@ def test_user_message_should_not_repeat_with_2_retries():
     )
 
     event['retryCount'] = 1
-    event['validationErrors'] = [
+    event['validationResult'] = {"errors": [
         {"path": "$.quantity", "message": "'breathes' is not of type 'number'"},
         {"path": "$.price", "message": "'Worldwide' is not of type 'number'"}
-    ]
+    ]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -139,9 +136,9 @@ def test_user_message_should_not_repeat_with_2_retries():
     )
 
     event['retryCount'] = 2
-    event['validationErrors'] = [
+    event['validationResult'] = {"errors": [
         {"path": "$.quantity", "message": "'breathes' is not of type 'number'"},
-    ]
+    ]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -171,8 +168,7 @@ def test_total_processing_time_should_be_sum_of_all_processing_times():
     except:
         pass
 
-    event = {"jobId": "test-2-retries-001", "schema": schema,
-             "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    event = create_llm_event("test-2-retries-001", schema)
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -180,10 +176,10 @@ def test_total_processing_time_should_be_sum_of_all_processing_times():
     )
 
     event['retryCount'] = 1
-    event['validationErrors'] = [
+    event['validationResult'] = {"errors": [
         {"path": "$.quantity", "message": "'breathes' is not of type 'number'"},
         {"path": "$.price", "message": "'Worldwide' is not of type 'number'"}
-    ]
+    ]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -191,9 +187,9 @@ def test_total_processing_time_should_be_sum_of_all_processing_times():
     )
 
     event['retryCount'] = 2
-    event['validationErrors'] = [
+    event['validationResult'] = {"errors": [
         {"path": "$.quantity", "message": "'breathes' is not of type 'number'"},
-    ]
+    ]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -224,8 +220,7 @@ def test_total_tokens_should_be_sum_of_all_tokens_used():
     except:
         pass
 
-    event = {"jobId": "test-2-retries-001", "schema": schema,
-             "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    event = create_llm_event("test-2-retries-001", schema)
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -233,10 +228,10 @@ def test_total_tokens_should_be_sum_of_all_tokens_used():
     )
 
     event['retryCount'] = 1
-    event['validationErrors'] = [
+    event['validationResult'] = {"errors": [
         {"path": "$.quantity", "message": "'breathes' is not of type 'number'"},
         {"path": "$.price", "message": "'Worldwide' is not of type 'number'"}
-    ]
+    ]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',
@@ -244,9 +239,9 @@ def test_total_tokens_should_be_sum_of_all_tokens_used():
     )
 
     event['retryCount'] = 2
-    event['validationErrors'] = [
+    event['validationResult'] = {"errors": [
         {"path": "$.quantity", "message": "'breathes' is not of type 'number'"},
-    ]
+    ]}
     lambda_client.invoke(
         FunctionName='llm-task',
         InvocationType='RequestResponse',

@@ -109,6 +109,11 @@ class GetJobResponse(BaseModel):
         alias="docTypeValidation",
         description="Document type validation result: {valid: bool, reason: str, title_found: bool, page_text_preview: str}"
     )
+    input_type: Optional[str] = Field(
+        None,
+        alias="inputType",
+        description="Detected file type: PDF, XLS, or XLSX"
+    )
 
     class Config:
         populate_by_name = True
@@ -130,8 +135,8 @@ class GetJobResponseFinished(GetJobResponse):
     
     When the process has finished, all fields are required except error_message.
     """
-    confidence: float = Field(
-        ...,
+    confidence: Optional[float] = Field(
+        None,
         ge=0.0,
         le=100.0,
         alias="confidence",
@@ -142,8 +147,8 @@ class GetJobResponseFinished(GetJobResponse):
         alias="resultUrl",
         description="S3 URL of extracted JSON"
     )
-    ocr_processing_time_seconds: float = Field(
-        ...,
+    ocr_processing_time_seconds: Optional[float] = Field(
+        None,
         alias="ocrProcessingTimeSeconds",
         description="OCR processing time in seconds"
     )
@@ -167,10 +172,15 @@ class GetJobResponseFinished(GetJobResponse):
         alias="validationResult",
         description="Validation outcome: {validation_status: 'VALID'|'LOW_CONFIDENCE', validation_error: str|None}"
     )
-    doc_type_validation: Dict[str, Any] = Field(
-        ...,
+    doc_type_validation: Optional[Dict[str, Any]] = Field(
+        None,
         alias="docTypeValidation",
         description="Document type validation result: {valid: bool, reason: str, title_found: bool, page_text_preview: str}"
+    )
+    input_type: str = Field(
+        ...,
+        alias="inputType",
+        description="Detected file type: PDF, XLS, or XLSX"
     )
     # error_message remains optional (only present in FAILED)
 

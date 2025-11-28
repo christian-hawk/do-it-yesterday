@@ -8,6 +8,7 @@ import { Textarea } from 'primeng/inputtextarea';
 export interface SampleRequirementData {
     packageSize: string;
     qtyForTesting: string;
+    qtyForIdTesting?: string;
     qtyForQc: string;
     qtyForRetains: string;
     qtyForOtherSamples: string;
@@ -86,6 +87,20 @@ function requiredNonEmpty(control: any) {
                             placeholder="Additional notes for testing..."
                             class="w-full"
                         ></textarea>
+                    </div>
+
+                    <div>
+                        <label for="qtyForIdTesting" class="block text-sm font-medium text-gray-700 mb-1">
+                            QTY for ID Testing (units)
+                        </label>
+                        <input
+                            pInputText
+                            id="qtyForIdTesting"
+                            formControlName="qtyForIdTesting"
+                            placeholder="e.g., 1 unit OR NA"
+                            class="w-full"
+                        />
+                        <small class="text-gray-500">Quantity for ID testing</small>
                     </div>
 
                     <div>
@@ -242,6 +257,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
             packageSize: [this.initialData?.packageSize || '', [Validators.required, requiredNonEmpty]],
             qtyForTesting: [this.initialData?.qtyForTesting || '', [Validators.required, requiredNonEmpty]],
             noteForTesting: [this.initialData?.noteForTesting || ''],
+            qtyForIdTesting: [this.initialData?.qtyForIdTesting || ''],
             qtyForQc: [this.initialData?.qtyForQc || '', [Validators.required, requiredNonEmpty]],
             noteForQc: [this.initialData?.noteForQc || ''],
             qtyForRetains: [this.initialData?.qtyForRetains || '', [Validators.required, requiredNonEmpty]],
@@ -258,6 +274,7 @@ export class AddSampleRequirementDialogComponent implements OnInit, OnChanges {
                 packageSize: this.initialData.packageSize || '',
                 qtyForTesting: this.initialData.qtyForTesting || '',
                 noteForTesting: this.initialData.noteForTesting || '',
+                qtyForIdTesting: this.initialData.qtyForIdTesting || '',
                 qtyForQc: this.initialData.qtyForQc || '',
                 noteForQc: this.initialData.noteForQc || '',
                 qtyForRetains: this.initialData.qtyForRetains || '',

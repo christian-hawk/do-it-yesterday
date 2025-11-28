@@ -1,5 +1,6 @@
 import json
 import boto3
+from tests.helpers.event_helpers import create_llm_event
 
 LAMBDA_ENDPOINT = 'http://localhost:4566'
 
@@ -7,8 +8,7 @@ def test_low_confidence_response():
     lambda_client = boto3.client('lambda', endpoint_url=LAMBDA_ENDPOINT)
 
     schema = json.load(open('tests/fixtures/schemas/receipt_schema.json'))
-    llm_event = {"jobId": "test-001", "schema": schema,
-                 "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    llm_event = create_llm_event("test-001", schema)
 
     llm_response = lambda_client.invoke(
         FunctionName='llm-task',
@@ -33,8 +33,7 @@ def test_low_confidence_2_retries_shouldRetry_false():
     lambda_client = boto3.client('lambda', endpoint_url=LAMBDA_ENDPOINT)
 
     schema = json.load(open('tests/fixtures/schemas/receipt_schema.json'))
-    llm_event = {"jobId": "test-001", "schema": schema,
-                 "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    llm_event = create_llm_event("test-001", schema)
 
     llm_response = lambda_client.invoke(
         FunctionName='llm-task',
@@ -59,8 +58,7 @@ def test_low_confidence_with_retryCount_0():
     lambda_client = boto3.client('lambda', endpoint_url=LAMBDA_ENDPOINT)
 
     schema = json.load(open('tests/fixtures/schemas/receipt_schema.json'))
-    llm_event = {"jobId": "test-003", "schema": schema,
-                 "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    llm_event = create_llm_event("test-003", schema)
 
     llm_response = lambda_client.invoke(
         FunctionName='llm-task',
@@ -85,8 +83,7 @@ def test_low_confidence_should_have_errors():
     lambda_client = boto3.client('lambda', endpoint_url=LAMBDA_ENDPOINT)
 
     schema = json.load(open('tests/fixtures/schemas/receipt_schema.json'))
-    llm_event = {"jobId": "test-004", "schema": schema,
-                 "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    llm_event = create_llm_event("test-004", schema)
 
     llm_response = lambda_client.invoke(
         FunctionName='llm-task',
@@ -106,13 +103,11 @@ def test_low_confidence_should_have_errors():
 
     assert 'errors' in val_result
 
-
 def test_low_confidence_should_contain_errors():
     lambda_client = boto3.client('lambda', endpoint_url=LAMBDA_ENDPOINT)
 
     schema = json.load(open('tests/fixtures/schemas/receipt_schema.json'))
-    llm_event = {"jobId": "test-005", "schema": schema,
-                 "ocrResult": {"s3_raw_result_key": "ocr-results/test-001/raw.json"}}
+    llm_event = create_llm_event("test-005", schema)
 
     llm_response = lambda_client.invoke(
         FunctionName='llm-task',

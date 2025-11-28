@@ -123,7 +123,7 @@ resource "aws_lambda_function" "doc_type_validation_task" {
   function_name = "${var.environment}-${var.name}-doc-type-validation-task"
   description   = "doc type validation task for Amazon Textract"
   role          = aws_iam_role.doc_type_validation_task_lambda_exec.arn
-  handler       = "handler.lambda_handler"
+  handler       = "src.lambdas.doc_type_validation_task.handler.lambda_handler"
   runtime       = "python3.13"
   layers = [ 
     aws_lambda_layer_version.textractor_layer.arn

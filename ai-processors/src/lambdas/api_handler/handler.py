@@ -158,7 +158,7 @@ def _extract_job_data(item: dict, status: str) -> dict[str, object]:
             job_data[number_field_name] = _extract_dynamodb_number(item[number_field_name])
 
     # Map optional string fields
-    for string_field_name in ["resultUrl", "errorMessage", "webhookDeliveredAt"]:
+    for string_field_name in ["resultUrl", "errorMessage", "webhookDeliveredAt", "inputType"]:
         if string_field_name in item:
             job_data[string_field_name] = _extract_dynamodb_string(item[string_field_name])
 
@@ -202,11 +202,9 @@ def lambda_handler(event, context):
     http_method = http["method"]
     path = http["path"]
     try:
-        # Route: POST /jobs
         if http_method == "POST" and path == "/jobs":
             return create_job(event)
 
-        # Route: GET /jobs/{jobId}
         if http_method == "GET" and path.startswith("/jobs/"):
             return get_job(event)
 
@@ -248,7 +246,6 @@ def create_job(event):
         202 response with jobId and status, or error response.
     """
     try:
-        # Parse and validate request body
         try:
             body = json.loads(event.get("body", "{}"))
         except json.JSONDecodeError as e:
@@ -276,16 +273,12 @@ def create_job(event):
                 400
             )
 
-        # Generate job ID
         job_id = uuid4().hex
 
-        # Calculate schema checksum
         schema_checksum = generate_schema_checksum(request.extraction_schema)
 
-        # Get current timestamp
         timestamp = get_current_timestamp()
 
-        # Create DynamoDB item
         dynamodb_item = {
             "jobId": {"S": job_id},
             "status": {"S": "PENDING"},
@@ -297,20 +290,19 @@ def create_job(event):
             "updatedAt": {"S": timestamp}
         }
 
-        # Store in DynamoDB
         dynamodb_client.put_item(
             TableName=JOBS_TABLE_NAME,
             Item=dynamodb_item
         )
 
-        logger.info(f"Created job record in DynamoDB", extra={"job_id": job_id})
+        logger.info("Created job record in DynamoDB", extra={"job_id": job_id})
 
-        # Start Step Functions execution
         step_input = {
             "jobId": job_id,
             "fileUrl": request.file_url,
             "callbackUrl": str(request.callback_url),
-            "schema": request.extraction_schema
+            "schema": request.extraction_schema,
+            "jobsTableName": JOBS_TABLE_NAME
         }
 
         stepfunctions_client.start_execution(
@@ -319,9 +311,8 @@ def create_job(event):
             input=json.dumps(step_input)
         )
 
-        logger.info(f"Started Step Functions execution", extra={"job_id": job_id})
+        logger.info("Started Step Functions execution", extra={"job_id": job_id})
 
-        # Return success response
         return {
             "statusCode": 202,
             "headers": {"Content-Type": "application/json"},
@@ -359,7 +350,6 @@ def create_job(event):
         }
 
 
-# Updated implementation using helper functions (significantly fewer branches)
 def get_job(event):
     """Handle GET /jobs/{jobId} request."""
     try:

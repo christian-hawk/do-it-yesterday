@@ -230,6 +230,7 @@ def test_get_job_success(mock_env, mock_aws_clients):  # pyright: ignore[reportU
                     'title_found': {'BOOL': True}
                 }
             },
+            'inputType': {'S': 'PDF'},
             'createdAt': {'S': '2025-09-30T10:00:00Z'},
             'updatedAt': {'S': '2025-09-30T10:05:00Z'}
         }
@@ -291,6 +292,7 @@ def test_get_job_includes_metrics(mock_env, mock_aws_clients):
                     'title_found': {'BOOL': True}
                 }
             },
+            'inputType': {'S': 'PDF'},
             'createdAt': {'S': '2025-09-30T10:00:00Z'},
             'updatedAt': {'S': '2025-09-30T10:05:00Z'}
         }
@@ -425,6 +427,7 @@ def test_map_dynamodb_item_with_doc_type_validation(mock_env):
                 'page_text_preview': {'S': 'QUALITY RECORD\\n\\nClient Information Record'}
             }
         },
+        'inputType': {'S': 'PDF'},
         'createdAt': {'S': '2025-09-30T10:00:00Z'},
         'updatedAt': {'S': '2025-09-30T10:05:00Z'}
     }

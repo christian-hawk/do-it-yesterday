@@ -6,7 +6,7 @@ set -e
 # Usage: ./test_pipeline.sh [CALLBACK_URL] (may generate one at webhook.site)
 
 ENDPOINT_URL="http://localhost:4566"
-REGION="us-east-1"
+REGION="eu-central-1"
 BUCKET_NAME="doc-pipe-poc-bucket"
 TABLE_NAME="JobsTable"
 

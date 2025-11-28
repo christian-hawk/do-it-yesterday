@@ -15,9 +15,7 @@ import {
     HttpStatus,
     BadRequestException,
     NotFoundException,
-    Res,
 } from '@nestjs/common';
-import { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
@@ -51,6 +49,7 @@ import {
     DeviationsEntity,
 } from '../entities';
 import { OrganizationType } from '@qc/shared/enums';
+import { OrganizationService } from '@qc/modules/organizations/services/organizations.service';
 
 @ApiTags('Products')
 @Controller('products')
@@ -68,6 +67,7 @@ export class ProductController {
         private readonly changeControlFormsService: ChangeControlFormsService,
         private readonly deviationsService: DeviationsService,
         private readonly mlJobStatusService: MLJobStatusService,
+        private readonly organizationService: OrganizationService,
     ) { }
 
     @Post()
@@ -707,6 +707,29 @@ export class ProductController {
         @Param('deviationId', ParseUUIDPipe) deviationId: string,
     ): Promise<void> {
         await this.deviationsService.remove(deviationId);
+    }
+
+    @Get(':id/tester-organizations')
+    @ApiOperation({ summary: 'Get all TESTER organizations for a specific product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid', description: 'Product ID' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of TESTER organizations associated with the product',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    organizationName: { type: 'string' },
+                    address: { type: 'string' },
+                    country: { type: 'string' },
+                },
+            },
+        },
+    })
+    async getTesterOrganizationsForProduct(@Param('id') productId: string) {
+        return this.productService.getTesterOrganizationsForProduct(productId);
     }
 
     @Patch(':id')

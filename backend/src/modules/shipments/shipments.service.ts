@@ -1,9 +1,12 @@
-import { BadRequestException, Injectable, Logger, ForbiddenException, HttpStatus } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Request } from 'express';
-import { In } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
 import { ShipmentsRepository } from './repositories/shipments.repository';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
+import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
+import { EntityType } from '@qc/shared/enums';
 import { AuditLogService } from '@qc/modules/audit/services/audit-log.service';
 import { AuditAction, AuditActorType, AuditOutcome } from '@qc/modules/audit/enums';
 import { DocumentProcessingService } from './services/document-processing.service';
@@ -13,6 +16,9 @@ import { DocumentParsedFieldEntity } from './entities/document-parsed-field.enti
 import { DocumentTableEntity } from './entities/document-table.entity';
 import { S3Service } from '@qc/modules/common/services';
 import { FieldValidationService } from './services/field-validation.service';
+import { TestRequestPdfService } from './services/test-request-pdf.service';
+import { PdfTemplateService } from './services/pdf-template.service';
+import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pdf.service';
 import { ValidationType } from './interfaces/validation.interface';
 import { ProductService } from '@qc/modules/products/services/products.service';
 import { ProductSampleRequirementsService } from '@qc/modules/products/services/product-sample-requirements.service';
@@ -57,7 +63,14 @@ export class ShipmentsService {
         private readonly productSampleRequirementsService: ProductSampleRequirementsService,
         private readonly schemaConverterService: SchemaConverterService,
         private readonly pdfGeneratorService: PdfGeneratorService,
-    ) { }
+        private readonly testRequestPdfService: TestRequestPdfService,
+        private readonly pdfTemplateService: PdfTemplateService,
+        private readonly dynamicTestRequestPdfService: DynamicTestRequestPdfService,
+        @InjectRepository(ContactEntity)
+        private readonly contactRepository: Repository<ContactEntity>,
+        @InjectRepository(EntityContactEntity)
+        private readonly entityContactRepository: Repository<EntityContactEntity>,
+    ) {}
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
         // Validation: At least one of lotNumbers or shipmentRef is required
@@ -170,9 +183,9 @@ export class ShipmentsService {
                 lotNumbers: lots.map((l) => l.lotNumber),
                 shipmentRef: s.shipmentRef,
                 // @ts-ignore expose additional fields for frontend drafts
-                ...((s as any).progressPercent ? { progressPercent: (s as any).progressPercent } : {}),
+                ...(s.progressPercent ? { progressPercent: s.progressPercent } : {}),
                 // @ts-ignore
-                ...((s as any).isDraft !== undefined ? { isDraft: (s as any).isDraft } : {}),
+                ...(s.isDraft !== undefined ? { isDraft: s.isDraft } : {}),
                 createdAt: s.createdAt,
             });
         }
@@ -364,7 +377,12 @@ export class ShipmentsService {
         return result;
     }
 
-    async updateShipment(id: string, updates: Partial<CreateShipmentRequestDto>, req?: Request, user?: any): Promise<any> {
+    async updateShipment(
+        id: string,
+        updates: Partial<CreateShipmentRequestDto>,
+        req?: Request,
+        user?: any,
+    ): Promise<any> {
         // Check if user has access to this shipment
         if (user && user.id && user.role) {
             const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, id);
@@ -685,7 +703,7 @@ export class ShipmentsService {
                 this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
-                this.logger.log("Downloaded file:", extractedData)
+                this.logger.log('Downloaded file:', extractedData);
 
                 // Load schema for this document type to get all expected fields
                 let schemaFieldKeys: string[] = [];
@@ -1330,7 +1348,12 @@ export class ShipmentsService {
         return rows; // Return directly
     }
 
-    async updateStep(shipmentId: string, name: string, status: 'Pending' | 'Skipped' | 'Completed', user?: any): Promise<void> {
+    async updateStep(
+        shipmentId: string,
+        name: string,
+        status: 'Pending' | 'Skipped' | 'Completed',
+        user?: any,
+    ): Promise<void> {
         // Check if user has access to this shipment
         if (user && user.id && user.role) {
             const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
@@ -1442,9 +1465,9 @@ export class ShipmentsService {
             for (const field of fields) {
                 const value = field.is_accepted
                     ? (field.accepted_value_text ??
-                        field.accepted_value_number ??
-                        field.accepted_value_boolean ??
-                        field.accepted_value_date)
+                      field.accepted_value_number ??
+                      field.accepted_value_boolean ??
+                      field.accepted_value_date)
                     : (field.value_text ?? field.value_number ?? field.value_boolean ?? field.value_date);
 
                 // Skip null, undefined, and empty values
@@ -1803,13 +1826,13 @@ export class ShipmentsService {
 
         // Get shipment to check if product is linked
         const shipment = await this.shipmentsRepository.findOne({
-            where: { id: (document as any).shipmentId } as any
+            where: { id: document.shipmentId } as any,
         });
 
         // Auto-link product if shipment doesn't have one yet
         if (shipment && !(shipment as any).productId) {
             this.logger.log(`\n🔗 No product linked to shipment - attempting auto-link...`);
-            await this.autoLinkProductFromReceivingReport((document as any).shipmentId, documentId);
+            await this.autoLinkProductFromReceivingReport(document.shipmentId, documentId);
         }
 
         // Get parsed fields for this document
@@ -1850,11 +1873,10 @@ export class ShipmentsService {
         // Clear existing validations
         await this.fieldValidationService.clearDocumentValidations(documentId);
 
-
         // Map field keys to validation types based on document type
-        const validationMap = this.getValidationMapForDocumentType((document as any).type);
+        const validationMap = this.getValidationMapForDocumentType(document.type);
 
-        this.logger.log(`\n🗺️  Validation map for document type "${(document as any).type}":`);
+        this.logger.log(`\n🗺️  Validation map for document type "${document.type}":`);
         Object.entries(validationMap).forEach(([key, type]) => {
             this.logger.log(`   "${key}" → ${type}`);
         });
@@ -1897,7 +1919,7 @@ export class ShipmentsService {
 
             if (validationType) {
                 this.logger.log(`   ✅ Table "${table.name}" → will validate as ${validationType}`);
-                
+
                 if (Array.isArray(table.rows) && table.rows.length > 0) {
                     if (typeof table.rows[0] === 'string') {
                         // Array of strings - validate each string individually
@@ -2141,32 +2163,11 @@ export class ShipmentsService {
                 manufacturing_site_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
                 manufacturer_address: ValidationType.COM_MANUFACTURING_SITE_ADDRESS,
 
-                // Master manufacturing document validations
-                // 'documentation_references.master_manufacturing_document': ValidationType.COM_MASTER_MANUFACTURING_DOC,
-                // master_manufacturing_document: ValidationType.COM_MASTER_MANUFACTURING_DOC,
-                // manufacturing_document_number: ValidationType.COM_MASTER_MANUFACTURING_DOC,
-
-                // Master manufacturing revision validations
-                // 'documentation_references.master_manufacturing_revision': ValidationType.COM_MASTER_MANUFACTURING_REVISION,
-                // master_manufacturing_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
-                // manufacturing_document_revision: ValidationType.COM_MASTER_MANUFACTURING_REVISION,
-
-                // // Master packaging document validations
-                // 'documentation_references.master_packaging_document': ValidationType.COM_MASTER_PACKAGING_DOC,
-                // master_packaging_document: ValidationType.COM_MASTER_PACKAGING_DOC,
-                // packaging_document_number: ValidationType.COM_MASTER_PACKAGING_DOC,
-
-                // Master packaging revision validations
-                // 'documentation_references.master_packaging_revision': ValidationType.COM_MASTER_PACKAGING_REVISION,
-                // master_packaging_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
-                // packaging_document_revision: ValidationType.COM_MASTER_PACKAGING_REVISION,
-
                 // Lot number consistency validations
                 'product_identification.lot_batch_number': ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 batch_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
                 batch_lot_number: ValidationType.COM_LOT_NUMBER_CONSISTENCY,
-
             };
         }
 
@@ -2411,17 +2412,15 @@ export class ShipmentsService {
         }
 
         // Check if ReceivingInspectionForm is uploaded and parsed
-        const receivingDoc = shipment.documents?.find(d => d.type === 'ReceivingInspectionForm');
+        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
         if (!receivingDoc || receivingDoc.parseStatus !== 'Parsed') {
             throw new BadRequestException(
-                'ReceivingInspectionForm must be uploaded and parsed before generating sample request form'
+                'ReceivingInspectionForm must be uploaded and parsed before generating sample request form',
             );
         }
 
         // Get document_number from ReceivingInspectionForm
-        const documentNumberField = receivingDoc.fields?.find(
-            f => f.fieldKey === 'report_metadata.document_number'
-        );
+        const documentNumberField = receivingDoc.fields?.find((f) => f.fieldKey === 'report_metadata.document_number');
         const documentNumber = documentNumberField?.acceptedValueText || documentNumberField?.valueText || 'N/A';
 
         // Get batch_lot_number from BatchCertificate document
@@ -2451,7 +2450,7 @@ export class ShipmentsService {
 
         if (productIds.length === 0) {
             throw new BadRequestException(
-                'No products linked to this shipment. Please link products before generating sample request form.'
+                'No products linked to this shipment. Please link products before generating sample request form.',
             );
         }
 
@@ -2476,6 +2475,111 @@ export class ShipmentsService {
         };
     }
 
+    async getTestRequestFormData(shipmentId: string, user?: any): Promise<any> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+            relations: ['documents', 'documents.fields'],
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
+        if (!receivingDoc || receivingDoc.parseStatus !== 'Parsed') {
+            throw new BadRequestException(
+                'ReceivingInspectionForm must be uploaded and parsed before generating test request form',
+            );
+        }
+
+        const productIds: string[] = [];
+        if (shipment.productId) {
+            productIds.push(shipment.productId);
+        }
+
+        if (productIds.length === 0) {
+            throw new BadRequestException(
+                'No products linked to this shipment. Please link products before generating test request form.',
+            );
+        }
+
+        const batchCertDoc = shipment.documents?.find((d) => d.type === 'BatchCertificate');
+        let batchLotNumber = 'N/A';
+
+        if (batchCertDoc) {
+            const lotNumberResult: Array<{ lot_number: string }> = await this.shipmentsRepository.manager.query(
+                `SELECT COALESCE(accepted_value_text, value_text) as lot_number
+             FROM document_parsed_fields
+             WHERE document_id = $1 AND field_key = $2
+             LIMIT 1`,
+                [batchCertDoc.id, 'metadata.batch_lot_number'],
+            );
+
+            if (lotNumberResult.length > 0 && lotNumberResult[0].lot_number) {
+                batchLotNumber = lotNumberResult[0].lot_number;
+            }
+        }
+
+        const products = await Promise.all(
+            productIds.map(async (productId) => {
+                const product = await this.productsService.findOne(productId);
+                return {
+                    id: product.id,
+                    productName: product.productName,
+                    batchLotNumber,
+                };
+            }),
+        );
+
+        return {
+            data: {
+                products,
+            },
+        };
+    }
+
+    /**
+     * Generate test request PDF for a product in a shipment
+     */
+    async generateTestRequestPdf(
+        shipmentId: string,
+        productId: string,
+        body: { batchNumber: string; testingOrganizationId: string; testingType: string },
+        res: any,
+    ): Promise<void> {
+        // Validate shipment exists
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        // Generate HTML with all testing laboratories
+        const html = await this.testRequestPdfService.generateTestRequestHTML(
+            productId,
+            body.batchNumber,
+            body.testingOrganizationId,
+            body.testingType,
+        );
+
+        // Generate PDF
+        const pdfBuffer = await this.testRequestPdfService.generatePdfFromHtml(html);
+
+        // Send PDF as response
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="test-request-${productId}.pdf"`);
+        res.send(pdfBuffer);
+    }
+
     /**
      * Generate sample request form PDF for a shipment
      */
@@ -2488,15 +2592,12 @@ export class ShipmentsService {
             }
         }
 
-
         // Get form data
         const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
         const { products, documentNumber, generatedDate, lotNumber } = formDataResponse.data;
 
         // Filter out products without sample requirements
-        const validData = products.filter(
-            (item: any) => item.sampleRequirements && item.sampleRequirements.length > 0,
-        );
+        const validData = products.filter((item: any) => item.sampleRequirements && item.sampleRequirements.length > 0);
 
         if (validData.length === 0) {
             throw new BadRequestException(
@@ -2505,7 +2606,12 @@ export class ShipmentsService {
         }
 
         // Generate PDF using helper service
-        const html = this.pdfGeneratorService.generateSampleRequestHTML(validData, generatedDate, documentNumber, lotNumber);
+        const html = this.pdfGeneratorService.generateSampleRequestHTML(
+            validData,
+            generatedDate,
+            documentNumber,
+            lotNumber,
+        );
         const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
 
         res.setHeader('Content-Type', 'application/pdf');
@@ -2515,4 +2621,161 @@ export class ShipmentsService {
         );
         res.send(pdfBuffer);
     }
+
+    /**
+     * Get test request template configuration for shipment's customer
+     */
+    async getTestRequestTemplateConfig(shipmentId: string) {
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        if (!shipment.customer) {
+            throw new BadRequestException('Shipment does not have a customer assigned');
+        }
+
+        // Get template for customer
+        const template = await this.pdfTemplateService.getTemplateForCustomer(shipment.customer, 'TEST_REQUEST');
+
+        // Load and return template config
+        const config = await this.pdfTemplateService.loadTemplateConfig(template);
+
+        return {
+            data: {
+                templateId: template.id,
+                templateName: template.templateName,
+                config,
+            },
+        };
+    }
+
+    /**
+     * Generate test request PDF using customer-specific template (v2)
+     */
+    async generateTestRequestPdfV2(
+        shipmentId: string,
+        productId: string,
+        formData: Record<string, any>,
+        res: any,
+    ): Promise<void> {
+        // Validate shipment exists
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        if (!shipment.customer) {
+            throw new BadRequestException('Shipment does not have a customer assigned');
+        }
+
+        this.logger.log(
+            `Generating test request PDF v2 for shipment ${shipmentId}, product ${productId}, customer ${shipment.customer}`,
+        );
+
+        // Generate HTML using customer template
+        const html = await this.dynamicTestRequestPdfService.generateTestRequestHTML(
+            shipment.customer,
+            productId,
+            formData,
+        );
+
+        // Generate PDF
+        const pdfBuffer = await this.dynamicTestRequestPdfService.generatePdfFromHtml(html);
+
+        // Send PDF as response
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="test-request-${productId}-${Date.now()}.pdf"`);
+        res.send(pdfBuffer);
+    }
+
+    /**
+     * Get client contacts for shipment customer
+     */
+    async getClientContacts(shipmentId: string): Promise<{ data: any[] }> {
+        // Get shipment with customer
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new NotFoundException('Shipment not found');
+        }
+
+        if (!shipment.customer) {
+            throw new NotFoundException('Shipment does not have a customer assigned');
+        }
+
+        this.logger.log(`Fetching contacts for customer ${shipment.customer}`);
+
+        // Get entity_contacts for this customer (CLIENT_RECORD type)
+        const entityContacts = await this.entityContactRepository.find({
+            where: {
+                entityId: shipment.customer,
+                entityType: EntityType.CLIENT_RECORD,
+            },
+        });
+
+        if (!entityContacts || entityContacts.length === 0) {
+            this.logger.log(`No contacts found for customer ${shipment.customer}`);
+            return { data: [] };
+        }
+
+        // Get contact IDs
+        const contactIds = entityContacts.map((ec) => ec.contactId);
+
+        // Fetch actual contacts
+        const contacts = await this.contactRepository.find({
+            where: {
+                id: In(contactIds),
+            },
+        });
+
+        // Map contacts with additional info from entity_contacts
+        const mappedContacts = contacts.map((contact) => {
+            const entityContact = entityContacts.find((ec) => ec.contactId === contact.id);
+
+            return {
+                id: contact.id,
+                fullName: contact.fullName,
+                companyName: entityContact?.context || '', // Using context as company name
+                email: contact.email,
+                phone: contact.phone,
+                phoneExt: '', // Not in contact entity
+                address: '', // Not in contact entity
+                city: '', // Not in contact entity
+                provState: '', // Not in contact entity
+                postalCode: '', // Not in contact entity
+                country: '', // Not in contact entity
+                positionTitle: contact.positionTitle,
+                roleDescription: entityContact?.roleDescription || '',
+            };
+        });
+
+        return { data: mappedContacts };
+    }
+    async generateOverviewPDF(shipmentId: string, overviewData: any, res: any, user?: any): Promise<void> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const pdfBuffer = await this.pdfGeneratorService.generateOverviewPDF(shipmentId, overviewData);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader(
+            'Content-Disposition',
+            `attachment; filename=overview-summary-${shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`,
+        );
+        res.send(pdfBuffer);
+    }
+
 }

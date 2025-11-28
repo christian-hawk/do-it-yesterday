@@ -123,7 +123,7 @@ resource "aws_lambda_function" "llm_task" {
   function_name = "${var.environment}-${var.name}-llm-task"
   description   = "llm task for Amazon Textract"
   role          = aws_iam_role.llm_lambda_exec.arn
-  handler       = "handler.lambda_handler"
+  handler       = "src.lambdas.llm_task.handler.lambda_handler"
   runtime       = "python3.13"
 
   filename      = data.archive_file.llm_task_zip.output_path
