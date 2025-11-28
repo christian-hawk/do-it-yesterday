@@ -2,6 +2,7 @@
 export * from '../auth';
 export * from '../common';
 export * from '../users';
+export * from '../confirmatory-testing';
 
 // Export client DTOs with backend-specific Update DTOs
 export * from '../clients';

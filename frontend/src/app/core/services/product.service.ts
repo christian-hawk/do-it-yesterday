@@ -1,11 +1,10 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { HttpParams } from '@angular/common/http';
 import { Observable, of, EMPTY } from 'rxjs';
-import { map, shareReplay, switchMap, expand, reduce } from 'rxjs/operators';
-import { APP_CONFIG } from '@environments/environment';
+import { map, shareReplay, switchMap, expand, reduce, tap } from 'rxjs/operators';
 import { ApiService } from './api.service';
 import { ProductResponseDto, CreateProductRequestDto, UpdateProductRequestDto } from '@qc/shared';
-import { ResponsePaginatedWrapper } from '@/app/shared/dto';
+import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '@/app/shared/dto';
 
 type Product = ProductResponseDto;
 
@@ -39,7 +38,9 @@ export class ProductService extends ApiService {
     }
 
     getAllProducts(): Observable<Product[]> {
-        return this.fetchAllPages<Product>(this.productsApiUrl);
+        return this.fetchAllPages<Product>(this.productsApiUrl).pipe(
+            map((products) => products.map((product) => this.normalizeProduct(product))),
+        );
     }
 
     searchProducts(
@@ -52,51 +53,56 @@ export class ProductService extends ApiService {
             .set('limit', limit.toString())
             .set('search', searchTerm);
 
-        return this.http.get<ResponsePaginatedWrapper<Product>>(this.productsApiUrl, { params }).pipe(
-            map((response) => ({
-                items: response.data,
+        return this.getPaginated<Product>('', params).pipe(
+            map((response: ResponsePaginatedWrapper<Product>) => ({
+                items: response.data.map((product) => this.normalizeProduct(product)),
                 meta: response.meta,
             })),
         );
     }
 
     getProduct(id: string): Observable<Product> {
-        // Check if already cached
-        if (this.productsCache.has(id)) {
-            return this.productsCache.get(id)!;
+        const cached = this.productsCache.get(id);
+        if (cached) {
+            return cached;
         }
 
-        const request$ = this.http.get<any>(`${this.productsApiUrl}/${id}`).pipe(
-            map((response) => response.data || response),
+        const request$ = this.get<Product>(`${id}`).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
             shareReplay(1),
         );
 
-        // Cache the observable
         this.productsCache.set(id, request$);
         return request$;
     }
 
     createProduct(productData: CreateProductRequestDto): Observable<Product> {
-        return this.http.post<any>(this.productsApiUrl, productData).pipe(map((response) => response.data));
+        return this.post<Product>('', productData).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
+            tap((product) => {
+                if (product?.id) {
+                    this.clearProductCache(product.id);
+                }
+            }),
+        );
     }
 
     updateProduct(id: string, productData: UpdateProductRequestDto): Observable<Product> {
-        return this.http.patch<any>(`${this.productsApiUrl}/${id}`, productData).pipe(
-            map((response) => response.data),
-            switchMap((updatedProduct) => {
-                // Clear cache for this product after update
+        return this.patch<Product>(`${id}`, productData).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
+            tap((updatedProduct) => {
                 this.clearProductCache(id);
-                return of(updatedProduct);
+                if (updatedProduct?.id) {
+                    this.productsCache.set(updatedProduct.id, of(updatedProduct).pipe(shareReplay(1)));
+                }
             }),
         );
     }
 
     deleteProduct(id: string): Observable<void> {
-        return this.http.delete<void>(`${this.productsApiUrl}/${id}`).pipe(
-            switchMap((result) => {
-                // Clear cache for this product after deletion
+        return this.deleteVoid(`${id}`).pipe(
+            tap(() => {
                 this.clearProductCache(id);
-                return of(result);
             }),
         );
     }
@@ -119,5 +125,17 @@ export class ProductService extends ApiService {
 
     private get productsApiUrl(): string {
         return `${this.apiUrl}/products`;
+    }
+
+    private normalizeProduct(product: Product): Product {
+        if (!product) {
+            return product;
+        }
+
+        return {
+            ...product,
+            createdAt: product.createdAt ? new Date(product.createdAt) : product.createdAt,
+            updatedAt: product.updatedAt ? new Date(product.updatedAt) : product.updatedAt,
+        } as Product;
     }
 }
