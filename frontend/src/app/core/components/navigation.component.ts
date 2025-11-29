@@ -191,6 +191,14 @@ export class NavigationComponent {
                 title: 'Compliance',
                 link: ['compliance'],
                 hasPermission: true,
+                children: [
+                    {
+                        title: 'Document Comparison & Audit',
+                        icon: 'pi pi-clone',
+                        link: ['compliance/document-comparison'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'bell',
