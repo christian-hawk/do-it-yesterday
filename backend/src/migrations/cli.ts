@@ -16,13 +16,8 @@ import { createDataSourceOptions } from './config/migration.config';
 import { createBackup } from './scripts/backup';
 import appConfig from '../core/config/app.config';
 
-// Load environment variables first from .env file
-const dotenvResult = require('dotenv').config({ path: '.env' });
-if (dotenvResult.error) {
-    console.error('Error loading .env file:', dotenvResult.error);
-} else {
-    console.log('✅ Environment variables loaded from .env file');
-}
+// Environment variables are loaded via -r dotenv/config in package.json
+// This ensures compatibility with both local development (.env file) and production (env vars)
 
 const program = new Command();
 
@@ -61,8 +56,19 @@ class MigrationCLI {
 
     async connect(): Promise<void> {
         if (!this.dataSource.isInitialized) {
-            await this.dataSource.initialize();
-            console.log('✅ Connected to database');
+            const options = this.dataSource.options as any;
+            console.log(`🔌 Connecting to database at ${options.host}:${options.port}...`);
+            try {
+                await this.dataSource.initialize();
+                console.log('✅ Connected to database');
+            } catch (error) {
+                console.error('❌ Database connection failed:');
+                console.error(`   Host: ${options.host}`);
+                console.error(`   Port: ${options.port}`);
+                console.error(`   Database: ${options.database}`);
+                console.error(`   Error: ${(error as Error).message}`);
+                throw error;
+            }
         }
     }
 
