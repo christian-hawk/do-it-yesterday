@@ -85,6 +85,6 @@ export class SpecificationsController {
         },
     })
     async getDownloadUrl(@Param('id', ParseUUIDPipe) id: string): Promise<{ url: string; filename: string; expiresIn: number }> {
-        return await this.specificationsService.getDocumentDownloadUrl(id);
+        return this.specificationsService.getDocumentDownloadUrl(id);
     }
 }
