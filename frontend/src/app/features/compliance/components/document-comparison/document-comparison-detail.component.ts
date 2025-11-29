@@ -99,12 +99,12 @@ import { HeaderComponent } from '@/app/shared/components';
                             </div>
                         </div>
 
-                        <div>
+                        <!-- <div>
                             <label class="text-xs font-medium text-gray-500 uppercase">Effective Date</label>
                             <div class="text-base text-gray-900 mt-1" [class.text-gray-400]="!doc.effectiveDate">
                                 {{ doc.effectiveDate ? formatDate(doc.effectiveDate) : 'N/A' }}
                             </div>
-                        </div>
+                        </div> -->
 
                         <div *ngIf="doc.description">
                             <label class="text-xs font-medium text-gray-500 uppercase">Description</label>

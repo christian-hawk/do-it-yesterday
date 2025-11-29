@@ -124,7 +124,7 @@ import { HeaderComponent } from '@/app/shared/components';
                                 <th>Organizations</th>
                                 <th>Source Org</th>
                                 <th>Revision</th>
-                                <th>Effective Date</th>
+                                <!-- <th>Effective Date</th> -->
                                 <th>File Path</th>
                             </tr>
                         </ng-template>
@@ -173,11 +173,11 @@ import { HeaderComponent } from '@/app/shared/components';
                                         {{ doc.revision || '-' }}
                                     </span>
                                 </td>
-                                <td>
+                                <!-- <td>
                                     <span [class.text-gray-400]="!doc.effectiveDate">
                                         {{ doc.effectiveDate ? formatDate(doc.effectiveDate) : '-' }}
                                     </span>
-                                </td>
+                                </td> -->
                                 <td>
                                     <span
                                         *ngIf="doc.filePathOrReference"
@@ -192,7 +192,7 @@ import { HeaderComponent } from '@/app/shared/components';
                         </ng-template>
                         <ng-template pTemplate="emptymessage">
                             <tr>
-                                <td colspan="9" class="text-center py-8 text-gray-500">
+                                <td colspan="8" class="text-center py-8 text-gray-500">
                                     No documents found. Try adjusting your filters.
                                 </td>
                             </tr>
@@ -222,9 +222,14 @@ export class DocumentComparisonComponent implements OnInit {
     filterForm!: FormGroup;
 
     documentTypes = [
-        { label: 'Finished Product Specification', value: 'Finished Product Specification' },
-        { label: 'Confirmatory Finished Product Specification', value: 'Confirmatory Finished Product Specification' },
-        { label: 'Test Method Specification', value: 'Test Method Specification' },
+        { label: 'Master Batch Record (MBR)', value: 'MBR' },
+        { label: 'Finished Product Specification', value: 'FinishedProductSpec' },
+        { label: 'Packaging Work Order', value: 'PackagingWorkOrder' },
+        { label: 'Master Manufacturing Formula', value: 'MasterManufacturingFormula' },
+        { label: 'Master Packaging Document', value: 'MasterPackagingDocument' },
+        { label: 'Incoming Material Inspection Form', value: 'IncomingMaterialInspectionForm' },
+        { label: 'Production Data Form', value: 'ProductionDataForm' },
+        { label: 'Quality Control In-Process Check Sheet', value: 'QualityControlInProcessCheckSheet' },
     ];
 
     filePathOptions = [
