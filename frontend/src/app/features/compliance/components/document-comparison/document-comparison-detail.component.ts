@@ -1,7 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { ToastModule } from 'primeng/toast';
@@ -241,20 +240,13 @@ export class DocumentComparisonDetailComponent implements OnInit {
     private loadDocuments(ids: string[]): void {
         this.loading.set(true);
 
-        // Load each document individually
-        const requests = ids.map((id) =>
-            this.documentService.getDocuments({ productId: id, limit: 100 }),
-        );
-
-        // For this implementation, we'll load all documents and filter by ID
-        // A more efficient approach would be to have a dedicated endpoint that accepts multiple IDs
-        this.documentService.getDocuments({ limit: 100 }).subscribe({
+        // Use the dedicated endpoint that accepts document IDs for efficient loading
+        this.documentService.getDocuments({ ids }).subscribe({
             next: (response) => {
-                const selectedDocs = response.items.filter((doc) => ids.includes(doc.id));
-                this.documents.set(selectedDocs);
+                this.documents.set(response.items);
                 this.loading.set(false);
 
-                if (selectedDocs.length === 0) {
+                if (response.items.length === 0) {
                     this.messageService.add({
                         severity: 'warn',
                         summary: 'Warning',

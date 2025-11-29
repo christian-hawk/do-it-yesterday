@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { Type, Transform } from 'class-transformer';
+import { IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { Expose } from 'class-transformer';
 
 export class DocumentComparisonQueryDto {
@@ -18,6 +18,18 @@ export class DocumentComparisonQueryDto {
     @Min(1)
     @Max(100)
     limit?: number = 20;
+
+    @ApiProperty({
+        required: false,
+        description: 'Filter by specific document IDs',
+        example: ['a1b2c3d4-e5f6-7890-1234-567890abcdef', 'b2c3d4e5-f6a7-8901-2345-67890abcdef0'],
+        type: [String],
+    })
+    @IsOptional()
+    @Transform(({ value }) => (typeof value === 'string' ? value.split(',') : value))
+    @IsArray()
+    @IsUUID('4', { each: true })
+    ids?: string[];
 
     @ApiProperty({ required: false, description: 'Filter by document type', example: 'Finished Product Specification' })
     @IsOptional()

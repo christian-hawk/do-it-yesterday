@@ -6,6 +6,7 @@ import { ApiService } from './api.service';
 export interface DocumentComparisonQueryDto {
     page?: number;
     limit?: number;
+    ids?: string[];
     specificationType?: string;
     productId?: string;
     organizationId?: string;
@@ -59,6 +60,7 @@ export class DocumentComparisonService extends ApiService {
 
         if (query.page !== undefined) params['page'] = query.page.toString();
         if (query.limit !== undefined) params['limit'] = query.limit.toString();
+        if (query.ids && query.ids.length > 0) params['ids'] = query.ids.join(',');
         if (query.specificationType) params['specificationType'] = query.specificationType;
         if (query.productId) params['productId'] = query.productId;
         if (query.organizationId) params['organizationId'] = query.organizationId;

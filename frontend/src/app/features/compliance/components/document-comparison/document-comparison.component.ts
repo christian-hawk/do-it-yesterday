@@ -3,11 +3,11 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
-import { TableModule } from 'primeng/table';
+import { TableModule, TableLazyLoadEvent } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
-import { CheckboxModule } from 'primeng/checkbox';
+import { CheckboxModule, CheckboxChangeEvent } from 'primeng/checkbox';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import {
@@ -15,6 +15,7 @@ import {
     DocumentComparisonResponseDto,
 } from '@/app/core/services/document-comparison.service';
 import { HeaderComponent } from '@/app/shared/components';
+import { DOCUMENT_TYPES } from '../../../../core/constants/document-types.const';
 
 @Component({
     selector: 'qc-document-comparison',
@@ -66,6 +67,8 @@ import { HeaderComponent } from '@/app/shared/components';
                                 <p-dropdown
                                     [options]="documentTypes"
                                     formControlName="specificationType"
+                                    optionLabel="label"
+                                    optionValue="value"
                                     placeholder="All Types"
                                     [showClear]="true"
                                     styleClass="w-full"
@@ -76,6 +79,8 @@ import { HeaderComponent } from '@/app/shared/components';
                                 <p-dropdown
                                     [options]="filePathOptions"
                                     formControlName="hasFilePath"
+                                    optionLabel="label"
+                                    optionValue="value"
                                     placeholder="All"
                                     [showClear]="true"
                                     styleClass="w-full"
@@ -221,16 +226,7 @@ export class DocumentComparisonComponent implements OnInit {
 
     filterForm!: FormGroup;
 
-    documentTypes = [
-        { label: 'Master Batch Record (MBR)', value: 'MBR' },
-        { label: 'Finished Product Specification', value: 'FinishedProductSpec' },
-        { label: 'Packaging Work Order', value: 'PackagingWorkOrder' },
-        { label: 'Master Manufacturing Formula', value: 'MasterManufacturingFormula' },
-        { label: 'Master Packaging Document', value: 'MasterPackagingDocument' },
-        { label: 'Incoming Material Inspection Form', value: 'IncomingMaterialInspectionForm' },
-        { label: 'Production Data Form', value: 'ProductionDataForm' },
-        { label: 'Quality Control In-Process Check Sheet', value: 'QualityControlInProcessCheckSheet' },
-    ];
+    documentTypes = DOCUMENT_TYPES;
 
     filePathOptions = [
         { label: 'Yes', value: true },
@@ -257,17 +253,20 @@ export class DocumentComparisonComponent implements OnInit {
             ?.valueChanges.pipe(debounceTime(300), distinctUntilChanged())
             .subscribe(() => {
                 this.first.set(0);
-                this.loadDocuments();
+                // Use setTimeout to ensure form value is updated before loading
+                setTimeout(() => this.loadDocuments(), 0);
             });
 
         this.filterForm.get('specificationType')?.valueChanges.subscribe(() => {
             this.first.set(0);
-            this.loadDocuments();
+            // Use setTimeout to ensure form value is updated before loading
+            setTimeout(() => this.loadDocuments(), 0);
         });
 
         this.filterForm.get('hasFilePath')?.valueChanges.subscribe(() => {
             this.first.set(0);
-            this.loadDocuments();
+            // Use setTimeout to ensure form value is updated before loading
+            setTimeout(() => this.loadDocuments(), 0);
         });
     }
 
@@ -306,15 +305,15 @@ export class DocumentComparisonComponent implements OnInit {
         });
     }
 
-    onPageChange(event: any): void {
-        this.first.set(event.first);
-        this.pageSize.set(event.rows);
+    onPageChange(event: TableLazyLoadEvent): void {
+        this.first.set(event.first ?? 0);
+        this.pageSize.set(event.rows ?? 20);
         this.loadDocuments();
     }
 
-    onSelectAllChange(event: any): void {
+    onSelectAllChange(event: CheckboxChangeEvent): void {
         const docs = this.documents();
-        docs.forEach((doc) => (doc.selected = event.checked));
+        docs.forEach((doc) => (doc.selected = event.checked ?? false));
         this.documents.set([...docs]);
         this.updateSelectedDocuments();
     }

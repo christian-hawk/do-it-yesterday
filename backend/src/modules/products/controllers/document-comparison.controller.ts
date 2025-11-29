@@ -21,6 +21,13 @@ export class DocumentComparisonController {
     @ApiQuery({ name: 'page', required: false, description: 'Page number (default: 1)', example: 1 })
     @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 20, max: 100)', example: 20 })
     @ApiQuery({
+        name: 'ids',
+        required: false,
+        description: 'Filter by specific document IDs (comma-separated)',
+        example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef,b2c3d4e5-f6a7-8901-2345-67890abcdef0',
+        type: String,
+    })
+    @ApiQuery({
         name: 'specificationType',
         required: false,
         description: 'Filter by document type',
