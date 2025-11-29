@@ -28,6 +28,7 @@ import { TestRequestPdfService } from './services/test-request-pdf.service';
 import { PdfTemplateService } from './services/pdf-template.service';
 import { TemplateLoaderService } from './services/template-loader.service';
 import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pdf.service';
+import { PackagingInspectionPdfService } from './services/packaging-inspection-pdf.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
@@ -38,6 +39,7 @@ import {
     ProductEntity,
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
+    PackagingComponentsEntity,
 } from '@qc/modules/products/entities';
 import { ManufacturerValidator, ProductValidator, DocumentValidator, SpecificationValidator } from './validators';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
@@ -61,6 +63,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
             ProductEntity,
             ProductTestingRequirementsEntity,
             ProductSampleRequirementsEntity,
+            PackagingComponentsEntity,
             PdfTemplateEntity,
             ContactEntity,
             EntityContactEntity,
@@ -87,6 +90,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
         PdfTemplateService,
         TemplateLoaderService,
         DynamicTestRequestPdfService,
+        PackagingInspectionPdfService,
         // Validators
         ManufacturerValidator,
         ProductValidator,

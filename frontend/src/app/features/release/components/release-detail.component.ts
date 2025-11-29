@@ -19,6 +19,7 @@ import { ValidationBadgeComponent } from '@/app/shared/components/validation-bad
 import { PROCESSING_TIMEOUT_MS } from '@/app/core/constants/app.constants';
 import { ValidationService } from '@/app/shared/services/validation.service';
 import { DynamicTestRequestDialogComponent } from '@/app/shared/components/dialogs/dynamic-test-request-dialog.component';
+import { PackagingInspectionDialogComponent } from '@/app/shared/components/dialogs/packaging-inspection-dialog.component';
 
 interface DocumentDetail {
     id: string;
@@ -137,6 +138,24 @@ interface ShipmentDetail {
                                     severity="secondary"
                                     (click)="openGenerateTestRequestDialog()"
                                     [loading]="generatingTestRequest"
+                                    *canAccess="'read'" canAccessSubject="'products'"
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Generate Packaging Inspection PDF Section -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="shouldShowPackagingInspectionButton()">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-lg font-semibold mb-2">Packaging Inspection Report</h3>
+                                    <p class="text-sm text-neutral-600">Generate a PDF packaging inspection report with product and inspection details.</p>
+                                </div>
+                                <p-button
+                                    label="Generate Inspection PDF"
+                                    icon="pi pi-file-pdf"
+                                    severity="info"
+                                    (click)="openPackagingInspectionDialog()"
+                                    [loading]="generatingPackagingInspection"
                                     *canAccess="'read'" canAccessSubject="'products'"
                                 />
                             </div>
@@ -382,7 +401,8 @@ interface ShipmentDetail {
                                     <!-- Provision Field with Dropdown and Optional Upload -->
                                     <div *ngIf="field.provisionField" class="flex items-start gap-3">
                                         <label class="text-sm font-medium text-neutral-700 w-[35%] flex-shrink-0 pt-2">{{ field.label }}:</label>
-                                        <div class="flex-1 flex items-center gap-3 flex-wrap">
+                                        <div class="flex-1 flex gap-3 flex-wrap" [class.items-center]="!field.multipleImages" [class.items-start]="field.multipleImages">
+                                            <!-- Editable dropdown for users with update permission -->
                                             <select class="border rounded px-3 py-2 text-sm"
                                                     [(ngModel)]="documentProvision[field.fieldKey]"
                                                     (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
@@ -391,75 +411,144 @@ interface ShipmentDetail {
                                                 <option value="No">No</option>
                                                 <option value="N/A">N/A</option>
                                             </select>
+                                            <!-- Read-only display for users without update permission -->
                                             <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
-                                            
+
                                             <!-- File Upload Section (inline to the right) -->
-                                            <div *ngIf="documentProvision[field.fieldKey] === 'Yes' && !field.noFileUpload" class="flex items-center gap-2 ml-auto">
-                                                <!-- Show uploading status -->
-                                                <ng-container *ngIf="isProvisionDocumentUploading(field.fieldKey)">
-                                                    <span class="text-xs text-blue-600 flex items-center gap-1">
-                                                        <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i>
-                                                        Uploading...
-                                                    </span>
-                                                </ng-container>
-
-                                                <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedTesting">
-                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
-                                                       target="_blank"
-                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
-                                                        {{ getProvisionDocumentFilename(field.fieldKey) }}
-                                                    </a>
-
-                                                    <!-- Show document status badge -->
-                                                    <span class="text-xs px-2 py-0.5 rounded"
-                                                          [ngClass]="{
-                                                              'bg-blue-100 text-blue-700': getProvisionDocumentStatus(field.fieldKey) === 'Processing',
-                                                              'bg-green-100 text-green-700': getProvisionDocumentStatus(field.fieldKey) === 'Completed',
-                                                              'bg-yellow-100 text-yellow-700': getProvisionDocumentStatus(field.fieldKey) === 'Pending'
-                                                          }">
-                                                        {{ getProvisionDocumentStatus(field.fieldKey) }}
-                                                    </span>
-
-                                                    <!-- View Parsed button -->
-                                                    <button *ngIf="canViewProvisionDocument(field.fieldKey)"
-                                                            class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
-                                                            (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
-                                                        View Parsed
-                                                    </button>
-
-                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
-                                                        Replace
-                                                        <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                            <div *ngIf="documentProvision[field.fieldKey] === 'Yes' && !field.noFileUpload" 
+                                                 [class]="field.multipleImages ? 'flex-1' : 'flex items-center gap-2'">
+                                                <!-- Multi-Image Upload for Packaging Inspection -->
+                                                <ng-container *ngIf="field.multipleImages">
+                                                    <!-- Upload Button -->
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700 inline-block mb-2" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        <i class="pi pi-upload mr-1"></i>
+                                                        Select Images
+                                                        <input type="file" 
+                                                               class="hidden" 
+                                                               multiple
+                                                               (change)="onMultipleImagesSelected($event, field.fieldKey)" 
+                                                               [accept]="field.acceptedFileTypes || 'image/png,image/jpeg,image/jpg'" />
                                                     </label>
-                                                    <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
-                                                        <button *ngIf="pendingProvisionFiles[field.fieldKey]"
-                                                                class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
-                                                                (click)="uploadProvisionDocument(field.fieldKey)"
-                                                                [disabled]="isProvisionDocumentUploading(field.fieldKey)">
-                                                            <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
-                                                            {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
-                                                        </button>
-                                                    </ng-container>
+
+                                                    <!-- Unified Images List (Uploading + Uploaded) -->
+                                                    <div class="space-y-2">
+                                                        <div *ngFor="let image of getAllPackagingInspectionImages(field.fieldKey)" 
+                                                             class="flex items-center gap-3 py-2 px-3 bg-neutral-50 rounded border border-neutral-200">
+                                                            <!-- Image Name (clickable if completed) -->
+                                                            <div class="flex-1 min-w-0">
+                                                                <a *ngIf="image.isClickable" 
+                                                                   [href]="image.url" 
+                                                                   target="_blank"
+                                                                   class="text-xs text-blue-600 hover:text-blue-800 underline truncate block">
+                                                                    <i class="pi pi-image mr-1"></i>
+                                                                    {{ image.name }}
+                                                                </a>
+                                                                <span *ngIf="!image.isClickable" 
+                                                                      class="text-xs text-neutral-700 truncate block">
+                                                                    <i class="pi pi-image mr-1"></i>
+                                                                    {{ image.name }}
+                                                                </span>
+                                                            </div>
+                                                            
+                                                            <!-- Status Badge -->
+                                                            <div class="flex items-center gap-2">
+                                                                <span class="text-xs px-2 py-1 rounded"
+                                                                      [ngClass]="{
+                                                                          'bg-gray-100 text-gray-600': image.status === 'Pending',
+                                                                          'bg-blue-100 text-blue-700': image.status === 'Uploading' || image.status === 'Processing',
+                                                                          'bg-green-100 text-green-700': image.status === 'Complete' || image.status === 'Completed',
+                                                                          'bg-red-100 text-red-700': image.status === 'Failed'
+                                                                      }">
+                                                                    {{ image.status }}
+                                                                </span>
+                                                            </div>
+                                                            
+                                                            <!-- Error Message -->
+                                                            <span *ngIf="image.error" class="text-xs text-red-600">{{ image.error }}</span>
+                                                            
+                                                            <!-- Replace Button (only for completed or failed) -->
+                                                            <ng-container *ngIf="image.showReplaceButton">
+                                                                <button *canAccess="'update'"
+                                                                        canAccessSubject="'shipments'"
+                                                                        class="text-xs px-3 py-1 rounded bg-neutral-700 text-white hover:bg-neutral-800 transition-colors"
+                                                                        (click)="removePackagingInspectionImage(image.id)">
+                                                                    Replace
+                                                                </button>
+                                                            </ng-container>
+                                                        </div>
+                                                    </div>
                                                 </ng-container>
-                                                <ng-template #noFileUploadedTesting>
-                                                    <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey)">
+
+                                                <!-- Single File Upload (existing logic for other fields) -->
+                                                <ng-container *ngIf="!field.multipleImages">
+                                                    <!-- Show uploading status -->
+                                                    <ng-container *ngIf="isProvisionDocumentUploading(field.fieldKey)">
+                                                        <span class="text-xs text-blue-600 flex items-center gap-1">
+                                                            <i class="pi pi-spin pi-spinner" style="font-size: 0.75rem;"></i>
+                                                            Uploading...
+                                                        </span>
+                                                    </ng-container>
+
+                                                    <!-- Show uploaded file with status and View Parsed button -->
+                                                    <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedTesting">
+                                                        <a [href]="getProvisionDocumentUrl(field.fieldKey)"
+                                                           target="_blank"
+                                                           class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                            {{ getProvisionDocumentFilename(field.fieldKey) }}
+                                                        </a>
+
+                                                        <!-- Show document status badge -->
+                                                        <span class="text-xs px-2 py-0.5 rounded"
+                                                              [ngClass]="{
+                                                                  'bg-blue-100 text-blue-700': getProvisionDocumentStatus(field.fieldKey) === 'Processing',
+                                                                  'bg-green-100 text-green-700': getProvisionDocumentStatus(field.fieldKey) === 'Completed',
+                                                                  'bg-yellow-100 text-yellow-700': getProvisionDocumentStatus(field.fieldKey) === 'Pending'
+                                                              }">
+                                                            {{ getProvisionDocumentStatus(field.fieldKey) }}
+                                                        </span>
+
+                                                        <!-- View Parsed button (only for parsed documents) -->
+                                                        <button *ngIf="canViewProvisionDocument(field.fieldKey)"
+                                                                class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
+                                                                (click)="goToReviewTabForProvisionDoc(field.fieldKey)">
+                                                            View Parsed
+                                                        </button>
+
                                                         <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
-                                                            Choose File
+                                                            Replace
                                                             <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
                                                         </label>
-                                                        <span class="text-xs text-neutral-600 max-w-[120px] truncate">{{ pendingProvisionFiles[field.fieldKey]?.name || 'No file' }}</span>
                                                         <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
-                                                            <button class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-50 hover:bg-lime-700"
+                                                            <button *ngIf="pendingProvisionFiles[field.fieldKey]"
+                                                                    class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
                                                                     (click)="uploadProvisionDocument(field.fieldKey)"
-                                                                    [disabled]="!pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
+                                                                    [disabled]="isProvisionDocumentUploading(field.fieldKey)">
                                                                 <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
                                                                 {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
                                                             </button>
                                                         </ng-container>
                                                     </ng-container>
-                                                </ng-template>
+                                                    <!-- No file uploaded yet -->
+                                                    <ng-template #noFileUploadedTesting>
+                                                        <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey)">
+                                                            <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
+                                                                Choose File
+                                                                <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" accept=".pdf,.jpg,.jpeg,.png" />
+                                                            </label>
+                                                            <span class="text-xs text-neutral-600 max-w-[120px] truncate">{{ pendingProvisionFiles[field.fieldKey]?.name || 'No file' }}</span>
+                                                            <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
+                                                                <button class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-50 hover:bg-lime-700"
+                                                                        (click)="uploadProvisionDocument(field.fieldKey)"
+                                                                        [disabled]="!pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
+                                                                    <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
+                                                                    {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
+                                                                </button>
+                                                            </ng-container>
+                                                        </ng-container>
+                                                    </ng-template>
+                                                </ng-container>
                                             </div>
                                         </div>
                                     </div>
@@ -820,11 +909,11 @@ interface ShipmentDetail {
                                 </span>
                             </div>
                         </ng-template>
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="s.documents?.length">
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="getDocumentsForReview().length">
                             <h3 class="text-lg font-semibold mb-4">Review & Accept Parsed Fields</h3>
                             <p class="text-sm text-neutral-600 mb-4">Review the AI-extracted data from each document. Edit values if needed, then click "Accept All" to confirm. Once accepted, you can still edit and click "Update" to save changes.</p>
                             <div class="space-y-6">
-                                <div *ngFor="let d of s.documents; trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25">
+                                <div *ngFor="let d of getDocumentsForReview(); trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25">
                                     <div class="flex items-start justify-between mb-4 pb-3 border-b border-neutral-150">
                                         <div>
                                             <div class="flex items-center gap-2">
@@ -968,7 +1057,7 @@ interface ShipmentDetail {
                                 </div>
                             </div>
                         </div>
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6 mt-4" *ngIf="!s.documents?.length">
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6 mt-4" *ngIf="!getDocumentsForReview().length">
                             <p class="text-neutral-600 text-center">No documents uploaded yet. Upload documents in the "Documents" tab to see parsed data.</p>
                         </div>
                     </p-tabPanel>
@@ -1119,6 +1208,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     // Overview PDF export
     isExportingOverview = false;
 
+    // Packaging Inspection generation
+    generatingPackagingInspection = false;
+
     // Tab management
     activeTabIndex: number = 0;
 
@@ -1172,6 +1264,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         dinAcceptableStatus: 'N/A',
         packagingInspectionStatus: 'N/A',
         packagingInspectionDetails: 'N/A',
+        packagingInspectionDocumentIds: [] as string[], // Changed to array for multiple images
 
         // Disposition fields
         recordDeviationNumber: 'N/A',
@@ -1188,12 +1281,27 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     // Upload status tracking for provision documents
     provisionUploadStatus: Record<string, { uploading: boolean; documentId?: string; status?: string }> = {};
 
+    // Multi-image upload tracking for packaging inspection
+    multiImageUploads: Record<string, {
+        files: Array<{
+            file: File;
+            name: string;
+            status: 'pending' | 'uploading' | 'processing' | 'completed' | 'error';
+            progress: number;
+            documentId: string | null;
+            error: string | null;
+        }>;
+        totalFiles: number;
+        completedFiles: number;
+    }> = {};
+
     // Document type mapping for provision fields (all with LLM processing)
     provisionDocumentTypeMapping: Record<string, string> = {
         'warehouseReceivingReportStatus': 'ReceivingInspectionForm',
         'fabCoaStatus': 'CertificateOfAnalysis',
         'fabCocStatus': 'CertificateOfConformance',
         'fabComStatus': 'CertificateOfManufacture',
+        'packagingInspectionStatus': 'PhysicalInspectionPhoto',
         'hcGroup2Status': 'HealthGroupReleaseLetter',
         'hcGroup3Status': 'HealthGroupReleaseLetter',
         'hcGroup4Status': 'HealthGroupReleaseLetter',
@@ -1250,7 +1358,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         { label: 'Identity Testing', fieldKey: 'identityTestingStatus', provisionField: true, noFileUpload: true },
         { label: 'Identity Testing Available and Acceptable?', fieldKey: 'identityTestingAcceptableStatus', provisionField: true },
         { label: 'Unique Identifier (DIN) Available and Acceptable?', fieldKey: 'dinAcceptableStatus', provisionField: true, noFileUpload: true },
-        { label: 'Packaging Inspection Available and Acceptable?', fieldKey: 'packagingInspectionStatus', provisionField: true, noFileUpload: true },
+        { label: 'Packaging Inspection Available and Acceptable?', fieldKey: 'packagingInspectionStatus', provisionField: true, multipleImages: true, acceptedFileTypes: 'image/png,image/jpeg,image/jpg' },
         { label: 'If Packaging Inspection not Available and Acceptable provide details', fieldKey: 'packagingInspectionDetails', inputField: true, inputType: 'textarea' }
     ];
 
@@ -1304,6 +1412,19 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (validationDisplay) {
             validationDisplay.reloadValidations();
         }
+    }
+
+    getDocumentsForReview(): DocumentDetail[] {
+        if (!this.shipment?.documents) return [];
+        
+        return this.shipment.documents.filter((d: any) => {
+            if (d.type === 'PhysicalInspectionPhoto') {
+                // Only show if it's the grouped document (mimeType = 'image/group')
+                return d.mimeType === 'image/group';
+            }
+            // Show all other document types
+            return true;
+        });
     }
 
     load(includeDisposition = true): void {
@@ -1557,7 +1678,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     isArchiveType(docType: string): boolean {
-        return ['ExecutedBatchRecord', 'PhysicalInspectionPhoto', 'DataLoggerReport', 'CertificateOfCalibration'].includes(docType);
+        return ['ExecutedBatchRecord', 'DataLoggerReport', 'CertificateOfCalibration'].includes(docType);
     }
 
     getRequiredChecklistItems(): any[] {
@@ -2470,6 +2591,51 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         });
     }
 
+    /**
+     * Check if packaging inspection button should be shown
+     * Visible when packaging_inspection_status is 'Yes' and we have inspection images
+     */
+    shouldShowPackagingInspectionButton(): boolean {
+        // Check if packaging inspection status is 'Yes'
+        const packagingStatus = this.documentProvision?.packagingInspectionStatus;
+        if (packagingStatus !== 'Yes') {
+            return false;
+        }
+
+        // Check if we have PhysicalInspectionPhoto documents
+        const hasInspectionPhotos = this.shipment?.documents?.some(
+            (d: any) => d.type === 'PhysicalInspectionPhoto'
+        );
+
+        return hasInspectionPhotos || false;
+    }
+
+    /**
+     * Open packaging inspection dialog
+     */
+    openPackagingInspectionDialog(): void {
+        if (!this.shipment?.id) {
+            this.dialogService.error('No shipment found', 'Error');
+            return;
+        }
+
+        const dialogRef = this.primeDialogService.open(PackagingInspectionDialogComponent, {
+            header: 'Generate Packaging Inspection Report',
+            width: '900px',
+            data: {
+                shipmentId: this.shipment.id,
+            },
+            modal: true,
+            dismissableMask: false,
+        });
+
+        dialogRef.onClose.subscribe((result: boolean) => {
+            if (result) {
+                this.dialogService.success('Packaging Inspection PDF generated successfully', 'Success');
+            }
+        });
+    }
+
     // ==================== DOCUMENT PROVISION METHODS ====================
 
     loadDocumentProvision(): void {
@@ -2530,6 +2696,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     identityTestingAcceptableDocumentId: data.identity_testing_acceptable_document_id ?? null,
                     dinAcceptableStatus: data.din_acceptable_status ?? 'N/A',
                     packagingInspectionStatus: data.packaging_inspection_status ?? 'N/A',
+                    packagingInspectionDocumentIds: data?.packaging_inspection_document_ids ?? [],
                     packagingInspectionDetails: data.packaging_inspection_details ?? 'N/A',
 
                     // Disposition fields
@@ -2591,6 +2758,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // Convert camelCase to snake_case for backend
         const payload = {
+            // Original fields with file upload
             warehouse_receiving_report_status: this.documentProvision.warehouseReceivingReportStatus || 'N/A',
             warehouse_receiving_report_document_id: this.documentProvision.warehouseReceivingReportDocumentId || null,
             fab_coa_status: this.documentProvision.fabCoaStatus || 'N/A',
@@ -2608,7 +2776,45 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             batch_certificate_status: this.documentProvision.batchCertificateStatus || 'N/A',
             batch_certificate_document_id: this.documentProvision.batchCertificateDocumentId || null,
             executed_batch_record_status: this.documentProvision.executedBatchRecordStatus || 'N/A',
-            executed_batch_record_document_id: this.documentProvision.executedBatchRecordDocumentId || null
+            executed_batch_record_document_id: this.documentProvision.executedBatchRecordDocumentId || null,
+
+            // Documents Provided - Additional fields
+            previously_reviewed_status: this.documentProvision.previouslyReviewedStatus || 'N/A',
+            previously_reviewed_ref: this.documentProvision.previouslyReviewedRef || 'N/A',
+            fabricator_deviation_number: this.documentProvision.fabricatorDeviationNumber || 'N/A',
+            fabricator_deviation_approved_status: this.documentProvision.fabricatorDeviationApprovedStatus || 'N/A',
+            fabricator_deviation_details: this.documentProvision.fabricatorDeviationDetails || 'N/A',
+            fabricator_rework_status: this.documentProvision.fabricatorReworkStatus || 'N/A',
+            fabricator_rework_approved_status: this.documentProvision.fabricatorReworkApprovedStatus || 'N/A',
+            fabricator_rework_details: this.documentProvision.fabricatorReworkDetails || 'N/A',
+            warehouse_receiving_approved_status: this.documentProvision.warehouseReceivingApprovedStatus || 'N/A',
+            warehouse_receiving_details: this.documentProvision.warehouseReceivingDetails || 'N/A',
+            temperature_data_approved_status: this.documentProvision.temperatureDataApprovedStatus || 'N/A',
+            temperature_data_details: this.documentProvision.temperatureDataDetails || 'N/A',
+
+            // Testing Requirements fields
+            exempt_from_testing_status: this.documentProvision.exemptFromTestingStatus || 'N/A',
+            full_testing_status: this.documentProvision.fullTestingStatus || 'N/A',
+            full_testing_acceptable_status: this.documentProvision.fullTestingAcceptableStatus || 'N/A',
+            full_testing_acceptable_document_id: this.documentProvision.fullTestingAcceptableDocumentId || null,
+            annual_confirmatory_status: this.documentProvision.annualConfirmatoryStatus || 'N/A',
+            annual_confirmatory_acceptable_status: this.documentProvision.annualConfirmatoryAcceptableStatus || 'N/A',
+            annual_confirmatory_acceptable_document_id: this.documentProvision.annualConfirmatoryAcceptableDocumentId || null,
+            identity_testing_status: this.documentProvision.identityTestingStatus || 'N/A',
+            identity_testing_acceptable_status: this.documentProvision.identityTestingAcceptableStatus || 'N/A',
+            identity_testing_acceptable_document_id: this.documentProvision.identityTestingAcceptableDocumentId || null,
+            din_acceptable_status: this.documentProvision.dinAcceptableStatus || 'N/A',
+            packaging_inspection_status: this.documentProvision.packagingInspectionStatus || 'N/A',
+            packaging_inspection_document_ids: this.documentProvision.packagingInspectionDocumentIds || [],
+            packaging_inspection_details: this.documentProvision.packagingInspectionDetails || 'N/A',
+
+            // Disposition fields
+            record_deviation_number: this.documentProvision.recordDeviationNumber || 'N/A',
+            deviations_closed_status: this.documentProvision.deviationsClosedStatus || 'N/A',
+            testing_lab_deviation_number: this.documentProvision.testingLabDeviationNumber || 'N/A',
+            testing_lab_deviation_acceptable_status: this.documentProvision.testingLabDeviationAcceptableStatus || 'N/A',
+            testing_lab_deviation_acceptable_document_id: this.documentProvision.testingLabDeviationAcceptableDocumentId || null,
+            disposition_comments: this.documentProvision.dispositionComments || 'N/A'
         };
 
         console.log('📤 Sending payload to backend:', payload);
@@ -2834,8 +3040,98 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return !!this.documentProvision[documentIdKey];
     }
 
+    // Get all packaging inspection images (uploading + uploaded) for unified display
+    getAllPackagingInspectionImages(fieldKey: string): Array<{
+        id: string | null;
+        name: string;
+        status: string;
+        isUploading: boolean;
+        isClickable: boolean;
+        showReplaceButton: boolean;
+        url?: string;
+        error?: string;
+    }> {
+        const images: Array<any> = [];
+
+        // Add uploading/processing images from multiImageUploads
+        const uploadData = this.multiImageUploads[fieldKey];
+        if (uploadData?.files) {
+            for (const fileData of uploadData.files) {
+                const status = fileData.status === 'uploading' ? 'Uploading' :
+                    fileData.status === 'processing' ? 'Processing' :
+                        fileData.status === 'completed' ? 'Completed' :
+                            fileData.status === 'error' ? 'Failed' : 'Pending';
+
+                images.push({
+                    id: fileData.documentId,
+                    name: fileData.name,
+                    status: status,
+                    isUploading: fileData.status === 'uploading' || fileData.status === 'processing',
+                    isClickable: false, // Not clickable while uploading/processing
+                    showReplaceButton: fileData.status === 'error', // Only show replace on error
+                    error: fileData.error
+                });
+            }
+        }
+
+        // Add uploaded documents from shipment
+        const docIds = this.documentProvision.packagingInspectionDocumentIds || [];
+        for (const docId of docIds) {
+            const doc = this.shipment?.documents?.find(d => d.id === docId);
+
+            if (!doc) continue;
+
+            const parseStatus = (doc as any).parseStatus;
+            const mlJobId = (doc as any).mlJobId;
+            
+            // Determine status based on parseStatus and mlJobId
+            let status = 'Pending';
+            if (parseStatus === 'Failed') {
+                status = 'Failed';
+            } else if (parseStatus === 'Parsed') {
+                status = 'Complete';
+            } else if (parseStatus === 'Processing' || parseStatus === 'Parsing') {
+                status = 'Processing';
+            } else if (parseStatus === 'Pending' && mlJobId) {
+                status = 'Processing'; // If mlJobId exists but status is Pending, it's being processed
+            } else if (parseStatus === 'Pending') {
+                status = 'Uploading'; // Just uploaded, not yet sent to ML
+            }
+
+            const isCompleteOrFailed = status === 'Complete' || status === 'Failed';
+
+            images.push({
+                id: docId,
+                name: this.getDocumentTitle(docId),
+                status: status,
+                isUploading: false,
+                isClickable: status === 'Complete', // Only clickable when complete
+                showReplaceButton: isCompleteOrFailed, // Show replace when complete or failed
+                url: this.getDocumentUrl(docId)
+            });
+        }
+
+        return images;
+    }
+
     // Get document status (Pending, Processing, Completed, etc.)
-    getProvisionDocumentStatus(fieldKey: string): string {
+    getProvisionDocumentStatus(fieldKey: string, docId?: string): string {
+        // If docId is provided, find that specific document
+        if (docId && this.shipment?.documents) {
+            const doc = this.shipment.documents.find(d => d.id === docId)
+            if (!doc) return 'Not uploaded';
+
+            // Map parseStatus to display status
+            const parseStatus = (doc as any).parseStatus;
+            if (parseStatus === 'Pending') return 'Pending';
+            if (parseStatus === 'Processing') return 'Processing';
+            if (parseStatus === 'Parsed') return 'Complete';
+            if (parseStatus === 'Failed') return 'Failed';
+
+            return (doc as any).displayStatus || (doc as any).status || 'Unknown';
+        }
+
+        // Otherwise, use the original logic for single document fields
         const doc = this.getProvisionDocument(fieldKey);
         if (!doc) return 'Not uploaded';
         return doc.displayStatus || doc.status || 'Unknown';
@@ -2891,4 +3187,167 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return doc?.filename || null;
     }
 
+    // ==================== MULTI-IMAGE UPLOAD METHODS ====================
+
+    async onMultipleImagesSelected(event: Event, fieldKey: string): Promise<void> {
+        const input = event.target as HTMLInputElement;
+        const files: File[] = Array.from(input.files || []);
+
+        if (files.length === 0) return;
+
+        // Validate file types
+        const validTypes = ['image/png', 'image/jpeg', 'image/jpg'];
+        const invalidFiles = files.filter(f => !validTypes.includes(f.type));
+
+        if (invalidFiles.length > 0) {
+            await this.dialogService.error(
+                `Invalid file type(s): ${invalidFiles.map(f => f.name).join(', ')}. Only PNG, JPEG, and JPG images are allowed.`,
+                'Invalid File Type'
+            );
+            input.value = ''; // Reset input
+            return;
+        }
+
+        // Initialize upload tracking
+        this.multiImageUploads[fieldKey] = {
+            files: files.map(f => ({
+                file: f,
+                name: f.name,
+                status: 'pending',
+                progress: 0,
+                documentId: null,
+                error: null
+            })),
+            totalFiles: files.length,
+            completedFiles: 0
+        };
+
+        // Upload files
+        await this.uploadMultipleImages(fieldKey);
+
+        // Reset input
+        input.value = '';
+    }
+
+    async uploadMultipleImages(fieldKey: string): Promise<void> {
+        const uploadData = this.multiImageUploads[fieldKey];
+        if (!uploadData) return;
+
+        const documentType = this.provisionDocumentTypeMapping[fieldKey];
+        if (!documentType) {
+            console.error(`No document type mapping found for ${fieldKey}`);
+            return;
+        }
+
+        // Upload files sequentially to avoid overwhelming the server
+        // Backend will group by shipmentId + documentType (PhysicalInspectionPhoto)
+        for (let i = 0; i < uploadData.files.length; i++) {
+            await this.uploadSingleImage(fieldKey, i, documentType);
+        }
+
+        await this.loadShipmentAsync();
+
+        // Clear the upload progress data to avoid showing duplicates
+        // The actual documents are now loaded from shipment.documents
+        delete this.multiImageUploads[fieldKey];
+    }
+
+    async uploadSingleImage(fieldKey: string, index: number, documentType: string): Promise<void> {
+        const uploadData = this.multiImageUploads[fieldKey];
+        if (!uploadData) return;
+
+        const fileData = uploadData.files[index];
+        fileData.status = 'uploading';
+
+        const formData = new FormData();
+        formData.append('file', fileData.file);
+        formData.append('documentType', documentType);
+
+        try {
+            const res = await this.http.post<{ data: any }>(
+                `${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`,
+                formData
+            ).toPromise();
+
+            const payload = res?.data || res;
+
+            if (payload?.documentId) {
+                fileData.status = 'processing';
+                fileData.documentId = payload.documentId;
+                fileData.progress = 100;
+
+                // Add to provision document IDs array
+                if (!this.documentProvision.packagingInspectionDocumentIds) {
+                    this.documentProvision.packagingInspectionDocumentIds = [];
+                }
+                this.documentProvision.packagingInspectionDocumentIds.push(payload.documentId);
+
+                // Save provision data
+                await this.saveDocumentProvisionAsync();
+
+                uploadData.completedFiles++;
+                fileData.status = 'completed';
+            }
+        } catch (error: any) {
+            console.error(`Error uploading image ${index + 1}:`, error);
+            fileData.status = 'error';
+            fileData.error = error?.error?.message || 'Upload failed';
+        }
+    }
+
+    getFileStatusIcon(status: string): string {
+        switch (status) {
+            case 'pending': return 'pi pi-clock text-gray-400';
+            case 'uploading': return 'pi pi-spin pi-spinner text-blue-500';
+            case 'processing': return 'pi pi-spin pi-spinner text-yellow-500';
+            case 'completed': return 'pi pi-check-circle text-green-500';
+            case 'error': return 'pi pi-times-circle text-red-500';
+            default: return 'pi pi-question-circle text-gray-400';
+        }
+    }
+
+    async removePackagingInspectionImage(documentId: string | null): Promise<void> {
+        const confirmed = await this.dialogService.confirm({
+            title: 'Remove Image',
+            message: 'Are you sure you want to remove this image?',
+            confirmLabel: 'Remove'
+        });
+
+        if (!confirmed) return;
+
+        try {
+            // Delete the document from backend
+            await this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`).toPromise();
+
+            // Remove from provision document IDs array
+            const index = this.documentProvision.packagingInspectionDocumentIds.indexOf(documentId);
+            if (index > -1) {
+                this.documentProvision.packagingInspectionDocumentIds.splice(index, 1);
+            }
+
+            // Save provision data
+            await this.saveDocumentProvisionAsync();
+
+            // Reload shipment
+            await this.loadShipmentAsync();
+            this.loadDocumentProvision();
+
+            await this.dialogService.success('Image removed successfully');
+        } catch (error: any) {
+            console.error('Error removing image:', error);
+            await this.dialogService.error('Failed to remove image');
+        }
+    }
+
+    getDocumentUrl(documentId: string): string | null {
+        if (!this.shipment?.documents) return null;
+        const doc = this.shipment.documents.find(d => d.id === documentId);
+        return doc?.storageUri || null;
+    }
+
+    getDocumentTitle(documentId: string): string {
+        if (!this.shipment?.documents) return 'Unknown';
+        const doc = this.shipment.documents.find(d => d.id === documentId);
+        return doc?.filename || doc?.type || 'Document';
+    }
 }

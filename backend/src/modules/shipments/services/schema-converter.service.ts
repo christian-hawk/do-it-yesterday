@@ -20,6 +20,7 @@ export class SchemaConverterService {
         LabDeviation: 'lab-deviation.json',
         LabReport: 'lab-report.json',
         ReceivingInspectionForm: 'receiving-form.json',
+        PhysicalInspectionPhoto: 'package-inspection.json',
         ClientInformationRecord: 'cir.json',
         MasterProductDatabase: 'mpd.json',
     };
@@ -36,6 +37,7 @@ export class SchemaConverterService {
         LabDeviation: 'OosLabInvestigationExtraction',
         LabReport: 'ThirdPartyLabReportExtraction',
         ReceivingInspectionForm: 'ReceivingReportExtraction',
+        PhysicalInspectionPhoto: 'PackageInspectionExtraction',
         ClientInformationRecord: 'ClientRecordExtraction',
         MasterProductDatabase: 'MpdExtraction',
     };
