@@ -321,10 +321,8 @@ def create_consolidation_job(event: dict):
         dynamo_service = DynamoDBService(JOBS_TABLE_NAME)
         dynamo_service.create_job(job_record)
         
-        documents_file_url = body["fileUrl"]   
-
         # Extrair a key do S3 da URL (formato: s3://bucket-name/path/to/file.json)
-        documents_file_key = documents_file_url.replace('s3://', '').split('/', 1)[1]
+        documents_file_key = request.file_url.replace('s3://', '').split('/', 1)[1]
 
         logger.debug("documents_file_key", extra={"documents_file_key": documents_file_key})
 
