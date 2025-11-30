@@ -243,7 +243,7 @@ def lambda_handler(event, context):
             )
         }
 
-def download_documents_from_s3(file_url: str) -> list[dict]:
+def download_documents_from_s3(file_url: str) -> str:
     """Download documents from S3."""
     logger.info("Downloading documents from S3", extra={"documents_key": file_url})
     s3_service = S3Service()
