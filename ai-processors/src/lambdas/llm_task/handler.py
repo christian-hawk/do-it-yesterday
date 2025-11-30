@@ -75,6 +75,7 @@ def lambda_handler(event, _context):
             "validation_error_count": len(validation_errors)
         }
     )
+    logger.debug("LLMTask received event", extra={"event": event})
 
     try:
         start_time = time.time()
