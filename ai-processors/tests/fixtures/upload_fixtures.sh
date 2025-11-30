@@ -44,7 +44,7 @@ done
 # Upload markdown as OCR JSON results
 echo ""
 echo "Uploading markdown OCR results..."
-python3 -c "import json; data=open('$FIXTURES_DIR/markdown/receipt.md').read(); print(json.dumps({'input_data': data}))" | \
+python3 -c "import json; data=open('$FIXTURES_DIR/markdown/receipt.md').read(); print(json.dumps({'data': data}))" | \
   aws --endpoint-url="$ENDPOINT_URL" --region "$REGION" s3 cp - "s3://$BUCKET/ocr-results/test-001/raw.json"
 echo "  ✅ Uploaded receipt.md as OCR JSON"
 
