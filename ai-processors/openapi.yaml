@@ -374,11 +374,6 @@ paths:
                   value:
                     errorCode: INVALID_REQUEST
                     message: "Invalid JSON: Expecting property name enclosed in double quotes"
-                invalid_documents:
-                  summary: Invalid documents file
-                  value:
-                    errorCode: INVALID_REQUEST
-                    message: "Documents file must contain a 'documents' array"
         '500':
           description: Internal server error
           content:
