@@ -243,17 +243,18 @@ def lambda_handler(event, context):
             )
         }
 
-def get_documents_from_consolidation_request(event: dict) -> list[dict]:
-    """Extract documents array from consolidation request body."""
-    body = json.loads(event.get("body", "{}"))
-    return body.get("documents", [])
+def download_documents_from_s3(file_url: str) -> list[dict]:
+    """Download documents from S3."""
+    logger.info("Downloading documents from S3", extra={"documents_key": file_url})
+    s3_service = S3Service()
+    documents = s3_service.download(BUCKET_NAME, file_url)
+    return documents
 
-def save_documents_to_s3(documents: list[dict], job_id: str):
+def save_documents_to_s3(documents: list[dict], key: str):
     consolidation_data = {
             'data': documents
         }
     s3_service = S3Service()
-    key = f'consolidation/{job_id}/documents.json'
     s3_service.upload(BUCKET_NAME, key, json.dumps(consolidation_data))
 
 def make_new_job_record(job_id: str, file_url: str, callback_url: str, schema_checksum: str, input_type: DocumentInputType):
@@ -279,9 +280,13 @@ def create_consolidation_job(event: dict):
     Args:
         event: API Gateway event.
     """
+    logger.info("Creating consolidation job")
+    body = {}
     try:
         try:
+            
             body = json.loads(event.get("body", "{}"))
+            logger.debug("body", extra={"body": body})
         except json.JSONDecodeError as e:
             logger.warning(f"Invalid JSON: {str(e)}")
             return {
@@ -315,19 +320,37 @@ def create_consolidation_job(event: dict):
 
         dynamo_service = DynamoDBService(JOBS_TABLE_NAME)
         dynamo_service.create_job(job_record)
+        
+        documents_file_url = body["fileUrl"]   
 
-        documents = get_documents_from_consolidation_request(event)
-        save_documents_to_s3(documents, job_id)
+        # Extrair a key do S3 da URL (formato: s3://bucket-name/path/to/file.json)
+        documents_file_key = documents_file_url.replace('s3://', '').split('/', 1)[1]
+
+        logger.debug("documents_file_key", extra={"documents_file_key": documents_file_key})
+
+        documents_file_str = download_documents_from_s3(documents_file_key)
+        documents_file_json = json.loads(documents_file_str)
+
+        documents = documents_file_json['documents']
+        documents_key = f'consolidation/{job_id}/documents.json'
+        save_documents_to_s3(documents, documents_key)
+
 
         logger.info("Created consolidation job record in DynamoDB", extra={"job_id": job_id})
+
+        # TODO: Map in state machine agnostic inputType
 
         step_input = {
             "jobId": job_id,
             "fileUrl": request.file_url,
             "callbackUrl": str(request.callback_url),
+            "fileTypeDetection": {
+                "inputType": DocumentInputType.CONSOLIDATION
+            },
             "schema": request.extraction_schema,
+            "documentsKey": documents_key,
             "jobsTableName": JOBS_TABLE_NAME,
-            "systemPromptTemplate": CONSOLIDATION_SYSTEM_PROMPT_TEMPLATE
+            "systemPromptTemplate": CONSOLIDATION_SYSTEM_PROMPT_TEMPLATE,
         }
 
         stepfunctions_client.start_execution(
