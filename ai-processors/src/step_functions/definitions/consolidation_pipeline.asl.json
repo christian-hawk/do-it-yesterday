@@ -23,7 +23,7 @@
                 }
             },
             "ResultPath": null,
-            "Next": "InitializeRetryCounter",
+            "Next": "OCRTaskMap",
             "Catch": [
                 {
                     "ErrorEquals": [
@@ -33,6 +33,12 @@
                     "Next": "HandleFailure"
                 }
             ]
+        },
+        "OCRTaskMap": {
+            "Type": "Pass",
+            "QueryLanguage": "JSONata",
+            "Output": "{% $merge([$states.input, {\"inputS3Key\": $states.input.documentsKey}]) %}",
+            "Next": "InitializeRetryCounter"
         },
         "InitializeRetryCounter": {
             "Type": "Pass",
