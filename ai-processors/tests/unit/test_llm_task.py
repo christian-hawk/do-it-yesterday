@@ -207,15 +207,15 @@ def test_handler_calls_build_user_prompt_once(mock_handler_deps, step_functions_
     step_funcions_event_copy['validationResult'] = {
         'errors': expected_validation_errors
     }
-    exptected_input_data = 'valid_input_data'
+    expected_input_data = 'valid_input_data'
     mock_handler_deps.get_input_dict.return_value = {
-        'input_data': exptected_input_data
+        'data': expected_input_data
     }
 
     lambda_handler(step_funcions_event_copy, {})
 
     mock_handler_deps.build_user_prompt.assert_called_once_with(
-        exptected_input_data,
+        expected_input_data,
         expected_retry_count,
         expected_validation_errors
     )
@@ -299,7 +299,7 @@ def test_handler_calls_get_llm_response_text_once(mock_handler_deps, step_functi
 
 def test_hanlder_calls_clean_and_parse_response_once(mock_handler_deps, step_functions_event):
     expected_llm_response_text = 'valid llm response text'
-    mock_handler_deps.call_gemini.return_value = expected_llm_response_text
+    mock_handler_deps.get_llm_response_text.return_value = expected_llm_response_text
 
     lambda_handler(step_functions_event, {})
 
@@ -315,22 +315,22 @@ def test_handler_calls_parse_usage_once(mock_handler_deps, step_functions_event)
 
 def test_handler_calls_save_extracted_result_once(mock_handler_deps, step_functions_event):
     expected_extracted_data = 'valid extracted data'
-    mock_handler_deps.get_llm_response_text.return_value = expected_extracted_data
+    mock_handler_deps.clean_and_parse_response.return_value = expected_extracted_data
 
     mock_s3_service = Mock()
     mock_bucket_name = Mock()
     mock_bucket_name.return_value = 'any_bucket_name'
     with patch('src.lambdas.llm_task.handler.s3_service') as mock_s3_service, \
         patch('src.lambdas.llm_task.handler.BUCKET_NAME') as mock_bucket_name:
-        
+
         lambda_handler(step_functions_event, {})
 
     mock_handler_deps.save_extracted_result.assert_called_once_with(
-        mock_s3_service, 
-        mock_bucket_name, 
-        step_functions_event['jobId'], 
+        mock_s3_service,
+        mock_bucket_name,
+        step_functions_event['jobId'],
         expected_extracted_data
-        )
+    )
 
 def test_handler_calls_make_conversation_message_once(mock_handler_deps, step_functions_event):
     expected_user_prompt = 'valid user prompt'
