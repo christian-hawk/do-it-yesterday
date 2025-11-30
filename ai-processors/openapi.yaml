@@ -295,7 +295,7 @@ paths:
                 errorCode: INTERNAL_ERROR
                 message: AWS service error
 
-  /consolidation/jobs:
+  /consolidation-jobs:
     post:
       summary: Create consolidation job
       description: |

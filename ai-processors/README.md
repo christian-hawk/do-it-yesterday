@@ -563,7 +563,7 @@ API_ENDPOINT=$(aws --endpoint-url=http://localhost:4566 lambda get-function-url-
   --function-name api-handler --query 'FunctionUrl' --output text 2>/dev/null | sed 's:/*$::')
 
 # Create a consolidation job
-curl -X POST "${API_ENDPOINT}/consolidation/jobs" \
+curl -X POST "${API_ENDPOINT}/consolidation-jobs" \
   -H "Content-Type: application/json" \
   -d '{
     "fileUrl": "s3://doc-pipe-poc-bucket/extractions/blister-extractions.json",
