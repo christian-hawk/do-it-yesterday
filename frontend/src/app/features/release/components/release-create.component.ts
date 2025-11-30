@@ -13,7 +13,7 @@ import { APP_CONFIG } from '@environments/environment';
     standalone: true,
     imports: [CommonModule, FormsModule, HeaderComponent, SelectModule, MultiSelectModule],
     template: `
-        <qc-header title="Create New Release"></qc-header>
+        <qc-header title="Create New Disposition"></qc-header>
         <div class="p-6 max-w-xl">
             <form (ngSubmit)="create()" #f="ngForm" class="space-y-4">
                 <div>
@@ -28,7 +28,7 @@ import { APP_CONFIG } from '@environments/environment';
                     <label class="block text-sm mb-1">Assignees (Consultants & Auditors)</label>
                     <p-multiSelect class="w-full" [options]="assigneeOptions" optionLabel="label" optionValue="value" [(ngModel)]="assignees" name="assignees" placeholder="Select users"></p-multiSelect>
                 </div>
-                <button type="submit" class="bg-lime-600 text-white px-4 py-2 rounded">Create Release</button>
+                <button type="submit" class="bg-lime-600 text-white px-4 py-2 rounded">Create Disposition</button>
             </form>
         </div>
     `,

@@ -36,6 +36,19 @@ interface DocumentDetail {
     uploadedAt?: string | Date;
 }
 
+interface Product {
+    id: string;
+    productName: string;
+    clientProductNumber?: string;
+    size?: number;
+    sizeUnit?: string;
+    dosageForm?: string;
+    din?: string;
+    npn?: string;
+    activeIngredients?: string;
+    dosageStrength?: string;
+}
+
 interface ShipmentDetail {
     id: string;
     customer?: string | null;
@@ -48,6 +61,8 @@ interface ShipmentDetail {
     receivingNumber?: string | null;
     regulatoryScope?: string | null;
     lotNumbers?: string[];
+    productId?: string | null;
+    product?: Product | null;
     documents?: DocumentDetail[];
     createdAt?: string | Date;
     updatedAt?: string | Date;
@@ -60,7 +75,7 @@ interface ShipmentDetail {
     imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ValidationDisplayComponent, ValidationBadgeComponent],
     providers: [PrimeDialogService],
     template: `
-        <qc-header title="Release {{ shipment?.shipmentRef || shipment?.id?.slice(0,8) || '' }}"></qc-header>
+        <qc-header title="Disposition {{ shipment?.shipmentRef || shipment?.id?.slice(0,8) || '' }}"></qc-header>
         <div class="p-10">
             <ng-container *ngIf="shipment as s">
                 <!-- Progress Bar -->
@@ -83,7 +98,7 @@ interface ShipmentDetail {
                                     <label class="block text-sm mb-1">Customer</label>
                                     <input class="border rounded px-3 py-2 w-full opacity-70" [disabled]="true" [ngModel]="s.customerName" />
                                 </div>
-                                
+
                                 <div>
                                     <label class="block text-sm mb-1">Shipment Ref</label>
                                     <input class="border rounded px-3 py-2 w-full" [(ngModel)]="s.shipmentRef" />
@@ -94,6 +109,7 @@ interface ShipmentDetail {
                             </div>
                         </div>
 
+                        <!-- Assign Consultants/Auditors -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <h3 class="text-lg font-semibold mb-2">Assign Consultants/Auditors</h3>
                             <div class="flex gap-3 items-center" *canAccess="'update'" canAccessSubject="'shipments'">
@@ -108,60 +124,8 @@ interface ShipmentDetail {
                                 </div>
                             </div>
                         </div>
-                        <!-- Generate Sample Request Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="isReceivingReportValidated()">
-                            <div class="flex items-center justify-between mb-4">
-                                <div>
-                                    <h3 class="text-lg font-semibold mb-2">Sample Request Form</h3>
-                                    <p class="text-sm text-neutral-600">Generate a PDF sample request form for products linked to this shipment.</p>
-                                </div>
-                                <p-button
-                                    label="Generate Sample Request"
-                                    icon="pi pi-file-pdf"
-                                    (click)="generateSampleRequestPDF()"
-                                    severity="success"
-                                    [loading]="generatingSampleRequest"
-                                />
-                            </div>
-                        </div>
 
-                        <!-- Generate Test Request Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="isReceivingReportValidated() ">
-                            <div class="flex items-center justify-between mb-4">
-                                <div>
-                                    <h3 class="text-lg font-semibold mb-2">Test Request Form</h3>
-                                    <p class="text-sm text-neutral-600">Generate a PDF test request form for additional testing after importation.</p>
-                                </div>
-                                <p-button
-                                    label="Generate Test Request"
-                                    icon="pi pi-file-pdf"
-                                    severity="secondary"
-                                    (click)="openGenerateTestRequestDialog()"
-                                    [loading]="generatingTestRequest"
-                                    *canAccess="'read'" canAccessSubject="'products'"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Generate Packaging Inspection PDF Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="shouldShowPackagingInspectionButton()">
-                            <div class="flex items-center justify-between mb-4">
-                                <div>
-                                    <h3 class="text-lg font-semibold mb-2">Packaging Inspection Report</h3>
-                                    <p class="text-sm text-neutral-600">Generate a PDF packaging inspection report with product and inspection details.</p>
-                                </div>
-                                <p-button
-                                    label="Generate Inspection PDF"
-                                    icon="pi pi-file-pdf"
-                                    severity="info"
-                                    (click)="openPackagingInspectionDialog()"
-                                    [loading]="generatingPackagingInspection"
-                                    *canAccess="'read'" canAccessSubject="'products'"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Receiving Report Upload (REQUIRED FIRST) -->
+                        <!-- Step 1: Upload COA or Receiving Report -->
                         <div class="border-1 rounded-lg overflow-hidden shadow-qc p-6"
                              [ngClass]="{
                                 'border-amber-300 bg-amber-50': !hasReceivingReport(),
@@ -175,8 +139,9 @@ interface ShipmentDetail {
                                 <div class="flex-1">
                                     <div class="flex items-center justify-between mb-1">
                                         <h3 class="text-lg font-semibold">
-                                            Step 1: Upload First Document
-                                            <span class="text-xs px-2 py-1 rounded-full bg-red-100 text-red-700 ml-2">REQUIRED FIRST</span>
+                                            Step 1: Upload COA or Receiving Report
+                                            <span *ngIf="!isReceivingReportValidated()" class="text-xs px-2 py-1 rounded-full bg-red-100 text-red-700 ml-2">REQUIRED FIRST</span>
+                                            <span *ngIf="isReceivingReportValidated()" class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700 ml-2">✓ COMPLETED</span>
                                         </h3>
                                         <button *ngIf="hasReceivingReport() && getReceivingReportDocId() && getReceivingReportStatus() !== 'Failed' && (getReceivingReportStatus() === 'Parsed' || getReceivingReportStatus() === 'Completed' || getReceivingReportStatus() === 'Reviewed')"
                                                 class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
@@ -199,8 +164,8 @@ interface ShipmentDetail {
                                 <div class="flex gap-3 items-center">
                                     <label class="text-sm font-medium w-32">Document Type</label>
                                     <select class="border rounded px-2 py-1 flex-1" [(ngModel)]="firstDocumentType">
-                                        <option value="ReceivingInspectionForm">Receiving Report</option>
                                         <option value="CertificateOfAnalysis">Certificate of Analysis</option>
+                                        <option value="ReceivingInspectionForm">Receiving Report</option>
                                     </select>
                                 </div>
                                 <div class="flex gap-3 items-center">
@@ -218,7 +183,7 @@ interface ShipmentDetail {
                                     </button>
                                 </div>
                                 <p class="text-xs text-amber-700">
-                                    ℹ️ This document establishes the lot number for this shipment. All other documents will be validated against it.
+                                    ℹ️ Upload COA if available. You can upload Receiving Report later in the Documents Provided section below.
                                 </p>
                             </div>
 
@@ -230,10 +195,182 @@ interface ShipmentDetail {
                             <!-- Show success message if validated -->
                             <div *ngIf="isReceivingReportValidated()" class="mt-3 p-3 bg-green-100 border border-green-300 rounded-lg">
                                 <p class="text-sm text-green-800 font-medium">
-                                    ✓ Document processed successfully! You can now upload other documents.
+                                    ✓ Document processed successfully!
                                 </p>
                             </div>
                         </div>
+
+                        <!-- Step 2: Link Product (only show after Step 1 is complete) -->
+                        <div *ngIf="isReceivingReportValidated()" class="border-1 rounded-lg overflow-hidden shadow-qc p-6"
+                             [ngClass]="{
+                                'border-amber-300 bg-amber-50': !shipment.productId,
+                                'border-green-300 bg-green-50': shipment.productId
+                             }">
+                            <div class="flex items-start gap-3 mb-4">
+                                <div class="text-2xl">
+                                    {{ !shipment.productId ? '🔗' : '✅' }}
+                                </div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold mb-2">
+                                        Step 2: Link Product
+                                        <span *ngIf="!shipment.productId" class="text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-700 ml-2">Required</span>
+                                        <span *ngIf="shipment.productId" class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700 ml-2">✓ COMPLETED</span>
+                                    </h3>
+                                    <p class="text-sm mb-3" [ngClass]="shipment.productId ? 'text-green-800' : 'text-amber-800'">
+                                        {{ shipment.productId ? 'Product linked successfully.' : 'Product will be automatically linked when the COA is validated.' }}
+                                    </p>
+                                    <div *ngIf="shipment?.product" class="p-3 bg-white border border-neutral-200 rounded-lg">
+                                        <p class="text-sm font-medium">{{ shipment.product?.productName }}</p>
+                                        <p class="text-xs text-neutral-600">DIN/NPN: {{ shipment.product?.din || shipment.product?.npn || 'N/A' }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Generate Forms (only show after product is linked) -->
+                        <div *ngIf="shipment?.productId" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <div class="flex items-start gap-3 mb-4">
+                                <div class="text-2xl">📝</div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold mb-2">Step 3: Generate Forms</h3>
+                                    <p class="text-sm text-neutral-600 mb-4">Generate required forms for sample requests and test reports.</p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <!-- Generate Sample Request -->
+                                <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col">
+                                    <div class="flex-1 mb-3">
+                                        <h4 class="font-semibold mb-1">Sample Request Form</h4>
+                                        <p class="text-xs text-neutral-600">Generate PDF sample request for products</p>
+                                    </div>
+                                    <p-button
+                                        label="Generate"
+                                        icon="pi pi-file-pdf"
+                                        (click)="generateSampleRequestPDF()"
+                                        severity="success"
+                                        [loading]="generatingSampleRequest"
+                                        styleClass="w-full"
+                                    />
+                                </div>
+
+                                <!-- Generate Test Request -->
+                                <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col">
+                                    <div class="flex-1 mb-3">
+                                        <h4 class="font-semibold mb-1">Test Request Form</h4>
+                                        <p class="text-xs text-neutral-600">Generate PDF test request for lab testing</p>
+                                    </div>
+                                    <p-button
+                                        label="Generate"
+                                        icon="pi pi-file-pdf"
+                                        severity="secondary"
+                                        (click)="openGenerateTestRequestDialog()"
+                                        [loading]="generatingTestRequest"
+                                        *canAccess="'read'" canAccessSubject="'products'"
+                                        styleClass="w-full"
+                                    />
+                                </div>
+
+                                <!-- Generate Packaging Inspection Report -->
+                                <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col">
+                                    <div class="flex-1 mb-3">
+                                        <h4 class="font-semibold mb-1">Packaging Inspection Report</h4>
+                                        <p class="text-xs text-neutral-600 mb-2">Generate PDF packaging inspection report with photos</p>
+
+                                        <!-- Requirements -->
+                                        <div class="space-y-1">
+                                            <div class="flex items-center gap-1 text-xs">
+                                                <span [ngClass]="documentProvision?.packagingInspectionStatus === 'Yes' ? 'text-green-600' : 'text-amber-600'">
+                                                    {{ documentProvision?.packagingInspectionStatus === 'Yes' ? '✓' : '○' }}
+                                                </span>
+                                                <span [ngClass]="documentProvision?.packagingInspectionStatus === 'Yes' ? 'text-green-700' : 'text-amber-700'">
+                                                    Packaging inspection marked as "Yes"
+                                                </span>
+                                            </div>
+                                            <div class="flex items-center gap-1 text-xs">
+                                                <span [ngClass]="hasPackagingInspectionPhotos() ? 'text-green-600' : 'text-amber-600'">
+                                                    {{ hasPackagingInspectionPhotos() ? '✓' : '○' }}
+                                                </span>
+                                                <span [ngClass]="hasPackagingInspectionPhotos() ? 'text-green-700' : 'text-amber-700'">
+                                                    Inspection photos uploaded
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <p-button
+                                        label="Generate"
+                                        icon="pi pi-file-pdf"
+                                        severity="info"
+                                        (click)="openPackagingInspectionDialog()"
+                                        [loading]="generatingPackagingInspection"
+                                        [disabled]="!canGeneratePackagingInspection()"
+                                        *canAccess="'read'" canAccessSubject="'products'"
+                                        styleClass="w-full"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 4: Fill Overview Form & Upload Documents -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <div class="flex items-start gap-3 mb-4">
+                                <div class="text-2xl">📄</div>
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold mb-2">Step 4: Fill Overview Form & Upload Additional Documents</h3>
+                                    <p class="text-sm text-neutral-600 mb-4">Complete the disposition details and upload any remaining required documents.</p>
+
+                                    <!-- Export Overview PDF Button -->
+                                    <div class="border-1 border-neutral-200 rounded-lg p-4 bg-neutral-25">
+                                        <div class="flex items-center justify-between">
+                                            <div class="flex-1">
+                                                <h4 class="font-semibold mb-1">Export Overview Summary PDF</h4>
+                                                <p class="text-xs text-neutral-600 mb-2">Export all overview fields and their values as a PDF document.</p>
+
+                                                <!-- Requirements List -->
+                                                <div class="space-y-1 mb-3">
+                                                    <div class="flex items-center gap-2 text-xs">
+                                                        <span [ngClass]="isReceivingReportValidated() ? 'text-green-600' : 'text-amber-600'">
+                                                            {{ isReceivingReportValidated() ? '✓' : '○' }}
+                                                        </span>
+                                                        <span [ngClass]="isReceivingReportValidated() ? 'text-green-700' : 'text-amber-700'">
+                                                            Step 1: First document uploaded and validated
+                                                        </span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 text-xs">
+                                                        <span [ngClass]="shipment.productId ? 'text-green-600' : 'text-amber-600'">
+                                                            {{ shipment.productId ? '✓' : '○' }}
+                                                        </span>
+                                                        <span [ngClass]="shipment.productId ? 'text-green-700' : 'text-amber-700'">
+                                                            Step 2: Product linked to shipment
+                                                        </span>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 text-xs">
+                                                        <span [ngClass]="hasRequiredDocumentsProvided() ? 'text-green-600' : 'text-amber-600'">
+                                                            {{ hasRequiredDocumentsProvided() ? '✓' : '○' }}
+                                                        </span>
+                                                        <span [ngClass]="hasRequiredDocumentsProvided() ? 'text-green-700' : 'text-amber-700'">
+                                                            Required docs provided (Receiving Report, COA, Batch Certificate)
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <p-button
+                                                label="Export PDF"
+                                                icon="pi pi-file-pdf"
+                                                (click)="exportOverviewPDF()"
+                                                severity="success"
+                                                [loading]="isExportingOverview"
+                                                [disabled]="!canExportOverviewPDF()"
+                                            />
+                                        </div>
+                                        <p *ngIf="!canExportOverviewPDF()" class="text-xs text-amber-700 mt-2">
+                                            Complete the requirements above to enable PDF export.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
 
                          <!-- Quality Control Officer Section -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
@@ -704,22 +841,6 @@ interface ShipmentDetail {
                             </div>
                         </div>
 
-                        <!-- Export Overview PDF Section -->
-                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="getProgressPercent() >= 70">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h3 class="text-lg font-semibold mb-2">Export Overview Summary</h3>
-                                    <p class="text-sm text-neutral-600">Export all overview fields and their values as a PDF document.</p>
-                                </div>
-                                <p-button
-                                    label="Export PDF"
-                                    icon="pi pi-file-pdf"
-                                    (click)="exportOverviewPDF()"
-                                    severity="success"
-                                    [loading]="isExportingOverview"
-                                />
-                            </div>
-                        </div>
 
                         </div>
                     </p-tabPanel>
@@ -1316,10 +1437,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         { label: 'QCI Customer', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.client_supplier_shipper' },
         { label: 'Receiving Date', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.date_of_receipt', isDate: true },
         { label: 'Receiving#', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.document_number' },
-        { label: 'Brand, Product Name, Size', documentType: 'BatchCertificate', fieldKey: 'product_information.product_name' },
-        { label: 'Product Item Code', documentType: 'CertificateOfAnalysis', fieldKey: 'metadata.product_name' },
-        { label: 'DIN/NPN?', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number', isDINToggle: true },
-        { label: 'DIN/NPN#', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number' },
+        { label: 'Brand, Product Name, Size', useProduct: true, productField: 'productName', documentType: 'BatchCertificate', fieldKey: 'product_information.product_name' },
+        { label: 'Product Item Code', useProduct: true, productField: 'clientProductNumber', documentType: 'CertificateOfAnalysis', fieldKey: 'metadata.product_name' },
+        { label: 'DIN/NPN?', useProduct: true, productField: 'dinNpn', isDINToggle: true, documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number' },
+        { label: 'DIN/NPN#', useProduct: true, productField: 'dinNpn', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number' },
         { label: 'Lot#', documentType: 'BatchCertificate', fieldKey: 'product_information.batch_lot_number' },
         { label: 'Fabricator', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.client_supplier_shipper' },
         { label: 'Warehouse', documentType: 'BatchCertificate', fieldKey: 'manufacturer_information.manufacturer_address' }
@@ -2025,6 +2146,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         );
     }
 
+    getUploadedFirstDocuments(): DocumentDetail[] {
+        if (!this.shipment?.documents) return [];
+        return this.shipment.documents.filter(d =>
+            d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
+        );
+    }
+
     getReceivingReportDocId(): string | undefined {
         if (!this.shipment?.documents) return undefined;
         const doc = this.shipment.documents.find(d =>
@@ -2034,16 +2162,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     isReceivingReportValidated(): boolean {
-        const docId = this.getReceivingReportDocId();
-        if (!docId) return false;
+        if (!this.shipment?.documents) return false;
 
-        // Check if document is parsed
-        const doc = this.shipment?.documents?.find(d => d.id === docId);
-        if (!doc || doc.displayStatus !== 'Completed') return false;
+        // Check if ANY first document (Receiving Report OR COA) is validated
+        const firstDocs = this.shipment.documents.filter(d =>
+            d.type === 'ReceivingInspectionForm' || d.type === 'CertificateOfAnalysis'
+        );
 
-        // For now, consider it validated if it's parsed
-        // In future, you can check validation results from the API
-        return true;
+        if (firstDocs.length === 0) return false;
+
+        // Step 1 is validated if at least one of the first documents is completed
+        return firstDocs.some(doc => doc.displayStatus === 'Completed');
     }
 
     getReceivingReportStatus(): string {
@@ -2181,21 +2310,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
      * - If CertificateOfAnalysis is uploaded first: hide fabCoaStatus (show warehouseReceivingReportStatus instead)
      * - If ReceivingInspectionForm is uploaded first: hide warehouseReceivingReportStatus (show fabCoaStatus instead)
      */
-    shouldHideDocumentField(field: any): boolean {
-        const firstDocType = this.getFirstUploadedDocumentType();
-
-        // If CertificateOfAnalysis is uploaded first, hide Fabricator's C of A and show Receiving Report
-        if (firstDocType === 'CertificateOfAnalysis') {
-            return field.fieldKey === 'fabCoaStatus';
-        }
-
-        // If ReceivingInspectionForm is uploaded first, hide Receiving Report and show Fabricator's C of A
-        if (firstDocType === 'ReceivingInspectionForm') {
-            return field.fieldKey === 'warehouseReceivingReportStatus';
-        }
-
-        // Default: hide Receiving Report (show Fabricator's C of A by default)
-        return field.fieldKey === 'warehouseReceivingReportStatus';
+    shouldHideDocumentField(_field: any): boolean {
+        // Don't hide any document fields - show both COA and Receiving Report always
+        return false;
     }
 
     getFieldValueFromDocument(documentType: string, fieldKey: string, extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
@@ -2211,7 +2328,44 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
 
-    getFieldValue(fieldConfig: { label: string; documentType: string; fieldKey: string; isDate?: boolean; isDINToggle?: boolean; isShipmentField?: boolean }): string | null {
+    getFieldValue(fieldConfig: { label: string; documentType: string; fieldKey: string; isDate?: boolean; isDINToggle?: boolean; isShipmentField?: boolean; useProduct?: boolean; productField?: string }): string | null {
+        // Try to get value from linked product first (if configured)
+        if (fieldConfig.useProduct && fieldConfig.productField && this.shipment?.product) {
+            const product = this.shipment.product;
+            let productValue: string | null = null;
+
+            // Handle special case for DIN/NPN
+            if (fieldConfig.productField === 'dinNpn') {
+                if (product.din) {
+                    productValue = product.din;
+                } else if (product.npn) {
+                    productValue = product.npn;
+                }
+            } else {
+                // Get value from product entity
+                productValue = (product as any)[fieldConfig.productField] || null;
+            }
+
+            // If product has the value, use it
+            if (productValue) {
+                if (fieldConfig.isDINToggle) {
+                    return product.din ? 'DIN' : product.npn ? 'NPN' : null;
+                }
+
+                // Format product name with size if available
+                if (fieldConfig.productField === 'productName' && product.productName) {
+                    let formatted = product.productName;
+                    if (product.size && product.sizeUnit) {
+                        formatted += ` ${product.size}${product.sizeUnit}`;
+                    }
+                    return formatted;
+                }
+
+                return productValue;
+            }
+        }
+
+        // Fallback to document parsed data
         const value = this.getFieldValueFromDocument(fieldConfig.documentType, fieldConfig.fieldKey);
 
         if (value === null) return null;
@@ -2233,8 +2387,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     goToReviewTab(): void {
-        // Switch to Review Parsed Data tab (index 2)
-        this.activeTabIndex = 2;
+        // Switch to Review Parsed Data tab (index 1, since Documents tab is hidden)
+        this.activeTabIndex = 1;
     }
 
     getFieldValueForSection(fieldConfig: any): string {
@@ -2460,8 +2614,20 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 this.generatingSampleRequest = false;
 
                 let errorMessage = 'Failed to generate sample request PDF. Please try again.';
-                if (error.status === 400 && error?.error?.message) {
-                    errorMessage = error?.error?.message || errorMessage;
+
+                // When responseType is 'blob', errors come back as blobs and need to be parsed
+                if (error?.error instanceof Blob) {
+                    try {
+                        const text = await error.error.text();
+                        const errorJson = JSON.parse(text);
+                        if (errorJson?.message) {
+                            errorMessage = errorJson.message;
+                        }
+                    } catch (e) {
+                        console.error('Failed to parse error blob:', e);
+                    }
+                } else if (error?.error?.message) {
+                    errorMessage = error.error.message;
                 }
 
                 await this.dialogService.error(errorMessage, 'Generation Failed');
@@ -2471,6 +2637,33 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     hasBatchCertificate(): boolean {
         return !!this.shipment?.documents?.find((d: any) => d.type === 'BatchCertificate');
+    }
+
+    canExportOverviewPDF(): boolean {
+        // Check all requirements for exporting overview PDF
+        return (
+            this.isReceivingReportValidated() &&    // Step 1: Document uploaded and validated
+            !!this.shipment?.productId &&           // Step 2: Product linked
+            this.hasRequiredDocumentsProvided()     // Step 4: Documents Provided section filled
+        );
+    }
+
+    hasRequiredDocumentsProvided(): boolean {
+        // Check if at least some documents have been provided/marked
+        // Count how many documents have a status other than 'N/A' or empty
+        let providedCount = 0;
+        const requiredMinimum = 3; // Require at least 3 documents to be marked
+
+        this.documentsProvidedFields.forEach(field => {
+            if (field.provisionField) {
+                const value = this.documentProvision[field.fieldKey];
+                if (value && value !== 'N/A' && value !== '') {
+                    providedCount++;
+                }
+            }
+        });
+
+        return providedCount >= requiredMinimum;
     }
 
     openGenerateTestRequestDialog(): void {
@@ -2596,6 +2789,18 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
      * Visible when packaging_inspection_status is 'Yes' and we have inspection images
      */
     shouldShowPackagingInspectionButton(): boolean {
+        // Deprecated - now always shown in Step 3, just disabled when requirements not met
+        return this.canGeneratePackagingInspection();
+    }
+
+    hasPackagingInspectionPhotos(): boolean {
+        // Check if we have PhysicalInspectionPhoto documents
+        return this.shipment?.documents?.some(
+            (d: any) => d.type === 'PhysicalInspectionPhoto'
+        ) || false;
+    }
+
+    canGeneratePackagingInspection(): boolean {
         // Check if packaging inspection status is 'Yes'
         const packagingStatus = this.documentProvision?.packagingInspectionStatus;
         if (packagingStatus !== 'Yes') {
@@ -2603,11 +2808,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         }
 
         // Check if we have PhysicalInspectionPhoto documents
-        const hasInspectionPhotos = this.shipment?.documents?.some(
-            (d: any) => d.type === 'PhysicalInspectionPhoto'
-        );
-
-        return hasInspectionPhotos || false;
+        return this.hasPackagingInspectionPhotos();
     }
 
     /**
@@ -3148,7 +3349,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Navigate to review parsed data for provision document
     goToReviewTabForProvisionDoc(fieldKey: string): void {
-        this.activeTabIndex = 2; // Review Parsed Data tab
+        this.activeTabIndex = 1; // Review Parsed Data tab (index 1 since Documents tab is hidden)
         // Scroll to top after tab change
         setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 100);
     }

@@ -250,6 +250,45 @@ export class ShipmentsService {
 
         const assignees = await this.shipmentsRepository.getAssignees(id);
 
+        // Load linked product if available using ProductsService
+        let product: {
+            id: string;
+            productName: string;
+            clientProductNumber: string;
+            size: number;
+            sizeUnit: string;
+            dosageForm: string;
+            din: string;
+            npn: string;
+            activeIngredients: string;
+            dosageStrength: string;
+        } | null = null;
+
+        if (shipment.productId) {
+            try {
+                const productEntity = await this.productsService.findOne(shipment.productId);
+                if (productEntity) {
+                    // Map Product entity to the required DTO
+                    product = {
+                        id: productEntity.id,
+                        productName: productEntity.productName,
+                        clientProductNumber: productEntity.clientProductNumber,
+                        size: productEntity.size,
+                        sizeUnit: productEntity.sizeUnit,
+                        dosageForm: productEntity.dosageForm,
+                        din: productEntity.din,
+                        npn: productEntity.npn,
+                        activeIngredients: productEntity.activeIngredients,
+                        dosageStrength: productEntity.dosageStrength,
+                    };
+                }
+            } catch (error) {
+                // If product not found or error occurs, product remains null
+                const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+                this.logger.warn(`Failed to load product ${shipment.productId}: ${errorMessage}`);
+            }
+        }
+
         // Fetch ALL parsed fields and tables for all documents in ONE query (solve N+1 problem)
         const docIds = documents.map((d) => (d as any).id).filter(Boolean);
         let allFields: any[] = [];
@@ -405,6 +444,7 @@ export class ShipmentsService {
         const result = {
             ...shipment,
             customerName,
+            product,
             lotNumbers: lots.map((l) => l.lotNumber),
             documents: enrichedDocuments,
             assignees,
@@ -2473,11 +2513,13 @@ export class ShipmentsService {
             throw new BadRequestException('Shipment not found');
         }
 
-        // Check if ReceivingInspectionForm is uploaded and parsed
-        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
-        if (!receivingDoc || receivingDoc.parseStatus !== 'Parsed') {
+        // Check if ReceivingInspectionForm or CertificateOfAnalysis is uploaded and parsed
+        const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
+        const receivingDoc = shipment.documents?.find((d) => acceptedDocTypes.includes(d.type));
+        const validStatuses = ['Parsed', 'Completed', 'Reviewed'];
+        if (!receivingDoc || !receivingDoc.parseStatus || !validStatuses.includes(receivingDoc.parseStatus)) {
             throw new BadRequestException(
-                'ReceivingInspectionForm must be uploaded and parsed before generating sample request form',
+                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating sample request form',
             );
         }
 
@@ -2554,10 +2596,12 @@ export class ShipmentsService {
             throw new BadRequestException('Shipment not found');
         }
 
-        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
-        if (!receivingDoc || receivingDoc.parseStatus !== 'Parsed') {
+        const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
+        const receivingDoc = shipment.documents?.find((d) => acceptedDocTypes.includes(d.type));
+        const validStatuses = ['Parsed', 'Completed', 'Reviewed'];
+        if (!receivingDoc || !receivingDoc.parseStatus || !validStatuses.includes(receivingDoc.parseStatus)) {
             throw new BadRequestException(
-                'ReceivingInspectionForm must be uploaded and parsed before generating test request form',
+                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating test request form',
             );
         }
 

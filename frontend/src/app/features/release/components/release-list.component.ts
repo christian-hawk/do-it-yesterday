@@ -35,9 +35,9 @@ interface ShipmentItem {
         RouterLink,
     ],
     template: `
-        <qc-header title="Releases">
+        <qc-header title="Dispositions">
             <div class="flex gap-4">
-                <p-button label="Create New Release" [routerLink]="['/release/create']" />
+                <p-button label="Create New Disposition" [routerLink]="['/release/create']" />
             </div>
         </qc-header>
 
@@ -70,7 +70,7 @@ interface ShipmentItem {
                     >
                         <ng-template pTemplate="header">
                             <tr>
-                                <th>Release</th>
+                                <th>Disposition</th>
                                 <th>Customer</th>
                                 <th>Lots</th>
                                 <th>Status</th>

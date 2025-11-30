@@ -99,4 +99,4 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
     ],
     exports: [ShipmentsService, FieldValidationService, MLPipelineService, SchemaConverterService],
 })
-export class ShipmentsModule { }
+export class ShipmentsModule {}
