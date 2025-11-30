@@ -5,8 +5,10 @@ Entry point for API Gateway requests to create and retrieve jobs.
 
 import json
 import os
-import boto3
+from urllib.parse import urlparse
 from uuid import uuid4
+
+import boto3
 from botocore.exceptions import ClientError
 from pydantic import ValidationError
 from jsonschema import Draft7Validator
@@ -321,8 +323,8 @@ def create_consolidation_job(event: dict):
         dynamo_service = DynamoDBService(JOBS_TABLE_NAME)
         dynamo_service.create_job(job_record)
         
-        # Extrair a key do S3 da URL (formato: s3://bucket-name/path/to/file.json)
-        documents_file_key = request.file_url.replace('s3://', '').split('/', 1)[1]
+        parsed_url = urlparse(request.file_url)
+        documents_file_key = parsed_url.path.lstrip('/')
 
         logger.debug("documents_file_key", extra={"documents_file_key": documents_file_key})
 
