@@ -20,10 +20,12 @@ interface TemplateToSeed {
 const TEMPLATES_BASE_PATH = path.join(__dirname, '../modules/shipments/templates');
 
 // Define all templates to seed
+// Only seed Jazz as the default template (customer_id = null)
+// Customer-specific templates (like mccaughey) should be seeded manually using:
+// npm run seed:template mccaughey <customer-id> TEST_REQUEST
 const TEMPLATES_TO_SEED: TemplateToSeed[] = [
     { folderName: 'jazz', customerId: null, templateType: 'TEST_REQUEST' },
-    { folderName: 'mccaughey', customerId: null, templateType: 'TEST_REQUEST' },
-    // Add more templates here as needed
+    // Add more default templates here as needed (customer_id should be null for defaults)
 ];
 
 async function initializeDatabase(): Promise<DataSource> {
