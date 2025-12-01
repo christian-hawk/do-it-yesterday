@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import puppeteer from 'puppeteer';
 
 @Injectable()
 export class PdfGeneratorService {
@@ -8,13 +9,12 @@ export class PdfGeneratorService {
      * Generate PDF buffer from HTML content using puppeteer
      */
     async generatePdfFromHtml(html: string): Promise<Buffer> {
-        const puppeteer = require('puppeteer');
         let browser;
 
         try {
             browser = await puppeteer.launch({
                 headless: true,
-                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium-browser',
+                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
                 args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
             });
 
@@ -503,7 +503,6 @@ export class PdfGeneratorService {
      */
     async generateOverviewPDF(shipmentId: string, overviewData: any): Promise<Buffer> {
         const html = this.generateOverviewHTML(shipmentId, overviewData);
-        const puppeteer = require('puppeteer');
         let browser;
 
         try {

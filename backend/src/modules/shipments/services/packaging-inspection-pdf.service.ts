@@ -1,0 +1,603 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import puppeteer from 'puppeteer';
+import { ProductEntity } from '@qc/modules/products/entities/product.entity';
+import { ShipmentDocumentEntity } from '../entities/shipment-document.entity';
+import { DocumentParsedFieldEntity } from '../entities/document-parsed-field.entity';
+
+interface PackagingInspectionFormData {
+    // Section 1: Receiving
+    receivingNumber?: string;
+    quantityAvailableForDisposition?: string;
+
+    // Section 2: Product Inspection
+    productVisualInspectionAcceptable?: string;
+    comments?: string;
+    inspectedBy?: string;
+    inspectionDate?: string;
+
+    // Section 3: Packaging Component
+    packagingInspectedBy?: string;
+    packagingInspectionDate?: string;
+
+    // Section 4: QCO Approvals
+    meetsUniqueIdentifierCertificate?: string;
+    deviationNumber?: string;
+    approvedBy?: string;
+    signatureReason?: string;
+    recordApprovalDate?: string;
+}
+
+@Injectable()
+export class PackagingInspectionPdfService {
+    private readonly logger = new Logger(PackagingInspectionPdfService.name);
+
+    constructor(
+        @InjectRepository(ProductEntity)
+        private readonly productRepository: Repository<ProductEntity>,
+        @InjectRepository(ShipmentDocumentEntity)
+        private readonly shipmentDocumentsRepository: Repository<ShipmentDocumentEntity>,
+        @InjectRepository(DocumentParsedFieldEntity)
+        private readonly documentParsedFieldsRepository: Repository<DocumentParsedFieldEntity>,
+    ) {}
+
+    /**
+     * Generate packaging inspection HTML
+     */
+    async generatePackagingInspectionHTML(
+        shipmentId: string,
+        productId: string,
+        formData: PackagingInspectionFormData,
+    ): Promise<string> {
+        // Fetch product details
+        const product = await this.productRepository.findOne({
+            where: { id: productId },
+        });
+
+        if (!product) {
+            throw new NotFoundException(`Product with ID "${productId}" not found`);
+        }
+
+        const receivingInspectionDoc = await this.shipmentDocumentsRepository.findOne({
+            where: {
+                shipmentId,
+                type: 'ReceivingInspectionForm',
+            } as any,
+        });
+
+        let receivingDate = 'N/A';
+        let quantityReceived = 'N/A';
+
+        if (receivingInspectionDoc) {
+            const receivingParsedFields = await this.documentParsedFieldsRepository.find({
+                where: { documentId: receivingInspectionDoc.id },
+            });
+
+            const dateOfReceiptField = receivingParsedFields.find(
+                (f) => f.fieldKey === 'report_metadata.date_of_receipt',
+            );
+            if (dateOfReceiptField?.valueText) {
+                receivingDate = dateOfReceiptField.valueText;
+            } else if (dateOfReceiptField?.valueDate) {
+                receivingDate = new Date(dateOfReceiptField.valueDate).toLocaleDateString('en-US');
+            }
+
+            const quantityField = receivingParsedFields.find(
+                (f) => f.fieldKey === 'product_and_package_details.quantity_received',
+            );
+            quantityReceived = quantityField?.valueText || 'N/A';
+        }
+
+        const physicalInspectionDocs = await this.shipmentDocumentsRepository
+            .createQueryBuilder('doc')
+            .where('doc.shipmentId = :shipmentId', { shipmentId })
+            .andWhere('doc.type = :type', { type: 'PhysicalInspectionPhoto' })
+            .andWhere('doc.mimeType = :groupType', { groupType: 'image/group' })
+            .getMany();
+
+        if (physicalInspectionDocs.length === 0) {
+            throw new NotFoundException('No physical inspection photos found for this shipment');
+        }
+
+        const documentIds = physicalInspectionDocs.map((doc) => doc.id);
+        this.logger.log('documentIds:', documentIds);
+        const parsedFields = await this.documentParsedFieldsRepository.find({
+            where: documentIds.map((id) => ({ documentId: id })),
+        });
+
+        const dinField = parsedFields.find((f) => f.fieldKey === 'din');
+        const npnField = parsedFields.find((f) => f.fieldKey === 'npn');
+        const dinNpn = dinField?.valueText || npnField?.valueText || 'N/A';
+
+        const lotNumberFields = parsedFields.filter((f) => f.fieldKey === 'lot_number' && f.valueText);
+        const lotNumbers = [...new Set(lotNumberFields.map((f) => f.valueText))].filter(Boolean);
+        const lotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+
+        const expiryDateField = parsedFields.find((f) => f.fieldKey === 'expiry_date');
+        const expiryDate = expiryDateField?.valueText || expiryDateField?.valueDate?.toString() || 'N/A';
+
+        // Extract Label Code from parsed fields
+        const labelCodeField = parsedFields.find((f) => f.fieldKey === 'label_code');
+        const labelCode = labelCodeField?.valueText || 'N/A';
+
+        // Build template data
+        const templateData = this.buildTemplateData(product, formData, {
+            receivingDate,
+            quantityReceived,
+            dinNpn,
+            lotNumber,
+            expiryDate,
+            labelCode,
+        });
+
+        // Build HTML template
+        const html = this.buildHtmlTemplate(templateData);
+
+        return html;
+    }
+
+    /**
+     * Build template data object
+     */
+    private buildTemplateData(
+        product: ProductEntity,
+        formData: PackagingInspectionFormData,
+        parsedData: {
+            receivingDate: string;
+            quantityReceived: string;
+            dinNpn: string;
+            lotNumber: string;
+            expiryDate: string;
+            labelCode: string;
+        },
+    ): Record<string, any> {
+        const productName = product.productName || 'N/A';
+        const sizeWithUnit =
+            product.size && product.sizeUnit ? `${product.size}${product.sizeUnit}` : product.size || 'N/A';
+        const strength = product.dosageStrength || 'N/A';
+        const brandProductNameStrength = `${productName}, ${sizeWithUnit}, ${strength}`;
+
+        const itemCode = product.clientProductNumber || 'N/A';
+
+        const quantityReceivedNum = Number.parseFloat(parsedData.quantityReceived) || 0;
+        const damagesNum = 0;
+        const quantityAvailableForDisposition = quantityReceivedNum - damagesNum;
+
+        return {
+            receivingDate: parsedData.receivingDate,
+            receivingNumber: formData.receivingNumber || 'N/A',
+            quantityReceived: parsedData.quantityReceived,
+            damages: '0',
+            quantityAvailableForDisposition: quantityAvailableForDisposition.toString(),
+            brandProductNameStrength,
+            itemCode,
+
+            // Section 2: Product Inspection (from form with defaults)
+            productVisualInspectionAcceptable: formData.productVisualInspectionAcceptable || 'Yes',
+            productVisualInspectionYes: (formData.productVisualInspectionAcceptable || 'Yes') === 'Yes' ? 'x' : '',
+            productVisualInspectionNo: formData.productVisualInspectionAcceptable === 'No' ? 'x' : '',
+            inspectedBy: formData.inspectedBy || 'N/A',
+            inspectionDate: formData.inspectionDate || 'N/A',
+
+            // Section 2: Product Inspection (from database)
+            dinNpnPrimary: parsedData.dinNpn,
+            dinNpnSecondary: 'N/A',
+            dinNpnInsert: 'N/A',
+            dinNpnFrenchInsert: 'N/A',
+            lotNumberPrimary: parsedData.lotNumber,
+            lotNumberSecondary: 'N/A',
+            lotNumberInsert: 'N/A',
+            lotNumberFrenchInsert: 'N/A',
+            expiryDatePrimary: parsedData.expiryDate,
+
+            // Section 3: Packaging Component (from database and form with defaults)
+            primaryFrontLabelCode: parsedData.labelCode,
+            primaryBackLabelCode: parsedData.labelCode,
+            secondaryCartonCode: 'N/A',
+            insertCodeOnInsert: 'N/A',
+            insertCodeOnFrenchInsert: 'N/A',
+            packagingInspectedBy: formData.packagingInspectedBy || 'N/A',
+            packagingInspectionDate: formData.packagingInspectionDate || 'N/A',
+
+            // Section 4: QCO Approvals (from form with defaults)
+            meetsUniqueIdentifierCertificate: formData.meetsUniqueIdentifierCertificate || 'Yes',
+            meetsUniqueIdentifierCertificateYes:
+                (formData.meetsUniqueIdentifierCertificate || 'Yes') === 'Yes' ? 'x' : '',
+            meetsUniqueIdentifierCertificateNo: formData.meetsUniqueIdentifierCertificate === 'No' ? 'x' : '',
+            approvedBy: formData.approvedBy || 'N/A',
+            signatureReason: formData.signatureReason || 'N/A',
+            recordApprovalDate: formData.recordApprovalDate || 'N/A',
+
+            // Metadata
+            generatedDate: new Date().toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+            }),
+            documentId: `PI-${Date.now()}`,
+        };
+    }
+
+    /**
+     * Build HTML template
+     */
+    private buildHtmlTemplate(data: Record<string, any>): string {
+        return `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @page {
+            size: A4;
+            margin: 15mm;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 9pt;
+            line-height: 1.2;
+            color: #000;
+        }
+        .document-header {
+            display: table;
+            width: 100%;
+            border: 2px solid #000;
+            margin-bottom: 5px;
+        }
+        .header-row {
+            display: table-row;
+        }
+        .header-cell {
+            display: table-cell;
+            border: 1px solid #000;
+            padding: 8px;
+            vertical-align: middle;
+        }
+        .logo-cell {
+            width: 30%;
+            text-align: center;
+        }
+        .title-cell {
+            width: 50%;
+            text-align: center;
+        }
+        .code-cell {
+            width: 20%;
+            text-align: center;
+        }
+        .company-name {
+            font-size: 8pt;
+            margin-bottom: 5px;
+        }
+        .quality-record {
+            font-weight: bold;
+            font-size: 11pt;
+            margin-bottom: 5px;
+        }
+        .doc-title {
+            font-size: 12pt;
+            font-weight: bold;
+        }
+        .doc-code {
+            font-weight: bold;
+            font-size: 10pt;
+        }
+        .section-header {
+            background-color: #e0e0e0;
+            border: 1px solid #000;
+            padding: 4px 8px;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 3px;
+        }
+        .field-row {
+            border: 1px solid #000;
+            border-top: none;
+            padding: 4px 8px;
+            min-height: 25px;
+        }
+        .field-label {
+            font-weight: normal;
+            display: inline;
+        }
+        .field-value {
+            display: inline;
+            margin-left: 5px;
+        }
+        .two-col {
+            display: table;
+            width: 100%;
+        }
+        .col-left {
+            display: table-cell;
+            width: 50%;
+            border-right: 1px solid #000;
+            padding-right: 8px;
+        }
+        .col-right {
+            display: table-cell;
+            width: 50%;
+            padding-left: 8px;
+        }
+        .checkbox-row {
+            border: 1px solid #000;
+            border-top: none;
+            padding: 8px;
+        }
+        .checkbox {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #000;
+            margin: 0 5px 0 15px;
+            vertical-align: middle;
+            text-align: center;
+            line-height: 14px;
+            font-size: 12px;
+        }
+        .checkbox.checked::before {
+            content: "☒";
+            font-weight: bold;
+        }
+        table.inspection-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0;
+        }
+        table.inspection-table th,
+        table.inspection-table td {
+            border: 1px solid #000;
+            padding: 6px;
+            text-align: left;
+            font-size: 9pt;
+        }
+        table.inspection-table th {
+            background-color: #f5f5f5;
+            font-weight: bold;
+        }
+        .comments-box {
+            border: 1px solid #000;
+            border-top: none;
+            padding: 8px;
+            min-height: 40px;
+        }
+        .signature-section {
+            display: table;
+            width: 100%;
+        }
+        .sig-left {
+            display: table-cell;
+            width: 60%;
+            border: 1px solid #000;
+            border-top: none;
+            padding: 8px;
+        }
+        .sig-right {
+            display: table-cell;
+            width: 40%;
+            border: 1px solid #000;
+            border-top: none;
+            border-left: none;
+            padding: 8px;
+        }
+        .approval-row {
+            border: 1px solid #000;
+            border-top: none;
+            padding: 6px 8px;
+        }
+        .approval-label {
+            display: inline-block;
+            width: 60%;
+        }
+        .approval-checkboxes {
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <!-- Document Header -->
+    <div class="document-header">
+        <div class="header-row">
+            <div class="header-cell logo-cell">
+                <div class="company-name">GEA Farm Technologies, Inc.</div>
+            </div>
+            <div class="header-cell title-cell">
+                <div class="quality-record">QUALITY RECORD</div>
+                <div class="doc-title">Packaging Inspection Checklist</div>
+            </div>
+            <div class="header-cell code-cell">
+                <div class="doc-code">QR-014-4</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 1 - Receiving -->
+    <div class="section-header">Section 1 - Receiving</div>
+    <div class="field-row">
+        <span class="field-label">Receiving Date:</span>
+        <span class="field-value">${data.receivingDate || ''}</span>
+        <span style="margin-left: 100px;" class="field-label">Receiving #:</span>
+        <span class="field-value">${data.receivingNumber || ''}</span>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Brand, Product Name, Strength/Size:</span>
+        <span class="field-value">${data.brandProductNameStrength || ''}</span>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Item # Code:</span>
+        <span class="field-value">${data.itemCode || ''}</span>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Lot #:</span>
+        <span class="field-value">${data.lotNumberPrimary || ''}</span>
+    </div>
+    <div class="field-row">
+        <div class="two-col">
+            <div class="col-left">
+        <span class="field-label">Quantity Received:</span>
+        <span class="field-value">${data.quantityReceived || ''}</span>
+            </div>
+            <div class="col-right">
+                <span class="field-label">Damages:</span>
+                <span class="field-value">${data.damages}</span>
+            </div>
+        </div>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Quantity available for Disposition [Received - (Damages + Samples)]:</span>
+        <span class="field-value">${data.quantityAvailableForDisposition || ''}</span>
+    </div>
+
+    <!-- Section 2 - Product Inspection -->
+    <div class="section-header">Section 2 - Product Inspection</div>
+    <div class="checkbox-row">
+        <span class="field-label">Product Visual Inspection Found to be Acceptable</span><br>
+        <span style="font-size: 8pt;">(i.e. no visible defects (e.g., missing cap, missing labels, cracked primary packaging))</span>
+        <span class="checkbox ${data.productVisualInspectionAcceptable === 'Yes' ? 'checked' : ''}"></span> Yes
+        <span class="checkbox ${data.productVisualInspectionAcceptable === 'No' ? 'checked' : ''}"></span> No (if no, describe in comments below)
+    </div>
+    
+    <table class="inspection-table" style="border-top: none;">
+        <thead>
+            <tr>
+                <th style="width: 20%;"></th>
+                <th style="width: 20%;">On Primary Container</th>
+                <th style="width: 20%;">On Secondary Container</th>
+                <th style="width: 20%;">On Insert</th>
+                <th style="width: 20%;">On French Insert</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>DIN / NPN # As Shown:</td>
+                <td>${data.dinNpnPrimary || ''}</td>
+                <td>${data.dinNpnSecondary || 'N/A'}</td>
+                <td>${data.dinNpnInsert || 'N/A'}</td>
+                <td>${data.dinNpnFrenchInsert || 'N/A'}</td>
+            </tr>
+            <tr>
+                <td>Lot # As Shown:</td>
+                <td>${data.lotNumberPrimary || ''}</td>
+                <td>${data.lotNumberSecondary || 'N/A'}</td>
+                <td>${data.lotNumberInsert || 'N/A'}</td>
+                <td>${data.lotNumberFrenchInsert || 'N/A'}</td>
+            </tr>
+            <tr>
+                <td>Expiry Date As Shown:</td>
+                <td>${data.expiryDatePrimary || ''}</td>
+                <td>N/A</td>
+                <td>N/A</td>
+                <td>N/A</td>
+            </tr>
+        </tbody>
+    </table>
+    
+    <div class="signature-section">
+        <div class="sig-left">
+            <span class="field-label">Inspected by:</span>
+            <span class="field-value">${data.inspectedBy || ''}</span>
+        </div>
+        <div class="sig-right">
+            <span class="field-label">Date:</span>
+            <span class="field-value">${data.inspectionDate || ''}</span>
+        </div>
+    </div>
+
+    <!-- Section 3 - Packaging Component Codes -->
+    <div class="section-header">Section 3 - Packaging Component Codes</div>
+    <div class="field-row">
+        <span class="field-label">Primary Front Label Code:</span>
+        <span class="field-value">${data.primaryFrontLabelCode || ''}</span>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Primary Back Label Code:</span>
+        <span class="field-value">${data.primaryBackLabelCode || ''}</span>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Secondary Carton Code:</span>
+        <span class="field-value">N/A</span>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Insert Code on Insert:</span>
+        <span class="field-value">N/A</span>
+    </div>
+    <div class="field-row">
+        <span class="field-label">Insert Code on French Insert:</span>
+        <span class="field-value">N/A</span>
+    </div>
+    <div class="signature-section">
+        <div class="sig-left">
+            <span class="field-label">Inspected by:</span>
+            <span class="field-value">${data.packagingInspectedBy || ''}</span>
+        </div>
+        <div class="sig-right">
+            <span class="field-label">Date:</span>
+            <span class="field-value">${data.packagingInspectionDate || ''}</span>
+        </div>
+    </div>
+
+    <!-- Section 4 - QCO Packaging Component Approvals -->
+    <div class="section-header">Section 4 - QCO Packaging Component Approvals</div>
+    <div class="approval-row">
+        <span class="approval-label">Meets Unique Identifier Certificate (as per QR-018):</span>
+        <span class="approval-checkboxes">
+            <span class="checkbox ${data.meetsUniqueIdentifierCertificateYes ? 'checked' : ''}"></span> Yes
+            <span class="checkbox ${data.meetsUniqueIdentifierCertificateNo ? 'checked' : ''}"></span> No
+        </span>
+    </div>
+    <div class="signature-section">
+        <div class="sig-left">
+            <span class="field-label">Approved by:</span>
+            <span class="field-value">${data.approvedBy || ''}</span>
+        </div>
+        <div class="sig-right">
+            <span class="field-label">Date:</span>
+            <span class="field-value">${data.recordApprovalDate || ''}</span>
+        </div>
+    </div>
+
+</body>
+</html>
+        `;
+    }
+
+    /**
+     * Generate PDF from HTML using Puppeteer
+     */
+    async generatePdfFromHtml(html: string): Promise<Buffer> {
+        let browser;
+        try {
+            browser = await puppeteer.launch({
+                headless: true,
+                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
+                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+            });
+
+            const page = await browser.newPage();
+            await page.setContent(html, { waitUntil: 'networkidle0' });
+
+            const pdfBuffer = await page.pdf({
+                format: 'A4',
+                printBackground: true,
+                margin: {
+                    top: '20mm',
+                    right: '15mm',
+                    bottom: '20mm',
+                    left: '15mm',
+                },
+            });
+
+            await browser.close();
+
+            return pdfBuffer;
+        } catch (error) {
+            this.logger.error('Error generating PDF:', error);
+            throw error;
+        } finally {
+            if (browser) {
+                await browser.close();
+            }
+        }
+    }
+}

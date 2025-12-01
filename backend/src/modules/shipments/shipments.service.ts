@@ -19,6 +19,7 @@ import { FieldValidationService } from './services/field-validation.service';
 import { TestRequestPdfService } from './services/test-request-pdf.service';
 import { PdfTemplateService } from './services/pdf-template.service';
 import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pdf.service';
+import { PackagingInspectionPdfService } from './services/packaging-inspection-pdf.service';
 import { ValidationType } from './interfaces/validation.interface';
 import { ProductService } from '@qc/modules/products/services/products.service';
 import { ProductSampleRequirementsService } from '@qc/modules/products/services/product-sample-requirements.service';
@@ -66,11 +67,12 @@ export class ShipmentsService {
         private readonly testRequestPdfService: TestRequestPdfService,
         private readonly pdfTemplateService: PdfTemplateService,
         private readonly dynamicTestRequestPdfService: DynamicTestRequestPdfService,
+        private readonly packagingInspectionPdfService: PackagingInspectionPdfService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
         private readonly entityContactRepository: Repository<EntityContactEntity>,
-    ) {}
+    ) { }
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
         // Validation: At least one of lotNumbers or shipmentRef is required
@@ -248,6 +250,45 @@ export class ShipmentsService {
 
         const assignees = await this.shipmentsRepository.getAssignees(id);
 
+        // Load linked product if available using ProductsService
+        let product: {
+            id: string;
+            productName: string;
+            clientProductNumber: string;
+            size: number;
+            sizeUnit: string;
+            dosageForm: string;
+            din: string;
+            npn: string;
+            activeIngredients: string;
+            dosageStrength: string;
+        } | null = null;
+
+        if (shipment.productId) {
+            try {
+                const productEntity = await this.productsService.findOne(shipment.productId);
+                if (productEntity) {
+                    // Map Product entity to the required DTO
+                    product = {
+                        id: productEntity.id,
+                        productName: productEntity.productName,
+                        clientProductNumber: productEntity.clientProductNumber,
+                        size: productEntity.size,
+                        sizeUnit: productEntity.sizeUnit,
+                        dosageForm: productEntity.dosageForm,
+                        din: productEntity.din,
+                        npn: productEntity.npn,
+                        activeIngredients: productEntity.activeIngredients,
+                        dosageStrength: productEntity.dosageStrength,
+                    };
+                }
+            } catch (error) {
+                // If product not found or error occurs, product remains null
+                const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+                this.logger.warn(`Failed to load product ${shipment.productId}: ${errorMessage}`);
+            }
+        }
+
         // Fetch ALL parsed fields and tables for all documents in ONE query (solve N+1 problem)
         const docIds = documents.map((d) => (d as any).id).filter(Boolean);
         let allFields: any[] = [];
@@ -290,8 +331,12 @@ export class ShipmentsService {
             tablesByDocId.get(docId)!.push({ name: table.name, rows: table.rows });
         }
 
-        // Enrich each document with its parsed fields, tables, and computed status
-        const enrichedDocuments = documents.map((doc) => {
+        // Separate PhysicalInspectionPhoto documents for grouping
+        const physicalInspectionDocs = documents.filter((doc: any) => doc.type === 'PhysicalInspectionPhoto');
+        const otherDocuments = documents.filter((doc: any) => doc.type !== 'PhysicalInspectionPhoto');
+
+        // Enrich regular documents (non-PhysicalInspectionPhoto)
+        const enrichedDocuments = otherDocuments.map((doc) => {
             const parsedFields = fieldsByDocId.get((doc as any).id) || [];
             const docAny = doc as any;
 
@@ -340,6 +385,42 @@ export class ShipmentsService {
             };
         });
 
+        // Handle PhysicalInspectionPhoto documents
+        if (physicalInspectionDocs.length > 0) {
+            const enrichedPhysicalInspectionDocs = physicalInspectionDocs.map((doc) => {
+                const docAny = doc as any;
+                const isGroupedDoc = docAny.mimeType === 'image/group';
+
+                let displayStatus = docAny.parseStatus || 'Pending';
+
+                if (displayStatus === 'Pending' && docAny.mlJobId) {
+                    displayStatus = 'Processing';
+                } else if (displayStatus === 'Parsing') {
+                    displayStatus = 'Processing';
+                } else if (displayStatus === 'Parsed') {
+                    displayStatus = 'Completed';
+                }
+
+                const docFields = isGroupedDoc ? (fieldsByDocId.get(docAny.id) || []) : [];
+                const docTables = isGroupedDoc ? (tablesByDocId.get(docAny.id) || []) : [];
+
+                return {
+                    ...doc,
+                    parsedFields: docFields,
+                    tables: docTables,
+                    displayStatus,
+                    isProcessing: displayStatus === 'Processing',
+                    confidence: docAny.confidence !== null ? Number(docAny.confidence) : null,
+                };
+            });
+
+            enrichedDocuments.push(...enrichedPhysicalInspectionDocs);
+
+            this.logger.log(
+                `Added ${physicalInspectionDocs.length} PhysicalInspectionPhoto documents (including grouped document if exists)`,
+            );
+        }
+
         // Fetch checklist items
         checklist = await this.shipmentsRepository.manager.query(
             `SELECT id, document_type as "documentType", label, is_required as "isRequired",
@@ -363,6 +444,7 @@ export class ShipmentsService {
         const result = {
             ...shipment,
             customerName,
+            product,
             lotNumbers: lots.map((l) => l.lotNumber),
             documents: enrichedDocuments,
             assignees,
@@ -798,10 +880,17 @@ export class ShipmentsService {
                     `Saved ${fieldsToSave.length} fields (${Object.keys(flattenedLLMFields).length} from LLM), Confidence: ${payload.confidence}%`,
                 );
 
-                // Automatically run validations after successful parsing
-                // Note: Product linking now happens during COA validation, not from Receiving Report
-                this.logger.log(`Triggering automatic validation for document ${documentId}`);
-                await this.autoValidateAfterProcessing(documentId);
+                // Check if this is a packaging inspection document (grouped by shipmentId + documentType)
+                if ((doc as any).type === 'PhysicalInspectionPhoto') {
+                    this.logger.log(`Document ${documentId} is a PhysicalInspectionPhoto - checking group processing`);
+
+                    // Check if all PhysicalInspectionPhoto documents for this shipment are processed
+                    await this.checkAndProcessPackagingInspectionGroup(shipmentId);
+                } else {
+                    // Note: Product linking now happens during COA validation, not from Receiving Report
+                    this.logger.log(`Triggering automatic validation for document ${documentId}`);
+                    await this.autoValidateAfterProcessing(documentId);
+                }
 
                 return {
                     status: 'success',
@@ -1209,7 +1298,7 @@ export class ShipmentsService {
     private isArchivedType(documentType: string): boolean {
         return (
             documentType === 'ExecutedBatchRecord' ||
-            documentType === 'PhysicalInspectionPhoto' ||
+            // documentType === 'PhysicalInspectionPhoto' ||
             documentType === 'DataLoggerReport' ||
             documentType === 'CertificateOfCalibration'
         );
@@ -1284,7 +1373,7 @@ export class ShipmentsService {
                 documentType: 'PhysicalInspectionPhoto',
                 label: 'Physical Inspection Photos',
                 required: false,
-                archiveOnly: true,
+                archiveOnly: false,
                 order: 10,
             },
         ];
@@ -1465,9 +1554,9 @@ export class ShipmentsService {
             for (const field of fields) {
                 const value = field.is_accepted
                     ? (field.accepted_value_text ??
-                      field.accepted_value_number ??
-                      field.accepted_value_boolean ??
-                      field.accepted_value_date)
+                        field.accepted_value_number ??
+                        field.accepted_value_boolean ??
+                        field.accepted_value_date)
                     : (field.value_text ?? field.value_number ?? field.value_boolean ?? field.value_date);
 
                 // Skip null, undefined, and empty values
@@ -2211,6 +2300,19 @@ export class ShipmentsService {
             };
         }
 
+        // Physical Inspection Photo (Package Inspection) validations
+        if (documentType === 'PhysicalInspectionPhoto') {
+            return {
+                ...commonValidations,
+                // Simple OCR field validations
+                din: ValidationType.PIP_DIN,
+                npn: ValidationType.PIP_NPN,
+                lot_number: ValidationType.PIP_LOT_NUMBER,
+                expiry_date: ValidationType.PIP_EXPIRY_DATE,
+                label_code: ValidationType.PIP_LABEL_CODE,
+            };
+        }
+
         // Default: only common validations
         return commonValidations;
     }
@@ -2411,11 +2513,13 @@ export class ShipmentsService {
             throw new BadRequestException('Shipment not found');
         }
 
-        // Check if ReceivingInspectionForm is uploaded and parsed
-        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
-        if (!receivingDoc || receivingDoc.parseStatus !== 'Parsed') {
+        // Check if ReceivingInspectionForm or CertificateOfAnalysis is uploaded and parsed
+        const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
+        const receivingDoc = shipment.documents?.find((d) => acceptedDocTypes.includes(d.type));
+        const validStatuses = ['Parsed', 'Completed', 'Reviewed'];
+        if (!receivingDoc || !receivingDoc.parseStatus || !validStatuses.includes(receivingDoc.parseStatus)) {
             throw new BadRequestException(
-                'ReceivingInspectionForm must be uploaded and parsed before generating sample request form',
+                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating sample request form',
             );
         }
 
@@ -2492,10 +2596,12 @@ export class ShipmentsService {
             throw new BadRequestException('Shipment not found');
         }
 
-        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
-        if (!receivingDoc || receivingDoc.parseStatus !== 'Parsed') {
+        const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
+        const receivingDoc = shipment.documents?.find((d) => acceptedDocTypes.includes(d.type));
+        const validStatuses = ['Parsed', 'Completed', 'Reviewed'];
+        if (!receivingDoc || !receivingDoc.parseStatus || !validStatuses.includes(receivingDoc.parseStatus)) {
             throw new BadRequestException(
-                'ReceivingInspectionForm must be uploaded and parsed before generating test request form',
+                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating test request form',
             );
         }
 
@@ -2776,6 +2882,217 @@ export class ShipmentsService {
             `attachment; filename=overview-summary-${shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`,
         );
         res.send(pdfBuffer);
+    }
+
+    /**
+     * Generate packaging inspection PDF
+     */
+    async generatePackagingInspectionPdf(
+        shipmentId: string,
+        productId: string,
+        formData: Record<string, any>,
+        res: any,
+    ): Promise<void> {
+        // Validate shipment exists
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        this.logger.log(
+            `Generating packaging inspection PDF for shipment ${shipmentId}, product ${productId}`,
+        );
+
+        // Generate HTML
+        const html = await this.packagingInspectionPdfService.generatePackagingInspectionHTML(
+            shipmentId,
+            productId,
+            formData as any,
+        );
+
+        // Generate PDF
+        const pdfBuffer = await this.packagingInspectionPdfService.generatePdfFromHtml(html);
+
+        // Send PDF as response
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="packaging-inspection-${productId}-${Date.now()}.pdf"`);
+        res.send(pdfBuffer);
+    }
+
+    async checkAndProcessPackagingInspectionGroup(shipmentId: string): Promise<void> {
+        this.logger.log(`Checking packaging inspection documents for shipment: ${shipmentId}`);
+
+        const documentsInGroup = await this.shipmentDocumentsRepository.find({
+            where: {
+                shipmentId,
+                type: 'PhysicalInspectionPhoto',
+            } as any,
+        });
+
+        
+        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group');
+
+        this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
+
+        if (individualDocs.length === 0) {
+            this.logger.log(`No individual PhysicalInspectionPhoto documents found for shipment ${shipmentId}`);
+            return;
+        }
+
+        // Check if all are parsed
+        const allParsed = individualDocs.every((doc: any) => doc.parseStatus === 'Parsed');
+
+        if (!allParsed) {
+            const parsedCount = individualDocs.filter((doc: any) => doc.parseStatus === 'Parsed').length;
+            this.logger.log(`Shipment ${shipmentId}: ${parsedCount}/${individualDocs.length} PhysicalInspectionPhoto documents parsed. Waiting for remaining documents.`);
+            return;
+        }
+
+        this.logger.log(`All PhysicalInspectionPhoto documents for shipment ${shipmentId} are parsed. Creating grouped document.`);
+
+        // Check if grouped document already exists
+        const existingGroupedDoc = documentsInGroup.find((doc: any) => doc.mimeType === 'image/group');
+
+        if (existingGroupedDoc) {
+            this.logger.log(`Grouped document already exists for shipment ${shipmentId}: ${existingGroupedDoc.id}`);
+            return;
+        }
+
+        // Aggregate data from all individual documents (only din, npn, expiry_date, label_code)
+        const aggregatedFields = await this.aggregatePackagingInspectionFields(individualDocs.map((d: any) => d.id));
+
+        // Create grouped document in shipment_documents table
+        const groupedDocument = this.shipmentDocumentsRepository.create({
+            shipmentId,
+            type: 'PhysicalInspectionPhoto',
+            filename: `Package Inspection (${individualDocs.length} images)`,
+            mimeType: 'image/group',
+            storageUri: null,
+            parseStatus: 'Parsed',
+            uploadedAt: new Date(),
+        } as any);
+
+        const savedGroupedDoc = await this.shipmentDocumentsRepository.save(groupedDocument);
+        const groupedDocId = (savedGroupedDoc as any).id;
+        this.logger.log(`Created grouped document: ${groupedDocId}`);
+
+        // Insert aggregated fields into document_parsed_fields
+        const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+
+        for (const field of aggregatedFields) {
+            const parsedField = fieldsRepo.create({
+                documentId: groupedDocId,
+                fieldKey: field.fieldKey,
+                valueText: field.value,
+                confidence: field.confidence,
+                isAccepted: false,
+            } as any);
+
+            await fieldsRepo.save(parsedField);
+            this.logger.log(`Inserted field ${field.fieldKey}: ${field.value} for grouped document`);
+        }
+
+        // Run validations on the grouped document
+        await this.autoValidateAfterProcessing(groupedDocId);
+
+        this.logger.log(`Completed grouped document creation and validation for shipment ${shipmentId}`);
+    }
+
+    /**
+     * Aggregate fields from multiple packaging inspection images
+     * Only aggregates: din, npn, lot_number, expiry_date, label_code
+     * Returns array of fields with comma-separated values if multiple unique values exist
+     * Fields with no values will have null value
+     */
+    async aggregatePackagingInspectionFields(documentIds: string[]): Promise<Array<{ fieldKey: string; value: string | null; confidence: number; hasMultipleValues: boolean }>> {
+        const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+
+        const aggregated = {
+            din: { values: new Set<string>(), confidences: [] as number[] },
+            npn: { values: new Set<string>(), confidences: [] as number[] },
+            lot_number: { values: new Set<string>(), confidences: [] as number[] },
+            expiry_date: { values: new Set<string>(), confidences: [] as number[] },
+            label_code: { values: new Set<string>(), confidences: [] as number[] },
+        };
+
+        // Collect all unique values from all documents
+        for (const documentId of documentIds) {
+            const fields = await fieldsRepo.find({
+                where: { documentId } as any,
+            });
+
+            for (const field of fields) {
+                const fieldKey = (field as any).fieldKey;
+                const value = (field as any).valueText || (field as any).valueDate;
+                const confidence = (field as any).confidence;
+
+                if (!value) continue;
+
+                // Only process the 4 required fields
+                if (fieldKey in aggregated) {
+                    aggregated[fieldKey].values.add(String(value));
+                    if (confidence !== null && confidence !== undefined) {
+                        aggregated[fieldKey].confidences.push(Number(confidence));
+                    }
+                }
+            }
+            this.logger.log("found fields in document", documentId, aggregated)
+        }
+
+
+        const result: Array<{ fieldKey: string; value: string | null; confidence: number; hasMultipleValues: boolean }> = [];
+
+        for (const [fieldKey, data] of Object.entries(aggregated)) {
+            if (data.values.size > 0) {
+                const valuesArray = Array.from(data.values);
+                const avgConfidence = data.confidences.length > 0
+                    ? data.confidences.reduce((sum, c) => sum + c, 0) / data.confidences.length
+                    : 0.5;
+
+                result.push({
+                    fieldKey,
+                    value: valuesArray.join(', '), 
+                    confidence: avgConfidence,
+                    hasMultipleValues: valuesArray.length > 1,
+                });
+            } else {
+                result.push({
+                    fieldKey,
+                    value: null,
+                    confidence: 0,
+                    hasMultipleValues: false,
+                });
+            }
+        }
+
+        return result;
+    }
+
+    /**
+     * Delete a document from a shipment
+     * Soft deletes the document and all associated data (parsed fields, validations, etc.)
+     */
+    async deleteDocument(shipmentId: string, documentId: string, user?: any): Promise<{ message: string }> {
+        this.logger.log(`Deleting document ${documentId} from shipment ${shipmentId}`);
+
+        // Verify the document belongs to this shipment
+        const document = await this.shipmentDocumentsRepository.findOne({
+            where: { id: documentId, shipmentId } as any,
+        });
+
+        if (!document) {
+            throw new NotFoundException(`Document ${documentId} not found in shipment ${shipmentId}`);
+        }
+
+        // Soft delete the document (sets deleted_at timestamp)
+        await this.shipmentDocumentsRepository.softDelete(documentId);
+
+        this.logger.log(`Document ${documentId} deleted successfully`);
+
+        return { message: 'Document deleted successfully' };
     }
 
 }

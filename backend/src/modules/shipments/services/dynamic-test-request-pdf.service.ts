@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
+import puppeteer from 'puppeteer';
 import { ProductEntity } from '@qc/modules/products/entities/product.entity';
 import { ProductTestingRequirementsEntity } from '@qc/modules/products/entities/product-testing-requirements.entity';
 import { ProductSampleRequirementsEntity } from '@qc/modules/products/entities/product-sample-requirements.entity';
@@ -388,7 +389,6 @@ export class DynamicTestRequestPdfService {
      * Generate PDF from HTML using Puppeteer
      */
     async generatePdfFromHtml(html: string): Promise<Buffer> {
-        const puppeteer = require('puppeteer');
         let browser;
 
         try {

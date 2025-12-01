@@ -81,6 +81,13 @@ export enum ValidationType {
     COM_MASTER_PACKAGING_DOC = 'com_master_packaging_doc', // Validate documentation_references.master_packaging_document against MPD
     COM_MASTER_PACKAGING_REVISION = 'com_master_packaging_revision', // Validate documentation_references.master_packaging_revision against MPD
     COM_LOT_NUMBER_CONSISTENCY = 'com_lot_number_consistency', // Validate product_identification.lot_batch_number matches other documents in shipment
+
+    // Physical Inspection Photo (Package Inspection) specific validations - Simplified for OCR extraction
+    PIP_DIN = 'pip_din', // Validate DIN against product.marketing_authorization_number
+    PIP_NPN = 'pip_npn', // Validate NPN against product.marketing_authorization_number
+    PIP_LOT_NUMBER = 'pip_lot_number', // Validate lot number consistency across documents
+    PIP_EXPIRY_DATE = 'pip_expiry_date', // Validate expiry date against product expiry
+    PIP_LABEL_CODE = 'pip_label_code', // Informational only - no validation
 }
 
 /**

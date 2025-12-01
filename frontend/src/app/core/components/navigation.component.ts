@@ -107,7 +107,7 @@ export class NavigationComponent {
             },
             {
                 icon: 'archive',
-                title: 'Release',
+                title: 'Dispositions',
                 link: ['release'],
                 hasPermission: true,
             },
