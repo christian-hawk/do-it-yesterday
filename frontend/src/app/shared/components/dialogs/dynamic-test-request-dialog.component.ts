@@ -87,7 +87,7 @@ export interface ClientContact {
                     </div>
                 </div>
 
-                <form [formGroup]="form" class="space-y-4" *ngIf="form">
+                <form [formGroup]="form" class="space-y-4 max-h-[60vh] overflow-y-auto pr-2" *ngIf="form">
                     <div *ngFor="let field of templateConfig.fields" class="form-field">
                         <!-- Text Input -->
                         <div *ngIf="field.type === 'text'">
@@ -141,6 +141,7 @@ export interface ClientContact {
                                 styleClass="w-full"
                                 [filter]="true"
                                 [loading]="isLoadingDropdown(field)"
+                                [appendTo]="'body'"
                                 (onChange)="onDropdownChange(field, $event)"
                             >
                                 <ng-template *ngIf="field.source === 'products'" pTemplate="item" let-product>

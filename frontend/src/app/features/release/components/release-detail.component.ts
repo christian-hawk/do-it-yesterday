@@ -2681,6 +2681,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const dialogRef = this.primeDialogService.open(DynamicTestRequestDialogComponent, {
             header: 'Generate Test Request',
             width: '700px',
+            contentStyle: { 'max-height': '80vh', 'overflow': 'visible' },
             data: {
                 shipmentId: this.shipment.id,
                 batchNumber: batchNumber
