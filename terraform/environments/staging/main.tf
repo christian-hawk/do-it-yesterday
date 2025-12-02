@@ -449,6 +449,7 @@ module "ecs" {
         { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
         { name = "LOOPS_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_NOTIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID"] },
+        { name = "CORS_ORIGIN", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
         { name = "BACKEND_URL", value = "https://${var.environment}-${var.name}-api.onteammateai.com" },
         { name = "ML_PIPELINE_ENDPOINT", value = "${module.pdf_parser.api_handler_function_url}jobs" }, # the var has a trailing slash
