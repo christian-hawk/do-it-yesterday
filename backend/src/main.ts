@@ -28,7 +28,28 @@ async function bootstrap() {
         res.setHeader('X-Frame-Options', 'DENY');
 
         // Default strict CSP
-        let csp = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;`;
+        const isDevelopment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'dev';
+
+        // Get allowed frontend origins for CSP
+        const allowedOrigins = process.env.CORS_ORIGIN?.split(',') || [
+            'https://dev-qc-frontend.onteammateai.com',
+            'https://staging-qc-frontend.onteammateai.com',
+            'http://localhost:4200',
+        ];
+
+        // Build connect-src directive that includes allowed origins
+        const connectSrc = `connect-src 'self' ${allowedOrigins.join(' ')} wss: https:`;
+
+        // Base CSP without upgrade-insecure-requests for non-production environments
+        const baseCSP = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self' data:; ${connectSrc}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';`;
+
+        // Only add upgrade-insecure-requests in production HTTPS environments
+        const upgradeInsecure =
+            (req.secure || req.headers['x-forwarded-proto'] === 'https') && !isDevelopment
+                ? ' upgrade-insecure-requests;'
+                : '';
+
+        let csp = baseCSP + upgradeInsecure;
 
         // Relax style-src for Swagger UI
         if (req.path.startsWith('/api-docs')) {
@@ -38,7 +59,9 @@ async function bootstrap() {
             // and removing 'unsafe-inline' completely. This would involve serving
             // the Swagger UI static files from our own domain and adjusting the CSP
             // to only allow scripts and styles from 'self'.
-            csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests;`;
+            csp =
+                `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; ${connectSrc}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';` +
+                upgradeInsecure;
         }
 
         res.setHeader('Content-Security-Policy', csp);
@@ -50,6 +73,7 @@ async function bootstrap() {
     app.enableCors({
         origin: process.env.CORS_ORIGIN?.split(',') || [
             'https://dev-qc-frontend.onteammateai.com',
+            'https://staging-qc-frontend.onteammateai.com',
             'http://localhost:4200',
         ],
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
