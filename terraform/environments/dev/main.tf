@@ -540,6 +540,7 @@ module "shutdown_lambda" {
   environment = var.environment
 
   environment_variables = {
+    ENVIRONMENT_NAME = var.environment
     SHUTDOWN_ECS  = "true"
     SHUTDOWN_RDS  = "true"
     SHUTDOWN_EC2  = "true"

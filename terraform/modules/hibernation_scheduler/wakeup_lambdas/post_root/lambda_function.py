@@ -40,7 +40,7 @@ def lambda_handler(event, context):
 
 
     # Trigger GitHub Actions via workflow_dispatch (placeholder)
-
+    environment_name = os.environ.get("ENVIRONMENT_NAME", "dev")
     gh_token = get_secret("/dev/shutdown-scheduler/token")
     if not gh_token:
         return {
@@ -52,8 +52,13 @@ def lambda_handler(event, context):
         'Accept': 'application/vnd.github.v3+json'
     }
     http = urllib3.PoolManager()
-    url = "https://api.github.com/repos/TeammateAI/tai-quality-and-compliance/actions/workflows/dev-infra.yml/dispatches"
-    data = json.dumps({"ref": "dev"})
+    url = f"https://api.github.com/repos/TeammateAI/tai-quality-and-compliance/actions/workflows/{environment_name}-infra.yml/dispatches"
+    refs_map = {
+        "prod": "main",
+        "staging": "staging",
+        "dev": "dev"
+    } 
+    data = json.dumps({"ref": refs_map.get(environment_name, "dev")})
     r = http.request('POST', url, headers=headers, body=data)
     if r.status != 204:
         return {
