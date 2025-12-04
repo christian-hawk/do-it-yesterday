@@ -291,10 +291,17 @@ export class AddShipmentsReleaseFeature20251010135418 implements MigrationInterf
           updated_at timestamptz NOT NULL DEFAULT now(),
           deleted_at timestamptz
         );`);
+
+        await queryRunner.query(`
+            CREATE INDEX IF NOT EXISTS "IDX_deviations_shipment_id" 
+            ON "deviations" ("shipment_id")
+        `);
     }
+    
 
     public async down(queryRunner: QueryRunner): Promise<void> {
         // Drop tables in reverse order of creation (respecting foreign key dependencies)
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_deviations_shipment_id"`);
         await queryRunner.query(`DROP TABLE IF EXISTS deviations`);
         await queryRunner.query(`DROP TABLE IF EXISTS final_dispositions`);
         await queryRunner.query(`DROP TABLE IF EXISTS expiry_verifications`);
