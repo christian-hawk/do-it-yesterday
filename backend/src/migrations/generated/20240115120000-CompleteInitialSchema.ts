@@ -4,6 +4,9 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
     name = 'CompleteInitialSchema20240115120000';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
+        // Enable UUID extension
+        await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+
         // Create enum types
         await queryRunner.query(`
             DO $$ BEGIN
@@ -113,6 +116,31 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         await queryRunner.query(`
             DO $$ BEGIN
+                CREATE TYPE services_provided_type_enum AS ENUM (
+                    'QCO_SERVICES',
+                    'QA_REGULATORY_SUPPORT',
+                    'FULL_REGULATORY_COMPLIANCE',
+                    'CUSTOM_SERVICES'
+                );
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
+        `);
+
+        // Create users_role_enum
+        await queryRunner.query(`
+            CREATE TYPE "users_role_enum" AS ENUM(
+                'System Administrator',
+                'Quality Control Officer',
+                'Disposition Consultant',
+                'Auditor'
+            );
+        `);
+
+
+        // Create document_type
+        await queryRunner.query(`
+            DO $$ BEGIN
                 CREATE TYPE discontinuation_status_enum AS ENUM (
                     'DISCONTINUED',
                     'DISCONTINUED_RECALL',
@@ -126,6 +154,27 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
             EXCEPTION
                 WHEN duplicate_object THEN null;
             END $$;
+        `);
+
+        // Create shipment_status
+        await queryRunner.query(`
+            CREATE TYPE shipment_status AS ENUM (
+                'Draft', 'InReview', 'WaitingForDocs', 'ReadyForDisposition', 'Completed', 'Cancelled'
+            );
+        `);
+
+        // Create disposition_status
+        await queryRunner.query(`
+            CREATE TYPE disposition_status AS ENUM (
+                'Approved', 'Rejected', 'Quarantined', 'Pending', 'Conditionally Approved'
+            );
+        `);
+
+        // Create testing_status_enum
+        await queryRunner.query(`
+            CREATE TYPE testing_status_enum AS ENUM (
+                'Not Scheduled', 'Scheduled', 'In Progress', 'Complete', 'TBD'
+            );
         `);
 
         await queryRunner.query(`
@@ -151,6 +200,17 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
                     'INVALID_MFA_CODE',
                     'INVALID_DEVICE_VERIFICATION',
                     'PASSWORD_MIGRATION_FAILED'
+                );
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
+        `);
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE auth_devices_status_enum AS ENUM (
+                    'Pending',
+                    'Trusted',
+                    'Rejected'
                 );
             EXCEPTION
                 WHEN duplicate_object THEN null;
@@ -183,6 +243,20 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         await queryRunner.query(`
             DO $$ BEGIN
+                CREATE TYPE document_control_type_enum AS ENUM (
+                    'YES',
+                    'HARD_COPY',
+                    'ECOPY',
+                    'NO',
+                    'NA'
+                );
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
                 CREATE TYPE activity_type_enum AS ENUM (
                     'IMPORTER',
                     'DISTRIBUTOR',
@@ -205,6 +279,20 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
             EXCEPTION
                 WHEN duplicate_object THEN null;
             END $$;
+        `);
+
+        await queryRunner.query(`
+            CREATE TYPE general_overview_type_enum AS ENUM (
+                'PRODUCT_DESCRIPTION',
+                'INTENDED_USE',
+                'DOSAGE_ADMINISTRATION',
+                'CONTRAINDICATIONS',
+                'WARNINGS_PRECAUTIONS',
+                'ADVERSE_REACTIONS',
+                'DRUG_INTERACTIONS',
+                'STORAGE_HANDLING',
+                'OTHER'
+            )
         `);
 
         // Create users table
@@ -464,10 +552,6 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
             CREATE TABLE IF NOT EXISTS "disposition_process_configs" (
                 "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "client_information_record_id" uuid NOT NULL,
-                "process_name" varchar(255) NOT NULL,
-                "process_type" varchar(100) NOT NULL,
-                "is_active" boolean NOT NULL DEFAULT true,
-                "config_data" jsonb,
                 "product_id" uuid,
                 "qa_doc_package_provider_contact_id" uuid,
                 "receiving_docs_provider_contact_id" uuid,
@@ -1488,6 +1572,18 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         await queryRunner.query(
             `CREATE INDEX IF NOT EXISTS "IDX_product_testing_requirements_testing_organization_id" ON "product_testing_requirements" ("testing_organization_id")`,
         );
+        await queryRunner.query(`
+            CREATE UNIQUE INDEX "IDX_product_deviations_deviation_number" 
+            ON "product_deviations" ("deviation_number")
+        `);
+        await queryRunner.query(`
+            CREATE INDEX "IDX_product_deviations_status" 
+            ON "product_deviations" ("status")
+        `);
+        await queryRunner.query(`
+            CREATE INDEX "IDX_product_deviations_date_opened" 
+            ON "product_deviations" ("date_opened")
+        `);
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
@@ -1504,9 +1600,9 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         await queryRunner.query(
             `ALTER TABLE IF EXISTS "disposition_process_configs" DROP CONSTRAINT "FK_disposition_process_configs_product_id"`,
         );
-        await queryRunner.query(
-            `ALTER TABLE IF EXISTS "disposition_process_configs" DROP CONSTRAINT "FK_disposition_process_configs_cir_id"`,
-        );
+        // await queryRunner.query(
+        //     `ALTER TABLE IF EXISTS "disposition_process_configs" DROP CONSTRAINT "FK_disposition_process_configs_cir_id"`,
+        // );
         await queryRunner.query(
             `ALTER TABLE IF EXISTS "warehouse_product_management" DROP CONSTRAINT "FK_warehouse_product_management_warehouse_detail_id"`,
         );
@@ -1567,7 +1663,10 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         await queryRunner.query(`DROP INDEX "IDX_product_testing_requirements_product_id"`);
         await queryRunner.query(`DROP INDEX "IDX_specifications_product_id"`);
         await queryRunner.query(`DROP INDEX "IDX_packaging_components_product_id"`);
-        // await queryRunner.query(`DROP INDEX "IDX_deviations_product_id"`);
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_product_deviations_date_opened"`);
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_product_deviations_status"`);
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_product_deviations_product_id"`);
+        await queryRunner.query(`DROP INDEX IF EXISTS "IDX_product_deviations_deviation_number"`);
         await queryRunner.query(`DROP INDEX "IDX_change_control_forms_product_id"`);
         await queryRunner.query(`DROP INDEX "IDX_batch_records_batch_number"`);
         await queryRunner.query(`DROP INDEX "IDX_batch_records_product_id"`);
@@ -1604,7 +1703,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         await queryRunner.query(`DROP TABLE "product_testing_requirements"`);
         await queryRunner.query(`DROP TABLE "packaging_components"`);
         await queryRunner.query(`DROP TABLE "specifications"`);
-        await queryRunner.query(`DROP TABLE "product_deviations"`);
+        await queryRunner.query(`DROP TABLE IF EXISTS "product_deviations"`);
         await queryRunner.query(`DROP TABLE "change_control_forms"`);
         await queryRunner.query(`DROP TABLE "batch_records"`);
         await queryRunner.query(`DROP TABLE "password_history"`);
@@ -1639,5 +1738,9 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         await queryRunner.query(`DROP TYPE IF EXISTS dosage_form_enum`);
         await queryRunner.query(`DROP TYPE IF EXISTS sample_retention_annex_enum`);
         await queryRunner.query(`DROP TYPE IF EXISTS organization_type_enum`);
+        await queryRunner.query(`DROP TYPE IF EXISTS users_role_enum`);
+
+        // Drop UUID extension
+        await queryRunner.query(`DROP EXTENSION IF EXISTS "uuid-ossp"`);
     }
 }

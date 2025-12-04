@@ -226,5 +226,10 @@ export class AddFieldValidationInfrastructure1729468800000 implements MigrationI
             // Drop table
             await queryRunner.dropTable('document_field_validations');
         }
+        await queryRunner.query(`DROP TABLE IF EXISTS document_parsed_fields`);
+        await queryRunner.query(`DROP TABLE IF EXISTS document_field_validations`);
+        await queryRunner.query(`DROP TABLE IF EXISTS lots`);
+        await queryRunner.query(`DROP TABLE IF EXISTS shipments`);
+
     }
 }

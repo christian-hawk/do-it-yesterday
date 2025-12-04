@@ -299,6 +299,7 @@ export class AddShipmentsReleaseFeature20251010135418 implements MigrationInterf
         await queryRunner.query(`DROP TABLE IF EXISTS final_dispositions`);
         await queryRunner.query(`DROP TABLE IF EXISTS expiry_verifications`);
         await queryRunner.query(`DROP TABLE IF EXISTS quality_reviews`);
+        await queryRunner.query(`DROP TABLE IF EXISTS shipment_documents`);
 
         await queryRunner.query(`DROP INDEX IF EXISTS idx_checklist_status`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_checklist_shipment`);
@@ -312,17 +313,13 @@ export class AddShipmentsReleaseFeature20251010135418 implements MigrationInterf
 
         await queryRunner.query(`DROP INDEX IF EXISTS idx_docs_type`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_docs_shipment`);
-        await queryRunner.query(`DROP TABLE IF EXISTS shipment_documents`);
 
         await queryRunner.query(`DROP INDEX IF EXISTS uq_shipment_user_role`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_shipment_assignees_user`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_shipment_assignees_shipment`);
         await queryRunner.query(`DROP TABLE IF EXISTS shipment_assignees`);
 
-        await queryRunner.query(`DROP TABLE IF EXISTS lots`);
-
         await queryRunner.query(`DROP INDEX IF EXISTS idx_shipments_status`);
-        await queryRunner.query(`DROP TABLE IF EXISTS shipments`);
 
         // Drop enums
         await queryRunner.query(`DO $$ BEGIN
