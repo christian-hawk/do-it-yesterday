@@ -555,8 +555,9 @@ export class ShipmentsController {
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() formData: Record<string, any>,
         @Res() res: Response,
+        @Req() req?: any,
     ): Promise<void> {
-        return this.shipmentsService.generateTestRequestPdfV2(shipmentId, productId, formData, res);
+        return this.shipmentsService.generateTestRequestPdfV2(shipmentId, productId, formData, res, req?.user);
     }
     @Post(':id/overview-export-pdf')
     @HttpCode(HttpStatus.OK)

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="UTF-8">
     <style>
@@ -8,11 +9,13 @@
             padding: 0;
             box-sizing: border-box;
         }
+
         body {
             font-family: Arial, sans-serif;
             background: white;
             color: black;
         }
+
         .container {
             width: 210mm;
             min-height: 297mm;
@@ -20,41 +23,51 @@
             padding: 20px;
             background: white;
         }
+
         .header {
             border: 2px solid black;
             margin-bottom: 20px;
         }
+
         .header-row {
             display: flex;
         }
+
         .header-row:first-child {
             border-bottom: 2px solid black;
         }
+
         .header-section {
             padding: 12px;
             border-right: 2px solid black;
             flex: 1;
         }
+
         .header-section:last-child {
             border-right: none;
         }
+
         .logo-section {
             font-weight: bold;
             font-size: 14px;
         }
+
         .form-label {
             font-weight: bold;
             font-size: 12px;
         }
+
         .form-value {
             font-size: 12px;
         }
+
         .title {
             font-size: 18px;
             font-weight: bold;
             text-align: center;
             margin: 20px 0;
         }
+
         .subtitle {
             font-size: 14px;
             font-weight: bold;
@@ -63,26 +76,31 @@
             padding: 8px;
             margin-bottom: 15px;
         }
+
         .info-table {
             width: 100%;
             border: 2px solid black;
             border-collapse: collapse;
             margin-bottom: 20px;
         }
+
         .info-table td {
             border: 1px solid black;
             padding: 12px;
         }
+
         .info-label {
             font-weight: bold;
             width: 30%;
         }
+
         .testing-table {
             width: 100%;
             border: 2px solid black;
             border-collapse: collapse;
             margin-bottom: 15px;
         }
+
         .testing-table th {
             border: 1px solid black;
             padding: 8px;
@@ -91,28 +109,34 @@
             text-align: left;
             font-size: 13px;
         }
+
         .testing-table td {
             border: 1px solid black;
             padding: 8px;
             font-size: 12px;
         }
+
         .border-cell {
             border: 1px solid black;
         }
+
         .text-center {
             text-align: center;
         }
+
         .note {
             font-size: 10px;
             font-weight: small;
             margin-bottom: 15px;
         }
+
         .samples-section-table {
             width: 100%;
             border: 2px solid black;
             border-collapse: collapse;
             margin-bottom: 20px;
         }
+
         .samples-section-table th {
             border: 1px solid black;
             padding: 10px;
@@ -122,11 +146,13 @@
             text-align: left;
             position: relative;
         }
+
         .samples-section-table td {
             border: 1px solid black;
             padding: 10px;
             font-size: 12px;
         }
+
         .checkbox {
             width: 18px;
             height: 18px;
@@ -135,6 +161,7 @@
             vertical-align: middle;
             margin-left: 10px;
         }
+
         .checkbox.checked::after {
             content: 'X';
             display: block;
@@ -143,43 +170,52 @@
             font-weight: bold;
             line-height: 18px;
         }
+
         .samples-box {
             clear: both;
             margin-top: 10px;
         }
+
         .signature-section {
             margin-top: 40px;
             display: flex;
             gap: 40px;
         }
+
         .signature-line {
             flex: 1;
         }
+
         .signature-line-text {
             border-bottom: 1px solid black;
             height: 30px;
             margin-bottom: 5px;
         }
+
         .signature-label {
             font-size: 11px;
             font-weight: bold;
         }
+
         .lab-item {
             border: 2px solid black;
             padding: 12px;
             margin-bottom: 10px;
         }
+
         .lab-header {
             font-weight: bold;
             font-size: 12px;
             margin-bottom: 8px;
         }
+
         .lab-details {
             font-size: 11px;
             line-height: 1.5;
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <!-- Header Section -->
@@ -199,7 +235,8 @@
                 </div>
                 <div class="header-section">
                     <div class="form-label">Name</div>
-                    <div class="form-value">Test Request Form for additional Testing after Importation of {{productName}} to Canada</div>
+                    <div class="form-value">Test Request Form for additional Testing after Importation of
+                        {{productName}} to Canada</div>
                 </div>
                 <div class="header-section">
                     <div class="form-label">Version</div>
@@ -277,7 +314,12 @@
         <div class="samples-box"></div>
         <div class="signature-section">
             <div class="signature-line">
-                <div class="signature-line-text"></div>
+                <div class="signature-line-text">
+                    {{#if signatureUrl}}
+                    <img src="{{signatureUrl}}" alt="Signature"
+                        style="max-height: 50px; max-width: 180px; padding-left: 50px; display: block;" />
+                    {{/if}}
+                </div>
                 <div class="signature-label">Signature</div>
             </div>
             <div class="signature-line">
@@ -287,4 +329,5 @@
         </div>
     </div>
 </body>
+
 </html>

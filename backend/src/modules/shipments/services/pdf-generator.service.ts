@@ -46,7 +46,13 @@ export class PdfGeneratorService {
     /**
      * Generate HTML for sample request form
      */
-    generateSampleRequestHTML(data: any[], generatedDate: string, documentNumber: string, lotNumber: string): string {
+    generateSampleRequestHTML(
+        data: any[],
+        generatedDate: string,
+        documentNumber: string,
+        lotNumber: string,
+        signatureUrl?: string | null,
+    ): string {
         const formattedDate = this.formatDate(generatedDate);
 
         const tableRows = data
@@ -108,7 +114,7 @@ export class PdfGeneratorService {
             notesForOtherSamples,
         );
 
-        return this.buildHtmlTemplate(tableRows, notesHtml, formattedDate, documentNumber);
+        return this.buildHtmlTemplate(tableRows, notesHtml, formattedDate, documentNumber, signatureUrl);
     }
 
     /**
@@ -164,6 +170,7 @@ export class PdfGeneratorService {
         notesHtml: string,
         formattedDate: string,
         documentNumber: string,
+        signatureUrl: string | undefined | null
     ): string {
         return `
             <!DOCTYPE html>
@@ -320,6 +327,9 @@ export class PdfGeneratorService {
                     }
                     .signature-section {
                         margin-top: 32px;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 10px;
                     }
                     .signature-label {
                         font-weight: bold;
@@ -330,10 +340,19 @@ export class PdfGeneratorService {
                         border: 2px solid black;
                         padding: 16px;
                         min-height: 120px;
+                        display: flex;
+                        align-items: center;
+                        gap: 10px;
                     }
                     .signature-placeholder {
                         font-size: 12px;
                         color: #666;
+                        margin-right: 5px;
+                    }
+                    .signature-image {
+                        max-height: 60px;
+                        max-width: 200px;
+                        display: block;
                     }
                 </style>
             </head>
@@ -406,10 +425,16 @@ export class PdfGeneratorService {
 
                     <!-- Signature Section -->
                     <div class="signature-section">
-                        <div class="signature-label">Prepared by:</div>
-                        <div class="signature-box">
-                            <div class="signature-placeholder">Signed by:</div>
-                        </div>
+                    <div class="signature-label">Prepared by:</div>
+                    
+                    <div class="signature-box">
+                        <span class="signature-placeholder">Signed by:</span>
+
+                        ${signatureUrl
+                ? `<img src="${signatureUrl}" alt="Signature" class="signature-image" />`
+                : `<span class="signature-placeholder">__________</span>`
+            }
+                    </div>
                     </div>
                 </div>
             </body>

@@ -28,6 +28,7 @@ import { findBestMatch } from './utils/fuzzy-matching.util';
 import { PROCESSING_TIMEOUT_MS } from './constants';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { UserRole } from '@qc/shared';
+import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -68,6 +69,7 @@ export class ShipmentsService {
         private readonly pdfTemplateService: PdfTemplateService,
         private readonly dynamicTestRequestPdfService: DynamicTestRequestPdfService,
         private readonly packagingInspectionPdfService: PackagingInspectionPdfService,
+        private readonly userSignatureService: UserSignatureService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
@@ -2711,12 +2713,20 @@ export class ShipmentsService {
             );
         }
 
+        // Get user signature if available
+        let signatureUrl: string | null = null;
+        if (user && user.id) {
+            const signature = await this.userSignatureService.getUserSignature(user.id);
+            signatureUrl = signature?.signedUrl || null;
+        }
+
         // Generate PDF using helper service
         const html = this.pdfGeneratorService.generateSampleRequestHTML(
             validData,
             generatedDate,
             documentNumber,
             lotNumber,
+            signatureUrl,
         );
         const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
 
@@ -2767,6 +2777,7 @@ export class ShipmentsService {
         productId: string,
         formData: Record<string, any>,
         res: any,
+        user?: any,
     ): Promise<void> {
         // Validate shipment exists
         const shipment = await this.shipmentsRepository.findOne({
@@ -2785,11 +2796,19 @@ export class ShipmentsService {
             `Generating test request PDF v2 for shipment ${shipmentId}, product ${productId}, customer ${shipment.customer}`,
         );
 
+        // Get user signature if available
+        let signatureUrl: string | null = null;
+        if (user && user.id) {
+            const signature = await this.userSignatureService.getUserSignature(user.id);
+            signatureUrl = signature?.signedUrl || null;
+        }
+
         // Generate HTML using customer template
         const html = await this.dynamicTestRequestPdfService.generateTestRequestHTML(
             shipment.customer,
             productId,
             formData,
+            signatureUrl,
         );
 
         // Generate PDF

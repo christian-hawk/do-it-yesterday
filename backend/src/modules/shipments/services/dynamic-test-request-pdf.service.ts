@@ -53,6 +53,7 @@ export class DynamicTestRequestPdfService {
         customerId: string,
         productId: string,
         formData: Record<string, any>,
+        signatureUrl?: string | null,
     ): Promise<string> {
         // Get template for customer
         const template = await this.pdfTemplateService.getTemplateForCustomer(customerId, 'TEST_REQUEST');
@@ -139,6 +140,7 @@ export class DynamicTestRequestPdfService {
             reportingContact,
             billingContact,
             config,
+            signatureUrl,
         );
 
         // Replace placeholders in HTML
@@ -161,6 +163,7 @@ export class DynamicTestRequestPdfService {
         reportingContact?: any,
         billingContact?: any,
         templateConfig?: TemplateConfig,
+        signatureUrl?: string | null,
     ): Record<string, any> {
         const perUnitSize = product?.size ? `${product.size} ${product?.sizeUnit || ''}` : 'N/A';
 
@@ -272,6 +275,9 @@ export class DynamicTestRequestPdfService {
                 day: 'numeric',
             }),
             documentId: `TR-${Date.now()}`,
+
+            // Signature
+            signatureUrl: signatureUrl || '',
         };
     }
 
