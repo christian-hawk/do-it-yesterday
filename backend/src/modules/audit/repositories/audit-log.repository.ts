@@ -183,4 +183,19 @@ export class AuditLogRepository extends BaseRepository<AuditLogEntity> {
             .skip(offset)
             .getMany();
     }
+
+    /**
+     * Finds all audit logs with pagination and returns total count.
+     * @param limit - Maximum number of results to return
+     * @param offset - Number of results to skip
+     * @returns Promise that resolves to a tuple of [audit logs array, total count]
+     */
+    async findAllPaginated(limit: number = 100, offset: number = 0): Promise<[AuditLogEntity[], number]> {
+        return this.findAndCount({
+            order: { createdAt: 'DESC' },
+            take: limit,
+            skip: offset,
+            relations: ['actorUser', 'userAgent'],
+        });
+    }
 }

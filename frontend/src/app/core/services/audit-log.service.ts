@@ -71,5 +71,30 @@ export class AuditLogService {
             })
             .pipe(map((response) => (Array.isArray(response.data) ? response.data : [])));
     }
+
+    /**
+     * Get all audit logs with pagination
+     * @param limit - Maximum number of results (default: 100)
+     * @param offset - Number of results to skip (default: 0)
+     * @returns Promise of audit logs array
+     */
+    async getAllAuditLogs(limit: number = 100, offset: number = 0): Promise<AuditLog[]> {
+        const params = new HttpParams()
+            .set('limit', limit.toString())
+            .set('offset', offset.toString());
+
+        try {
+            const response = await this.http
+                .get<{ data: AuditLog[]; meta: any }>(`${this.apiUrl}${this.basePath}`, {
+                    params,
+                    withCredentials: true,
+                })
+                .toPromise();
+            return response?.data || [];
+        } catch (error) {
+            console.error('Error fetching audit logs:', error);
+            return [];
+        }
+    }
 }
 
