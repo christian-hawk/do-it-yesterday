@@ -11,44 +11,51 @@ import pytest
 import requests
 from pytest_httpserver import HTTPServer
 
-# Configuration
-LOCALSTACK_ENDPOINT = "http://localhost:4566"
-BUCKET_NAME = "doc-pipe-poc-bucket"
-TABLE_NAME = "JobsTable"
+# Configuration from environment (None = real AWS, set = LocalStack)
+ENDPOINT_URL = os.environ.get("AWS_ENDPOINT_URL") or None
+BUCKET_NAME = os.environ.get("BUCKET_NAME", "doc-pipe-poc-bucket")
+TABLE_NAME = os.environ.get("JOBS_TABLE_NAME", "JobsTable")
 POLLING_INTERVAL = 5  # seconds
-POLLING_TIMEOUT = 600  # 3 minutes (for large documents)
+POLLING_TIMEOUT = 600  # 10 minutes (for large documents)
 AWS_REGION = os.environ.get("AWS_REGION", "eu-central-1")
 
-# AWS clients for LocalStack
-s3_client = boto3.client("s3", endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
-dynamodb = boto3.resource("dynamodb", endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
+# AWS clients - endpoint_url=None uses real AWS
+s3_client = boto3.client("s3", endpoint_url=ENDPOINT_URL, region_name=AWS_REGION)
+dynamodb = boto3.resource("dynamodb", endpoint_url=ENDPOINT_URL, region_name=AWS_REGION)
 table = dynamodb.Table(TABLE_NAME)
-lambda_client = boto3.client("lambda", endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION)
+lambda_client = boto3.client("lambda", endpoint_url=ENDPOINT_URL, region_name=AWS_REGION)
 apigateway_client = boto3.client(
-    "apigateway", endpoint_url=LOCALSTACK_ENDPOINT, region_name=AWS_REGION
-    )
+    "apigateway", endpoint_url=ENDPOINT_URL, region_name=AWS_REGION
+)
 VALID_INVOICE_FILE_URL = f"s3://{BUCKET_NAME}/test-docs/sample_invoice.pdf"
 
 
 def get_api_base_url() -> str:
-    """Get the API base URL dynamically (Lambda Function URL preferred, API Gateway fallback)."""
-    # Try Lambda Function URL first
+    """Get the API base URL dynamically (env var, Lambda Function URL, or API Gateway)."""
+    # First: explicit environment variable
+    if os.environ.get("API_BASE_URL"):
+        return os.environ["API_BASE_URL"].rstrip("/")
+
+    # Second: Lambda Function URL
     try:
-        response = lambda_client.get_function_url_config(FunctionName="api-handler")
+        function_name = os.environ.get("API_FUNCTION_NAME", "api-handler")
+        response = lambda_client.get_function_url_config(FunctionName=function_name)
         function_url = response.get("FunctionUrl", "")
         if function_url and function_url != "None":
-            # Remove trailing slash
             return function_url.rstrip("/")
     except Exception:
-        # Function URL not configured, fallback to API Gateway
         pass
 
-    # Fallback to API Gateway
-    response = apigateway_client.get_rest_apis()
-    if not response["items"]:
-        raise RuntimeError("Neither Lambda Function URL nor API Gateway found. Run deploy_all.sh first.")
-    api_id = response["items"][0]["id"]
-    return f"http://localhost:4566/restapis/{api_id}/dev/_user_request_"
+    # Third: API Gateway (LocalStack only)
+    if ENDPOINT_URL:
+        response = apigateway_client.get_rest_apis()
+        if response.get("items"):
+            api_id = response["items"][0]["id"]
+            return f"{ENDPOINT_URL}/restapis/{api_id}/dev/_user_request_"
+
+    raise RuntimeError(
+        "API URL not configured. Set API_BASE_URL or deploy Lambda Function URL."
+    )
 
 
 API_BASE_URL = get_api_base_url()
