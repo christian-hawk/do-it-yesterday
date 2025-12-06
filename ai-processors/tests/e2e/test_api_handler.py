@@ -5,8 +5,9 @@ End-to-end tests for api-handler
 import requests
 
 from .helpers import (
-    load_schema,
     API_BASE_URL,
+    BUCKET_NAME,
+    load_schema,
 )
 
 
@@ -53,7 +54,7 @@ class TestApiErrorScenarios:
     def test_malformed_schema_returns_400(self):
         """Test job with malformed schema (not a dict)."""
         response = requests.post(
-            "{API_BASE_URL}/jobs",
+            f"{API_BASE_URL}/jobs",
             json={"fileUrl": f"s3://{BUCKET_NAME}/test-docs/invoice.pdf", "schema": "invalid"},
             headers={"Content-Type": "application/json"}
         )
