@@ -34,7 +34,21 @@ export interface ShipmentReportItem {
     updatedAt: string;
 }
 
+export interface DocumentProvisionItem {
+    provided?: boolean;
+    required?: boolean;
+}
+
 export interface DocumentProvisions {
+    // New structure from database
+    batch_certificate?: DocumentProvisionItem;
+    certificate_of_analysis?: DocumentProvisionItem;
+    receiving_inspection_form?: DocumentProvisionItem;
+    health_group_release_letter?: DocumentProvisionItem;
+    certificate_of_compliance?: DocumentProvisionItem;
+    certificate_of_manufacture?: DocumentProvisionItem;
+    executed_batch_record?: DocumentProvisionItem;
+    // Legacy structure support
     fab_coa_status?: string;
     fab_coc_status?: string;
     fab_com_status?: string;
@@ -208,8 +222,12 @@ export class ReportsService extends ApiService {
             params = params.set('customer', filters.customerId);
         }
 
-        return this.http.get<{ data: ShipmentReportItem[] }>(`${this.apiUrl}/shipments`, { params, withCredentials: true }).pipe(
-            map((response) => response.data.map((item) => this.normalizeShipmentReport(item))),
+        return this.http.get<ShipmentReportItem[]>(`${this.apiUrl}/shipments`, { params, withCredentials: true }).pipe(
+            map((response) => {
+                // Handle both array response and { data: [...] } response formats
+                const data = Array.isArray(response) ? response : (response as any).data || [];
+                return data.map((item: any) => this.normalizeShipmentReport(item));
+            }),
         );
     }
 
@@ -227,7 +245,13 @@ export class ReportsService extends ApiService {
      */
     getDispositionRecord(shipmentId: string): Observable<DispositionRecord | null> {
         return this.http.get<{ data: any }>(`${this.apiUrl}/shipments/${shipmentId}/disposition`, { withCredentials: true }).pipe(
-            map((response) => response.data ? this.normalizeDispositionRecord(response.data) : null),
+            map((response) => {
+                // Return null if no data or no quality review exists
+                if (!response.data || !response.data.qualityReview) {
+                    return null;
+                }
+                return this.normalizeDispositionRecord(response.data);
+            }),
         );
     }
 
@@ -337,26 +361,40 @@ export class ReportsService extends ApiService {
     }
 
     private normalizeDispositionRecord(record: any): DispositionRecord {
+        // The backend now returns qualityReview and finalDisposition as nested objects
+        const qr = record.qualityReview || {};
+        const fd = record.finalDisposition;
+        
         return {
-            shipmentId: record.shipmentId,
-            isPrevReviewed: record.isPrevReviewed,
-            previousReviewReference: record.previousReviewReference,
-            fabricatorDeviationNumber: record.fabricatorDeviationNumber,
-            fabricatorReworkNumber: record.fabricatorReworkNumber,
-            isFabCoaAcceptable: record.isFabCoaAcceptable,
-            isFabCocAcceptable: record.isFabCocAcceptable,
-            isBatchCertificateAcceptable: record.isBatchCertificateAcceptable,
-            isExecutedBatchRecordAcceptable: record.isExecutedBatchRecordAcceptable,
-            areWarehouseReportsAcceptable: record.areWarehouseReportsAcceptable,
-            areTempDataLoggersAcceptable: record.areTempDataLoggersAcceptable,
-            isExemptFromTesting: record.isExemptFromTesting,
-            isFullTestingRequired: record.isFullTestingRequired,
-            isAnnualConfirmatoryRequired: record.isAnnualConfirmatoryRequired,
-            isIdentityTestingRequired: record.isIdentityTestingRequired,
-            isPackagingInspectionAcceptable: record.isPackagingInspectionAcceptable,
-            finalDisposition: record.finalDisposition,
-            createdAt: record.createdAt ? new Date(record.createdAt).toISOString() : '',
-            updatedAt: record.updatedAt ? new Date(record.updatedAt).toISOString() : '',
+            shipmentId: qr.shipmentId || record.projectDetails?.projectId || '',
+            isPrevReviewed: qr.isPrevReviewed ?? null,
+            previousReviewReference: qr.previousReviewReference ?? null,
+            fabricatorDeviationNumber: qr.fabricatorDeviationNumber ?? null,
+            fabricatorReworkNumber: qr.fabricatorReworkNumber ?? null,
+            isFabCoaAcceptable: qr.isFabCoaAcceptable ?? null,
+            isFabCocAcceptable: qr.isFabCocAcceptable ?? null,
+            isBatchCertificateAcceptable: qr.isBatchCertificateAcceptable ?? null,
+            isExecutedBatchRecordAcceptable: qr.isExecutedBatchRecordAcceptable ?? null,
+            areWarehouseReportsAcceptable: qr.areWarehouseReportsAcceptable ?? null,
+            areTempDataLoggersAcceptable: qr.areTempDataLoggersAcceptable ?? null,
+            isExemptFromTesting: qr.isExemptFromTesting ?? null,
+            isFullTestingRequired: qr.isFullTestingRequired ?? null,
+            isAnnualConfirmatoryRequired: qr.isAnnualConfirmatoryRequired ?? null,
+            isIdentityTestingRequired: qr.isIdentityTestingRequired ?? null,
+            isPackagingInspectionAcceptable: qr.isPackagingInspectionAcceptable ?? null,
+            finalDisposition: fd ? {
+                status: fd.status ?? null,
+                qtyValue: fd.qtyValue ?? null,
+                qtyUnit: fd.qtyUnit ?? null,
+                internalDeviationNumber: fd.internalDeviationNumber ?? null,
+                testingLabDeviationNumber: fd.testingLabDeviationNumber ?? null,
+                commentsRaw: fd.commentsRaw ?? null,
+                totalUnitsReceived: fd.totalUnitsReceived ?? null,
+                unitsForInspection: fd.unitsForInspection ?? null,
+                unitsForRetains: fd.unitsForRetains ?? null,
+            } : undefined,
+            createdAt: qr.createdAt ? new Date(qr.createdAt).toISOString() : '',
+            updatedAt: qr.updatedAt ? new Date(qr.updatedAt).toISOString() : '',
         };
     }
 
@@ -382,30 +420,60 @@ export class ReportsService extends ApiService {
         const requiredDocuments: string[] = [];
         const uploadedDocuments: string[] = [];
 
-        const documentTypes = [
-            { key: 'fab_coa', label: 'Certificate of Analysis (CoA)' },
-            { key: 'fab_coc', label: 'Certificate of Compliance (CoC)' },
-            { key: 'fab_com', label: 'Certificate of Manufacture (CoM)' },
+        // New structure document types
+        const newStructureDocTypes = [
+            { key: 'certificate_of_analysis', label: 'Certificate of Analysis (CoA)' },
+            { key: 'certificate_of_compliance', label: 'Certificate of Compliance (CoC)' },
+            { key: 'certificate_of_manufacture', label: 'Certificate of Manufacture (CoM)' },
             { key: 'batch_certificate', label: 'Batch Certificate' },
             { key: 'executed_batch_record', label: 'Executed Batch Record' },
-            { key: 'hc_group2', label: 'HC Group 2' },
-            { key: 'hc_group3', label: 'HC Group 3' },
-            { key: 'hc_group4', label: 'HC Group 4' },
+            { key: 'receiving_inspection_form', label: 'Receiving Inspection Form' },
+            { key: 'health_group_release_letter', label: 'Health Group Release Letter' },
         ];
 
-        documentTypes.forEach(({ key, label }) => {
-            const statusKey = `${key}_status` as keyof DocumentProvisions;
-            const docIdKey = `${key}_document_id` as keyof DocumentProvisions;
-            const status = provisions[statusKey];
-            const docId = provisions[docIdKey];
+        // Check if using new structure (has nested objects with required/provided)
+        const isNewStructure = Object.values(provisions).some(
+            (v) => v && typeof v === 'object' && ('required' in v || 'provided' in v)
+        );
 
-            if (status === 'Yes') {
-                requiredDocuments.push(label);
-                if (docId) {
-                    uploadedDocuments.push(label);
+        if (isNewStructure) {
+            // New database structure: { docType: { required: bool, provided: bool } }
+            newStructureDocTypes.forEach(({ key, label }) => {
+                const docProvision = provisions[key as keyof DocumentProvisions] as DocumentProvisionItem | undefined;
+                if (docProvision?.required) {
+                    requiredDocuments.push(label);
+                    if (docProvision?.provided) {
+                        uploadedDocuments.push(label);
+                    }
                 }
-            }
-        });
+            });
+        } else {
+            // Legacy structure support
+            const legacyDocTypes = [
+                { key: 'fab_coa', label: 'Certificate of Analysis (CoA)' },
+                { key: 'fab_coc', label: 'Certificate of Compliance (CoC)' },
+                { key: 'fab_com', label: 'Certificate of Manufacture (CoM)' },
+                { key: 'batch_certificate', label: 'Batch Certificate' },
+                { key: 'executed_batch_record', label: 'Executed Batch Record' },
+                { key: 'hc_group2', label: 'HC Group 2' },
+                { key: 'hc_group3', label: 'HC Group 3' },
+                { key: 'hc_group4', label: 'HC Group 4' },
+            ];
+
+            legacyDocTypes.forEach(({ key, label }) => {
+                const statusKey = `${key}_status` as keyof DocumentProvisions;
+                const docIdKey = `${key}_document_id` as keyof DocumentProvisions;
+                const status = provisions[statusKey];
+                const docId = provisions[docIdKey];
+
+                if (status === 'Yes') {
+                    requiredDocuments.push(label);
+                    if (docId) {
+                        uploadedDocuments.push(label);
+                    }
+                }
+            });
+        }
 
         const missingDocuments = requiredDocuments.filter((doc) => !uploadedDocuments.includes(doc));
         const completenessPercent = requiredDocuments.length > 0 

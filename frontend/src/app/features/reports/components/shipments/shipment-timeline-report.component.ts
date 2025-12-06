@@ -12,6 +12,7 @@ import { CalendarModule } from 'primeng/calendar';
 import { ToastModule } from 'primeng/toast';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
+import { AccordionModule } from 'primeng/accordion';
 import { HeaderComponent } from '@/app/shared/components';
 import { ReportsService, ShipmentReportItem, ShipmentTimelineEvent } from '@/app/core/services';
 import { AuditLogService, AuditLog } from '@/app/core/services';
@@ -35,6 +36,7 @@ interface ShipmentOption {
         ToastModule,
         TagModule,
         TooltipModule,
+        AccordionModule,
         HeaderComponent,
     ],
     providers: [MessageService],
@@ -65,8 +67,8 @@ interface ShipmentOption {
                 <div class="p-6">
                     <h3 class="text-lg font-semibold text-gray-800 mb-4">Select Shipment</h3>
                     <form [formGroup]="filterForm">
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <div class="md:col-span-2">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
                                 <label class="text-xs text-gray-500 mb-1 block">Shipment</label>
                                 <p-dropdown
                                     [options]="shipmentOptions()"
@@ -76,16 +78,7 @@ interface ShipmentOption {
                                     filterPlaceholder="Search shipments..."
                                     styleClass="w-full"
                                     [showClear]="true"
-                                />
-                            </div>
-                            <div>
-                                <label class="text-xs text-gray-500 mb-1 block">Action Type</label>
-                                <p-dropdown
-                                    [options]="actionTypeOptions"
-                                    formControlName="actionType"
-                                    placeholder="All actions"
-                                    [showClear]="true"
-                                    styleClass="w-full"
+                                    appendTo="body"
                                 />
                             </div>
                             <div>
@@ -96,6 +89,7 @@ interface ShipmentOption {
                                     placeholder="All outcomes"
                                     [showClear]="true"
                                     styleClass="w-full"
+                                    appendTo="body"
                                 />
                             </div>
                         </div>
@@ -107,11 +101,11 @@ interface ShipmentOption {
             @if (selectedShipmentId()) {
                 <div class="border border-neutral-150 rounded-lg overflow-hidden shadow-qc bg-white">
                     <div class="p-6">
-                        <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center justify-between mb-6">
                             <div>
                                 <h3 class="text-lg font-semibold text-gray-800">Audit Trail</h3>
                                 <p class="text-sm text-gray-500">
-                                    Showing {{ filteredEvents().length }} events for shipment
+                                    Showing {{ filteredEvents().length }} of {{ timelineEvents().length }} events for shipment
                                     <span class="font-medium">{{ getSelectedShipmentRef() }}</span>
                                 </p>
                             </div>
@@ -129,6 +123,31 @@ interface ShipmentOption {
                                 <p class="text-sm mt-1">This shipment has no recorded activity yet</p>
                             </div>
                         } @else {
+                            <!-- Summary Statistics -->
+                            <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
+                                <div class="bg-blue-50 rounded-lg p-4 border border-blue-100">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <i class="pi pi-list text-blue-600"></i>
+                                        <span class="text-xs text-blue-600 font-medium">Total Events</span>
+                                    </div>
+                                    <p class="text-2xl font-bold text-blue-700">{{ filteredEvents().length }}</p>
+                                </div>
+                                <div class="bg-green-50 rounded-lg p-4 border border-green-100">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <i class="pi pi-check-circle text-green-600"></i>
+                                        <span class="text-xs text-green-600 font-medium">Successful</span>
+                                    </div>
+                                    <p class="text-2xl font-bold text-green-700">{{ getSuccessfulCount() }}</p>
+                                </div>
+                                <div class="bg-red-50 rounded-lg p-4 border border-red-100">
+                                    <div class="flex items-center gap-2 mb-1">
+                                        <i class="pi pi-times-circle text-red-600"></i>
+                                        <span class="text-xs text-red-600 font-medium">Failed</span>
+                                    </div>
+                                    <p class="text-2xl font-bold text-red-700">{{ getFailedCount() }}</p>
+                                </div>
+                            </div>
+
                             <!-- Timeline View -->
                             <div class="relative">
                                 <div class="absolute left-6 top-0 bottom-0 w-0.5 bg-gray-200"></div>
@@ -137,96 +156,243 @@ interface ShipmentOption {
                                         <div class="relative pl-14">
                                             <!-- Timeline dot -->
                                             <div
-                                                class="absolute left-4 w-4 h-4 rounded-full border-2 border-white"
+                                                class="absolute left-4 w-4 h-4 rounded-full border-2 border-white shadow-sm z-10"
                                                 [ngClass]="getEventDotClass(event)"
+                                                [pTooltip]="formatDateTime(event.createdAt)"
+                                                tooltipPosition="right"
                                             ></div>
 
                                             <!-- Event card -->
-                                            <div class="bg-gray-50 rounded-lg p-4 border border-neutral-100">
-                                                <div class="flex items-start justify-between mb-2">
-                                                    <div class="flex items-center gap-2">
-                                                        <p-tag
-                                                            [value]="getActionLabel(event.action)"
-                                                            [severity]="getActionSeverity(event.action)"
-                                                            styleClass="text-xs"
-                                                        />
-                                                        <p-tag
-                                                            [value]="event.outcome"
-                                                            [severity]="event.outcome === 'SUCCESS' ? 'success' : 'danger'"
-                                                            styleClass="text-xs"
-                                                        />
-                                                    </div>
-                                                    <span class="text-xs text-gray-400">
-                                                        {{ formatDateTime(event.createdAt) }}
-                                                    </span>
-                                                </div>
-
-                                                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm mt-3">
-                                                    <div>
-                                                        <span class="text-xs text-gray-500 block">Actor</span>
-                                                        <span class="font-medium">
-                                                            {{ event.actorUser?.email || 'System' }}
-                                                        </span>
-                                                        <span class="text-xs text-gray-400 block">
-                                                            {{ event.actorUser?.role || event.actorType }}
-                                                        </span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="text-xs text-gray-500 block">Subject</span>
-                                                        <span class="font-medium">{{ event.subjectType }}</span>
-                                                        <span class="text-xs text-gray-400 block font-mono">
-                                                            {{ event.subjectId.slice(0, 8) }}...
-                                                        </span>
-                                                    </div>
-                                                    @if (event.ipAddress) {
-                                                        <div>
-                                                            <span class="text-xs text-gray-500 block">IP Address</span>
-                                                            <span class="font-mono text-xs">{{ event.ipAddress }}</span>
-                                                        </div>
-                                                    }
-                                                @if (event.userAgent?.parsedUserAgent) {
-                                                    <div>
-                                                        <span class="text-xs text-gray-500 block">Device</span>
-                                                        <span class="text-xs">{{ event.userAgent?.parsedUserAgent }}</span>
-                                                    </div>
-                                                }
-                                                </div>
-
-                                                <!-- Details Section -->
-                                                @if (event.details && hasDetailContent(event.details)) {
-                                                    <div class="mt-4 pt-3 border-t border-gray-200">
-                                                        @if (event.details['changedFields']) {
-                                                            <div class="mb-2">
-                                                                <span class="text-xs text-gray-500">Changed Fields: </span>
-                                                                @for (field of event.details['changedFields']; track field) {
-                                                                    <span class="px-1.5 py-0.5 bg-blue-50 text-blue-700 text-xs rounded mx-0.5">
-                                                                        {{ field }}
-                                                                    </span>
+                                            <div class="bg-white rounded-lg border border-neutral-200 shadow-sm hover:shadow-md transition-shadow">
+                                                <!-- Header Section -->
+                                                <div class="p-5 border-b border-neutral-100">
+                                                    <div class="flex items-start justify-between gap-4">
+                                                        <div class="flex-1">
+                                                            <div class="flex items-center gap-2 mb-2 flex-wrap">
+                                                                <p-tag
+                                                                    [value]="getActionLabel(event.action)"
+                                                                    [severity]="getActionSeverity(event.action)"
+                                                                    styleClass="text-xs font-semibold"
+                                                                />
+                                                                <p-tag
+                                                                    [value]="event.outcome"
+                                                                    [severity]="event.outcome === 'SUCCESS' ? 'success' : 'danger'"
+                                                                    styleClass="text-xs"
+                                                                />
+                                                                @if (getEventType(event.details); as eventType) {
+                                                                    <p-tag
+                                                                        [value]="eventType"
+                                                                        severity="info"
+                                                                        styleClass="text-xs"
+                                                                    />
                                                                 }
                                                             </div>
-                                                        }
-                                                        @if (event.details['changes']) {
-                                                            <div class="space-y-2">
-                                                                @for (change of getChanges(event.details['changes']); track change.field) {
-                                                                    <div class="bg-white rounded p-2 text-xs">
-                                                                        <span class="font-medium text-gray-700">{{ change.field }}:</span>
-                                                                        <div class="flex gap-4 mt-1">
-                                                                            <span class="text-red-600">
-                                                                                <i class="pi pi-minus-circle mr-1"></i>
-                                                                                {{ formatValue(change.old) }}
-                                                                            </span>
-                                                                            <i class="pi pi-arrow-right text-gray-300"></i>
-                                                                            <span class="text-green-600">
-                                                                                <i class="pi pi-plus-circle mr-1"></i>
-                                                                                {{ formatValue(change.new) }}
-                                                                            </span>
-                                                                        </div>
+                                                            <h4 class="text-sm font-semibold text-gray-800 mb-1">
+                                                                {{ getActionDescription(event) }}
+                                                            </h4>
+                                                            <div class="flex items-center gap-4 text-xs text-gray-500">
+                                                                <span class="flex items-center gap-1">
+                                                                    <i class="pi pi-clock"></i>
+                                                                    {{ formatRelativeTime(event.createdAt) }}
+                                                                </span>
+                                                                <span class="flex items-center gap-1">
+                                                                    <i class="pi pi-calendar"></i>
+                                                                    {{ formatDateTime(event.createdAt) }}
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <!-- Main Content Section -->
+                                                <div class="p-5">
+                                                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+                                                        <!-- Actor Information -->
+                                                        <div class="bg-gray-50 rounded-lg p-3">
+                                                            <div class="flex items-center gap-2 mb-2">
+                                                                <i class="pi pi-user text-gray-500 text-sm"></i>
+                                                                <span class="text-xs font-semibold text-gray-700 uppercase">Actor</span>
+                                                            </div>
+                                                            <p class="text-sm font-medium text-gray-900 mb-1">
+                                                                {{ getActorName(event) }}
+                                                            </p>
+                                                            <p class="text-xs text-gray-600">{{ event.actorUser?.email || 'N/A' }}</p>
+                                                            <p class="text-xs text-gray-500 mt-1">
+                                                                <span class="font-medium">{{ event.actorUser?.role || event.actorType }}</span>
+                                                                @if (event.actorUser && event.actorUser.status) {
+                                                                    <span class="ml-2">• {{ event.actorUser.status }}</span>
+                                                                }
+                                                            </p>
+                                                        </div>
+
+                                                        <!-- Subject Information -->
+                                                        <div class="bg-gray-50 rounded-lg p-3">
+                                                            <div class="flex items-center gap-2 mb-2">
+                                                                <i class="pi pi-tag text-gray-500 text-sm"></i>
+                                                                <span class="text-xs font-semibold text-gray-700 uppercase">Subject</span>
+                                                            </div>
+                                                            <p class="text-sm font-medium text-gray-900 mb-1 capitalize">{{ event.subjectType }}</p>
+                                                            <p class="text-xs text-gray-600 font-mono" [pTooltip]="event.subjectId" tooltipPosition="top">
+                                                                {{ event.subjectId }}
+                                                            </p>
+                                                        </div>
+
+                                                        <!-- Network Information -->
+                                                        <div class="bg-gray-50 rounded-lg p-3">
+                                                            <div class="flex items-center gap-2 mb-2">
+                                                                <i class="pi pi-globe text-gray-500 text-sm"></i>
+                                                                <span class="text-xs font-semibold text-gray-700 uppercase">Network</span>
+                                                            </div>
+                                                            @if (event.ipAddress) {
+                                                                <p class="text-sm font-medium text-gray-900 mb-1 font-mono">{{ event.ipAddress }}</p>
+                                                            } @else {
+                                                                <p class="text-sm text-gray-400 italic">Not available</p>
+                                                            }
+                                                            @if (event.requestId) {
+                                                                <p class="text-xs text-gray-500 mt-1">
+                                                                    <span class="font-medium">Request ID:</span>
+                                                                    <span class="font-mono ml-1">{{ event.requestId }}</span>
+                                                                </p>
+                                                            }
+                                                            @if (event.correlationId) {
+                                                                <p class="text-xs text-gray-500 mt-1">
+                                                                    <span class="font-medium">Correlation ID:</span>
+                                                                    <span class="font-mono ml-1">{{ event.correlationId }}</span>
+                                                                </p>
+                                                            }
+                                                        </div>
+                                                    </div>
+
+                                                    <!-- User Agent Information -->
+                                                    @if (event.userAgent) {
+                                                        <div class="bg-blue-50 rounded-lg p-3 mb-4 border border-blue-100">
+                                                            <div class="flex items-center gap-2 mb-2">
+                                                                <i class="pi pi-desktop text-blue-600 text-sm"></i>
+                                                                <span class="text-xs font-semibold text-blue-700 uppercase">Device & Browser</span>
+                                                            </div>
+                                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                                @if (event.userAgent.parsedUserAgent) {
+                                                                    <div>
+                                                                        <p class="text-xs text-blue-600 mb-1">User Agent</p>
+                                                                        <p class="text-sm font-medium text-blue-900">{{ event.userAgent.parsedUserAgent }}</p>
+                                                                    </div>
+                                                                }
+                                                                @if (event.userAgent.browser) {
+                                                                    <div>
+                                                                        <p class="text-xs text-blue-600 mb-1">Browser</p>
+                                                                        <p class="text-sm font-medium text-blue-900">{{ event.userAgent.browser }}</p>
+                                                                    </div>
+                                                                }
+                                                                @if (event.userAgent.os) {
+                                                                    <div>
+                                                                        <p class="text-xs text-blue-600 mb-1">Operating System</p>
+                                                                        <p class="text-sm font-medium text-blue-900">{{ event.userAgent.os }}</p>
+                                                                    </div>
+                                                                }
+                                                                @if (event.userAgent.deviceType) {
+                                                                    <div>
+                                                                        <p class="text-xs text-blue-600 mb-1">Device Type</p>
+                                                                        <p class="text-sm font-medium text-blue-900 capitalize">{{ event.userAgent.deviceType }}</p>
+                                                                    </div>
+                                                                }
+                                                                @if (event.userAgent.fullUserAgent) {
+                                                                    <div class="md:col-span-2">
+                                                                        <p class="text-xs text-blue-600 mb-1">Full User Agent String</p>
+                                                                        <p class="text-xs text-blue-800 font-mono break-all bg-blue-100 p-2 rounded">
+                                                                            {{ event.userAgent.fullUserAgent }}
+                                                                        </p>
                                                                     </div>
                                                                 }
                                                             </div>
-                                                        }
-                                                    </div>
-                                                }
+                                                        </div>
+                                                    }
+
+                                                    <!-- Event Details / Payload -->
+                                                    @if (event.details && hasDetailContent(event.details)) {
+                                                        <div class="border-t border-gray-200 pt-4">
+                                                            <h5 class="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                                                                <i class="pi pi-info-circle text-gray-500"></i>
+                                                                Event Details
+                                                            </h5>
+                                                            
+                                                            <!-- Payload Information (e.g., SHIPMENT_CREATED) -->
+                                                            @if (event.details['event'] || event.details['payload']) {
+                                                                <div class="bg-green-50 rounded-lg p-4 mb-3 border border-green-100">
+                                                                    @if (event.details['event']) {
+                                                                        <div class="mb-3">
+                                                                            <p class="text-xs font-semibold text-green-700 mb-1">Event Type</p>
+                                                                            <p class="text-sm font-medium text-green-900">{{ formatEventType(event.details['event']) }}</p>
+                                                                        </div>
+                                                                    }
+                                                                    @if (event.details['payload'] && event.details['payload']['shipmentRef']) {
+                                                                        <div class="space-y-2">
+                                                                            <p class="text-xs font-semibold text-green-700 mb-2">Payload Information</p>
+                                                                            <div class="flex items-center gap-2">
+                                                                                <span class="text-xs text-green-600">Shipment Ref:</span>
+                                                                                <span class="text-sm font-medium text-green-900">{{ event.details['payload']['shipmentRef'] }}</span>
+                                                                            </div>
+                                                                        </div>
+                                                                    }
+                                                                </div>
+                                                            }
+
+                                                            <!-- Changed Fields -->
+                                                            @if (event.details['changedFields']) {
+                                                                <div class="mb-3">
+                                                                    <p class="text-xs font-semibold text-gray-700 mb-2">Changed Fields</p>
+                                                                    <div class="flex flex-wrap gap-2">
+                                                                        @for (field of event.details['changedFields']; track field) {
+                                                                            <span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded border border-blue-200 font-medium">
+                                                                                {{ field }}
+                                                                            </span>
+                                                                        }
+                                                                    </div>
+                                                                </div>
+                                                            }
+
+                                                            <!-- Field Changes (Before/After) -->
+                                                            @if (event.details['changes']) {
+                                                                <div class="space-y-3">
+                                                                    <p class="text-xs font-semibold text-gray-700 mb-2">Field Changes</p>
+                                                                    @for (change of getChanges(event.details['changes']); track change.field) {
+                                                                        <div class="bg-white rounded-lg border border-gray-200 p-3">
+                                                                            <p class="text-xs font-semibold text-gray-700 mb-2 capitalize">{{ change.field }}</p>
+                                                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                                                <div class="bg-red-50 rounded p-2 border border-red-200">
+                                                                                    <p class="text-xs text-red-600 font-medium mb-1 flex items-center gap-1">
+                                                                                        <i class="pi pi-minus-circle"></i>
+                                                                                        Previous Value
+                                                                                    </p>
+                                                                                    <p class="text-sm text-red-900 break-words">{{ formatValue(change.old) }}</p>
+                                                                                </div>
+                                                                                <div class="bg-green-50 rounded p-2 border border-green-200">
+                                                                                    <p class="text-xs text-green-600 font-medium mb-1 flex items-center gap-1">
+                                                                                        <i class="pi pi-plus-circle"></i>
+                                                                                        New Value
+                                                                                    </p>
+                                                                                    <p class="text-sm text-green-900 break-words">{{ formatValue(change.new) }}</p>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    }
+                                                                </div>
+                                                            }
+
+                                                            <!-- Raw Details (for any other data) -->
+                                                            @if (hasRawDetails(event.details)) {
+                                                                <div class="mt-3">
+                                                                    <details class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                                                                        <summary class="text-xs font-semibold text-gray-700 cursor-pointer hover:text-gray-900">
+                                                                            <i class="pi pi-code mr-1"></i>
+                                                                            View Raw Details (JSON)
+                                                                        </summary>
+                                                                        <pre class="mt-2 text-xs text-gray-600 font-mono bg-white p-3 rounded border border-gray-200 overflow-x-auto">{{ formatJson(event.details) }}</pre>
+                                                                    </details>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
                                             </div>
                                         </div>
                                     }
@@ -265,14 +431,6 @@ export class ShipmentTimelineReportComponent implements OnInit {
     loading = signal(false);
     filterForm: FormGroup;
 
-    actionTypeOptions = [
-        { label: 'Created', value: 'CREATED' },
-        { label: 'Updated', value: 'UPDATED' },
-        { label: 'Deleted', value: 'DELETED' },
-        { label: 'Document Upload', value: 'DOCUMENT' },
-        { label: 'Status Change', value: 'STATUS' },
-    ];
-
     outcomeOptions = [
         { label: 'Success', value: 'SUCCESS' },
         { label: 'Failure', value: 'FAILURE' },
@@ -281,7 +439,6 @@ export class ShipmentTimelineReportComponent implements OnInit {
     constructor() {
         this.filterForm = this.fb.group({
             shipmentId: [null],
-            actionType: [null],
             outcome: [null],
         });
 
@@ -360,12 +517,8 @@ export class ShipmentTimelineReportComponent implements OnInit {
     }
 
     applyFilters(): void {
-        const { actionType, outcome } = this.filterForm.value;
+        const { outcome } = this.filterForm.value;
         let filtered = [...this.timelineEvents()];
-
-        if (actionType) {
-            filtered = filtered.filter((e) => e.action.includes(actionType));
-        }
 
         if (outcome) {
             filtered = filtered.filter((e) => e.outcome === outcome);
@@ -442,21 +595,135 @@ export class ShipmentTimelineReportComponent implements OnInit {
         if (typeof value === 'string' && value.match(/^\d{4}-\d{2}-\d{2}T/)) {
             return this.formatDateTime(value);
         }
+        if (typeof value === 'object') {
+            return JSON.stringify(value, null, 2);
+        }
         return String(value);
+    }
+
+    getSuccessfulCount(): number {
+        return this.filteredEvents().filter((e) => e.outcome === 'SUCCESS').length;
+    }
+
+    getFailedCount(): number {
+        return this.filteredEvents().filter((e) => e.outcome === 'FAILURE').length;
+    }
+
+    getUniqueUsersCount(): number {
+        // Count unique user IDs (excluding system actions where actorUserId is null)
+        const actorIds = new Set(
+            this.filteredEvents()
+                .map((e) => e.actorUser?.id || e.actorUserId)
+                .filter(Boolean),
+        );
+        return actorIds.size;
+    }
+
+    getSystemActionsCount(): number {
+        // Count events where there's no user actor (system-generated actions)
+        return this.filteredEvents().filter(
+            (e) => !e.actorUser?.id && !e.actorUserId,
+        ).length;
+    }
+
+    getActorName(event: AuditLog): string {
+        if (event.actorUser) {
+            const firstName = event.actorUser.firstName || '';
+            const lastName = event.actorUser.lastName || '';
+            if (firstName || lastName) {
+                return `${firstName} ${lastName}`.trim();
+            }
+            return event.actorUser.email || 'Unknown User';
+        }
+        return 'System';
+    }
+
+    getActionDescription(event: AuditLog): string {
+        const action = this.getActionLabel(event.action);
+        const eventType = this.getEventType(event.details);
+        if (eventType) {
+            return `${action} - ${this.formatEventType(eventType)}`;
+        }
+        return action;
+    }
+
+    getEventType(details: Record<string, any> | null): string | null {
+        if (!details) return null;
+        return details['event'] || null;
+    }
+
+    formatEventType(eventType: string): string {
+        return eventType
+            .replace(/_/g, ' ')
+            .toLowerCase()
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    formatRelativeTime(date: string | Date): string {
+        if (!date) return '—';
+        const now = new Date();
+        const eventDate = new Date(date);
+        const diffMs = now.getTime() - eventDate.getTime();
+        const diffSecs = Math.floor(diffMs / 1000);
+        const diffMins = Math.floor(diffSecs / 60);
+        const diffHours = Math.floor(diffMins / 60);
+        const diffDays = Math.floor(diffHours / 24);
+
+        if (diffSecs < 60) return 'Just now';
+        if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+        if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+        if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+        return this.formatDateTime(date);
+    }
+
+    hasRawDetails(details: Record<string, any>): boolean {
+        if (!details) return false;
+        // Check if there are keys other than the ones we already display
+        const knownKeys = ['event', 'payload', 'changedFields', 'changes'];
+        return Object.keys(details).some((key) => !knownKeys.includes(key));
+    }
+
+    formatJson(obj: any): string {
+        return JSON.stringify(obj, null, 2);
     }
 
     exportToCsv(): void {
         const events = this.filteredEvents();
-        const headers = ['Timestamp', 'Action', 'Outcome', 'Actor', 'Role', 'Subject Type', 'Subject ID', 'IP Address'];
+        const headers = [
+            'Timestamp',
+            'Action',
+            'Event Type',
+            'Outcome',
+            'Actor Name',
+            'Actor Email',
+            'Actor Role',
+            'Subject Type',
+            'Subject ID',
+            'IP Address',
+            'Browser',
+            'OS',
+            'Device Type',
+            'Request ID',
+            'Correlation ID',
+            'Details',
+        ];
         const rows = events.map((e) => [
             this.formatDateTime(e.createdAt),
             e.action,
+            this.getEventType(e.details) || '',
             e.outcome,
+            this.getActorName(e),
             e.actorUser?.email || 'System',
             e.actorUser?.role || e.actorType,
             e.subjectType,
             e.subjectId,
             e.ipAddress || '',
+            e.userAgent?.browser || '',
+            e.userAgent?.os || '',
+            e.userAgent?.deviceType || '',
+            e.requestId || '',
+            e.correlationId || '',
+            e.details ? JSON.stringify(e.details) : '',
         ]);
 
         const csvContent = [headers, ...rows]

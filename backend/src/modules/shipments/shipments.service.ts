@@ -45,6 +45,26 @@ export interface ShipmentResponseDto {
     lotNumbers?: string[];
     shipmentRef?: string | null;
     createdAt: Date;
+    updatedAt?: Date;
+    projectId?: string | null;
+    projectTitle?: string | null;
+    projectStatus?: string | null;
+    projectDueDate?: Date | null;
+    productId?: string | null;
+    productNameAndSize?: string | null;
+    fabricator?: string | null;
+    receivingDate?: Date | null;
+    receivingNumber?: string | null;
+    warehouse?: string | null;
+    isDirectShipment?: boolean | null;
+    regulatoryScope?: string | null;
+    isDraft?: boolean | null;
+    progressPercent?: number | null;
+    validationErrorsCount?: number | null;
+    validationWarningsCount?: number | null;
+    lastValidatedAt?: Date | null;
+    documentProvisions?: Record<string, any> | null;
+    assignees?: Array<{ id: string; userId: string; role: string; userName?: string; userEmail?: string }>;
 }
 
 @Injectable()
@@ -184,11 +204,27 @@ export class ShipmentsService {
                 assigneeTitle: s.assigneeTitle,
                 lotNumbers: lots.map((l) => l.lotNumber),
                 shipmentRef: s.shipmentRef,
-                // @ts-ignore expose additional fields for frontend drafts
-                ...(s.progressPercent ? { progressPercent: s.progressPercent } : {}),
-                // @ts-ignore
-                ...(s.isDraft !== undefined ? { isDraft: s.isDraft } : {}),
                 createdAt: s.createdAt,
+                updatedAt: s.updatedAt,
+                projectId: s.projectId,
+                projectTitle: s.projectTitle,
+                projectStatus: s.projectStatus,
+                projectDueDate: s.projectDueDate,
+                productId: s.productId,
+                productNameAndSize: s.productNameAndSize,
+                fabricator: s.fabricator,
+                receivingDate: s.receivingDate,
+                receivingNumber: s.receivingNumber,
+                warehouse: s.warehouse,
+                isDirectShipment: s.isDirectShipment,
+                regulatoryScope: s.regulatoryScope,
+                isDraft: s.isDraft,
+                progressPercent: s.progressPercent,
+                validationErrorsCount: s.validationErrorsCount,
+                validationWarningsCount: s.validationWarningsCount,
+                lastValidatedAt: s.lastValidatedAt,
+                documentProvisions: s.documentProvisions,
+                assignees: [],
             });
         }
         return results;
@@ -1866,6 +1902,62 @@ export class ShipmentsService {
                 if (receivingNumber) dispositionRecord.receivingDetails.receivingNumber = receivingNumber;
                 if (warehouse) dispositionRecord.receivingDetails.warehouse = warehouse;
             }
+        }
+
+        // Fetch quality review data
+        const qualityReview = await this.shipmentsRepository.manager.query(
+            `SELECT * FROM quality_reviews WHERE shipment_id = $1 AND deleted_at IS NULL`,
+            [shipmentId],
+        );
+
+        // Fetch final disposition data
+        const finalDisposition = await this.shipmentsRepository.manager.query(
+            `SELECT * FROM final_dispositions WHERE shipment_id = $1 AND deleted_at IS NULL`,
+            [shipmentId],
+        );
+
+        // Add quality review data to disposition record
+        if (qualityReview && qualityReview.length > 0) {
+            const qr = qualityReview[0];
+            dispositionRecord.qualityReview = {
+                shipmentId: qr.shipment_id,
+                isPrevReviewed: qr.is_prev_reviewed,
+                previousReviewReference: qr.previous_review_reference,
+                fabricatorDeviationNumber: qr.fabricator_deviation_number,
+                fabricatorReworkNumber: qr.fabricator_rework_number,
+                isFabCoaAcceptable: qr.is_fab_coa_acceptable,
+                isFabCocAcceptable: qr.is_fab_coc_acceptable,
+                isBatchCertificateAcceptable: qr.is_batch_certificate_acceptable,
+                isExecutedBatchRecordAcceptable: qr.is_executed_batch_record_acceptable,
+                areWarehouseReportsAcceptable: qr.are_warehouse_reports_acceptable,
+                areTempDataLoggersAcceptable: qr.are_temp_data_loggers_acceptable,
+                isExemptFromTesting: qr.is_exempt_from_testing,
+                isFullTestingRequired: qr.is_full_testing_required,
+                isAnnualConfirmatoryRequired: qr.is_annual_confirmatory_required,
+                isIdentityTestingRequired: qr.is_identity_testing_required,
+                isPackagingInspectionAcceptable: qr.is_packaging_inspection_acceptable,
+                createdAt: qr.created_at,
+                updatedAt: qr.updated_at,
+            };
+        }
+
+        // Add final disposition data
+        if (finalDisposition && finalDisposition.length > 0) {
+            const fd = finalDisposition[0];
+            dispositionRecord.finalDisposition = {
+                shipmentId: fd.shipment_id,
+                status: fd.status,
+                qtyValue: fd.qty_value,
+                qtyUnit: fd.qty_unit,
+                internalDeviationNumber: fd.internal_deviation_number,
+                testingLabDeviationNumber: fd.testing_lab_deviation_number,
+                commentsRaw: fd.comments_raw,
+                totalUnitsReceived: fd.total_units_received,
+                unitsForInspection: fd.units_for_inspection,
+                unitsForRetains: fd.units_for_retains,
+                createdAt: fd.created_at,
+                updatedAt: fd.updated_at,
+            };
         }
 
         return dispositionRecord; // Return directly

@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
@@ -509,9 +511,17 @@ export class DispositionReportComponent implements OnInit {
         this.loading.set(true);
         this.reportsService.getShipmentStatusDashboard().subscribe({
             next: (data) => {
-                this.shipments.set(data.map((s) => ({ ...s, disposition: null, loadingDisposition: false })));
+                // Initialize shipments with loading state
+                const shipmentsWithDisposition: ShipmentWithDisposition[] = data.map((s) => ({ 
+                    ...s, 
+                    disposition: null, 
+                    loadingDisposition: true 
+                }));
+                this.shipments.set(shipmentsWithDisposition);
                 this.applyFilters();
-                this.loading.set(false);
+
+                // Load all dispositions in parallel
+                this.loadAllDispositions(shipmentsWithDisposition);
             },
             error: (error: unknown) => {
                 console.error('Error loading shipments:', error);
@@ -529,20 +539,73 @@ export class DispositionReportComponent implements OnInit {
         });
     }
 
+    private loadAllDispositions(shipments: ShipmentWithDisposition[]): void {
+        if (shipments.length === 0) {
+            this.loading.set(false);
+            return;
+        }
+
+        // Create an array of observables for each shipment's disposition
+        const dispositionRequests = shipments.map((shipment) =>
+            this.reportsService.getDispositionRecord(shipment.id).pipe(
+                catchError((error) => {
+                    console.warn(`Failed to load disposition for shipment ${shipment.id}:`, error);
+                    return of(null);
+                })
+            )
+        );
+
+        // Execute all requests in parallel
+        forkJoin(dispositionRequests).subscribe({
+            next: (dispositions) => {
+                // Update each shipment with its disposition data
+                const updatedShipments = shipments.map((shipment, index) => ({
+                    ...shipment,
+                    disposition: dispositions[index],
+                    loadingDisposition: false,
+                }));
+
+                this.shipments.set(updatedShipments);
+                this.applyFilters();
+                this.loading.set(false);
+            },
+            error: (error) => {
+                console.error('Error loading dispositions:', error);
+                // Mark all as not loading even on error
+                const updatedShipments = shipments.map((shipment) => ({
+                    ...shipment,
+                    loadingDisposition: false,
+                }));
+                this.shipments.set(updatedShipments);
+                this.applyFilters();
+                this.loading.set(false);
+            },
+        });
+    }
+
     loadDisposition(shipment: ShipmentWithDisposition): void {
-        if (shipment.disposition !== null || shipment.loadingDisposition) {
+        // Skip if currently loading
+        if (shipment.loadingDisposition) {
+            return;
+        }
+        // Skip if already attempted to load (disposition is not undefined)
+        // undefined = not loaded yet, null = loaded but no data exists, object = loaded with data
+        if (shipment.disposition !== undefined) {
             return;
         }
 
         shipment.loadingDisposition = true;
         this.reportsService.getDispositionRecord(shipment.id).subscribe({
             next: (disposition) => {
-                shipment.disposition = disposition;
+                shipment.disposition = disposition; // Could be DispositionRecord or null
                 shipment.loadingDisposition = false;
+                // Update signals to reflect the change
+                this.shipments.update((current) => [...current]);
+                this.applyFilters();
             },
             error: (error: unknown) => {
                 console.error('Error loading disposition:', error);
-                shipment.disposition = undefined;
+                shipment.disposition = null; // Mark as attempted (failed)
                 shipment.loadingDisposition = false;
             },
         });

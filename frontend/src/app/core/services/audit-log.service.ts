@@ -65,11 +65,11 @@ export class AuditLogService {
             .set('offset', offset.toString());
 
         return this.http
-            .get<{ data: AuditLog[]; meta: any }>(`${this.apiUrl}${this.basePath}/by-subject`, {
+            .get<{ data: { data: AuditLog[]; meta: any }; meta: any }>(`${this.apiUrl}${this.basePath}/by-subject`, {
                 params,
                 withCredentials: true,
             })
-            .pipe(map((response) => (Array.isArray(response.data) ? response.data : [])));
+            .pipe(map((response) => (Array.isArray(response.data?.data) ? response.data.data : [])));
     }
 
     /**

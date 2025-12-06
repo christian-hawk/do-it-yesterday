@@ -161,6 +161,7 @@ interface StatusOption {
                                     placeholder="All statuses"
                                     [showClear]="true"
                                     styleClass="w-full"
+                                    appendTo="body"
                                 />
                             </div>
                             <div>
@@ -171,6 +172,7 @@ interface StatusOption {
                                     placeholder="Any"
                                     [showClear]="true"
                                     styleClass="w-full"
+                                    appendTo="body"
                                 />
                             </div>
                             <div>
@@ -591,43 +593,80 @@ export class ShipmentStatusDashboardComponent implements OnInit {
         const provisions = shipment.documentProvisions || {};
         const icons: Array<{ key: string; icon: string; class: string; tooltip: string }> = [];
 
-        const documentTypes = [
-            { key: 'fab_coa', label: 'CoA' },
-            { key: 'fab_coc', label: 'CoC' },
-            { key: 'batch_certificate', label: 'Batch Cert' },
-        ];
+        // Check if using new structure
+        const isNewStructure = Object.values(provisions).some(
+            (v) => v && typeof v === 'object' && ('required' in v || 'provided' in v)
+        );
 
-        documentTypes.forEach(({ key, label }) => {
-            const statusKey = `${key}_status` as keyof typeof provisions;
-            const docIdKey = `${key}_document_id` as keyof typeof provisions;
-            const status = provisions[statusKey];
-            const docId = provisions[docIdKey];
+        if (isNewStructure) {
+            // New database structure
+            const newDocTypes = [
+                { key: 'certificate_of_analysis', label: 'CoA' },
+                { key: 'certificate_of_compliance', label: 'CoC' },
+                { key: 'batch_certificate', label: 'Batch' },
+                { key: 'receiving_inspection_form', label: 'RIF' },
+            ];
 
-            if (status === 'Yes') {
-                if (docId) {
+            newDocTypes.forEach(({ key, label }) => {
+                const docProvision = (provisions as any)[key];
+                if (docProvision?.required) {
+                    if (docProvision?.provided) {
+                        icons.push({
+                            key,
+                            icon: 'pi pi-check',
+                            class: 'bg-emerald-100 text-emerald-600',
+                            tooltip: `${label}: Uploaded`,
+                        });
+                    } else {
+                        icons.push({
+                            key,
+                            icon: 'pi pi-clock',
+                            class: 'bg-amber-100 text-amber-600',
+                            tooltip: `${label}: Required`,
+                        });
+                    }
+                }
+            });
+        } else {
+            // Legacy structure
+            const documentTypes = [
+                { key: 'fab_coa', label: 'CoA' },
+                { key: 'fab_coc', label: 'CoC' },
+                { key: 'batch_certificate', label: 'Batch Cert' },
+            ];
+
+            documentTypes.forEach(({ key, label }) => {
+                const statusKey = `${key}_status` as keyof typeof provisions;
+                const docIdKey = `${key}_document_id` as keyof typeof provisions;
+                const status = provisions[statusKey];
+                const docId = provisions[docIdKey];
+
+                if (status === 'Yes') {
+                    if (docId) {
+                        icons.push({
+                            key,
+                            icon: 'pi pi-check',
+                            class: 'bg-emerald-100 text-emerald-600',
+                            tooltip: `${label}: Uploaded`,
+                        });
+                    } else {
+                        icons.push({
+                            key,
+                            icon: 'pi pi-clock',
+                            class: 'bg-amber-100 text-amber-600',
+                            tooltip: `${label}: Required`,
+                        });
+                    }
+                } else if (status === 'N/A') {
                     icons.push({
                         key,
-                        icon: 'pi pi-check',
-                        class: 'bg-emerald-100 text-emerald-600',
-                        tooltip: `${label}: Uploaded`,
-                    });
-                } else {
-                    icons.push({
-                        key,
-                        icon: 'pi pi-clock',
-                        class: 'bg-amber-100 text-amber-600',
-                        tooltip: `${label}: Required`,
+                        icon: 'pi pi-minus',
+                        class: 'bg-gray-100 text-gray-400',
+                        tooltip: `${label}: N/A`,
                     });
                 }
-            } else if (status === 'N/A') {
-                icons.push({
-                    key,
-                    icon: 'pi pi-minus',
-                    class: 'bg-gray-100 text-gray-400',
-                    tooltip: `${label}: N/A`,
-                });
-            }
-        });
+            });
+        }
 
         return icons;
     }

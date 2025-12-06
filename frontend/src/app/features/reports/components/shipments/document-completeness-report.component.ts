@@ -150,6 +150,7 @@ import { ReportsService, DocumentCompletenessItem } from '@/app/core/services';
                                     placeholder="All"
                                     [showClear]="true"
                                     styleClass="w-full"
+                                    appendTo="body"
                                 />
                             </div>
                             <div class="flex items-end">
