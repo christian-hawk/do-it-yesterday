@@ -1,29 +1,23 @@
 """
-End-to-End Tests for OCR + LLM Document Processing Pipeline
+End-to-End Tests for Consolidation Job Processing Pipeline
 
 Tests the complete workflow from job creation to result retrieval,
-covering success and error scenarios.
 """
 
-import copy
 import time
-from datetime import datetime
 
 import requests
-import pytest
-from pytest_httpserver import HTTPServer
+
 from .helpers import (
-    API_BASE_URL,
     BUCKET_NAME,
+    API_BASE_URL,
     POLLING_TIMEOUT,
-    create_job,
-    get_job,
     poll_job_completion,
-    get_result_from_s3,
     get_dynamodb_record,
-    find_webhook_payload_by_job_id,
-    VALID_INVOICE_SCHEMA,
-    VALID_INVOICE_FILE_URL
+    load_schema,
+    get_result_from_s3,
+    get_job,
+    find_webhook_payload_by_job_id
 )
 
 class TestConsolidationJobProcessing:
@@ -57,7 +51,8 @@ class TestConsolidationJobProcessing:
             headers={"Content-Type": "application/json"}
         )
 
-        assert response.status_code == 202, f"Expected 202, got {response.status_code}: {response.text}"
+        assert response.status_code == 202, \
+            f"Expected 202, got {response.status_code}: {response.text}"
         create_response = response.json()
 
         assert 'jobId' in create_response
@@ -78,7 +73,8 @@ class TestConsolidationJobProcessing:
         assert final_job['inputType'] == 'CONSOLIDATION'
 
         assert 'confidence' not in final_job or final_job.get('confidence') is None
-        assert 'ocrProcessingTimeSeconds' not in final_job or final_job.get('ocrProcessingTimeSeconds') is None
+        assert 'ocrProcessingTimeSeconds' not in final_job \
+            or final_job.get('ocrProcessingTimeSeconds') is None
         assert 'docTypeValidation' not in final_job
 
         assert 'llmProcessingTimeSeconds' in final_job
@@ -87,7 +83,7 @@ class TestConsolidationJobProcessing:
         result = get_result_from_s3(final_job['resultUrl'])
         assert isinstance(result, dict)
 
-        print(f"✅ Consolidation job processed successfully")
+        print("✅ Consolidation job processed successfully")
         print(f"   Input Type: {final_job['inputType']}")
         print(f"   LLM Time: {final_job['llmProcessingTimeSeconds']:.2f}s")
 
@@ -107,7 +103,8 @@ class TestConsolidationJobProcessing:
         assert "timestamp" in webhook_payload
 
         assert "confidence" not in webhook_payload or webhook_payload.get("confidence") is None
-        assert "ocrProcessingTimeSeconds" not in webhook_payload or webhook_payload.get("ocrProcessingTimeSeconds") is None
+        assert "ocrProcessingTimeSeconds" not in webhook_payload \
+            or webhook_payload.get("ocrProcessingTimeSeconds") is None
         assert "docTypeValidation" not in webhook_payload
 
         assert "llmProcessingTimeSeconds" in webhook_payload
@@ -117,8 +114,9 @@ class TestConsolidationJobProcessing:
         assert webhook_payload["llmTokenUsage"]["prompt_tokens"] > 0
         assert webhook_payload["llmTokenUsage"]["completion_tokens"] > 0
 
-        print(f"✅ Webhook payload verified for consolidation job")
+        print("✅ Webhook payload verified for consolidation job")
         print(f"   Status: {webhook_payload['status']}")
         print(f"   Input Type: {webhook_payload['inputType']}")
-        print(f"   LLM Tokens: {webhook_payload['llmTokenUsage']['prompt_tokens']}+{webhook_payload['llmTokenUsage']['completion_tokens']}")
+        print(f"   LLM Tokens: {webhook_payload['llmTokenUsage']['prompt_tokens']}+\
+            {webhook_payload['llmTokenUsage']['completion_tokens']}")
         print(f"   Validation: {webhook_payload['validationResult']['validation_status']}")
