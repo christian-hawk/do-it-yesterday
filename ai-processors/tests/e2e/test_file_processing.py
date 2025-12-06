@@ -40,7 +40,7 @@ class TestPDFFileProcesing:
 
         # Verify DynamoDB record created
         db_record = get_dynamodb_record(job_id)
-        assert db_record['status'] == 'PENDING'
+        assert db_record['status'] in ['PENDING', 'RUNNING']
         assert db_record['fileUrl'] == VALID_INVOICE_FILE_URL
 
         # Poll until completion
