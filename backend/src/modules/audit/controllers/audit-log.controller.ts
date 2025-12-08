@@ -60,7 +60,7 @@ export class AuditLogController {
         const actualLimit = limit ? Number(limit) : 50;
         const actualOffset = offset ? Number(offset) : 0;
         
-        const data = await this.auditLogRepository.findBySubject(
+        const [data, totalCount] = await this.auditLogRepository.findBySubject(
             subjectType,
             subjectId,
             actualLimit,
@@ -70,7 +70,7 @@ export class AuditLogController {
         return {
             data,
             meta: {
-                totalCount: data.length,
+                totalCount,
                 limit: actualLimit,
                 offset: actualOffset,
             },

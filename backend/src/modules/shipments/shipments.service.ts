@@ -14,6 +14,8 @@ import { MLPipelineService } from './services/ml-pipeline.service';
 import { PdfGeneratorService } from './services/pdf-generator.service';
 import { DocumentParsedFieldEntity } from './entities/document-parsed-field.entity';
 import { DocumentTableEntity } from './entities/document-table.entity';
+import { QualityReviewEntity } from './entities/quality-review.entity';
+import { FinalDispositionEntity } from './entities/final-disposition.entity';
 import { S3Service } from '@qc/modules/common/services';
 import { FieldValidationService } from './services/field-validation.service';
 import { TestRequestPdfService } from './services/test-request-pdf.service';
@@ -92,6 +94,10 @@ export class ShipmentsService {
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
         private readonly entityContactRepository: Repository<EntityContactEntity>,
+        @InjectRepository(QualityReviewEntity)
+        private readonly qualityReviewRepository: Repository<QualityReviewEntity>,
+        @InjectRepository(FinalDispositionEntity)
+        private readonly finalDispositionRepository: Repository<FinalDispositionEntity>,
     ) { }
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
@@ -1905,39 +1911,37 @@ export class ShipmentsService {
         }
 
         // Fetch quality review data
-        const qualityReview = await this.shipmentsRepository.manager.query(
-            `SELECT * FROM quality_reviews WHERE shipment_id = $1 AND deleted_at IS NULL`,
-            [shipmentId],
-        );
+        const qualityReview = await this.qualityReviewRepository.find({
+            where: { shipmentId },
+        });
 
         // Fetch final disposition data
-        const finalDisposition = await this.shipmentsRepository.manager.query(
-            `SELECT * FROM final_dispositions WHERE shipment_id = $1 AND deleted_at IS NULL`,
-            [shipmentId],
-        );
+        const finalDisposition = await this.finalDispositionRepository.find({
+            where: { shipmentId },
+        });
 
         // Add quality review data to disposition record
         if (qualityReview && qualityReview.length > 0) {
             const qr = qualityReview[0];
             dispositionRecord.qualityReview = {
-                shipmentId: qr.shipment_id,
-                isPrevReviewed: qr.is_prev_reviewed,
-                previousReviewReference: qr.previous_review_reference,
-                fabricatorDeviationNumber: qr.fabricator_deviation_number,
-                fabricatorReworkNumber: qr.fabricator_rework_number,
-                isFabCoaAcceptable: qr.is_fab_coa_acceptable,
-                isFabCocAcceptable: qr.is_fab_coc_acceptable,
-                isBatchCertificateAcceptable: qr.is_batch_certificate_acceptable,
-                isExecutedBatchRecordAcceptable: qr.is_executed_batch_record_acceptable,
-                areWarehouseReportsAcceptable: qr.are_warehouse_reports_acceptable,
-                areTempDataLoggersAcceptable: qr.are_temp_data_loggers_acceptable,
-                isExemptFromTesting: qr.is_exempt_from_testing,
-                isFullTestingRequired: qr.is_full_testing_required,
-                isAnnualConfirmatoryRequired: qr.is_annual_confirmatory_required,
-                isIdentityTestingRequired: qr.is_identity_testing_required,
-                isPackagingInspectionAcceptable: qr.is_packaging_inspection_acceptable,
-                createdAt: qr.created_at,
-                updatedAt: qr.updated_at,
+                shipmentId: qr.shipmentId,
+                isPrevReviewed: qr.isPrevReviewed,
+                previousReviewReference: qr.previousReviewReference,
+                fabricatorDeviationNumber: qr.fabricatorDeviationNumber,
+                fabricatorReworkNumber: qr.fabricatorReworkNumber,
+                isFabCoaAcceptable: qr.isFabCoaAcceptable,
+                isFabCocAcceptable: qr.isFabCocAcceptable,
+                isBatchCertificateAcceptable: qr.isBatchCertificateAcceptable,
+                isExecutedBatchRecordAcceptable: qr.isExecutedBatchRecordAcceptable,
+                areWarehouseReportsAcceptable: qr.areWarehouseReportsAcceptable,
+                areTempDataLoggersAcceptable: qr.areTempDataLoggersAcceptable,
+                isExemptFromTesting: qr.isExemptFromTesting,
+                isFullTestingRequired: qr.isFullTestingRequired,
+                isAnnualConfirmatoryRequired: qr.isAnnualConfirmatoryRequired,
+                isIdentityTestingRequired: qr.isIdentityTestingRequired,
+                isPackagingInspectionAcceptable: qr.isPackagingInspectionAcceptable,
+                createdAt: qr.createdAt,
+                updatedAt: qr.updatedAt,
             };
         }
 
@@ -1945,18 +1949,18 @@ export class ShipmentsService {
         if (finalDisposition && finalDisposition.length > 0) {
             const fd = finalDisposition[0];
             dispositionRecord.finalDisposition = {
-                shipmentId: fd.shipment_id,
+                shipmentId: fd.shipmentId,
                 status: fd.status,
-                qtyValue: fd.qty_value,
-                qtyUnit: fd.qty_unit,
-                internalDeviationNumber: fd.internal_deviation_number,
-                testingLabDeviationNumber: fd.testing_lab_deviation_number,
-                commentsRaw: fd.comments_raw,
-                totalUnitsReceived: fd.total_units_received,
-                unitsForInspection: fd.units_for_inspection,
-                unitsForRetains: fd.units_for_retains,
-                createdAt: fd.created_at,
-                updatedAt: fd.updated_at,
+                qtyValue: fd.qtyValue,
+                qtyUnit: fd.qtyUnit,
+                internalDeviationNumber: fd.internalDeviationNumber,
+                testingLabDeviationNumber: fd.testingLabDeviationNumber,
+                commentsRaw: fd.commentsRaw,
+                totalUnitsReceived: fd.totalUnitsReceived,
+                unitsForInspection: fd.unitsForInspection,
+                unitsForRetains: fd.unitsForRetains,
+                createdAt: fd.createdAt,
+                updatedAt: fd.updatedAt,
             };
         }
 

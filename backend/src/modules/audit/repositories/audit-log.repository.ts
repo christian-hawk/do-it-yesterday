@@ -137,20 +137,20 @@ export class AuditLogRepository extends BaseRepository<AuditLogEntity> {
     }
 
     /**
-     * Finds audit logs by subject with pagination.
+     * Finds audit logs by subject with pagination and returns total count.
      * @param subjectType - The type of subject to filter by
      * @param subjectId - The ID of the subject to filter by
      * @param limit - Maximum number of results to return
      * @param offset - Number of results to skip
-     * @returns Promise that resolves to an array of audit log entries
+     * @returns Promise that resolves to a tuple of [audit logs array, total count]
      */
     async findBySubject(
         subjectType: string,
         subjectId: string,
         limit: number = 50,
         offset: number = 0,
-    ): Promise<AuditLogEntity[]> {
-        return this.find({
+    ): Promise<[AuditLogEntity[], number]> {
+        return this.findAndCount({
             where: { subjectType, subjectId },
             order: { createdAt: 'DESC' },
             take: limit,

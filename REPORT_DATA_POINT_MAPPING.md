@@ -72,7 +72,7 @@ This document maps each functional requirement's data points to their correspond
 **Related Tables:**
 
 - `shipment_checklist_items` - Links documents to checklist requirements
-- `shipment_documents.document_id` links to checklist items
+- `shipment_checklist_items.document_id` links to documents via a foreign key
 
 ---
 
