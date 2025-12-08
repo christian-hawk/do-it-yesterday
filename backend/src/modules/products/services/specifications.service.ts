@@ -70,6 +70,7 @@ export class SpecificationsService {
     }
 
     async getDocumentDownloadUrl(specificationId: string): Promise<{ url: string; filename: string; expiresIn: number }> {
+        const urlExpirationInSeconds = 3600; // 1 hour
         const specification = await this.findOne(specificationId);
 
         if (!specification.filePathOrReference) {
@@ -80,12 +81,12 @@ export class SpecificationsService {
         const s3Uri = specification.filePathOrReference;
         const filename = s3Uri.split('/').pop() || `${specification.documentNumber}.pdf`;
 
-        const url = await this.s3Service.getSignedDownloadUrl(s3Uri, 3600); // 1 hour expiration
+        const url = await this.s3Service.getSignedDownloadUrl(s3Uri, urlExpirationInSeconds);
 
         return {
             url,
             filename,
-            expiresIn: 3600,
+            expiresIn: urlExpirationInSeconds,
         };
     }
 }

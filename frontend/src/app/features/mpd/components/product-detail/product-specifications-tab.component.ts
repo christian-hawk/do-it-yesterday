@@ -1,11 +1,15 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { finalize } from 'rxjs/operators';
+import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
 import { ProductSpecificationsService, ProductSpecification } from '@/app/core/services/product-specifications.service';
 
 @Component({
     selector: 'qc-product-specifications-tab',
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, ToastModule],
+    providers: [MessageService],
     template: `
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div *ngIf="isLoading()" class="flex justify-center py-8">
@@ -99,12 +103,15 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
                 </ng-template>
             </div>
         </div>
+
+        <p-toast position="bottom-right" />
     `,
 })
 export class ProductSpecificationsTabComponent implements OnInit {
     @Input() productId!: string;
 
     private specificationsService = inject(ProductSpecificationsService);
+    private messageService = inject(MessageService);
 
     isLoading = signal<boolean>(false);
     specifications = signal<ProductSpecification[]>([]);
@@ -131,17 +138,22 @@ export class ProductSpecificationsTabComponent implements OnInit {
 
     downloadDocument(specificationId: string): void {
         this.downloadingSpecId.set(specificationId);
-        this.specificationsService.getDownloadUrl(specificationId).subscribe({
-            next: (response) => {
-                // Open the signed URL in a new tab
-                window.open(response.url, '_blank');
-                this.downloadingSpecId.set(null);
-            },
-            error: (error) => {
-                console.error('Error getting download URL:', error);
-                alert('Failed to download document. Please try again.');
-                this.downloadingSpecId.set(null);
-            },
-        });
+        this.specificationsService
+            .getDownloadUrl(specificationId)
+            .pipe(finalize(() => this.downloadingSpecId.set(null)))
+            .subscribe({
+                next: (response) => {
+                    // Open the signed URL in a new tab
+                    window.open(response.url, '_blank');
+                },
+                error: (error) => {
+                    console.error('Error getting download URL:', error);
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Download Failed',
+                        detail: 'Failed to download document. Please try again.',
+                    });
+                },
+            });
     }
 }

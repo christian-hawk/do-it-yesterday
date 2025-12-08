@@ -70,8 +70,9 @@ export class ProductSpecificationsService {
     }
 
     getDownloadUrl(specificationId: string): Observable<{ url: string; filename: string; expiresIn: number }> {
+        type DownloadUrlResponse = { url: string; filename: string; expiresIn: number };
         return this.http
-            .get<any>(`${this.specificationsApiUrl}/${specificationId}/download-url`)
-            .pipe(map((response) => response.data || response));
+            .get<DownloadUrlResponse | { data: DownloadUrlResponse }>(`${this.specificationsApiUrl}/${specificationId}/download-url`)
+            .pipe(map((response) => ('data' in response ? response.data : response)));
     }
 }
