@@ -626,7 +626,8 @@ export class ShipmentsController {
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() formData: Record<string, any>,
         @Res() res: Response,
+        @Req() req?: any,
     ): Promise<void> {
-        return this.shipmentsService.generatePackagingInspectionPdf(shipmentId, productId, formData, res);
+        return this.shipmentsService.generatePackagingInspectionPdf(shipmentId, productId, formData, res,req?.user);
     }
 }

@@ -2,12 +2,14 @@ import { Injectable, NotFoundException, BadRequestException, Logger } from '@nes
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserSignatureEntity } from '../entities/user-signature.entity';
-import { UserSignatureResponseDto } from '../dto/user-signature.dto';
+import { UserEntity } from '../entities/user.entity';
+import { UserSignatureResponseDto, SignatureDataForPdfDto } from '../dto/user-signature.dto';
 import { S3Service } from '@qc/modules/common/services';
 import { AuditLogService } from '@qc/modules/audit/services';
 import { AuditAction, AuditActorType, AuditOutcome } from '@qc/modules/audit/enums';
 import { NotificationService } from '@qc/modules/notifications/services';
 import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
+import { createHash } from 'node:crypto';
 
 @Injectable()
 export class UserSignatureService {
@@ -16,6 +18,8 @@ export class UserSignatureService {
     constructor(
         @InjectRepository(UserSignatureEntity)
         private readonly signatureRepository: Repository<UserSignatureEntity>,
+        @InjectRepository(UserEntity)
+        private readonly userRepository: Repository<UserEntity>,
         private readonly s3Service: S3Service,
         private readonly auditLogService: AuditLogService,
         private readonly notificationService: NotificationService,
@@ -250,5 +254,42 @@ export class UserSignatureService {
                 type,
             });
         }
+    }
+
+    async getSignatureDataForPdf(userId: string, signingReason: string = 'I approve this document'): Promise<SignatureDataForPdfDto | null> {
+        const signature = await this.signatureRepository.findOne({
+            where: { userId },
+        });
+
+        if (!signature) {
+            return null;
+        }
+
+        // Get user details
+        const user = await this.userRepository.findOne({
+            where: { id: userId },
+        });
+
+        if (!user) {
+            return null;
+        }
+
+        const signedUrl = await this.s3Service.getSignedDownloadUrl(signature.storageUri);
+
+        const signingTime = new Date();
+        const hashInput = `${signature.id}-${signature.updatedAt.toISOString()}-${signature.version}-${userId}`;
+        const signatureId = createHash('md5').update(hashInput).digest('hex').toUpperCase();
+
+        const signerName = user.email;
+
+        return {
+            signatureUrl: signedUrl,
+            signerName,
+            signerEmail: user.email,
+            signingReason,
+            signingTime,
+            signatureId,
+            version: signature.version,
+        };
     }
 }

@@ -54,3 +54,30 @@ export class CreateUserSignatureDto {
     @Min(1)
     fileSize: number;
 }
+
+/**
+ * DTO for signature data used in PDF generation
+ * Includes signature image URL and metadata for signature block
+ */
+export class SignatureDataForPdfDto {
+    @ApiProperty({ example: 'https://signed-url.s3.amazonaws.com/...' })
+    signatureUrl: string;
+
+    @ApiProperty({ example: 'John Doe' })
+    signerName: string;
+
+    @ApiProperty({ example: 'john.doe@example.com' })
+    signerEmail?: string;
+
+    @ApiProperty({ example: 'I approve this document' })
+    signingReason: string;
+
+    @ApiProperty({ example: '2025-04-16T17:01:15.000Z' })
+    signingTime: Date;
+
+    @ApiProperty({ example: 'F9D141B8F7C748A2A23888A68BD1FEED' })
+    signatureId: string;
+
+    @ApiProperty({ example: 1 })
+    version?: number;
+}

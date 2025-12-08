@@ -2713,11 +2713,13 @@ export class ShipmentsService {
             );
         }
 
-        // Get user signature if available
-        let signatureUrl: string | null = null;
+        // Get user signature data if available
+        let signatureData: any = null;
         if (user && user.id) {
-            const signature = await this.userSignatureService.getUserSignature(user.id);
-            signatureUrl = signature?.signedUrl || null;
+            signatureData = await this.userSignatureService.getSignatureDataForPdf(
+                user.id,
+                'I approve this sample request form',
+            );
         }
 
         // Generate PDF using helper service
@@ -2726,7 +2728,7 @@ export class ShipmentsService {
             generatedDate,
             documentNumber,
             lotNumber,
-            signatureUrl,
+            signatureData,
         );
         const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
 
@@ -2796,11 +2798,13 @@ export class ShipmentsService {
             `Generating test request PDF v2 for shipment ${shipmentId}, product ${productId}, customer ${shipment.customer}`,
         );
 
-        // Get user signature if available
-        let signatureUrl: string | null = null;
+        // Get user signature data if available
+        let signatureData: any = null;
         if (user && user.id) {
-            const signature = await this.userSignatureService.getUserSignature(user.id);
-            signatureUrl = signature?.signedUrl || null;
+            signatureData = await this.userSignatureService.getSignatureDataForPdf(
+                user.id,
+                'I approve this test request form',
+            );
         }
 
         // Generate HTML using customer template
@@ -2808,7 +2812,7 @@ export class ShipmentsService {
             shipment.customer,
             productId,
             formData,
-            signatureUrl,
+            signatureData,
         );
 
         // Generate PDF
@@ -2911,6 +2915,7 @@ export class ShipmentsService {
         productId: string,
         formData: Record<string, any>,
         res: any,
+        user?: any,
     ): Promise<void> {
         // Validate shipment exists
         const shipment = await this.shipmentsRepository.findOne({
@@ -2925,11 +2930,20 @@ export class ShipmentsService {
             `Generating packaging inspection PDF for shipment ${shipmentId}, product ${productId}`,
         );
 
+        let signatureData: any = null;
+        if (user && user.id) {
+            signatureData = await this.userSignatureService.getSignatureDataForPdf(
+                user.id,
+                'I approve this packaging inspection form',
+            );
+        }
+
         // Generate HTML
         const html = await this.packagingInspectionPdfService.generatePackagingInspectionHTML(
             shipmentId,
             productId,
             formData as any,
+            signatureData,
         );
 
         // Generate PDF
