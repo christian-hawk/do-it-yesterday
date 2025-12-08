@@ -1,0 +1,119 @@
+{
+    "fileUrl": "s3://bucket/documents/client-record.json",
+    "callbackUrl": "https://webhook.site/your-unique-id",
+    "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "definitions": {
+            "fieldWithWarning": {
+                "type": "object",
+                "properties": {
+                    "hasWarning": {
+                        "type": "boolean",
+                        "description": "Indicates if there is a conflicting value warning for the field"
+                    },
+                    "warningMessage": {
+                        "type": "string",
+                        "description": "Message of explaining consensus conflicts",
+                        "example": "Conflicting values found: 'A12345' in job-001, 'B67890' in job-003"
+                    }
+                },
+                "required": ["hasWarning"]
+            }
+        },
+        "properties": {
+            "din": {
+                "allOf": [
+                    {
+                        "$ref": "#/definitions/fieldWithWarning"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "value": {
+                                "type": "string",
+                                "description": "Drug Identification Number (DIN)",
+                                "pattern": "^[0-9]{8}$",
+                                "examples": ["12345678", "02345678"]
+                            }
+                        }
+                    }
+                ]
+            },
+            "npn": {
+                "allOf": [
+                    {
+                        "$ref": "#/definitions/fieldWithWarning"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "value": {
+                                "type": "string",
+                                "description": "Natural Product Number (NPN)",
+                                "pattern": "^[0-9]{8}$",
+                                "examples": ["87654321", "00123456"]
+                            }
+                        }
+                    }
+                ]
+            },
+            "lotNumber": {
+                "allOf": [
+                    {
+                        "$ref": "#/definitions/fieldWithWarning"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "value": {
+                                "type": "string",
+                                "description": "Manufacturing lot number",
+                                "minLength": 1,
+                                "maxLength": 50,
+                                "examples": ["LOT123456", "L-2024-001", "B123ABC", "LOTS4201A"]
+                            }
+                        }
+                    }
+                ]
+            },
+            "expiryDate": {
+                "allOf": [
+                    {
+                        "$ref": "#/definitions/fieldWithWarning"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "value": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "Product expiry date"
+                            }
+                        }
+                    }
+                ]
+            },
+            "labelCode": {
+                "allOf": [
+                    {
+                        "$ref": "#/definitions/fieldWithWarning"
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "value": {
+                                "type": "string",
+                                "description": "Label identifier code - extract as-is from OCR text",
+                                "minLength": 1,
+                                "maxLength": 100,
+                                "examples": ["LC-001", "LABEL2024-A", "RC123"]
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "additionalProperties": false
+}

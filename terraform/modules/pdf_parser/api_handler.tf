@@ -109,7 +109,8 @@ data "aws_iam_policy_document" "api_handler_lambda_inline" {
     effect = "Allow"
     actions = ["states:StartExecution"]
     resources = [
-      "${aws_sfn_state_machine.pipeline.arn}"
+      "${aws_sfn_state_machine.ocr_llm_pipeline.arn}",
+      "${aws_sfn_state_machine.consolidation_pipeline.arn}"
     ]
   }
 

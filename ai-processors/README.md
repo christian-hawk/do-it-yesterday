@@ -28,6 +28,7 @@ This system processes PDF, Excel, and JPEG documents through a serverless pipeli
 - ✅ Webhook notifications for job completion/failure
 - ✅ Comprehensive error handling and observability
 - ✅ LocalStack support for local development
+- ✅ **Document Consolidation**: Merge multiple OCR extractions into a single "Golden Record" with LLM-based conflict resolution
 
 ## Architecture
 
@@ -541,6 +542,121 @@ Complete conversation history (all retry attempts) is stored in S3:
 - Analyze validation failure patterns
 - Train/improve extraction prompts
 - Audit trail for compliance
+
+## Document Consolidation
+
+The consolidation pipeline produces a single "Golden Record" from multiple OCR extractions of the same physical product (e.g., medication blister packs captured from different angles or lighting conditions).
+
+### How It Works
+
+1. **Input**: JSON file containing an array of extraction results from the same product
+2. **LLM Analysis**: Gemini analyzes all extractions to identify conflicts and OCR errors
+3. **Conflict Resolution**: Uses schema validation rules (regex patterns) to determine trustworthy values
+4. **Warning Flags**: Unresolvable conflicts are flagged with `hasWarning: true` and `warningMessage` for human review
+5. **Golden Record**: Single consolidated output with the most accurate values
+
+### Create a Consolidation Job
+
+```bash
+# Get the API endpoint
+API_ENDPOINT=$(aws --endpoint-url=http://localhost:4566 lambda get-function-url-config \
+  --function-name api-handler --query 'FunctionUrl' --output text 2>/dev/null | sed 's:/*$::')
+
+# Create a consolidation job
+curl -X POST "${API_ENDPOINT}/consolidation-jobs" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fileUrl": "s3://doc-pipe-poc-bucket/extractions/blister-extractions.json",
+    "callbackUrl": "https://webhook.site/your-unique-id",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "din": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string", "pattern": "^[0-9]{8}$"},
+            "hasWarning": {"type": "boolean"},
+            "warningMessage": {"type": "string"}
+          }
+        },
+        "lotNumber": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "hasWarning": {"type": "boolean"},
+            "warningMessage": {"type": "string"}
+          }
+        },
+        "expiryDate": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string", "format": "date"},
+            "hasWarning": {"type": "boolean"},
+            "warningMessage": {"type": "string"}
+          }
+        }
+      }
+    }
+  }'
+```
+
+### Input File Format
+
+The `fileUrl` must point to a JSON file with this structure:
+
+```json
+{
+  "documents": [
+    {
+      "din": "02248123",
+      "lotNumber": "ABC123",
+      "expiryDate": "2025-12"
+    },
+    {
+      "din": "022481Z3",
+      "lotNumber": "A8C123",
+      "expiryDate": "2025-12"
+    }
+  ]
+}
+```
+
+### Example Output (Golden Record)
+
+```json
+{
+  "din": {
+    "value": "02248123",
+    "hasWarning": false,
+    "warningMessage": null
+  },
+  "lotNumber": {
+    "value": "ABC123",
+    "hasWarning": true,
+    "warningMessage": "Conflicting values: 'ABC123' vs 'A8C123'. Selected 'ABC123' based on pattern consistency."
+  },
+  "expiryDate": {
+    "value": "2025-12",
+    "hasWarning": false,
+    "warningMessage": null
+  }
+}
+```
+
+### Conflict Resolution Strategy
+
+The LLM applies these rules in order of priority:
+
+1. **Schema Validation**: Values matching regex patterns (e.g., DIN: `^[0-9]{8}$`) are preferred
+2. **Majority Vote**: When 3+ extractions agree, that value is selected
+3. **OCR Error Correction**: Common OCR mistakes are identified (O↔0, l↔1, Z↔2, B↔8)
+4. **Flagging**: When no confident resolution exists, `hasWarning: true` is set
+
+### Use Cases
+
+- **Pharmaceutical**: Consolidate medication package data from multiple camera angles
+- **Manufacturing**: Merge serial number readings from different lighting conditions
+- **Quality Control**: Reconcile product specifications from multiple inspection points
 
 ## Development Workflow
 
