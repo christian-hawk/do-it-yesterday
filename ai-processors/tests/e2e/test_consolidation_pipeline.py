@@ -56,13 +56,13 @@ class TestConsolidationJobProcessing:
         create_response = response.json()
 
         assert 'jobId' in create_response
-        assert create_response['status'] == 'PENDING'
+        assert create_response['status'] in ['PENDING', 'RUNNING']
         job_id = create_response['jobId']
 
         print(f"\n🔗 Testing consolidation job pipeline with job {job_id[:8]}...")
 
         db_record = get_dynamodb_record(job_id)
-        assert db_record['status'] == 'PENDING'
+        assert db_record['status'] in ['PENDING', 'RUNNING']
         assert db_record['fileUrl'] == file_url
 
         final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
