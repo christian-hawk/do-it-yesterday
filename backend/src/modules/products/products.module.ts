@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { OrganizationsModule } from '@qc/modules/organizations';
 import { MLJobStatusModule } from '@qc/modules/ml-job-status';
+import { RbacModule } from '@qc/modules/rbac';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
 import {
@@ -48,6 +49,7 @@ import {
     DeviationsController,
     BatchRecordsController,
 } from './controllers';
+import { DocumentComparisonController } from './controllers/document-comparison.controller';
 
 @Module({
     imports: [
@@ -66,6 +68,7 @@ import {
         HttpModule,
         OrganizationsModule,
         MLJobStatusModule,
+        RbacModule,
     ],
     controllers: [
         ProductController,
@@ -74,6 +77,7 @@ import {
         ChangeControlFormsController,
         DeviationsController,
         BatchRecordsController,
+        DocumentComparisonController,
     ],
     providers: [
         ProductRepository,
