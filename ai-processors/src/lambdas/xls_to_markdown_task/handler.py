@@ -42,7 +42,7 @@ def lambda_handler(event, context):
     xls_2_markdown_data = {
             'JobStatus': 'SUCCEEDED',
             'DocumentMetadata': metadata,
-            'markdown_text': markdown_result
+            'data': markdown_result
     }
 
     s3_key = f"xls2md/{job_id}/result.json"

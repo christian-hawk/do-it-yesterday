@@ -1,7 +1,7 @@
 import { Component, inject, OnInit, DestroyRef, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NotificationsService } from '@/app/core/services/notifications.service';
 import { Notification, NotificationType, NotificationCategory, NotificationStats } from '@/app/shared/interfaces/notification.interface';
@@ -38,6 +38,7 @@ interface CategoryTab {
     imports: [
         CommonModule,
         FormsModule,
+        RouterLink,
         HeaderComponent,
         ButtonModule,
         InputTextModule,
@@ -91,8 +92,8 @@ interface CategoryTab {
                             <i class="pi pi-bell text-2xl text-gray-600"></i>
                         </div>
                         <div>
-                            <div class="text-sm opacity-50 mb-1">Total</div>
-                            <div class="text-2xl font-bold">{{ stats().total }}</div>
+                            <div class="text-sm font-medium text-gray-600 mb-1">Total</div>
+                            <div class="text-2xl font-bold text-gray-900">{{ stats().total }}</div>
                         </div>
                     </div>
                 </div>
@@ -103,8 +104,8 @@ interface CategoryTab {
                             <i class="pi pi-envelope text-2xl text-lime-600"></i>
                         </div>
                         <div>
-                            <div class="text-sm opacity-50 mb-1">Unread</div>
-                            <div class="text-2xl font-bold">{{ stats().unread }}</div>
+                            <div class="text-sm font-medium text-gray-600 mb-1">Unread</div>
+                            <div class="text-2xl font-bold text-gray-900">{{ stats().unread }}</div>
                         </div>
                     </div>
                 </div>
@@ -112,11 +113,11 @@ interface CategoryTab {
                 <div class="border-1 border-neutral-150 rounded-lg p-6 bg-white shadow-qc">
                     <div class="flex items-center gap-4">
                         <div class="w-12 h-12 rounded-lg bg-red-100 flex items-center justify-center flex-shrink-0">
-                            <i class="pi pi-exclamation-triangle text-2xl text-red-500"></i>
+                            <i class="pi pi-exclamation-triangle text-2xl text-red-600"></i>
                         </div>
                         <div>
-                            <div class="text-sm opacity-50 mb-1">Urgent</div>
-                            <div class="text-2xl font-bold">{{ (stats().byPriority && stats().byPriority['urgent']) || 0 }}</div>
+                            <div class="text-sm font-medium text-gray-600 mb-1">Urgent</div>
+                            <div class="text-2xl font-bold text-gray-900">{{ (stats().byPriority && stats().byPriority['urgent']) || 0 }}</div>
                         </div>
                     </div>
                 </div>
@@ -127,8 +128,8 @@ interface CategoryTab {
                             <i class="pi pi-shield text-2xl text-blue-600"></i>
                         </div>
                         <div>
-                            <div class="text-sm opacity-50 mb-1">Security</div>
-                            <div class="text-2xl font-bold">{{ getSecurityCount() }}</div>
+                            <div class="text-sm font-medium text-gray-600 mb-1">Security</div>
+                            <div class="text-2xl font-bold text-gray-900">{{ getSecurityCount() }}</div>
                         </div>
                     </div>
                 </div>
@@ -137,39 +138,43 @@ interface CategoryTab {
             <!-- Category Tabs -->
             <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc bg-white">
                 <div class="p-6 border-b-1 border-neutral-150 bg-gray-50">
-                    <div class="flex items-center justify-between flex-wrap gap-4">
+                    <div class="flex items-center gap-4">
                         <div class="flex-1">
                             <h2 class="text-xl font-bold mb-2">All Notifications</h2>
-                            <div class="flex gap-2 flex-wrap">
-                                @for (tab of categoryTabs; track tab.category) {
-                                    <button
-                                        class="px-4 py-2 rounded-lg border-1 transition-all duration-200 flex items-center gap-2"
-                                        [class.bg-lime-50]="selectedCategory === tab.category"
-                                        [class.border-lime-500]="selectedCategory === tab.category"
-                                        [class.text-lime-700]="selectedCategory === tab.category"
-                                        [class.font-semibold]="selectedCategory === tab.category"
-                                        [class.bg-white]="selectedCategory !== tab.category"
-                                        [class.border-neutral-150]="selectedCategory !== tab.category"
-                                        [class.hover:bg-gray-50]="selectedCategory !== tab.category"
-                                        (click)="selectCategory(tab.category)"
-                                    >
-                                        <i [class]="tab.icon"></i>
-                                        <span>{{ tab.label }}</span>
-                                        @if (tab.count > 0) {
-                                            <span class="px-2 py-1 rounded-full text-xs font-bold"
-                                                [class.bg-lime-200]="selectedCategory === tab.category"
-                                                [class.text-lime-800]="selectedCategory === tab.category"
-                                                [class.bg-gray-200]="selectedCategory !== tab.category"
-                                                [class.text-gray-700]="selectedCategory !== tab.category">
-                                                {{ tab.count }}
-                                            </span>
-                                        }
-                                    </button>
-                                }
+                            <div class="overflow-x-auto overflow-y-hidden">
+                                <div class="flex gap-2 min-w-max">
+                                    @for (tab of categoryTabs; track tab.category) {
+                                        <button
+                                            class="px-4 py-2 rounded-lg border-1 transition-all duration-200 flex items-center gap-2 whitespace-nowrap"
+                                            [class.bg-lime-50]="selectedCategory === tab.category"
+                                            [class.border-lime-500]="selectedCategory === tab.category"
+                                            [class.text-lime-700]="selectedCategory === tab.category"
+                                            [class.font-semibold]="selectedCategory === tab.category"
+                                            [class.bg-white]="selectedCategory !== tab.category"
+                                            [class.border-neutral-150]="selectedCategory !== tab.category"
+                                            [class.hover:bg-gray-50]="selectedCategory !== tab.category"
+                                            (click)="selectCategory(tab.category)"
+                                        >
+                                            <i [class]="tab.icon"></i>
+                                            <span>{{ tab.label }}</span>
+                                            @if (tab.count > 0) {
+                                                <span class="px-2 py-1 rounded-full text-xs font-bold"
+                                                    [class.bg-lime-200]="selectedCategory === tab.category"
+                                                    [class.text-lime-800]="selectedCategory === tab.category"
+                                                    [class.bg-gray-200]="selectedCategory !== tab.category"
+                                                    [class.text-gray-700]="selectedCategory !== tab.category">
+                                                    {{ tab.count }}
+                                                </span>
+                                            }
+                                        </button>
+                                    }
+                                </div>
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-3">
+                        <div class="h-8 w-px bg-gray-200 flex-shrink-0"></div>
+
+                        <div class="flex items-center gap-3 flex-shrink-0">
                             <p-dropdown
                                 [(ngModel)]="selectedFilter"
                                 [options]="filterOptions"
@@ -177,7 +182,7 @@ interface CategoryTab {
                                 optionValue="value"
                                 placeholder="Filter"
                                 (onChange)="applyFilter()"
-                                [style]="{ 'min-width': '150px' }"
+                                [style]="{ 'min-width': '130px' }"
                             />
                             <p-dropdown
                                 [(ngModel)]="selectedPriority"
@@ -186,48 +191,54 @@ interface CategoryTab {
                                 optionValue="value"
                                 placeholder="Priority"
                                 (onChange)="applyFilter()"
-                                [style]="{ 'min-width': '150px' }"
+                                [style]="{ 'min-width': '130px' }"
                             />
                         </div>
                     </div>
                 </div>
 
                 <!-- Notifications List -->
-                <div class="notifications-container">
+                <div class="max-h-[calc(100vh-500px)] min-h-[400px] overflow-y-auto">
                     @if (isSearching()) {
                         <div class="text-center py-16 px-4">
-                            <i class="pi pi-spin pi-spinner text-4xl text-lime-600 mb-4"></i>
-                            <p class="text-lg opacity-70">Searching...</p>
+                            <i class="pi pi-spin pi-spinner text-4xl text-lime-600 mb-4 block"></i>
+                            <h3 class="text-xl font-semibold text-gray-900 mb-2">Searching...</h3>
+                            <p class="text-sm text-gray-500">Finding relevant notifications</p>
                         </div>
                     } @else if (displayedNotifications.length === 0) {
                         <div class="text-center py-16 px-4">
                             @if (searchQuery) {
-                                <i class="pi pi-search text-6xl text-gray-300 mb-4"></i>
-                                <h3 class="text-xl font-semibold mb-2 opacity-70">No results found</h3>
-                                <p class="opacity-50">Try adjusting your search query</p>
+                                <i class="pi pi-search text-6xl text-gray-300 mb-4 block"></i>
+                                <h3 class="text-xl font-semibold text-gray-900 mb-2">No results found</h3>
+                                <p class="text-sm text-gray-500">Try adjusting your search query</p>
                             } @else {
-                                <i class="pi pi-inbox text-6xl text-gray-300 mb-4"></i>
-                                <h3 class="text-xl font-semibold mb-2 opacity-70">No notifications</h3>
-                                <p class="opacity-50">You're all caught up!</p>
+                                <i class="pi pi-inbox text-6xl text-gray-300 mb-4 block"></i>
+                                <h3 class="text-xl font-semibold text-gray-900 mb-2">No notifications</h3>
+                                <p class="text-sm text-gray-500">You're all caught up!</p>
                             }
                         </div>
                     } @else {
-                        <div class="notifications-list">
+                        <div class="animate-fade-in">
                             @for (notification of displayedNotifications; track notification.id; let i = $index) {
                                 <div
-                                    class="notification-card flex items-start gap-4 p-5 border-b-1 border-neutral-150 cursor-pointer transition-all duration-200 hover:bg-gray-50"
+                                    class="flex items-start gap-4 p-5 border-b-1 border-neutral-150 cursor-pointer transition-all duration-200 hover:bg-gray-50 animate-slide-in-up"
                                     [class.bg-blue-50]="!notification.isRead"
+                                    [class.border-b-0]="$last"
                                     (click)="handleNotificationClick(notification)"
                                     [style.animation-delay]="(i * 0.03) + 's'"
+                                    [attr.aria-label]="'Notification: ' + notification.title + (notification.isRead ? ' (read)' : ' (unread)')"
+                                    tabindex="0"
+                                    (keydown.enter)="handleNotificationClick(notification)"
+                                    (keydown.space)="handleNotificationClick(notification); $event.preventDefault()"
                                 >
                                     <!-- Icon -->
                                     <div
                                         class="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0"
                                         [ngClass]="{
-                                            'bg-red-100': notification.priority === 'urgent',
-                                            'bg-orange-100': notification.priority === 'high',
-                                            'bg-lime-100': notification.priority === 'normal',
-                                            'bg-gray-100': notification.priority === 'low'
+                                            'bg-red-50': notification.priority === 'urgent',
+                                            'bg-orange-50': notification.priority === 'high',
+                                            'bg-lime-50': notification.priority === 'normal',
+                                            'bg-blue-50': notification.priority === 'low'
                                         }"
                                     >
                                         <i
@@ -235,7 +246,7 @@ interface CategoryTab {
                                             [class.text-red-600]="notification.priority === 'urgent'"
                                             [class.text-orange-600]="notification.priority === 'high'"
                                             [class.text-lime-600]="notification.priority === 'normal'"
-                                            [class.text-gray-600]="notification.priority === 'low'"
+                                            [class.text-blue-600]="notification.priority === 'low'"
                                         ></i>
                                     </div>
 
@@ -256,6 +267,19 @@ interface CategoryTab {
                                         </div>
 
                                         <p class="text-sm opacity-70 mb-3 line-clamp-2">{{ notification.message }}</p>
+
+                                        @if (notification.actionUrl) {
+                                            <a 
+                                                [routerLink]="notification.actionUrl" 
+                                                class="flex items-center gap-1.5 px-2.5 py-1.5 bg-gradient-to-br from-green-50 to-green-100 rounded-md text-[11px] text-green-700 border border-green-200 w-fit max-w-full no-underline cursor-pointer hover:from-green-100 hover:to-green-200 hover:border-green-300 hover:translate-x-0.5 hover:shadow-lg hover:shadow-green-700/15 transition-all duration-200 mb-2"
+                                                (click)="$event.stopPropagation()"
+                                                title="Navigate to {{ notification.actionUrl }}"
+                                            >
+                                                <i class="pi pi-link text-[10px] flex-shrink-0"></i>
+                                                <span class="flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono font-medium">{{ notification.actionUrl }}</span>
+                                                <i class="pi pi-arrow-right text-[10px] opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200"></i>
+                                            </a>
+                                        }
 
                                         <div class="flex items-center gap-4 text-xs opacity-50 flex-wrap">
                                             <span class="flex items-center gap-1">
@@ -328,60 +352,6 @@ interface CategoryTab {
             (notificationUpdated)="onNotificationUpdated()"
         />
     `,
-    styles: [`
-        :host {
-            display: block;
-        }
-
-        .line-clamp-2 {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        .notifications-container {
-            max-height: calc(100vh - 500px);
-            min-height: 400px;
-            overflow-y: auto;
-        }
-
-        .notifications-list {
-            animation: fadeIn 0.3s ease;
-        }
-
-        .notification-card {
-            animation: slideInUp 0.4s cubic-bezier(0.4, 0, 0.2, 1) both;
-        }
-
-        .notification-card:last-child {
-            border-bottom: none;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-            }
-            to {
-                opacity: 1;
-            }
-        }
-
-        @keyframes slideInUp {
-            from {
-                opacity: 0;
-                transform: translateY(20px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        ::ng-deep .p-dropdown {
-            background: white !important;
-        }
-    `],
 })
 export class NotificationsEnhancedComponent implements OnInit {
     private notificationsService = inject(NotificationsService);
@@ -390,7 +360,18 @@ export class NotificationsEnhancedComponent implements OnInit {
     private destroyRef = inject(DestroyRef);
 
     unreadCount = this.notificationsService.unreadCount;
-    stats = signal<NotificationStats>({ total: 0, unread: 0, byCategory: {} as any, byPriority: {} as any });
+    stats = signal<NotificationStats>({ 
+        total: 0, 
+        unread: 0, 
+        read: 0,
+        byCategory: {} as any, 
+        byPriority: {} as any,
+        recentActivity: {
+            last24Hours: 0,
+            last7Days: 0,
+            last30Days: 0
+        }
+    });
     isSearching = signal(false);
 
     allNotifications: Notification[] = [];
@@ -462,7 +443,7 @@ export class NotificationsEnhancedComponent implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(notifications => {
                 this.allNotifications = notifications;
-                this.updateCategoryTabs();
+                // Category tabs are updated from stats, not from loaded notifications
                 this.applyFilter();
             });
     }
@@ -473,22 +454,26 @@ export class NotificationsEnhancedComponent implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(stats => {
                 this.stats.set(stats);
+                // Update category tabs with actual backend counts
+                this.updateCategoryTabs();
             });
     }
 
+    /**
+     * Update category tabs with counts from backend stats
+     * Uses actual database counts, not just loaded notifications
+     */
     updateCategoryTabs(): void {
-        const categoryCounts: Record<string, number> = {};
-        
-        this.allNotifications.forEach(n => {
-            categoryCounts[n.category] = (categoryCounts[n.category] || 0) + 1;
-        });
+        const currentStats = this.stats();
+        const categoryCounts = currentStats.byCategory || {};
+        const totalCount = currentStats.total || 0;
 
         this.categoryTabs = [
             {
                 category: 'all',
                 label: 'All',
                 icon: 'pi pi-list',
-                count: this.allNotifications.length,
+                count: totalCount,
             },
             {
                 category: NotificationCategory.SYSTEM_SECURITY,

@@ -22,6 +22,8 @@ def infer_file_type_from_extension(filename: str) -> DocumentInputType:
         '.pdf': DocumentInputType.PDF,
         '.xlsx': DocumentInputType.XLSX,
         '.xls': DocumentInputType.XLS,
+        '.jpeg': DocumentInputType.JPEG,
+        '.jpg': DocumentInputType.JPEG
     }
 
     try:
@@ -84,6 +86,19 @@ def is_xlsx_mime_type(file_bytes: bytes) -> bool:
     except BadZipFile:
         return False
 
+def is_jpeg_mime_type(file_bytes: bytes) -> bool:
+    """Check if file bytes represent a JPEG image.
+
+    JPEG files start with FF D8 FF, followed by a marker byte (E0=JFIF, E1=Exif, etc).
+    We check only the first 3 bytes which are common to all JPEG variants.
+
+    Args:
+        file_bytes: Raw bytes of the file
+
+    Returns:
+        True if the file is a JPEG, False otherwise
+    """
+    return file_bytes.startswith(b'\xFF\xD8\xFF')
 
 def detect_file_type(filename: str, file_bytes: bytes) -> DocumentInputType:
     """Detect and validate file type using both extension and MIME type.
@@ -103,6 +118,7 @@ def detect_file_type(filename: str, file_bytes: bytes) -> DocumentInputType:
         DocumentInputType.PDF: is_pdf_mime_type,
         DocumentInputType.XLS: is_xls_mime_type,
         DocumentInputType.XLSX: is_xlsx_mime_type,
+        DocumentInputType.JPEG: is_jpeg_mime_type,
     }
 
     validator = mime_validators[file_type]

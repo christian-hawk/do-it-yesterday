@@ -87,7 +87,7 @@ export interface ClientContact {
                     </div>
                 </div>
 
-                <form [formGroup]="form" class="space-y-4" *ngIf="form">
+                <form [formGroup]="form" class="space-y-4 max-h-[60vh] overflow-y-auto pr-2" *ngIf="form">
                     <div *ngFor="let field of templateConfig.fields" class="form-field">
                         <!-- Text Input -->
                         <div *ngIf="field.type === 'text'">
@@ -141,6 +141,7 @@ export interface ClientContact {
                                 styleClass="w-full"
                                 [filter]="true"
                                 [loading]="isLoadingDropdown(field)"
+                                [appendTo]="'body'"
                                 (onChange)="onDropdownChange(field, $event)"
                             >
                                 <ng-template *ngIf="field.source === 'products'" pTemplate="item" let-product>
@@ -346,6 +347,23 @@ export class DynamicTestRequestDialogComponent implements OnInit {
                 next: (response) => {
                     this.products = response.data?.data?.products || [];
                     this.loadingProducts = false;
+
+                    // Validation: Check if any products are linked
+                    if (this.products.length === 0) {
+                        this.error = 'No products are linked to this shipment. Please link a product before generating a test request.';
+                        return;
+                    }
+
+                    // Auto-select if only one product
+                    if (this.products.length === 1 && this.form.get('productId')) {
+                        this.form.patchValue({ productId: this.products[0].id });
+
+                        // Trigger the change event to load tester organizations
+                        const productField = this.templateConfig?.fields.find((f) => f.name === 'productId');
+                        if (productField) {
+                            this.onDropdownChange(productField, { value: this.products[0].id });
+                        }
+                    }
                 },
                 error: (err) => {
                     console.error('Error loading products:', err);
@@ -516,7 +534,8 @@ export class DynamicTestRequestDialogComponent implements OnInit {
             this.ref.close(true);
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-            this.error = 'Failed to generate PDF. Please try again.';
+            // Extract the error message from the error object
+            this.error = err?.message || err?.error?.message || 'Failed to generate PDF. Please try again.';
         } finally {
             this.generating = false;
         }

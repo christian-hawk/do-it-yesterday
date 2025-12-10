@@ -1,7 +1,10 @@
 import { DataSource } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import 'dotenv/config';
+import { createDataSourceOptions } from '../migrations/config/migration.config';
+import appConfig from '../core/config/app.config';
 
 /**
  * Seed all default PDF templates on application startup
@@ -17,26 +20,27 @@ interface TemplateToSeed {
 const TEMPLATES_BASE_PATH = path.join(__dirname, '../modules/shipments/templates');
 
 // Define all templates to seed
+// Only seed Jazz as the default template (customer_id = null)
+// Customer-specific templates (like mccaughey) should be seeded manually using:
+// npm run seed:template mccaughey <customer-id> TEST_REQUEST
 const TEMPLATES_TO_SEED: TemplateToSeed[] = [
     { folderName: 'jazz', customerId: null, templateType: 'TEST_REQUEST' },
-    { folderName: 'mccaughey', customerId: null, templateType: 'TEST_REQUEST' },
-    // Add more templates here as needed
+    // Add more default templates here as needed (customer_id should be null for defaults)
 ];
 
 async function initializeDatabase(): Promise<DataSource> {
-    const dataSource = new DataSource({
-        type: 'postgres',
-        host: process.env.DB_HOST || 'localhost',
-        port: parseInt(process.env.DB_PORT || '5432'),
-        username: process.env.DB_USERNAME || 'postgres',
-        password: process.env.DB_PASSWORD || 'postgres',
-        database: process.env.DB_DATABASE || 'qc_db',
-        synchronize: false,
-        logging: false,
-        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
-    });
+    // Use the same configuration as migrations for consistency
+    const config = await appConfig();
+    const configService = new ConfigService(config);
+    const environment = process.env.NODE_ENV || 'development';
 
+    const dataSourceOptions = createDataSourceOptions(configService, environment);
+    const dataSource = new DataSource(dataSourceOptions);
+
+    console.log(`🔌 Connecting to database at ${process.env.DB_HOST}:${process.env.DB_PORT}...`);
     await dataSource.initialize();
+    console.log('✅ Database connected');
+
     return dataSource;
 }
 

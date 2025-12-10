@@ -540,6 +540,7 @@ module "shutdown_lambda" {
   environment = var.environment
 
   environment_variables = {
+    ENVIRONMENT_NAME = var.environment
     SHUTDOWN_ECS  = "true"
     SHUTDOWN_RDS  = "true"
     SHUTDOWN_EC2  = "true"
@@ -609,7 +610,7 @@ module "pdf_parser_monitoring" {
   environment = var.environment
   region      = var.region
 
-  state_machine_arn     = module.pdf_parser.state_machine_arn
+  state_machine_arn     = module.pdf_parser.ocr_llm_state_machine_arn
   dynamodb_table_name   = module.pdf_parser.jobs_table_name
   lambda_function_names = module.pdf_parser.lambda_function_names
 

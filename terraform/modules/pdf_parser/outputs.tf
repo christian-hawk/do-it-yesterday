@@ -23,9 +23,15 @@ output "api_handler_invoker_role_arn" {
   description = "Role to assume to call the Function URL (only when AWS_IAM auth is enabled)."
 }
 
-output "state_machine_arn" {
-  value       = aws_sfn_state_machine.pipeline.arn
-  description = "ARN of the PDF parser Step Functions state machine."
+output "ocr_llm_state_machine_arn" {
+  value       = aws_sfn_state_machine.ocr_llm_pipeline.arn
+  description = "ARN of the PDF parser OCR LLM Step Functions state machine."
+}
+
+output "consolidation_state_machine_arn" {
+  value       = aws_sfn_state_machine.consolidation_pipeline.arn
+  description = "ARN of the PDF parser consolidation Step Functions state machine."
+  
 }
 
 output "jobs_table_name" {

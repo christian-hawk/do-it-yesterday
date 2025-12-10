@@ -1,6 +1,7 @@
 import {
     Body,
     Controller,
+    Delete,
     Get,
     HttpCode,
     HttpStatus,
@@ -31,7 +32,7 @@ import { Request, Response } from 'express';
 @UseGuards(JWTAuthGuard, CaslAbilityGuard)
 @ApiBearerAuth()
 export class ShipmentsController {
-    constructor(private readonly shipmentsService: ShipmentsService) {}
+    constructor(private readonly shipmentsService: ShipmentsService) { }
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -122,6 +123,19 @@ export class ShipmentsController {
         @Req() req: Request,
     ) {
         return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user);
+    }
+
+    @Delete(':id/documents/:docId')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Delete a document from shipment' })
+    @CheckAbilities({ action: CaslAction.Delete, subject: RbacSubjects.SHIPMENTS })
+    @ApiResponse({ status: 200, description: 'Document deleted successfully' })
+    async deleteDocument(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.deleteDocument(id, docId, (req as any)?.user);
     }
 
     @Get(':id/documents/:docId/fields')
@@ -543,5 +557,75 @@ export class ShipmentsController {
         @Res() res: Response,
     ): Promise<void> {
         return this.shipmentsService.generateTestRequestPdfV2(shipmentId, productId, formData, res);
+    }
+    @Post(':id/overview-export-pdf')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Generate overview summary PDF with all fields and values' })
+    @ApiResponse({
+        status: 200,
+        description: 'PDF file generated successfully',
+    })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async generateOverviewPDF(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Body() overviewData: any,
+        @Res() res: Response,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.generateOverviewPDF(id, overviewData, res, (req as any)?.user);
+    }
+
+    @Post(':id/products/:productId/generate-packaging-inspection-pdf')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Generate Packaging Inspection PDF for a product in a shipment' })
+    @ApiBody({
+        description: 'Packaging inspection form data',
+        schema: {
+            type: 'object',
+            properties: {
+                receivingDate: { type: 'string' },
+                receivingNumber: { type: 'string' },
+                quantityReceived: { type: 'string' },
+                damages: { type: 'string' },
+                insideLotNumber: { type: 'string' },
+                sampleIncludingRetains: { type: 'string' },
+                quantityAvailableForDisposition: { type: 'string' },
+                productVisualInspectionAcceptable: { type: 'string', enum: ['Yes', 'No'] },
+                comments: { type: 'string' },
+                inspectedBy: { type: 'string' },
+                inspectionDate: { type: 'string' },
+                packagingInspectedBy: { type: 'string' },
+                packagingInspectionDate: { type: 'string' },
+                meetsPackagingInspection: { type: 'string', enum: ['Yes', 'No'] },
+                deviationNumber: { type: 'string' },
+                meetsUniqueIdentifierCertificate: { type: 'string', enum: ['Yes', 'No'] },
+                approvedBy: { type: 'string' },
+                signatureReason: { type: 'string' },
+                signingTime: { type: 'string' },
+                recordApprovalDate: { type: 'string' },
+            },
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'Packaging inspection PDF generated successfully',
+        content: {
+            'application/pdf': {
+                schema: {
+                    type: 'string',
+                    format: 'binary',
+                },
+            },
+        },
+    })
+    @ApiResponse({ status: 404, description: 'Product, shipment, or inspection photos not found' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async generatePackagingInspectionPdf(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('productId', ParseUUIDPipe) productId: string,
+        @Body() formData: Record<string, any>,
+        @Res() res: Response,
+    ): Promise<void> {
+        return this.shipmentsService.generatePackagingInspectionPdf(shipmentId, productId, formData, res);
     }
 }

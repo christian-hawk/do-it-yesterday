@@ -107,7 +107,7 @@ export class NavigationComponent {
             },
             {
                 icon: 'archive',
-                title: 'Release',
+                title: 'Dispositions',
                 link: ['release'],
                 hasPermission: true,
             },
@@ -172,6 +172,13 @@ export class NavigationComponent {
                 title: 'Reports',
                 link: ['reports'],
                 hasPermission: true,
+                children: [
+                    {
+                        title: 'Confirmatory Testing',
+                        link: ['reports/confirmatory-testing'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'annotation',
@@ -184,6 +191,14 @@ export class NavigationComponent {
                 title: 'Compliance',
                 link: ['compliance'],
                 hasPermission: true,
+                children: [
+                    {
+                        title: 'Document Comparison & Audit',
+                        icon: 'pi pi-clone',
+                        link: ['compliance/document-comparison'],
+                        hasPermission: true,
+                    },
+                ],
             },
             {
                 icon: 'bell',
@@ -195,6 +210,12 @@ export class NavigationComponent {
                         title: 'Security',
                         icon: 'pi pi-shield',
                         link: ['notifications/security'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Preferences',
+                        icon: 'pi pi-cog',
+                        link: ['notifications/preferences'],
                         hasPermission: true,
                     },
                 ],

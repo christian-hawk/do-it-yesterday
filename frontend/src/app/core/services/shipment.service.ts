@@ -50,22 +50,40 @@ export class ShipmentService extends ApiService {
         productId: string,
         formData: Record<string, any>,
     ): Promise<void> {
-        const blob = await this.http
-            .post(
-                `${this.apiUrl}/shipments/${shipmentId}/products/${productId}/generate-test-request-pdf-v2`,
-                formData,
-                { responseType: 'blob' },
-            )
-            .toPromise();
+        try {
+            const blob = await this.http
+                .post(
+                    `${this.apiUrl}/shipments/${shipmentId}/products/${productId}/generate-test-request-pdf-v2`,
+                    formData,
+                    { responseType: 'blob' },
+                )
+                .toPromise();
 
-        if (blob) {
-            // Create a download link and trigger download
-            const url = window.URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `test-request-${productId}-${Date.now()}.pdf`;
-            link.click();
-            window.URL.revokeObjectURL(url);
+            if (blob) {
+                // Create a download link and trigger download
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `test-request-${productId}-${Date.now()}.pdf`;
+                link.click();
+                window.URL.revokeObjectURL(url);
+            }
+        } catch (error: any) {
+            // When responseType is 'blob', errors come back as blobs and need to be parsed
+            if (error?.error instanceof Blob) {
+                try {
+                    const text = await error.error.text();
+                    const errorJson = JSON.parse(text);
+                    if (errorJson?.message) {
+                        throw new Error(errorJson.message);
+                    }
+                } catch (e) {
+                    // If parsing fails, fall through to default error
+                }
+            } else if (error?.error?.message) {
+                throw new Error(error.error.message);
+            }
+            throw error;
         }
     }
 }

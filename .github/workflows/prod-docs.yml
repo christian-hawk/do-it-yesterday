@@ -14,7 +14,7 @@ permissions:
 
 env:
   AWS_REGION: eu-central-1
-  ECR_REPO: qc/docks
+  ECR_REPO: qc/docs
   CLUSTER_NAME: prod-qc-ecs-cluster
   SERVICE_NAME: docs
   TIMEOUT_SECONDS: 900   # Timeout for ECS deployment wait (in seconds)

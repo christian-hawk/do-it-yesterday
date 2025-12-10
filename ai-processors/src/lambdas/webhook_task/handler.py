@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional
 
 import boto3
 import requests
+from botocore.exceptions import ClientError
 from requests.exceptions import Timeout, RequestException
 
 from src.shared.utils import get_logger, get_current_timestamp
@@ -32,7 +33,7 @@ REQUEST_TIMEOUT_SECONDS = 30
 USER_AGENT = "OCR-LLM-Pipeline-Webhook/1.0"
 
 
-def lambda_handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+def lambda_handler(event: Dict[str, Any], _context: Any) -> Dict[str, Any]:
     """Lambda handler for webhook delivery.
 
     Args:
@@ -141,17 +142,199 @@ def build_webhook_payload(event: Dict[str, Any]) -> Dict[str, Any]:
         "validationResult": llm_result['validation_result']
     }
 
-    # Add docTypeValidation if present (PDF only)
+    # Add docTypeValidation if present (PDF / JPEG only)
     if 'docTypeValidation' in event:
         payload['docTypeValidation'] = event['docTypeValidation']
 
-    # Add OCR fields if ocrResult exists (PDF only)
+    # Add OCR fields if ocrResult exists (PDF / JPEG only)
     if 'ocrResult' in event:
         ocr_result = event['ocrResult']
         payload['confidence'] = ocr_result['confidence']
         payload['ocrProcessingTimeSeconds'] = ocr_result['ocr_processing_time_seconds']
 
     return payload
+
+
+def should_retry(status_code: int) -> bool:
+    """Determine if webhook should retry based on HTTP status code.
+
+    Args:
+        status_code: HTTP status code from response.
+
+    Returns:
+        True if should retry (5xx errors), False if should not retry (4xx errors).
+    """
+    # Retry on 5xx errors, fail immediately on 4xx
+    return status_code >= 500
+
+
+def handle_http_response(
+    response: requests.Response,
+    job_id: str,
+    callback_url: str,
+    attempt: int
+) -> tuple[bool, Optional[str], bool]:
+    """Handle HTTP response from webhook delivery attempt.
+
+    Args:
+        response: HTTP response object.
+        job_id: Job identifier for logging.
+        callback_url: Webhook URL for logging.
+        attempt: Current attempt number.
+
+    Returns:
+        Tuple of (success: bool, error_msg: Optional[str], should_retry: bool)
+    """
+    # Accept any 2xx status as success
+    if 200 <= response.status_code < 300:
+        logger.info(
+            "Webhook delivered successfully with status code %s",
+            response.status_code,
+            extra={
+                "job_id": job_id,
+                "callback_url": callback_url,
+                "status_code": response.status_code,
+                "attempt": attempt
+            }
+        )
+        return True, None, False
+
+    # Non-2xx response
+    error_msg = f"HTTP {response.status_code}: {response.text[:200]}"
+    logger.warning(
+        "Webhook delivery received non-2xx response",
+        extra={
+            "job_id": job_id,
+            "callback_url": callback_url,
+            "status_code": response.status_code,
+            "attempt": attempt
+        }
+    )
+
+    # Determine if should retry based on status code
+    retry = should_retry(response.status_code)
+
+    if not retry:
+        logger.warning(
+            "Webhook delivery failed with client error (will not retry)",
+            extra={
+                "job_id": job_id,
+                "status_code": response.status_code
+            }
+        )
+
+    return False, error_msg, retry
+
+
+def handle_request_exception(
+    exception: Exception,
+    job_id: str,
+    callback_url: str,
+    attempt: int
+) -> tuple[bool, Optional[str], bool]:
+    """Handle exception during webhook delivery attempt.
+
+    Args:
+        exception: Exception raised during request.
+        job_id: Job identifier for logging.
+        callback_url: Webhook URL for logging.
+        attempt: Current attempt number.
+
+    Returns:
+        Tuple of (success: bool, error_msg: Optional[str], should_retry: bool)
+    """
+    if isinstance(exception, Timeout):
+        error_msg = f"Request timeout after {REQUEST_TIMEOUT_SECONDS}s"
+        logger.warning(
+            "Webhook delivery timeout on attempt %s",
+            attempt,
+            extra={
+                "job_id": job_id,
+                "callback_url": callback_url,
+                "attempt": attempt
+            }
+        )
+        return False, error_msg, True
+
+    if isinstance(exception, RequestException):
+        error_msg = f"Request exception: {str(exception)}"
+        logger.warning(
+            "Webhook delivery exception on attempt %s: %s",
+            attempt,
+            str(exception),
+            extra={
+                "job_id": job_id,
+                "callback_url": callback_url,
+                "attempt": attempt
+            }
+        )
+        return False, error_msg, True
+
+    # pylint: disable=broad-exception-caught
+    # Catching generic Exception is necessary here to handle any unexpected
+    # errors during webhook delivery and ensure Lambda doesn't fail
+    error_msg = f"Unexpected error: {str(exception)}"
+    logger.warning(
+        "Unexpected error during webhook delivery on attempt %s: %s",
+        attempt,
+        str(exception),
+        extra={
+            "job_id": job_id,
+            "callback_url": callback_url,
+            "attempt": attempt
+        }
+    )
+    return False, error_msg, True
+
+
+def attempt_webhook_delivery(
+    callback_url: str,
+    payload: Dict[str, Any],
+    headers: Dict[str, str],
+    job_id: str,
+    attempt: int
+) -> tuple[bool, Optional[str], bool]:
+    """Attempt a single webhook delivery.
+
+    Args:
+        callback_url: Target webhook URL.
+        payload: JSON payload to send.
+        headers: HTTP headers to use.
+        job_id: Job identifier for logging.
+        attempt: Current attempt number.
+
+    Returns:
+        Tuple of (success: bool, error_message: Optional[str], should_retry: bool)
+    """
+    try:
+        logger.info(
+            "Webhook delivery attempt %s/%s",
+            attempt,
+            MAX_RETRIES,
+            extra={
+                "job_id": job_id,
+                "callback_url": callback_url,
+                "attempt": attempt
+            }
+        )
+
+        response = requests.post(
+            callback_url,
+            json=payload,
+            headers=headers,
+            timeout=REQUEST_TIMEOUT_SECONDS
+        )
+
+        return handle_http_response(response, job_id, callback_url, attempt)
+
+    except (Timeout, RequestException) as e:
+        return handle_request_exception(e, job_id, callback_url, attempt)
+
+    # pylint: disable=broad-exception-caught
+    # Catching generic Exception is necessary here to handle any unexpected
+    # errors during webhook delivery and ensure Lambda doesn't fail
+    except Exception as e:  # noqa: BLE001
+        return handle_request_exception(e, job_id, callback_url, attempt)
 
 
 def deliver_webhook(
@@ -174,123 +357,29 @@ def deliver_webhook(
         "User-Agent": USER_AGENT
     }
 
-    error_msg = "Unknown error"
-
     for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            logger.info(
-                "Webhook delivery attempt %s/%s",
-                attempt,
-                MAX_RETRIES,
-                extra={
-                    "job_id": job_id,
-                    "callback_url": callback_url,
-                    "attempt": attempt
-                }
-            )
+        success, error_msg, retry = attempt_webhook_delivery(
+            callback_url, payload, headers, job_id, attempt
+        )
 
-            response = requests.post(
-                callback_url,
-                json=payload,
-                headers=headers,
-                timeout=REQUEST_TIMEOUT_SECONDS
-            )
+        if success:
+            return True, None
 
-            # Accept any 2xx status as success
-            if 200 <= response.status_code < 300:
-                logger.info(
-                    "Webhook delivered successfully with status code %s",
-                    response.status_code,
-                    extra={
-                        "job_id": job_id,
-                        "callback_url": callback_url,
-                        "status_code": response.status_code,
-                        "attempt": attempt
-                    }
-                )
-                return True, None
+        if not retry:
+            return False, error_msg
 
-            # Non-2xx response
-            error_msg = f"HTTP {response.status_code}: {response.text[:200]}"
-            logger.warning(
-                "Webhook delivery received non-2xx response",
-                extra={
-                    "job_id": job_id,
-                    "callback_url": callback_url,
-                    "status_code": response.status_code,
-                    "attempt": attempt
-                }
-            )
-
-            # Retry on 5xx errors, fail immediately on 4xx
-            if 400 <= response.status_code < 500:
-                logger.warning(
-                    "Webhook delivery failed with client error (will not retry)",
-                    extra={
-                        "job_id": job_id,
-                        "status_code": response.status_code
-                    }
-                )
-                return False, error_msg
-
-        except Timeout:
-            error_msg = f"Request timeout after {REQUEST_TIMEOUT_SECONDS}s"
-            logger.warning(
-                "Webhook delivery timeout on attempt %s",
-                attempt,
-                extra={
-                    "job_id": job_id,
-                    "callback_url": callback_url,
-                    "attempt": attempt
-                }
-            )
-
-        except RequestException as e:
-            error_msg = f"Request exception: {str(e)}"
-            logger.warning(
-                "Webhook delivery exception on attempt %s: %s",
-                attempt,
-                str(e),
-                extra={
-                    "job_id": job_id,
-                    "callback_url": callback_url,
-                    "attempt": attempt
-                }
-            )
-
-        except Exception as e:
-            error_msg = f"Unexpected error: {str(e)}"
-            logger.warning(
-                "Unexpected error during webhook delivery on attempt %s: %s",
-                attempt,
-                str(e),
-                extra={
-                    "job_id": job_id,
-                    "callback_url": callback_url,
-                    "attempt": attempt
-                }
-            )
-
-        # Wait before retry (except on last attempt)
         if attempt < MAX_RETRIES:
             logger.info(
                 "Waiting %ss before retry",
                 RETRY_DELAY_SECONDS,
-                extra={
-                    "job_id": job_id,
-                    "attempt": attempt
-                }
+                extra={"job_id": job_id, "attempt": attempt}
             )
             time.sleep(RETRY_DELAY_SECONDS)
 
-    # All retries exhausted
     logger.warning(
         "Webhook delivery failed after %s attempts",
         MAX_RETRIES,
-        extra={
-            "job_id": job_id,
-            "callback_url": callback_url
-        }
+        extra={"job_id": job_id, "callback_url": callback_url}
     )
 
     return False, error_msg
@@ -311,19 +400,30 @@ def update_webhook_status(
     try:
         # Build update expression based on delivery status
         if delivered and timestamp:
-            update_expression = "SET webhookDelivered = :delivered, webhookDeliveredAt = :timestamp, updatedAt = :updatedAt"
+            update_expression = (
+                "SET webhookDelivered = :delivered, "
+                "webhookDeliveredAt = :timestamp, "
+                "updatedAt = :updatedAt"
+            )
             expression_attribute_values = {
                 ":delivered": {"BOOL": True},
                 ":timestamp": {"S": timestamp},
                 ":updatedAt": {"S": timestamp}
             }
         else:
-            update_expression = "SET webhookDelivered = :delivered, updatedAt = :updatedAt"
+            update_expression = (
+                "SET webhookDelivered = :delivered, "
+                "updatedAt = :updatedAt"
+            )
             expression_attribute_values = {
                 ":delivered": {"BOOL": False},
                 ":updatedAt": {"S": get_current_timestamp()}
             }
-        logger.info("Updating DynamoDB with webhook delivery status: %s...", delivered, extra={"job_id": job_id})
+        logger.info(
+            "Updating DynamoDB with webhook delivery status: %s...",
+            delivered,
+            extra={"job_id": job_id}
+        )
 
         dynamodb_client.update_item(
             TableName=JOBS_TABLE_NAME,
@@ -338,7 +438,7 @@ def update_webhook_status(
             extra={"job_id": job_id}
         )
 
-    except Exception as e:
+    except ClientError as e:
         # Log error but don't fail the Lambda - webhook delivery status is metadata
         logger.error(
             "Failed to update DynamoDB with webhook status: %s",

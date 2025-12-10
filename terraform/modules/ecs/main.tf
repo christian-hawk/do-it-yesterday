@@ -45,6 +45,7 @@ resource "aws_ecs_service" "this" {
   }
 
   desired_count = each.value.desired_count
+  health_check_grace_period_seconds = 300
   depends_on = [
     aws_lb.this,
     aws_lb_listener_rule.this

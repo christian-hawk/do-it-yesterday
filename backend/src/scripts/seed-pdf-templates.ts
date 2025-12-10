@@ -1,14 +1,17 @@
 import { DataSource } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import 'dotenv/config';
+import { createDataSourceOptions } from '../migrations/config/migration.config';
+import appConfig from '../core/config/app.config';
 
 /**
  * Seed script for inserting PDF template configurations into the database
- * 
+ *
  * Usage:
  *   npm run seed:template <template-folder-name> [customer-id] [template-type]
- * 
+ *
  * Examples:
  *   npm run seed:template mccaughey mccaughey TEST_REQUEST
  *   npm run seed:template jazz default TEST_REQUEST
@@ -29,20 +32,20 @@ interface TemplateConfig {
 
 const TEMPLATES_BASE_PATH = path.join(__dirname, '../modules/shipments/templates');
 
-// Initialize database connection
+// Initialize database connection using shared configuration
 async function initializeDatabase(): Promise<DataSource> {
-    const dataSource = new DataSource({
-        type: 'postgres',
-        host: process.env.DB_HOST || 'localhost',
-        port: parseInt(process.env.DB_PORT || '5432'),
-        username: process.env.DB_USERNAME || 'postgres',
-        password: process.env.DB_PASSWORD || 'postgres',
-        database: process.env.DB_DATABASE || 'qc_db',
-        synchronize: false,
-        logging: false,
-    });
+    // Use the same configuration as migrations for consistency
+    const config = await appConfig();
+    const configService = new ConfigService(config);
+    const environment = process.env.NODE_ENV || 'development';
 
+    const dataSourceOptions = createDataSourceOptions(configService, environment);
+    const dataSource = new DataSource(dataSourceOptions);
+
+    console.log(`🔌 Connecting to database at ${process.env.DB_HOST}:${process.env.DB_PORT}...`);
     await dataSource.initialize();
+    console.log('✅ Database connected');
+
     return dataSource;
 }
 

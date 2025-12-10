@@ -295,6 +295,95 @@ paths:
                 errorCode: INTERNAL_ERROR
                 message: AWS service error
 
+  /consolidation-jobs:
+    post:
+      summary: Create consolidation job
+      description: |
+        Submit multiple OCR extractions from the same physical product/document for consolidation.
+        The system uses LLM to analyze all extractions and produce a single "Golden Record" by:
+        - Resolving conflicts between different extractions
+        - Correcting OCR errors (e.g., 'O' vs '0', 'l' vs '1')
+        - Using schema validation rules to determine the most trustworthy values
+        - Flagging unresolvable ambiguities with warnings for human review
+      operationId: createConsolidationJob
+      tags:
+        - Consolidation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConsolidationJobRequest'
+            examples:
+              medication_blister:
+                summary: Consolidate medication blister extractions
+                value:
+                  fileUrl: s3://bucket/extractions/blister-extractions.json
+                  callbackUrl: https://api.example.com/webhooks/job-complete
+                  schema:
+                    type: object
+                    properties:
+                      din:
+                        type: object
+                        properties:
+                          value:
+                            type: string
+                            pattern: "^[0-9]{8}$"
+                          hasWarning:
+                            type: boolean
+                          warningMessage:
+                            type: string
+                      lotNumber:
+                        type: object
+                        properties:
+                          value:
+                            type: string
+                          hasWarning:
+                            type: boolean
+                          warningMessage:
+                            type: string
+                      expiryDate:
+                        type: object
+                        properties:
+                          value:
+                            type: string
+                            format: date
+                          hasWarning:
+                            type: boolean
+                          warningMessage:
+                            type: string
+      responses:
+        '202':
+          description: Consolidation job created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateJobResponse'
+              example:
+                jobId: abc123def456
+                status: PENDING
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_json:
+                  summary: Malformed JSON
+                  value:
+                    errorCode: INVALID_REQUEST
+                    message: "Invalid JSON: Expecting property name enclosed in double quotes"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                errorCode: INTERNAL_ERROR
+                message: AWS service error
+
 components:
   schemas:
     CreateJobRequest:
@@ -322,6 +411,57 @@ components:
                 type: string
               total:
                 type: number
+        callbackUrl:
+          type: string
+          format: uri
+          description: |
+            HTTPS webhook URL to receive job completion/failure notifications.
+            Must be publicly accessible and accept POST requests.
+            The webhook will be called when job status reaches COMPLETED or FAILED.
+          example: https://api.example.com/webhooks/job-complete
+
+    CreateConsolidationJobRequest:
+      type: object
+      required:
+        - fileUrl
+        - schema
+        - callbackUrl
+      properties:
+        fileUrl:
+          type: string
+          description: |
+            S3 URL of the JSON file containing multiple OCR extractions to consolidate.
+            The file must contain a 'documents' array with extraction results from the same physical product.
+          example: s3://my-bucket/extractions/blister-extractions.json
+        schema:
+          type: object
+          description: |
+            JSON Schema (Draft 7) defining the structure of the consolidated output (Golden Record).
+            Each field should include hasWarning and warningMessage properties for flagging unresolved conflicts.
+            Use 'pattern' property for regex validation (e.g., DIN numbers: ^[0-9]{8}$).
+          additionalProperties: true
+          example:
+            type: object
+            properties:
+              din:
+                type: object
+                properties:
+                  value:
+                    type: string
+                    pattern: "^[0-9]{8}$"
+                  hasWarning:
+                    type: boolean
+                  warningMessage:
+                    type: string
+              lotNumber:
+                type: object
+                properties:
+                  value:
+                    type: string
+                  hasWarning:
+                    type: boolean
+                  warningMessage:
+                    type: string
         callbackUrl:
           type: string
           format: uri
@@ -419,6 +559,16 @@ components:
               type: integer
               description: Number of tokens in the LLM response
               example: 22827
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+            - CONSOLIDATION
+          description: Detected file type - only present when COMPLETED
+          example: PDF
         docTypeValidation:
           allOf:
             - $ref: '#/components/schemas/DocTypeValidation'
@@ -483,6 +633,16 @@ components:
             completion_tokens:
               type: integer
               example: 22827
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+            - CONSOLIDATION
+          description: Detected file type - may be present during RUNNING
+          example: PDF
         docTypeValidation:
           $ref: '#/components/schemas/DocTypeValidation'
         validationResult:
@@ -498,12 +658,10 @@ components:
         - status
         - callbackUrl
         - webhookDelivered
-        - confidence
         - resultUrl
-        - ocrProcessingTimeSeconds
         - llmProcessingTimeSeconds
         - llmTokenUsage
-        - docTypeValidation
+        - inputType
         - validationResult
       properties:
         jobId:
@@ -571,10 +729,20 @@ components:
               type: integer
               description: Number of tokens in the LLM response
               example: 22827
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+            - CONSOLIDATION
+          description: Detected file type
+          example: PDF
         docTypeValidation:
           allOf:
             - $ref: '#/components/schemas/DocTypeValidation'
-          description: Document type validation result
+          description: Document type validation result (only present for PDF)
         validationResult:
           allOf:
             - $ref: '#/components/schemas/ValidationResult'
@@ -606,12 +774,10 @@ components:
         - jobId
         - status
         - timestamp
-        - confidence
+        - inputType
         - resultUrl
-        - ocrProcessingTimeSeconds
         - llmProcessingTimeSeconds
         - llmTokenUsage
-        - docTypeValidation
         - validationResult
       properties:
         jobId:
@@ -625,14 +791,26 @@ components:
           type: string
           format: date-time
           example: "2025-10-03T14:30:00Z"
+        inputType:
+          type: string
+          enum:
+            - PDF
+            - XLS
+            - XLSX
+            - JPEG
+            - CONSOLIDATION
+          description: Detected file type
+          example: PDF
         confidence:
           type: number
+          description: OCR confidence score (0-100%) - only present for PDF/JPEG
           example: 98.97
         resultUrl:
           type: string
           example: s3://bucket/results/abc123def456/extracted-data.json
         ocrProcessingTimeSeconds:
           type: number
+          description: OCR processing duration in seconds - only present for PDF/JPEG
           example: 92.5
         llmProcessingTimeSeconds:
           type: number
@@ -647,7 +825,9 @@ components:
               type: integer
               example: 22827
         docTypeValidation:
-          $ref: '#/components/schemas/DocTypeValidation'
+          allOf:
+            - $ref: '#/components/schemas/DocTypeValidation'
+          description: Document type validation result - only present for PDF.
         validationResult:
           $ref: '#/components/schemas/ValidationResult'
 
@@ -731,6 +911,11 @@ components:
 tags:
   - name: Jobs
     description: Document processing job management
+  - name: Consolidation
+    description: |
+      Multi-extraction consolidation for producing a Golden Record.
+      Used when multiple OCR extractions from the same physical product need to be
+      reconciled into a single authoritative record with conflict resolution.
 
 webhooks:
   jobCompleted:

@@ -29,6 +29,11 @@
                             {
                                 "glob": "**/*",
                                 "input": "public"
+                            },
+                            {
+                                "glob": "**/*",
+                                "input": "src/assets",
+                                "output": "/assets"
                             }
                         ],
                         "styles": [
@@ -71,6 +76,17 @@
                                 }
                             ]
                         },
+                        "staging": {
+                            "optimization": false,
+                            "extractLicenses": false,
+                            "sourceMap": true,
+                            "fileReplacements": [
+                                {
+                                    "replace": "src/environments/environment.ts",
+                                    "with": "src/environments/environment.staging.ts"
+                                }
+                            ]
+                        },
                         "local": {
                             "fileReplacements": [
                                 {
@@ -94,8 +110,12 @@
                         "development": {
                             "buildTarget": "frontend:build:development"
                         },
+                        "staging": {
+                            "buildTarget": "frontend:build:staging"
+                        },
                         "local": {
-                            "buildTarget": "frontend:build:local"
+                            "buildTarget": "frontend:build:local",
+                            "prebundle": false
                         }
                     },
                     "defaultConfiguration": "development"
@@ -127,6 +147,9 @@
         }
     },
     "cli": {
+      "cache": {
+        "enabled": false
+      },
       "analytics": "b11b5a58-1d7b-409d-a080-921de1ab63c1"
     }
 }

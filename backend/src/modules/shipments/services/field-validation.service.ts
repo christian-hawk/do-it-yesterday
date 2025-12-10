@@ -202,6 +202,27 @@ export class FieldValidationService {
                 result = await this.validateComLotNumberConsistency(documentId, fieldValue, options);
                 break;
 
+            // Physical Inspection Photo validations - Simplified OCR extraction
+            case ValidationType.PIP_DIN:
+                result = await this.validateDinNpn(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.PIP_NPN:
+                result = await this.validateDinNpn(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.PIP_LOT_NUMBER:
+                result = await this.validateCrossDocumentLotNumber(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.PIP_EXPIRY_DATE:
+                result = await this.validateExpiryCalculation(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.PIP_LABEL_CODE:
+                result = await this.validatePipLabelCode(documentId, fieldValue, options);
+                break;
+
             default:
                 this.logger.warn(`Validation type ${validationType} not yet implemented`);
                 result = {
@@ -320,19 +341,170 @@ export class FieldValidationService {
 
     /**
      * Validate expiry date calculation
+     * Compares against expiry dates from BatchCertificate and ReceivingInspectionForm
      */
     async validateExpiryCalculation(
         documentId: string,
-        expiryDate: Date,
+        expiryDate: Date | string,
         options?: ValidationOptions,
     ): Promise<ValidationResult> {
-        // TODO: Implement with shelf life calculation validation
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('expiry_date', error || 'Shipment not found');
+        }
+
+        // Check for multiple values first
+        const expiryDateStr = String(expiryDate);
+        const multipleValueWarning = this.createMultipleValueWarning('expiry_date', expiryDateStr);
+
+        try {
+            // Query for expiry dates from BatchCertificate and ReceivingInspectionForm
+            const expiryFields = await this.shipmentsRepo.manager.query(
+                `SELECT dpf.field_key, dpf.value_date, dpf.value_text, sd.type as document_type
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = $1
+                   AND sd.type IN ('BatchCertificate', 'ReceivingInspectionForm')
+                   AND dpf.field_key IN ('product_information.expiry_date', 'product_and_package_details.expiry_date')
+                   AND (dpf.value_date IS NOT NULL OR dpf.value_text IS NOT NULL)`,
+                [shipment.id],
+            );
+
+            if (!expiryFields || expiryFields.length === 0) {
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'expiry_date',
+                            message: 'No expiry date found in BatchCertificate or ReceivingInspectionForm to compare against',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Ensure BatchCertificate or ReceivingInspectionForm contains expiry date information'],
+                };
+            }
+
+            // Parse the provided expiry date
+            const providedDate = new Date(expiryDate);
+            if (Number.isNaN(providedDate.getTime())) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues: [
+                        {
+                            severity: 'error',
+                            field: 'expiry_date',
+                            message: 'Invalid expiry date format',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Provide a valid date format'],
+                };
+            }
+
+            // Compare against each found expiry date
+            const issues: ValidationIssue[] = [];
+            let hasMatch = false;
+
+            for (const field of expiryFields) {
+                const parsedExpiryDate = field.value_date || field.value_text;
+                if (!parsedExpiryDate) continue;
+
+                const referenceDate = new Date(parsedExpiryDate);
+                if (Number.isNaN(referenceDate.getTime())) {
+                    this.logger.warn(`Invalid date format in ${field.document_type}: ${parsedExpiryDate}`);
+                    continue;
+                }
+
+                // Compare dates (ignore time component)
+                const providedDateOnly = new Date(providedDate.toISOString().split('T')[0]);
+                const referenceDateOnly = new Date(referenceDate.toISOString().split('T')[0]);
+
+                if (providedDateOnly.getTime() === referenceDateOnly.getTime()) {
+                    hasMatch = true;
+                    break;
+                }
+
+                // Calculate difference in days
+                const diffTime = Math.abs(providedDateOnly.getTime() - referenceDateOnly.getTime());
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                issues.push({
+                    severity: diffDays <= 7 ? 'warning' : 'error',
+                    field: 'expiry_date',
+                    message: `Expiry date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but ${field.document_type} shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
+                    expected: referenceDate.toISOString().split('T')[0],
+                    actual: providedDate.toISOString().split('T')[0],
+                    autoFixable: false,
+                });
+            }
+
+            // Add multiple value warning if present
+            if (multipleValueWarning) {
+                issues.push(multipleValueWarning);
+            }
+
+            if (hasMatch) {
+                return {
+                    isValid: true,
+                    confidence: 'high',
+                    issues: multipleValueWarning ? [multipleValueWarning] : [],
+                    suggestions: [],
+                };
+            }
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues,
+                suggestions: [
+                    'Verify the expiry date matches the information in BatchCertificate or ReceivingInspectionForm',
+                ],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating expiry date: ${err.message}`, err.stack);
+            return this.createErrorResult('expiry_date', `Validation error: ${err.message}`);
+        }
+    }
+
+    /**
+     * Check if field value contains multiple comma-separated values
+     * Returns a warning issue if multiple values are detected
+     */
+    private createMultipleValueWarning(fieldName: string, fieldValue: string): ValidationIssue | null {
+        if (!fieldValue || !fieldValue.includes(',')) {
+            return null;
+        }
+
         return {
-            isValid: true,
-            confidence: 'low',
-            issues: [],
-            suggestions: [],
+            severity: 'warning',
+            field: fieldName,
+            message: `Multiple values extracted for ${fieldName}: ${fieldValue}`,
+            autoFixable: false,
         };
+    }
+
+    /**
+     * Add multiple value warning to validation result if applicable
+     */
+    private addMultipleValueWarning(
+        result: ValidationResult,
+        fieldName: string,
+        fieldValue: string,
+    ): ValidationResult {
+        const warning = this.createMultipleValueWarning(fieldName, fieldValue);
+        if (warning) {
+            return {
+                ...result,
+                issues: [...result.issues, warning],
+            };
+        }
+        return result;
     }
 
     /**
@@ -350,7 +522,10 @@ export class FieldValidationService {
         }
 
         // Delegate to ProductValidator
-        return this.productValidator.validateDinNpn(shipment.productId, parsedDinNpn, options);
+        const result = await this.productValidator.validateDinNpn(shipment.productId, parsedDinNpn, options);
+        
+        // Add multiple value warning if applicable
+        return this.addMultipleValueWarning(result, 'din_npn', parsedDinNpn);
     }
 
     /**
@@ -472,8 +647,43 @@ export class FieldValidationService {
 
     /**
      * Validate batch/lot numbers across documents
+     * For PhysicalInspectionPhoto documents, uses specialized validation
      */
     async validateCrossDocumentLotNumber(
+        documentId: string,
+        parsedLotNumber: string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, document, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('lot_number', error || 'Shipment not found');
+        }
+
+        // Check if this is a PhysicalInspectionPhoto document
+        if ((document as any)?.type === 'PhysicalInspectionPhoto') {
+            return this.validatePhysicalInspectionLotNumber(documentId, parsedLotNumber, options);
+        }
+
+        // Delegate to DocumentValidator for other document types
+        const result = await this.documentValidator.validateLotNumberConsistency(
+            (shipment as any).id,
+            documentId,
+            parsedLotNumber,
+            this.shipmentsRepo.manager,
+            options,
+        );
+        
+        // Add multiple value warning if applicable
+        return this.addMultipleValueWarning(result, 'lot_number', parsedLotNumber);
+    }
+
+    /**
+     * Validate lot number for PhysicalInspectionPhoto documents
+     * Checks metadata fields like metadata.batch_lot_number, metadata.manufacturer_lot_number
+     * instead of the 'lot_number' field
+     */
+    async validatePhysicalInspectionLotNumber(
         documentId: string,
         parsedLotNumber: string,
         options?: ValidationOptions,
@@ -484,14 +694,79 @@ export class FieldValidationService {
             return this.createErrorResult('lot_number', error || 'Shipment not found');
         }
 
-        // Delegate to DocumentValidator
-        return this.documentValidator.validateLotNumberConsistency(
-            (shipment as any).id,
-            documentId,
-            parsedLotNumber,
-            this.shipmentsRepo.manager,
-            options,
-        );
+        // Check for multiple values first
+        const multipleValueWarning = this.createMultipleValueWarning('lot_number', parsedLotNumber);
+
+        try {
+            // Query for lot number fields from other documents (excluding 'lot_number' field)
+            // Look for metadata fields that contain 'lot' or 'batch'
+            const lotFields = await this.shipmentsRepo.manager.query(
+                `SELECT dpf.field_key, dpf.value_text, sd.type as document_type, sd.id as document_id
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = $1
+                   AND sd.id != $2
+                   AND dpf.field_key != 'lot_number'
+                   AND (dpf.field_key ILIKE '%lot%' OR dpf.field_key ILIKE '%batch%')
+                   AND dpf.value_text IS NOT NULL
+                   AND dpf.value_text != ''`,
+                [shipment.id, documentId],
+            );
+
+            if (!lotFields || lotFields.length === 0) {
+                return {
+                    isValid: true,
+                    confidence: 'low',
+                    issues: multipleValueWarning ? [multipleValueWarning] : [],
+                    suggestions: ['No lot/batch number fields found in other documents to compare against'],
+                };
+            }
+
+            // Check if parsed lot number matches any found lot numbers
+            const matchingFields = lotFields.filter(
+                (field: any) => field.value_text?.trim().toLowerCase() === parsedLotNumber.trim().toLowerCase(),
+            );
+
+            if (matchingFields.length > 0) {
+                return {
+                    isValid: true,
+                    confidence: 'high',
+                    issues: multipleValueWarning ? [multipleValueWarning] : [],
+                    suggestions: [],
+                };
+            }
+
+            // No match found - check if there are conflicting lot numbers
+            const uniqueLotNumbers = [...new Set(lotFields.map((f: any) => f.value_text?.trim()))].filter(Boolean);
+
+            const issues: ValidationIssue[] = [
+                {
+                    severity: 'warning',
+                    field: 'lot_number',
+                    message: `Lot number does not match other documents. Found: ${uniqueLotNumbers.join(', ')}`,
+                    expected: uniqueLotNumbers[0],
+                    actual: parsedLotNumber.trim(),
+                    autoFixable: false,
+                },
+            ];
+
+            if (multipleValueWarning) {
+                issues.push(multipleValueWarning);
+            }
+
+            return {
+                isValid: false,
+                confidence: 'medium',
+                issues,
+                suggestions: [
+                    'Verify the lot/batch number matches other documents in the shipment',
+                    `Expected one of: ${uniqueLotNumbers.join(', ')}`,
+                ],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating PhysicalInspection lot number: ${err.message}`, err.stack);
+            return this.createErrorResult('lot_number', `Validation error: ${err.message}`);
+        }
     }
 
     /**
@@ -894,5 +1169,295 @@ export class FieldValidationService {
             ],
             suggestions: [],
         };
+    }
+
+    /**
+     * PIP: Validate brand_product_name against MPD product name
+     */
+    async validatePipBrandProductName(
+        documentId: string,
+        parsedBrandProductName: string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment || !shipment.productId) {
+            return this.createErrorResult('brand_product_name', error || 'Product not linked to shipment');
+        }
+
+        // Reuse product consistency validation
+        return this.productValidator.validateProductConsistency(
+            shipment.productId,
+            parsedBrandProductName,
+            options,
+            documentId,
+            shipment.id,
+            this.shipmentsRepo.manager,
+        );
+    }
+
+    /**
+     * PIP: Validate packaging component code and revision against packaging_components table
+     */
+    async validatePipPackagingComponent(
+        documentId: string,
+        codeAndRevision: string,
+        options?: ValidationOptions,
+        componentType?: string,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment || !shipment.productId) {
+            return this.createErrorResult('packaging_component', error || 'Product not linked to shipment');
+        }
+
+        // Skip validation if value is empty, null, or 'NIA'
+        if (!codeAndRevision || codeAndRevision === 'NIA' || codeAndRevision.trim() === '') {
+            return {
+                isValid: true,
+                confidence: 'high',
+                issues: [],
+                suggestions: [],
+            };
+        }
+
+        // Component type must be provided for new schema
+        if (!componentType) {
+            return this.createErrorResult('packaging_component', 'Component type not specified');
+        }
+
+        // Extract code and revision from format like "7751-0092-449 (Rev-02-21)"
+        const match = codeAndRevision.match(/^([^\s(]+)(?:\s*\(Rev-([^)]+)\))?/);
+        if (!match) {
+            return {
+                isValid: false,
+                confidence: 'medium',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'packaging_component',
+                        message: `Could not parse code and revision from: ${codeAndRevision}`,
+                        actual: codeAndRevision,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Expected format: CODE (Rev-REVISION) or just CODE'],
+            };
+        }
+
+        const code = match[1];
+        const revision = match[2] || null;
+
+        // Query packaging_components table
+        const packagingComponents = await this.shipmentsRepo.manager.query(
+            `SELECT component_type, component_number_code, revision
+             FROM packaging_components
+             WHERE product_id = $1 AND deleted_at IS NULL`,
+            [shipment.productId],
+        );
+
+        if (!packagingComponents || packagingComponents.length === 0) {
+            return {
+                isValid: false,
+                confidence: 'low',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'packaging_component',
+                        message: 'No packaging components found in MPD for this product',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Add packaging components to the Master Product Database'],
+            };
+        }
+
+        // Find matching component by type and code
+        const matchingComponent = packagingComponents.find(
+            (pc: any) =>
+                pc.component_type === componentType &&
+                pc.component_number_code === code,
+        );
+
+        if (!matchingComponent) {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'packaging_component',
+                        message: `Packaging component not found in MPD: ${componentType} - ${code}`,
+                        expected: packagingComponents
+                            .map((pc: any) => `${pc.component_type}: ${pc.component_number_code}`)
+                            .join(', '),
+                        actual: `${componentType}: ${code}`,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Verify the component type and code match the Master Product Database'],
+            };
+        }
+
+        // Check revision if provided
+        if (revision && matchingComponent.revision && matchingComponent.revision !== revision) {
+            return {
+                isValid: false,
+                confidence: 'medium',
+                issues: [
+                    {
+                        severity: 'warning',
+                        field: 'packaging_component',
+                        message: `Revision mismatch for ${componentType}`,
+                        expected: matchingComponent.revision,
+                        actual: revision,
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: [
+                    `Expected revision: ${matchingComponent.revision}`,
+                    'Verify if this is an outdated revision or update the MPD',
+                ],
+            };
+        }
+
+        return {
+            isValid: true,
+            confidence: 'high',
+            issues: [],
+            suggestions: [],
+        };
+    }
+
+    /**
+     * Validate PIP Label Code against packaging_components table
+     * Validates Primary Label component_number_code for the product
+     */
+    async validatePipLabelCode(
+        documentId: string,
+        parsedLabelCode: string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment || !shipment.productId) {
+            return this.createErrorResult('pip_label_code', error || 'Product not linked to shipment');
+        }
+
+        if (!parsedLabelCode || parsedLabelCode.trim() === '') {
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues: [
+                    {
+                        severity: 'error',
+                        field: 'pip_label_code',
+                        message: 'Label code is required',
+                        autoFixable: false,
+                    },
+                ],
+                suggestions: ['Provide a valid label code'],
+            };
+        }
+
+        // Check for multiple values (comma-separated)
+        const multipleValueWarning = this.createMultipleValueWarning('label_code', parsedLabelCode);
+
+        try {
+            // Query packaging_components for Primary Label
+            const primaryLabels = await this.shipmentsRepo.manager.query(
+                `SELECT component_number_code, revision, is_current_version
+                 FROM packaging_components
+                 WHERE product_id = $1
+                   AND component_type = 'Primary Label'
+                   AND deleted_at IS NULL
+                 ORDER BY is_current_version DESC, created_at DESC`,
+                [shipment.productId],
+            );
+
+            if (!primaryLabels || primaryLabels.length === 0) {
+                const issues: ValidationIssue[] = [
+                    {
+                        severity: 'warning',
+                        field: 'pip_label_code',
+                        message: 'No Primary Label packaging components found in Master Product Database',
+                        autoFixable: false,
+                    },
+                ];
+                if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues,
+                    suggestions: ['Add Primary Label packaging component to the Master Product Database'],
+                };
+            }
+
+            // Check if parsed label code matches any Primary Label
+            const matchingLabel = primaryLabels.find(
+                (label: any) => label.component_number_code?.trim() === parsedLabelCode.trim(),
+            );
+
+            if (matchingLabel) {
+                // Check if it's the current version
+                if (!matchingLabel.is_current_version) {
+                    const issues: ValidationIssue[] = [
+                        {
+                            severity: 'warning',
+                            field: 'pip_label_code',
+                            message: 'Label code matches but is not the current version',
+                            expected: primaryLabels.find((l: any) => l.is_current_version)?.component_number_code,
+                            actual: parsedLabelCode.trim(),
+                            autoFixable: false,
+                        },
+                    ];
+                    if (multipleValueWarning) issues.push(multipleValueWarning);
+
+                    return {
+                        isValid: true,
+                        confidence: 'medium',
+                        issues,
+                        suggestions: [
+                            `Current version: ${primaryLabels.find((l: any) => l.is_current_version)?.component_number_code || 'Not found'}`,
+                        ],
+                    };
+                }
+
+                return {
+                    isValid: true,
+                    confidence: 'high',
+                    issues: multipleValueWarning ? [multipleValueWarning] : [],
+                    suggestions: [],
+                };
+            }
+
+            // No match found
+            const currentLabel = primaryLabels.find((l: any) => l.is_current_version);
+            const issues: ValidationIssue[] = [
+                {
+                    severity: 'error',
+                    field: 'pip_label_code',
+                    message: `Label code does not match any Primary Label in Master Product Database`,
+                    expected: currentLabel?.component_number_code || primaryLabels[0]?.component_number_code,
+                    actual: parsedLabelCode.trim(),
+                    autoFixable: false,
+                },
+            ];
+            if (multipleValueWarning) issues.push(multipleValueWarning);
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues,
+                suggestions: [
+                    `Expected label code: ${currentLabel?.component_number_code || primaryLabels[0]?.component_number_code}`,
+                    'Verify the label code matches the Master Product Database',
+                ],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating PIP label code: ${err.message}`, err.stack);
+            return this.createErrorResult('pip_label_code', `Validation error: ${err.message}`);
+        }
     }
 }

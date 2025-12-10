@@ -4,17 +4,17 @@ An automated document processing pipeline that combines OCR (AWS Textract) and E
 
 ## Overview
 
-This system processes PDF and Excel documents through a serverless pipeline that:
-1. **Detects file type** automatically (PDF, XLS, XLSX) via extension and MIME validation
+This system processes PDF, Excel, and JPEG documents through a serverless pipeline that:
+1. **Detects file type** automatically (PDF, XLS, XLSX, JPEG) via extension and MIME validation
 2. **Extracts text/data** using appropriate method:
-   - **PDFs**: AWS Textract OCR (handles 73-page documents in ~90s)
+   - **PDFs/JPEGs**: AWS Textract OCR (handles 73-page documents in ~90s)
    - **Excel files**: Pandas-based parsing with intelligent header detection and markdown conversion
 3. Extracts structured data matching a user-provided JSON Schema using Google Gemini 2.5 Pro (~220s)
 4. Stores results in S3 and provides status tracking via DynamoDB
 5. Exposes a REST API for asynchronous job management
 
 **Key Features:**
-- ✅ Multi-format support: PDF, XLS, XLSX with automatic file type detection
+- ✅ Multi-format support: PDF, XLS, XLSX, JPEG with automatic file type detection
 - ✅ Async processing with AWS Step Functions orchestration
 - ✅ Modular architecture (swap OCR or LLM providers easily)
 - ✅ JSON Schema-driven extraction
@@ -28,6 +28,7 @@ This system processes PDF and Excel documents through a serverless pipeline that
 - ✅ Webhook notifications for job completion/failure
 - ✅ Comprehensive error handling and observability
 - ✅ LocalStack support for local development
+- ✅ **Document Consolidation**: Merge multiple OCR extractions into a single "Golden Record" with LLM-based conflict resolution
 
 ## Architecture
 
@@ -46,27 +47,27 @@ This system processes PDF and Excel documents through a serverless pipeline that
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │               Step Functions State Machine (with Feedback Loop)              │
 │                                                                              │
-│                  ┌──────────┐                                                │
-│                  │File Type │                                                │
-│                  │Detection │                                                │
-│                  └──────────┘                                                │
-│                     │  │                                                     │
-│         PDF ────────┘  └────── XLS/XLSX                                      │
-│          │                      │                                            │
-│          ▼                      ▼                                            │
-│   ┌─────────┐             ┌────────────┐                                     │
-│   │Doc Type │             │  XLS to    │                                     │
-│   │Validate │             │  Markdown  │                                     │
-│   └────┬────┘             └─────┬──────┘                                     │
-│        │                        │                                            │
-│        ▼                        │                                            │
-│     ┌─────┐                     │                                            │
-│     │ OCR │                     │                                            │
-│     │Task │                     │                                            │
-│     └──┬──┘                     │                                            │
-│        │                        │                                            │
-│        └───────┬────────────────┘                                            │
-│                ▼                                                             │
+│                       ┌──────────┐                                           │
+│                       │File Type │                                           │
+│                       │Detection │                                           │
+│                       └──────────┘                                           │
+│                      /     │      \                                          │
+│           PDF ──────┘      │       └────── XLS/XLSX                          │
+│            │             JPEG                 │                              │
+│            ▼               │                  ▼                              │
+│     ┌─────────┐            │           ┌────────────┐                        │
+│     │Doc Type │            │           │  XLS to    │                        │
+│     │Validate │            │           │  Markdown  │                        │
+│     └────┬────┘            │           └─────┬──────┘                        │
+│          └───────┬─────────┴─────────────────┘                               │
+│                  ▼                                                           │
+│               ┌─────┐                                                        │
+│               │ OCR │                                                        │
+│               │Task │                                                        │
+│               └──┬──┘                                                        │
+│                  │                                                           │
+│                  │                                                           │
+│                  ▼                                                           │
 │              ┌─────┐  ┌────────┐  ┌────────┐  ┌────────┐                     │
 │              │ LLM │─▶│  LLM   │─▶│Persist │─▶│Webhook │                     │
 │              │Task │◀─│Validate│  │  Task  │  │  Task  │                     │
@@ -81,20 +82,22 @@ This system processes PDF and Excel documents through a serverless pipeline that
      ▼            ▼           ▼               ▼
 ┌─────────┐  ┌────────┐   ┌────────┐   ┌──────────────┐
 │   S3    │  │Gemini  │   │   S3   │   │Client Webhook│
-│(PDF/XLS)│  │  API   │   │ (JSON) │   │   Endpoint   │
-└─────────┘  └────────┘   └────────┘   └──────────────┘
+│(PDF/XLS/│  │  API   │   │ (JSON) │   │   Endpoint   │
+│  JPEG)  │  └────────┘   └────────┘   └──────────────┘
+└─────────┘
 ```
 
 **Components:**
 - **API Handler**: Validates requests (including JSON Schema Draft 7 validation), creates jobs, starts Step Functions
-- **File Type Detection Task**: Automatically detects document type (PDF, XLS, XLSX)
+- **File Type Detection Task**: Automatically detects document type (PDF, XLS, XLSX, JPEG)
   - Uses file extension + MIME type validation
   - Routes to appropriate processing path via Choice state
   - Updates DynamoDB with detected `inputType`
 - **Choice State**: Routes documents based on detected file type
   - **PDF path**: → Doc Type Validation → OCR Task → LLM
+  - **JPEG path**: → OCR Task → LLM
   - **Excel path**: → XLS to Markdown Task → LLM
-- **OCR Task** (PDF only): Uses AWS Textract (async API) with Textractor library for markdown extraction
+- **OCR Task** (PDF/JPEG): Uses AWS Textract (async API) with Textractor library for markdown extraction
   - Lambda Layer: Textractor + pandas (~32MB) for `to_markdown()` support
   - Features: TABLES, FORMS, LAYOUT, SIGNATURES for structured text extraction
 - **XLS to Markdown Task** (Excel only): Converts Excel files to markdown format
@@ -299,6 +302,7 @@ curl -X POST "${API_ENDPOINT}/jobs" \
 
 **Supported File Types:**
 - **PDF**: `.pdf` files (uses OCR via Textract)
+- **JPEG**: `.jpeg`, `.jpg` files (uses OCR via Textract)
 - **Excel**: `.xls`, `.xlsx` files (uses pandas-based parsing)
 
 **Schema Requirements:**
@@ -329,6 +333,7 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
   "callbackUrl": "https://webhook.site/your-unique-id",
   "webhookDelivered": true,
   "webhookDeliveredAt": "2025-10-03T14:32:15Z",
+  "inputType": "PDF",
   "confidence": 98.97,
   "resultUrl": "s3://doc-pipe-poc-bucket/results/abc123def456/extracted-data.json",
   "ocrProcessingTimeSeconds": 92.5,
@@ -358,6 +363,7 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
   "callbackUrl": "https://webhook.site/your-unique-id",
   "webhookDelivered": true,
   "webhookDeliveredAt": "2025-10-03T14:35:20Z",
+  "inputType": "PDF",
   "confidence": 97.50,
   "resultUrl": "s3://doc-pipe-poc-bucket/results/def789ghi012/extracted-data.json",
   "ocrProcessingTimeSeconds": 88.3,
@@ -382,8 +388,13 @@ curl "${API_ENDPOINT}/jobs/abc123def456"
 **Status Values:**
 - `PENDING`: Job queued, not started
 - `RUNNING`: OCR or LLM processing in progress
-- `COMPLETED`: Processing finished, results available (check `validationResult` and `docTypeValidation` for quality)
+- `COMPLETED`: Processing finished, results available (check `validationResult` for quality; `docTypeValidation` available for PDFs)
 - `FAILED`: Processing failed due to technical error, see `errorMessage`
+
+**Note on Optional Fields:**
+- `confidence`, `ocrProcessingTimeSeconds`: Only present for PDF/JPEG (OCR path)
+- `docTypeValidation`: Only present for PDF
+- Excel files (XLS/XLSX) do not include OCR-related fields
 
 ### Retrieve Results
 
@@ -401,12 +412,13 @@ cat result.json | jq .
 
 When your job completes or fails, the system automatically POSTs to your `callbackUrl`:
 
-**Success Payload:**
+**Success Payload (PDF example):**
 ```json
 {
   "jobId": "abc123def456",
   "status": "COMPLETED",
   "timestamp": "2025-10-03T14:32:15Z",
+  "inputType": "PDF",
   "confidence": 98.97,
   "resultUrl": "s3://bucket/results/abc123def456/extracted-data.json",
   "ocrProcessingTimeSeconds": 92.5,
@@ -530,6 +542,121 @@ Complete conversation history (all retry attempts) is stored in S3:
 - Analyze validation failure patterns
 - Train/improve extraction prompts
 - Audit trail for compliance
+
+## Document Consolidation
+
+The consolidation pipeline produces a single "Golden Record" from multiple OCR extractions of the same physical product (e.g., medication blister packs captured from different angles or lighting conditions).
+
+### How It Works
+
+1. **Input**: JSON file containing an array of extraction results from the same product
+2. **LLM Analysis**: Gemini analyzes all extractions to identify conflicts and OCR errors
+3. **Conflict Resolution**: Uses schema validation rules (regex patterns) to determine trustworthy values
+4. **Warning Flags**: Unresolvable conflicts are flagged with `hasWarning: true` and `warningMessage` for human review
+5. **Golden Record**: Single consolidated output with the most accurate values
+
+### Create a Consolidation Job
+
+```bash
+# Get the API endpoint
+API_ENDPOINT=$(aws --endpoint-url=http://localhost:4566 lambda get-function-url-config \
+  --function-name api-handler --query 'FunctionUrl' --output text 2>/dev/null | sed 's:/*$::')
+
+# Create a consolidation job
+curl -X POST "${API_ENDPOINT}/consolidation-jobs" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fileUrl": "s3://doc-pipe-poc-bucket/extractions/blister-extractions.json",
+    "callbackUrl": "https://webhook.site/your-unique-id",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "din": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string", "pattern": "^[0-9]{8}$"},
+            "hasWarning": {"type": "boolean"},
+            "warningMessage": {"type": "string"}
+          }
+        },
+        "lotNumber": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string"},
+            "hasWarning": {"type": "boolean"},
+            "warningMessage": {"type": "string"}
+          }
+        },
+        "expiryDate": {
+          "type": "object",
+          "properties": {
+            "value": {"type": "string", "format": "date"},
+            "hasWarning": {"type": "boolean"},
+            "warningMessage": {"type": "string"}
+          }
+        }
+      }
+    }
+  }'
+```
+
+### Input File Format
+
+The `fileUrl` must point to a JSON file with this structure:
+
+```json
+{
+  "documents": [
+    {
+      "din": "02248123",
+      "lotNumber": "ABC123",
+      "expiryDate": "2025-12"
+    },
+    {
+      "din": "022481Z3",
+      "lotNumber": "A8C123",
+      "expiryDate": "2025-12"
+    }
+  ]
+}
+```
+
+### Example Output (Golden Record)
+
+```json
+{
+  "din": {
+    "value": "02248123",
+    "hasWarning": false,
+    "warningMessage": null
+  },
+  "lotNumber": {
+    "value": "ABC123",
+    "hasWarning": true,
+    "warningMessage": "Conflicting values: 'ABC123' vs 'A8C123'. Selected 'ABC123' based on pattern consistency."
+  },
+  "expiryDate": {
+    "value": "2025-12",
+    "hasWarning": false,
+    "warningMessage": null
+  }
+}
+```
+
+### Conflict Resolution Strategy
+
+The LLM applies these rules in order of priority:
+
+1. **Schema Validation**: Values matching regex patterns (e.g., DIN: `^[0-9]{8}$`) are preferred
+2. **Majority Vote**: When 3+ extractions agree, that value is selected
+3. **OCR Error Correction**: Common OCR mistakes are identified (O↔0, l↔1, Z↔2, B↔8)
+4. **Flagging**: When no confident resolution exists, `hasWarning: true` is set
+
+### Use Cases
+
+- **Pharmaceutical**: Consolidate medication package data from multiple camera angles
+- **Manufacturing**: Merge serial number readings from different lighting conditions
+- **Quality Control**: Reconcile product specifications from multiple inspection points
 
 ## Development Workflow
 

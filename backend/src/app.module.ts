@@ -17,11 +17,13 @@ import { EventsModule } from './modules/events/events.module';
 import { ContactsModule } from './modules/contacts';
 import { OrganizationsModule } from './modules/organizations';
 import { ProductsModule } from './modules/products';
+import { ConfirmatoryTestingModule } from '@qc/modules/confirmatory-testing';
 import { CaslModule } from '@qc/modules/casl/casl.module';
 import appConfig from './core/config/app.config';
 import { AppThrottlerModule } from './core/throttler/throttler.module';
 import { ConfigKey } from '@qc/core/enums';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ClientInformationRecordsModule } from '@qc/modules/client-information-records';
 import { WarehousesModule } from './modules/warehouses/warehouses.module';
 import { SopsModule } from './modules/sops/sops.module';
@@ -78,6 +80,7 @@ import { ShipmentsModule } from './modules/shipments/shipments.module';
                 };
             },
         }),
+        ScheduleModule.forRoot(),
         EventEmitterModule.forRoot(),
         AppThrottlerModule,
         ClsModule.forRoot({
@@ -96,6 +99,7 @@ import { ShipmentsModule } from './modules/shipments/shipments.module';
         ContactsModule,
         OrganizationsModule,
         ProductsModule,
+        ConfirmatoryTestingModule,
         WarehousesModule,
         SopsModule,
         ClientInformationRecordsModule,

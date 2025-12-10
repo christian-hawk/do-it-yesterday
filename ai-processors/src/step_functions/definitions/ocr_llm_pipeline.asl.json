@@ -53,7 +53,7 @@
             "Type": "Choice",
             "Choices": [
                 {
-                    "Comment": "PDF documents goes to DocTypeValidation",
+                    "Comment": "PDF documents go to DocTypeValidation",
                     "Next": "DocTypeValidationTask",
                     "Variable": "$.fileTypeDetection.inputType",
                     "StringMatches": "PDF"
@@ -71,13 +71,19 @@
                             "StringMatches": "XLSX"
                         }
                     ]
+                },
+                {
+                    "Comment": "JPG goes to OCRTask direclty",
+                    "Variable": "$.fileTypeDetection.inputType",
+                    "StringMatches": "JPEG",
+                    "Next": "OCRTask"
                 }
             ]
         },
         "Xls2MarkdownTask": {
             "Type": "Task",
             "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:xls-to-markdown-task",
-            "Next": "InitializeRetryCounter",
+            "Next": "Xls2MarkdownMap",
             "Catch": [
                 {
                     "ErrorEquals": [
@@ -88,6 +94,12 @@
                 }
             ],
             "ResultPath": "$.xls2MarkdownResult"
+        },
+        "Xls2MarkdownMap": {
+            "Type": "Pass",
+            "QueryLanguage": "JSONata",
+            "Output": "{% $merge([$states.input, {\"inputS3Key\": $states.input.xls2MarkdownResult.s3_markdown_key}]) %}",
+            "Next": "InitializeRetryCounter"
         },
         "DocTypeValidationTask": {
             "Type": "Task",
@@ -108,7 +120,7 @@
             "Type": "Task",
             "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:ocr-task",
             "ResultPath": "$.ocrResult",
-            "Next": "InitializeRetryCounter",
+            "Next": "OCRTaskMap",
             "Catch": [
                 {
                     "ErrorEquals": [
@@ -118,6 +130,12 @@
                     "Next": "HandleFailure"
                 }
             ]
+        },
+        "OCRTaskMap": {
+            "Type": "Pass",
+            "QueryLanguage": "JSONata",
+            "Output": "{% $merge([$states.input, {\"inputS3Key\": $states.input.ocrResult.s3_raw_result_key}]) %}",
+            "Next": "InitializeRetryCounter"
         },
         "InitializeRetryCounter": {
             "Type": "Pass",
