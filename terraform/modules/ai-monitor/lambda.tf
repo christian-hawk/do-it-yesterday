@@ -81,15 +81,12 @@ resource "aws_lambda_function" "this" {
   source_code_hash = archive_file.tg_config_lambda_zip.output_base64sha256
   timeout          = 300
   environment {
-    variables = merge(
-      var.env_vars,
-      {
+    variables ={
         TASK_DEFINITION_ARN = aws_ecs_task_definition.this.arn
         TARGET_GROUP_ARN    = aws_lb_target_group.this.arn
         ECS_CLUSTER_ARN     = var.ecs_cluster_arn
         CONTAINER_PORT      = tostring(var.container_port)
       }
-    )
   }
   tags = merge({
     "Name" = "${var.environment}-${var.name}-tg-config"

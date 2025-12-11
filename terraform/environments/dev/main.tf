@@ -637,14 +637,23 @@ module "ai_monitor" {
   environment     = var.environment
   name            = var.name
   sns_emails      = ["injedm@gmail.com"]
-  # ecr_image_url   = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/ai-monitor:latest"
-  ecr_image_url   = "nginx:latest"
+  ecr_image_url   = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/ai-tests:latest"
   schedule_cron   = "cron(0 12 * * ? *)" # daily at 12:00 UTC
   vpc_id          = module.vpc.vpc_id
   subnets         = module.vpc.subnet_ids_private
   security_groups = [module.security_groups.security_group_info["ecs_security_group"].id]
-  container_port  = 80
+  container_port  = 9999
   desired_count   = 1
   alb_rule_priority = 1200
   alb_security_group_id = module.security_groups.security_group_info["ecs_load_balancer_security_group"].id
+  env_vars = {
+    AWS_REGION = var.region,
+    USE_NGROK = "false",
+    WEBHOOK_URL = "ai-monitor-webhook-url-placeholder",
+    WEBHOOK_PUBLIC_URL = "https://${var.environment}-${var.name}-ai-monitor.onteammateai.com:1443/",
+    PYTEST_HTTPSERVER_PORT = "9999",
+    BUCKET_NAME = "${var.environment}-${var.name}-pdf-parser",
+    JOBS_TABLE_NAME = module.pdf_parser.jobs_table_name,
+    API_BASE_URL = module.pdf_parser.api_handler_function_url,
+  }
 }
