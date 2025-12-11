@@ -64,16 +64,6 @@ if [ $EXIT_CODE -eq 0 ]; then
     echo "SUCCESS: All tests passed"
 else
     echo "FAILED: Some tests failed (exit code: $EXIT_CODE)"
-
-    # Send SNS notification if configured
-    if [ -n "$SNS_TOPIC_ARN" ]; then
-        echo "Sending failure notification to SNS..."
-        aws sns publish \
-            --topic-arn "$SNS_TOPIC_ARN" \
-            --subject "E2E Tests Failed - tai-qc-pipeline" \
-            --message "$(cat /tmp/pytest_output.txt | tail -100)" \
-            --region "${AWS_REGION:-eu-central-1}"
-    fi
 fi
 
 echo "Finished at: $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
