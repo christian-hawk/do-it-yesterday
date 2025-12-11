@@ -1,0 +1,137 @@
+{
+  "title": "Impossible Schema Title",
+  "type": "object",
+  "required": [
+    "flight_number",
+    "departure_airport",
+    "arrival_airport",
+    "departure_date",
+    "departure_time",
+    "passenger_name",
+    "booking_reference",
+    "seat_number",
+    "travel_class"
+  ],
+  "properties": {
+    "flight_number": {
+      "type": "string",
+      "description": "Flight number in IATA format (2 letters + 4 digits, e.g., AA1234)",
+      "pattern": "^[A-Z]{2}[0-9]{4}$"
+    },
+    "departure_airport": {
+      "type": "string",
+      "description": "IATA airport code for departure location (3 uppercase letters, e.g., JFK)",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "arrival_airport": {
+      "type": "string",
+      "description": "IATA airport code for arrival location (3 uppercase letters, e.g., LAX)",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "departure_date": {
+      "type": "string",
+      "description": "Departure date in ISO 8601 format (YYYY-MM-DD)",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "departure_time": {
+      "type": "string",
+      "description": "Departure time in 24-hour format (HH:MM)",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "arrival_date": {
+      "type": "string",
+      "description": "Arrival date in ISO 8601 format (YYYY-MM-DD)",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "arrival_time": {
+      "type": "string",
+      "description": "Arrival time in 24-hour format (HH:MM)",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "flight_duration": {
+      "type": "string",
+      "description": "Flight duration in hours and minutes (e.g., 2h 30m)",
+      "pattern": "^\\d+h \\d+m$"
+    },
+    "passenger_name": {
+      "type": "string",
+      "description": "Full name of the passenger (Last Name/First Name format)",
+      "pattern": "^[A-Z]+/[A-Z\\s]+$"
+    },
+    "document_number": {
+      "type": "string",
+      "description": "Passenger document or passport number"
+    },
+    "seat_number": {
+      "type": "string",
+      "description": "Seat assignment (e.g., 12A, 23F)",
+      "pattern": "^\\d{1,2}[A-K]$"
+    },
+    "travel_class": {
+      "type": "string",
+      "description": "Travel class/cabin",
+      "enum": ["Economy", "Premium Economy", "Business", "First Class"]
+    },
+    "baggage_allowance": {
+      "type": "string",
+      "description": "Checked baggage allowance (e.g., 2PC, 23KG)"
+    },
+    "booking_reference": {
+      "type": "string",
+      "description": "PNR (Passenger Name Record) or booking reference code",
+      "pattern": "^[A-Z0-9]{6}$"
+    },
+    "ticket_number": {
+      "type": "string",
+      "description": "Ticket number (13 digits)",
+      "pattern": "^\\d{13}$"
+    },
+    "gate": {
+      "type": "string",
+      "description": "Boarding gate (e.g., A12, B5)"
+    },
+    "terminal": {
+      "type": "string",
+      "description": "Airport terminal (e.g., Terminal 1, T2)"
+    },
+    "boarding_time": {
+      "type": "string",
+      "description": "Boarding time in 24-hour format (HH:MM)",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+    },
+    "flight_status": {
+      "type": "string",
+      "description": "Current status of the flight",
+      "enum": ["Scheduled", "Boarding", "Departed", "In Flight", "Landed", "Delayed", "Cancelled"]
+    },
+    "fare_amount": {
+      "type": "number",
+      "description": "Ticket fare amount",
+      "minimum": 0
+    },
+    "currency": {
+      "type": "string",
+      "description": "Currency code (ISO 4217)",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "payment_method": {
+      "type": "string",
+      "description": "Payment method used for purchase"
+    },
+    "issue_date": {
+      "type": "string",
+      "description": "Ticket issue date in ISO 8601 format (YYYY-MM-DD)",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "passenger_count": {
+      "type": "integer",
+      "description": "Total number of passengers on the flight (minimum 50 for commercial flights)",
+      "minimum": 50
+    },
+    "aircraft_type": {
+      "type": "string",
+      "description": "Type of aircraft used for the flight",
+      "enum": ["Boeing 737", "Airbus A320", "Boeing 777", "Boeing 787", "Airbus A350", "Airbus A380"]
+    }
+  }
+}

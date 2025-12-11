@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "Invoice",
+  "properties": {
+    "invoice_number": {
+      "type": "string",
+      "description": "Unique invoice identifier"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Invoice date"
+    },
+    "total": {
+      "type": "number",
+      "description": "Total invoice amount"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "description": {"type": "string"},
+          "quantity": {"type": "integer"},
+          "price": {"type": "number"}
+        },
+        "required": ["description", "quantity", "price"]
+      }
+    }
+  },
+  "required": ["invoice_number", "total"]
+}
