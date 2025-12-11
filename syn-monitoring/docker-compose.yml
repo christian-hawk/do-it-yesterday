@@ -13,7 +13,10 @@ services:
             - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
             # if not using ngrok, provide your webhook public url
             - WEBHOOK_PUBLIC_URL=${WEBHOOK_PUBLIC_URL}
-        
+
+            # internal port for pytest httpserver to listen to the webhook
+            - PYTEST_HTTPSERVER_PORT=${PYTEST_HTTPSERVER_PORT:-9999}
+    
             - AWS_REGION=${AWS_REGION:-eu-central-1}
             - BUCKET_NAME=${BUCKET_NAME:-dev-qc-pdf-parser}
             - JOBS_TABLE_NAME=${JOBS_TABLE_NAME:-dev-qc-jobs-table}

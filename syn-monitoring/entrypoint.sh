@@ -41,7 +41,7 @@ else
 fi
 
 # Configure environment for tests
-export PYTEST_HTTPSERVER_PORT=9999
+export PYTEST_HTTPSERVER_PORT=${PYTEST_HTTPSERVER_PORT:-9999}
 
 # Upload test fixtures to S3
 echo "Uploading test fixtures to S3..."
