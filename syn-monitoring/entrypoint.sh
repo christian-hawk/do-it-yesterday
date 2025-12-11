@@ -43,6 +43,10 @@ fi
 # Configure environment for tests
 export PYTEST_HTTPSERVER_PORT=9999
 
+# Upload test fixtures to S3
+echo "Uploading test fixtures to S3..."
+./tests/fixtures/upload_fixtures.sh
+
 # Run tests
 echo "Running e2e tests..."
 pytest tests/e2e -v --tb=short 2>&1
