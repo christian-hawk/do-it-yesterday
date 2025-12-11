@@ -562,7 +562,7 @@ module "shutdown_lambda" {
 
   }
 
-  shutdown_schedule_expression = "cron(0 0 * * ? *)"       # Every day at 00:00 UTC
+  shutdown_schedule_expression = "cron(0 4 * * ? *)"       # Daily 04:00 UTC (20:00 US Pacific to keep env up longer)
   wakeup_schedule_expression   = "cron(0 9 ? * MON-FRI *)" # Only Monday to Friday at 09:00 UTC
 
   apigw_custom_domains = [
@@ -617,4 +617,3 @@ module "pdf_parser_monitoring" {
 
   additional_tags = var.additional_tags
 }
-
