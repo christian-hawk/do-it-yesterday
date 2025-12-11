@@ -8,14 +8,12 @@ RUN apt-get update && apt-get install -y curl jq \
 
 WORKDIR /app
 
-COPY tests/e2e/requirements.txt ./
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Only tests 
-COPY tests/e2e/ ./tests/e2e/
-COPY tests/__init__.py ./tests/
+COPY ai-processors/tests/ ./tests/
 
-COPY tests/e2e/entrypoint.sh /entrypoint.sh
+COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
