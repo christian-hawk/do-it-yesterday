@@ -1,0 +1,122 @@
+"""
+End-to-End Tests for Consolidation Job Processing Pipeline
+
+Tests the complete workflow from job creation to result retrieval,
+"""
+
+import time
+
+import requests
+
+from .helpers import (
+    BUCKET_NAME,
+    API_BASE_URL,
+    POLLING_TIMEOUT,
+    poll_job_completion,
+    get_dynamodb_record,
+    load_schema,
+    get_result_from_s3,
+    get_job,
+    find_webhook_payload_by_job_id
+)
+
+class TestConsolidationJobProcessing:
+    """Test consolidation job processing end-to-end."""
+
+    def test_consolidation_job_full_pipeline(self, webhook_server):
+        """Test complete consolidation job pipeline from creation to webhook delivery.
+
+        Validates:
+        1. POST /consolidation-jobs creates job and returns 202
+        2. Step Functions execution starts with CONSOLIDATION state machine
+        3. LLM consolidates multiple documents into single result
+        4. Validation validates consolidated output against schema
+        5. Persistence saves to DynamoDB with inputType=CONSOLIDATION
+        6. Webhook delivers with correct CONSOLIDATION structure
+        """
+        consolidation_schema = load_schema("consolidation_schema")
+        schema = consolidation_schema["schema"]
+        file_url = f"s3://{BUCKET_NAME}/test-docs/documents.json"
+        callback_url = webhook_server.accessible_url
+
+        payload = {
+            "fileUrl": file_url,
+            "schema": schema,
+            "callbackUrl": callback_url
+        }
+
+        response = requests.post(
+            f"{API_BASE_URL}/consolidation-jobs",
+            json=payload,
+            headers={"Content-Type": "application/json"}
+        )
+
+        assert response.status_code == 202, \
+            f"Expected 202, got {response.status_code}: {response.text}"
+        create_response = response.json()
+
+        assert 'jobId' in create_response
+        assert create_response['status'] in ['PENDING', 'RUNNING']
+        job_id = create_response['jobId']
+
+        print(f"\n🔗 Testing consolidation job pipeline with job {job_id[:8]}...")
+
+        db_record = get_dynamodb_record(job_id)
+        assert db_record['status'] in ['PENDING', 'RUNNING']
+        assert db_record['fileUrl'] == file_url
+
+        final_job = poll_job_completion(job_id, timeout=POLLING_TIMEOUT)
+
+        assert final_job['status'] == 'COMPLETED'
+        assert 'resultUrl' in final_job
+        assert 'inputType' in final_job
+        assert final_job['inputType'] == 'CONSOLIDATION'
+
+        assert 'confidence' not in final_job or final_job.get('confidence') is None
+        assert 'ocrProcessingTimeSeconds' not in final_job \
+            or final_job.get('ocrProcessingTimeSeconds') is None
+        assert 'docTypeValidation' not in final_job
+
+        assert 'llmProcessingTimeSeconds' in final_job
+        assert final_job['llmProcessingTimeSeconds'] > 0
+
+        result = get_result_from_s3(final_job['resultUrl'])
+        assert isinstance(result, dict)
+
+        print("✅ Consolidation job processed successfully")
+        print(f"   Input Type: {final_job['inputType']}")
+        print(f"   LLM Time: {final_job['llmProcessingTimeSeconds']:.2f}s")
+
+        time.sleep(5)
+        final_job = get_job(job_id)
+
+        assert final_job.get("webhookDelivered")
+        assert len(webhook_server.log) >= 1
+
+        webhook_payload = find_webhook_payload_by_job_id(webhook_server, job_id)
+        assert webhook_payload is not None, f"No webhook payload found for job {job_id}"
+
+        assert webhook_payload["jobId"] == job_id
+        assert webhook_payload["status"] == "COMPLETED"
+        assert webhook_payload["inputType"] == "CONSOLIDATION"
+        assert "resultUrl" in webhook_payload
+        assert "timestamp" in webhook_payload
+
+        assert "confidence" not in webhook_payload or webhook_payload.get("confidence") is None
+        assert "ocrProcessingTimeSeconds" not in webhook_payload \
+            or webhook_payload.get("ocrProcessingTimeSeconds") is None
+        assert "docTypeValidation" not in webhook_payload
+
+        assert "llmProcessingTimeSeconds" in webhook_payload
+        assert "llmTokenUsage" in webhook_payload
+        assert "validationResult" in webhook_payload
+
+        assert webhook_payload["llmTokenUsage"]["prompt_tokens"] > 0
+        assert webhook_payload["llmTokenUsage"]["completion_tokens"] > 0
+
+        print("✅ Webhook payload verified for consolidation job")
+        print(f"   Status: {webhook_payload['status']}")
+        print(f"   Input Type: {webhook_payload['inputType']}")
+        print(f"   LLM Tokens: {webhook_payload['llmTokenUsage']['prompt_tokens']}+\
+            {webhook_payload['llmTokenUsage']['completion_tokens']}")
+        print(f"   Validation: {webhook_payload['validationResult']['validation_status']}")

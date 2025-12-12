@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/client-information-record.schema.json",
+  "title": "Client Information Record QR-043-5",
+  "type": "object",
+  "properties": {
+    "overview": {
+      "type": "object",
+      "properties": {
+        "services_information": {
+          "type": "object",
+          "properties": {
+            "type_of_service": { "type": "string" },
+            "client_name": { "type": "string" },
+            "address": { "type": "string" },
+            "website": { "type": "string", "format": "uri" },
+            "licensable_activity": {
+              "type": "object",
+              "properties": {
+                "importer": { "type": "boolean" },
+                "distributor": { "type": "boolean" },
+                "wholesaler": { "type": "boolean" },
+                "packager_labeller": { "type": "boolean" },
+                "marketing_only": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            },
+            "product_types": {
+              "type": "object",
+              "properties": {
+                "otc_drug": { "type": "boolean" },
+                "prescription_drug": { "type": "boolean" },
+                "ethical_drug": { "type": "boolean" },
+                "schedule_c": { "type": "boolean" },
+                "schedule_d": { "type": "boolean" },
+                "disinfectant": { "type": "boolean" },
+                "sap": { "type": "boolean" },
+                "nhp": { "type": "boolean" },
+                "medical_device": { "type": "boolean" },
+                "narcotic": { "type": "boolean" },
+                "controlled_drug": { "type": "boolean" },
+                "precursor": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            },
+            "product_storage": {
+              "type": "object",
+              "properties": {
+                "direct_ship": { "type": "boolean" },
+                "third_party_logistics": { "type": "boolean" },
+                "own_warehouse": { "type": "boolean" }
+              },
+              "additionalProperties": false
+            },
+            "main_contacts": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/contact" }
+            },
+            "client_quality_manual": {
+              "type": "object",
+              "properties": {
+                "send_to_client": { "type": "string", "enum": ["yes", "no", "na"] },
+                "format": {
+                  "type": "array",
+                  "items": { "type": "string", "enum": ["hard_copy", "ecopy", "none", "na"] }
+                },
+                "contact_name": { "type": "string" },
+                "contact_email": { "type": "string", "format": "email" }
+              }
+            },
+            "sop_training": {
+              "type": "object",
+              "properties": {
+                "delivery": {
+                  "type": "array",
+                  "items": { "type": "string", "enum": ["electronic", "onsite"] }
+                },
+                "arranged_by": { "type": "string" }
+              }
+            },
+            "notes": { "type": "string" }
+          },
+          "required": ["client_name"]
+        },
+        "importer": { "$ref": "#/$defs/org_section" },
+        "distributor": { "$ref": "#/$defs/org_section" },
+        "wholesaler": { "$ref": "#/$defs/org_section" },
+        "marketing_authorization_holder": { "$ref": "#/$defs/org_section" }
+      }
+    },
+    "sites": {
+      "type": "object",
+      "properties": {
+        "fabricator_manufacturer_supplier": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/org_section" }
+        },
+        "packager_labeller": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/org_section" }
+        },
+        "tester": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/org_section" }
+        }
+      }
+    },
+    "q_and_c_processes": {
+      "type": "object",
+      "properties": {
+        "disposition_process": { "$ref": "#/$defs/process" },
+        "health_canada_lot_release": { "$ref": "#/$defs/process" },
+        "complaints_process": { "$ref": "#/$defs/process" },
+        "pharmacovigilance": { "$ref": "#/$defs/process" },
+        "mandatory_problem_reporting": { "$ref": "#/$defs/process" },
+        "recall_process": { "$ref": "#/$defs/process" },
+        "temperature_excursion_post_release": { "$ref": "#/$defs/process" }
+      }
+    },
+    "warehouse": {
+      "type": "object",
+      "properties": {
+        "details": { "$ref": "#/$defs/org_section" },
+        "sops": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sop" }
+        },
+        "product_management": { "$ref": "#/$defs/process" },
+        "medical_device_release": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/process" }
+        },
+        "returns_process": { "$ref": "#/$defs/process" },
+        "destruction_process": { "$ref": "#/$defs/process" },
+        "inbound_shipping": { "$ref": "#/$defs/process" },
+        "outbound_shipping": { "$ref": "#/$defs/process" }
+      }
+    },
+    "review_approval": {
+      "type": "object",
+      "properties": {
+        "signature": { "type": "string" },
+        "date": { "type": "string", "format": "date" }
+      }
+    }
+  },
+  "$defs": {
+    "contact": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "position": { "type": "string" },
+        "email": { "type": "string", "format": "email" }
+      },
+      "required": ["name"]
+    },
+    "org_section": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "facility_license": {
+          "type": "object",
+          "properties": {
+            "del": { "type": "boolean" },
+            "nhp": { "type": "boolean" },
+            "mdel": { "type": "boolean" },
+            "dealers_license": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
+        "main_contacts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/contact" }
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "sop": {
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "number": { "type": "string" },
+        "revision": { "type": "string" },
+        "title": { "type": "string" }
+      }
+    },
+    "process": {
+      "type": "object",
+      "properties": {
+        "responsible_party": { "type": "string" },
+        "contacts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/contact" }
+        },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}
