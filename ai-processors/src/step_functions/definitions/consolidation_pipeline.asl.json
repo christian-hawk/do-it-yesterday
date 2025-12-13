@@ -59,7 +59,8 @@
                     "IntervalSeconds": 40,
                     "MaxAttempts": 50,
                     "BackoffRate": 1.5,
-                    "JitterStrategy": "FULL"
+                    "JitterStrategy": "FULL",
+                    "MaxDelaySeconds": 90
                 }
             ],
             "Catch": [
