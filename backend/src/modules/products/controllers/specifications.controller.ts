@@ -68,4 +68,23 @@ export class SpecificationsController {
     async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
         return await this.specificationsService.remove(id);
     }
+
+    @Get(':id/download-url')
+    @ApiOperation({ summary: 'Get signed download URL for a specification document' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Download URL generated successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                url: { type: 'string', description: 'Signed download URL' },
+                filename: { type: 'string', description: 'Document filename' },
+                expiresIn: { type: 'number', description: 'URL expiration time in seconds' },
+            },
+        },
+    })
+    async getDownloadUrl(@Param('id', ParseUUIDPipe) id: string): Promise<{ url: string; filename: string; expiresIn: number }> {
+        return this.specificationsService.getDocumentDownloadUrl(id);
+    }
 }
