@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Master Product Database",
-  "description": "Schema for extracting product data from the MPD Excel file. The LLM should group data by product, find all variants from Sheet1, and attach the corresponding test methods from the 'TMs...' sheets.",
+  "description": "Schema for extracting product data from the MPD Excel file. The LLM should group data by product, find all variants from Sheet1, and attach the corresponding test methods from the 'TMs...' sheets. NOTE: The LLM should not consider discontinued products.",
   "type": "object",
   "properties": {
     "client_organization_name": {

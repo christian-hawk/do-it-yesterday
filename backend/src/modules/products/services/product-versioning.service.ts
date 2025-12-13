@@ -230,6 +230,8 @@ export class ProductVersioningService {
             { key: 'general_comments', label: 'General Comments' },
         ];
 
+    
+
 
         for (const field of fieldsToTrack) {
             const oldValue = oldData[field.key];
@@ -268,9 +270,10 @@ export class ProductVersioningService {
         const oldRoleMap = new Map(oldRoles.map(role => [`${role.organizationId}_${role.roleType}`, role]));
         const newRoleMap = new Map(newRoles.map(role => [`${role.organizationId}_${role.roleType}`, role]));
 
+
         // Find added roles
         for (const newRole of newRoles) {
-            const key = `${newRole.organizationId}_${newRole.roleType}`;
+            const key = `${newRole.organizationId}_${newRole.role_type}`;
             if (!oldRoleMap.has(key)) {
                 changes.push({
                     productId,
@@ -280,7 +283,7 @@ export class ProductVersioningService {
                     fieldName: `organization_role_${newRole.id}`,
                     fieldLabel: `Organization Role: ${newRole.organizationName || 'Unknown'}`,
                     oldValue: undefined,
-                    newValue: `${newRole.organizationName} (${newRole.roleType})`,
+                    newValue: `${newRole.organizationName} (${newRole.role_type})`,
                     changeCategory: ChangeCategory.ORGANIZATION_ROLES,
                     createdBy: userId,
                 } as Partial<ProductVersionChangeEntity>);
@@ -503,31 +506,13 @@ export class ProductVersioningService {
         return JSON.stringify(value);
     }
 
-    /**
-     * Get all versions for a product (by name and client product number)
-     * Includes soft-deleted versions to show complete version history
-     */
-    async getVersionHistory(productName: string, clientProductNumber: string): Promise<any[]> {
-        // First, find the product by name and client product number
-        const queryConditions: any = {
-            productName,
-        };
-
-        if (clientProductNumber) {
-            queryConditions.clientProductNumber = clientProductNumber;
-        }
-
-        const product = await this.productRepository.findOne({
-            where: queryConditions,
-        });
-
-        if (!product) {
-            return [];
-        }
+  
+    async getVersionHistory(productId: string): Promise<any[]> {
+        
 
         // Get all version changes for this product
         const versionChanges = await this.productVersionChangeRepository.find({
-            where: { productId: product.id },
+            where: { productId },
             order: {
                 versionMajor: 'DESC',
                 versionMinor: 'DESC',
@@ -544,7 +529,7 @@ export class ProductVersioningService {
 
             if (!versionMap.has(versionKey)) {
                 versionMap.set(versionKey, {
-                    id: product.id,
+                    id: productId,
                     versionMajor: change.versionMajor,
                     versionMinor: change.versionMinor,
                     versionString: `${change.versionMajor}.${change.versionMinor}`,

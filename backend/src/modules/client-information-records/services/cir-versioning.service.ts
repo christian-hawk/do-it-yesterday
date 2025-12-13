@@ -230,18 +230,34 @@ export class CirVersioningService {
         // Track warehouse changes
         await this.trackWarehouseChanges(
             changes,
-            oldData.warehouse || [],
-            newData.warehouse || [],
+            oldData.warehouse,
+            newData.warehouse,
             newRecordId,
             versionMajor,
             versionMinor,
             userId,
         );
 
+        // Track warehouse product management changes
+        await this.trackWarehouseProductManagementChanges(
+            changes,
+            oldData.warehouseProductManagement,
+            newData.warehouseProductManagement,
+            newRecordId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
+
         // Save all changes
         if (changes.length > 0) {
+            this.logger.log(`Saving ${changes.length} changes for version ${versionMajor}.${versionMinor}:`,
+                changes.map(c => ({ fieldName: c.fieldName, fieldLabel: c.fieldLabel, changeType: c.changeType })));
             await manager.save('cir_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
+        } else {
+            this.logger.log(`No changes detected for version ${versionMajor}.${versionMinor}`);
         }
     }
 
@@ -267,7 +283,7 @@ export class CirVersioningService {
             { key: 'documentControlToClient', label: 'Document Control to Client' },
             { key: 'sopTrainingDeliveryElectronically', label: 'SOP Training Delivery Electronically' },
             { key: 'sopTrainingDeliveryOnsite', label: 'SOP Training Delivery Onsite' },
-            { key: 'sopTrainingArrangedBy', label: 'SOP Training Arranged By' },
+            { key: 'sopTrainingArrangeBy', label: 'SOP Training Arranged By' },
         ];
 
         for (const field of fieldsToTrack) {
@@ -627,7 +643,73 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        const configTypes = ['disposition', 'complaints', 'pv', 'recall', 'returns', 'destruction'];
+        // Define fields to track for each config type
+        const configFieldMappings = {
+            disposition: [
+                { key: 'product_id', label: 'Product' },
+                { key: 'qa_doc_package_provider_contact_id', label: 'QA Doc Package Provider Contact' },
+                { key: 'receiving_docs_provider_contact_id', label: 'Receiving Docs Provider Contact' },
+                { key: 'temp_data_logger_contact_id', label: 'Temp Data Logger Contact' },
+                { key: 'sampling_required', label: 'Sampling Required' },
+                { key: 'sampling_notes', label: 'Sampling Notes' },
+                { key: 'packaging_inspection_by_qnc', label: 'Packaging Inspection by Q&C' },
+                { key: 'packaging_inspection_by_qnc_comments', label: 'Packaging Inspection Comments' },
+                { key: 'test_sample_requires_datalogger', label: 'Test Sample Requires Datalogger' },
+                { key: 'test_sample_requires_datalogger_comments', label: 'Test Sample Datalogger Comments' },
+                { key: 'sample_request_email_to', label: 'Sample Request Email To' },
+                { key: 'sample_request_email_cc', label: 'Sample Request Email CC' },
+                { key: 'release_notification_format', label: 'Release Notification Format' },
+                { key: 'approval_email_to', label: 'Approval Email To' },
+                { key: 'approval_email_cc', label: 'Approval Email CC' },
+                { key: 'assessment_notes', label: 'Assessment Notes' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            complaints: [
+                { key: 'intake_report_organization_id', label: 'Intake Report Organization' },
+                { key: 'intake_report_phone', label: 'Intake Report Phone' },
+                { key: 'intake_report_email', label: 'Intake Report Email' },
+                { key: 'first_provided_to_email', label: 'First Provided To Email' },
+                { key: 'qnc_receives_from_email', label: 'Q&C Receives From Email' },
+                { key: 'qnc_sends_to_email', label: 'Q&C Sends To Email' },
+                { key: 'reconciliation_required', label: 'Reconciliation Required' },
+                { key: 'reconciliation_frequency', label: 'Reconciliation Frequency' },
+                { key: 'investigation_report_from', label: 'Investigation Report From' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            pv: [
+                { key: 'ae_assessment_organization_id', label: 'AE Assessment Organization' },
+                { key: 'ae_reporting_email', label: 'AE Reporting Email' },
+                { key: 'pms_organization_id', label: 'PMS Organization' },
+                { key: 'pms_email', label: 'PMS Email' },
+                { key: 'literature_search_organization_id', label: 'Literature Search Organization' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            recall: [
+                { key: 'emergency_contact1_id', label: 'Emergency Contact 1' },
+                { key: 'emergency_contact2_id', label: 'Emergency Contact 2' },
+                { key: 'reporting_to_hc_contact_id', label: 'Reporting to HC Contact' },
+                { key: 'follow_up_to_hc_contact_id', label: 'Follow-up to HC Contact' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            returns: [
+                { key: 'has_no_return_policy', label: 'Has No Return Policy' },
+                { key: 'uses_warehouse_returns_form', label: 'Uses Warehouse Returns Form' },
+                { key: 'no_return_policy_comments', label: 'No Return Policy Comments' },
+                { key: 'warehouse_returns_form_comments', label: 'Warehouse Returns Form Comments' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            destruction: [
+                { key: 'warehouse_detail_id', label: 'Warehouse Detail' },
+                { key: 'approved_by_qnc_only', label: 'Approved by Q&C Only' },
+                { key: 'approved_by_qnc_and_client', label: 'Approved by Q&C and Client' },
+                { key: 'warehouse_damage_report_ref', label: 'Warehouse Damage Report Ref' },
+                { key: 'product_on_hold_report_details', label: 'Product on Hold Report Details' },
+                { key: 'short_dated_report_details', label: 'Short Dated Report Details' },
+                { key: 'certificate_of_destruction_req', label: 'Certificate of Destruction Required' },
+                { key: 'notes', label: 'Notes' },
+            ],
+        };
+
         const configLabels = {
             disposition: 'Disposition Process',
             complaints: 'Complaints Process',
@@ -637,7 +719,7 @@ export class CirVersioningService {
             destruction: 'Destruction Process',
         };
 
-        for (const configType of configTypes) {
+        for (const configType of Object.keys(configFieldMappings)) {
             const oldConfig = oldConfigs[configType];
             const newConfig = newConfigs[configType];
 
@@ -665,7 +747,7 @@ export class CirVersioningService {
                     changeType: ChangeType.REMOVED,
                     fieldName: `process_config_${configType}`,
                     fieldLabel: configLabels[configType],
-                    oldValue: 'Configuration existed',
+                    oldValue: 'Configuration removed',
                     newValue: undefined,
                     changeCategory: ChangeCategory.PROCESS_CONFIG,
                     createdBy: userId,
@@ -673,22 +755,25 @@ export class CirVersioningService {
             }
             // Config updated - compare field by field
             else if (oldConfig && newConfig) {
-                const oldConfigStr = JSON.stringify(oldConfig);
-                const newConfigStr = JSON.stringify(newConfig);
+                const fields = configFieldMappings[configType];
+                for (const field of fields) {
+                    const oldValue = oldConfig[field.key];
+                    const newValue = newConfig[field.key];
 
-                if (oldConfigStr !== newConfigStr) {
-                    changes.push({
-                        clientInformationRecordId: recordId,
-                        versionMajor,
-                        versionMinor,
-                        changeType: ChangeType.UPDATED,
-                        fieldName: `process_config_${configType}`,
-                        fieldLabel: configLabels[configType],
-                        oldValue: 'Configuration updated',
-                        newValue: 'See details in configuration',
-                        changeCategory: ChangeCategory.PROCESS_CONFIG,
-                        createdBy: userId,
-                    } as Partial<CirVersionChangeEntity>);
+                    if (this.hasChanged(oldValue, newValue)) {
+                        changes.push({
+                            clientInformationRecordId: recordId,
+                            versionMajor,
+                            versionMinor,
+                            changeType: ChangeType.UPDATED,
+                            fieldName: `${configType}_${field.key}`,
+                            fieldLabel: `${configLabels[configType]} - ${field.label}`,
+                            oldValue: this.serializeValue(oldValue),
+                            newValue: this.serializeValue(newValue),
+                            changeCategory: ChangeCategory.PROCESS_CONFIG,
+                            createdBy: userId,
+                        } as Partial<CirVersionChangeEntity>);
+                    }
                 }
             }
         }
@@ -699,81 +784,142 @@ export class CirVersioningService {
      */
     private async trackWarehouseChanges(
         changes: Partial<CirVersionChangeEntity>[],
-        oldWarehouses: any[],
-        newWarehouses: any[],
+        oldWarehouse: any,
+        newWarehouse: any,
         recordId: string,
         versionMajor: number,
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Create maps for easier comparison using warehouse_name as key
-        const oldWarehouseMap = new Map(oldWarehouses.map(wh => [wh.warehouse_name || wh.id, wh]));
-        const newWarehouseMap = new Map(newWarehouses.map(wh => [wh.warehouse_name || wh.id, wh]));
+        // Define warehouse fields to track
+        const warehouseFields = [
+            { key: 'organization_id', label: 'Organization' },
+            { key: 'warehouse_name', label: 'Warehouse Name' },
+            { key: 'storage_type', label: 'Storage Type' },
+            { key: 'warehouse_address', label: 'Warehouse Address' },
+            { key: 'warehouse_website', label: 'Warehouse Website' },
+            { key: 'warehouse_contact_id', label: 'Warehouse Contact' },
+            { key: 'client_importer_del_annex', label: 'Client Importer DEL Annex' },
+            { key: 'has_own_qms', label: 'Has Own QMS' },
+            { key: 'uses_qnc_qms', label: 'Uses Q&C QMS' },
+            { key: 'temp_monitoring_vendor', label: 'Temp Monitoring Vendor' },
+            { key: 'temp_monitoring_report_frequency', label: 'Temp Monitoring Report Frequency' },
+            { key: 'temp_monitoring_automated_alerts', label: 'Temp Monitoring Automated Alerts' },
+            { key: 'temp_monitoring_client_downloads', label: 'Temp Monitoring Client Downloads' },
+            { key: 'temp_monitoring_self_inspection', label: 'Temp Monitoring Self Inspection' },
+            { key: 'sanitation_performed_by', label: 'Sanitation Performed By' },
+            { key: 'sanitation_self_inspection_freq', label: 'Sanitation Self Inspection Frequency' },
+            { key: 'pest_control_vendor', label: 'Pest Control Vendor' },
+            { key: 'pest_control_self_inspection_freq', label: 'Pest Control Self Inspection Frequency' },
+            { key: 'temperature_controlled', label: 'Temperature Controlled' },
+            { key: 'temperature_range', label: 'Temperature Range' },
+            { key: 'gmp_certified', label: 'GMP Certified' },
+            { key: 'gmp_certification_number', label: 'GMP Certification Number' },
+            { key: 'gdp_certified', label: 'GDP Certified' },
+            { key: 'gdp_certification_number', label: 'GDP Certification Number' },
+            { key: 'special_handling_requirements', label: 'Special Handling Requirements' },
+            { key: 'notes', label: 'Notes' },
+        ];
 
-        // Find added warehouses
-        for (const newWh of newWarehouses) {
-            const key = newWh.warehouse_name || newWh.id;
-            if (!oldWarehouseMap.has(key)) {
-                const displayValue = newWh.warehouse_name || 'Unnamed Warehouse';
-
-                changes.push({
-                    clientInformationRecordId: recordId,
-                    versionMajor,
-                    versionMinor,
-                    changeType: ChangeType.ADDED,
-                    fieldName: `warehouse_${newWh.id}`,
-                    fieldLabel: `Warehouse: ${displayValue}`,
-                    oldValue: undefined,
-                    newValue: displayValue,
-                    changeCategory: ChangeCategory.OTHER,
-                    createdBy: userId,
-                } as Partial<CirVersionChangeEntity>);
-            }
+        // Warehouse added
+        if (!oldWarehouse && newWarehouse) {
+            changes.push({
+                clientInformationRecordId: recordId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.ADDED,
+                fieldName: 'warehouse',
+                fieldLabel: 'Warehouse',
+                oldValue: undefined,
+                newValue: newWarehouse.warehouse_name || 'Warehouse added',
+                changeCategory: ChangeCategory.OTHER,
+                createdBy: userId,
+            } as Partial<CirVersionChangeEntity>);
         }
-
-        // Find removed warehouses
-        for (const oldWh of oldWarehouses) {
-            const key = oldWh.warehouse_name || oldWh.id;
-            if (!newWarehouseMap.has(key)) {
-                const displayValue = oldWh.warehouse_name || 'Unnamed Warehouse';
-
-                changes.push({
-                    clientInformationRecordId: recordId,
-                    versionMajor,
-                    versionMinor,
-                    changeType: ChangeType.REMOVED,
-                    fieldName: `warehouse_${oldWh.id}`,
-                    fieldLabel: `Warehouse: ${displayValue}`,
-                    oldValue: displayValue,
-                    newValue: undefined,
-                    changeCategory: ChangeCategory.OTHER,
-                    createdBy: userId,
-                } as Partial<CirVersionChangeEntity>);
-            }
+        // Warehouse removed
+        else if (oldWarehouse && !newWarehouse) {
+            changes.push({
+                clientInformationRecordId: recordId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.REMOVED,
+                fieldName: 'warehouse',
+                fieldLabel: 'Warehouse',
+                oldValue: oldWarehouse.warehouse_name || 'Warehouse existed',
+                newValue: undefined,
+                changeCategory: ChangeCategory.OTHER,
+                createdBy: userId,
+            } as Partial<CirVersionChangeEntity>);
         }
+        // Warehouse updated - compare field by field
+        else if (oldWarehouse && newWarehouse) {
+            for (const field of warehouseFields) {
+                const oldValue = oldWarehouse[field.key];
+                const newValue = newWarehouse[field.key];
 
-        // Find updated warehouses
-        for (const newWh of newWarehouses) {
-            const key = newWh.warehouse_name || newWh.id;
-            const oldWh = oldWarehouseMap.get(key);
-
-            if (oldWh) {
-                // Compare warehouse details
-                const oldWhStr = JSON.stringify(oldWh);
-                const newWhStr = JSON.stringify(newWh);
-
-                if (oldWhStr !== newWhStr) {
-                    const displayValue = newWh.warehouse_name || 'Unnamed Warehouse';
-
+                if (this.hasChanged(oldValue, newValue)) {
                     changes.push({
                         clientInformationRecordId: recordId,
                         versionMajor,
                         versionMinor,
                         changeType: ChangeType.UPDATED,
-                        fieldName: `warehouse_${newWh.id}`,
-                        fieldLabel: `Warehouse: ${displayValue}`,
-                        oldValue: 'Warehouse details updated',
-                        newValue: 'See warehouse configuration',
+                        fieldName: `warehouse_${field.key}`,
+                        fieldLabel: `Warehouse - ${field.label}`,
+                        oldValue: this.serializeValue(oldValue),
+                        newValue: this.serializeValue(newValue),
+                        changeCategory: ChangeCategory.OTHER,
+                        createdBy: userId,
+                    } as Partial<CirVersionChangeEntity>);
+                }
+            }
+        }
+    }
+
+    /**
+     * Track warehouse product management changes
+     */
+    private async trackWarehouseProductManagementChanges(
+        changes: Partial<CirVersionChangeEntity>[],
+        oldWPM: any,
+        newWPM: any,
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        // Define warehouse product management fields to track
+        const wpmFields = [
+            { key: 'status_control_primary', label: 'Status Control Primary' },
+            { key: 'wms_system_name', label: 'WMS System Name' },
+            { key: 'placard_control_ref', label: 'Placard Control Ref' },
+            { key: 'new_product_setup_process', label: 'New Product Setup Process' },
+            { key: 'storage_ambient15_30_c', label: 'Storage Ambient 15-30°C' },
+            { key: 'storage_ambient15_25_c', label: 'Storage Ambient 15-25°C' },
+            { key: 'storage_cold_chain2_8_c', label: 'Storage Cold Chain 2-8°C' },
+            { key: 'storage_aerosol_cage', label: 'Storage Aerosol Cage' },
+            { key: 'storage_controlled_drug_cage', label: 'Storage Controlled Drug Cage' },
+            { key: 'product_tracking_unit', label: 'Product Tracking Unit' },
+            { key: 'wms_screenshot_on_receipt', label: 'WMS Screenshot on Receipt' },
+            { key: 'wms_screenshot_on_disposition', label: 'WMS Screenshot on Disposition' },
+        ];
+
+
+        // WPM updated - compare field by field
+        if (oldWPM && newWPM) {
+            for (const field of wpmFields) {
+                const oldValue = oldWPM[field.key];
+                const newValue = newWPM[field.key];
+
+                if (this.hasChanged(oldValue, newValue)) {
+                    changes.push({
+                        clientInformationRecordId: recordId,
+                        versionMajor,
+                        versionMinor,
+                        changeType: ChangeType.UPDATED,
+                        fieldName: `wpm_${field.key}`,
+                        fieldLabel: `WPM - ${field.label}`,
+                        oldValue: this.serializeValue(oldValue),
+                        newValue: this.serializeValue(newValue),
                         changeCategory: ChangeCategory.OTHER,
                         createdBy: userId,
                     } as Partial<CirVersionChangeEntity>);
@@ -873,13 +1019,15 @@ export class CirVersioningService {
             });
         }
 
-        // Convert map to array and sort by version (descending)
-        return Array.from(versionMap.values()).sort((a, b) => {
+        // Log the grouped versions
+        const result = Array.from(versionMap.values()).sort((a, b) => {
             if (a.versionMajor !== b.versionMajor) {
                 return b.versionMajor - a.versionMajor;
             }
             return b.versionMinor - a.versionMinor;
         });
+
+        return result;
     }
 
     /**

@@ -317,7 +317,20 @@ export class CirVersionHistoryComponent implements OnInit {
     ngOnInit(): void {
         // Set versions from input data
         if (this.versionHistory && this.versionHistory.length > 0) {
-            this.versions.set(this.versionHistory);
+            // Transform input data to ensure it has proper IDs
+            const transformedVersions = this.versionHistory.map((v: any) => {
+                const versionString = v.versionString || v.version_string || `${v.versionMajor || v.version_major}.${v.versionMinor || v.version_minor}`;
+                return {
+                    id: versionString, // Use versionString as unique ID
+                    versionMajor: v.versionMajor || v.version_major,
+                    versionMinor: v.versionMinor || v.version_minor,
+                    versionString: versionString,
+                    versionCreatedAt: v.versionCreatedAt || v.version_created_at,
+                    versionCreatedBy: v.versionCreatedBy || v.version_created_by,
+                    creatorEmail: v.creatorEmail || v.creator_email,
+                };
+            });
+            this.versions.set(transformedVersions);
             this.showHistory.set(true);
         }
     }
@@ -344,15 +357,18 @@ export class CirVersionHistoryComponent implements OnInit {
             console.log('Versions count:', versions.length);
 
             // Transform snake_case to camelCase if needed
-            const transformedVersions = versions.map((v: any) => ({
-                id: v.id,
-                versionMajor: v.versionMajor || v.version_major,
-                versionMinor: v.versionMinor || v.version_minor,
-                versionString: v.versionString || v.version_string,
-                versionCreatedAt: v.versionCreatedAt || v.version_created_at,
-                versionCreatedBy: v.versionCreatedBy || v.version_created_by,
-                creatorEmail: v.creatorEmail || v.creator_email,
-            }));
+            const transformedVersions = versions.map((v: any) => {
+                const versionString = v.versionString || v.version_string || `${v.versionMajor || v.version_major}.${v.versionMinor || v.version_minor}`;
+                return {
+                    id: versionString, // Use versionString as unique ID
+                    versionMajor: v.versionMajor || v.version_major,
+                    versionMinor: v.versionMinor || v.version_minor,
+                    versionString: versionString,
+                    versionCreatedAt: v.versionCreatedAt || v.version_created_at,
+                    versionCreatedBy: v.versionCreatedBy || v.version_created_by,
+                    creatorEmail: v.creatorEmail || v.creator_email,
+                };
+            });
 
             console.log('Transformed versions:', transformedVersions);
             this.versions.set(transformedVersions);

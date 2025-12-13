@@ -2692,9 +2692,7 @@ export class ClientInformationRecordService {
             }
 
             const oldData = oldDataOverride;
-
-            // Fetch NEW data from database (current state AFTER all entities have been saved)
-            this.logger.log(`Fetching new data for record ${recordId}`);
+       
 
             const newDataObj = await this.fetchCompleteRecordData(recordId, manager);
 
@@ -2818,6 +2816,17 @@ export class ClientInformationRecordService {
             [recordId],
         );
 
+        // Fetch warehouse product management (if warehouse exists)
+        let warehouseProductManagement = null;
+        if (warehouse && warehouse.length > 0) {
+            const warehousePM = await manager.query(
+                `SELECT * FROM warehouse_product_management WHERE warehouse_detail_id = $1`,
+                [warehouse[0].id],
+            );
+            warehouseProductManagement = warehousePM[0] || null;
+        }
+
+
         // Build and return complete data object
         return {
             clientName: record.client_name,
@@ -2861,7 +2870,8 @@ export class ClientInformationRecordService {
                 returns: returnsConfig[0] || null,
                 destruction: destructionConfig[0] || null,
             },
-            warehouse: warehouse,
+            warehouse: warehouse[0] || null,
+            warehouseProductManagement: warehouseProductManagement,
         };
     }
 

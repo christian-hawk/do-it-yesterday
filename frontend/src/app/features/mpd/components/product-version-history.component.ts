@@ -299,15 +299,19 @@ export class ProductVersionHistoryComponent implements OnInit {
     ngOnInit(): void {
         // Set versions from input data
         if (this.versionHistory && this.versionHistory.length > 0) {
-            const transformedVersions = this.versionHistory.map((v: any) => ({
-                id: v.id,
-                versionMajor: v.versionMajor || v.version_major,
-                versionMinor: v.versionMinor || v.version_minor,
-                versionString: v.versionString || v.version_string,
-                versionCreatedAt: v.versionCreatedAt || v.version_created_at,
-                versionCreatedBy: v.versionCreatedBy || v.version_created_by,
-                creatorEmail: v.creatorEmail || v.creator_email,
-            }));
+            // Transform input data to ensure it has proper IDs
+            const transformedVersions = this.versionHistory.map((v: any) => {
+                const versionString = v.versionString || v.version_string || `${v.versionMajor || v.version_major}.${v.versionMinor || v.version_minor}`;
+                return {
+                    id: versionString, // Use versionString as unique ID
+                    versionMajor: v.versionMajor || v.version_major,
+                    versionMinor: v.versionMinor || v.version_minor,
+                    versionString: versionString,
+                    versionCreatedAt: v.versionCreatedAt || v.version_created_at,
+                    versionCreatedBy: v.versionCreatedBy || v.version_created_by,
+                    creatorEmail: v.creatorEmail || v.creator_email,
+                };
+            });
             this.versions.set(transformedVersions);
         }
     }
@@ -332,7 +336,7 @@ export class ProductVersionHistoryComponent implements OnInit {
         try {
             const response = await firstValueFrom(
                 this.http.get<any>(
-                    `${APP_CONFIG.apiUrl}/products/${version.id}/versions/${version.versionMajor}/${version.versionMinor}/changes`
+                    `${APP_CONFIG.apiUrl}/products/${this.productId}/versions/${version.versionMajor}/${version.versionMinor}/changes`
                 )
             );
 

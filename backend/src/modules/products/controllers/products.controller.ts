@@ -812,10 +812,7 @@ export class ProductController {
         if (!product) {
             throw new NotFoundException('Product not found');
         }
-        return await this.productVersioningService.getVersionHistory(
-            product.productName,
-            product.clientProductNumber,
-        );
+        return await this.productVersioningService.getVersionHistory(id);
     }
 
     @Get(':id/versions/:versionMajor/:versionMinor/changes')

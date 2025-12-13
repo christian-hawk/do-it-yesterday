@@ -1640,7 +1640,7 @@ export class ProductService {
             }
 
             // Fetch new product data with all related entities (current state AFTER update)
-            const newProductData = await this.fetchProductWithRelations(productId, manager);
+            const newProductData = await this.fetchCompleteProductData(productId, manager);
 
             if (!newProductData) {
                 this.logger.warn(`Could not fetch new product data for change tracking`);
@@ -1665,75 +1665,10 @@ export class ProductService {
         }
     }
 
-    /**
-     * Fetch product with all related entities for change tracking
-     */
-    private async fetchProductWithRelations(productId: string, manager: any): Promise<any> {
-        // Fetch basic product data
-        const productResult = await manager.query(
-            `SELECT * FROM products WHERE id = $1`,
-            [productId],
-        );
-
-        if (!productResult || productResult.length === 0) {
-            return null;
-        }
-
-        const product = productResult[0];
-
-        // Fetch organization roles (exclude UUIDs, FKs, timestamps)
-        const orgRoles = await manager.query(
-            `SELECT por.role_type, por.is_primary_for_role, por.notes,
-                    o.organization_name as "organizationName"
-             FROM product_organization_roles por
-             LEFT JOIN organizations o ON por.organization_id = o.id
-             WHERE por.product_id = $1`,
-            [productId],
-        );
-
-        // Fetch testing requirements (exclude UUIDs, FKs, timestamps)
-        const testingRequirements = await manager.query(
-            `SELECT test_type, is_required, frequency, uic_required, 
-                    uic_exempt_reason, ui_cert_expiry_date, certificate_validation_date,
-                    exemption_notes, comments
-             FROM product_testing_requirements 
-             WHERE product_id = $1`,
-            [productId],
-        );
-
-
-        // Fetch specifications (exclude UUIDs, FKs, timestamps)
-        const specifications = await manager.query(
-            `SELECT specification_type, document_number, revision, revision_date,
-                    effective_date, description, related_spec_qty, is_master,
-                    file_path_or_reference, is_current_version, regulatory_review_required
-             FROM specifications 
-             WHERE product_id = $1`,
-            [productId],
-        );
-
-        // Fetch packaging components (exclude UUIDs, FKs, timestamps)
-        const packagingComponents = await manager.query(
-            `SELECT component_type, component_number_code, revision, revision_date,
-                    qa_review_date, description, upc_gtin, is_current_version
-             FROM packaging_components 
-             WHERE product_id = $1`,
-            [productId],
-        );
-
-        // Return combined data
-        return {
-            ...product,
-            productOrganizationRoles: orgRoles || [],
-            testingRequirements: testingRequirements || [],
-            specifications: specifications || [],
-            packagingComponents: packagingComponents || [],
-        };
-    }
 
     /**
      * Fetch complete product data for version tracking
-     * Returns data in the format expected by version tracking
+     * Returns data with snake_case fields matching database schema
      */
     private async fetchCompleteProductData(productId: string, manager: any): Promise<any> {
         // Fetch basic product data
@@ -1787,28 +1722,12 @@ export class ProductService {
             [productId],
         );
 
-        // Return data in version tracking format
         return {
-            productName: product.product_name,
-            alternateName: product.alternate_name,
-            clientProductNumber: product.client_product_number,
-            size: product.size,
-            sizeUnit: product.size_unit,
-            dosageForm: product.dosage_form,
-            din: product.din,
-            npn: product.npn,
-            activeIngredients: product.active_ingredients,
-            dosageStrength: product.dosage_strength,
-            shelfLifeMonths: product.shelf_life_months,
-            schedule: product.schedule,
-            labelledStorageConditions: product.labelled_storage_conditions,
-            mahOrganizationId: product.mah_organization_id,
-            batchSizes: product.batch_sizes,
-            generalComments: product.general_comments,
-            organizationRoles: orgRoles,
-            testingRequirements: testingRequirements,
-            specifications: specifications,
-            packagingComponents: packagingComponents,
+            ...product,
+            productOrganizationRoles: orgRoles || [],
+            testingRequirements: testingRequirements || [],
+            specifications: specifications || [],
+            packagingComponents: packagingComponents || [],
         };
     }
 }
