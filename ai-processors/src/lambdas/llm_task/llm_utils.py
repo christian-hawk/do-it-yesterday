@@ -16,6 +16,11 @@ from src.shared.utils import get_logger
 logger = get_logger("llm_task")
 
 
+class GeminiRateLimitError(Exception):
+    """Raised when Gemini API returns 429 rate limit error."""
+    pass
+
+
 def _clean_markdown_json(text: str) -> str:
     """Remove markdown code blocks from LLM response.
 
@@ -189,6 +194,8 @@ def call_gemini(
         verify=ssl_verify
     )
     if response.status_code != 200:
+        if response.status_code == 429:
+            raise GeminiRateLimitError(f"Gemini API rate limit: {response.text}")
         raise Exception(f"Gemini API error: {response.status_code} - {response.text}")
     return response.json()
 
