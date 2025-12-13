@@ -800,6 +800,38 @@ export class ClientRecordsService {
             .pipe(map((response) => response.data || response));
     }
 
+    getVersionHistory(documentNumber: string): Observable<any[]> {
+        return this.http
+            .get<any>(`${this.apiUrl}/${documentNumber}/versions`)
+            .pipe(
+                map((response) => {
+                    // Handle both wrapped (with data/meta) and unwrapped API responses
+                    const versionsData = response?.data || response;
+                    return Array.isArray(versionsData) ? versionsData : [];
+                }),
+                catchError((error) => {
+                    console.error('Error fetching version history:', error);
+                    return of([]);
+                }),
+            );
+    }
+
+    getVersionChanges(recordId: string, versionMajor: number, versionMinor: number): Observable<any[]> {
+        return this.http
+            .get<any>(`${this.apiUrl}/${recordId}/versions/${versionMajor}/${versionMinor}/changes`)
+            .pipe(
+                map((response) => {
+                    // Handle both wrapped (with data/meta) and unwrapped API responses
+                    const changesData = response?.data || response;
+                    return Array.isArray(changesData) ? changesData : [];
+                }),
+                catchError((error) => {
+                    console.error('Error fetching version changes:', error);
+                    return of([]);
+                }),
+            );
+    }
+
     updateDocumentApproval(
         clientRecordId: string,
         approvalId: string,
@@ -848,8 +880,8 @@ export class ClientRecordsService {
     }
 
     revokeUserAccess(clientId: string, userId: string): Observable<{ message: string }> {
-        return this.http.delete<{ message: string }>(`${this.apiUrl}/${clientId}/revoke-access`, { 
-            body: { userId } 
+        return this.http.delete<{ message: string }>(`${this.apiUrl}/${clientId}/revoke-access`, {
+            body: { userId }
         });
     }
 

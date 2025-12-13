@@ -69,6 +69,10 @@ export class CirDocumentEntity {
     @Column({ type: 'text', nullable: true, name: 'ml_validation_status' })
     mlValidationStatus: 'VALID' | 'LOW_CONFIDENCE' | null;
 
+    @ApiProperty({ description: 'User ID who uploaded the document' })
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 

@@ -5,7 +5,9 @@ import {
     Entity,
     OneToMany,
     ManyToMany,
+    ManyToOne,
     JoinTable,
+    JoinColumn,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
@@ -170,6 +172,39 @@ export class ClientInformationRecordEntity {
 
     @OneToMany(() => MandatoryProblemReportingConfigEntity, (config) => config.clientInformationRecord)
     mandatoryProblemReportingConfigs: MandatoryProblemReportingConfigEntity[];
+
+    @ApiProperty({ description: 'Major version number' })
+    @Column({ type: 'integer', name: 'version_major', default: 1 })
+    versionMajor: number;
+
+    @ApiProperty({ description: 'Minor version number' })
+    @Column({ type: 'integer', name: 'version_minor', default: 0 })
+    versionMinor: number;
+
+    @ApiProperty({ description: 'Version string (computed)' })
+    @Column({ type: 'varchar', length: 20, name: 'version_string', generatedType: 'STORED', asExpression: 'version_major || \'.\' || version_minor' })
+    versionString: string;
+
+
+    @ApiProperty({ description: 'Previous version ID' })
+    @Column({ type: 'uuid', nullable: true, name: 'previous_version_id' })
+    previousVersionId: string;
+
+    @ManyToOne(() => ClientInformationRecordEntity)
+    @JoinColumn({ name: 'previous_version_id' })
+    previousVersion: ClientInformationRecordEntity;
+
+    @ApiProperty({ description: 'Timestamp when this version was created' })
+    @Column({ type: 'timestamp', name: 'version_created_at', default: () => 'NOW()' })
+    versionCreatedAt: Date;
+
+    @ApiProperty({ description: 'User who created this version' })
+    @Column({ type: 'uuid', nullable: true, name: 'version_created_by' })
+    versionCreatedBy: string;
+
+    @ManyToOne(() => UserEntity)
+    @JoinColumn({ name: 'version_created_by' })
+    versionCreator: UserEntity;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp' })

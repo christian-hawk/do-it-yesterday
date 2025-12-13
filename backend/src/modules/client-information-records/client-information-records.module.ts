@@ -29,6 +29,7 @@ import {
     MedicalDeviceReleaseConfigEntity,
     MandatoryProblemReportingConfigEntity,
     CirDocumentEntity,
+    CirVersionChangeEntity,
 } from './entities';
 import { ContactEntity } from '../contacts/entities/contact.entity';
 import { SopEntity } from '../sops/entities/sop.entity';
@@ -50,6 +51,7 @@ import {
     MandatoryProblemReportingConfigRepository,
     DispositionProcessContactRepository,
     CirDocumentsRepository,
+    CirVersionChangeRepository,
 } from './repositories';
 import {
     ClientInformationRecordService,
@@ -65,6 +67,7 @@ import {
     HcLotReleaseConfigService,
     MedicalDeviceReleaseConfigService,
     MandatoryProblemReportingConfigService,
+    CirVersioningService,
 } from './services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
@@ -107,6 +110,7 @@ import {
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
             CirDocumentEntity,
+            CirVersionChangeEntity,
             ContactEntity,
             SopEntity,
         ]),
@@ -165,9 +169,11 @@ import {
         MandatoryProblemReportingConfigRepository,
         MandatoryProblemReportingConfigService,
         CirDocumentsRepository,
+        CirVersionChangeRepository,
+        CirVersioningService,
         MLPipelineService,
         SchemaConverterService,
     ],
-    exports: [ClientInformationRecordService],
+    exports: [ClientInformationRecordService, CirVersioningService],
 })
 export class ClientInformationRecordsModule { }

@@ -9,10 +9,17 @@ import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { OrganizationType, SizeUnit } from '@qc/shared/enums';
+import { ProductVersioningService } from './product-versioning.service';
 
 @Injectable()
 export class ProductService {
     private readonly logger = new Logger(ProductService.name);
+    private readonly versionConfigCache = new Map<string, {
+        clientRecordId?: string;
+        targetVersionMajor?: number;
+        targetVersionMinor?: number;
+        upgradeMajor?: boolean;
+    }>();
 
     constructor(
         private readonly productRepository: ProductRepository,
@@ -20,9 +27,10 @@ export class ProductService {
         private readonly mpdDocumentsRepository: MpdDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
+        private readonly productVersioningService: ProductVersioningService,
         @InjectRepository(ProductOrganizationRoleEntity)
         private readonly productOrganizationRoleRepository: Repository<ProductOrganizationRoleEntity>,
-    ) {}
+    ) { }
 
     /**
      * Creates a new product record.
@@ -164,7 +172,15 @@ export class ProductService {
     /**
      * Process and store MPD document - upload to S3 and send to ML pipeline
      */
-    async processAndStoreDocument(file: Express.Multer.File | undefined): Promise<any> {
+    async processAndStoreDocument(
+        file: Express.Multer.File | undefined,
+        versionConfig?: {
+            clientRecordId?: string;
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+        },
+    ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
@@ -220,6 +236,12 @@ export class ProductService {
             );
 
             this.logger.log(`MPD document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
+
+            // Cache version config for use in ML callback
+            if (versionConfig && (versionConfig.clientRecordId || versionConfig.targetVersionMajor !== undefined || versionConfig.upgradeMajor !== undefined)) {
+                this.versionConfigCache.set(doc.id, versionConfig);
+                this.logger.log(`Cached version config for document ${doc.id}: ${JSON.stringify(versionConfig)}`);
+            }
 
             return {
                 documentId: doc.id,
@@ -280,8 +302,20 @@ export class ProductService {
                 this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
+                // Retrieve cached version config if exists
+                const versionConfig = this.versionConfigCache.get(documentId);
+                if (versionConfig) {
+                    this.logger.log(`Retrieved version config for document ${documentId}: ${JSON.stringify(versionConfig)}`);
+                }
+
                 // Store extracted data in database
-                await this.storeExtractedData(extractedData);
+                await this.storeExtractedData(extractedData, versionConfig);
+
+                // Clear cached version config after use
+                if (versionConfig) {
+                    this.versionConfigCache.delete(documentId);
+                    this.logger.log(`Cleared version config cache for document ${documentId}`);
+                }
 
                 // Update document and mark as parsed
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
@@ -333,14 +367,21 @@ export class ProductService {
     /**
      * Store extracted data from ML pipeline into database tables
      */
-    async storeExtractedData(extractedData: any): Promise<void> {
+    async storeExtractedData(
+        extractedData: any,
+        versionConfig?: {
+            clientRecordId?: string;
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+        },
+    ): Promise<void> {
         this.logger.log(`Storing extracted MPD data`);
 
         await this.productRepository.manager.transaction(async (manager) => {
             const organizationMap = new Map<string, string>();
             const processedProductIds: string[] = [];
 
-            // Extract client organization ID if client_organization_name is provided
             let clientOrganizationId: string | null = null;
             if (extractedData.client_organization_name) {
                 const clientOrgResult = await manager.query(
@@ -381,6 +422,7 @@ export class ProductService {
                             variant,
                             organizationMap,
                             manager,
+                            versionConfig,
                         );
                         if (productId) {
                             // Track processed product IDs for client record association
@@ -416,9 +458,36 @@ export class ProductService {
                 }
             }
 
-            // Associate products with client information record if client organization was found
-            if (clientOrganizationId && processedProductIds.length > 0) {
-                await this.associateProductsWithClientRecord(clientOrganizationId, processedProductIds, manager);
+            // Associate products with client information record
+            if (versionConfig?.clientRecordId && processedProductIds.length > 0) {
+                await this.associateProductsWithClientRecord(versionConfig.clientRecordId, processedProductIds, manager, versionConfig);
+            } else if (clientOrganizationId && processedProductIds.length > 0) {
+                // Fallback to organization-based lookup for non-versioned imports
+                await this.associateProductsWithClientRecord(null, processedProductIds, manager, versionConfig, clientOrganizationId);
+            }
+
+            // Track version changes for all products that were versioned
+            const versionInfo = (manager as any).__productVersionInfo as Record<string, {
+                productId: string;
+                versionMajor: number;
+                versionMinor: number;
+                productName: string;
+                clientProductNumber: string | null;
+                oldProductData?: any;
+            }>;
+
+            if (versionInfo && Object.keys(versionInfo).length > 0) {
+                this.logger.log(`Tracking version changes for ${Object.keys(versionInfo).length} products`);
+
+                for (const [productId, info] of Object.entries(versionInfo)) {
+                    await this.trackProductVersionChanges(
+                        productId,
+                        info.versionMajor,
+                        info.versionMinor,
+                        manager,
+                        info.oldProductData,
+                    );
+                }
             }
 
             this.logger.log(`Successfully stored all extracted MPD data`);
@@ -550,6 +619,12 @@ export class ProductService {
         variant: any,
         organizationMap: Map<string, string>,
         manager: any,
+        versionConfig?: {
+            clientRecordId?: string;
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+        },
     ): Promise<string | null> {
         if (!productBrandName) {
             return null;
@@ -557,11 +632,11 @@ export class ProductService {
 
         const dinNpnOwnerName = variant.din_npn_owner?.organization_name || 'NA';
         const dinNpnOwnerId = dinNpnOwnerName ? organizationMap.get(dinNpnOwnerName) || null : null;
-        
+
         // Extract size from package_quantity if available, otherwise fall back to variant.size
         let sizeValue: number | null = null;
         let sizeUnit: SizeUnit | null = null;
-        
+
         if (variant.package_quantity?.value && variant.package_quantity?.unit) {
             sizeValue = variant.package_quantity.value;
             // Map the unit string to SizeUnit enum
@@ -584,46 +659,90 @@ export class ProductService {
             sizeUnit = parsed.sizeUnit;
         }
 
-        // Use product_number (client_product_number) as the unique identifier for variants
-        // Fall back to product_name only if product_number is not available
-        // let existing;
-        // if (variant.product_number) {
-        //     existing = await manager.query(
-        //         `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
-        //         [variant.product_number],
-        //     );
-        // } else {
-            // Fallback: If no product_number, use case-insensitive product_name lookup
-        let  existing = await manager.query(
-                `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
-                [productBrandName],
-            );
-        // }
+        // Check if product with same name and client_product_number exists
+        let existing = await manager.query(
+            `SELECT id, version_major, version_minor, product_name, client_product_number, mah_organization_id 
+             FROM products 
+             WHERE LOWER(product_name) = LOWER($1) 
+             AND deleted_at IS NULL 
+             LIMIT 1`,
+            [productBrandName],
+        );
 
         let productId: string;
+
         if (existing && existing.length > 0) {
-            productId = existing[0].id;
+            // Product exists - create new version
+            const previousRecord = existing[0];
+            const previousProductId = previousRecord.id;
+
+            // Calculate next version based on versionConfig or default logic
+            let nextVersionMajor: number;
+            let nextVersionMinor: number;
+
+            if (versionConfig?.targetVersionMajor !== undefined && versionConfig?.targetVersionMinor !== undefined) {
+                // Use explicit target version from config
+                nextVersionMajor = versionConfig.targetVersionMajor;
+                nextVersionMinor = versionConfig.targetVersionMinor;
+                this.logger.log(
+                    `Using target version from config: ${nextVersionMajor}.${nextVersionMinor}`,
+                );
+            } else if (versionConfig?.upgradeMajor) {
+                // Major upgrade: increment major, reset minor to 0
+                nextVersionMajor = previousRecord.version_major + 1;
+                nextVersionMinor = 0;
+                this.logger.log(
+                    `Major upgrade: ${previousRecord.version_major}.${previousRecord.version_minor} -> ${nextVersionMajor}.${nextVersionMinor}`,
+                );
+            } else {
+                // Default: minor upgrade with 10-limit rule
+                nextVersionMajor = previousRecord.version_major;
+                nextVersionMinor = previousRecord.version_minor + 1;
+
+                if (nextVersionMinor >= 10) {
+                    nextVersionMajor = previousRecord.version_major + 1;
+                    nextVersionMinor = 0;
+                }
+                this.logger.log(
+                    `Minor upgrade: ${previousRecord.version_major}.${previousRecord.version_minor} -> ${nextVersionMajor}.${nextVersionMinor}`,
+                );
+            }
+
+            const nextVersionString = `${nextVersionMajor}.${nextVersionMinor}`;
+
+            this.logger.log(
+                `Product exists: ${productBrandName}. Updating to version ${nextVersionString}`,
+            );
+
+            // Fetch ALL old data BEFORE updating (for change tracking)
+            const oldProductData = await this.fetchCompleteProductData(previousProductId, manager);
+
+            // Update existing product record with new version data (keep same ID)
             await manager.query(
-                `UPDATE products SET
-                    alternate_name = $2,
-                    client_product_number = $3,
-                    size = $4,
-                    size_unit = $5,
-                    dosage_form = $6,
-                    din = $7,
-                    npn = $8,
-                    active_ingredients = $9,
-                    dosage_strength = $10,
-                    shelf_life_months = $11,
-                    schedule = $12,
-                    labelled_storage_conditions = $13,
-                    mah_organization_id = $14,
-                    batch_sizes = $15,
-                    general_comments = $16,
-                    updated_at = NOW()
-                WHERE id = $1 AND deleted_at IS NULL`,
+                `UPDATE products 
+                 SET product_name = $1,
+                     alternate_name = $2,
+                     client_product_number = $3,
+                     size = $4,
+                     size_unit = $5,
+                     dosage_form = $6,
+                     din = $7,
+                     npn = $8,
+                     active_ingredients = $9,
+                     dosage_strength = $10,
+                     shelf_life_months = $11,
+                     schedule = $12,
+                     labelled_storage_conditions = $13,
+                     mah_organization_id = $14,
+                     batch_sizes = $15,
+                     general_comments = $16,
+                     version_major = $17,
+                     version_minor = $18,
+                     version_created_at = NOW(),
+                     updated_at = NOW()
+                 WHERE id = $19`,
                 [
-                    productId,
+                    productBrandName,
                     alternateName || null,
                     variant.product_number || null,
                     sizeValue,
@@ -639,17 +758,63 @@ export class ProductService {
                     dinNpnOwnerId,
                     variant.batch_size || null,
                     variant.comments || null,
+                    nextVersionMajor,
+                    nextVersionMinor,
+                    previousProductId, // Keep same ID
                 ],
             );
-            this.logger.log(`Updated existing product ${productId}: ${productBrandName}`);
+
+            // Keep using the same product ID
+            productId = previousProductId;
+
+            // Store version info for later change tracking
+            (manager as any).__productVersionInfo = (manager as any).__productVersionInfo || {};
+            (manager as any).__productVersionInfo[productId] = {
+                productId,
+                versionMajor: nextVersionMajor,
+                versionMinor: nextVersionMinor,
+                productName: productBrandName,
+                clientProductNumber: variant.product_number || null,
+                oldProductData,
+            };
+
+            this.logger.log(`Updated product to version ${nextVersionString} for product ${productId}: ${productBrandName}`);
         } else {
+            // New product - check if there are deleted records to continue versioning from
+            let initialVersionMajor = 1;
+            let initialVersionMinor = 0;
+
+            // Check for deleted products with the same name to continue versioning
+            const deletedProducts = await manager.query(
+                `SELECT version_major, version_minor
+                 FROM products
+                 WHERE LOWER(product_name) = LOWER($1)
+                 AND deleted_at IS NOT NULL
+                 ORDER BY version_major DESC, version_minor DESC
+                 LIMIT 1`,
+                [productBrandName],
+            );
+
+            if (deletedProducts && deletedProducts.length > 0) {
+                // Found deleted product(s) - increment major version from highest deleted version
+                const highestDeletedMajor = deletedProducts[0].version_major;
+                initialVersionMajor = highestDeletedMajor + 1;
+                initialVersionMinor = 0;
+                this.logger.log(
+                    `Found deleted product "${productBrandName}" with version ${highestDeletedMajor}.${deletedProducts[0].version_minor}. Starting new product at version ${initialVersionMajor}.${initialVersionMinor}`,
+                );
+            } else {
+                this.logger.log(`No deleted products found for "${productBrandName}". Starting at version 1.0`);
+            }
+
             const result = await manager.query(
                 `INSERT INTO products (
                     product_name, alternate_name, client_product_number, size, size_unit, dosage_form,
                     din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule, labelled_storage_conditions,
-                    mah_organization_id, batch_sizes, general_comments
+                    mah_organization_id, batch_sizes, general_comments,
+                    version_major, version_minor, version_created_at
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, NOW())
                 RETURNING id`,
                 [
                     productBrandName,
@@ -668,10 +833,12 @@ export class ProductService {
                     dinNpnOwnerId,
                     variant.batch_size || null,
                     variant.comments || null,
+                    initialVersionMajor,
+                    initialVersionMinor,
                 ],
             );
             productId = result[0].id;
-            this.logger.log(`Created new product ${productId}: ${productBrandName}`);
+            this.logger.log(`Created new product ${productId}: ${productBrandName} (version ${initialVersionMajor}.${initialVersionMinor})`);
         }
 
         return productId;
@@ -1306,47 +1473,103 @@ export class ProductService {
 
     /**
      * Helper: Associate products with client information record
-     * Finds the client_information_record for the given organization and links products
+     * Links products to a client record and handles version upgrades
+     * If versionConfig is provided, updates product IDs in the junction table for version upgrades
      */
     private async associateProductsWithClientRecord(
-        clientOrganizationId: string,
+        clientRecordId: string | null,
         productIds: string[],
         manager: any,
+        versionConfig?: {
+            clientRecordId?: string;
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+        },
+        clientOrganizationId?: string,
     ): Promise<void> {
-        this.logger.log(
-            `Associating ${productIds.length} products with client organization ID: ${clientOrganizationId}`,
-        );
+        this.logger.log(`Associating ${productIds.length} products with client record`);
 
-        // Find the client_information_record(s) associated with this organization
-        const clientRecordResults = await manager.query(
-            `SELECT DISTINCT cir.id
-             FROM client_information_records cir
-             INNER JOIN client_information_record_organizations ciro
-                 ON cir.id = ciro.client_information_record_id
-             WHERE ciro.organization_id = $1
-             AND cir.deleted_at IS NULL
-             ORDER BY cir.created_at DESC`,
-            [clientOrganizationId],
-        );
+        // Determine which client record to use
+        let finalClientRecordId: string;
 
-        if (!clientRecordResults || clientRecordResults.length === 0) {
-            this.logger.warn(`No client_information_record found for organization ID: ${clientOrganizationId}`);
+        if (clientRecordId) {
+            finalClientRecordId = clientRecordId;
+            this.logger.log(`Using provided client_information_record ID: ${finalClientRecordId}`);
+        } else if (clientOrganizationId) {
+            const clientRecordResults = await manager.query(
+                `SELECT DISTINCT cir.id
+                 FROM client_information_records cir
+                 INNER JOIN client_information_record_organizations ciro
+                     ON cir.id = ciro.client_information_record_id
+                 INNER JOIN organizations o
+                     ON ciro.organization_id = o.id
+                 WHERE ciro.organization_id = $1
+                 AND o.organization_type = 'CLIENT'
+                 AND cir.deleted_at IS NULL
+                 ORDER BY cir.created_at DESC`,
+                [clientOrganizationId],
+            );
+
+            if (!clientRecordResults || clientRecordResults.length === 0) {
+                this.logger.warn(`No client_information_record found for organization ID: ${clientOrganizationId}`);
+                return;
+            }
+
+            // Use the most recent client information record
+            finalClientRecordId = clientRecordResults[0].id;
+            this.logger.log(`Found client_information_record ID via organization: ${finalClientRecordId}`);
+        } else {
+            this.logger.warn('No client record ID or organization ID provided');
             return;
         }
 
-        // Use the most recent client information record
-        const clientRecordId = clientRecordResults[0].id;
-        this.logger.log(`Found client_information_record ID: ${clientRecordId}`);
 
-        // For each product, check if it's already associated, if not add it
         for (const productId of productIds) {
+
+            if (versionConfig?.clientRecordId) {
+                // Get the product to find its previous version
+                const product = await manager.query(
+                    `SELECT id, product_name, client_product_number, version_major, version_minor, previous_version_id
+                     FROM products
+                     WHERE id = $1`,
+                    [productId],
+                );
+
+                if (product && product.length > 0) {
+                    const currentProduct = product[0];
+
+                    const oldProducts = await manager.query(
+                        `SELECT id FROM products
+                         WHERE id = $1`,
+                        [currentProduct.previous_version_id],
+                    );
+
+                    if (oldProducts && oldProducts.length > 0) {
+                        for (const oldProduct of oldProducts) {
+                            await manager.query(
+                                `UPDATE client_information_record_products
+                                 SET product_id = $1
+                                 WHERE client_information_record_id = $2
+                                 AND product_id = $3`,
+                                [productId, finalClientRecordId, oldProduct.id],
+                            );
+                            this.logger.log(
+                                `Updated product association: replaced ${oldProduct.id} with ${productId} for client ${finalClientRecordId}`,
+                            );
+                        }
+                    }
+                }
+            }
+
+            // Check if new product is already associated
             const existingLink = await manager.query(
                 `SELECT 1
                  FROM client_information_record_products
                  WHERE client_information_record_id = $1
                  AND product_id = $2
                  LIMIT 1`,
-                [clientRecordId, productId],
+                [finalClientRecordId, productId],
             );
 
             if (!existingLink || existingLink.length === 0) {
@@ -1354,12 +1577,12 @@ export class ProductService {
                     `INSERT INTO client_information_record_products
                      (client_information_record_id, product_id)
                      VALUES ($1, $2)`,
-                    [clientRecordId, productId],
+                    [finalClientRecordId, productId],
                 );
-                this.logger.log(`Associated product ${productId} with client_information_record ${clientRecordId}`);
+                this.logger.log(`Associated product ${productId} with client_information_record ${finalClientRecordId}`);
             } else {
                 this.logger.log(
-                    `Product ${productId} already associated with client_information_record ${clientRecordId}`,
+                    `Product ${productId} already associated with client_information_record ${finalClientRecordId}`,
                 );
             }
         }
@@ -1395,5 +1618,197 @@ export class ProductService {
             address: role.organization.address,
             country: role.organization.country,
         }));
+    }
+
+    /**
+     * Track version changes for a product that was updated in-place
+     */
+    private async trackProductVersionChanges(
+        productId: string,
+        versionMajor: number,
+        versionMinor: number,
+        manager: any,
+        oldProductData?: any,
+    ): Promise<void> {
+        this.logger.log(`Tracking changes for product version ${versionMajor}.${versionMinor}`);
+
+        try {
+            // Use provided old data (fetched BEFORE the update)
+            if (!oldProductData) {
+                this.logger.warn(`No old data provided for change tracking for product ${productId}`);
+                return;
+            }
+
+            // Fetch new product data with all related entities (current state AFTER update)
+            const newProductData = await this.fetchProductWithRelations(productId, manager);
+
+            if (!newProductData) {
+                this.logger.warn(`Could not fetch new product data for change tracking`);
+                return;
+            }
+
+            // Call versioning service to track changes
+            await this.productVersioningService.trackChanges(
+                productId,
+                oldProductData,
+                newProductData,
+                versionMajor,
+                versionMinor,
+                null, // userId - not available in ML callback context
+                manager,
+            );
+
+            this.logger.log(`Successfully tracked changes for product ${productId}`);
+        } catch (error) {
+            this.logger.error(`Failed to track version changes: ${error.message}`, error.stack);
+            // Don't throw - we don't want to fail the entire import if change tracking fails
+        }
+    }
+
+    /**
+     * Fetch product with all related entities for change tracking
+     */
+    private async fetchProductWithRelations(productId: string, manager: any): Promise<any> {
+        // Fetch basic product data
+        const productResult = await manager.query(
+            `SELECT * FROM products WHERE id = $1`,
+            [productId],
+        );
+
+        if (!productResult || productResult.length === 0) {
+            return null;
+        }
+
+        const product = productResult[0];
+
+        // Fetch organization roles (exclude UUIDs, FKs, timestamps)
+        const orgRoles = await manager.query(
+            `SELECT por.role_type, por.is_primary_for_role, por.notes,
+                    o.organization_name as "organizationName"
+             FROM product_organization_roles por
+             LEFT JOIN organizations o ON por.organization_id = o.id
+             WHERE por.product_id = $1`,
+            [productId],
+        );
+
+        // Fetch testing requirements (exclude UUIDs, FKs, timestamps)
+        const testingRequirements = await manager.query(
+            `SELECT test_type, is_required, frequency, uic_required, 
+                    uic_exempt_reason, ui_cert_expiry_date, certificate_validation_date,
+                    exemption_notes, comments
+             FROM product_testing_requirements 
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+
+        // Fetch specifications (exclude UUIDs, FKs, timestamps)
+        const specifications = await manager.query(
+            `SELECT specification_type, document_number, revision, revision_date,
+                    effective_date, description, related_spec_qty, is_master,
+                    file_path_or_reference, is_current_version, regulatory_review_required
+             FROM specifications 
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        // Fetch packaging components (exclude UUIDs, FKs, timestamps)
+        const packagingComponents = await manager.query(
+            `SELECT component_type, component_number_code, revision, revision_date,
+                    qa_review_date, description, upc_gtin, is_current_version
+             FROM packaging_components 
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        // Return combined data
+        return {
+            ...product,
+            productOrganizationRoles: orgRoles || [],
+            testingRequirements: testingRequirements || [],
+            specifications: specifications || [],
+            packagingComponents: packagingComponents || [],
+        };
+    }
+
+    /**
+     * Fetch complete product data for version tracking
+     * Returns data in the format expected by version tracking
+     */
+    private async fetchCompleteProductData(productId: string, manager: any): Promise<any> {
+        // Fetch basic product data
+        const productResult = await manager.query(
+            `SELECT * FROM products WHERE id = $1`,
+            [productId],
+        );
+
+        if (!productResult || productResult.length === 0) {
+            return null;
+        }
+
+        const product = productResult[0];
+
+        // Fetch organization roles
+        const orgRoles = await manager.query(
+            `SELECT por.role_type, por.is_primary_for_role, por.notes,
+                    o.organization_name as "organizationName"
+             FROM product_organization_roles por
+             LEFT JOIN organizations o ON por.organization_id = o.id
+             WHERE por.product_id = $1`,
+            [productId],
+        );
+
+        // Fetch testing requirements
+        const testingRequirements = await manager.query(
+            `SELECT test_type, is_required, frequency, uic_required, 
+                    uic_exempt_reason, ui_cert_expiry_date, certificate_validation_date,
+                    exemption_notes, comments
+             FROM product_testing_requirements 
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        // Fetch specifications
+        const specifications = await manager.query(
+            `SELECT specification_type, document_number, revision, revision_date,
+                    effective_date, description, related_spec_qty, is_master,
+                    file_path_or_reference, is_current_version, regulatory_review_required
+             FROM specifications 
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        // Fetch packaging components
+        const packagingComponents = await manager.query(
+            `SELECT component_type, component_number_code, revision, revision_date,
+                    qa_review_date, description, upc_gtin, is_current_version
+             FROM packaging_components 
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        // Return data in version tracking format
+        return {
+            productName: product.product_name,
+            alternateName: product.alternate_name,
+            clientProductNumber: product.client_product_number,
+            size: product.size,
+            sizeUnit: product.size_unit,
+            dosageForm: product.dosage_form,
+            din: product.din,
+            npn: product.npn,
+            activeIngredients: product.active_ingredients,
+            dosageStrength: product.dosage_strength,
+            shelfLifeMonths: product.shelf_life_months,
+            schedule: product.schedule,
+            labelledStorageConditions: product.labelled_storage_conditions,
+            mahOrganizationId: product.mah_organization_id,
+            batchSizes: product.batch_sizes,
+            generalComments: product.general_comments,
+            organizationRoles: orgRoles,
+            testingRequirements: testingRequirements,
+            specifications: specifications,
+            packagingComponents: packagingComponents,
+        };
     }
 }

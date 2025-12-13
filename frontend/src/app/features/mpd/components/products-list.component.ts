@@ -136,6 +136,7 @@ import { Subscription } from 'rxjs';
                         <ng-template pTemplate="header">
                             <tr>
                                 <th>Product</th>
+                                <th>Version</th>
                                 <th>Type</th>
                                 <th>DIN/NPN</th>
                                 <th>Status</th>
@@ -155,6 +156,12 @@ import { Subscription } from 'rxjs';
                                     <div class="text-sm text-gray-500" *ngIf="product.alternateName">
                                         {{ product.alternateName }}
                                     </div>
+                                </td>
+                                <td>
+                                    <span class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-700 rounded font-mono text-sm">
+                                        
+                                        v{{ product.versionString || '1.0' }}
+                                    </span>
                                 </td>
                                 <td [class.text-gray-300]="!product.dosageForm">{{ product.dosageForm || '-' }}</td>
                                 <td [class.text-gray-300]="!product.din && !product.npn">

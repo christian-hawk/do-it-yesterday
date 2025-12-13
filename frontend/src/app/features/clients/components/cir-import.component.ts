@@ -9,12 +9,14 @@ import { HttpClient, HttpEventType } from '@angular/common/http';
 import { APP_CONFIG } from '@environments/environment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { DialogService } from 'primeng/dynamicdialog';
+import { CirImportTypeDialogComponent, CirImportDialogResult } from './cir-import-type-dialog.component';
 
 @Component({
     selector: 'qc-cir-import',
     standalone: true,
     imports: [CommonModule, RouterLink, ButtonModule, ToastModule, HeaderComponent],
-    providers: [MessageService],
+    providers: [MessageService, DialogService],
     template: `
         <qc-header [title]="'Import Client Information Record'" [fixed]="true">
             <div class="flex gap-4">
@@ -99,14 +101,14 @@ import { takeUntil } from 'rxjs/operators';
                 <div class="flex gap-4 justify-center">
                     <button
                         type="button"
-                        (click)="uploadFile()"
+                        (click)="openImportDialog()"
                         [disabled]="!selectedFile || isUploading"
                         class="bg-lime-500 hover:bg-lime-600 text-white px-8 py-3 rounded-lg font-medium transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center gap-2"
                     >
                         <span *ngIf="isUploading" class="material-symbols-outlined animate-spin">progress_activity</span>
                         <span *ngIf="isUploading">Uploading...</span>
                         <span *ngIf="!isUploading" class="material-symbols-outlined">cloud_upload</span>
-                        <span *ngIf="!isUploading">Upload and Process</span>
+                        <span *ngIf="!isUploading">Import CIR</span>
                     </button>
                     <button
                         type="button"
@@ -142,6 +144,7 @@ export class CirImportComponent implements OnDestroy {
     private messageService = inject(MessageService);
     private router = inject(Router);
     private http = inject(HttpClient);
+    private dialogService = inject(DialogService);
     private destroy$ = new Subject<void>();
 
     selectedFile: File | null = null;
@@ -195,7 +198,25 @@ export class CirImportComponent implements OnDestroy {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
 
-    uploadFile(): void {
+    openImportDialog(): void {
+        if (!this.selectedFile) return;
+
+        const ref = this.dialogService.open(CirImportTypeDialogComponent, {
+            header: 'Import Client Information Record',
+            width: '700px',
+            data: {
+                file: this.selectedFile,
+            },
+        });
+
+        ref.onClose.subscribe((result: CirImportDialogResult) => {
+            if (result && !result.cancelled) {
+                this.uploadFile(result);
+            }
+        });
+    }
+
+    uploadFile(importConfig: CirImportDialogResult): void {
         if (!this.selectedFile) return;
 
         this.isUploading = true;
@@ -204,6 +225,20 @@ export class CirImportComponent implements OnDestroy {
         try {
             const formData = new FormData();
             formData.append('pdfFile', this.selectedFile);
+
+            // Add import configuration to form data
+            if (importConfig.isUpdate && importConfig.selectedClientId) {
+                formData.append('clientRecordId', importConfig.selectedClientId);
+            }
+
+            if (importConfig.targetVersion) {
+                formData.append('targetVersionMajor', importConfig.targetVersion.major.toString());
+                formData.append('targetVersionMinor', importConfig.targetVersion.minor.toString());
+            }
+
+            if (importConfig.upgradeMajor !== undefined) {
+                formData.append('upgradeMajor', importConfig.upgradeMajor.toString());
+            }
 
             this.http
                 .post(`${APP_CONFIG.apiUrl}/client-information-records/upload-pdf`, formData, {
@@ -217,12 +252,14 @@ export class CirImportComponent implements OnDestroy {
                             this.uploadProgress = Math.round((100 * event.loaded) / (event.total || 1));
                         } else if (event.type === HttpEventType.Response) {
                             const result = event.body as any;
+                            const message = importConfig.isUpdate
+                                ? 'CIR document uploaded successfully. The existing record will be updated with a new version.'
+                                : 'CIR document uploaded successfully. A new record is being created.';
+
                             this.messageService.add({
                                 severity: 'success',
                                 summary: 'Upload Successful',
-                                detail:
-                                    result.message ||
-                                    'CIR document uploaded successfully. The record is being extracted and will appear in the list shortly.',
+                                detail: result.message || message,
                                 life: 5000,
                             });
 

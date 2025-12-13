@@ -17,6 +17,7 @@ import { OrganizationsTabComponent } from './organizations-tab.component';
 import { ContactsTabComponent } from './contacts-tab.component';
 import { WarehouseTabComponent } from './warehouse-tab.component';
 import { ProcessConfigsTabComponent } from './process-configs-tab.component';
+import { CirVersionHistoryComponent } from '../cir-version-history.component';
 import { forkJoin, of } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
@@ -44,6 +45,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
         ContactsTabComponent,
         WarehouseTabComponent,
         ProcessConfigsTabComponent,
+        CirVersionHistoryComponent,
         CanAccessDirective,
     ],
     template: `
@@ -97,6 +99,13 @@ import { CanAccessDirective } from '@/app/shared/directives';
                         [getContactName]="getContactName.bind(this)"
                     >
                     </qc-process-configs-tab>
+
+                    <qc-cir-version-history 
+                        *ngIf="activeTab() === 'history'" 
+                        [clientRecordId]="clientRecordId()"
+                        [versionHistory]="versionHistory()"
+                        [loadingVersionHistory]="loadingVersionHistory()">
+                    </qc-cir-version-history>
                 </div>
             </div>
         </div>
@@ -154,6 +163,9 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     });
     loadingStatistics = signal<boolean>(false);
 
+    versionHistory = signal<any[]>([]);
+    loadingVersionHistory = signal<boolean>(false);
+
     recordId = signal<string | null>(null);
     clientRecordId = signal<string>('');
     activeTab = signal<string>('products');
@@ -164,13 +176,14 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         { id: 'contacts', label: 'Contacts' },
         { id: 'warehouse', label: 'Warehouse' },
         { id: 'processes', label: 'Process Configs' },
+        { id: 'history', label: 'Version History' },
     ];
 
     constructor(
         private route: ActivatedRoute,
         private clientRecordsService: ClientRecordsService,
         private router: Router,
-    ) {}
+    ) { }
 
     ngOnInit(): void {
         this.route.paramMap.subscribe((params) => {
@@ -213,6 +226,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     private loadStatistics(id: string): void {
         this.loadingStatistics.set(true);
+        this.loadingVersionHistory.set(true);
 
         forkJoin({
             products: this.clientRecordsService.getProductsForClient(id).pipe(
@@ -271,6 +285,10 @@ export class ClientInformationRecordDetailComponent implements OnInit {
                 map((details) => (Array.isArray(details) ? details.length : 0)),
                 catchError(() => of(0)),
             ),
+            versionHistory: this.clientRecordsService.getVersionHistory(id).pipe(
+                map((versions) => (Array.isArray(versions) ? versions : [])),
+                catchError(() => of([])),
+            ),
         }).subscribe({
             next: (results) => {
                 const processConfigsTotal =
@@ -303,11 +321,15 @@ export class ClientInformationRecordDetailComponent implements OnInit {
                         warehouseDetails: results.warehouseDetails,
                     },
                 });
+
+                this.versionHistory.set(results.versionHistory);
                 this.loadingStatistics.set(false);
+                this.loadingVersionHistory.set(false);
             },
             error: (error) => {
                 console.error('Error loading statistics:', error);
                 this.loadingStatistics.set(false);
+                this.loadingVersionHistory.set(false);
             },
         });
     }

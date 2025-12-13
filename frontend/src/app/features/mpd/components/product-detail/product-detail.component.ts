@@ -30,7 +30,10 @@ import { ProductBatchRecordsTabComponent } from './product-batch-records-tab.com
 import { ProductDeviationsTabComponent } from './product-deviations-tab.component';
 import { ProductSpecificationsTabComponent } from './product-specifications-tab.component';
 import { ProductChangeControlTabComponent } from './product-change-control-tab.component';
+import { ProductVersionHistoryComponent } from '../product-version-history.component';
 import { ProductResponseDto } from '@qc/shared/dto';
+import { HttpClient } from '@angular/common/http';
+import { APP_CONFIG } from '@environments/environment';
 
 @Component({
     selector: 'qc-product-detail',
@@ -54,6 +57,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
         ProductDeviationsTabComponent,
         ProductSpecificationsTabComponent,
         ProductChangeControlTabComponent,
+        ProductVersionHistoryComponent,
         CanAccessDirective,
     ],
     template: `
@@ -108,6 +112,14 @@ import { ProductResponseDto } from '@qc/shared/dto';
 
                     <qc-product-change-control-tab *ngIf="activeTab() === 'changes'" [productId]="productId()">
                     </qc-product-change-control-tab>
+
+                    <qc-product-version-history
+                        *ngIf="activeTab() === 'history'"
+                        [productId]="productId()"
+                        [versionHistory]="versionHistory()"
+                        [loadingVersionHistory]="loadingVersionHistory()"
+                    >
+                    </qc-product-version-history>
                 </div>
             </div>
         </div>
@@ -138,6 +150,9 @@ export class ProductDetailComponent implements OnInit {
     });
     loadingStatistics = signal<boolean>(false);
 
+    versionHistory = signal<any[]>([]);
+    loadingVersionHistory = signal<boolean>(false);
+
     productId = signal<string>('');
     activeTab = signal<string>('organizations');
 
@@ -150,6 +165,7 @@ export class ProductDetailComponent implements OnInit {
         { id: 'deviations', label: 'Deviations' },
         { id: 'specifications', label: 'Specifications' },
         { id: 'changes', label: 'Change Control' },
+        { id: 'history', label: 'Version History' },
     ];
 
     private route = inject(ActivatedRoute);
@@ -163,6 +179,7 @@ export class ProductDetailComponent implements OnInit {
     private deviationsService = inject(DeviationsService);
     private changeControlFormsService = inject(ChangeControlFormsService);
     private clientRecordsService = inject(ClientRecordsService);
+    private http = inject(HttpClient);
 
     ngOnInit(): void {
         this.route.paramMap.subscribe((params) => {
@@ -198,6 +215,7 @@ export class ProductDetailComponent implements OnInit {
 
     private loadStatistics(id: string): void {
         this.loadingStatistics.set(true);
+        this.loadingVersionHistory.set(true);
 
         forkJoin({
             organizations: this.clientRecordsService.getProductOrganizationRoles(id).pipe(
@@ -232,14 +250,33 @@ export class ProductDetailComponent implements OnInit {
                 map((forms) => (Array.isArray(forms) ? forms.length : 0)),
                 catchError(() => of(0)),
             ),
+            versionHistory: this.http.get<any>(`${APP_CONFIG.apiUrl}/products/${id}/versions`).pipe(
+                map((response) => {
+                    const versionsData = response?.data || response;
+                    return Array.isArray(versionsData) ? versionsData : [];
+                }),
+                catchError(() => of([])),
+            ),
         }).subscribe({
             next: (results) => {
-                this.statistics.set(results);
+                this.statistics.set({
+                    organizations: results.organizations,
+                    testingRequirements: results.testingRequirements,
+                    sampleRequirements: results.sampleRequirements,
+                    packagingComponents: results.packagingComponents,
+                    batchRecords: results.batchRecords,
+                    deviations: results.deviations,
+                    specifications: results.specifications,
+                    changeControlForms: results.changeControlForms,
+                });
+                this.versionHistory.set(results.versionHistory);
                 this.loadingStatistics.set(false);
+                this.loadingVersionHistory.set(false);
             },
             error: (error) => {
                 console.error('Error loading statistics:', error);
                 this.loadingStatistics.set(false);
+                this.loadingVersionHistory.set(false);
             },
         });
     }

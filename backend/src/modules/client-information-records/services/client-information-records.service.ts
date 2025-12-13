@@ -14,6 +14,7 @@ import { EntityContactService } from '@qc/modules/contacts';
 import { EntityType, GeneralOverviewType, ActivityType, StorageType, UserRole, OrganizationType, ServicesProvidedType } from '@qc/shared/enums';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
+import { CirVersioningService } from './cir-versioning.service';
 import { v4 as uuid } from 'uuid';
 
 interface CreateClientInformationRecordData
@@ -39,6 +40,7 @@ interface UpdateClientInformationRecordData
 @Injectable()
 export class ClientInformationRecordService {
     private readonly logger = new Logger(ClientInformationRecordService.name);
+    private readonly versionConfigCache = new Map<string, { targetVersionMajor?: number; targetVersionMinor?: number; upgradeMajor?: boolean }>();
 
     constructor(
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
@@ -51,6 +53,7 @@ export class ClientInformationRecordService {
         private readonly cirDocumentsRepository: CirDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
+        private readonly cirVersioningService: CirVersioningService,
     ) { }
 
     /**
@@ -756,6 +759,12 @@ export class ClientInformationRecordService {
     async processAndStoreDocument(
         clientRecordId: string | undefined,
         file: Express.Multer.File | undefined,
+        userId?: string,
+        versionConfig?: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+        },
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -770,6 +779,7 @@ export class ClientInformationRecordService {
             mimeType: file.mimetype,
             storageUri: null, // Will be updated after S3 upload
             uploadedAt: new Date(),
+            uploadedBy: userId || null, // Track who uploaded the document
             parseStatus: 'Pending',
         } as any);
 
@@ -813,6 +823,12 @@ export class ClientInformationRecordService {
             );
 
             this.logger.log(`CIR document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
+
+            // Cache version config for use in ML callback
+            if (versionConfig && (versionConfig.targetVersionMajor !== undefined || versionConfig.upgradeMajor !== undefined)) {
+                this.versionConfigCache.set(doc.id, versionConfig);
+                this.logger.log(`Cached version config for document ${doc.id}: ${JSON.stringify(versionConfig)}`);
+            }
 
             return {
                 documentId: doc.id,
@@ -886,9 +902,22 @@ export class ClientInformationRecordService {
                     this.logger.log(`Using existing client information record ID: ${finalClientRecordId}`);
                 }
 
+                // Retrieve cached version config if exists
+                const versionConfig = this.versionConfigCache.get(documentId);
+                if (versionConfig) {
+                    this.logger.log(`Retrieved version config for document ${documentId}: ${JSON.stringify(versionConfig)}`);
+                }
+
                 // Store extracted data in database (this will create the client record if it doesn't exist)
                 // Returns the actual client record ID used (may differ if found by document_number)
-                const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData);
+                // Pass userId from the document (who uploaded it) for change tracking
+                const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData, (doc as any).uploadedBy, versionConfig);
+
+                // Clear cached version config after use
+                if (versionConfig) {
+                    this.versionConfigCache.delete(documentId);
+                    this.logger.log(`Cleared version config cache for document ${documentId}`);
+                }
 
                 // Update document with client_information_record_id and mark as parsed
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
@@ -946,6 +975,12 @@ export class ClientInformationRecordService {
     async storeExtractedData(
         clientRecordId: string,
         extractedData: any,
+        userId?: string, // Optional user ID for versioning
+        versionConfig?: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+        },
     ): Promise<string> {
         this.logger.log(`Storing extracted data for client record ${clientRecordId}`);
 
@@ -961,11 +996,14 @@ export class ClientInformationRecordService {
                 // Step 1: Update Client Information Record and get client organization ID
                 let clientOrgId: string | null = null;
                 if (extractedData.client_information_record) {
+                    this.logger.log(`Updating client record ${clientRecordId}`);
                     const result = await this.updateClientRecord(
                         clientRecordId,
                         extractedData.client_information_record,
                         manager,
                         contactMap,
+                        userId, // Pass userId for versioning
+                        versionConfig, // Pass version config
                     );
                     clientOrgId = result.clientOrgId;
                     actualClientRecordId = result.finalClientRecordId;
@@ -1070,9 +1108,23 @@ export class ClientInformationRecordService {
                     await this.processDocumentApproval(actualClientRecordId, extractedData.client_information_record.approval, manager);
                 }
 
+                // Step 7: Track version changes AFTER all entities have been saved
+                const versionInfo = (manager as any).__versionInfo;
+                if (versionInfo) {
+                    this.logger.log(`Tracking version changes for ${versionInfo.versionMajor}.${versionInfo.versionMinor}`);
+                    await this.trackVersionChanges(
+                        versionInfo.recordId,
+                        versionInfo.versionMajor,
+                        versionInfo.versionMinor,
+                        versionInfo.userId,
+                        manager,
+                        versionInfo.oldData,
+                    );
+                }
+
                 this.logger.log(`Successfully stored all extracted data for client record ${actualClientRecordId} (original ID: ${clientRecordId})`);
             });
-            
+
             return actualClientRecordId;
         } catch (error) {
             this.logger.error(`Failed to store extracted data for client record ${clientRecordId}: ${error.message}`, error.stack);
@@ -1089,25 +1141,50 @@ export class ClientInformationRecordService {
         cirData: any,
         manager: any,
         contactMap: Map<string, string>,
+        userId?: string, // Optional user ID for versioning
+        versionConfig?: {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+        },
     ): Promise<{ clientOrgId: string | null; finalClientRecordId: string }> {
         let finalClientRecordId = clientRecordId;
 
         try {
             let existing = await manager.query(
-                `SELECT id FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+                `SELECT id, version_major, version_minor, version_string,
+                        client_name, client_address, client_website, as_of_date, 
+                        services_provided_by_qc, general_overview_notes, document_control_to_client, 
+                        sop_training_delivery_electronically, sop_training_delivery_onsite, sop_training_arranged_by
+                 FROM client_information_records 
+                 WHERE id = $1 AND deleted_at IS NULL`,
                 [clientRecordId],
             );
+            this.logger.log(`Found existing client record by ID: ${clientRecordId}`);
 
             finalClientRecordId = clientRecordId;
+            let isNewDocument = false;
+
+
             if ((!existing || existing.length === 0) && cirData.document_number) {
                 const existingByDocNumber = await manager.query(
-                    `SELECT id FROM client_information_records WHERE document_number = $1 AND deleted_at IS NULL`,
+                    `SELECT id, version_major, version_minor, version_string, 
+                            client_name, client_address, client_website, as_of_date, 
+                            services_provided_by_qc, general_overview_notes, document_control_to_client, 
+                            sop_training_delivery_electronically, sop_training_delivery_onsite, sop_training_arranged_by
+                     FROM client_information_records 
+                     WHERE document_number = $1 AND deleted_at IS NULL`,
                     [cirData.document_number],
                 );
                 if (existingByDocNumber && existingByDocNumber.length > 0) {
                     finalClientRecordId = existingByDocNumber[0].id;
                     existing = existingByDocNumber;
-                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number}, using ID: ${finalClientRecordId}`);
+
+                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number}, will create minor version upgrade`);
+                } else {
+                    // New document - will create v1.0
+                    isNewDocument = true;
+                    this.logger.log(`New document detected: ${cirData.document_number}, will create v1.0`);
                 }
             }
 
@@ -1131,13 +1208,43 @@ export class ClientInformationRecordService {
             }
             if (cirData.sop_training_arranged_by) updateData.sopTrainingArrangedBy = cirData.sop_training_arranged_by;
 
-            if (!existing || existing.length === 0) {
+            // Handle versioning based on document status
+            if (isNewDocument || (!existing || existing.length === 0)) {
+                // NEW DOCUMENT: Check for deleted records to continue versioning
+                let initialVersionMajor = 1;
+                let initialVersionMinor = 0;
+
+                // Check for deleted records with the same document number to continue versioning
+                const deletedRecords = await manager.query(
+                    `SELECT version_major, version_minor
+                     FROM client_information_records
+                     WHERE document_number = $1
+                     AND deleted_at IS NOT NULL
+                     ORDER BY version_major DESC, version_minor DESC
+                     LIMIT 1`,
+                    [updateData.documentNumber],
+                );
+
+                if (deletedRecords && deletedRecords.length > 0) {
+                    // Found deleted record(s) - increment major version from highest deleted version
+                    const highestDeletedMajor = deletedRecords[0].version_major;
+                    initialVersionMajor = highestDeletedMajor + 1;
+                    initialVersionMinor = 0;
+                    this.logger.log(
+                        `Found deleted client record "${updateData.documentNumber}" with version ${highestDeletedMajor}.${deletedRecords[0].version_minor}. Starting new record at version ${initialVersionMajor}.${initialVersionMinor}`,
+                    );
+                } else {
+                    this.logger.log(`No deleted records found for "${updateData.documentNumber}". Starting at version 1.0`);
+                }
+
+                this.logger.log(`Creating new client information record v${initialVersionMajor}.${initialVersionMinor} for document: ${finalClientRecordId}`);
                 const newRecord = await manager.query(
                     `INSERT INTO client_information_records 
                  (id, document_number, as_of_date, client_name, client_address, client_website, services_provided_by_qc, 
                   general_overview_notes, document_control_to_client, sop_training_delivery_electronically, 
-                  sop_training_delivery_onsite, sop_training_arranged_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                  sop_training_delivery_onsite, sop_training_arranged_by, version_major, version_minor, 
+                  version_created_at, version_created_by)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
                  RETURNING id`,
                     [
                         finalClientRecordId,
@@ -1152,9 +1259,103 @@ export class ClientInformationRecordService {
                         updateData.sopTrainingDeliveryElectronically || false,
                         updateData.sopTrainingDeliveryOnsite || false,
                         updateData.sopTrainingArrangedBy || null,
+                        initialVersionMajor,
+                        initialVersionMinor,
+                        new Date(), // version_created_at
+                        userId || null, // version_created_by
                     ],
                 );
-                this.logger.log(`Created new client information record with ID: ${finalClientRecordId}`);
+                this.logger.log(`Created new client information record v${initialVersionMajor}.${initialVersionMinor} with ID: ${finalClientRecordId}`);
+            } else if (existing && existing.length > 0) {
+                // EXISTING DOCUMENT: Create NEW version record and mark old as not latest
+                this.logger.log(`Creating new version record for document: ${finalClientRecordId}`);
+                const previousRecord = existing[0];
+
+                // Calculate version based on config or default logic
+                let newVersionMajor: number;
+                let newVersionMinor: number;
+
+                if (versionConfig?.targetVersionMajor !== undefined && versionConfig?.targetVersionMinor !== undefined) {
+                    // Use user-specified target version
+                    newVersionMajor = versionConfig.targetVersionMajor;
+                    newVersionMinor = versionConfig.targetVersionMinor;
+                    this.logger.log(`Using user-specified version: ${newVersionMajor}.${newVersionMinor}`);
+                } else if (versionConfig?.upgradeMajor) {
+                    // User chose major upgrade
+                    newVersionMajor = previousRecord.version_major + 1;
+                    newVersionMinor = 0;
+                    this.logger.log(`User selected major upgrade: ${newVersionMajor}.${newVersionMinor}`);
+                } else {
+                    // Default: increment minor version with 10-limit rule
+                    newVersionMajor = previousRecord.version_major;
+                    newVersionMinor = previousRecord.version_minor + 1;
+
+                    // Apply 10 minor version limit rule
+                    if (newVersionMinor >= 10) {
+                        newVersionMajor = previousRecord.version_major + 1;
+                        newVersionMinor = 0;
+                        this.logger.log(`Minor version reached 10, auto-upgrading to major: ${newVersionMajor}.${newVersionMinor}`);
+                    }
+                }
+
+                const newVersionString = `${newVersionMajor}.${newVersionMinor}`;
+
+                // Fetch ALL old data BEFORE updating (for change tracking)
+                const oldData = await this.fetchCompleteRecordData(previousRecord.id, manager);
+
+                // Update existing record with new version data (keep same ID)
+                await manager.query(
+                    `UPDATE client_information_records 
+                     SET document_number = $1,
+                         as_of_date = $2,
+                         client_name = $3,
+                         client_address = $4,
+                         client_website = $5,
+                         services_provided_by_qc = $6,
+                         general_overview_notes = $7,
+                         document_control_to_client = $8,
+                         sop_training_delivery_electronically = $9,
+                         sop_training_delivery_onsite = $10,
+                         sop_training_arranged_by = $11,
+                         version_major = $12,
+                         version_minor = $13,
+                         version_created_at = $14,
+                         version_created_by = $15,
+                         updated_at = NOW()
+                     WHERE id = $16`,
+                    [
+                        updateData.documentNumber || previousRecord.document_number,
+                        updateData.asOfDate || null,
+                        updateData.clientName || null,
+                        updateData.clientAddress || null,
+                        updateData.clientWebsite || null,
+                        updateData.servicesProvidedByQc || null,
+                        updateData.generalOverviewNotes || null,
+                        updateData.documentControlToClient || null,
+                        updateData.sopTrainingDeliveryElectronically || false,
+                        updateData.sopTrainingDeliveryOnsite || false,
+                        updateData.sopTrainingArrangedBy || null,
+                        newVersionMajor,
+                        newVersionMinor,
+                        new Date(), // version_created_at
+                        userId || null, // version_created_by
+                        previousRecord.id, // Keep same ID
+                    ],
+                );
+
+                // Keep using the same record ID
+                finalClientRecordId = previousRecord.id;
+
+                this.logger.log(`Updated record to version ${newVersionString} for document ${cirData.document_number}, ID: ${finalClientRecordId}`);
+
+                // Store version info for later use
+                (manager as any).__versionInfo = {
+                    recordId: previousRecord.id,
+                    versionMajor: newVersionMajor,
+                    versionMinor: newVersionMinor,
+                    userId: userId || null,
+                    oldData: oldData,
+                };
             }
 
             // Update general overview, licensable activities, and product storage
@@ -1206,11 +1407,7 @@ export class ClientInformationRecordService {
                 }
             }
 
-            // Update existing record if it exists and there's data to update
-            if ((existing && existing.length > 0) && Object.keys(updateData).length > 0) {
-                await manager.update('client_information_records', { id: finalClientRecordId }, updateData);
-                this.logger.log(`Updated existing client information record with ID: ${finalClientRecordId}`);
-            }
+
 
             // Step: Create or find client organization and link it to the client record
             let clientOrgId: string | null = null;
@@ -2474,6 +2671,198 @@ export class ClientInformationRecordService {
             this.logger.error(`Failed to process document approval for client record ${clientRecordId}: ${error.message}`, error.stack);
             throw error;
         }
+    }
+
+    /**
+     * Track changes between previous version and new version
+     */
+    private async trackVersionChanges(
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+        manager: any,
+        oldDataOverride?: any, // Optional: pre-fetched old data to avoid re-querying
+    ): Promise<void> {
+        try {
+            // Use the provided old data (fetched BEFORE the update)
+            if (!oldDataOverride) {
+                this.logger.warn(`No old data provided for change tracking for record ${recordId}`);
+                return;
+            }
+
+            const oldData = oldDataOverride;
+
+            // Fetch NEW data from database (current state AFTER all entities have been saved)
+            this.logger.log(`Fetching new data for record ${recordId}`);
+
+            const newDataObj = await this.fetchCompleteRecordData(recordId, manager);
+
+            if (!newDataObj) {
+                this.logger.warn(`Record not found for change tracking: ${recordId}`);
+                return;
+            }
+
+            this.logger.log(`Comparing old and new data for version ${versionMajor}.${versionMinor}`);
+
+            // Use CirVersioningService to track changes
+            await this.cirVersioningService.trackChanges(
+                recordId,
+                oldData,
+                newDataObj,
+                versionMajor,
+                versionMinor,
+                userId || 'system',
+                manager,
+            );
+
+            this.logger.log(`Successfully tracked changes for version ${versionMajor}.${versionMinor}`);
+        } catch (error) {
+            this.logger.error(`Failed to track version changes: ${error.message}`, error.stack);
+            // Don't throw - change tracking failure shouldn't break the version creation
+        }
+    }
+
+    /**
+     * Fetch complete client record data with all related entities
+     * Used for version change tracking
+     */
+    private async fetchCompleteRecordData(recordId: string, manager: any): Promise<any> {
+        // Fetch main record
+        const recordResult = await manager.query(
+            `SELECT * FROM client_information_records WHERE id = $1`,
+            [recordId],
+        );
+
+        if (!recordResult || recordResult.length === 0) {
+            return null;
+        }
+
+        const record = recordResult[0];
+
+        // Fetch general overview
+        const generalOverview = await manager.query(
+            `SELECT overview_type FROM client_information_record_general_overview WHERE client_information_record_id = $1`,
+            [recordId],
+        );
+
+        // Fetch licensable activities
+        const licensableActivities = await manager.query(
+            `SELECT activity_type FROM client_information_record_licensable_activities WHERE client_information_record_id = $1`,
+            [recordId],
+        );
+
+        // Fetch product storage
+        const productStorage = await manager.query(
+            `SELECT storage_type FROM client_information_record_product_storage WHERE client_information_record_id = $1`,
+            [recordId],
+        );
+
+        // Fetch organizations
+        const organizations = await manager.query(
+            `SELECT cro.id, cro.organization_id, o.organization_name, o.organization_type
+             FROM client_information_record_organizations cro
+             JOIN organizations o ON cro.organization_id = o.id
+             WHERE cro.client_information_record_id = $1`,
+            [recordId],
+        );
+
+        // Fetch products
+        const products = await manager.query(
+            `SELECT crp.id, crp.product_id, p.product_name, p.alternate_name, p.mah_organization_id, o.organization_name as mah_name
+             FROM client_information_record_products crp
+             JOIN products p ON crp.product_id = p.id
+             LEFT JOIN organizations o ON p.mah_organization_id = o.id
+             WHERE crp.client_information_record_id = $1`,
+            [recordId],
+        );
+
+        // Fetch contacts
+        const contacts = await manager.query(
+            `SELECT ec.id, ec.contact_id, ec.role_description, c.full_name, c.position_title, c.email, c.phone
+             FROM entity_contacts ec
+             JOIN contacts c ON ec.contact_id = c.id
+             WHERE ec.entity_id = $1 AND ec.entity_type = $2 AND ec.deleted_at IS NULL`,
+            [recordId, EntityType.CLIENT_RECORD],
+        );
+
+        // Fetch process configs
+        const dispositionConfig = await manager.query(
+            `SELECT * FROM disposition_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const complaintsConfig = await manager.query(
+            `SELECT * FROM complaints_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const pvConfig = await manager.query(
+            `SELECT * FROM pv_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const recallConfig = await manager.query(
+            `SELECT * FROM recall_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const returnsConfig = await manager.query(
+            `SELECT * FROM returns_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const destructionConfig = await manager.query(
+            `SELECT * FROM destruction_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+
+        // Fetch warehouse details
+        const warehouse = await manager.query(
+            `SELECT * FROM warehouse_details WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+
+        // Build and return complete data object
+        return {
+            clientName: record.client_name,
+            clientAddress: record.client_address,
+            clientWebsite: record.client_website,
+            asOfDate: record.as_of_date,
+            servicesProvidedByQc: record.services_provided_by_qc,
+            generalOverviewNotes: record.general_overview_notes,
+            documentControlToClient: record.document_control_to_client,
+            sopTrainingDeliveryElectronically: record.sop_training_delivery_electronically,
+            sopTrainingDeliveryOnsite: record.sop_training_delivery_onsite,
+            sopTrainingArrangedBy: record.sop_training_arranged_by,
+            generalOverview: generalOverview.map((row: any) => row.overview_type),
+            licensableActivities: licensableActivities.map((row: any) => row.activity_type),
+            productStorageConfigs: productStorage.map((row: any) => row.storage_type),
+            organizations: organizations.map((row: any) => ({
+                id: row.organization_id,
+                name: row.organization_name,
+                type: row.organization_type,
+            })),
+            products: products.map((row: any) => ({
+                id: row.product_id,
+                name: row.product_name,
+                alternateName: row.alternate_name,
+                mahOrganizationId: row.mah_organization_id,
+                mahName: row.mah_name,
+            })),
+            contacts: contacts.map((row: any) => ({
+                id: row.contact_id,
+                fullName: row.full_name,
+                positionTitle: row.position_title,
+                email: row.email,
+                phone: row.phone,
+                roleDescription: row.role_description,
+            })),
+            processConfigs: {
+                disposition: dispositionConfig[0] || null,
+                complaints: complaintsConfig[0] || null,
+                pv: pvConfig[0] || null,
+                recall: recallConfig[0] || null,
+                returns: returnsConfig[0] || null,
+                destruction: destructionConfig[0] || null,
+            },
+            warehouse: warehouse,
+        };
     }
 
 }

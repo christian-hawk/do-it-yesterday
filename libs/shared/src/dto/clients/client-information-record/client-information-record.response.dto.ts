@@ -207,4 +207,40 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     @Type(() => LicensableActivityResponseDto)
     licensableActivities?: LicensableActivityResponseDto[];
+
+    /**
+     * Major version number
+     * @example 1
+     */
+    @Expose()
+    versionMajor?: number;
+
+    /**
+     * Minor version number
+     * @example 0
+     */
+    @Expose()
+    versionMinor?: number;
+
+    /**
+     * Version string in format 'major.minor'
+     * @example '1.0'
+     */
+    @Expose()
+    versionString?: string;
+
+    /**
+     * Timestamp when this version was created
+     * @example '2024-01-15T10:30:00.000Z'
+     */
+    @Expose()
+    @Type(() => Date)
+    versionCreatedAt?: Date;
+
+    /**
+     * User ID who created this version
+     * @example 'user-id-123'
+     */
+    @Expose()
+    versionCreatedBy?: string;
 }

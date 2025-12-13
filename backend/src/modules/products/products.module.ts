@@ -17,6 +17,7 @@ import {
     DeviationsEntity,
     BatchRecordsEntity,
     MpdDocumentEntity,
+    ProductVersionChangeEntity,
 } from './entities';
 import {
     ProductRepository,
@@ -29,6 +30,7 @@ import {
     DeviationsRepository,
     BatchRecordsRepository,
     MpdDocumentsRepository,
+    ProductVersionChangeRepository,
 } from './repositories';
 import {
     ProductService,
@@ -41,6 +43,7 @@ import {
     DeviationsService,
     BatchRecordsService,
 } from './services';
+import { ProductVersioningService } from './services/product-versioning.service';
 import {
     ProductController,
     SpecificationsController,
@@ -64,6 +67,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             DeviationsEntity,
             BatchRecordsEntity,
             MpdDocumentEntity,
+            ProductVersionChangeEntity,
         ]),
         HttpModule,
         OrganizationsModule,
@@ -99,6 +103,8 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         BatchRecordsRepository,
         BatchRecordsService,
         MpdDocumentsRepository,
+        ProductVersionChangeRepository,
+        ProductVersioningService,
         MLPipelineService,
         SchemaConverterService,
     ],
@@ -114,4 +120,4 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         BatchRecordsService,
     ],
 })
-export class ProductsModule {}
+export class ProductsModule { }

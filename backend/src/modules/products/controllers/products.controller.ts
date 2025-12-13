@@ -39,6 +39,7 @@ import { PackagingComponentsService } from '../services/packaging-components.ser
 import { BatchRecordsService } from '../services/batch-records.service';
 import { ChangeControlFormsService } from '../services/change-control-forms.service';
 import { DeviationsService } from '../services/deviations.service';
+import { ProductVersioningService } from '../services/product-versioning.service';
 import {
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
@@ -68,6 +69,7 @@ export class ProductController {
         private readonly deviationsService: DeviationsService,
         private readonly mlJobStatusService: MLJobStatusService,
         private readonly organizationService: OrganizationService,
+        private readonly productVersioningService: ProductVersioningService,
     ) { }
 
     @Post()
@@ -94,6 +96,23 @@ export class ProductController {
                     format: 'binary',
                     description: 'The PDF or Excel file to upload',
                 },
+                clientRecordId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Optional. Client Information Record ID to associate products with',
+                },
+                targetVersionMajor: {
+                    type: 'string',
+                    description: 'Optional. Target major version number',
+                },
+                targetVersionMinor: {
+                    type: 'string',
+                    description: 'Optional. Target minor version number',
+                },
+                upgradeMajor: {
+                    type: 'string',
+                    description: 'Optional. Whether to upgrade to major version (true/false)',
+                },
             },
             required: ['pdfFile'],
         },
@@ -114,7 +133,15 @@ export class ProductController {
     })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<any> {
+    async uploadPdf(
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: {
+            clientRecordId?: string;
+            targetVersionMajor?: string;
+            targetVersionMinor?: string;
+            upgradeMajor?: string;
+        },
+    ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
@@ -125,7 +152,15 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Excel files are allowed');
         }
 
-        return await this.productService.processAndStoreDocument(file);
+        // Parse version parameters
+        const versionConfig = {
+            clientRecordId: body?.clientRecordId,
+            targetVersionMajor: body?.targetVersionMajor ? Number.parseInt(body.targetVersionMajor, 10) : undefined,
+            targetVersionMinor: body?.targetVersionMinor ? Number.parseInt(body.targetVersionMinor, 10) : undefined,
+            upgradeMajor: body?.upgradeMajor === 'true',
+        };
+
+        return await this.productService.processAndStoreDocument(file, versionConfig);
     }
 
     @Public()
@@ -743,6 +778,84 @@ export class ProductController {
     ): Promise<ProductResponseDto> {
         const product = await this.productService.update(id, updateProductDto);
         return plainToInstance(ProductResponseDto, product);
+    }
+
+    // ============================================
+    // VERSIONING ENDPOINTS
+    // ============================================
+
+    @Get(':id/versions')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get version history for a product' })
+    @ApiParam({ name: 'id', description: 'Product ID' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version history retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    versionMajor: { type: 'number' },
+                    versionMinor: { type: 'number' },
+                    versionString: { type: 'string' },
+                    versionCreatedAt: { type: 'string', format: 'date-time' },
+                    versionCreatedBy: { type: 'string', format: 'uuid' },
+                    creatorEmail: { type: 'string' },
+                },
+            },
+        },
+    })
+    async getVersionHistory(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
+        const product = await this.productService.findOne(id);
+        if (!product) {
+            throw new NotFoundException('Product not found');
+        }
+        return await this.productVersioningService.getVersionHistory(
+            product.productName,
+            product.clientProductNumber,
+        );
+    }
+
+    @Get(':id/versions/:versionMajor/:versionMinor/changes')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get changes for a specific version' })
+    @ApiParam({ name: 'id', description: 'Product ID' })
+    @ApiParam({ name: 'versionMajor', description: 'Major version number' })
+    @ApiParam({ name: 'versionMinor', description: 'Minor version number' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version changes retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    changeType: { type: 'string' },
+                    fieldName: { type: 'string' },
+                    fieldLabel: { type: 'string' },
+                    oldValue: { type: 'string' },
+                    newValue: { type: 'string' },
+                    changeCategory: { type: 'string' },
+                    createdAt: { type: 'string', format: 'date-time' },
+                },
+            },
+        },
+    })
+    async getVersionChanges(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('versionMajor') versionMajor: string,
+        @Param('versionMinor') versionMinor: string,
+    ): Promise<any[]> {
+        const major = parseInt(versionMajor, 10);
+        const minor = parseInt(versionMinor, 10);
+
+        if (isNaN(major) || isNaN(minor)) {
+            throw new BadRequestException('Invalid version numbers');
+        }
+
+        return await this.productVersioningService.getVersionChanges(id, major, minor);
     }
 
     @Delete(':id')
