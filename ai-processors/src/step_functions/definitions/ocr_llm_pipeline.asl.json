@@ -137,9 +137,9 @@
                     "ErrorEquals": [
                         "ProvisionedThroughputExceededException"
                     ],
-                    "IntervalSeconds": 10,
+                    "IntervalSeconds": 2,
                     "MaxAttempts": 50,
-                    "BackoffRate": 1.25,
+                    "BackoffRate": 2,
                     "JitterStrategy": "FULL"
                 }
             ],
