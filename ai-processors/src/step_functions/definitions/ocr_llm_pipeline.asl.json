@@ -106,6 +106,17 @@
             "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:doc-type-validation-task",
             "ResultPath": "$.docTypeValidation",
             "Next": "OCRTask",
+            "Retry": [
+                {
+                    "ErrorEquals": [
+                        "ProvisionedThroughputExceededException"
+                    ],
+                    "IntervalSeconds": 1,
+                    "MaxAttempts": 50,
+                    "BackoffRate": 1.7,
+                    "JitterStrategy": "FULL"
+                }
+            ],
             "Catch": [
                 {
                     "ErrorEquals": [
