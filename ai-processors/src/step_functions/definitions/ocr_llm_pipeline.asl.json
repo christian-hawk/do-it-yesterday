@@ -132,6 +132,17 @@
             "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:ocr-task",
             "ResultPath": "$.ocrResult",
             "Next": "OCRTaskMap",
+            "Retry": [
+                {
+                    "ErrorEquals": [
+                        "ProvisionedThroughputExceededException"
+                    ],
+                    "IntervalSeconds": 10,
+                    "MaxAttempts": 50,
+                    "BackoffRate": 1.25,
+                    "JitterStrategy": "FULL"
+                }
+            ],
             "Catch": [
                 {
                     "ErrorEquals": [
