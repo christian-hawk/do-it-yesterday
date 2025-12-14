@@ -1,7 +1,8 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 
-const API_URL = __ENV.API_URL || 'https://6nqyxwa2ekrplqbh35afaamjde0pdriy.lambda-url.eu-central-1.on.aws';
+const API_URL = __ENV.API_URL || 'http://localhost:4566';
+const BUCKET_NAME = __ENV.BUCKET_NAME || 'local-bucket';
 
 export const options = {
   scenarios: {
@@ -22,13 +23,12 @@ export const options = {
 const schema = JSON.parse(open('../fixtures/schemas/invoice.json'));
 
 const PAYLOAD_TEMPLATE = {
-  fileUrl: __ENV.FILE_URL || 's3://dev-qc-pdf-parser/test-docs/sample_invoice.pdf',
+  fileUrl: __ENV.FILE_URL || `s3://${BUCKET_NAME}/test-docs/documents.json`,
   callbackUrl: __ENV.CALLBACK_URL || 'https://example.com/webhook',
   schema: schema,
 };
 
 export default function () {
-  // sleep(__VU * 1.5)
   // 1. Submit job
   const submitRes = http.post(
     `${API_URL}/jobs`,

@@ -1,8 +1,9 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 
-const API_URL = __ENV.API_URL || 'https://6nqyxwa2ekrplqbh35afaamjde0pdriy.lambda-url.eu-central-1.on.aws';
-const BUCKET_NAME = __ENV.BUCKET_NAME || 'dev-qc-pdf-parser';
+const API_URL = __ENV.API_URL || 'http://localhost:4566';
+const BUCKET_NAME = __ENV.BUCKET_NAME || 'local-bucket';
+
 
 export const options = {
   scenarios: {
