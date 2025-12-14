@@ -1,4 +1,4 @@
-name: Load Test (Real-time CloudWatch)
+name: AI Processors Load Test
 
 permissions:
   id-token: write
