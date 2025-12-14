@@ -125,7 +125,7 @@ jobs:
           k6 run \
             --vus "${{ inputs.extraction_vus }}" \
             --iterations "${{ inputs.extraction_iterations }}" \
-            ai-processors/tests/load/test_throughput.js
+            ai-processors/tests/load/test_extraction_throughput.js
 
       - name: Job summary
         if: ${{ always() }}
