@@ -186,7 +186,7 @@ export class PdfGeneratorService {
         notesHtml: string,
         formattedDate: string,
         documentNumber: string,
-        signatureData: SignatureDataForPdfDto | undefined | null
+        signatureData: SignatureDataForPdfDto | undefined | null,
     ): string {
         return `
             <!DOCTYPE html>
@@ -552,12 +552,7 @@ export class PdfGeneratorService {
             browser = await puppeteer.launch({
                 headless: true,
                 executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
-                args: [
-                    '--no-sandbox',
-                    '--disable-setuid-sandbox',
-                    '--disable-dev-shm-usage',
-                    '--disable-gpu',
-                ],
+                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
             });
 
             const page = await browser.newPage();
@@ -607,29 +602,33 @@ export class PdfGeneratorService {
             .toUpperCase();
     }
 
-    buildSignatureBlockHtml(signatureData: SignatureDataForPdfDto | null): string {
+    buildSignatureBlockHtml(signatureData: (SignatureDataForPdfDto & { signatureRecordId?: string }) | null): string {
         // SVG icons as data URIs
-        const topCornerSvg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUiIGhlaWdodD0iMTUiIHZpZXdCb3g9IjAgMCAxNSAxNSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTkuODc3MzcgM0g5LjlIMTEuNUMxMS43NzYxIDMgMTIgMy4yMjM4NiAxMiAzLjVDMTIgMy43NzYxNCAxMS43NzYxIDQgMTEuNSA0SDkuOUM4Ljc3MTY0IDQgNy45NTU0NSA0LjAwMDM5IDcuMzEzNTIgNC4wNTI4NEM2LjY3NzQ0IDQuMTA0ODEgNi4yNTY2MiA0LjIwNTM5IDUuOTExMDMgNC4zODE0OEM1LjI1MjQ3IDQuNzE3MDMgNC43MTcwMyA1LjI1MjQ3IDQuMzgxNDggNS45MTEwM0M0LjIwNTM5IDYuMjU2NjIgNC4xMDQ4MSA2LjY3NzQ0IDQuMDUyODQgNy4zMTM1MkM0LjAwMDM5IDcuOTU1NDUgNCA4Ljc3MTY0IDQgOS45VjExLjVDNCAxMS43NzYxIDMuNzc2MTQgMTIgMy41IDEyQzMuMjIzODYgMTIgMyAxMS43NzYxIDMgMTEuNVY5LjlWOS44NzczN0MzIDguNzc2NDEgMyA3LjkxOTQ4IDMuMDU2MTYgNy4yMzIwOUMzLjExMzE4IDYuNTM0MTYgMy4yMzA1OCA1Ljk2NzEgMy40OTA0NyA1LjQ1NzA0QzMuOTIxOSA0LjYxMDMxIDQuNjEwMzEgMy45MjE5IDUuNDU3MDQgMy40OTA0N0M1Ljk2NzEgMy4yMzA1OCA2LjUzNDE2IDMuMTEzMTggNy4yMzIwOSAzLjA1NjE2QzcuOTE5NDggMyA4Ljc3NjQxIDMgOS44NzczNyAzWiIgZmlsbD0iIzFlNWE5ZSIvPjwvc3ZnPg==';
-        const shieldIconSvg = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsPSIjMWU1YTllIiBkPSJNMSAwYzAgMCAwIDMuMiAwIDcgMCA1LjYgNyA5IDcgOXM3LTMuNCA3LTljMC0zLjggMC03IDAtN2gtMTR6TTE0IDdjMCA0LjItNC42IDcuMS02IDcuOXYtMTMuOWg2djZ6Ii8+PC9zdmc+';
-        const bottomCornerSvg = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBMaWNlbnNlOiBNSVQuIE1hZGUgYnkgcmFkaXgtdWk6IGh0dHBzOi8vZ2l0aHViLmNvbS9yYWRpeC11aS9pY29ucyAtLT4KPHN2ZyB3aWR0aD0iODAwcHgiIGhlaWdodD0iODAwcHgiIHZpZXdCb3g9IjAgMCAxNSAxNSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8cGF0aAogICAgZmlsbC1ydWxlPSJldmVub2RkIgogICAgY2xpcC1ydWxlPSJldmVub2RkIgogICAgZD0iTTkuODc3MzcgMTJIOS45SDExLjVDMTEuNzc2MSAxMiAxMiAxMS43NzYxIDEyIDExLjVDMTIgMTEuMjIzOSAxMS43NzYxIDExIDExLjUgMTFIOS45QzguNzcxNjQgMTEgNy45NTU0NSAxMC45OTk2IDcuMzEzNTIgMTAuOTQ3MkM2LjY3NzQ0IDEwLjg5NTIgNi4yNTY2MiAxMC43OTQ2IDUuOTExMDMgMTAuNjE4NUM1LjI1MjQ3IDEwLjI4MyA0LjcxNzAzIDkuNzQ3NTMgNC4zODE0OCA5LjA4ODk3QzQuMjA1MzkgOC43NDMzOCA0LjEwNDgxIDguMzIyNTYgNC4wNTI4NCA3LjY4NjQ4QzQuMDAwMzkgNy4wNDQ1NSA0IDYuMjI4MzYgNCA1LjFWMy41QzQgMy4yMjM4NiAzLjc3NjE0IDMgMy41IDNDMy4yMjM4NiAzIDMgMy4yMjM4NiAzIDMuNVY1LjFWNS4xMjI2M0MzIDYuMjIzNTkgMyA3LjA4MDUyIDMuMDU2MTYgNy43Njc5MUMzLjExMzE4IDguNDY1ODQgMy4yMzA1OCA5LjAzMjkgMy40OTA0NyA5LjU0Mjk2QzMuOTIxOSAxMC4zODk3IDQuNjEwMzEgMTEuMDc4MSA1LjQ1NzA0IDExLjUwOTVDNS45NjcxIDExLjc2OTQgNi41MzQxNiAxMS44ODY4IDcuMjMyMDkgMTEuOTQzOEM3LjkxOTQ4IDEyIDguNzc2NDEgMTIgOS44NzczNyAxMloiCiAgICBmaWxsPSIjMDc1NjliIgogIC8+Cjwvc3ZnPg==';
+        const topCornerSvg =
+            'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTUiIGhlaWdodD0iMTUiIHZpZXdCb3g9IjAgMCAxNSAxNSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGNsaXAtcnVsZT0iZXZlbm9kZCIgZD0iTTkuODc3MzcgM0g5LjlIMTEuNUMxMS43NzYxIDMgMTIgMy4yMjM4NiAxMiAzLjVDMTIgMy43NzYxNCAxMS43NzYxIDQgMTEuNSA0SDkuOUM4Ljc3MTY0IDQgNy45NTU0NSA0LjAwMDM5IDcuMzEzNTIgNC4wNTI4NEM2LjY3NzQ0IDQuMTA0ODEgNi4yNTY2MiA0LjIwNTM5IDUuOTExMDMgNC4zODE0OEM1LjI1MjQ3IDQuNzE3MDMgNC43MTcwMyA1LjI1MjQ3IDQuMzgxNDggNS45MTEwM0M0LjIwNTM5IDYuMjU2NjIgNC4xMDQ4MSA2LjY3NzQ0IDQuMDUyODQgNy4zMTM1MkM0LjAwMDM5IDcuOTU1NDUgNCA4Ljc3MTY0IDQgOS45VjExLjVDNCAxMS43NzYxIDMuNzc2MTQgMTIgMy41IDEyQzMuMjIzODYgMTIgMyAxMS43NzYxIDMgMTEuNVY5LjlWOS44NzczN0MzIDguNzc2NDEgMyA3LjkxOTQ4IDMuMDU2MTYgNy4yMzIwOUMzLjExMzE4IDYuNTM0MTYgMy4yMzA1OCA1Ljk2NzEgMy40OTA0NyA1LjQ1NzA0QzMuOTIxOSA0LjYxMDMxIDQuNjEwMzEgMy45MjE5IDUuNDU3MDQgMy40OTA0N0M1Ljk2NzEgMy4yMzA1OCA2LjUzNDE2IDMuMTEzMTggNy4yMzIwOSAzLjA1NjE2QzcuOTE5NDggMyA4Ljc3NjQxIDMgOS44NzczNyAzWiIgZmlsbD0iIzFlNWE5ZSIvPjwvc3ZnPg==';
+        const shieldIconSvg =
+            'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBmaWxsPSIjMWU1YTllIiBkPSJNMSAwYzAgMCAwIDMuMiAwIDcgMCA1LjYgNyA5IDcgOXM3LTMuNCA3LTljMC0zLjggMC03IDAtN2gtMTR6TTE0IDdjMCA0LjItNC42IDcuMS02IDcuOXYtMTMuOWg2djZ6Ii8+PC9zdmc+';
+        const bottomCornerSvg =
+            'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBMaWNlbnNlOiBNSVQuIE1hZGUgYnkgcmFkaXgtdWk6IGh0dHBzOi8vZ2l0aHViLmNvbS9yYWRpeC11aS9pY29ucyAtLT4KPHN2ZyB3aWR0aD0iODAwcHgiIGhlaWdodD0iODAwcHgiIHZpZXdCb3g9IjAgMCAxNSAxNSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8cGF0aAogICAgZmlsbC1ydWxlPSJldmVub2RkIgogICAgY2xpcC1ydWxlPSJldmVub2RkIgogICAgZD0iTTkuODc3MzcgMTJIOS45SDExLjVDMTEuNzc2MSAxMiAxMiAxMS43NzYxIDEyIDExLjVDMTIgMTEuMjIzOSAxMS43NzYxIDExIDExLjUgMTFIOS45QzguNzcxNjQgMTEgNy45NTU0NSAxMC45OTk2IDcuMzEzNTIgMTAuOTQ3MkM2LjY3NzQ0IDEwLjg5NTIgNi4yNTY2MiAxMC43OTQ2IDUuOTExMDMgMTAuNjE4NUM1LjI1MjQ3IDEwLjI4MyA0LjcxNzAzIDkuNzQ3NTMgNC4zODE0OCA5LjA4ODk3QzQuMjA1MzkgOC43NDMzOCA0LjEwNDgxIDguMzIyNTYgNC4wNTI4NCA3LjY4NjQ4QzQuMDAwMzkgNy4wNDQ1NSA0IDYuMjI4MzYgNCA1LjFWMy41QzQgMy4yMjM4NiAzLjc3NjE0IDMgMy41IDNDMy4yMjM4NiAzIDMgMy4yMjM4NiAzIDMuNVY1LjFWNS4xMjI2M0MzIDYuMjIzNTkgMyA3LjA4MDUyIDMuMDU2MTYgNy43Njc5MUMzLjExMzE4IDguNDY1ODQgMy4yMzA1OCA5LjAzMjkgMy40OTA0NyA5LjU0Mjk2QzMuOTIxOSAxMC4zODk3IDQuNjEwMzEgMTEuMDc4MSA1LjQ1NzA0IDExLjUwOTVDNS45NjcxIDExLjc2OTQgNi41MzQxNiAxMS44ODY4IDcuMjMyMDkgMTEuOTQzOEM3LjkxOTQ4IDEyIDguNzc2NDEgMTIgOS44NzczNyAxMloiCiAgICBmaWxsPSIjMDc1NjliIgogIC8+Cjwvc3ZnPg==';
 
         if (!signatureData) {
             return '';
         }
 
         const formattedTime = this.formatSigningDateTime(new Date(signatureData.signingTime));
+        const versionText = signatureData.version ? ` (v${signatureData.version})` : '';
 
         return `
             <div style="margin-top: 10px; padding: 15px 20px 15px 40px; min-height: 160px; max-width: 650px; position: relative;">
     <!-- Top corner -->
     <img src="${topCornerSvg}" alt="" style="position: absolute; left: 0; width: 36px; height: 36px; top: 8px;" />
-    
+
     <!-- Shield icon -->
     <img src="${shieldIconSvg}" alt="Shield" style="position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 26px; height: 26px;" />
-    
+
     <!-- Bottom corner -->
     <img src="${bottomCornerSvg}" alt="" style="position: absolute; left: 0; bottom: 10px; width: 36px; height: 36px;" />
-    
+
     <!-- Header with "Signed by:" -->
     <div style="font-size: 8px; font-weight: normal; color: #000; margin-bottom: 10px;">
         Signed by:
@@ -642,13 +641,15 @@ export class PdfGeneratorService {
 
     <!-- Signature Details -->
     <div style="font-size: 8px; line-height: 1.2; color: #000;">
-        <div style="margin-bottom: 2px;"><strong>Signer Name:</strong> ${signatureData.signerName}</div>
+        <div style="margin-bottom: 2px;"><strong>Signer Name:</strong> ${signatureData.signerName}${versionText}</div>
         <div style="margin-bottom: 2px;"><strong>Signing Reason:</strong> ${signatureData.signingReason}</div>
         <div style="margin-bottom: 2px;"><strong>Signing Time:</strong> ${formattedTime}</div>
+        ${signatureData.signatureRecordId ? `<div style="margin-bottom: 2px;"><strong>Signature ID:</strong> ${signatureData.signatureRecordId}</div>` : ''}
     </div>
 
-    <!-- Signature ID (Hash) -->
-    <div style="margin-top: 16px; font-family: 'Courier New', monospace; font-size: 8px; color: #000; word-break: break-all;">
+    <!-- Signature Hash (Integrity Check) -->
+    <div style="margin-top: 16px; font-family: 'Courier New', monospace; font-size: 7px; color: #666; word-break: break-all;">
+        <div style="margin-bottom: 2px; font-size: 7px; font-weight: normal;">Integrity Hash:</div>
         ${signatureData.signatureId}
     </div>
 </div>

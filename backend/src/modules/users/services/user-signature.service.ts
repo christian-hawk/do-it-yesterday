@@ -23,14 +23,14 @@ export class UserSignatureService {
         private readonly s3Service: S3Service,
         private readonly auditLogService: AuditLogService,
         private readonly notificationService: NotificationService,
-    ) { }
+    ) {}
 
     /**
-     * Get user's signature (only one per user)
+     * Get user's current signature
      */
     async getUserSignature(userId: string): Promise<UserSignatureResponseDto | null> {
         const signature = await this.signatureRepository.findOne({
-            where: { userId },
+            where: { userId, isCurrent: true },
         });
 
         if (!signature) {
@@ -47,7 +47,48 @@ export class UserSignatureService {
     }
 
     /**
-     * Create or update user signature
+     * Get a specific signature by ID (for historical references)
+     */
+    async getSignatureById(signatureId: string): Promise<UserSignatureResponseDto | null> {
+        const signature = await this.signatureRepository.findOne({
+            where: { id: signatureId },
+        });
+
+        if (!signature) {
+            return null;
+        }
+
+        // Generate signed URL for the signature
+        const signedUrl = await this.s3Service.getSignedDownloadUrl(signature.storageUri);
+
+        return {
+            ...signature,
+            signedUrl,
+        };
+    }
+
+    /**
+     * Get signature history for a user
+     */
+    async getUserSignatureHistory(userId: string): Promise<UserSignatureResponseDto[]> {
+        const signatures = await this.signatureRepository.find({
+            where: { userId },
+            order: { version: 'DESC' },
+        });
+
+        return Promise.all(
+            signatures.map(async (signature) => {
+                const signedUrl = await this.s3Service.getSignedDownloadUrl(signature.storageUri);
+                return {
+                    ...signature,
+                    signedUrl,
+                };
+            }),
+        );
+    }
+
+    /**
+     * Create or update user signature (creates new version, preserves old ones)
      */
     async createOrUpdateSignature(
         userId: string,
@@ -64,13 +105,19 @@ export class UserSignatureService {
             throw new BadRequestException('File size must not exceed 5MB');
         }
 
-        // Check if user already has a signature
-        const existingSignature = await this.signatureRepository.findOne({
-            where: { userId },
+        // Get current signature if exists
+        const currentSignature = await this.signatureRepository.findOne({
+            where: { userId, isCurrent: true },
         });
 
-        const isUpdate = !!existingSignature;
-        const newVersion = existingSignature ? existingSignature.version + 1 : 1;
+        // Get latest version number
+        const latestSignature = await this.signatureRepository.findOne({
+            where: { userId },
+            order: { version: 'DESC' },
+        });
+
+        const isUpdate = !!currentSignature;
+        const newVersion = latestSignature ? latestSignature.version + 1 : 1;
 
         // Upload to S3 using the signature upload method
         const uploadResult = await this.s3Service.uploadDocument({
@@ -80,74 +127,45 @@ export class UserSignatureService {
         });
         const storageUri = uploadResult.storageUri;
 
-        if (isUpdate) {
-            // Delete old signature from S3
-            await this.s3Service.deleteDocument(existingSignature.storageUri);
+        // Use a transaction to ensure data consistency
+        const queryRunner = this.signatureRepository.manager.connection.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
 
-            // Update existing signature
-            existingSignature.version = newVersion;
-            existingSignature.storageUri = storageUri;
-            existingSignature.originalFilename = file.originalname;
-            existingSignature.mimeType = file.mimetype;
-            existingSignature.fileSize = file.size;
+        try {
+            // If there's a current signature, mark it as superseded
+            if (currentSignature) {
+                currentSignature.isCurrent = false;
+                currentSignature.supersededAt = new Date();
+                await queryRunner.manager.save(currentSignature);
+            }
 
-            const updated = await this.signatureRepository.save(existingSignature);
-
-            // Create audit log for update
-            await this.auditLogService.createAuditLog({
-                actorUserId: userId,
-                actorType: AuditActorType.USER,
-                subjectType: 'USER_SIGNATURE',
-                subjectId: updated.id,
-                action: AuditAction.USER_SIGNATURE_UPDATED,
-                outcome: AuditOutcome.SUCCESS,
-                ipAddress,
-                userAgentId: null,
-                requestId: null,
-                correlationId: null,
-                details: {
-                    version: newVersion,
-                    filename: file.originalname,
-                    fileSize: file.size,
-                },
-            });
-
-            // Send notification for signature update
-            await this.sendSignatureNotification(
-                userId,
-                NotificationType.SIGNATURE_UPDATED,
-                'Signature Updated',
-                `Your signature has been successfully updated to version ${newVersion}.`,
-                { version: newVersion, filename: file.originalname },
-            );
-
-            // Generate signed URL
-            const signedUrl = await this.s3Service.getSignedDownloadUrl(updated.storageUri);
-
-            return {
-                ...updated,
-                signedUrl,
-            };
-        } else {
-            // Create new signature
-            const signature = this.signatureRepository.create({
+            // Create new signature record
+            const newSignature = this.signatureRepository.create({
                 userId,
                 version: newVersion,
                 storageUri,
                 originalFilename: file.originalname,
                 mimeType: file.mimetype,
                 fileSize: file.size,
+                isCurrent: true,
+                supersededAt: null,
             });
 
-            const saved = await this.signatureRepository.save(signature);
+            const saved = await queryRunner.manager.save(newSignature);
 
-            // Create audit log for creation
+            // Update user's current_signature_id
+            await queryRunner.manager.update('users', { id: userId }, { currentSignatureId: saved.id });
+
+            await queryRunner.commitTransaction();
+
+            // Create audit log
             await this.auditLogService.createAuditLog({
                 actorUserId: userId,
                 actorType: AuditActorType.USER,
                 subjectType: 'USER_SIGNATURE',
                 subjectId: saved.id,
-                action: AuditAction.USER_SIGNATURE_CREATED,
+                action: isUpdate ? AuditAction.USER_SIGNATURE_UPDATED : AuditAction.USER_SIGNATURE_CREATED,
                 outcome: AuditOutcome.SUCCESS,
                 ipAddress,
                 userAgentId: null,
@@ -157,15 +175,19 @@ export class UserSignatureService {
                     version: newVersion,
                     filename: file.originalname,
                     fileSize: file.size,
+                    previousVersion: currentSignature?.version,
+                    previousSignatureId: currentSignature?.id,
                 },
             });
 
-            // Send notification for signature creation
+            // Send notification
             await this.sendSignatureNotification(
                 userId,
-                NotificationType.SIGNATURE_CREATED,
-                'Signature Created',
-                'Your signature has been successfully created and can now be used in PDF documents.',
+                isUpdate ? NotificationType.SIGNATURE_UPDATED : NotificationType.SIGNATURE_CREATED,
+                isUpdate ? 'Signature Updated' : 'Signature Created',
+                isUpdate
+                    ? `Your signature has been successfully updated to version ${newVersion}. Previous versions are preserved for document integrity.`
+                    : 'Your signature has been successfully created and can now be used in PDF documents.',
                 { version: newVersion, filename: file.originalname },
             );
 
@@ -176,34 +198,106 @@ export class UserSignatureService {
                 ...saved,
                 signedUrl,
             };
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            // Delete uploaded file from S3 if transaction failed
+            await this.s3Service.deleteDocument(storageUri);
+            throw error;
+        } finally {
+            await queryRunner.release();
         }
     }
 
     /**
-     * Delete user signature
+     * Delete current signature (marks as not current, preserves history)
+     * To permanently delete ALL signatures for a user, use deleteAllSignatures
      */
     async deleteSignature(userId: string, ipAddress: string): Promise<void> {
-        const signature = await this.signatureRepository.findOne({
+        const currentSignature = await this.signatureRepository.findOne({
+            where: { userId, isCurrent: true },
+        });
+
+        if (!currentSignature) {
+            throw new NotFoundException('No active signature found');
+        }
+
+        const queryRunner = this.signatureRepository.manager.connection.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            // Mark signature as not current
+            currentSignature.isCurrent = false;
+            currentSignature.supersededAt = new Date();
+            await queryRunner.manager.save(currentSignature);
+
+            // Update user's current_signature_id to null
+            await queryRunner.manager.update('users', { id: userId }, { currentSignatureId: null });
+
+            await queryRunner.commitTransaction();
+
+            // Create audit log
+            await this.auditLogService.createAuditLog({
+                actorUserId: userId,
+                actorType: AuditActorType.USER,
+                subjectType: 'USER_SIGNATURE',
+                subjectId: currentSignature.id,
+                action: AuditAction.USER_SIGNATURE_DELETED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: {
+                    version: currentSignature.version,
+                    filename: currentSignature.originalFilename,
+                    note: 'Signature deactivated but preserved for historical documents',
+                },
+            });
+
+            // Send notification
+            await this.sendSignatureNotification(
+                userId,
+                NotificationType.SIGNATURE_DELETED,
+                'Signature Deactivated',
+                'Your active signature has been deactivated. Previous documents will retain their original signature. You can create a new signature anytime from your settings.',
+                { version: currentSignature.version, filename: currentSignature.originalFilename },
+            );
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
+     * Permanently delete all signatures for a user (use with caution)
+     * This will break historical document references
+     */
+    async deleteAllSignatures(userId: string, ipAddress: string): Promise<void> {
+        const signatures = await this.signatureRepository.find({
             where: { userId },
         });
 
-        if (!signature) {
-            throw new NotFoundException('Signature not found');
+        if (signatures.length === 0) {
+            throw new NotFoundException('No signatures found');
         }
 
-        const subjectId = signature.id;
-        // Delete from S3
-        await this.s3Service.deleteDocument(signature.storageUri);
+        // Delete all signature files from S3
+        for (const signature of signatures) {
+            await this.s3Service.deleteDocument(signature.storageUri);
+        }
 
-        // Delete from database
-        await this.signatureRepository.remove(signature);
+        // Delete all signatures from database
+        await this.signatureRepository.remove(signatures);
 
         // Create audit log
         await this.auditLogService.createAuditLog({
             actorUserId: userId,
             actorType: AuditActorType.USER,
             subjectType: 'USER_SIGNATURE',
-            subjectId: subjectId,
+            subjectId: userId,
             action: AuditAction.USER_SIGNATURE_DELETED,
             outcome: AuditOutcome.SUCCESS,
             ipAddress,
@@ -211,19 +305,13 @@ export class UserSignatureService {
             requestId: null,
             correlationId: null,
             details: {
-                version: signature.version,
-                filename: signature.originalFilename,
+                deletedCount: signatures.length,
+                versions: signatures.map((s) => s.version),
+                warning: 'All signatures permanently deleted - historical documents may be affected',
             },
         });
 
-        // Send notification for signature deletion
-        await this.sendSignatureNotification(
-            userId,
-            NotificationType.SIGNATURE_DELETED,
-            'Signature Deleted',
-            'Your signature has been deleted. You can create a new signature anytime from your settings.',
-            { version: signature.version, filename: signature.originalFilename },
-        );
+        this.logger.warn(`All signatures permanently deleted for user ${userId}`);
     }
 
     /**
@@ -256,9 +344,16 @@ export class UserSignatureService {
         }
     }
 
-    async getSignatureDataForPdf(userId: string, signingReason: string = 'I approve this document'): Promise<SignatureDataForPdfDto | null> {
+    /**
+     * Get signature data for PDF generation (uses current signature)
+     * Returns the signature UUID that should be stored with the document
+     */
+    async getSignatureDataForPdf(
+        userId: string,
+        signingReason: string = 'I approve this document',
+    ): Promise<(SignatureDataForPdfDto & { signatureRecordId: string }) | null> {
         const signature = await this.signatureRepository.findOne({
-            where: { userId },
+            where: { userId, isCurrent: true },
         });
 
         if (!signature) {
@@ -277,7 +372,7 @@ export class UserSignatureService {
         const signedUrl = await this.s3Service.getSignedDownloadUrl(signature.storageUri);
 
         const signingTime = new Date();
-        const hashInput = `${signature.id}-${signature.updatedAt.toISOString()}-${signature.version}-${userId}`;
+        const hashInput = `${signature.id}-${signature.createdAt.toISOString()}-${signature.version}-${userId}`;
         const signatureId = createHash('md5').update(hashInput).digest('hex').toUpperCase();
 
         const signerName = user.email;
@@ -289,6 +384,50 @@ export class UserSignatureService {
             signingReason,
             signingTime,
             signatureId,
+            version: signature.version,
+            signatureRecordId: signature.id, // This should be stored with the document
+        };
+    }
+
+    /**
+     * Get signature data for a specific signature ID (for historical documents)
+     */
+    async getSignatureDataForPdfBySignatureId(
+        signatureId: string,
+        signingReason: string = 'I approve this document',
+    ): Promise<SignatureDataForPdfDto | null> {
+        const signature = await this.signatureRepository.findOne({
+            where: { id: signatureId },
+        });
+
+        if (!signature) {
+            return null;
+        }
+
+        // Get user details
+        const user = await this.userRepository.findOne({
+            where: { id: signature.userId },
+        });
+
+        if (!user) {
+            return null;
+        }
+
+        const signedUrl = await this.s3Service.getSignedDownloadUrl(signature.storageUri);
+
+        const signingTime = signature.createdAt; // Use the original creation time
+        const hashInput = `${signature.id}-${signature.createdAt.toISOString()}-${signature.version}-${signature.userId}`;
+        const signatureIdHash = createHash('md5').update(hashInput).digest('hex').toUpperCase();
+
+        const signerName = user.email;
+
+        return {
+            signatureUrl: signedUrl,
+            signerName,
+            signerEmail: user.email,
+            signingReason,
+            signingTime,
+            signatureId: signatureIdHash,
             version: signature.version,
         };
     }

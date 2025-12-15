@@ -27,11 +27,34 @@ export class UserSignatureController {
     constructor(private readonly signatureService: UserSignatureService) {}
 
     @Get()
-    @ApiOperation({ summary: 'Get user signature' })
-    @ApiResponse({ status: 200, description: 'Signature retrieved successfully', type: UserSignatureResponseDto })
-    @ApiResponse({ status: 404, description: 'No signature found' })
+    @ApiOperation({ summary: 'Get user current signature' })
+    @ApiResponse({
+        status: 200,
+        description: 'Current signature retrieved successfully',
+        type: UserSignatureResponseDto,
+    })
+    @ApiResponse({ status: 404, description: 'No current signature found' })
     async getUserSignature(@Param('userId') userId: string): Promise<UserSignatureResponseDto | null> {
         return await this.signatureService.getUserSignature(userId);
+    }
+
+    @Get('history')
+    @ApiOperation({ summary: 'Get user signature history' })
+    @ApiResponse({
+        status: 200,
+        description: 'Signature history retrieved successfully',
+        type: [UserSignatureResponseDto],
+    })
+    async getUserSignatureHistory(@Param('userId') userId: string): Promise<UserSignatureResponseDto[]> {
+        return await this.signatureService.getUserSignatureHistory(userId);
+    }
+
+    @Get(':signatureId')
+    @ApiOperation({ summary: 'Get a specific signature by ID' })
+    @ApiResponse({ status: 200, description: 'Signature retrieved successfully', type: UserSignatureResponseDto })
+    @ApiResponse({ status: 404, description: 'Signature not found' })
+    async getSignatureById(@Param('signatureId') signatureId: string): Promise<UserSignatureResponseDto | null> {
+        return await this.signatureService.getSignatureById(signatureId);
     }
 
     @Post()
@@ -67,11 +90,21 @@ export class UserSignatureController {
 
     @Delete()
     @HttpCode(HttpStatus.NO_CONTENT)
-    @ApiOperation({ summary: 'Delete user signature' })
-    @ApiResponse({ status: 204, description: 'Signature deleted successfully' })
-    @ApiResponse({ status: 404, description: 'Signature not found' })
+    @ApiOperation({ summary: 'Deactivate current user signature (preserves history)' })
+    @ApiResponse({ status: 204, description: 'Current signature deactivated successfully' })
+    @ApiResponse({ status: 404, description: 'No active signature found' })
     async deleteSignature(@Param('userId') userId: string, @Req() req: Request): Promise<void> {
         const ipAddress = req.ip || 'unknown';
         await this.signatureService.deleteSignature(userId, ipAddress);
+    }
+
+    @Delete('all')
+    @HttpCode(HttpStatus.NO_CONTENT)
+    @ApiOperation({ summary: 'Permanently delete all user signatures (WARNING: breaks historical documents)' })
+    @ApiResponse({ status: 204, description: 'All signatures permanently deleted' })
+    @ApiResponse({ status: 404, description: 'No signatures found' })
+    async deleteAllSignatures(@Param('userId') userId: string, @Req() req: Request): Promise<void> {
+        const ipAddress = req.ip || 'unknown';
+        await this.signatureService.deleteAllSignatures(userId, ipAddress);
     }
 }

@@ -23,6 +23,12 @@ export class UserSignatureResponseDto {
     @ApiProperty({ example: 12345 })
     fileSize: number;
 
+    @ApiProperty({ example: true })
+    isCurrent: boolean;
+
+    @ApiProperty({ example: '2025-04-16T17:01:15.000Z', nullable: true })
+    supersededAt: Date | null;
+
     @ApiProperty()
     createdAt: Date;
 
