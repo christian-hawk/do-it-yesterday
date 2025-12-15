@@ -398,21 +398,36 @@ export class CirVersionHistoryComponent implements OnInit {
                 )
             );
 
-            console.log('Raw response:', response);
-
             // Handle both wrapped (with data/meta) and unwrapped API responses
             const versionsData = response?.data || response;
-            console.log('Versions data:', versionsData);
 
             // Ensure it's an array
             const versions = Array.isArray(versionsData) ? versionsData : [];
-            console.log('Versions count:', versions.length);
 
-            // Transform snake_case to camelCase if needed
+
             const transformedVersions = versions.map((v: any) => {
                 const versionString = v.versionString || v.version_string || `${v.versionMajor || v.version_major}.${v.versionMinor || v.version_minor}`;
+                const versionId = versionString;
+
+                if (v.changes && Array.isArray(v.changes)) {
+                    const transformedChanges = v.changes.map((c: any) => ({
+                        changeType: c.changeType || c.change_type,
+                        fieldName: c.fieldName || c.field_name,
+                        fieldLabel: c.fieldLabel || c.field_label,
+                        oldValue: c.oldValue || c.old_value,
+                        newValue: c.newValue || c.new_value,
+                        changeCategory: c.changeCategory || c.change_category,
+                        createdAt: c.createdAt || c.created_at,
+                    }));
+
+                    this.versionChanges.update((current) => ({
+                        ...current,
+                        [versionId]: transformedChanges,
+                    }));
+                }
+
                 return {
-                    id: versionString, // Use versionString as unique ID
+                    id: versionId, // Use versionString as unique ID
                     versionMajor: v.versionMajor || v.version_major,
                     versionMinor: v.versionMinor || v.version_minor,
                     versionString: versionString,
@@ -422,7 +437,6 @@ export class CirVersionHistoryComponent implements OnInit {
                 };
             });
 
-            console.log('Transformed versions:', transformedVersions);
             this.versions.set(transformedVersions);
         } catch (error) {
             console.error('Failed to load version history:', error);
@@ -461,15 +475,12 @@ export class CirVersionHistoryComponent implements OnInit {
                 )
             );
 
-            console.log('Raw changes response:', response);
 
             // Handle both wrapped (with data/meta) and unwrapped API responses
             const changesData = response?.data || response;
-            console.log('Changes data:', changesData);
 
             // Ensure it's an array
             const changes = Array.isArray(changesData) ? changesData : [];
-            console.log('Loaded changes for version', version.versionString, ':', changes);
 
             // Transform snake_case to camelCase if needed
             const transformedChanges = changes.map((c: any) => ({
@@ -482,7 +493,6 @@ export class CirVersionHistoryComponent implements OnInit {
                 createdAt: c.createdAt || c.created_at,
             }));
 
-            console.log('Transformed changes:', transformedChanges);
 
             this.versionChanges.update((current) => ({
                 ...current,

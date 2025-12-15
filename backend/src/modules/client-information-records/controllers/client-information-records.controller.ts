@@ -232,12 +232,18 @@ export class ClientInformationRecordsController {
         )
         id: string,
         @Body() updateDto: UpdateClientInformationRecordRequestDto,
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<ClientInformationRecordResponseDto> {
         const updateData: Record<string, any> = { ...updateDto };
         if (updateDto.asOfDate) {
             updateData.asOfDate = new Date(updateDto.asOfDate);
         }
-        const clientRecord = await this.clientInformationRecordService.update(id, updateData);
+
+        // Extract version upgrade information if provided
+        const versionUpgrade = updateData.versionUpgrade;
+        delete updateData.versionUpgrade;
+
+        const clientRecord = await this.clientInformationRecordService.update(id, updateData, user.id, versionUpgrade);
         return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
             excludeExtraneousValues: true,
         });

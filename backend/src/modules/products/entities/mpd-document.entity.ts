@@ -32,6 +32,10 @@ export class MpdDocumentEntity {
     @Column({ type: 'timestamptz', nullable: true, name: 'uploaded_at' })
     uploadedAt: Date | null;
 
+    @ApiProperty({ description: 'User ID who uploaded the document' })
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @Column({ type: 'timestamptz', nullable: true, name: 'parsed_at' })
     parsedAt: Date | null;
 

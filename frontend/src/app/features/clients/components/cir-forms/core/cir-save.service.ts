@@ -14,9 +14,9 @@ export class CirSaveService {
         private formManagerService: FormManagerService,
         private clientRecordsService: ClientRecordsService,
         private associationService: CirAssociationService,
-    ) {}
+    ) { }
 
-    async saveRecord(isCreating: boolean, editingRecordId?: string | null): Promise<any> {
+    async saveRecord(isCreating: boolean, editingRecordId?: string | null, versionUpgrade?: any): Promise<any> {
         const formData = this.formManagerService.getFormData();
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
 
@@ -31,6 +31,14 @@ export class CirSaveService {
 
         if (requestData.asOfDate) {
             requestData.asOfDate = this.formatDateForApi(requestData.asOfDate);
+        }
+
+        // Add version upgrade information if provided
+        if (versionUpgrade && !isCreating) {
+            requestData.versionUpgrade = {
+                upgradeMajor: versionUpgrade.upgradeMajor,
+                targetVersion: versionUpgrade.targetVersion,
+            };
         }
 
         let savedRecord: any;
@@ -771,7 +779,7 @@ export class CirSaveService {
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 
     private async enrichComplaintsConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -795,7 +803,7 @@ export class CirSaveService {
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 
     private async enrichTempExcursionConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -813,10 +821,10 @@ export class CirSaveService {
                     if (org) {
                         enrichedData.intakeOrganization = org;
                     }
-                } catch (error) {}
+                } catch (error) { }
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 }

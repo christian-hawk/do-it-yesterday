@@ -6,7 +6,7 @@ import {
     ClientInformationRecordProductStorageRepository,
     CirDocumentsRepository,
 } from '../repositories';
-import { ClientInformationRecordEntity } from '../entities';
+import { ClientInformationRecordEntity, ChangeCategory } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
 import { OrganizationService } from '@qc/modules/organizations/services';
@@ -181,12 +181,24 @@ export class ClientInformationRecordService {
      * @returns Promise containing the updated client information record entity
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
-    async update(id: string, data: UpdateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
+    async update(id: string, data: UpdateClientInformationRecordData, userId?: string, versionUpgrade?: any): Promise<ClientInformationRecordEntity> {
         const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
 
         const clientRecord = await this.findOne(id);
 
-        // Check if document number is being changed and if it already exists
+        // Store old data for version tracking (before any changes)
+        let oldDataForTracking: any = null;
+        if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId) {
+            // Fetch full record with relations to get array data
+            const oldRecord = await this.findOne(id);
+            oldDataForTracking = {
+                ...oldRecord,
+                generalOverview: oldRecord.generalOverview || [],
+                licensableActivities: oldRecord.licensableActivities || [],
+                productStorageConfigs: oldRecord.productStorageConfigs || [],
+            };
+        }
+
         if (clientRecordData.documentNumber && clientRecordData.documentNumber !== clientRecord.documentNumber) {
             const exists = await this.isDuplicateDocumentNumber(clientRecordData.documentNumber, id);
             if (exists) {
@@ -194,8 +206,26 @@ export class ClientInformationRecordService {
             }
         }
 
+        if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined) {
+
+            // Calculate next version
+            const nextVersion = this.cirVersioningService.calculateNextVersion(
+                {
+                    versionMajor: clientRecord.versionMajor,
+                    versionMinor: clientRecord.versionMinor,
+                    versionString: clientRecord.versionString,
+                },
+                versionUpgrade.upgradeMajor,
+            );
+
+            // Update version fields
+            clientRecord.versionMajor = nextVersion.versionMajor;
+            clientRecord.versionMinor = nextVersion.versionMinor;
+        }
+
         Object.assign(clientRecord, clientRecordData);
-        const updatedClientRecord = await this.clientInformationRecordRepository.save(clientRecord);
+        await this.clientInformationRecordRepository.save(clientRecord);
+
 
         if (generalOverview !== undefined) {
             await this.updateGeneralOverview(id, generalOverview);
@@ -207,6 +237,73 @@ export class ClientInformationRecordService {
 
         if (productStorageConfigs !== undefined) {
             await this.updateProductStorageConfigs(id, productStorageConfigs);
+        }
+
+        const updatedClientRecord = await this.findOne(id);
+
+        if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId && oldDataForTracking) {
+            const changes: any[] = [];
+
+
+            this.cirVersioningService['trackBasicInfoChanges'](
+                changes,
+                oldDataForTracking,
+                updatedClientRecord,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+
+            const oldGeneralOverview = this.normalizeOldArrayData(oldDataForTracking.generalOverview, 'overviewType');
+            const newGeneralOverview = this.normalizeNewArrayData(generalOverview, updatedClientRecord.generalOverview, 'overviewType');
+            await this.trackArrayPropertyChanges(
+                changes,
+                oldGeneralOverview,
+                newGeneralOverview,
+                'generalOverview',
+                'General Overview',
+                ChangeCategory.GENERAL_OVERVIEW,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+            const oldLicensableActivities = this.normalizeOldArrayData(oldDataForTracking.licensableActivities, 'activityType');
+            const newLicensableActivities = this.normalizeNewArrayData(licensableActivities, updatedClientRecord.licensableActivities, 'activityType');
+            await this.trackArrayPropertyChanges(
+                changes,
+                oldLicensableActivities,
+                newLicensableActivities,
+                'licensableActivities',
+                'Licensable Activities',
+                ChangeCategory.LICENSABLE_ACTIVITIES,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+            const oldProductStorageConfigs = this.normalizeOldArrayData(oldDataForTracking.productStorageConfigs, 'storageType');
+            const newProductStorageConfigs = this.normalizeNewArrayData(productStorageConfigs, updatedClientRecord.productStorageConfigs, 'storageType');
+            await this.trackArrayPropertyChanges(
+                changes,
+                oldProductStorageConfigs,
+                newProductStorageConfigs,
+                'productStorageConfigs',
+                'Product Storage',
+                ChangeCategory.PRODUCT_STORAGE,
+                id,
+                updatedClientRecord.versionMajor,
+                updatedClientRecord.versionMinor,
+                userId,
+            );
+
+            if (changes.length > 0) {
+                await this.clientInformationRecordRepository.manager.save('cir_version_changes', changes);
+            }
         }
 
         return await this.findOne(id);
@@ -967,7 +1064,7 @@ export class ClientInformationRecordService {
                                     versionMinor: clientRecord.versionMinor,
                                     confidence: payload.confidence,
                                 },
-                                actionUrl: `/clients/${actualClientRecordId}`,
+                                actionUrl: `/clients/records/${actualClientRecordId}`,
                                 relatedEntityId: actualClientRecordId,
                                 relatedEntityType: 'client_information_record',
                             });
@@ -1263,7 +1360,7 @@ export class ClientInformationRecordService {
                                     existingRecordId: existingByDocNumber[0].id,
                                     existingVersion: existingByDocNumber[0].version_string,
                                 },
-                                actionUrl: `/clients/${existingByDocNumber[0].id}`,
+                                actionUrl: `/clients/records/${existingByDocNumber[0].id}`,
                                 relatedEntityId: existingByDocNumber[0].id,
                                 relatedEntityType: 'client_information_record',
                             });
@@ -2773,7 +2870,7 @@ export class ClientInformationRecordService {
                AND deleted_at IS NULL
                AND ml_job_status = 'PENDING'
              LIMIT 1`,
-            [mlJobId,recordId],
+            [mlJobId, recordId],
         );
 
         if (documents && documents.length > 0) {
@@ -2807,7 +2904,7 @@ export class ClientInformationRecordService {
 
             const oldData = oldDataOverride;
 
-           
+
             const newDocument = mlJobId ? await this.fetchDocumentByMlJobId(recordId, mlJobId, manager) : null;
 
             const newDataObj = await this.fetchCompleteRecordData(recordId, manager);
@@ -2992,6 +3089,66 @@ export class ClientInformationRecordService {
             warehouse: warehouse[0] || null,
             warehouseProductManagement: warehouseProductManagement,
         };
+    }
+
+
+    private normalizeOldArrayData(
+        data: any[],
+        propertyName: 'overviewType' | 'activityType' | 'storageType',
+    ): any[] {
+        return (data || []).map((item: any) => {
+            const snakeCaseKey = propertyName === 'overviewType' ? 'overview_type'
+                : propertyName === 'activityType' ? 'activity_type'
+                    : 'storage_type';
+            return {
+                [propertyName]: item[propertyName] || item[snakeCaseKey],
+            };
+        });
+    }
+
+
+    private normalizeNewArrayData(
+        requestData: any[] | undefined,
+        fallbackData: any[],
+        propertyName: 'overviewType' | 'activityType' | 'storageType',
+    ): any[] {
+        if (requestData === undefined) {
+            return this.normalizeOldArrayData(fallbackData, propertyName);
+        }
+
+        if (Array.isArray(requestData) && requestData.length > 0 && typeof requestData[0] === 'string') {
+            return requestData.map((type: any) => ({
+                [propertyName]: type,
+            }));
+        }
+
+        return this.normalizeOldArrayData(requestData, propertyName);
+    }
+
+    private async trackArrayPropertyChanges(
+        changes: any[],
+        oldData: any[],
+        newData: any[],
+        fieldName: string,
+        fieldLabel: string,
+        category: ChangeCategory,
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | undefined,
+    ): Promise<void> {
+        await this.cirVersioningService['trackArrayChanges'](
+            changes,
+            oldData,
+            newData,
+            fieldName,
+            fieldLabel,
+            category,
+            recordId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
     }
 
 }

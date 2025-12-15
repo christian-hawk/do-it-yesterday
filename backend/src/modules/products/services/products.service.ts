@@ -812,7 +812,7 @@ export class ProductService {
                             existingProductId: existing[0].id,
                             existingVersion: `${existing[0].version_major}.${existing[0].version_minor}`,
                         },
-                        actionUrl: `/products/${existing[0].id}`,
+                        actionUrl: `/mpd/products/${existing[0].id}`,
                         relatedEntityId: existing[0].id,
                         relatedEntityType: 'product',
                     });

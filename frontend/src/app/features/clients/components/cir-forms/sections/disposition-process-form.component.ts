@@ -294,6 +294,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
 
         for (const email of emails) {
             if (!emailRegex.test(email)) {
+                console.log('invalid email', email);
                 return { invalidEmail: { value: email } };
             }
         }

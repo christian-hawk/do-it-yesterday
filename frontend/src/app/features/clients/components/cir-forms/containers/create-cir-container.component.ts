@@ -43,11 +43,13 @@ import { ShippingProcessFormComponent } from '../sections/shipping-process-form.
 import { ComplaintsProcessFormComponent } from '../sections/complaints-process-form.component';
 import { DocumentApprovalsFormComponent } from '../sections/document-approvals-form.component';
 import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-form.component';
+import { CirVersionUpgradeDialogComponent, CirVersionUpgradeDialogResult } from '../../cir-version-upgrade-dialog.component';
+import { DialogService } from 'primeng/dynamicdialog';
 
 @Component({
     selector: 'qc-create-cir-container',
     standalone: true,
-    providers: [MessageService],
+    providers: [MessageService, DialogService],
     styles: [
         `
             @keyframes highlight {
@@ -417,6 +419,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     private validationService = inject(FormValidationService);
     private entityCacheService = inject(EntityCacheService);
     private dialog = inject(Dialog);
+    private dialogService = inject(DialogService);
     private router = inject(Router);
     private route = inject(ActivatedRoute);
     private messageService = inject(MessageService);
@@ -429,6 +432,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     isEditMode = signal<boolean>(false);
     editingRecordId = signal<string | null>(null);
     private formValidState = signal<boolean>(false);
+    private isShowingVersionDialog = signal<boolean>(false);
 
     canSave = computed(() => this.formManagerService.hasChanges);
     creationMode = this.creationModeService.creationMode;
@@ -640,7 +644,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     onFormDataChange(data: { sectionId: string; data: any }): void {
         this.formManagerService.updateSectionData(data.sectionId, data.data);
 
-        // All sections now have auto-save enabled after fixes
+        // Skip auto-save for basic-information section - it should only save on manual "Save Changes" click
+        if (data.sectionId === 'basic-information') {
+            return;
+        }
+
+        // All other sections have auto-save enabled
         this.triggerDebouncedAutoSave();
     }
 
@@ -673,8 +682,8 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         const recordId = this.editingRecordId();
         if (recordId) {
             this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
-                next: () => {},
-                error: (error) => {},
+                next: () => { },
+                error: (error) => { },
             });
         }
 
@@ -726,6 +735,9 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         if (this.isSaving()) {
             return;
         }
+        if (this.isShowingVersionDialog()) {
+            return;
+        }
 
         try {
             this.isSaving.set(true);
@@ -752,11 +764,15 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     async saveRecord(): Promise<void> {
+        // Set flag to prevent auto-save during manual save
+        this.isShowingVersionDialog.set(true);
+
         this.triggerGlobalValidation();
         await new Promise((resolve) => setTimeout(resolve, 200));
 
         const hasDataValidationErrors = this.checkSectionsWithDataForErrors();
         if (hasDataValidationErrors) {
+            this.isShowingVersionDialog.set(false);
             this.messageService.add({
                 severity: 'error',
                 summary: 'Validation Error',
@@ -766,11 +782,60 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
             return;
         }
+
+        const isCreating = !this.isEditMode() || !this.editingRecordId();
+
+        // For updates in edit mode, show version upgrade dialog
+        if (!isCreating && this.isEditMode()) {
+            await this.showVersionUpgradeDialog();
+            return;
+        }
+
+        // For new records, save directly without version dialog
+        this.isShowingVersionDialog.set(false);
+        await this.performSave(isCreating, null);
+    }
+
+    private async showVersionUpgradeDialog(): Promise<void> {
+        const basicInfoData = this.basicInformationData();
+        const currentRecord = await this.clientRecordsService.getClientRecord(this.editingRecordId()!).toPromise();
+
+        if (!currentRecord) {
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: 'Failed to load current record information.',
+                life: 5000,
+            });
+            return;
+        }
+
+        const dialogRef = this.dialogService.open(CirVersionUpgradeDialogComponent, {
+            data: {
+                clientName: basicInfoData?.clientName || currentRecord.clientName,
+                currentVersion: currentRecord.versionString || '1.0',
+                versionMajor: currentRecord.versionMajor || 1,
+                versionMinor: currentRecord.versionMinor || 0,
+            },
+            header: 'Version Upgrade',
+            width: '700px',
+            modal: true,
+            dismissableMask: false,
+        });
+
+        dialogRef.onClose.subscribe(async (result: CirVersionUpgradeDialogResult) => {
+            this.isShowingVersionDialog.set(false);
+            if (result && !result.cancelled) {
+                await this.performSave(false, result);
+            }
+        });
+    }
+
+    private async performSave(isCreating: boolean, versionUpgrade: CirVersionUpgradeDialogResult | null): Promise<void> {
         this.isSaving.set(true);
 
         try {
-            const isCreating = !this.isEditMode() || !this.editingRecordId();
-            const savedRecord = await this.saveService.saveRecord(isCreating, this.editingRecordId());
+            const savedRecord = await this.saveService.saveRecord(isCreating, this.editingRecordId(), versionUpgrade);
 
             const recordId = savedRecord?.data?.id || savedRecord?.id;
             if (recordId && isCreating) {
@@ -913,12 +978,17 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         const validationState = this.validationService.getValidationMap();
 
         for (const [sectionId, data] of Object.entries(formData)) {
-            if (sectionId === 'basic-information') {
-                continue;
-            }
-
             const hasMeaningfulData = this.sectionHasMeaningfulData(sectionId, data);
             const isValid = validationState.get(sectionId);
+
+
+            if (sectionId === 'basic-information') {
+                if (isValid === false) {
+                    console.log('basic-information has errors')
+                    return true;
+                }
+                continue;
+            }
 
             if (hasMeaningfulData) {
                 if (isValid === false) {
@@ -981,7 +1051,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                     await this.clientRecordsService
                         .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
                         .toPromise();
-                } catch (error) {}
+                } catch (error) { }
             }
         }
     }
