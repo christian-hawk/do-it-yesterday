@@ -261,8 +261,7 @@ export class CirVersioningService {
 
         // Save all changes
         if (changes.length > 0) {
-            this.logger.log(`Saving ${changes.length} changes for version ${versionMajor}.${versionMinor}:`,
-                changes.map(c => ({ fieldName: c.fieldName, fieldLabel: c.fieldLabel, changeType: c.changeType })));
+            this.logger.log(`Saving ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
             await manager.save('cir_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
 

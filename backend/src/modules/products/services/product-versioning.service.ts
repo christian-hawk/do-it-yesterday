@@ -361,13 +361,13 @@ export class ProductVersioningService {
         userId: string | null | undefined,
     ): Promise<void> {
         // Create maps for easier comparison
-        const oldRoleMap = new Map(oldRoles.map(role => [`${role.organizationId}_${role.roleType}`, role]));
-        const newRoleMap = new Map(newRoles.map(role => [`${role.organizationId}_${role.roleType}`, role]));
+        const oldRoleMap = new Map(oldRoles.map(role => [`${role.organizationName}_${role.role_type}`, role]));
+        const newRoleMap = new Map(newRoles.map(role => [`${role.organizationName}_${role.role_type}`, role]));
 
 
         // Find added roles
         for (const newRole of newRoles) {
-            const key = `${newRole.organizationId}_${newRole.role_type}`;
+            const key = `${newRole.organizationName}_${newRole.role_type}`;
             if (!oldRoleMap.has(key)) {
                 changes.push({
                     productId,
@@ -386,7 +386,7 @@ export class ProductVersioningService {
 
         // Find removed roles
         for (const oldRole of oldRoles) {
-            const key = `${oldRole.organizationId}_${oldRole.roleType}`;
+            const key = `${oldRole.organizationName}_${oldRole.role_type}`;
             if (!newRoleMap.has(key)) {
                 changes.push({
                     productId,
@@ -395,7 +395,7 @@ export class ProductVersioningService {
                     changeType: ChangeType.REMOVED,
                     fieldName: `organization_role_${oldRole.id}`,
                     fieldLabel: `Organization Role: ${oldRole.organizationName || 'Unknown'}`,
-                    oldValue: `${oldRole.organizationName} (${oldRole.roleType})`,
+                    oldValue: `${oldRole.organizationName} (${oldRole.role_type})`,
                     newValue: undefined,
                     changeCategory: ChangeCategory.ORGANIZATION_ROLES,
                     createdBy: userId,
@@ -578,34 +578,34 @@ export class ProductVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        
-            changes.push({
-                productId,
-                versionMajor,
-                versionMinor,
-                changeType: oldDocument?.filename ? ChangeType.UPDATED : ChangeType.CREATED,
-                fieldName: 'document_filename',
-                fieldLabel: 'Document Filename',
-                oldValue: undefined,
-                newValue: newDocument?.filename || undefined,
-                changeCategory: ChangeCategory.BASIC_INFO,
-                createdBy: userId,
-            } as Partial<ProductVersionChangeEntity>);
-        
+
+        changes.push({
+            productId,
+            versionMajor,
+            versionMinor,
+            changeType: oldDocument?.filename ? ChangeType.UPDATED : ChangeType.CREATED,
+            fieldName: 'document_filename',
+            fieldLabel: 'Document Filename',
+            oldValue: undefined,
+            newValue: newDocument?.filename || undefined,
+            changeCategory: ChangeCategory.BASIC_INFO,
+            createdBy: userId,
+        } as Partial<ProductVersionChangeEntity>);
 
 
-            changes.push({
-                productId,
-                versionMajor,
-                versionMinor,
-                changeType: oldDocument?.storageUri ? ChangeType.UPDATED : ChangeType.CREATED,
-                fieldName: 'document_storage_uri',
-                fieldLabel: 'Document Storage URI',
-                oldValue: undefined,
-                newValue: newDocument?.storageUri || undefined,
-                changeCategory: ChangeCategory.BASIC_INFO,
-                createdBy: userId,
-            } as Partial<ProductVersionChangeEntity>);
+
+        changes.push({
+            productId,
+            versionMajor,
+            versionMinor,
+            changeType: oldDocument?.storageUri ? ChangeType.UPDATED : ChangeType.CREATED,
+            fieldName: 'document_storage_uri',
+            fieldLabel: 'Document Storage URI',
+            oldValue: undefined,
+            newValue: newDocument?.storageUri || undefined,
+            changeCategory: ChangeCategory.BASIC_INFO,
+            createdBy: userId,
+        } as Partial<ProductVersionChangeEntity>);
 
     }
 
