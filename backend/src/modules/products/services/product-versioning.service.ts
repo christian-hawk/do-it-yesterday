@@ -3,6 +3,8 @@ import { ProductRepository } from '../repositories';
 import { ProductVersionChangeRepository } from '../repositories/product-version-change.repository';
 import { ChangeType, ChangeCategory, ProductVersionChangeEntity } from '../entities';
 import { EntityManager } from 'typeorm';
+import { AuditLogService } from '@qc/modules/audit/services';
+import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
 
 export interface VersionUpgradeDecision {
     upgradeMajor: boolean; // true = major version upgrade, false = minor version upgrade
@@ -21,6 +23,7 @@ export class ProductVersioningService {
     constructor(
         private readonly productRepository: ProductRepository,
         private readonly productVersionChangeRepository: ProductVersionChangeRepository,
+        private readonly auditLogService: AuditLogService,
     ) { }
 
     /**
@@ -69,12 +72,6 @@ export class ProductVersioningService {
     calculateNextVersion(currentVersion: VersionInfo): VersionInfo {
         let nextMajor = currentVersion.versionMajor;
         let nextMinor = currentVersion.versionMinor + 1;
-
-        // Reset minor to 0 and increment major when minor reaches 10
-        if (nextMinor >= 10) {
-            nextMajor = currentVersion.versionMajor + 1;
-            nextMinor = 0;
-        }
 
         return {
             versionMajor: nextMajor,
@@ -197,6 +194,90 @@ export class ProductVersioningService {
         if (changes.length > 0) {
             await manager.save('product_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
+
+            // Create high-level audit log entry for compliance
+            try {
+                // Group changes by category for summary
+                const categorySummary = changes.reduce((acc, change) => {
+                    const category = change.changeCategory || ChangeCategory.BASIC_INFO;
+                    acc[category] = (acc[category] || 0) + 1;
+                    return acc;
+                }, {} as Record<string, number>);
+
+                await this.auditLogService.logUserAction(
+                    userId || '',
+                    'product',
+                    newProductId,
+                    AuditAction.PRODUCT_VERSION_UPDATED,
+                    AuditOutcome.SUCCESS,
+                    {
+                        versionMajor,
+                        versionMinor,
+                        versionString: `${versionMajor}.${versionMinor}`,
+                        changeCount: changes.length,
+                        categorySummary,
+                        hasBasicInfoChanges: changes.some(c => c.changeCategory === ChangeCategory.BASIC_INFO),
+                        hasOrganizationRoleChanges: changes.some(c => c.changeCategory === ChangeCategory.ORGANIZATION_ROLES),
+                        hasTestingRequirementsChanges: changes.some(c => c.changeCategory === ChangeCategory.TESTING_REQUIREMENTS),
+                        hasSampleRequirementsChanges: changes.some(c => c.changeCategory === ChangeCategory.SAMPLE_REQUIREMENTS),
+                        hasSpecificationsChanges: changes.some(c => c.changeCategory === ChangeCategory.SPECIFICATIONS),
+                        hasPackagingComponentsChanges: changes.some(c => c.changeCategory === ChangeCategory.PACKAGING_COMPONENTS),
+                    },
+                );
+                this.logger.log(`Audit log created for Product version ${versionMajor}.${versionMinor}`);
+            } catch (auditError) {
+                // Log error but don't fail the version tracking
+                this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
+            }
+        }
+    }
+
+    /**
+     * Track only basic info changes (for manual product updates)
+     */
+    async trackBasicInfoChangesOnly(
+        productId: string,
+        oldData: any,
+        newData: any,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+        manager: EntityManager,
+    ): Promise<void> {
+        const changes: Partial<ProductVersionChangeEntity>[] = [];
+
+        // Track only basic info changes
+        this.trackBasicInfoChanges(changes, oldData, newData, productId, versionMajor, versionMinor, userId);
+
+        // Save changes if any
+        if (changes.length > 0) {
+            await manager.save('product_version_changes', changes);
+            this.logger.log(`Tracked ${changes.length} basic info changes for version ${versionMajor}.${versionMinor}`);
+
+            // Create high-level audit log entry for compliance
+            try {
+                await this.auditLogService.logUserAction(
+                    userId || '',
+                    'product',
+                    productId,
+                    AuditAction.PRODUCT_VERSION_UPDATED,
+                    AuditOutcome.SUCCESS,
+                    {
+                        versionMajor,
+                        versionMinor,
+                        versionString: `${versionMajor}.${versionMinor}`,
+                        changeCount: changes.length,
+                        categorySummary: {
+                            [ChangeCategory.BASIC_INFO]: changes.length,
+                        },
+                        hasBasicInfoChanges: true,
+                    },
+                );
+                this.logger.log(`Audit log created for Product version ${versionMajor}.${versionMinor}`);
+            } catch (auditError) {
+                // Log error but don't fail the version tracking
+                this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
+            }
         }
     }
 
@@ -230,7 +311,7 @@ export class ProductVersioningService {
             { key: 'general_comments', label: 'General Comments' },
         ];
 
-    
+
 
 
         for (const field of fieldsToTrack) {
@@ -506,9 +587,9 @@ export class ProductVersioningService {
         return JSON.stringify(value);
     }
 
-  
+
     async getVersionHistory(productId: string): Promise<any[]> {
-        
+
 
         // Get all version changes for this product
         const versionChanges = await this.productVersionChangeRepository.find({

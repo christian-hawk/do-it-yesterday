@@ -238,16 +238,18 @@ interface ProductOption {
                         <button
                             type="button"
                             (click)="onVersionUpgradeSelected(true)"
-                            class="version-choice-card p-6 text-left hover:border-lime-400"
+                            class="version-choice-card group hover:border-lime-500 hover:bg-lime-50 transition-all"
                             [class.border-lime-500]="upgradeMajor === true"
                         >
-                            <div class="flex items-start gap-3">
-                                <span class="material-symbols-outlined text-3xl text-lime-500">trending_up</span>
-                                <div>
-                                    <h3 class="font-semibold text-gray-900 mb-1">Major Upgrade</h3>
-                                    <p class="text-sm text-gray-600 mb-2">{{ nextMajorVersion }}</p>
-                                    <p class="text-xs text-gray-500">Recommended for significant changes</p>
+                            <div class="flex flex-col items-center text-center p-6">
+                                <div class="w-16 h-16 rounded-full bg-lime-100 group-hover:bg-lime-200 flex items-center justify-center mb-4 transition-colors">
+                                    <span class="material-symbols-outlined text-3xl text-lime-700">trending_up</span>
                                 </div>
+                                <h3 class="text-lg font-semibold text-gray-900 mb-2">Yes</h3>
+                                <div class="text-2xl font-bold text-lime-600 mb-2">{{ nextMajorVersion }}</div>
+                                <p class="text-sm text-gray-600">
+                                    Major version upgrade for significant changes
+                                </p>
                             </div>
                         </button>
 
@@ -255,32 +257,29 @@ interface ProductOption {
                         <button
                             type="button"
                             (click)="onVersionUpgradeSelected(false)"
-                            class="version-choice-card p-6 text-left hover:border-blue-400"
+                            class="version-choice-card group hover:border-blue-500 hover:bg-blue-50 transition-all"
                             [class.border-blue-500]="upgradeMajor === false"
                         >
-                            <div class="flex items-start gap-3">
-                                <span class="material-symbols-outlined text-3xl text-blue-500">add</span>
-                                <div>
-                                    <h3 class="font-semibold text-gray-900 mb-1">Minor Upgrade</h3>
-                                    <p class="text-sm text-gray-600 mb-2">{{ nextMinorVersion }}</p>
-                                    <p class="text-xs text-gray-500">For small updates and fixes</p>
+                            <div class="flex flex-col items-center text-center p-6">
+                                <div class="w-16 h-16 rounded-full bg-blue-100 group-hover:bg-blue-200 flex items-center justify-center mb-4 transition-colors">
+                                    <span class="material-symbols-outlined text-3xl text-blue-700">edit</span>
                                 </div>
+                                <h3 class="text-lg font-semibold text-gray-900 mb-2">No</h3>
+                                <div class="text-2xl font-bold text-blue-600 mb-2">{{ nextMinorVersion }}</div>
+                                <p class="text-sm text-gray-600">
+                                    Minor version upgrade for incremental changes
+                                </p>
                             </div>
                         </button>
                     </div>
                 </div>
 
-                <div class="flex justify-end gap-3">
+            <div class="flex justify-end gap-3">
                     <p-button
                         label="Back"
                         severity="secondary"
                         variant="outlined"
                         (onClick)="onBack()"
-                    />
-                    <p-button
-                        label="Import"
-                        severity="primary"
-                        (onClick)="onConfirmVersion()"
                     />
                 </div>
             </div>
@@ -450,10 +449,6 @@ export class MpdImportTypeDialogComponent implements OnInit {
         // Minor upgrade with 10-limit rule
         let nextMinor = minor + 1;
         let nextMajor = major;
-        if (nextMinor >= 10) {
-            nextMajor = major + 1;
-            nextMinor = 0;
-        }
         this.nextMinorVersion = `v${nextMajor}.${nextMinor}`;
     }
 
@@ -492,10 +487,7 @@ export class MpdImportTypeDialogComponent implements OnInit {
 
     onVersionUpgradeSelected(isMajor: boolean): void {
         this.upgradeMajor = isMajor;
-    }
-
-    onConfirmVersion(): void {
-        if (!this.selectedClient || this.upgradeMajor === null) return;
+        if (!this.selectedClient) return;
 
         const targetVersion = this.upgradeMajor
             ? {
@@ -506,7 +498,6 @@ export class MpdImportTypeDialogComponent implements OnInit {
                 major: parseInt(this.nextMinorVersion.split('.')[0].substring(1), 10),
                 minor: parseInt(this.nextMinorVersion.split('.')[1], 10),
             };
-
         this.dialogRef.close({
             cancelled: false,
             isUpdate: true,
@@ -516,6 +507,7 @@ export class MpdImportTypeDialogComponent implements OnInit {
             targetVersion,
         } as MpdImportDialogResult);
     }
+
 
     onBack(): void {
         if (this.currentStep === 'select-client') {

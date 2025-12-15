@@ -7,7 +7,7 @@ import { OrganizationType } from '@qc/shared/enums';
 
 @Injectable()
 export class ProductOrganizationRoleService {
-    constructor(private readonly productOrganizationRoleRepository: ProductOrganizationRoleRepository) {}
+    constructor(private readonly productOrganizationRoleRepository: ProductOrganizationRoleRepository) { }
 
     async create(data: Partial<ProductOrganizationRoleEntity>): Promise<ProductOrganizationRoleEntity> {
         const existingRole = await this.productOrganizationRoleRepository.findByProductIdAndOrganizationId(

@@ -199,4 +199,25 @@ export class ProductResponseDto {
     @Expose()
     @Type(() => Date)
     updatedAt: Date;
+
+    /**
+     * Major version number
+     * @example 2
+     */
+    @Expose()
+    versionMajor: number;
+
+    /**
+     * Minor version number
+     * @example 3
+     */
+    @Expose()
+    versionMinor: number;
+
+    /**
+     * Version string (computed)
+     * @example '2.3'
+     */
+    @Expose()
+    versionString: string;
 }

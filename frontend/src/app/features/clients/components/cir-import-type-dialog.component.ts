@@ -400,11 +400,6 @@ export class CirImportTypeDialogComponent implements OnInit {
         let nextMajor = this.selectedClient.versionMajor;
         let nextMinor = this.selectedClient.versionMinor + 1;
 
-        // Apply the 10 minor version limit rule
-        if (nextMinor >= 10) {
-            nextMajor = this.selectedClient.versionMajor + 1;
-            nextMinor = 0;
-        }
 
         return { major: nextMajor, minor: nextMinor };
     }

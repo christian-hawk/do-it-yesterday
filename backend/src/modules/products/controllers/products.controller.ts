@@ -19,10 +19,11 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
-import { JWTAuthGuard, Public } from '@qc/modules/auth';
+import { JWTAuthGuard, Public, GetCurrentUser } from '@qc/modules/auth';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
 import { InProcessDocumentDto, DocumentStatusDto } from '@qc/modules/common';
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
+import { UserBasicInfo } from '@qc/modules/users/interfaces';
 import {
     PaginationQueryDto,
     CreateProductRequestDto,
@@ -140,7 +141,9 @@ export class ProductController {
             targetVersionMajor?: string;
             targetVersionMinor?: string;
             upgradeMajor?: string;
+            isCreateNew?: string;
         },
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -158,9 +161,10 @@ export class ProductController {
             targetVersionMajor: body?.targetVersionMajor ? Number.parseInt(body.targetVersionMajor, 10) : undefined,
             targetVersionMinor: body?.targetVersionMinor ? Number.parseInt(body.targetVersionMinor, 10) : undefined,
             upgradeMajor: body?.upgradeMajor === 'true',
+            isCreateNew: body?.isCreateNew === 'true',
         };
 
-        return await this.productService.processAndStoreDocument(file, versionConfig);
+        return await this.productService.processAndStoreDocument(file, user.id, versionConfig);
     }
 
     @Public()
@@ -293,12 +297,12 @@ export class ProductController {
         body: { organizationId: string; roleType: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.create({
-            productId: id,
+                productId: id,
             organizationId: body.organizationId,
             roleType: body.roleType,
             isPrimaryForRole: body.isPrimaryForRole || false,
             notes: body.notes,
-        });
+            });
         return plainToInstance(ProductOrganizationRoleResponseDto, role);
     }
 
@@ -334,7 +338,7 @@ export class ProductController {
         @Param('id', ParseUUIDPipe) id: string,
         @Param('roleId', ParseUUIDPipe) roleId: string,
     ): Promise<void> {
-        await this.productOrganizationRoleService.remove(roleId);
+            await this.productOrganizationRoleService.remove(roleId);
     }
 
     @Get(':id/testing-requirements')
@@ -775,8 +779,14 @@ export class ProductController {
     async update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() updateProductDto: UpdateProductRequestDto,
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<ProductResponseDto> {
-        const product = await this.productService.update(id, updateProductDto);
+        // Add userId from current user if not provided
+        const updateData = {
+            ...updateProductDto,
+            userId: (updateProductDto as any).userId || user?.id,
+        };
+        const product = await this.productService.update(id, updateData);
         return plainToInstance(ProductResponseDto, product);
     }
 

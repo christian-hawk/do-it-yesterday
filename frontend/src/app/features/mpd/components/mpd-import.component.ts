@@ -245,6 +245,11 @@ export class MpdImportComponent implements OnDestroy {
                 formData.append('upgradeMajor', importConfig.upgradeMajor.toString());
             }
 
+            // Add isCreateNew flag when user selected "Create New"
+            if (!importConfig.isUpdate) {
+                formData.append('isCreateNew', 'true');
+            }
+
             this.http
                 .post(`${APP_CONFIG.apiUrl}/products/upload-pdf`, formData, {
                     reportProgress: true,

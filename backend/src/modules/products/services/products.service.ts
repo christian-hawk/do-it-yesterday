@@ -10,6 +10,8 @@ import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { OrganizationType, SizeUnit } from '@qc/shared/enums';
 import { ProductVersioningService } from './product-versioning.service';
+import { NotificationService } from '@qc/modules/notifications/services';
+import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 
 @Injectable()
 export class ProductService {
@@ -19,6 +21,7 @@ export class ProductService {
         targetVersionMajor?: number;
         targetVersionMinor?: number;
         upgradeMajor?: boolean;
+        isCreateNew?: boolean;
     }>();
 
     constructor(
@@ -28,6 +31,7 @@ export class ProductService {
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
         private readonly productVersioningService: ProductVersioningService,
+        private readonly notificationService: NotificationService,
         @InjectRepository(ProductOrganizationRoleEntity)
         private readonly productOrganizationRoleRepository: Repository<ProductOrganizationRoleEntity>,
     ) { }
@@ -128,16 +132,69 @@ export class ProductService {
     }
 
     /**
-     * Updates an existing product with new data.
+     * Updates an existing product in the database.
      *
      * @param id - The unique identifier of the product to update
-     * @param data - Partial product entity data to update
-     * @returns Promise containing the updated product entity
+     * @param data - Partial product data containing fields to update
+     * @returns Promise resolving to the updated product
      * @throws {NotFoundException} When product with the specified ID is not found
      */
-    async update(id: string, data: Partial<ProductEntity>): Promise<ProductEntity> {
+    async update(id: string, data: Partial<ProductEntity> & {
+        targetVersionMajor?: number;
+        targetVersionMinor?: number;
+        userId?: string;
+    }): Promise<ProductEntity> {
+        const { targetVersionMajor, targetVersionMinor, userId, ...productData } = data;
+
+        // If version upgrade is requested, use transaction to track changes
+        if (targetVersionMajor !== undefined && targetVersionMinor !== undefined) {
+            return await this.productRepository.manager.transaction(async (manager) => {
+                // Load old product data (basic info only, no relations)
+                const oldProduct = await manager.findOne(ProductEntity, {
+                    where: { id },
+                });
+
+                if (!oldProduct) {
+                    throw new NotFoundException(`Product with ID "${id}" not found`);
+                }
+
+                // Store old data for comparison (convert to snake_case for tracking)
+                const oldProductData = this.convertCamelToSnakeCase({ ...oldProduct });
+
+                // Update product with new data
+                Object.assign(oldProduct, productData);
+                oldProduct.versionMajor = targetVersionMajor;
+                oldProduct.versionMinor = targetVersionMinor;
+                await manager.save(ProductEntity, oldProduct);
+                const updatedProduct = await manager.findOne(ProductEntity, {
+                    where: { id },
+                });
+                if (!updatedProduct) {
+                    throw new NotFoundException(`Failed to update product with ID "${id}"`);
+                }
+
+
+                // Convert updated product to snake_case for tracking
+                const updatedProductData = this.convertCamelToSnakeCase(updatedProduct);
+
+                // Track only basic info changes (not relations)
+                await this.productVersioningService.trackBasicInfoChangesOnly(
+                    updatedProduct.id,
+                    oldProductData,
+                    updatedProductData,
+                    targetVersionMajor,
+                    targetVersionMinor,
+                    userId || null,
+                    manager,
+                );
+
+                return updatedProduct;
+            });
+        }
+
+        // Simple update without version tracking
         const product = await this.findOne(id);
-        Object.assign(product, data);
+        Object.assign(product, productData);
         return await this.productRepository.save(product);
     }
 
@@ -174,11 +231,13 @@ export class ProductService {
      */
     async processAndStoreDocument(
         file: Express.Multer.File | undefined,
+        userId?: string,
         versionConfig?: {
             clientRecordId?: string;
             targetVersionMajor?: number;
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
+            isCreateNew?: boolean;
         },
     ): Promise<any> {
         if (!file) {
@@ -192,6 +251,7 @@ export class ProductService {
             mimeType: file.mimetype,
             storageUri: null, // Will be updated after S3 upload
             uploadedAt: new Date(),
+            uploadedBy: userId || null, // Track who uploaded the document
             parseStatus: 'Pending',
         } as any);
 
@@ -238,9 +298,11 @@ export class ProductService {
             this.logger.log(`MPD document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
 
             // Cache version config for use in ML callback
-            if (versionConfig && (versionConfig.clientRecordId || versionConfig.targetVersionMajor !== undefined || versionConfig.upgradeMajor !== undefined)) {
-                this.versionConfigCache.set(doc.id, versionConfig);
-                this.logger.log(`Cached version config for document ${doc.id}: ${JSON.stringify(versionConfig)}`);
+            if (versionConfig && (versionConfig.clientRecordId || versionConfig.targetVersionMajor !== undefined || versionConfig.upgradeMajor !== undefined || versionConfig.isCreateNew)) {
+                // Add userId to version config for notification purposes
+                const configWithUserId = { ...versionConfig, userId };
+                this.versionConfigCache.set(doc.id, configWithUserId);
+                this.logger.log(`Cached version config for document ${doc.id}: ${JSON.stringify(configWithUserId)}`);
             }
 
             return {
@@ -333,6 +395,35 @@ export class ProductService {
 
                 this.logger.log(`Successfully processed ML callback for MPD document ${documentId}`);
 
+                // Send success notification to the user who uploaded the document
+                if ((doc as any).uploadedBy) {
+                    try {
+                        const isNewVersion = versionConfig && (versionConfig.targetVersionMajor || versionConfig.upgradeMajor);
+                        const productCount = extractedData.products?.length || 0;
+
+                        await this.notificationService.create({
+                            userId: (doc as any).uploadedBy,
+                            type: isNewVersion ? NotificationType.MPD_VERSION_UPGRADE_SUCCESS : NotificationType.MPD_IMPORT_SUCCESS,
+                            category: NotificationCategory.DOCUMENT_WORKFLOW,
+                            priority: NotificationPriority.NORMAL,
+                            title: isNewVersion ? 'MPD Version Upgrade Successful' : 'MPD Import Successful',
+                            message: isNewVersion
+                                ? `Master Product Database has been successfully upgraded. ${productCount} product(s) processed.`
+                                : `Master Product Database has been successfully imported. ${productCount} product(s) created/updated.`,
+                            metadata: {
+                                documentId: documentId,
+                                productCount: productCount,
+                                clientOrganization: extractedData.client_organization_name,
+                                confidence: payload.confidence,
+                            },
+                            relatedEntityId: documentId,
+                            relatedEntityType: 'mpd_document',
+                        });
+                    } catch (notificationError) {
+                        this.logger.error(`Failed to send success notification: ${notificationError.message}`);
+                    }
+                }
+
                 return {
                     status: 'success',
                     confidence: payload.confidence,
@@ -349,6 +440,28 @@ export class ProductService {
                         mlErrorMessage: `Failed to process extracted data: ${error.message}`,
                     } as any,
                 );
+
+                // Send failure notification to the user who uploaded the document
+                if ((doc as any).uploadedBy) {
+                    try {
+                        await this.notificationService.create({
+                            userId: (doc as any).uploadedBy,
+                            type: NotificationType.MPD_IMPORT_FAILED,
+                            category: NotificationCategory.DOCUMENT_WORKFLOW,
+                            priority: NotificationPriority.HIGH,
+                            title: 'MPD Import Failed',
+                            message: `Failed to process Master Product Database document. Error: ${error.message}`,
+                            metadata: {
+                                documentId: documentId,
+                                errorMessage: error.message,
+                            },
+                            relatedEntityId: documentId,
+                            relatedEntityType: 'mpd_document',
+                        });
+                    } catch (notificationError) {
+                        this.logger.error(`Failed to send failure notification: ${notificationError.message}`);
+                    }
+                }
 
                 throw error;
             }
@@ -374,6 +487,8 @@ export class ProductService {
             targetVersionMajor?: number;
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
+            isCreateNew?: boolean;
+            userId?: string;
         },
     ): Promise<void> {
         this.logger.log(`Storing extracted MPD data`);
@@ -486,6 +601,7 @@ export class ProductService {
                         info.versionMinor,
                         manager,
                         info.oldProductData,
+                        versionConfig?.userId
                     );
                 }
             }
@@ -624,6 +740,8 @@ export class ProductService {
             targetVersionMajor?: number;
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
+            isCreateNew?: boolean;
+            userId?: string;
         },
     ): Promise<string | null> {
         if (!productBrandName) {
@@ -672,6 +790,35 @@ export class ProductService {
         let productId: string;
 
         if (existing && existing.length > 0) {
+            // Check if user selected "Create New" but product already exists
+            if (versionConfig?.isCreateNew && versionConfig?.userId) {
+                this.logger.warn(`User selected "Create New" but product "${productBrandName}" already exists`);
+
+                // Send notification to user about duplicate product
+                try {
+                    await this.notificationService.create({
+                        userId: versionConfig.userId,
+                        type: NotificationType.MPD_DUPLICATE_PRODUCT_ERROR,
+                        category: NotificationCategory.DOCUMENT_WORKFLOW,
+                        priority: NotificationPriority.HIGH,
+                        title: 'Failed to Add Product',
+                        message: `Failed to add product "${productBrandName}". This product already exists in the system.`,
+                        metadata: {
+                            productName: productBrandName,
+                            existingProductId: existing[0].id,
+                            existingVersion: `${existing[0].version_major}.${existing[0].version_minor}`,
+                        },
+                        actionUrl: `/products/${existing[0].id}`,
+                        relatedEntityId: existing[0].id,
+                        relatedEntityType: 'product',
+                    });
+                } catch (notificationError) {
+                    this.logger.error(`Failed to send duplicate product notification: ${notificationError.message}`);
+                }
+
+                throw new ConflictException(`Product "${productBrandName}" already exists. Please select "Update Existing MPD" instead.`);
+            }
+
             // Product exists - create new version
             const previousRecord = existing[0];
             const previousProductId = previousRecord.id;
@@ -699,10 +846,7 @@ export class ProductService {
                 nextVersionMajor = previousRecord.version_major;
                 nextVersionMinor = previousRecord.version_minor + 1;
 
-                if (nextVersionMinor >= 10) {
-                    nextVersionMajor = previousRecord.version_major + 1;
-                    nextVersionMinor = 0;
-                }
+
                 this.logger.log(
                     `Minor upgrade: ${previousRecord.version_major}.${previousRecord.version_minor} -> ${nextVersionMajor}.${nextVersionMinor}`,
                 );
@@ -1629,6 +1773,7 @@ export class ProductService {
         versionMinor: number,
         manager: any,
         oldProductData?: any,
+        userId?: string,
     ): Promise<void> {
         this.logger.log(`Tracking changes for product version ${versionMajor}.${versionMinor}`);
 
@@ -1654,7 +1799,7 @@ export class ProductService {
                 newProductData,
                 versionMajor,
                 versionMinor,
-                null, // userId - not available in ML callback context
+                userId || null, // userId - not available in ML callback context
                 manager,
             );
 
@@ -1729,5 +1874,25 @@ export class ProductService {
             specifications: specifications || [],
             packagingComponents: packagingComponents || [],
         };
+    }
+
+    /**
+     * Convert camelCase object keys to snake_case
+     * Used to match database field names for version tracking
+     */
+    private convertCamelToSnakeCase(obj: any): any {
+        if (!obj || typeof obj !== 'object') {
+            return obj;
+        }
+
+        const converted: any = {};
+
+        for (const [key, value] of Object.entries(obj)) {
+            // Convert camelCase to snake_case
+            const snakeKey = key.replaceAll(/([A-Z])/g, '_$1').toLowerCase();
+            converted[snakeKey] = value;
+        }
+
+        return converted;
     }
 }

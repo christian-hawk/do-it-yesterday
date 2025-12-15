@@ -3,6 +3,8 @@ import { ClientInformationRecordRepository } from '../repositories';
 import { CirVersionChangeRepository } from '../repositories/cir-version-change.repository';
 import { ChangeType, ChangeCategory, CirVersionChangeEntity } from '../entities';
 import { EntityManager } from 'typeorm';
+import { AuditLogService } from '@qc/modules/audit/services';
+import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
 
 export interface VersionUpgradeDecision {
     upgradeMajor: boolean; // true = major version upgrade, false = minor version upgrade
@@ -21,6 +23,7 @@ export class CirVersioningService {
     constructor(
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
         private readonly cirVersionChangeRepository: CirVersionChangeRepository,
+        private readonly auditLogService: AuditLogService,
     ) { }
 
     /**
@@ -67,11 +70,6 @@ export class CirVersioningService {
             let nextMajor = currentVersion.versionMajor;
             let nextMinor = currentVersion.versionMinor + 1;
 
-            // Reset minor to 0 and increment major when minor reaches 10
-            if (nextMinor >= 10) {
-                nextMajor = currentVersion.versionMajor + 1;
-                nextMinor = 0;
-            }
 
             return {
                 versionMajor: nextMajor,
@@ -256,6 +254,40 @@ export class CirVersioningService {
                 changes.map(c => ({ fieldName: c.fieldName, fieldLabel: c.fieldLabel, changeType: c.changeType })));
             await manager.save('cir_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
+
+            // Create high-level audit log entry for compliance
+            try {
+                // Group changes by category for summary
+                const categorySummary = changes.reduce((acc, change) => {
+                    const category = change.changeCategory || ChangeCategory.OTHER;
+                    acc[category] = (acc[category] || 0) + 1;
+                    return acc;
+                }, {} as Record<string, number>);
+
+                await this.auditLogService.logUserAction(
+                    userId || '',
+                    'client_information_record',
+                    newRecordId,
+                    AuditAction.CIR_VERSION_UPDATED,
+                    AuditOutcome.SUCCESS,
+                    {
+                        versionMajor,
+                        versionMinor,
+                        versionString: `${versionMajor}.${versionMinor}`,
+                        changeCount: changes.length,
+                        categorySummary,
+                        hasBasicInfoChanges: changes.some(c => c.changeCategory === ChangeCategory.BASIC_INFO),
+                        hasProductChanges: changes.some(c => c.changeCategory === ChangeCategory.PRODUCTS),
+                        hasOrganizationChanges: changes.some(c => c.changeCategory === ChangeCategory.ORGANIZATIONS),
+                        hasContactChanges: changes.some(c => c.changeCategory === ChangeCategory.CONTACTS),
+                        hasProcessConfigChanges: changes.some(c => c.changeCategory === ChangeCategory.PROCESS_CONFIG),
+                    },
+                );
+                this.logger.log(`Audit log created for CIR version ${versionMajor}.${versionMinor}`);
+            } catch (auditError) {
+                // Log error but don't fail the version tracking
+                this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
+            }
         } else {
             this.logger.log(`No changes detected for version ${versionMajor}.${versionMinor}`);
         }

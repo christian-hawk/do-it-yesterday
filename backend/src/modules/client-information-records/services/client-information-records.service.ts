@@ -15,6 +15,8 @@ import { EntityType, GeneralOverviewType, ActivityType, StorageType, UserRole, O
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { CirVersioningService } from './cir-versioning.service';
+import { NotificationService } from '@qc/modules/notifications/services';
+import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { v4 as uuid } from 'uuid';
 
 interface CreateClientInformationRecordData
@@ -54,6 +56,7 @@ export class ClientInformationRecordService {
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
         private readonly cirVersioningService: CirVersioningService,
+        private readonly notificationService: NotificationService,
     ) { }
 
     /**
@@ -764,6 +767,7 @@ export class ClientInformationRecordService {
             targetVersionMajor?: number;
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
+            isCreateNew?: boolean;
         },
     ): Promise<any> {
         if (!file) {
@@ -936,6 +940,44 @@ export class ClientInformationRecordService {
 
                 this.logger.log(`Successfully processed ML callback for CIR document ${documentId}, linked to client record ${actualClientRecordId}`);
 
+                // Send success notification to the user who uploaded the document
+                if ((doc as any).uploadedBy) {
+                    try {
+                        // Fetch the client record to get document number and version info
+                        const clientRecord = await this.clientInformationRecordRepository.findOne({
+                            where: { id: actualClientRecordId } as any,
+                        });
+
+                        if (clientRecord) {
+                            const isNewVersion = versionConfig && (versionConfig.targetVersionMajor || versionConfig.upgradeMajor);
+
+                            await this.notificationService.create({
+                                userId: (doc as any).uploadedBy,
+                                type: isNewVersion ? NotificationType.CIR_VERSION_UPGRADE_SUCCESS : NotificationType.CIR_IMPORT_SUCCESS,
+                                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                                priority: NotificationPriority.NORMAL,
+                                title: isNewVersion ? 'CIR Version Upgrade Successful' : 'CIR Import Successful',
+                                message: isNewVersion
+                                    ? `Client Information Record "${clientRecord.documentNumber}" has been successfully upgraded to version ${clientRecord.versionString}.`
+                                    : `Client Information Record "${clientRecord.documentNumber}" (${clientRecord.clientName}) has been successfully imported as version ${clientRecord.versionString}.`,
+                                metadata: {
+                                    documentNumber: clientRecord.documentNumber,
+                                    clientRecordId: actualClientRecordId,
+                                    version: clientRecord.versionString,
+                                    versionMajor: clientRecord.versionMajor,
+                                    versionMinor: clientRecord.versionMinor,
+                                    confidence: payload.confidence,
+                                },
+                                actionUrl: `/clients/${actualClientRecordId}`,
+                                relatedEntityId: actualClientRecordId,
+                                relatedEntityType: 'client_information_record',
+                            });
+                        }
+                    } catch (notificationError) {
+                        this.logger.error(`Failed to send success notification: ${notificationError.message}`);
+                    }
+                }
+
                 return {
                     status: 'success',
                     clientRecordId: actualClientRecordId,
@@ -953,6 +995,28 @@ export class ClientInformationRecordService {
                         mlErrorMessage: `Failed to process extracted data: ${error.message}`,
                     } as any,
                 );
+
+                // Send failure notification to the user who uploaded the document
+                if ((doc as any).uploadedBy) {
+                    try {
+                        await this.notificationService.create({
+                            userId: (doc as any).uploadedBy,
+                            type: NotificationType.CIR_IMPORT_FAILED,
+                            category: NotificationCategory.DOCUMENT_WORKFLOW,
+                            priority: NotificationPriority.HIGH,
+                            title: 'CIR Import Failed',
+                            message: `Failed to process Client Information Record document. Error: ${error.message}`,
+                            metadata: {
+                                documentId: documentId,
+                                errorMessage: error.message,
+                            },
+                            relatedEntityId: documentId,
+                            relatedEntityType: 'cir_document',
+                        });
+                    } catch (notificationError) {
+                        this.logger.error(`Failed to send failure notification: ${notificationError.message}`);
+                    }
+                }
 
                 throw error;
             }
@@ -1146,6 +1210,7 @@ export class ClientInformationRecordService {
             targetVersionMajor?: number;
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
+            isCreateNew?: boolean; // Flag to indicate if user selected "Create New"
         },
     ): Promise<{ clientOrgId: string | null; finalClientRecordId: string }> {
         let finalClientRecordId = clientRecordId;
@@ -1177,6 +1242,35 @@ export class ClientInformationRecordService {
                     [cirData.document_number],
                 );
                 if (existingByDocNumber && existingByDocNumber.length > 0) {
+                    // Check if user selected "Create New" but document already exists
+                    if (versionConfig?.isCreateNew && userId) {
+                        this.logger.warn(`User selected "Create New" but document ${cirData.document_number} already exists`);
+
+                        // Send notification to user about duplicate document
+                        try {
+                            await this.notificationService.create({
+                                userId: userId,
+                                type: NotificationType.CIR_DUPLICATE_DOCUMENT_ERROR,
+                                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                                priority: NotificationPriority.HIGH,
+                                title: 'Failed to Create New Client',
+                                message: `Failed to create new Client Information Record. Document "${cirData.document_number}" already exists in the system.`,
+                                metadata: {
+                                    documentNumber: cirData.document_number,
+                                    existingRecordId: existingByDocNumber[0].id,
+                                    existingVersion: existingByDocNumber[0].version_string,
+                                },
+                                actionUrl: `/clients/${existingByDocNumber[0].id}`,
+                                relatedEntityId: existingByDocNumber[0].id,
+                                relatedEntityType: 'client_information_record',
+                            });
+                        } catch (notificationError) {
+                            this.logger.error(`Failed to send duplicate document notification: ${notificationError.message}`);
+                        }
+
+                        throw new ConflictException(`Document "${cirData.document_number}" already exists. Please select "Update Existing Client" instead.`);
+                    }
+
                     finalClientRecordId = existingByDocNumber[0].id;
                     existing = existingByDocNumber;
 
@@ -1290,12 +1384,6 @@ export class ClientInformationRecordService {
                     newVersionMajor = previousRecord.version_major;
                     newVersionMinor = previousRecord.version_minor + 1;
 
-                    // Apply 10 minor version limit rule
-                    if (newVersionMinor >= 10) {
-                        newVersionMajor = previousRecord.version_major + 1;
-                        newVersionMinor = 0;
-                        this.logger.log(`Minor version reached 10, auto-upgrading to major: ${newVersionMajor}.${newVersionMinor}`);
-                    }
                 }
 
                 const newVersionString = `${newVersionMajor}.${newVersionMinor}`;
@@ -2692,7 +2780,7 @@ export class ClientInformationRecordService {
             }
 
             const oldData = oldDataOverride;
-       
+
 
             const newDataObj = await this.fetchCompleteRecordData(recordId, manager);
 
