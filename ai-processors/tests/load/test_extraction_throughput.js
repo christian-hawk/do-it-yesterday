@@ -23,7 +23,7 @@ export const options = {
 const schema = JSON.parse(open('../fixtures/schemas/invoice.json'));
 
 const PAYLOAD_TEMPLATE = {
-  fileUrl: __ENV.FILE_URL || `s3://${BUCKET_NAME}/test-docs/documents.json`,
+  fileUrl: __ENV.FILE_URL || `s3://${BUCKET_NAME}/test-docs/sample_invoice.pdf`,
   callbackUrl: __ENV.CALLBACK_URL || 'https://example.com/webhook',
   schema: schema,
 };
