@@ -30,7 +30,6 @@ const PAYLOAD_TEMPLATE = {
 };
 
 export default function () {
-  sleep(__VU * 1.1);
   // 1. Submit consolidation job
   const submitRes = http.post(
     `${API_URL}/consolidation-jobs`,
