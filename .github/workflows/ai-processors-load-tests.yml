@@ -91,6 +91,9 @@ jobs:
             --query 'FunctionUrl' \
             --output text)"
 
+          # Lambda Function URLs often end with a trailing slash; normalize to avoid double slashes in paths.
+          API_URL="${API_URL%/}"
+
           if [[ -z "$API_URL" || "$API_URL" == "None" ]]; then
             echo "::error::Could not resolve FunctionUrl for Lambda '$FUNCTION_NAME' in region 'eu-central-1'."
             exit 1
