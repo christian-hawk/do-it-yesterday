@@ -27,7 +27,7 @@ from src.shared.utils import get_logger
 
 class TextractAnalysisResult(BaseModel):
     """Textract analysis result (in-memory data)."""
-    markdown_text: str = Field(..., description="Extracted text in Markdown format")
+    data: str = Field(..., description="Extracted text in Markdown format")
     blocks: list[dict] = Field(..., description="Textract blocks (AWS format)")
     document_metadata: dict = Field(..., description="Document metadata")
     page_count: int = Field(..., ge=1, description="Number of pages")
@@ -150,7 +150,7 @@ def lambda_handler(event, context) -> dict[str, Any]:
         )
 
         logger.info(
-            f"Extracted markdown ({len(analysis_result.markdown_text)} chars)",
+            f"Extracted markdown ({len(analysis_result.data)} chars)",
             extra={"job_id": job_id}
         )
 
@@ -172,7 +172,7 @@ def lambda_handler(event, context) -> dict[str, Any]:
             'JobStatus': 'SUCCEEDED',
             'Blocks': analysis_result.blocks,
             'DocumentMetadata': analysis_result.document_metadata,
-            'markdown_text': analysis_result.markdown_text
+            'data': analysis_result.data
         }
 
         s3_service.upload(
@@ -262,7 +262,7 @@ def _process_document_with_textract(
 
         # Extract all data BEFORE cleanup (inside context manager)
         logger.debug("Extracting Textract data", extra={"job_id": job_id})
-        markdown_text = document.to_markdown()
+        data = document.to_markdown()
         blocks = document.response.get('Blocks', [])
         metadata = document.response.get('DocumentMetadata', {})
         page_count = len(document.pages)
@@ -275,7 +275,7 @@ def _process_document_with_textract(
     # Cleanup happens here (exiting context manager)
 
     return TextractAnalysisResult(
-        markdown_text=markdown_text,
+        data=data,
         blocks=blocks,
         document_metadata=metadata,
         page_count=page_count

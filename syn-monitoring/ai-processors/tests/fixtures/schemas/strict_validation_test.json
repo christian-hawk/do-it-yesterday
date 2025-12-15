@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "required": ["document_id", "total_amount", "line_items"],
+  "properties": {
+    "document_id": {
+      "type": "string",
+      "pattern": "^INV-[0-9]{8}$"
+    },
+    "total_amount": {
+      "type": "number",
+      "minimum": 1000,
+      "maximum": 2000
+    },
+    "line_items": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["item_code", "quantity", "price"],
+        "properties": {
+          "item_code": {
+            "type": "string",
+            "pattern": "^PROD-[0-9]{4}$"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": ["CREDIT_CARD", "DEBIT_CARD", "BANK_TRANSFER"]
+    }
+  }
+}

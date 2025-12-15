@@ -1,0 +1,81 @@
+{
+    "itemSchema": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "$id": "https://example.com/schemas/label-ocr-extraction.json",
+      "title": "Label OCR Data Extraction",
+      "description": "Schema for LLM extraction and normalization of OCR text from pharmaceutical labels and packaging",
+      "type": "object",
+      "properties": {
+        "din": {
+          "type": "string",
+          "description": "Drug Identification Number (DIN)",
+          "pattern": "^[0-9]{8}$",
+          "examples": ["12345678", "02345678"]
+        },
+        "npn": {
+          "type": "string",
+          "description": "Natural Product Number (NPN)",
+          "pattern": "^[0-9]{8}$",
+          "examples": ["87654321", "00123456"]
+        },
+        "lot_number": {
+          "type": "string",
+          "description": "Manufacturing lot number",
+          "minLength": 1,
+          "maxLength": 50,
+          "examples": ["LOT123456", "L-2024-001", "B123ABC", "LOTS4201A"]
+        },
+        "expiry_date": {
+          "type": "string",
+          "format": "date",
+          "description": "Product expiry date"
+        },
+        "label_code": {
+          "type": "string",
+          "description": "Label identifier code - extract as-is from OCR text",
+          "minLength": 1,
+          "maxLength": 100,
+          "examples": ["LC-001", "LABEL2024-A", "RC123"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "documents": [
+      {
+      "lot_number": "2400130",
+      "expiry_date": "2026-08",
+      "label_code": "127813-00"
+      },
+      {
+      "label_code": "129610-00 AA"
+      },
+      {
+      "label_code": "129610-00 AA"
+      },
+      {
+      "din": "02377411",
+      "lot_number": "2400130",
+      "expiry_date": "2026-08",
+      "label_code": "127813-00 AB AB"
+      },
+      {
+      "din": "02377411",
+      "label_code": "129611-00 AA (2021-04)"
+      },
+      {
+      "din": "02377411",
+      "label_code": "129611-00 AA (2021-04)"
+      },
+      {
+      "din": "02377411",
+      "lot_number": "2400130",
+      "label_code": "129612-00 AB"
+      },
+      {
+      "din": "02377411",
+      "lot_number": "2400130",
+      "expiry_date": "2026-08-01",
+      "label_code": "AB 129612-00"
+      }
+    ]
+}

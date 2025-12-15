@@ -531,7 +531,7 @@ class TestXlsToMarkdownHandler:
         expected_upload_data = {
             'JobStatus': 'SUCCEEDED',
             'DocumentMetadata': mock_metadata,
-            'markdown_text': mock_markdown_result
+            'data': mock_markdown_result
         }
         expected_content = json.dumps(expected_upload_data)
         
