@@ -914,8 +914,7 @@ export class ClientInformationRecordService {
 
                 // Store extracted data in database (this will create the client record if it doesn't exist)
                 // Returns the actual client record ID used (may differ if found by document_number)
-                // Pass userId from the document (who uploaded it) for change tracking
-                const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData, (doc as any).uploadedBy, versionConfig);
+                const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData, (doc as any).uploadedBy, versionConfig, (doc as any).mlJobId);
 
                 // Clear cached version config after use
                 if (versionConfig) {
@@ -1045,6 +1044,7 @@ export class ClientInformationRecordService {
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
         },
+        mlJobId?: string, // ML job ID for document tracking
     ): Promise<string> {
         this.logger.log(`Storing extracted data for client record ${clientRecordId}`);
 
@@ -1068,6 +1068,7 @@ export class ClientInformationRecordService {
                         contactMap,
                         userId, // Pass userId for versioning
                         versionConfig, // Pass version config
+                        mlJobId
                     );
                     clientOrgId = result.clientOrgId;
                     actualClientRecordId = result.finalClientRecordId;
@@ -1183,6 +1184,7 @@ export class ClientInformationRecordService {
                         versionInfo.userId,
                         manager,
                         versionInfo.oldData,
+                        versionInfo.mlJobId,
                     );
                 }
 
@@ -1212,6 +1214,7 @@ export class ClientInformationRecordService {
             upgradeMajor?: boolean;
             isCreateNew?: boolean; // Flag to indicate if user selected "Create New"
         },
+        mlJobId?: string,
     ): Promise<{ clientOrgId: string | null; finalClientRecordId: string }> {
         let finalClientRecordId = clientRecordId;
 
@@ -1304,11 +1307,11 @@ export class ClientInformationRecordService {
 
             // Handle versioning based on document status
             if (isNewDocument || (!existing || existing.length === 0)) {
-                // NEW DOCUMENT: Check for deleted records to continue versioning
+
                 let initialVersionMajor = 1;
                 let initialVersionMinor = 0;
 
-                // Check for deleted records with the same document number to continue versioning
+
                 const deletedRecords = await manager.query(
                     `SELECT version_major, version_minor
                      FROM client_information_records
@@ -1320,7 +1323,6 @@ export class ClientInformationRecordService {
                 );
 
                 if (deletedRecords && deletedRecords.length > 0) {
-                    // Found deleted record(s) - increment major version from highest deleted version
                     const highestDeletedMajor = deletedRecords[0].version_major;
                     initialVersionMajor = highestDeletedMajor + 1;
                     initialVersionMinor = 0;
@@ -1380,7 +1382,7 @@ export class ClientInformationRecordService {
                     newVersionMinor = 0;
                     this.logger.log(`User selected major upgrade: ${newVersionMajor}.${newVersionMinor}`);
                 } else {
-                    // Default: increment minor version with 10-limit rule
+
                     newVersionMajor = previousRecord.version_major;
                     newVersionMinor = previousRecord.version_minor + 1;
 
@@ -1443,6 +1445,7 @@ export class ClientInformationRecordService {
                     versionMinor: newVersionMinor,
                     userId: userId || null,
                     oldData: oldData,
+                    mlJobId: mlJobId,
                 };
             }
 
@@ -2761,6 +2764,28 @@ export class ClientInformationRecordService {
         }
     }
 
+    private async fetchDocumentByMlJobId(recordId: string, mlJobId: string, manager: any): Promise<any> {
+        const documents = await manager.query(
+            `SELECT filename, storage_uri
+             FROM cir_documents
+             WHERE ml_job_id = $1
+             AND client_information_record_id = $2
+               AND deleted_at IS NULL
+               AND ml_job_status = 'PENDING'
+             LIMIT 1`,
+            [mlJobId,recordId],
+        );
+
+        if (documents && documents.length > 0) {
+            return {
+                filename: documents[0].filename,
+                storageUri: documents[0].storage_uri,
+            };
+        }
+
+        return null;
+    }
+
     /**
      * Track changes between previous version and new version
      */
@@ -2771,6 +2796,7 @@ export class ClientInformationRecordService {
         userId: string | null | undefined,
         manager: any,
         oldDataOverride?: any, // Optional: pre-fetched old data to avoid re-querying
+        mlJobId?: string,
     ): Promise<void> {
         try {
             // Use the provided old data (fetched BEFORE the update)
@@ -2781,6 +2807,8 @@ export class ClientInformationRecordService {
 
             const oldData = oldDataOverride;
 
+           
+            const newDocument = mlJobId ? await this.fetchDocumentByMlJobId(recordId, mlJobId, manager) : null;
 
             const newDataObj = await this.fetchCompleteRecordData(recordId, manager);
 
@@ -2788,6 +2816,10 @@ export class ClientInformationRecordService {
                 this.logger.warn(`Record not found for change tracking: ${recordId}`);
                 return;
             }
+
+            newDataObj.document = newDocument;
+
+            oldData.document = { filename: undefined, storageUri: undefined };
 
             this.logger.log(`Comparing old and new data for version ${versionMajor}.${versionMinor}`);
 
@@ -2913,7 +2945,6 @@ export class ClientInformationRecordService {
             );
             warehouseProductManagement = warehousePM[0] || null;
         }
-
 
         // Build and return complete data object
         return {

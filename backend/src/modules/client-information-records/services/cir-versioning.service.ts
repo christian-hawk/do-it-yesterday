@@ -5,6 +5,7 @@ import { ChangeType, ChangeCategory, CirVersionChangeEntity } from '../entities'
 import { EntityManager } from 'typeorm';
 import { AuditLogService } from '@qc/modules/audit/services';
 import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
+import { S3Service } from '@qc/modules/common/services/s3.service';
 
 export interface VersionUpgradeDecision {
     upgradeMajor: boolean; // true = major version upgrade, false = minor version upgrade
@@ -24,6 +25,7 @@ export class CirVersioningService {
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
         private readonly cirVersionChangeRepository: CirVersionChangeRepository,
         private readonly auditLogService: AuditLogService,
+        private readonly s3Service: S3Service,
     ) { }
 
     /**
@@ -247,6 +249,15 @@ export class CirVersioningService {
             userId,
         );
 
+        await this.trackDocumentChanges(
+            changes,
+            oldData.document,
+            newData.document,
+            newRecordId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
 
         // Save all changes
         if (changes.length > 0) {
@@ -961,6 +972,47 @@ export class CirVersioningService {
     }
 
     /**
+     * Track document changes (filename and storage_uri)
+     */
+    async trackDocumentChanges(
+        changes: Partial<CirVersionChangeEntity>[],
+        oldDocument: any,
+        newDocument: any,
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        // Track filename change
+
+        changes.push({
+            clientInformationRecordId: recordId,
+            versionMajor,
+            versionMinor,
+            changeType: oldDocument?.filename ? ChangeType.UPDATED : ChangeType.CREATED,
+            fieldName: 'document_filename',
+            fieldLabel: 'Document Filename',
+            oldValue: oldDocument?.filename || undefined,
+            newValue: newDocument?.filename || undefined,
+            changeCategory: ChangeCategory.BASIC_INFO,
+            createdBy: userId,
+        } as Partial<CirVersionChangeEntity>);
+
+        changes.push({
+            clientInformationRecordId: recordId,
+            versionMajor,
+            versionMinor,
+            changeType: oldDocument?.storageUri ? ChangeType.UPDATED : ChangeType.CREATED,
+            fieldName: 'document_storage_uri',
+            fieldLabel: 'Document Storage URI',
+            oldValue: oldDocument?.storageUri || undefined,
+            newValue: newDocument?.storageUri || undefined,
+            changeCategory: ChangeCategory.BASIC_INFO,
+            createdBy: userId,
+        } as Partial<CirVersionChangeEntity>);
+    }
+
+    /**
      * Get unique key for array item comparison
      */
     private getArrayItemKey(item: any): string {
@@ -1041,12 +1093,31 @@ export class CirVersioningService {
 
             const versionData = versionMap.get(versionKey);
             versionData.changeCount++;
+
+            // Generate signed URL for document_storage_uri fields
+            let oldValue = change.oldValue;
+            let newValue = change.newValue;
+
+            if (change.fieldName === 'document_storage_uri') {
+                try {
+                    if (oldValue) {
+                        oldValue = await this.s3Service.getSignedDownloadUrl(oldValue, 3600);
+                    }
+                    if (newValue) {
+                        newValue = await this.s3Service.getSignedDownloadUrl(newValue, 3600);
+                    }
+                } catch (error) {
+                    this.logger.error(`Failed to generate signed URL for document_storage_uri: ${error.message}`);
+                    // Keep original values if signing fails
+                }
+            }
+
             versionData.changes.push({
                 changeType: change.changeType,
                 fieldName: change.fieldName,
                 fieldLabel: change.fieldLabel,
-                oldValue: change.oldValue,
-                newValue: change.newValue,
+                oldValue: oldValue,
+                newValue: newValue,
                 changeCategory: change.changeCategory,
             });
         }

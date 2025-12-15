@@ -370,8 +370,10 @@ export class ProductService {
                     this.logger.log(`Retrieved version config for document ${documentId}: ${JSON.stringify(versionConfig)}`);
                 }
 
-                // Store extracted data in database
-                await this.storeExtractedData(extractedData, versionConfig);
+ 
+                const mlJobId = doc.mlJobId || payload.jobId;
+                this.logger.log(`Using mlJobId for document tracking: ${mlJobId}`);
+                await this.storeExtractedData(extractedData, versionConfig, mlJobId);
 
                 // Clear cached version config after use
                 if (versionConfig) {
@@ -490,6 +492,7 @@ export class ProductService {
             isCreateNew?: boolean;
             userId?: string;
         },
+        mlJobId?: string,
     ): Promise<void> {
         this.logger.log(`Storing extracted MPD data`);
 
@@ -601,7 +604,8 @@ export class ProductService {
                         info.versionMinor,
                         manager,
                         info.oldProductData,
-                        versionConfig?.userId
+                        versionConfig?.userId,
+                        mlJobId
                     );
                 }
             }
@@ -1764,6 +1768,28 @@ export class ProductService {
         }));
     }
 
+
+    private async fetchDocumentByMlJobId(mlJobId: string, manager: any): Promise<any> {
+        const documents = await manager.query(
+            `SELECT filename, storage_uri
+             FROM mpd_documents
+             WHERE ml_job_id = $1
+               AND deleted_at IS NULL
+               AND ml_job_status = 'PENDING'
+             LIMIT 1`,
+            [mlJobId],
+        );
+
+        if (documents && documents.length > 0) {
+            return {
+                filename: documents[0].filename,
+                storageUri: documents[0].storage_uri,
+            };
+        }
+
+        return null;
+    }
+
     /**
      * Track version changes for a product that was updated in-place
      */
@@ -1774,6 +1800,7 @@ export class ProductService {
         manager: any,
         oldProductData?: any,
         userId?: string,
+        mlJobId?: string,
     ): Promise<void> {
         this.logger.log(`Tracking changes for product version ${versionMajor}.${versionMinor}`);
 
@@ -1784,13 +1811,16 @@ export class ProductService {
                 return;
             }
 
+            // Fetch document if ml_job_id is provided
+            const newDocument = mlJobId ? await this.fetchDocumentByMlJobId(mlJobId, manager) : null;
+
             // Fetch new product data with all related entities (current state AFTER update)
             const newProductData = await this.fetchCompleteProductData(productId, manager);
 
-            if (!newProductData) {
-                this.logger.warn(`Could not fetch new product data for change tracking`);
-                return;
-            }
+            // Add document to newData
+            newProductData.document = newDocument;
+
+            oldProductData.document = { filename: undefined, storageUri: undefined };
 
             // Call versioning service to track changes
             await this.productVersioningService.trackChanges(

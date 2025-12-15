@@ -5,6 +5,7 @@ import { ChangeType, ChangeCategory, ProductVersionChangeEntity } from '../entit
 import { EntityManager } from 'typeorm';
 import { AuditLogService } from '@qc/modules/audit/services';
 import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
+import { S3Service } from '@qc/modules/common/services/s3.service';
 
 export interface VersionUpgradeDecision {
     upgradeMajor: boolean; // true = major version upgrade, false = minor version upgrade
@@ -24,6 +25,7 @@ export class ProductVersioningService {
         private readonly productRepository: ProductRepository,
         private readonly productVersionChangeRepository: ProductVersionChangeRepository,
         private readonly auditLogService: AuditLogService,
+        private readonly s3Service: S3Service,
     ) { }
 
     /**
@@ -184,6 +186,17 @@ export class ProductVersioningService {
             changes,
             oldData.packagingComponents || [],
             newData.packagingComponents || [],
+            newProductId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
+        // Track document changes (filename and storage_uri)
+        await this.trackDocumentChanges(
+            changes,
+            oldData.document,
+            newData.document,
             newProductId,
             versionMajor,
             versionMinor,
@@ -554,6 +567,49 @@ export class ProductVersioningService {
     }
 
     /**
+     * Track document changes (filename and storage_uri)
+     */
+    async trackDocumentChanges(
+        changes: Partial<ProductVersionChangeEntity>[],
+        oldDocument: any,
+        newDocument: any,
+        productId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        
+            changes.push({
+                productId,
+                versionMajor,
+                versionMinor,
+                changeType: oldDocument?.filename ? ChangeType.UPDATED : ChangeType.CREATED,
+                fieldName: 'document_filename',
+                fieldLabel: 'Document Filename',
+                oldValue: undefined,
+                newValue: newDocument?.filename || undefined,
+                changeCategory: ChangeCategory.BASIC_INFO,
+                createdBy: userId,
+            } as Partial<ProductVersionChangeEntity>);
+        
+
+
+            changes.push({
+                productId,
+                versionMajor,
+                versionMinor,
+                changeType: oldDocument?.storageUri ? ChangeType.UPDATED : ChangeType.CREATED,
+                fieldName: 'document_storage_uri',
+                fieldLabel: 'Document Storage URI',
+                oldValue: undefined,
+                newValue: newDocument?.storageUri || undefined,
+                changeCategory: ChangeCategory.BASIC_INFO,
+                createdBy: userId,
+            } as Partial<ProductVersionChangeEntity>);
+
+    }
+
+    /**
      * Get unique key for array item comparison
      */
     private getArrayItemKey(item: any): string {
@@ -624,12 +680,30 @@ export class ProductVersioningService {
 
             const versionData = versionMap.get(versionKey);
             versionData.changeCount++;
+
+            // Generate signed URL for document_storage_uri fields
+            let oldValue = change.oldValue;
+            let newValue = change.newValue;
+
+            if (change.fieldName === 'document_storage_uri') {
+                try {
+                    if (oldValue) {
+                        oldValue = await this.s3Service.getSignedDownloadUrl(oldValue, 3600);
+                    }
+                    if (newValue) {
+                        newValue = await this.s3Service.getSignedDownloadUrl(newValue, 3600);
+                    }
+                } catch (error) {
+                    this.logger.error(`Failed to generate signed URL for document_storage_uri: ${error.message}`);
+                }
+            }
+
             versionData.changes.push({
                 changeType: change.changeType,
                 fieldName: change.fieldName,
                 fieldLabel: change.fieldLabel,
-                oldValue: change.oldValue,
-                newValue: change.newValue,
+                oldValue: oldValue,
+                newValue: newValue,
                 changeCategory: change.changeCategory,
             });
         }

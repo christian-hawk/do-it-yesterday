@@ -97,13 +97,33 @@ interface VersionChange {
                             <p-progressSpinner styleClass="w-8 h-8" />
                         </div>
 
-                        <div *ngIf="!loadingChanges() && getVersionChanges(version.id).length === 0" class="text-center py-6 text-gray-500">
+                        <div *ngIf="!loadingChanges() && getVersionChanges(version.id).length === 0 && !getDocumentUpload(version.id)" class="text-center py-6 text-gray-500">
                             <span class="material-symbols-outlined text-2xl mb-1">info</span>
                             <p class="text-sm">No changes recorded for this version</p>
                         </div>
 
-                        <div *ngIf="!loadingChanges() && getVersionChanges(version.id).length > 0" class="space-y-3">
-                            <div *ngFor="let change of getVersionChanges(version.id)" class="change-item">
+                        <!-- Document Upload Section -->
+                        <div *ngIf="!loadingChanges() && getDocumentUpload(version.id)" class="document-upload-section">
+                            <div class="document-upload-card">
+                                <div class="flex items-center gap-3">
+                                    <span class="material-symbols-outlined text-2xl text-blue-600">description</span>
+                                    <div class="flex-1">
+                                        <div class="text-sm font-medium text-gray-700 mb-1">Document uploaded:</div>
+                                        <a 
+                                            [href]="getDocumentDownloadUrl(version.id)" 
+                                            target="_blank"
+                                            class="document-link"
+                                        >
+                                            {{ getDocumentUpload(version.id) }}
+                                            <span class="material-symbols-outlined text-sm ml-1">download</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div *ngIf="!loadingChanges() && getNonDocumentChanges(version.id).length > 0" class="space-y-3">
+                            <div *ngFor="let change of getNonDocumentChanges(version.id)" class="change-item">
                                 <div class="flex items-start gap-3">
                                     <div class="change-type-badge" [attr.data-type]="change.changeType">
                                         <span class="text-xs font-semibold">{{ change.changeType }}</span>
@@ -281,7 +301,39 @@ interface VersionChange {
                 border: 1px solid #bbf7d0;
                 color: #166534;
             }
+
+            .document-upload-section {
+                margin-bottom: 16px;
+            }
+
+            .document-upload-card {
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                border-radius: 8px;
+                padding: 16px;
+                color: white;
+                box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+            }
+
+            .document-link {
+                display: inline-flex;
+                align-items: center;
+                color: white;
+                font-weight: 600;
+                text-decoration: none;
+                padding: 8px 16px;
+                background: rgba(255, 255, 255, 0.2);
+                border-radius: 6px;
+                transition: all 0.2s ease;
+                backdrop-filter: blur(10px);
+            }
+
+            .document-link:hover {
+                background: rgba(255, 255, 255, 0.3);
+                transform: translateY(-2px);
+                box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            }
         `,
+
     ],
 })
 export class ProductVersionHistoryComponent implements OnInit {
@@ -380,5 +432,31 @@ export class ProductVersionHistoryComponent implements OnInit {
 
     getVersionChanges(versionId: string): VersionChange[] {
         return this.versionChanges()[versionId] || [];
+    }
+
+    /**
+     * Get document upload info (filename) for a version
+     */
+    getDocumentUpload(versionId: string): string | null {
+        const changes = this.getVersionChanges(versionId);
+        const documentChange = changes.find(c => c.fieldName === 'document_filename');
+        return documentChange?.newValue || null;
+    }
+
+    /**
+     * Get document download URL (signed URL from storage_uri)
+     */
+    getDocumentDownloadUrl(versionId: string): string | null {
+        const changes = this.getVersionChanges(versionId);
+        const storageUriChange = changes.find(c => c.fieldName === 'document_storage_uri');
+        return storageUriChange?.newValue || '#';
+    }
+
+    /**
+     * Get all changes except document-related ones
+     */
+    getNonDocumentChanges(versionId: string): VersionChange[] {
+        const changes = this.getVersionChanges(versionId);
+        return changes.filter(c => c.fieldName !== 'document_filename' && c.fieldName !== 'document_storage_uri');
     }
 }
