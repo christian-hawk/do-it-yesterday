@@ -373,7 +373,8 @@ export class UserSignatureService {
 
         const signingTime = new Date();
         const hashInput = `${signature.id}-${signature.createdAt.toISOString()}-${signature.version}-${userId}`;
-        const signatureId = createHash('md5').update(hashInput).digest('hex').toUpperCase();
+        // Using SHA-256 for cryptographic integrity (more secure than MD5)
+        const signatureId = createHash('sha256').update(hashInput).digest('hex').toUpperCase();
 
         const signerName = user.email;
 
@@ -417,7 +418,8 @@ export class UserSignatureService {
 
         const signingTime = signature.createdAt; // Use the original creation time
         const hashInput = `${signature.id}-${signature.createdAt.toISOString()}-${signature.version}-${signature.userId}`;
-        const signatureIdHash = createHash('md5').update(hashInput).digest('hex').toUpperCase();
+        // Using SHA-256 for cryptographic integrity (more secure than MD5)
+        const signatureIdHash = createHash('sha256').update(hashInput).digest('hex').toUpperCase();
 
         const signerName = user.email;
 

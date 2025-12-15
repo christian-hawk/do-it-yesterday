@@ -97,14 +97,4 @@ export class UserSignatureController {
         const ipAddress = req.ip || 'unknown';
         await this.signatureService.deleteSignature(userId, ipAddress);
     }
-
-    @Delete('all')
-    @HttpCode(HttpStatus.NO_CONTENT)
-    @ApiOperation({ summary: 'Permanently delete all user signatures (WARNING: breaks historical documents)' })
-    @ApiResponse({ status: 204, description: 'All signatures permanently deleted' })
-    @ApiResponse({ status: 404, description: 'No signatures found' })
-    async deleteAllSignatures(@Param('userId') userId: string, @Req() req: Request): Promise<void> {
-        const ipAddress = req.ip || 'unknown';
-        await this.signatureService.deleteAllSignatures(userId, ipAddress);
-    }
 }
