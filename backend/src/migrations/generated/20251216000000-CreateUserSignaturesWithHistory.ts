@@ -159,10 +159,6 @@ export class CreateUserSignaturesWithHistory20251216000000 implements MigrationI
         `);
 
         await queryRunner.query(`
-            ALTER TYPE audit_action_enum ADD VALUE IF NOT EXISTS 'USER_SIGNATURE_ACTIVATED';
-        `);
-
-        await queryRunner.query(`
             ALTER TYPE audit_action_enum ADD VALUE IF NOT EXISTS 'USER_SIGNATURE_DELETED';
         `);
     }

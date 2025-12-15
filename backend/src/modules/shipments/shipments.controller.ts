@@ -628,6 +628,6 @@ export class ShipmentsController {
         @Res() res: Response,
         @Req() req?: any,
     ): Promise<void> {
-        return this.shipmentsService.generatePackagingInspectionPdf(shipmentId, productId, formData, res,req?.user);
+        return this.shipmentsService.generatePackagingInspectionPdf(shipmentId, productId, formData, res, req?.user);
     }
 }
