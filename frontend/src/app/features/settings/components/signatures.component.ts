@@ -356,7 +356,15 @@ export class SignaturesComponent implements OnInit {
     }
 
     private async dataURLtoBlob(dataURL: string): Promise<Blob> {
-        const response = await fetch(dataURL);
-        return response.blob();
+        // Convert data URL to blob without using fetch() to avoid CSP violations
+        const parts = dataURL.split(',');
+        const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/png';
+        const bstr = atob(parts[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+            u8arr[n] = bstr.charCodeAt(n);
+        }
+        return new Blob([u8arr], { type: mime });
     }
 }
