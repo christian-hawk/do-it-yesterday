@@ -7,11 +7,13 @@ import { ProductTestingRequirementsEntity } from '@qc/modules/products/entities/
 import { ProductSampleRequirementsEntity } from '@qc/modules/products/entities/product-sample-requirements.entity';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ProductOrganizationRoleService } from '@qc/modules/products/services/product-organization-role.service';
-import { OrganizationType, EntityType } from '@qc/shared/enums';
+import { OrganizationType } from '@qc/shared/enums';
 import { PdfTemplateService } from './pdf-template.service';
 import { TemplateLoaderService } from './template-loader.service';
+import { PdfGeneratorService } from './pdf-generator.service';
 import { ClientInformationRecordEntity } from '@qc/modules/client-information-records/entities';
 import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
+import { SignatureDataForPdfDto } from '@qc/modules/users/dto/user-signature.dto';
 
 interface TemplateConfig {
     templateId?: string;
@@ -44,7 +46,8 @@ export class DynamicTestRequestPdfService {
         private readonly productOrganizationRoleService: ProductOrganizationRoleService,
         private readonly pdfTemplateService: PdfTemplateService,
         private readonly templateLoaderService: TemplateLoaderService,
-    ) {}
+        private readonly pdfGeneratorService: PdfGeneratorService,
+    ) { }
 
     /**
      * Generate test request HTML using customer-specific template
@@ -53,6 +56,7 @@ export class DynamicTestRequestPdfService {
         customerId: string,
         productId: string,
         formData: Record<string, any>,
+        signatureData?: SignatureDataForPdfDto | null,
     ): Promise<string> {
         // Get template for customer
         const template = await this.pdfTemplateService.getTemplateForCustomer(customerId, 'TEST_REQUEST');
@@ -99,8 +103,8 @@ export class DynamicTestRequestPdfService {
         const validTestingOrganizations =
             organizationIds.length > 0
                 ? await this.organizationRepository.find({
-                      where: { id: In(organizationIds) },
-                  })
+                    where: { id: In(organizationIds) },
+                })
                 : [];
 
         // Calculate totals
@@ -127,6 +131,9 @@ export class DynamicTestRequestPdfService {
             });
         }
 
+        // Generate signature block HTML
+        const signatureBlockHtml = this.pdfGeneratorService.buildSignatureBlockHtml(signatureData || null);
+
         // Build template data
         const templateData = this.buildTemplateData(
             product,
@@ -139,6 +146,8 @@ export class DynamicTestRequestPdfService {
             reportingContact,
             billingContact,
             config,
+            signatureBlockHtml,
+            signatureData,
         );
 
         // Replace placeholders in HTML
@@ -161,6 +170,8 @@ export class DynamicTestRequestPdfService {
         reportingContact?: any,
         billingContact?: any,
         templateConfig?: TemplateConfig,
+        signatureBlockHtml?: string,
+        signatureData?: SignatureDataForPdfDto | null,
     ): Record<string, any> {
         const perUnitSize = product?.size ? `${product.size} ${product?.sizeUnit || ''}` : 'N/A';
 
@@ -272,6 +283,12 @@ export class DynamicTestRequestPdfService {
                 day: 'numeric',
             }),
             documentId: `TR-${Date.now()}`,
+
+            // Signature Block HTML and Date
+            signatureBlockHtml: signatureBlockHtml || '',
+            signingDate: signatureData
+                ? this.pdfGeneratorService.formatSigningDateTime(new Date(signatureData.signingTime))
+                : '',
         };
     }
 

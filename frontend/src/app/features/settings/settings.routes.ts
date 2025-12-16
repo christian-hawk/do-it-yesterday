@@ -5,6 +5,7 @@ import {
     PasswordChangeComponent,
     ProfileComponent,
     SettingsComponent,
+    SignaturesComponent,
 } from './components';
 
 export const SETTINGS_ROUTES: Routes = [
@@ -27,6 +28,10 @@ export const SETTINGS_ROUTES: Routes = [
             {
                 path: 'change-password',
                 component: PasswordChangeComponent,
+            },
+            {
+                path: 'signatures',
+                component: SignaturesComponent,
             },
         ],
     },

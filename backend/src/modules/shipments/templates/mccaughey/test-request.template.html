@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <title>Sample Submission Form</title>
@@ -9,12 +10,14 @@
             padding: 0;
             box-sizing: border-box;
         }
+
         body {
             font-family: Arial, sans-serif;
             font-size: 10pt;
             color: #000;
             background: white;
         }
+
         .container {
             width: 210mm;
             min-height: 297mm;
@@ -22,6 +25,7 @@
             padding: 15mm;
             background: white;
         }
+
         .header {
             display: flex;
             justify-content: space-between;
@@ -30,27 +34,33 @@
             border-bottom: 2px solid #000;
             padding-bottom: 10px;
         }
+
         .logo-section {
             flex: 1;
         }
+
         .logo-section h2 {
             color: #0066cc;
             font-size: 16pt;
             margin-bottom: 3px;
         }
+
         .logo-section .address {
             font-size: 9pt;
             line-height: 1.4;
         }
+
         .title-section {
             flex: 1;
             text-align: right;
         }
+
         .title-section h1 {
             font-size: 18pt;
             font-weight: bold;
             margin-bottom: 10px;
         }
+
         .purchase-order {
             background: #000;
             color: #fff;
@@ -58,6 +68,7 @@
             font-weight: bold;
             font-size: 11pt;
         }
+
         .section-header {
             background: #000;
             color: #fff;
@@ -67,6 +78,7 @@
             margin-top: 15px;
             margin-bottom: 0;
         }
+
         .section-subheader {
             background: #666;
             color: #fff;
@@ -75,40 +87,49 @@
             font-size: 10pt;
             margin-top: 0;
         }
+
         .info-table {
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 0;
         }
+
         .info-table td {
             border: 1px solid #000;
             padding: 6px 8px;
             font-size: 9pt;
         }
+
         .info-table .label {
             font-weight: bold;
             background: #f5f5f5;
             width: 20%;
         }
+
         .info-table .value {
             background: #fff;
         }
+
         .two-column {
             display: flex;
             gap: 0;
         }
+
         .two-column .column {
             flex: 1;
         }
+
         .service-options {
             margin: 15px 0;
         }
+
         .checkbox-group {
             display: flex;
             gap: 20px;
             align-items: center;
             padding: 8px 0;
         }
+
         .checkbox {
             width: 16px;
             height: 16px;
@@ -117,6 +138,7 @@
             vertical-align: middle;
             margin-right: 5px;
         }
+
         .checkbox.checked::after {
             content: '✓';
             display: block;
@@ -125,26 +147,31 @@
             font-weight: bold;
             line-height: 12px;
         }
+
         .sample-info-table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 0;
         }
+
         .sample-info-table td {
             border: 1px solid #000;
             padding: 8px;
             font-size: 9pt;
         }
+
         .sample-info-table .field-label {
             font-weight: bold;
             background: #f5f5f5;
             width: 25%;
         }
+
         .testing-table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 0;
         }
+
         .testing-table th {
             border: 1px solid #000;
             padding: 8px;
@@ -153,27 +180,33 @@
             text-align: center;
             font-size: 10pt;
         }
+
         .testing-table td {
             border: 1px solid #000;
             padding: 8px;
             font-size: 9pt;
             text-align: center;
         }
+
         .testing-table .row-number {
             width: 5%;
             font-weight: bold;
         }
+
         .testing-table .test-name {
             width: 30%;
             text-align: left;
         }
+
         .testing-table .method {
             width: 40%;
             text-align: left;
         }
+
         .testing-table .spec {
             width: 25%;
         }
+
         .note {
             font-size: 8pt;
             font-style: italic;
@@ -184,6 +217,7 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <!-- Header -->
@@ -206,7 +240,8 @@
 
         <!-- Client Information -->
         <div class="section-header">
-            Client Information <span style="font-size: 9pt; font-weight: normal;">(For new clients, please include Reporting and Billing Account Information)</span>
+            Client Information <span style="font-size: 9pt; font-weight: normal;">(For new clients, please include
+                Reporting and Billing Account Information)</span>
         </div>
         <table class="info-table">
             <tr>
@@ -229,7 +264,8 @@
         <div class="two-column">
             <div class="column">
                 <div class="section-subheader">
-                    Reporting Information <span style="font-size: 8pt; font-weight: normal;">(Current clients: Please complete if information has changed)</span>
+                    Reporting Information <span style="font-size: 8pt; font-weight: normal;">(Current clients: Please
+                        complete if information has changed)</span>
                 </div>
                 <table class="info-table">
                     <tr>
@@ -272,7 +308,8 @@
             </div>
             <div class="column">
                 <div class="section-subheader">
-                    Billing Account Information <span style="font-size: 8pt; font-weight: normal;">(Current clients: Please complete if information has changed)</span>
+                    Billing Account Information <span style="font-size: 8pt; font-weight: normal;">(Current clients:
+                        Please complete if information has changed)</span>
                 </div>
                 <table class="info-table">
                     <tr>
@@ -317,7 +354,8 @@
 
         <!-- Service Options -->
         <div class="section-header">
-            Service Options <span style="font-size: 9pt; font-weight: normal;">(*Pre-Approval required for Rush Orders)</span>
+            Service Options <span style="font-size: 9pt; font-weight: normal;">(*Pre-Approval required for Rush
+                Orders)</span>
         </div>
         <div class="service-options">
             <table class="info-table">
@@ -340,7 +378,8 @@
                                 <span class="checkbox {{#if countryUSA}}checked{{/if}}"></span> USA
                             </label>
                             <label>
-                                <span class="checkbox {{#if countryOther}}checked{{/if}}"></span> Other (Please Specify): {{countryOtherText}}
+                                <span class="checkbox {{#if countryOther}}checked{{/if}}"></span> Other (Please
+                                Specify): {{countryOtherText}}
                             </label>
                         </div>
                     </td>
@@ -350,7 +389,8 @@
 
         <!-- Sample Information -->
         <div class="section-header">
-            Sample Information <span style="font-size: 9pt; font-weight: normal;">(Please complete this form for each sample OR same group of samples. Attach additional sample information separately.)</span>
+            Sample Information <span style="font-size: 9pt; font-weight: normal;">(Please complete this form for each
+                sample OR same group of samples. Attach additional sample information separately.)</span>
         </div>
         <table class="sample-info-table">
             <tr>
@@ -397,8 +437,35 @@
         </table>
 
         <div class="note">
-            ¹ For drug products, methods are required to be validated/verified. Validated methods need to be transferred and their suitability verified at contract test labs. Please advise if this service is required.
+            ¹ For drug products, methods are required to be validated/verified. Validated methods need to be transferred
+            and their suitability verified at contract test labs. Please advise if this service is required.
         </div>
+
+        <!-- Signature Section -->
+        <table class="info-table" style="margin-top: 15px;">
+            <tr>
+                <td style="width: 50%; vertical-align: top; border-right: 1px solid #000;">
+                    <div
+                        style="background: #000; color: #fff; padding: 6px 10px; font-weight: bold; font-size: 11pt; margin-bottom: 10px;">
+                        Sample Testing Authorization
+                    </div>
+                    <div style="padding: 10px;">
+                        <div style="font-weight: bold; font-size: 9pt; margin-bottom: 5px;">Client Signature</div>
+                        <div style="margin-bottom: 30px;">
+                            {{signatureBlockHtml}}
+                        </div>
+                    </div>
+                </td>
+                <td style="width: 50%; vertical-align: top; padding: 10px;">
+                    <div style="font-weight: bold; font-size: 11pt; margin-bottom: 20px;">Date</div>
+                    <div
+                        style="font-size: 10pt; padding: 10px; border-bottom: 1px solid #000; min-height: 60px; display: flex; align-items: center;">
+                        {{signingDate}}
+                    </div>
+                </td>
+            </tr>
+        </table>
     </div>
 </body>
+
 </html>
