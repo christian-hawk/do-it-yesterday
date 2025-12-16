@@ -255,7 +255,7 @@ export class SignaturesComponent implements OnInit {
         // If user drew a signature, convert it to a file
         if (!this.selectedFile && !this.isSignaturePadEmpty() && this.signaturePad) {
             const dataUrl = this.signaturePad.toDataURL('image/png');
-            const blob = await this.dataURLtoBlob(dataUrl);
+            const blob = this.dataURLtoBlob(dataUrl);
             fileToUpload = new File([blob], `signature-v${Date.now()}.png`, { type: 'image/png' });
         } else if (this.selectedFile) {
             fileToUpload = this.selectedFile;
@@ -355,8 +355,25 @@ export class SignaturesComponent implements OnInit {
         }
     }
 
-    private async dataURLtoBlob(dataURL: string): Promise<Blob> {
-        const response = await fetch(dataURL);
-        return response.blob();
+    private dataURLtoBlob(dataURL: string): Blob {
+        // Validate data URL format
+        if (!dataURL.startsWith('data:')) {
+            throw new Error('Invalid data URL: must start with "data:"');
+        }
+
+        // Convert data URL to blob without using fetch() to avoid CSP violations
+        const parts = dataURL.split(',');
+        if (parts.length !== 2) {
+            throw new Error('Invalid data URL format: missing comma separator');
+        }
+
+        const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/png';
+        const bstr = atob(parts[1]);
+        let n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        while (n--) {
+            u8arr[n] = bstr.charCodeAt(n);
+        }
+        return new Blob([u8arr], { type: mime });
     }
 }
