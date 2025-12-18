@@ -60,9 +60,16 @@ export class CirSaveService {
 
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
         if (basicInfo && this.formManagerService.isSectionChanged(FormSectionType.BASIC_INFORMATION)) {
+            const requestData = this.formManagerService.getFormDataForApi(true);
+            if (!requestData) {
+                throw new Error('Failed to get form data for API');
+            }
+
+            if (requestData.asOfDate) {
+                requestData.asOfDate = this.formatDateForApi(requestData.asOfDate);
+            }
             payload.basicInformation = {
-                ...basicInfo,
-                asOfDate: basicInfo.asOfDate ? this.formatDateForApi(basicInfo.asOfDate) : undefined,
+                ...requestData
             };
         }
 

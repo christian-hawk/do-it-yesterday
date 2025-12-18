@@ -1058,6 +1058,10 @@ export class CirVersioningService {
         if (oldValue === undefined && newValue === null) return false;
         if (oldValue === '' && newValue === null) return false;
         if (oldValue === null && newValue === '') return false;
+
+        if (oldValue instanceof Date && newValue instanceof Date) {
+            return oldValue.getTime() !== newValue.getTime();
+        }
         return true;
     }
 
