@@ -350,6 +350,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     @Input() isCreateMode: boolean = false;
     @Input() basicMode: boolean = false;
     @Input() loading: boolean = false;
+    @Input() deferSave: boolean = false; 
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
@@ -600,8 +601,22 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
         if (this.form.valid) {
             if (this.basicMode) {
-                this.saving.set(true);
                 const formData = this.form.value as CreateProductRequestDto;
+
+                if (this.deferSave) {
+                    if (this.isCreateMode) {
+                        this.productCreated.emit(formData as any);
+                    } else {
+                        const productWithId = {
+                            ...formData,
+                            id: this.initialProduct?.id
+                        };
+                        this.productUpdated.emit(productWithId as any);
+                    }
+                    return;
+                }
+
+                this.saving.set(true);
 
                 if (this.isCreateMode) {
                     this.productService

@@ -1,6 +1,7 @@
 import { Component, OnInit, ViewChild, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, AbstractControl, ValidationErrors } from '@angular/forms';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -25,6 +26,7 @@ import {
         TextareaModule,
         ProductFormComponent,
         MultiContactManagerComponent,
+        ConfirmDialogModule
     ],
     template: `
         <div class="space-y-6">
@@ -263,6 +265,7 @@ import {
                 </div>
             </form>
         </div>
+        <p-confirmDialog/>
     `,
 })
 export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
@@ -274,6 +277,12 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
     qaDocContacts: ContactWithType[] = [];
     receivingDocsContacts: ContactWithType[] = [];
     tempDataLoggerContacts: ContactWithType[] = [];
+
+    private initialQaDocContacts: ContactWithType[] = [];
+    private initialReceivingDocsContacts: ContactWithType[] = [];
+    private initialTempDataLoggerContacts: ContactWithType[] = [];
+
+    private readonly accumulatedDeletedContactIds: Set<string> = new Set();
 
     private contactChangeDebounceTimer?: number;
 
@@ -354,7 +363,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             });
         }
 
-        // Always initialize contact arrays on component load
         this.initializeContactArrays();
     }
 
@@ -362,6 +370,9 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         this.qaDocContacts = [];
         this.receivingDocsContacts = [];
         this.tempDataLoggerContacts = [];
+        this.initialQaDocContacts = [];
+        this.initialReceivingDocsContacts = [];
+        this.initialTempDataLoggerContacts = [];
 
         if (this.initialData?.contacts) {
             this.initialData.contacts.forEach((contact: any, index: number) => {
@@ -377,12 +388,15 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
                 switch (contact.contactType) {
                     case 'QA_DOC_PACKAGE_PROVIDER':
                         this.qaDocContacts.push(contactWithType);
+                        this.initialQaDocContacts.push({ ...contactWithType });
                         break;
                     case 'RECEIVING_DOCS_PROVIDER':
                         this.receivingDocsContacts.push(contactWithType);
+                        this.initialReceivingDocsContacts.push({ ...contactWithType });
                         break;
                     case 'TEMP_DATA_LOGGER':
                         this.tempDataLoggerContacts.push(contactWithType);
+                        this.initialTempDataLoggerContacts.push({ ...contactWithType });
                         break;
                 }
             });
@@ -424,6 +438,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             productId: product.id,
             productName: product.productName,
         });
+        console.log('emit1')
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
     }
@@ -433,6 +448,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             productId: '',
             productName: '',
         });
+        console.log('emit1')
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
     }
@@ -446,7 +462,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
                 control.setErrors({ required: true });
             }
         }
-        // Emit form validation state after updating control errors
         this.validationChange.emit(this.form.valid);
     }
 
@@ -456,7 +471,6 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
     }
 
     onQaDocContactsValidationChange(isValid: boolean): void {
-        // Calculate overall validation including contacts and form
         const overallValid = this.form.valid; // Form is already valid since contacts are not required
         this.validationChange.emit(overallValid);
     }
@@ -483,9 +497,51 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
         this.validationChange.emit(overallValid);
     }
 
+    private getDeletedContactIds(): string[] {
+        const currentDeletedIds: string[] = [];
+
+        const trackDeletedContacts = (initialContacts: ContactWithType[], currentContacts: ContactWithType[]) => {
+            const currentContactMap = new Map<string, number>();
+            currentContacts.forEach(contact => {
+                if (contact.contactId) {
+                    const key = this.getContactKey(contact);
+                    currentContactMap.set(key, (currentContactMap.get(key) || 0) + 1);
+                }
+            });
+
+            initialContacts.forEach(initialContact => {
+                if (initialContact.contactId) {
+                    const key = this.getContactKey(initialContact);
+                    const currentCount = currentContactMap.get(key) || 0;
+
+                    
+                    if (currentCount === 0) {
+                        currentDeletedIds.push(initialContact.contactId);
+                        this.accumulatedDeletedContactIds.add(initialContact.contactId);
+                    } else {
+                        currentContactMap.set(key, currentCount - 1);
+                    }
+                }
+            });
+        };
+
+        trackDeletedContacts(this.initialQaDocContacts, this.qaDocContacts);
+        trackDeletedContacts(this.initialReceivingDocsContacts, this.receivingDocsContacts);
+        trackDeletedContacts(this.initialTempDataLoggerContacts, this.tempDataLoggerContacts);
+
+        return Array.from(new Set([...currentDeletedIds, ...this.accumulatedDeletedContactIds]));
+    }
+
+    private getContactKey(contact: ContactWithType): string {
+        return `${contact.contactId}|${contact.fullName || ''}|${contact.email || ''}|${contact.phone || ''}`;
+    }
+
     private getAllContacts(): ContactWithType[] {
         const allContacts = [...this.qaDocContacts, ...this.receivingDocsContacts, ...this.tempDataLoggerContacts];
-        return allContacts.filter((contact) => contact.contactId && contact.contactId.trim() !== '');
+        return allContacts.filter((contact) => {
+            return (contact.contactId && contact.contactId.trim() !== '') ||
+                (contact.fullName && contact.fullName.trim() !== '');
+        });
     }
 
     private debouncedFormChange(): void {
@@ -495,7 +551,16 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
 
         this.contactChangeDebounceTimer = window.setTimeout(() => {
             const formValue = this.form.value;
-            formValue.contacts = this.getAllContacts();
+            const currentContacts = this.getAllContacts();
+            const deletedContactIds = this.getDeletedContactIds();
+
+           
+            if (currentContacts.length > 0 || deletedContactIds.length > 0) {
+                formValue.contacts = currentContacts;
+                formValue.deletedContactIds = deletedContactIds;
+            }
+
+
             this.formChange.emit(formValue);
             this.validationChange.emit(this.isValid);
         }, 300);

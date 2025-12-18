@@ -57,24 +57,29 @@ export interface ContactWithType {
             </div>
 
             <div *ngFor="let contact of contacts; let i = index" class="border border-gray-200 rounded-lg p-4 bg-white">
-                <!-- Contact Selector (hidden when contact is selected) -->
-                <div *ngIf="!contact.contactId" class="mb-3">
+                <!-- Contact Selector (hidden when contact is selected or created) -->
+                <div *ngIf="!contact.contactId && !contact.fullName" class="mb-3">
                     <qc-contact-selector
                         [label]="'Select Contact'"
                         [required]="false"
                         [showCreateButton]="true"
+                        [deferSave]="true"
                         [disabled]="disabled"
                         [initialValue]="null"
                         (contactSelected)="onContactSelected(i, $event)"
+                        (contactCreated)="onContactCreated(i, $event)"
                         (contactCleared)="onContactCleared(i)"
                     />
                 </div>
 
-                <!-- Contact Information Display (shown when contact is selected) -->
-                <div *ngIf="contact.contactId" class="space-y-2">
+                <!-- Contact Information Display (shown when contact is selected or created) -->
+                <div *ngIf="contact.contactId || contact.fullName" class="space-y-2">
                     <div class="flex items-start justify-between">
                         <div class="flex-1">
-                            <h4 class="font-medium text-gray-900">{{ contact.fullName || 'Unknown Contact' }}</h4>
+                            <h4 class="font-medium text-gray-900">
+                                {{ contact.fullName || 'Unknown Contact' }}
+                                <span *ngIf="!contact.contactId" class="ml-2 text-xs text-blue-600 font-normal">(New)</span>
+                            </h4>
                             <p *ngIf="contact.positionTitle" class="text-sm text-gray-600">
                                 {{ contact.positionTitle }}
                             </p>
@@ -95,7 +100,6 @@ export interface ContactWithType {
             </div>
         </div>
 
-        <p-confirmDialog></p-confirmDialog>
     `,
 })
 export class MultiContactManagerComponent implements OnInit, OnDestroy, OnChanges {
@@ -159,6 +163,18 @@ export class MultiContactManagerComponent implements OnInit, OnDestroy, OnChange
         this.emitChanges();
     }
 
+    onContactCreated(index: number, contact: any): void {
+        this.contacts[index] = {
+            contactId: '', 
+            contactType: this.contactType,
+            fullName: contact.fullName || '',
+            email: contact.email || '',
+            phone: contact.phone || '',
+            positionTitle: contact.positionTitle || '',
+        };
+        this.emitChanges();
+    }
+
     onContactCleared(index: number): void {
         this.contacts[index] = {
             contactId: '',
@@ -178,14 +194,22 @@ export class MultiContactManagerComponent implements OnInit, OnDestroy, OnChange
     }
 
     private emitChanges(): void {
-        // Only emit contacts that have a valid contactId
-        const validContacts = this.contacts.filter((contact) => contact.contactId && contact.contactId.trim() !== '');
+    
+        const validContacts = this.contacts.filter((contact) => {
+            if (contact.contactId && contact.contactId.trim() !== '') {
+                return true;
+            }
+            return contact.fullName && contact.fullName.trim() !== '';
+        });
         this.contactsChange.emit(validContacts);
         this.emitValidation();
     }
 
     private emitValidation(): void {
-        const validContacts = this.contacts.filter((contact) => contact.contactId && contact.contactId.trim() !== '');
+        const validContacts = this.contacts.filter((contact) => {
+            return (contact.contactId && contact.contactId.trim() !== '') ||
+                (contact.fullName && contact.fullName.trim() !== '');
+        });
         const isValid = this.required ? validContacts.length > 0 : true; // If not required, always valid
         this.validationChange.emit(isValid);
     }

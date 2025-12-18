@@ -103,6 +103,7 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
         return this.fb.group({
             id: [null],
             productId: [''],
+            productName: [''],
             submittedBy: [''],
             submissionEmailTo: ['', [Validators.email]],
             notes: [''],
@@ -111,6 +112,9 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
 
     override ngOnInit(): void {
         super.ngOnInit();
+         if (this.initialData) {
+            this.form.patchValue(this.initialData);
+        }
     }
 
     get initialProduct(): any {
@@ -154,7 +158,13 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
         this.form.patchValue({
             productId: product.id,
         });
-        this.formChange.emit(this.form.value);
+        const formData = { ...this.form.value } as any;
+
+        if (!formData.id) {
+            formData._isNew = true;
+        }
+
+        this.formChange.emit({ ...formData, productId: product.id });
         this.validationChange.emit(this.isValid);
     }
 

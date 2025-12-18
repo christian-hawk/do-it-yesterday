@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { DataSource } from 'typeorm';
 import {
     ClientInformationRecordRepository,
     ClientInformationRecordGeneralOverviewRepository,
@@ -6,11 +8,11 @@ import {
     ClientInformationRecordProductStorageRepository,
     CirDocumentsRepository,
 } from '../repositories';
-import { ClientInformationRecordEntity, ChangeCategory } from '../entities';
+import { ClientInformationRecordEntity, ChangeCategory, ClientInformationRecordDocumentApprovalEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { ProductService } from '@qc/modules/products/services';
 import { OrganizationService } from '@qc/modules/organizations/services';
-import { EntityContactService } from '@qc/modules/contacts';
+import { EntityContactService, ContactService } from '@qc/modules/contacts';
 import { EntityType, GeneralOverviewType, ActivityType, StorageType, UserRole, OrganizationType, ServicesProvidedType } from '@qc/shared/enums';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
@@ -18,6 +20,20 @@ import { CirVersioningService } from './cir-versioning.service';
 import { NotificationService } from '@qc/modules/notifications/services';
 import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
 import { v4 as uuid } from 'uuid';
+import {
+    RecallProcessConfigService,
+    DispositionProcessConfigService,
+    ComplaintsProcessConfigService,
+    PvProcessConfigService,
+    TempExcursionPostReleaseConfigService,
+    ReturnsProcessConfigService,
+    DestructionProcessConfigService,
+    HcLotReleaseConfigService,
+    MedicalDeviceReleaseConfigService,
+    MandatoryProblemReportingConfigService,
+    ShippingProcessConfigService,
+} from './index';
+import { WarehouseDetailsService } from '@qc/modules/warehouses/services';
 
 interface CreateClientInformationRecordData
     extends Omit<
@@ -52,11 +68,14 @@ export class ClientInformationRecordService {
         private readonly productService: ProductService,
         private readonly organizationService: OrganizationService,
         private readonly entityContactService: EntityContactService,
+        private readonly contactService: ContactService,
         private readonly cirDocumentsRepository: CirDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
         private readonly cirVersioningService: CirVersioningService,
         private readonly notificationService: NotificationService,
+        private readonly dataSource: DataSource,
+        private readonly moduleRef: ModuleRef,
     ) { }
 
     /**
@@ -344,7 +363,7 @@ export class ClientInformationRecordService {
             throw new NotFoundException(`Product with ID "${productId}" not found`);
         }
 
-        if (!clientRecord.products.some((p) => p.id === productId)) {
+        if (!clientRecord.products.some((p) => p.id === productId || p.productName === product.productName)) {
             clientRecord.products.push(product);
             await this.clientInformationRecordRepository.save(clientRecord);
         }
@@ -2883,20 +2902,17 @@ export class ClientInformationRecordService {
         return null;
     }
 
-    /**
-     * Track changes between previous version and new version
-     */
+ 
     private async trackVersionChanges(
         recordId: string,
         versionMajor: number,
         versionMinor: number,
         userId: string | null | undefined,
         manager: any,
-        oldDataOverride?: any, // Optional: pre-fetched old data to avoid re-querying
+        oldDataOverride?: any, 
         mlJobId?: string,
     ): Promise<void> {
         try {
-            // Use the provided old data (fetched BEFORE the update)
             if (!oldDataOverride) {
                 this.logger.warn(`No old data provided for change tracking for record ${recordId}`);
                 return;
@@ -2920,7 +2936,6 @@ export class ClientInformationRecordService {
 
             this.logger.log(`Comparing old and new data for version ${versionMajor}.${versionMinor}`);
 
-            // Use CirVersioningService to track changes
             await this.cirVersioningService.trackChanges(
                 recordId,
                 oldData,
@@ -2934,16 +2949,12 @@ export class ClientInformationRecordService {
             this.logger.log(`Successfully tracked changes for version ${versionMajor}.${versionMinor}`);
         } catch (error) {
             this.logger.error(`Failed to track version changes: ${error.message}`, error.stack);
-            // Don't throw - change tracking failure shouldn't break the version creation
+           
         }
     }
 
-    /**
-     * Fetch complete client record data with all related entities
-     * Used for version change tracking
-     */
+   
     private async fetchCompleteRecordData(recordId: string, manager: any): Promise<any> {
-        // Fetch main record
         const recordResult = await manager.query(
             `SELECT * FROM client_information_records WHERE id = $1`,
             [recordId],
@@ -2955,25 +2966,21 @@ export class ClientInformationRecordService {
 
         const record = recordResult[0];
 
-        // Fetch general overview
         const generalOverview = await manager.query(
             `SELECT overview_type FROM client_information_record_general_overview WHERE client_information_record_id = $1`,
             [recordId],
         );
 
-        // Fetch licensable activities
         const licensableActivities = await manager.query(
             `SELECT activity_type FROM client_information_record_licensable_activities WHERE client_information_record_id = $1`,
             [recordId],
         );
 
-        // Fetch product storage
         const productStorage = await manager.query(
             `SELECT storage_type FROM client_information_record_product_storage WHERE client_information_record_id = $1`,
             [recordId],
         );
 
-        // Fetch organizations
         const organizations = await manager.query(
             `SELECT cro.id, cro.organization_id, o.organization_name, o.organization_type
              FROM client_information_record_organizations cro
@@ -2982,7 +2989,6 @@ export class ClientInformationRecordService {
             [recordId],
         );
 
-        // Fetch products
         const products = await manager.query(
             `SELECT crp.id, crp.product_id, p.product_name, p.alternate_name, p.mah_organization_id, o.organization_name as mah_name
              FROM client_information_record_products crp
@@ -2992,7 +2998,6 @@ export class ClientInformationRecordService {
             [recordId],
         );
 
-        // Fetch contacts
         const contacts = await manager.query(
             `SELECT ec.id, ec.contact_id, ec.role_description, c.full_name, c.position_title, c.email, c.phone
              FROM entity_contacts ec
@@ -3001,7 +3006,10 @@ export class ClientInformationRecordService {
             [recordId, EntityType.CLIENT_RECORD],
         );
 
-        // Fetch process configs
+        const documentApprovals = await manager.query(
+            `SELECT * FROM client_information_record_document_approvals WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
         const dispositionConfig = await manager.query(
             `SELECT * FROM disposition_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
             [recordId],
@@ -3026,14 +3034,28 @@ export class ClientInformationRecordService {
             `SELECT * FROM destruction_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
             [recordId],
         );
+        const tempExcursionConfig = await manager.query(
+            `SELECT * FROM temp_excursion_post_release_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const hcLotReleaseConfig = await manager.query(
+            `SELECT * FROM hc_lot_release_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const medicalDeviceReleaseConfig = await manager.query(
+            `SELECT * FROM medical_device_release_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
+        const mandatoryProblemReportingConfig = await manager.query(
+            `SELECT * FROM mandatory_problem_reporting_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            [recordId],
+        );
 
-        // Fetch warehouse details
         const warehouse = await manager.query(
             `SELECT * FROM warehouse_details WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
             [recordId],
         );
 
-        // Fetch warehouse product management (if warehouse exists)
         let warehouseProductManagement = null;
         if (warehouse && warehouse.length > 0) {
             const warehousePM = await manager.query(
@@ -3043,7 +3065,6 @@ export class ClientInformationRecordService {
             warehouseProductManagement = warehousePM[0] || null;
         }
 
-        // Build and return complete data object
         return {
             clientName: record.client_name,
             clientAddress: record.client_address,
@@ -3078,6 +3099,13 @@ export class ClientInformationRecordService {
                 phone: row.phone,
                 roleDescription: row.role_description,
             })),
+            documentApprovals: documentApprovals.map((row: any) => ({
+                signerName: row.signer_name,
+                signedBy: row.signed_by,
+                signingReason: row.signing_reason,
+                signingTime: row.signing_time,
+                signatureHash: row.signature_hash
+            })),
             processConfigs: {
                 disposition: dispositionConfig[0] || null,
                 complaints: complaintsConfig[0] || null,
@@ -3085,6 +3113,10 @@ export class ClientInformationRecordService {
                 recall: recallConfig[0] || null,
                 returns: returnsConfig[0] || null,
                 destruction: destructionConfig[0] || null,
+                tempExcursion: tempExcursionConfig[0] || null,
+                hcLotRelease: hcLotReleaseConfig[0] || null,
+                medicalDeviceRelease: medicalDeviceReleaseConfig[0] || null,
+                mandatoryProblemReporting: mandatoryProblemReportingConfig[0] || null,
             },
             warehouse: warehouse[0] || null,
             warehouseProductManagement: warehouseProductManagement,
@@ -3149,6 +3181,453 @@ export class ClientInformationRecordService {
             versionMinor,
             userId,
         );
+    }
+
+
+    private async handleBasicInformationUpdate(
+        id: string,
+        clientRecord: ClientInformationRecordEntity,
+        bulkData: any,
+        queryRunner: any,
+    ): Promise<void> {
+        if (!bulkData.basicInformation) return;
+
+        const { generalOverview, licensableActivities, productStorageConfigs, ...basicData } = bulkData.basicInformation;
+
+        if (basicData.documentNumber && basicData.documentNumber !== clientRecord.documentNumber) {
+            const exists = await this.isDuplicateDocumentNumber(basicData.documentNumber, id);
+            if (exists) {
+                throw new ConflictException(`Document number "${basicData.documentNumber}" already exists`);
+            }
+        }
+
+        Object.assign(clientRecord, basicData);
+        await queryRunner.manager.save(clientRecord);
+
+        if (generalOverview !== undefined) {
+            await this.updateGeneralOverview(id, generalOverview);
+        }
+        if (licensableActivities !== undefined) {
+            await this.updateLicensableActivities(id, licensableActivities);
+        }
+        if (productStorageConfigs !== undefined) {
+            await this.updateProductStorageConfigs(id, productStorageConfigs);
+        }
+    }
+
+    private async handleOrganizationOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.organizations) return;
+
+        if (bulkData.organizations.associate && Array.isArray(bulkData.organizations.associate)) {
+            for (const orgId of bulkData.organizations.associate) {
+                await this.addOrganization(id, orgId);
+            }
+        }
+
+        if (bulkData.organizations.create && Array.isArray(bulkData.organizations.create)) {
+            for (const orgData of bulkData.organizations.create) {
+                const { organizationContacts, deletedContactIds, ...organizationFields } = orgData;
+                const newOrg = await this.organizationService.create(organizationFields);
+                await this.addOrganization(id, newOrg.id);
+
+                if (organizationContacts && Array.isArray(organizationContacts)) {
+                    await this.handleOrganizationContacts(newOrg.id, organizationContacts, deletedContactIds);
+                }
+            }
+        }
+
+        if (bulkData.organizations.update && Array.isArray(bulkData.organizations.update)) {
+            for (const { id: orgId, data: orgData } of bulkData.organizations.update) {
+                const { organizationContacts, deletedContactIds, ...organizationFields } = orgData;
+                await this.organizationService.update(orgId, organizationFields);
+
+                if (organizationContacts && Array.isArray(organizationContacts)) {
+                    await this.handleOrganizationContacts(orgId, organizationContacts, deletedContactIds);
+                }
+            }
+        }
+
+        if (bulkData.organizations.disassociate && Array.isArray(bulkData.organizations.disassociate)) {
+            for (const orgId of bulkData.organizations.disassociate) {
+                await this.removeOrganization(id, orgId);
+            }
+        }
+    }
+
+
+    private async handleProductOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.products) return;
+
+        if (bulkData.products.associate && Array.isArray(bulkData.products.associate)) {
+            this.logger.log(`Associating products for client record ID: ${id}`);
+            for (const productId of bulkData.products.associate) {
+                await this.addProduct(id, productId);
+            }
+        }
+
+        if (bulkData.products.create && Array.isArray(bulkData.products.create)) {
+            this.logger.log(`Creating products for client record ID: ${id}`);
+            for (const productData of bulkData.products.create) {
+                const existingProduct = await this.productService.findByName(productData.productName);
+
+                if (existingProduct) {
+                    this.logger.log(`Product "${productData.productName}" already exists, associating instead of creating`);
+                    await this.addProduct(id, existingProduct.id);
+                } else {
+                    const newProduct = await this.productService.create(productData);
+                    await this.addProduct(id, newProduct.id);
+                }
+            }
+        }
+
+        if (bulkData.products.update && Array.isArray(bulkData.products.update)) {
+            this.logger.log(`Updating products for client record ID: ${id}`);
+            for (const { id: productId, data: productData } of bulkData.products.update) {
+                await this.productService.update(productId, productData);
+            }
+        }
+
+        if (bulkData.products.disassociate && Array.isArray(bulkData.products.disassociate)) {
+            for (const productId of bulkData.products.disassociate) {
+                await this.removeProduct(id, productId);
+            }
+        }
+    }
+
+
+    private async handleContactOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.contacts) return;
+
+        if (bulkData.contacts.create && Array.isArray(bulkData.contacts.create)) {
+            for (const { contact, entityContact } of bulkData.contacts.create) {
+                const newContact = await this.contactService.create(contact);
+                await this.entityContactService.create({
+                    ...entityContact,
+                    entityId: id,
+                    entityType: EntityType.CLIENT_RECORD,
+                    contactId: newContact.id,
+                });
+            }
+        }
+
+        if (bulkData.contacts.associate && Array.isArray(bulkData.contacts.associate)) {
+            for (const { contactId, entityContact } of bulkData.contacts.associate) {
+                await this.entityContactService.create({
+                    ...entityContact,
+                    entityId: id,
+                    entityType: EntityType.CLIENT_RECORD,
+                    contactId,
+                });
+            }
+        }
+
+        if (bulkData.contacts.update && Array.isArray(bulkData.contacts.update)) {
+            for (const { entityContactId, contact, ...updateData } of bulkData.contacts.update) {
+                const updatedEntityContact = await this.entityContactService.update(entityContactId, updateData);
+
+                if (contact && updatedEntityContact?.contactId) {
+                    await this.contactService.update(updatedEntityContact.contactId, contact);
+                }
+            }
+        }
+
+        if (bulkData.contacts.delete && Array.isArray(bulkData.contacts.delete)) {
+            for (const entityContactId of bulkData.contacts.delete) {
+                await this.entityContactService.remove(entityContactId);
+            }
+        }
+    }
+
+    private async handleProcessConfigOperations(id: string, bulkData: any): Promise<void> {
+        const processConfigHandlers = [
+            { key: 'recallProcessConfigs', serviceClass: RecallProcessConfigService },
+            { key: 'dispositionProcessConfigs', serviceClass: DispositionProcessConfigService },
+            { key: 'complaintsProcessConfigs', serviceClass: ComplaintsProcessConfigService },
+            { key: 'pvProcessConfigs', serviceClass: PvProcessConfigService },
+            { key: 'tempExcursionPostReleaseConfigs', serviceClass: TempExcursionPostReleaseConfigService },
+            { key: 'returnsProcessConfigs', serviceClass: ReturnsProcessConfigService },
+            { key: 'destructionProcessConfigs', serviceClass: DestructionProcessConfigService },
+            { key: 'hcLotReleaseConfigs', serviceClass: HcLotReleaseConfigService },
+            { key: 'medicalDeviceReleaseConfigs', serviceClass: MedicalDeviceReleaseConfigService },
+            { key: 'mandatoryProblemReportingConfigs', serviceClass: MandatoryProblemReportingConfigService },
+            { key: 'shippingProcessConfigs', serviceClass: ShippingProcessConfigService },
+        ];
+
+        for (const { key, serviceClass } of processConfigHandlers) {
+            if (bulkData[key]) {
+                const service = this.moduleRef.get(serviceClass, { strict: false });
+                if (service) {
+                    if (bulkData[key].create && Array.isArray(bulkData[key].create)) {
+                        for (const configData of bulkData[key].create) {
+                            const data = { ...configData, clientInformationRecordId: id };
+
+                            this.applySpecialFieldHandling(key, data);
+
+                            delete data.id;
+                            await service.create(data);
+                        }
+                    }
+
+                    if (bulkData[key].update && Array.isArray(bulkData[key].update)) {
+                        for (const updateItem of bulkData[key].update) {
+                            const { id: configId, data: configData, deletedContactIds } = updateItem as any;
+                            const data = { ...configData };
+
+                            if (key === 'dispositionProcessConfigs') {
+                                if (data.deletedContactIds === undefined && Array.isArray(deletedContactIds)) {
+                                    data.deletedContactIds = deletedContactIds;
+                                }
+
+                                if (Array.isArray(data.deletedContactIds)) {
+                                    data.deletedContactIds = data.deletedContactIds.filter(
+                                        (x: any) => typeof x === 'string' && x.trim().length > 0,
+                                    );
+                                }
+                            }
+
+                            this.applySpecialFieldHandling(key, data);
+
+                            await service.update(configId, data);
+                        }
+                    }
+
+                    if (bulkData[key].delete && Array.isArray(bulkData[key].delete)) {
+                        for (const configId of bulkData[key].delete) {
+                            await service.remove(configId);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    private applySpecialFieldHandling(key: string, data: any): void {
+        if (key === 'hcLotReleaseConfigs' && data.productId === '') {
+            data.productId = null;
+        }
+
+        if (key === 'recallProcessConfigs') {
+            if (data.emergencyContact1Id === '') data.emergencyContact1Id = null;
+            if (data.emergencyContact2Id === '') data.emergencyContact2Id = null;
+            if (data.reportingToHcContactId === '') data.reportingToHcContactId = null;
+            if (data.followUpToHcContactId === '') data.followUpToHcContactId = null;
+        }
+    }
+
+
+    private async handleWarehouseDetailsOperations(id: string, bulkData: any): Promise<void> {
+        if (!bulkData.warehouseDetails) return;
+
+        const warehouseDetailsService = this.moduleRef.get(WarehouseDetailsService, { strict: false });
+
+        if (bulkData.warehouseDetails.create && Array.isArray(bulkData.warehouseDetails.create)) {
+            for (const warehouseData of bulkData.warehouseDetails.create) {
+                const data = { ...warehouseData, clientInformationRecordId: id };
+
+                if (data.newContact) {
+                    const newContact = await this.contactService.create(data.newContact);
+                    data.warehouseContactId = newContact.id;
+                    delete data.newContact;
+                }
+
+                if (data.organizationId === '') {
+                    data.organizationId = null;
+                }
+
+                delete data.id;
+                await warehouseDetailsService.create(data);
+            }
+        }
+
+        if (bulkData.warehouseDetails.update && Array.isArray(bulkData.warehouseDetails.update)) {
+            for (const { id: warehouseId, data: warehouseData } of bulkData.warehouseDetails.update) {
+                const data = { ...warehouseData };
+
+                if (data.newContact) {
+                    const newContact = await this.contactService.create(data.newContact);
+                    data.warehouseContactId = newContact.id;
+                    delete data.newContact;
+                }
+
+                if (data.organizationId === '') {
+                    data.organizationId = null;
+                }
+
+                await warehouseDetailsService.update(warehouseId, data);
+            }
+        }
+
+        if (bulkData.warehouseDetails.delete && Array.isArray(bulkData.warehouseDetails.delete)) {
+            for (const warehouseId of bulkData.warehouseDetails.delete) {
+                await warehouseDetailsService.remove(warehouseId);
+            }
+        }
+    }
+
+
+    private async handleDocumentApprovalOperations(id: string, bulkData: any, queryRunner: any): Promise<void> {
+        if (!bulkData.documentApprovals) return;
+
+        if (bulkData.documentApprovals.create && Array.isArray(bulkData.documentApprovals.create)) {
+            for (const approvalData of bulkData.documentApprovals.create) {
+                const createData = {
+                    clientInformationRecordId: id,
+                    signerName: approvalData.signerName,
+                    signedBy: approvalData.signedBy || undefined,
+                    signingReason: approvalData.signingReason || undefined,
+                    signatureHash: approvalData.signatureHash || undefined,
+                };
+                if (approvalData.signingTime) {
+                    createData['signingTime'] = new Date(approvalData.signingTime);
+                }
+                const newApproval = queryRunner.manager.create(
+                    ClientInformationRecordDocumentApprovalEntity,
+                    createData
+                );
+                await queryRunner.manager.save(newApproval);
+            }
+        }
+
+        if (bulkData.documentApprovals.update && Array.isArray(bulkData.documentApprovals.update)) {
+            for (const { id: approvalId, data: approvalData } of bulkData.documentApprovals.update) {
+                const updateData = {
+                    signerName: approvalData.signerName,
+                    signedBy: approvalData.signedBy || null,
+                    signingReason: approvalData.signingReason || null,
+                    signatureHash: approvalData.signatureHash || null,
+                };
+                if (approvalData.signingTime) {
+                    updateData['signingTime'] = new Date(approvalData.signingTime);
+                }
+                await queryRunner.manager.update(
+                    ClientInformationRecordDocumentApprovalEntity,
+                    { id: approvalId },
+                    updateData
+                );
+            }
+        }
+
+        if (bulkData.documentApprovals.delete && Array.isArray(bulkData.documentApprovals.delete)) {
+            for (const approvalId of bulkData.documentApprovals.delete) {
+                await queryRunner.manager.delete(
+                    ClientInformationRecordDocumentApprovalEntity,
+                    { id: approvalId }
+                );
+            }
+        }
+    }
+
+    async bulkUpdate(id: string, bulkData: any, userId?: string): Promise<ClientInformationRecordEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            const clientRecord = await this.findOne(id);
+
+            let oldDataForTracking: any = null;
+            let newVersionMajor: number | null = null;
+            let newVersionMinor: number | null = null;
+            const versionUpgrade = bulkData.versionUpgrade;
+
+            if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId) {
+                oldDataForTracking = await this.fetchCompleteRecordData(id, queryRunner.manager);
+
+                const nextVersion = this.cirVersioningService.calculateNextVersion(
+                    {
+                        versionMajor: clientRecord.versionMajor,
+                        versionMinor: clientRecord.versionMinor,
+                        versionString: clientRecord.versionString,
+                    },
+                    versionUpgrade.upgradeMajor,
+                );
+                newVersionMajor = nextVersion.versionMajor;
+                newVersionMinor = nextVersion.versionMinor;
+            }
+
+            await this.handleBasicInformationUpdate(id, clientRecord, bulkData, queryRunner);
+
+            await this.handleOrganizationOperations(id, bulkData);
+
+            await this.handleProductOperations(id, bulkData);
+
+            await this.handleContactOperations(id, bulkData);
+
+            await this.handleProcessConfigOperations(id, bulkData);
+
+            await this.handleWarehouseDetailsOperations(id, bulkData);
+
+            await this.handleDocumentApprovalOperations(id, bulkData, queryRunner);
+
+
+            if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId && oldDataForTracking && newVersionMajor !== null && newVersionMinor !== null) {
+
+                await this.trackVersionChanges(
+                    id,
+                    newVersionMajor,
+                    newVersionMinor,
+                    userId,
+                    queryRunner.manager,
+                    oldDataForTracking,
+                );
+
+                await queryRunner.manager.update(
+                    ClientInformationRecordEntity,
+                    { id },
+                    {
+                        versionMajor: newVersionMajor,
+                        versionMinor: newVersionMinor,
+                    }
+                );
+            }
+            await queryRunner.commitTransaction();
+
+            const updatedClientRecord = await this.findOne(id);
+            return updatedClientRecord;
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            this.logger.error(`Bulk update failed for CIR ${id}:`, error);
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+
+    private async handleOrganizationContacts(
+        organizationId: string,
+        contacts: any[],
+        deletedContactIds?: string[]
+    ): Promise<void> {
+        for (const contact of contacts) {
+            const { _isNew, _isUpdated, ...contactData } = contact;
+
+
+            if (_isNew) {
+                await this.organizationService.addContact(
+                    organizationId,
+                    contactData.id,
+                    contactData.roleDescription,
+                    contactData.context
+                );
+            } else if (_isUpdated) {
+                await this.organizationService.updateContactRole(
+                    organizationId,
+                    contactData.id,
+                    contactData.roleDescription,
+                    contactData.context
+                );
+            }
+
+        }
+
+
+        if (deletedContactIds && deletedContactIds.length > 0) {
+            for (const contactId of deletedContactIds) {
+                await this.organizationService.removeContact(organizationId, contactId);
+            }
+        }
     }
 
 }

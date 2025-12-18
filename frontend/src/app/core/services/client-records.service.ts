@@ -120,6 +120,10 @@ export class ClientRecordsService {
         return this.http.patch<ClientRecord>(`${this.apiUrl}/${id}`, record);
     }
 
+    bulkUpdateClientRecord(id: string, bulkData: any): Observable<ClientRecord> {
+        return this.http.patch<ClientRecord>(`${this.apiUrl}/${id}/bulk-update`, bulkData);
+    }
+
     deleteClientRecord(id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${id}`);
     }

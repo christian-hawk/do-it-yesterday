@@ -53,4 +53,9 @@ export class CreateComplaintsProcessConfigRequestDto {
     @IsOptional()
     @IsArray()
     sops?: SopRelationshipDto[];
+
+    @IsOptional()
+    @IsArray()
+    @IsUUID('4', { each: true })
+    deletedSopIds?: string[];
 }

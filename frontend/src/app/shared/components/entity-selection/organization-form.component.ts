@@ -363,7 +363,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     organizationId = input<string | null>(null);
     showContactsManager = input<boolean>(true);
     showButtons = input<boolean>(true);
-
+    deferSave = input<boolean>(false); 
     save = output<OrganizationResponseDto>();
     cancel = output<void>();
     organizationDataWithContacts = output<{ organization: OrganizationResponseDto; contacts: ContactWithRole[] }>();
@@ -372,7 +372,9 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     isSubmitting = signal(false);
 
     organizationContacts = signal<ContactWithRole[]>([]);
-
+    private readonly initialContactIds = new Set<string>();
+    private readonly initialContactsMap = new Map<string, ContactWithRole>(); 
+    private readonly deletedContactIds = new Set<string>(); 
     organizationTypes = [
         { label: 'Client', value: OrganizationType.CLIENT },
         { label: 'Importer', value: OrganizationType.IMPORTER },
@@ -530,12 +532,11 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
 
     private loadData() {
         if (this.mode() === 'edit' && this.organizationId()) {
-            this.loadContacts();
+            this.loadOrganizationContacts(this.organizationId());
         }
     }
 
-    private loadContacts() {
-        const organizationId = this.organizationId();
+    private loadOrganizationContacts(organizationId: string | null) {
         if (!organizationId) return;
 
         this.entityCacheService
@@ -543,15 +544,26 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (contacts) => {
-                    this.organizationContacts.set((contacts as ContactWithRole[]) || []);
+                    const contactList = (contacts as ContactWithRole[]) || [];
+                    this.organizationContacts.set(contactList);
+                    this.initialContactIds.clear();
+                    this.initialContactsMap.clear();
+                    this.deletedContactIds.clear();
+                    contactList.forEach((contact) => {
+                        this.initialContactIds.add(contact.id);
+                        this.initialContactsMap.set(contact.id, { ...contact });
+                    });
                 },
                 error: (error) => {
                     this.organizationContacts.set([]);
+                    this.initialContactIds.clear();
+                    this.initialContactsMap.clear();
+                    this.deletedContactIds.clear();
                 },
             });
     }
 
-    onContactsUpdated() {}
+    onContactsUpdated() { }
 
     onContactAdded(contact: ContactWithRole) {
         this.organizationContacts.update((contacts) => {
@@ -566,12 +578,41 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     onContactRemoved(contactId: string) {
+        if (this.initialContactIds.has(contactId)) {
+            this.deletedContactIds.add(contactId);
+        }
+
         this.organizationContacts.update((contacts) => contacts.filter((c) => c.id !== contactId));
 
         const organizationId = this.organizationId();
         if (organizationId) {
             this.entityCacheService.invalidateOrganizationContacts(organizationId);
         }
+    }
+
+
+    private buildContactsWithOperationFlags(): { contacts: any[], deletedContactIds: string[] } {
+        const currentContacts = this.organizationContacts();
+        const contactsWithFlags = currentContacts.map(contact => {
+            const isNew = !this.initialContactIds.has(contact.id);
+            const initialContact = this.initialContactsMap.get(contact.id);
+
+            const isUpdated = initialContact && (
+                initialContact.roleDescription !== contact.roleDescription ||
+                initialContact.context !== contact.context
+            );
+
+            return {
+                ...contact,
+                ...(isNew ? { _isNew: true } : {}),
+                ...(isUpdated ? { _isUpdated: true } : {}),
+            };
+        });
+
+        return {
+            contacts: contactsWithFlags,
+            deletedContactIds: Array.from(this.deletedContactIds)
+        };
     }
 
     hasFieldError(fieldName: string): boolean {
@@ -628,6 +669,30 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             };
 
             const organizationId = this.organizationId();
+
+            if (this.deferSave()) {
+                const { contacts: contactsWithFlags, deletedContactIds } = this.buildContactsWithOperationFlags();
+
+
+                if (this.mode() === 'edit' && organizationId) {
+                    const organizationWithContacts = {
+                        ...organizationData,
+                        id: organizationId,
+                        organizationContacts: contactsWithFlags,
+                        deletedContactIds: deletedContactIds,
+                    };
+                    this.save.emit(organizationWithContacts as any);
+                } else {
+                    this.organizationDataWithContacts.emit({
+                        organization: organizationData as OrganizationResponseDto,
+                        contacts: contactsWithFlags,
+                    });
+                }
+
+                this.isSubmitting.set(false);
+                return;
+            }
+
             if (organizationId && this.mode() === 'edit') {
                 const updateData: UpdateOrganizationRequestDto = organizationData;
                 this.clientRecordsService.updateOrganization(organizationId, updateData).subscribe({
@@ -687,7 +752,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                     await this.clientRecordsService
                         .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
                         .toPromise();
-                } catch (error) {}
+                } catch (error) { }
             }
         }
     }

@@ -249,6 +249,87 @@ export class ClientInformationRecordsController {
         });
     }
 
+    @Patch(':id/bulk-update')
+    @RequireOperation('update', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary: 'Bulk update a client record with all sections',
+        description: 'Update a client information record with all sections (basic info, organizations, products, contacts, process configs) in a single atomic transaction.'
+    })
+    @ApiParam({
+        name: 'id',
+        description: 'Client Record ID',
+        type: 'string',
+        format: 'uuid',
+    })
+    @ApiBody({
+        description: 'Bulk update data containing all sections to update',
+        schema: {
+            type: 'object',
+            properties: {
+                basicInformation: { type: 'object' },
+                organizations: {
+                    type: 'object',
+                    properties: {
+                        associate: { type: 'array', items: { type: 'string' } },
+                        create: { type: 'array' },
+                        update: { type: 'array' },
+                        disassociate: { type: 'array', items: { type: 'string' } },
+                    }
+                },
+                products: {
+                    type: 'object',
+                    properties: {
+                        associate: { type: 'array', items: { type: 'string' } },
+                        create: { type: 'array' },
+                        update: { type: 'array' },
+                        disassociate: { type: 'array', items: { type: 'string' } },
+                    }
+                },
+                contacts: {
+                    type: 'object',
+                    properties: {
+                        create: { type: 'array' },
+                        associate: { type: 'array' },
+                        update: { type: 'array' },
+                        delete: { type: 'array', items: { type: 'string' } },
+                    }
+                },
+                versionUpgrade: {
+                    type: 'object',
+                    properties: {
+                        upgradeMajor: { type: 'boolean' },
+                        targetVersion: { type: 'object' },
+                    }
+                },
+            }
+        }
+    })
+    @ApiResourceResponse(ClientInformationRecordResponseDto, {
+        description: 'Client record bulk updated successfully.',
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record not found.' })
+    @ApiResponse({ status: 409, description: 'Conflict (e.g., duplicate document number).' })
+    async bulkUpdate(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        id: string,
+        @Body() bulkUpdateDto: any,
+        @GetCurrentUser() user: UserBasicInfo,
+    ): Promise<ClientInformationRecordResponseDto> {
+        const clientRecord = await this.clientInformationRecordService.bulkUpdate(id, bulkUpdateDto, user.id);
+        return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
+            excludeExtraneousValues: true,
+        });
+    }
+
     @Delete(':id')
     @RequireOperation('delete', 'clients')
     @HttpCode(HttpStatus.NO_CONTENT)

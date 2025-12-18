@@ -186,6 +186,7 @@ import {
                         label="Related SOPs"
                         [required]="false"
                         [disabled]="isReadOnly"
+                        [deferredSave]="true"
                         [initialSops]="initialSops"
                         (sopsUpdated)="onSopsUpdated($event)"
                         (sopAdded)="onSopAdded($event)"
@@ -235,11 +236,22 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((value) => {
             const formData = { ...value } as any;
 
+           
             if (formData.sops && Array.isArray(formData.sops) && formData.sops.length > 0) {
                 const transformedSops = formData.sops
                     .map((sopWithRel: any) => {
                         const sopData = sopWithRel.sop?.data || sopWithRel.sop;
                         if (sopData?.id) {
+                           
+                            const isNewSop = sopData._isNew || (typeof sopData.id === 'string' && sopData.id.startsWith('temp-'));
+                            if (isNewSop) {
+                                
+                                return {
+                                    ...sopData,
+                                    _isNew: true,
+                                    relationshipId: sopWithRel.relationshipId || undefined,
+                                };
+                            }
                             return {
                                 sopId: sopData.id,
                                 relationshipId: sopWithRel.relationshipId || undefined,
@@ -254,8 +266,12 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
                         return null;
                     })
                     .filter(Boolean);
-                formData.sops = transformedSops;
+
+                if (transformedSops.length > 0) {
+                    formData.sops = transformedSops;
+                }
             }
+
             this.formChange.emit(formData);
         });
 
@@ -315,6 +331,7 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
 
     private _cachedInitialSops: SopWithRelationship[] = [];
     private _initialDataProcessed = false;
+    private initialSopIds: Set<string> = new Set();
 
     get initialSops(): SopWithRelationship[] {
         if (!this._initialDataProcessed) {
@@ -329,6 +346,7 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
             );
 
             this._cachedInitialSops = validSops;
+            this.initialSopIds = new Set(validSops.map(s => s.sop.id));
             this._initialDataProcessed = true;
         }
         return this._cachedInitialSops;
@@ -353,6 +371,15 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
                 .map((sopWithRel: any) => {
                     const sopData = sopWithRel.sop?.data || sopWithRel.sop;
                     if (sopData?.id) {
+                        const isNewSop = sopData._isNew || (typeof sopData.id === 'string' && sopData.id.startsWith('temp-'));
+                        if (isNewSop) {
+                           
+                            return {
+                                ...sopData,
+                                _isNew: true,
+                                relationshipId: sopWithRel.relationshipId || undefined,
+                            };
+                        }
                         return {
                             sopId: sopData.id,
                             relationshipId: sopWithRel.relationshipId || undefined,
@@ -380,5 +407,51 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.patchValue({
             sops: updatedSops,
         });
+
+        const formData = { ...this.form.value } as any;
+        formData.deletedSopIds = this.getDeletedSopIds();
+
+        if (formData.sops && Array.isArray(formData.sops) && formData.sops.length > 0) {
+            const transformedSops = formData.sops
+                .map((sopWithRel: any) => {
+                    const sopData = sopWithRel.sop?.data || sopWithRel.sop;
+                    if (sopData?.id) {
+                        const isNewSop = sopData._isNew || (typeof sopData.id === 'string' && sopData.id.startsWith('temp-'));
+                        if (isNewSop) {
+                            
+                            return {
+                                ...sopData,
+                                _isNew: true,
+                                relationshipId: sopWithRel.relationshipId || undefined,
+                            };
+                        }
+                        return {
+                            sopId: sopData.id,
+                            relationshipId: sopWithRel.relationshipId || undefined,
+                        };
+                    }
+                    if (sopWithRel.sopId && !sopWithRel.sop) {
+                        return {
+                            sopId: sopWithRel.sopId,
+                            relationshipId: sopWithRel.relationshipId || undefined,
+                        };
+                    }
+                    return null;
+                })
+                .filter(Boolean);
+            formData.sops = transformedSops;
+        }
+        this.formChange.emit(formData);
+    }
+
+    private getDeletedSopIds(): string[] {
+        const currentSops = this.form.get('sops')?.value || [];
+        const currentSopIds = new Set(
+            currentSops
+                .map((s: SopWithRelationship) => s?.sop?.id)
+                .filter(Boolean)
+        );
+
+        return Array.from(this.initialSopIds).filter(id => !currentSopIds.has(id));
     }
 }

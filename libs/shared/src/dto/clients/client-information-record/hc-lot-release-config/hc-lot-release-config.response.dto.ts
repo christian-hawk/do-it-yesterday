@@ -98,4 +98,10 @@ export class HcLotReleaseConfigResponseDto {
      */
     @Expose()
     updatedAt: Date;
+
+    @Expose()
+    submissionEmailTo?: string;
+
+    @Expose()
+    submittedBy?: string;
 }

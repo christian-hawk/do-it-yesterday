@@ -9,7 +9,7 @@ import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
 import { CreateDocumentApprovalRequestDto, UpdateDocumentApprovalRequestDto } from '@qc/shared';
-import { takeUntil } from 'rxjs/operators';
+import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
 @Component({
     selector: 'qc-document-approvals-form',
@@ -81,15 +81,18 @@ import { takeUntil } from 'rxjs/operators';
                         ></textarea>
                     </div>
                 </div>
+
+                
             </form>
         </div>
     `,
 })
 export class DocumentApprovalsFormComponent extends BaseFormComponent implements OnInit, OnDestroy {
     sectionId = FormSectionType.DOCUMENT_APPROVALS;
+    private initialFormValue: any = null;
 
     isFormValid = computed(() => {
-        return this.form.valid && this.form.get('signerName')?.value?.trim();
+        return this.form.get('signerName')?.value?.trim();
     });
 
     createForm(): FormGroup {
@@ -107,6 +110,7 @@ export class DocumentApprovalsFormComponent extends BaseFormComponent implements
         super.ngOnInit();
         this.setupValidationWatcher();
         this.checkInitialData();
+        this.setupFormChangeDetection();
     }
 
     private checkInitialData(): void {
@@ -119,12 +123,12 @@ export class DocumentApprovalsFormComponent extends BaseFormComponent implements
                 signingTime: this.initialData.signingTime ? new Date(this.initialData.signingTime) : null,
                 signatureHash: this.initialData.signatureHash || '',
             });
-            this.formChange.emit(this.form.value);
         } else {
             this.form.patchValue({
                 signingTime: new Date(),
             });
         }
+        this.initialFormValue = JSON.stringify(this.form.value);
         this.validationChange.emit(this.isFormValid());
     }
 
@@ -132,11 +136,31 @@ export class DocumentApprovalsFormComponent extends BaseFormComponent implements
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
             this.validationChange.emit(this.isFormValid());
         });
-
-        this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
-            this.formChange.emit(this.form.value);
-        });
     }
+
+    private setupFormChangeDetection(): void {
+       
+        this.form.valueChanges
+            .pipe(
+                debounceTime(300), 
+                distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
+                takeUntil(this.destroy$)
+            )
+            .subscribe((formValue) => {
+               
+                if (this.isFormValid() && JSON.stringify(formValue) !== this.initialFormValue) {
+                    const dataToEmit = { ...formValue };
+                    if (formValue.id) {
+                        dataToEmit._isUpdated = true;
+                    } else {
+                        dataToEmit._isNew = true;
+                    }
+                    this.formChange.emit(dataToEmit);
+                }
+            });
+    }
+
+
 
     override ngOnDestroy(): void {
         super.ngOnDestroy();

@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -115,9 +115,11 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             label="Warehouse Contact"
                             [showCreateButton]="true"
                             [disabled]="isReadOnly"
+                            [deferSave]="true"
                             [initialValue]="initialWarehouseContact"
                             (contactSelected)="onWarehouseContactSelected($event)"
                             (contactCleared)="onWarehouseContactCleared()"
+                            (contactCreated)="onWarehouseContactCreated($event)"
                         />
                     </div>
                 </div>
@@ -424,6 +426,9 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
 
     @ViewChild('organizationSelector') organizationSelector!: OrganizationSelectorComponent;
 
+    @Output() warehouseCreated = new EventEmitter<any>();
+    @Output() warehouseUpdated = new EventEmitter<any>();
+
     private cachedInitialOrganization: any = null;
     private cachedInitialWarehouseContact: any = null;
     private lastInitialDataHash: string = '';
@@ -552,7 +557,14 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             this.form.patchValue({
                 organizationId: organization.id,
             });
-            this.emitFormChange();
+
+            const formData = this.form.value;
+            if (!formData.id) {
+                formData._isNew = true;
+            }
+
+            this.formChange.emit(formData);
+            this.validationChange.emit(this.isValid);
         }
     }
 
@@ -560,6 +572,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         this.form.patchValue({
             organizationId: '',
         });
+
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.isValid);
     }
@@ -602,23 +615,53 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         }
     }
 
+    onWarehouseContactCreated(contact: any): void {
+        
+        const contactData = {
+            ...contact,
+            id: '',
+            _isNew: true,
+        };
+
+        this.form.patchValue({
+            warehouseContactId: '',
+        });
+
+        
+        const formData = this.form.value;
+        formData.newContact = contactData;
+        formData._isNew = !formData.id; 
+
+        this.formChange.emit(formData);
+        this.validationChange.emit(this.isValid);
+    }
+
     onWarehouseContactCleared(): void {
         this.form.patchValue({
             warehouseContactId: null,
         });
-        this.emitFormChange();
+
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
     }
 
     private emitFormChange(): void {
         const isValid = this.validateFormBeforeSubmission();
-        this.formChange.emit(this.form.value);
+        const formData = this.form.value;
+
+        if (formData && this.isValid) {
+            if (!formData.id) {
+                this.warehouseCreated.emit(formData);
+            } else {
+                this.warehouseUpdated.emit(formData);
+            }
+        }
+
+        this.formChange.emit(formData);
         this.validationChange.emit(isValid);
     }
 
-    /**
-     * Validates the form before submission
-     * @returns boolean indicating if the form is valid
-     */
+  
     validateFormBeforeSubmission(): boolean {
         Object.keys(this.form.controls).forEach((key) => {
             const control = this.form.get(key);
@@ -628,11 +671,11 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         let isValid = true;
 
         // Only validate if form has meaningful data (not empty initial state)
-        const hasData = this.form.get('organizationId')?.value || 
-                       this.form.get('warehouseName')?.value || 
-                       this.form.get('warehouseAddress')?.value ||
-                       this.form.get('warehouseWebsite')?.value ||
-                       this.form.get('warehouseContactId')?.value;
+        const hasData = this.form.get('organizationId')?.value ||
+            this.form.get('warehouseName')?.value ||
+            this.form.get('warehouseAddress')?.value ||
+            this.form.get('warehouseWebsite')?.value ||
+            this.form.get('warehouseContactId')?.value;
 
         if (hasData) {
             const requiredFields = ['organizationId', 'warehouseName', 'storageType'];

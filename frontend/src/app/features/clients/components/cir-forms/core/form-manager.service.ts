@@ -25,7 +25,7 @@ export class FormManagerService {
         private sectionManagerService: FormSectionManagerService,
         private transformService: FormDataTransformService,
         private changeTrackingService: FormChangeTrackingService,
-    ) {}
+    ) { }
 
     get sections$(): Observable<FormSection[]> {
         return this.sectionManagerService.sections$;
@@ -246,5 +246,9 @@ export class FormManagerService {
 
     hasAnyChanges(): boolean {
         return this.changeTrackingService.hasAnyChanges();
+    }
+
+    getRemovedSections(): Map<string, any> {
+        return this.changeTrackingService.getRemovedSections();
     }
 }

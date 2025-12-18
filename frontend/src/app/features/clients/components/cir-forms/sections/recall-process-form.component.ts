@@ -1,6 +1,6 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup, Validators, FormBuilder } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
@@ -11,6 +11,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
     selector: 'qc-recall-process-form',
     standalone: true,
     imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, ContactSelectorComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
@@ -96,6 +97,19 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
     @ViewChild('reportingToHcContactSelector') reportingToHcContactSelector!: ContactSelectorComponent;
     @ViewChild('followUpToHcContactSelector') followUpToHcContactSelector!: ContactSelectorComponent;
 
+    private cachedInitialEmergencyContact1: any = null;
+    private cachedInitialEmergencyContact2: any = null;
+    private cachedInitialReportingToHcContact: any = null;
+    private cachedInitialFollowUpToHcContact: any = null;
+    private lastEmergencyContact1Hash: string = '';
+    private lastEmergencyContact2Hash: string = '';
+    private lastReportingToHcContactHash: string = '';
+    private lastFollowUpToHcContactHash: string = '';
+
+    constructor(protected override fb: FormBuilder, private cdr: ChangeDetectorRef) {
+        super(fb);
+    }
+
     createForm(): FormGroup {
         return this.fb.group({
             id: [null],
@@ -109,28 +123,61 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
 
     override ngOnInit(): void {
         super.ngOnInit();
+        if (this.initialData) {
+            this.form.patchValue({
+                id: this.initialData.id,
+                emergencyContact1Id: this.initialData.emergencyContact1Id,
+                emergencyContact2Id: this.initialData.emergencyContact2Id,
+                reportingToHcContactId: this.initialData.reportingToHcContactId,
+                followUpToHcContactId: this.initialData.followUpToHcContactId,
+                notes: this.initialData.notes,
+            });
+            
+            this.cdr.markForCheck();
+        }
     }
 
     get initialEmergencyContact1(): any {
-        return this.initialData?.emergencyContact1Id ? { id: this.initialData.emergencyContact1Id } : null;
+        const hash = JSON.stringify(this.initialData?.emergencyContact1Id);
+        if (hash !== this.lastEmergencyContact1Hash) {
+            this.lastEmergencyContact1Hash = hash;
+            this.cachedInitialEmergencyContact1 = this.initialData?.emergencyContact1Id ? { id: this.initialData.emergencyContact1Id } : null;
+        }
+        return this.cachedInitialEmergencyContact1;
     }
 
     get initialEmergencyContact2(): any {
-        return this.initialData?.emergencyContact2Id ? { id: this.initialData.emergencyContact2Id } : null;
+        const hash = JSON.stringify(this.initialData?.emergencyContact2Id);
+        if (hash !== this.lastEmergencyContact2Hash) {
+            this.lastEmergencyContact2Hash = hash;
+            this.cachedInitialEmergencyContact2 = this.initialData?.emergencyContact2Id ? { id: this.initialData.emergencyContact2Id } : null;
+        }
+        return this.cachedInitialEmergencyContact2;
     }
 
     get initialReportingToHcContact(): any {
-        return this.initialData?.reportingToHcContactId ? { id: this.initialData.reportingToHcContactId } : null;
+        const hash = JSON.stringify(this.initialData?.reportingToHcContactId);
+        if (hash !== this.lastReportingToHcContactHash) {
+            this.lastReportingToHcContactHash = hash;
+            this.cachedInitialReportingToHcContact = this.initialData?.reportingToHcContactId ? { id: this.initialData.reportingToHcContactId } : null;
+        }
+        return this.cachedInitialReportingToHcContact;
     }
 
     get initialFollowUpToHcContact(): any {
-        return this.initialData?.followUpToHcContactId ? { id: this.initialData.followUpToHcContactId } : null;
+        const hash = JSON.stringify(this.initialData?.followUpToHcContactId);
+        if (hash !== this.lastFollowUpToHcContactHash) {
+            this.lastFollowUpToHcContactHash = hash;
+            this.cachedInitialFollowUpToHcContact = this.initialData?.followUpToHcContactId ? { id: this.initialData.followUpToHcContactId } : null;
+        }
+        return this.cachedInitialFollowUpToHcContact;
     }
 
     onEmergencyContact1Selected(contact: any): void {
         this.form.patchValue({
             emergencyContact1Id: contact.id,
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }
@@ -139,6 +186,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.form.patchValue({
             emergencyContact1Id: '',
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }
@@ -147,6 +195,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.form.patchValue({
             emergencyContact2Id: contact.id,
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }
@@ -155,6 +204,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.form.patchValue({
             emergencyContact2Id: '',
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }
@@ -163,6 +213,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.form.patchValue({
             reportingToHcContactId: contact.id,
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }
@@ -171,6 +222,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.form.patchValue({
             reportingToHcContactId: '',
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }
@@ -179,6 +231,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.form.patchValue({
             followUpToHcContactId: contact.id,
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }
@@ -187,6 +240,7 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
         this.form.patchValue({
             followUpToHcContactId: '',
         });
+        this.cdr.markForCheck();
         this.formChange.emit(this.form.value);
         this.validationChange.emit(this.form.valid);
     }

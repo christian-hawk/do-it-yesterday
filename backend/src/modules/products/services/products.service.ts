@@ -113,6 +113,24 @@ export class ProductService {
     }
 
     /**
+     * Retrieves a single product by its name.
+     *
+     * @param productName - The name of the product to retrieve
+     * @returns Promise containing the product entity or null if not found
+     */
+    async findByName(productName: string): Promise<ProductEntity | null> {
+        if (!productName) {
+            return null;
+        }
+
+        const product = await this.productRepository.findOne({
+            where: { productName },
+        });
+
+        return product || null;
+    }
+
+    /**
      * Retrieves a single product by its ID along with its MAH organization data.
      * Demonstrates hierarchical module composition across organizational boundaries.
      *
@@ -370,7 +388,7 @@ export class ProductService {
                     this.logger.log(`Retrieved version config for document ${documentId}: ${JSON.stringify(versionConfig)}`);
                 }
 
- 
+
                 const mlJobId = doc.mlJobId || payload.jobId;
                 this.logger.log(`Using mlJobId for document tracking: ${mlJobId}`);
                 await this.storeExtractedData(extractedData, versionConfig, mlJobId);

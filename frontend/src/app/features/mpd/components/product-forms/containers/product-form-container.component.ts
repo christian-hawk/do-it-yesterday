@@ -31,8 +31,10 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
             [disabled]="disabled"
             [showCreateButton]="showCreateButton"
             [initialProduct]="initialProduct"
+            [deferSave]="deferSave"
             (productSelected)="onProductSelected($event)"
             (productCleared)="onProductCleared()"
+            (productCreatedWithData)="onProductCreatedWithData($event)"
             (validationChange)="onValidationChange($event)"
         />
         <div *ngIf="mode === ProductFormMode.BASIC_FORM" class="space-y-6">
@@ -43,8 +45,10 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                     [disabled]="disabled"
                     [showCreateButton]="showCreateButton"
                     [initialProduct]="null"
+                    [deferSave]="deferSave"
                     (productSelected)="onProductSelectedBasic($event)"
                     (productCleared)="onProductCleared()"
+                    (productCreatedWithData)="onProductCreatedWithData($event)"
                     (validationChange)="onValidationChange($event)"
                 />
             </div>
@@ -96,9 +100,10 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
 
                 <qc-product-detail-form
                     #basicForm
-                    [initialProduct]="currentMode() === 'edit' ? selectedProduct() : null"
+                    [initialProduct]="selectedProduct()"
                     [isCreateMode]="currentMode() === 'create'"
                     [basicMode]="true"
+                    [deferSave]="deferSave"
                     (productCreated)="onProductCreatedBasic($event)"
                     (validationChange)="onValidationChange($event)"
                     (productUpdated)="onProductUpdatedBasic($event)"
@@ -113,6 +118,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
             [initialProduct]="initialProduct"
             [isCreateMode]="isCreateMode"
             [basicMode]="false"
+            [deferSave]="deferSave"
             [loading]="loading"
             (formSubmit)="onFormSubmit($event)"
             (validationChange)="onValidationChange($event)"
@@ -129,13 +135,13 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     @Input() showCreateButton: boolean = true;
     @Input() clientRecordId: string | null = null;
     @Input() loading: boolean = false;
-
+    @Input() deferSave: boolean = false; 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
-
+    @Output() productCreated = new EventEmitter<ProductResponseDto>(); 
     @ViewChild('basicForm') basicFormComponent?: ProductDetailFormComponent;
     @ViewChild('detailForm') detailFormComponent?: ProductDetailFormComponent;
 
@@ -221,6 +227,13 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
         this.selectedProduct.set(product);
         this.currentMode.set('display');
         this.productSelected.emit(product);
+        this.validationChange.emit(this.isValid());
+    }
+
+    onProductCreatedWithData(productData: any): void {
+        this.productCreated.emit(productData);
+        this.selectedProduct.set(productData);
+        this.currentMode.set('display');
         this.validationChange.emit(this.isValid());
     }
 

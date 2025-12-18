@@ -47,6 +47,7 @@ enum ContactMode {
                     [showRoleContextFields]="true"
                     [useInlineMode]="true"
                     (contactSelected)="onContactSelected($event)"
+                    (contactCreated)="onContactCreatedFromWrapper($event)"
                     (validationChange)="onContactValidationChange($event)"
                 />
             </div>
@@ -106,6 +107,7 @@ enum ContactMode {
             <div *ngIf="mode() === 'create'" class="space-y-4">
                 <qc-contact-form
                     [config]="contactFormConfig()"
+                    [deferSave]="true"
                     (save)="onContactCreated($event)"
                     (cancel)="switchToSearchMode()"
                     (validityChange)="onFormValidityChange($event)"
@@ -129,6 +131,7 @@ enum ContactMode {
                 <qc-contact-form
                     [contact]="selectedContact()"
                     [config]="contactFormConfig()"
+                    [deferSave]="true"
                     (save)="onContactUpdated($event)"
                     (cancel)="switchToDisplayMode()"
                     (validityChange)="onFormValidityChange($event)"
@@ -140,6 +143,9 @@ enum ContactMode {
 export class ContactsFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.CONTACTS;
     @Output() contactSelected = new EventEmitter<ContactWithRoleResponseDto>();
+    @Output() contactCreated = new EventEmitter<ContactWithRole>();
+    @Output() contactUpdated = new EventEmitter<ContactWithRole>();
+
 
     private contactFormService = inject(ContactFormService);
 
@@ -280,6 +286,23 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.contactSelected.emit(contactWithRole);
     }
 
+    onContactCreatedFromWrapper(result: any): void {
+        const { contact, roleDescription, context } = result;
+        const contactWithRole: ContactWithRoleResponseDto = {
+            ...contact,
+            entityContactId: '',
+            context,
+            roleDescription,
+        };
+        this.selectedContact.set(contactWithRole);
+        this.selectorIsValid.set(true);
+        this.mode.set(ContactMode.DISPLAY);
+        this.populateFormFromContact(contactWithRole);
+        this.validationChange.emit(this.isFormValid());
+
+        this.contactCreated.emit(contact);
+    }
+
     onContactCreated(contact: ContactWithRole): void {
         const contactWithRole: ContactWithRoleResponseDto = {
             ...contact,
@@ -289,6 +312,9 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.populateFormFromContact(contactWithRole);
         this.mode.set(ContactMode.DISPLAY);
         this.validationChange.emit(this.isFormValid());
+
+        // Emit for deferred save in bulk update
+        this.contactCreated.emit(contact);
     }
 
     onContactUpdated(contact: ContactWithRole): void {
@@ -300,6 +326,9 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.populateFormFromContact(contactWithRole);
         this.mode.set(ContactMode.DISPLAY);
         this.validationChange.emit(this.isFormValid());
+
+        // Emit for deferred save in bulk update
+        this.contactUpdated.emit(contact);
     }
 
     onFormValidityChange(isValid: boolean): void {

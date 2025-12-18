@@ -4,18 +4,25 @@ import { DispositionProcessContactRepository } from '../repositories/disposition
 import { DispositionProcessConfigEntity } from '../entities/disposition-process-config.entity';
 import { DispositionProcessContactEntity } from '../entities/disposition-process-contact.entity';
 import { PaginatedResult } from '@qc/modules/common';
+import { ContactService } from '@qc/modules/contacts';
 
 interface ContactInput {
-    contactId: string;
+    contactId?: string;
     contactType: string;
+    fullName?: string;
+    email?: string;
+    phone?: string;
+    positionTitle?: string;
 }
 
 interface CreateDispositionConfigData extends Omit<Partial<DispositionProcessConfigEntity>, 'contacts'> {
     contacts?: ContactInput[];
+    deletedContactIds?: string[];
 }
 
 interface UpdateDispositionConfigData extends Omit<Partial<DispositionProcessConfigEntity>, 'contacts'> {
     contacts?: ContactInput[];
+    deletedContactIds?: string[];
 }
 
 @Injectable()
@@ -23,7 +30,8 @@ export class DispositionProcessConfigService {
     constructor(
         private readonly dispositionProcessConfigRepository: DispositionProcessConfigRepository,
         private readonly dispositionProcessContactRepository: DispositionProcessContactRepository,
-    ) {}
+        private readonly contactService: ContactService,
+    ) { }
 
     /**
      * Creates a new disposition process configuration
@@ -42,20 +50,27 @@ export class DispositionProcessConfigService {
 
             // Handle contacts if provided
             if (contacts && contacts.length > 0) {
-                // Filter out contacts with empty contactId
-                const validContacts = contacts.filter(
-                    (contact) => contact.contactId && contact.contactId.trim() !== '',
-                );
+                for (const contact of contacts) {
+                    let contactId = contact.contactId;
 
-                if (validContacts.length > 0) {
-                    const contactEntities = validContacts.map((contact) =>
-                        manager.create(DispositionProcessContactEntity, {
+                    if (!contactId && contact.fullName) {
+                        const newContact = await this.contactService.create({
+                            fullName: contact.fullName,
+                            email: contact.email,
+                            phone: contact.phone,
+                            positionTitle: contact.positionTitle,
+                        });
+                        contactId = newContact.id;
+                    }
+
+                    if (contactId && contactId.trim() !== '') {
+                        const contactEntity = manager.create(DispositionProcessContactEntity, {
                             dispositionProcessConfigId: savedConfig.id,
-                            contactId: contact.contactId,
+                            contactId: contactId,
                             contactType: contact.contactType as any,
-                        }),
-                    );
-                    await manager.save(contactEntities);
+                        });
+                        await manager.save(contactEntity);
+                    }
                 }
             }
 
@@ -123,21 +138,42 @@ export class DispositionProcessConfigService {
      * @throws NotFoundException - When disposition process configuration is not found
      */
     async update(id: string, updateData: UpdateDispositionConfigData): Promise<DispositionProcessConfigEntity> {
-        const { contacts, ...configUpdateData } = updateData;
+        const { contacts, deletedContactIds, ...configUpdateData } = updateData;
 
         const dispositionConfig = await this.findOne(id);
         Object.assign(dispositionConfig, configUpdateData);
 
         // Handle contacts update if provided
-        if (contacts !== undefined) {
+        if (contacts !== undefined || deletedContactIds !== undefined) {
             // Get current contacts from database
             const currentContacts = await this.dispositionProcessContactRepository.findByConfigId(id);
 
-            // Filter out contacts with empty contactId
-            const validContacts = contacts.filter((contact) => contact.contactId && contact.contactId.trim() !== '');
+            const processedContacts: Array<{ contactId: string; contactType: string }> = [];
+            if (contacts) {
+                for (const contact of contacts) {
+                    let contactId = contact.contactId;
+
+                    if (!contactId && contact.fullName) {
+                        const newContact = await this.contactService.create({
+                            fullName: contact.fullName,
+                            email: contact.email,
+                            phone: contact.phone,
+                            positionTitle: contact.positionTitle,
+                        });
+                        contactId = newContact.id;
+                    }
+
+                    if (contactId && contactId.trim() !== '') {
+                        processedContacts.push({
+                            contactId,
+                            contactType: contact.contactType,
+                        });
+                    }
+                }
+            }
 
             // Find contacts to add and remove
-            const contactsToAdd = validContacts.filter(
+            const contactsToAdd = processedContacts.filter(
                 (newContact) =>
                     !currentContacts.some(
                         (current) =>
@@ -146,14 +182,26 @@ export class DispositionProcessConfigService {
                     ),
             );
 
-            const contactsToRemove = currentContacts.filter(
+            
+            let contactsToRemove = currentContacts.filter(
                 (current) =>
-                    !validContacts.some(
+                    !processedContacts.some(
                         (newContact) =>
                             newContact.contactId === current.contactId &&
                             newContact.contactType === current.contactType,
                     ),
             );
+
+            if (deletedContactIds && deletedContactIds.length > 0) {
+                const explicitlyDeletedContacts = currentContacts.filter(
+                    (current) => deletedContactIds.includes(current.contactId)
+                );
+                
+                const allToRemove = [...contactsToRemove, ...explicitlyDeletedContacts];
+                contactsToRemove = allToRemove.filter((contact, index, self) =>
+                    index === self.findIndex((c) => c.id === contact.id)
+                );
+            }
 
             if (contactsToAdd.length > 0 || contactsToRemove.length > 0) {
                 // Use transaction for atomic operations

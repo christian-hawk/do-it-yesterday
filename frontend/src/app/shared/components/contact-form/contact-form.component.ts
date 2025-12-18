@@ -119,6 +119,7 @@ export class ContactFormComponent implements OnInit, OnDestroy {
     config = input<Partial<ContactFormConfig>>({});
     readonly = input<boolean>(false);
     showButtons = input<boolean>(true);
+    deferSave = input<boolean>(false); 
 
     save = output<ContactWithRole>();
     cancel = output<void>();
@@ -188,8 +189,25 @@ export class ContactFormComponent implements OnInit, OnDestroy {
             return;
         }
 
-        this.saving.set(true);
         const formData: ContactFormData = this.form.value;
+
+        if (this.deferSave()) {
+            const contactData: ContactWithRole = {
+                id: formData.id || '',
+                fullName: formData.fullName,
+                positionTitle: formData.positionTitle || '',
+                email: formData.email || '',
+                phone: formData.phone || '',
+                context: formData.context || '',
+                roleDescription: formData.roleDescription || '',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+            this.save.emit(contactData);
+            return;
+        }
+
+        this.saving.set(true);
 
         const cleanFormData = {
             fullName: formData.fullName,

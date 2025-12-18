@@ -8,7 +8,7 @@ import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
 import { S3Service } from '@qc/modules/common/services/s3.service';
 
 export interface VersionUpgradeDecision {
-    upgradeMajor: boolean; // true = major version upgrade, false = minor version upgrade
+    upgradeMajor: boolean;
 }
 
 export interface VersionInfo {
@@ -28,9 +28,7 @@ export class CirVersioningService {
         private readonly s3Service: S3Service,
     ) { }
 
-    /**
-     * Check if a document number already exists and return version info
-     */
+
     async checkDocumentNumberExists(documentNumber: string): Promise<{
         exists: boolean;
         latestVersion?: VersionInfo;
@@ -57,10 +55,7 @@ export class CirVersioningService {
         };
     }
 
-    /**
-     * Calculate next version based on upgrade decision
-     * Minor resets to 0 and major increments when minor reaches 10
-     */
+
     calculateNextVersion(currentVersion: VersionInfo, upgradeMajor: boolean): VersionInfo {
         if (upgradeMajor) {
             return {
@@ -81,10 +76,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Create a new version of a CIR
-     * This marks the old version as not latest and creates a new record with incremented version
-     */
+
     async createNewVersion(
         previousRecordId: string,
         newData: any,
@@ -92,7 +84,6 @@ export class CirVersioningService {
         userId: string,
         manager: EntityManager,
     ): Promise<string> {
-        // Get previous version using raw query
         const previousRecords = await manager.query(
             `SELECT id, version_major, version_minor, version_string, document_number 
              FROM client_information_records 
@@ -106,7 +97,6 @@ export class CirVersioningService {
 
         const previousRecord = previousRecords[0];
 
-        // Calculate next version
         const nextVersion = this.calculateNextVersion(
             {
                 versionMajor: previousRecord.version_major,
@@ -116,17 +106,14 @@ export class CirVersioningService {
             upgradeMajor,
         );
 
-        // Create new version record (will be handled by the main service)
         this.logger.log(
             `Creating new version ${nextVersion.versionString} for document ${previousRecord.document_number}`,
         );
 
-        return previousRecordId; // Return for reference
+        return previousRecordId;
     }
 
-    /**
-     * Track changes between two versions
-     */
+
     async trackChanges(
         newRecordId: string,
         oldData: any,
@@ -138,10 +125,8 @@ export class CirVersioningService {
     ): Promise<void> {
         const changes: Partial<CirVersionChangeEntity>[] = [];
 
-        // Track basic info changes
         this.trackBasicInfoChanges(changes, oldData, newData, newRecordId, versionMajor, versionMinor, userId);
 
-        // Track general overview changes
         await this.trackArrayChanges(
             changes,
             oldData.generalOverview || [],
@@ -155,7 +140,6 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track licensable activities changes
         await this.trackArrayChanges(
             changes,
             oldData.licensableActivities || [],
@@ -169,7 +153,6 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track product storage changes
         await this.trackArrayChanges(
             changes,
             oldData.productStorageConfigs || [],
@@ -183,7 +166,6 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track organization changes
         await this.trackOrganizationChanges(
             changes,
             oldData.organizations || [],
@@ -194,7 +176,6 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track product changes
         await this.trackProductChanges(
             changes,
             oldData.products || [],
@@ -205,7 +186,6 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track contact changes
         await this.trackContactChanges(
             changes,
             oldData.contacts || [],
@@ -216,7 +196,16 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track process config changes
+        await this.trackDocumentApprovalsChanges(
+            changes,
+            oldData.documentApprovals || [],
+            newData.documentApprovals || [],
+            newRecordId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
         await this.trackProcessConfigChanges(
             changes,
             oldData.processConfigs || {},
@@ -227,7 +216,6 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track warehouse changes
         await this.trackWarehouseChanges(
             changes,
             oldData.warehouse,
@@ -238,7 +226,6 @@ export class CirVersioningService {
             userId,
         );
 
-        // Track warehouse product management changes
         await this.trackWarehouseProductManagementChanges(
             changes,
             oldData.warehouseProductManagement,
@@ -259,15 +246,12 @@ export class CirVersioningService {
             userId,
         );
 
-        // Save all changes
         if (changes.length > 0) {
             this.logger.log(`Saving ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
             await manager.save('cir_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
 
-            // Create high-level audit log entry for compliance
             try {
-                // Group changes by category for summary
                 const categorySummary = changes.reduce((acc, change) => {
                     const category = change.changeCategory || ChangeCategory.OTHER;
                     acc[category] = (acc[category] || 0) + 1;
@@ -295,7 +279,6 @@ export class CirVersioningService {
                 );
                 this.logger.log(`Audit log created for CIR version ${versionMajor}.${versionMinor}`);
             } catch (auditError) {
-                // Log error but don't fail the version tracking
                 this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
             }
         } else {
@@ -303,9 +286,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track basic field changes
-     */
+
     private trackBasicInfoChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldData: any,
@@ -349,9 +330,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track array changes (for related entities)
-     */
+
     private async trackArrayChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldArray: any[],
@@ -364,14 +343,13 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Filter out null/undefined values and convert arrays to comparable format
+
         const oldFiltered = (oldArray || []).filter((item) => item != null);
         const newFiltered = (newArray || []).filter((item) => item != null);
 
         const oldSet = new Set(oldFiltered.map((item) => this.getArrayItemKey(item)));
         const newSet = new Set(newFiltered.map((item) => this.getArrayItemKey(item)));
 
-        // Find added items
         for (const item of newFiltered) {
             const key = this.getArrayItemKey(item);
             if (!oldSet.has(key)) {
@@ -390,7 +368,6 @@ export class CirVersioningService {
             }
         }
 
-        // Find removed items
         for (const item of oldFiltered) {
             const key = this.getArrayItemKey(item);
             if (!newSet.has(key)) {
@@ -410,9 +387,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track organization changes
-     */
+
     private async trackOrganizationChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldOrganizations: any[],
@@ -422,11 +397,9 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Create maps for easier comparison
         const oldOrgMap = new Map(oldOrganizations.map(org => [org.id, org]));
         const newOrgMap = new Map(newOrganizations.map(org => [org.id, org]));
 
-        // Find added organizations
         for (const newOrg of newOrganizations) {
             if (!oldOrgMap.has(newOrg.id)) {
                 changes.push({
@@ -444,7 +417,6 @@ export class CirVersioningService {
             }
         }
 
-        // Find removed organizations
         for (const oldOrg of oldOrganizations) {
             if (!newOrgMap.has(oldOrg.id)) {
                 changes.push({
@@ -462,11 +434,9 @@ export class CirVersioningService {
             }
         }
 
-        // Find updated organizations (same ID but different details)
         for (const newOrg of newOrganizations) {
             const oldOrg = oldOrgMap.get(newOrg.id);
             if (oldOrg) {
-                // Check if name or type changed
                 if (oldOrg.name !== newOrg.name || oldOrg.type !== newOrg.type) {
                     changes.push({
                         clientInformationRecordId: recordId,
@@ -485,9 +455,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track product changes
-     */
+
     private async trackProductChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldProducts: any[],
@@ -497,11 +465,9 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Create maps for easier comparison
         const oldProductMap = new Map(oldProducts.map(prod => [prod.id, prod]));
         const newProductMap = new Map(newProducts.map(prod => [prod.id, prod]));
 
-        // Find added products
         for (const newProd of newProducts) {
             if (!oldProductMap.has(newProd.id)) {
                 const displayValue = newProd.mahName
@@ -523,7 +489,6 @@ export class CirVersioningService {
             }
         }
 
-        // Find removed products
         for (const oldProd of oldProducts) {
             if (!newProductMap.has(oldProd.id)) {
                 const displayValue = oldProd.mahName
@@ -545,11 +510,9 @@ export class CirVersioningService {
             }
         }
 
-        // Find updated products (same ID but different details)
         for (const newProd of newProducts) {
             const oldProd = oldProductMap.get(newProd.id);
             if (oldProd) {
-                // Check if name, alternate name, or MAH changed
                 if (oldProd.name !== newProd.name ||
                     oldProd.alternateName !== newProd.alternateName ||
                     oldProd.mahOrganizationId !== newProd.mahOrganizationId) {
@@ -578,9 +541,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track contact changes
-     */
+
     private async trackContactChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldContacts: any[],
@@ -590,11 +551,9 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Create maps for easier comparison
         const oldContactMap = new Map(oldContacts.map(contact => [contact.id, contact]));
         const newContactMap = new Map(newContacts.map(contact => [contact.id, contact]));
 
-        // Find added contacts
         for (const newContact of newContacts) {
             if (!oldContactMap.has(newContact.id)) {
                 const displayValue = newContact.roleDescription
@@ -616,7 +575,6 @@ export class CirVersioningService {
             }
         }
 
-        // Find removed contacts
         for (const oldContact of oldContacts) {
             if (!newContactMap.has(oldContact.id)) {
                 const displayValue = oldContact.roleDescription
@@ -638,11 +596,9 @@ export class CirVersioningService {
             }
         }
 
-        // Find updated contacts (same ID but different details)
         for (const newContact of newContacts) {
             const oldContact = oldContactMap.get(newContact.id);
             if (oldContact) {
-                // Check if any contact details changed
                 if (oldContact.fullName !== newContact.fullName ||
                     oldContact.positionTitle !== newContact.positionTitle ||
                     oldContact.email !== newContact.email ||
@@ -673,9 +629,85 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track process config changes
-     */
+
+    private async trackDocumentApprovalsChanges(
+        changes: Partial<CirVersionChangeEntity>[],
+        oldApprovals: any[],
+        newApprovals: any[],
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        const oldApprovalsMap = new Map(oldApprovals.map(approval => [approval.signerName, approval]));
+        const newApprovalsMap = new Map(newApprovals.map(approval => [approval.signerName, approval]));
+
+        for (const newApproval of newApprovals) {
+            if (!oldApprovalsMap.has(newApproval.signerName)) {
+                const displayValue = `${newApproval.signerName} - Reason: ${newApproval.signingReason || 'N/A'}`;
+
+                changes.push({
+                    clientInformationRecordId: recordId,
+                    versionMajor,
+                    versionMinor,
+                    changeType: ChangeType.ADDED,
+                    fieldName: `document_approval_${newApproval.signerName}`,
+                    fieldLabel: `Document Approval: ${newApproval.signerName}`,
+                    oldValue: undefined,
+                    newValue: displayValue,
+                    changeCategory: ChangeCategory.DOCUMENT_APPROVAL,
+                    createdBy: userId,
+                } as Partial<CirVersionChangeEntity>);
+            }
+        }
+
+        for (const oldApproval of oldApprovals) {
+            if (!newApprovalsMap.has(oldApproval.signerName)) {
+                const displayValue = `${oldApproval.signerName} - Reason: ${oldApproval.signingReason || 'N/A'}`;
+
+                changes.push({
+                    clientInformationRecordId: recordId,
+                    versionMajor,
+                    versionMinor,
+                    changeType: ChangeType.REMOVED,
+                    fieldName: `document_approval_${oldApproval.signerName}`,
+                    fieldLabel: `Document Approval: ${oldApproval.signerName}`,
+                    oldValue: displayValue,
+                    newValue: undefined,
+                    changeCategory: ChangeCategory.DOCUMENT_APPROVAL,
+                    createdBy: userId,
+                } as Partial<CirVersionChangeEntity>);
+            }
+        }
+
+        for (const newApproval of newApprovals) {
+            const oldApproval = oldApprovalsMap.get(newApproval.signerName);
+            if (oldApproval) {
+                if (oldApproval.signedBy !== newApproval.signedBy ||
+                    oldApproval.signingReason !== newApproval.signingReason ||
+                    oldApproval.signatureHash !== newApproval.signatureHash) {
+
+                    const oldDisplayValue = `${oldApproval.signerName} - Reason: ${oldApproval.signingReason || 'N/A'} SignedBy: ${oldApproval.signedBy || 'N/A'} Hash:${oldApproval.signatureHash || 'N/A'}`;
+                    const newDisplayValue = `${newApproval.signerName} - Reason: ${newApproval.signingReason || 'N/A'} SignedBy: ${newApproval.signedBy || 'N/A'} Hash:${newApproval.signatureHash || 'N/A'}`;
+
+                    changes.push({
+                        clientInformationRecordId: recordId,
+                        versionMajor,
+                        versionMinor,
+                        changeType: ChangeType.UPDATED,
+                        fieldName: `document_approval_${newApproval.signerName}`,
+                        fieldLabel: `Document Approval: ${oldApproval.signerName}`,
+                        oldValue: oldDisplayValue,
+                        newValue: newDisplayValue,
+                        changeCategory: ChangeCategory.DOCUMENT_APPROVAL,
+                        createdBy: userId,
+                    } as Partial<CirVersionChangeEntity>);
+                }
+            }
+        }
+    }
+
+
     private async trackProcessConfigChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldConfigs: any,
@@ -685,7 +717,6 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Define fields to track for each config type
         const configFieldMappings = {
             disposition: [
                 { key: 'product_id', label: 'Product' },
@@ -726,6 +757,19 @@ export class CirVersioningService {
                 { key: 'literature_search_organization_id', label: 'Literature Search Organization' },
                 { key: 'notes', label: 'Notes' },
             ],
+            hcLotRelease: [
+                { key: 'product_id', label: 'Product' },
+                { key: 'submitted_by', label: 'Submitted By' },
+                { key: 'submission_email_to', label: 'Submission Email' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            tempExcursion: [
+                { key: 'how_event_logged', label: 'Event Logged' },
+                { key: 'intake_organization_id', label: 'Intake Organization' },
+                { key: 'client_qa_contact_email', label: 'Client QA Contact' },
+                { key: 'client_procedure_ref', label: 'Client Procedure Ref' },
+                { key: 'notes', label: 'Notes' },
+            ],
             recall: [
                 { key: 'emergency_contact1_id', label: 'Emergency Contact 1' },
                 { key: 'emergency_contact2_id', label: 'Emergency Contact 2' },
@@ -759,13 +803,14 @@ export class CirVersioningService {
             recall: 'Recall Process',
             returns: 'Returns Process',
             destruction: 'Destruction Process',
+            hcLotRelease: 'Hc Lot Release Process',
+            tempExcursion: 'Temperature Excursion Process',
         };
 
         for (const configType of Object.keys(configFieldMappings)) {
             const oldConfig = oldConfigs[configType];
             const newConfig = newConfigs[configType];
 
-            // Config added
             if (!oldConfig && newConfig) {
                 changes.push({
                     clientInformationRecordId: recordId,
@@ -780,7 +825,6 @@ export class CirVersioningService {
                     createdBy: userId,
                 } as Partial<CirVersionChangeEntity>);
             }
-            // Config removed
             else if (oldConfig && !newConfig) {
                 changes.push({
                     clientInformationRecordId: recordId,
@@ -795,7 +839,6 @@ export class CirVersioningService {
                     createdBy: userId,
                 } as Partial<CirVersionChangeEntity>);
             }
-            // Config updated - compare field by field
             else if (oldConfig && newConfig) {
                 const fields = configFieldMappings[configType];
                 for (const field of fields) {
@@ -821,9 +864,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track warehouse changes
-     */
+
     private async trackWarehouseChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldWarehouse: any,
@@ -833,7 +874,6 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Define warehouse fields to track
         const warehouseFields = [
             { key: 'organization_id', label: 'Organization' },
             { key: 'warehouse_name', label: 'Warehouse Name' },
@@ -863,7 +903,6 @@ export class CirVersioningService {
             { key: 'notes', label: 'Notes' },
         ];
 
-        // Warehouse added
         if (!oldWarehouse && newWarehouse) {
             changes.push({
                 clientInformationRecordId: recordId,
@@ -878,7 +917,6 @@ export class CirVersioningService {
                 createdBy: userId,
             } as Partial<CirVersionChangeEntity>);
         }
-        // Warehouse removed
         else if (oldWarehouse && !newWarehouse) {
             changes.push({
                 clientInformationRecordId: recordId,
@@ -893,7 +931,6 @@ export class CirVersioningService {
                 createdBy: userId,
             } as Partial<CirVersionChangeEntity>);
         }
-        // Warehouse updated - compare field by field
         else if (oldWarehouse && newWarehouse) {
             for (const field of warehouseFields) {
                 const oldValue = oldWarehouse[field.key];
@@ -917,9 +954,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track warehouse product management changes
-     */
+
     private async trackWarehouseProductManagementChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldWPM: any,
@@ -929,7 +964,6 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Define warehouse product management fields to track
         const wpmFields = [
             { key: 'status_control_primary', label: 'Status Control Primary' },
             { key: 'wms_system_name', label: 'WMS System Name' },
@@ -946,7 +980,6 @@ export class CirVersioningService {
         ];
 
 
-        // WPM updated - compare field by field
         if (oldWPM && newWPM) {
             for (const field of wpmFields) {
                 const oldValue = oldWPM[field.key];
@@ -970,9 +1003,7 @@ export class CirVersioningService {
         }
     }
 
-    /**
-     * Track document changes (filename and storage_uri)
-     */
+
     async trackDocumentChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldDocument: any,
@@ -982,7 +1013,6 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Track filename change
 
         changes.push({
             clientInformationRecordId: recordId,
@@ -1011,9 +1041,7 @@ export class CirVersioningService {
         } as Partial<CirVersionChangeEntity>);
     }
 
-    /**
-     * Get unique key for array item comparison
-     */
+
     private getArrayItemKey(item: any): string {
         if (!item) return 'null';
         if (item.overviewType) return item.overviewType;
@@ -1023,9 +1051,7 @@ export class CirVersioningService {
         return JSON.stringify(item);
     }
 
-    /**
-     * Check if value has changed
-     */
+
     private hasChanged(oldValue: any, newValue: any): boolean {
         if (oldValue === newValue) return false;
         if (oldValue === null && newValue === undefined) return false;
@@ -1035,9 +1061,7 @@ export class CirVersioningService {
         return true;
     }
 
-    /**
-     * Serialize value for storage
-     */
+
     private serializeValue(value: any): string | null {
         if (value === null || value === undefined) return null;
         if (typeof value === 'string') return value;
@@ -1047,11 +1071,8 @@ export class CirVersioningService {
         return JSON.stringify(value);
     }
 
-    /**
-     * Get all versions for a document number from cir_version_changes
-     */
+
     async getVersionHistory(documentNumber: string): Promise<any[]> {
-        // First, get the client information record by document number
         const cirRecord = await this.clientInformationRecordRepository.findOne({
             where: { documentNumber },
         });
@@ -1060,7 +1081,6 @@ export class CirVersioningService {
             return [];
         }
 
-        // Get all version changes for this record
         const versionChanges = await this.cirVersionChangeRepository.find({
             where: { clientInformationRecordId: cirRecord.id },
             order: {
@@ -1071,7 +1091,6 @@ export class CirVersioningService {
             relations: ['creator'],
         });
 
-        // Group by version and get unique versions
         const versionMap = new Map<string, any>();
 
         for (const change of versionChanges) {
@@ -1093,7 +1112,6 @@ export class CirVersioningService {
             const versionData = versionMap.get(versionKey);
             versionData.changeCount++;
 
-            // Generate signed URL for document_storage_uri fields
             let oldValue = change.oldValue;
             let newValue = change.newValue;
 
@@ -1107,7 +1125,6 @@ export class CirVersioningService {
                     }
                 } catch (error) {
                     this.logger.error(`Failed to generate signed URL for document_storage_uri: ${error.message}`);
-                    // Keep original values if signing fails
                 }
             }
 
@@ -1121,7 +1138,6 @@ export class CirVersioningService {
             });
         }
 
-        // Log the grouped versions
         const result = Array.from(versionMap.values()).sort((a, b) => {
             if (a.versionMajor !== b.versionMajor) {
                 return b.versionMajor - a.versionMajor;
@@ -1132,16 +1148,12 @@ export class CirVersioningService {
         return result;
     }
 
-    /**
-     * Get changes for a specific version
-     */
+
     async getVersionChanges(clientRecordId: string, versionMajor: number, versionMinor: number): Promise<CirVersionChangeEntity[]> {
         return this.cirVersionChangeRepository.findByVersion(clientRecordId, versionMajor, versionMinor);
     }
 
-    /**
-     * Get all changes grouped by version for a document
-     */
+
     async getChangesByDocumentNumber(documentNumber: string): Promise<any> {
         return this.cirVersionChangeRepository.findChangesByVersionGrouped(documentNumber);
     }

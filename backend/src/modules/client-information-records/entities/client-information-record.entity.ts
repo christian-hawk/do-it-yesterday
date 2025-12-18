@@ -30,6 +30,7 @@ import { MedicalDeviceReleaseConfigEntity } from './medical-device-release-confi
 import { MandatoryProblemReportingConfigEntity } from './mandatory-problem-reporting-config.entity';
 import { ShippingProcessConfigEntity } from './shipping-process-config.entity';
 import { ProductEntity } from '@qc/modules/products/entities';
+import { WarehouseDetailsEntity } from '@qc/modules/warehouses/entities';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { UserEntity } from '@qc/modules/users/entities';
 
@@ -172,6 +173,9 @@ export class ClientInformationRecordEntity {
 
     @OneToMany(() => MandatoryProblemReportingConfigEntity, (config) => config.clientInformationRecord)
     mandatoryProblemReportingConfigs: MandatoryProblemReportingConfigEntity[];
+
+    @OneToMany(() => WarehouseDetailsEntity, (details) => details.clientInformationRecordId)
+    warehouseDetails: WarehouseDetailsEntity[];
 
     @ApiProperty({ description: 'Major version number' })
     @Column({ type: 'integer', name: 'version_major', default: 1 })

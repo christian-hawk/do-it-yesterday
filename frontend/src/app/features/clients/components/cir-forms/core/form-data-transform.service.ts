@@ -191,17 +191,10 @@ export class FormDataTransformService {
             if (configs.recall) {
                 populatedData['recall-process'] = {
                     id: configs.recall.id,
-                    emergencyContact1Name: configs.recall.emergencyContact1Name || '',
-                    emergencyContact1Email: configs.recall.emergencyContact1Email || '',
-                    emergencyContact2Name: configs.recall.emergencyContact2Name || '',
-                    emergencyContact2Email: configs.recall.emergencyContact2Email || '',
-                    reportingToHCName: configs.recall.reportingToHCName || '',
-                    reportingToHCEmail: configs.recall.reportingToHCEmail || '',
-                    followUpToHCName: configs.recall.followUpToHCName || '',
-                    followUpToHCEmail: configs.recall.followUpToHCEmail || '',
-                    hasOwnQMS: configs.recall.hasOwnQMS || false,
-                    usesQnCQMS: configs.recall.usesQnCQMS || false,
-                    sopNumbers: configs.recall.sopNumbers || '',
+                    emergencyContact1Id: configs.recall.emergencyContact1Id,
+                    emergencyContact2Id: configs.recall.emergencyContact2Id,
+                    followUpToHcContactId: configs.recall.followUpToHcContactId,
+                    reportingToHcContactId: configs.recall.reportingToHcContactId,
                     notes: configs.recall.notes || '',
                 };
             }
@@ -326,10 +319,19 @@ export class FormDataTransformService {
 
             if (configs.hcLotRelease && Array.isArray(configs.hcLotRelease)) {
                 configs.hcLotRelease.forEach((config: any, index: number) => {
+                    let productName = '';
+                    if (config.productId && record.products && Array.isArray(record.products)) {
+                        const product = record.products.find((p: any) => p.id === config.productId);
+                        productName = product?.productName || '';
+                    }
+
                     const sectionId = index === 0 ? 'hc-lot-release' : `hc-lot-release-${index + 1}`;
                     populatedData[sectionId] = {
                         id: config.id,
                         productId: config.productId || '',
+                        productName: productName,
+                        submissionEmailTo: config.submissionEmailTo || '',
+                        submittedBy: config.submittedBy || '',
                         lotReleaseContactId: config.lotReleaseContactId || '',
                         testingRequired: config.testingRequired || false,
                         testingNotes: config.testingNotes || '',

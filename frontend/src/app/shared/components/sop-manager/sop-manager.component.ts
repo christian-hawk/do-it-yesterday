@@ -106,6 +106,7 @@ export class SopManagerComponent implements OnInit, OnDestroy {
     label = input<string>('SOPs');
     required = input<boolean>(false);
     disabled = input<boolean>(false);
+    deferredSave = input<boolean>(false);
     initialSops = input<SopWithRelationship[]>([]);
 
     sops = signal<SopWithRelationship[]>([]);
@@ -115,7 +116,7 @@ export class SopManagerComponent implements OnInit, OnDestroy {
 
     ngOnInit() {
         if (this.initialSops() && this.initialSops().length > 0) {
-            const validSops = this.initialSops().filter(sopWithRel => 
+            const validSops = this.initialSops().filter(sopWithRel =>
                 sopWithRel && sopWithRel.sop && typeof sopWithRel.sop === 'object'
             );
             this.sops.set([...validSops]);
@@ -147,6 +148,8 @@ export class SopManagerComponent implements OnInit, OnDestroy {
             componentInstance.initialData = sopToEdit;
         }
 
+        componentInstance.deferredSave = this.deferredSave();
+
         componentInstance.sopSaved.pipe(takeUntil(this.destroy$)).subscribe((savedSop: SopResponseDto) => {
             const sopWithRel: SopWithRelationship = {
                 sop: savedSop,
@@ -165,7 +168,7 @@ export class SopManagerComponent implements OnInit, OnDestroy {
             console.warn('Attempted to add invalid SOP data');
             return;
         }
-        
+
         const currentSops = this.sops();
         const updatedSops = [...currentSops, sopWithRel];
         this.sops.set(updatedSops);
@@ -187,6 +190,14 @@ export class SopManagerComponent implements OnInit, OnDestroy {
         const sopToRemove = currentSops.find((sopWithRel) => sopWithRel.sop && sopWithRel.sop.id === sopId);
 
         if (!sopToRemove || !sopToRemove.sop) return;
+
+        if (this.deferredSave()) {
+            const updatedSops = currentSops.filter((sopWithRel) => sopWithRel.sop && sopWithRel.sop.id !== sopId);
+            this.sops.set(updatedSops);
+            this.sopRemoved.emit(sopId);
+            this.sopsUpdated.emit(updatedSops);
+            return;
+        }
 
         this.confirmationService.confirm({
             message: `Are you sure you want to delete SOP "${sopToRemove.sop.sopNumber}"? This action cannot be undone.`,
