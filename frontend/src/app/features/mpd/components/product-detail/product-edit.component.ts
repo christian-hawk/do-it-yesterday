@@ -1,4 +1,4 @@
-import { Component, OnInit, AfterViewInit, OnDestroy, ViewChild, signal, inject } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ViewChild, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -43,6 +43,7 @@ import {
                 [mode]="ProductFormMode.FULL_FORM"
                 [initialProduct]="product()"
                 [isCreateMode]="isCreateMode()"
+                [deferSave]="!isCreateMode()"
                 (formSubmit)="onFormSubmit($event)"
                 (validationChange)="onValidationChange($event)"
                 (productUpdated)="onProductUpdated($event)"
@@ -239,15 +240,27 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
         formData: CreateProductRequestDto,
         versionConfig: ProductVersionUpgradeDialogResult,
     ): void {
-        // Add version upgrade parameters to the request
-        const updateData: any = { ...formData };
+        const detailForm = this.productFormComponent?.detailFormComponent;
+        const draftData = detailForm?.getFormData();
+
+        const updateData: any = {
+            ...formData,
+            organizationRoles: draftData?.localOrganizationRoles || [],
+            testingRequirements: draftData?.localTestingRequirements || [],
+            sampleRequirements: draftData?.localSampleRequirements || [],
+            specifications: draftData?.localSpecifications || [],
+            packagingComponents: draftData?.localPackagingComponents || [],
+            batchRecords: draftData?.localBatchRecords || [],
+            deviations: draftData?.localDeviations || [],
+            changeControlForms: draftData?.localChangeControlForms || [],
+        };
 
         if (versionConfig.targetVersion) {
             updateData.targetVersionMajor = versionConfig.targetVersion.major;
             updateData.targetVersionMinor = versionConfig.targetVersion.minor;
         }
 
-        this.productService.updateProduct(this.productId(), updateData).subscribe({
+        this.productService.bulkUpdateProduct(this.productId(), updateData).subscribe({
             next: (product) => {
                 const versionMessage = versionConfig.targetVersion
                     ? ` Version upgraded to ${versionConfig.targetVersion.major}.${versionConfig.targetVersion.minor}`
@@ -255,7 +268,7 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Success',
-                    detail: `Product updated successfully.${versionMessage}`,
+                    detail: `Product updated successfully.${versionMessage}`
                 });
                 this.router.navigate(['/mpd/products', this.productId()]);
             },
@@ -301,7 +314,9 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
     }
 
     canSave(): boolean {
-        return this.isFormValid() && !this.isSaving();
+        const liveValid = this.productFormComponent?.detailFormComponent?.isValid?.();
+        const isValid = liveValid ?? this.isFormValid();
+        return isValid && !this.isSaving();
     }
 
     getHeaderTitle(): string {

@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { DialogBaseComponent } from '@/app/core/components';
 import { OrganizationSelectorComponent } from '../entity-selection/organization-selector.component';
 import { OrganizationResponseDto } from '@qc/shared/dto';
+import { ContactWithRole } from '../../interfaces/contact.interface';
 import { Button } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
@@ -17,6 +18,10 @@ export interface TestingRequirementData {
     isRequired: boolean;
     frequency: string;
     testingOrganizationId?: string;
+    testingOrganizationDraft?: {
+        organization: Partial<OrganizationResponseDto>;
+        contacts: ContactWithRole[];
+    };
     uicRequired: boolean;
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
@@ -88,9 +93,11 @@ export interface TestingRequirementData {
                             label=""
                             [required]="false"
                             [useTaggedDisplay]="true"
+                            [deferSave]="deferSave"
                             [initialValue]="selectedTestingOrganization || null"
                             (organizationSelected)="onTestingOrganizationSelected($event)"
                             (organizationCleared)="onTestingOrganizationCleared()"
+                            (organizationCreatedWithContacts)="onTestingOrganizationCreatedWithContacts($event)"
                         />
                     </div>
 
@@ -186,12 +193,14 @@ export interface TestingRequirementData {
 })
 export class AddTestingRequirementDialogComponent extends DialogBaseComponent implements OnInit {
     @Input() initialData: ProductTestingRequirementsResponseDto | null = null;
+    @Input() deferSave: boolean = false;
     @Output() testingRequirementAdded = new EventEmitter<TestingRequirementData>();
 
     private fb = inject(FormBuilder);
 
     testingRequirementForm!: FormGroup;
     selectedTestingOrganization: OrganizationResponseDto | null = null;
+    testingOrganizationDraft: { organization: Partial<OrganizationResponseDto>; contacts: ContactWithRole[] } | null = null;
 
     get isEditMode(): boolean {
         return !!this.initialData;
@@ -225,11 +234,33 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
 
     onTestingOrganizationSelected(organization: OrganizationResponseDto): void {
         this.selectedTestingOrganization = organization;
+        this.testingOrganizationDraft = null;
         this.testingRequirementForm.get('testingOrganizationId')?.setValue(organization.id);
+    }
+
+    onTestingOrganizationCreatedWithContacts(data: { organization: OrganizationResponseDto; contacts: ContactWithRole[] }): void {
+        if (!this.deferSave) {
+            this.onTestingOrganizationSelected(data.organization);
+            return;
+        }
+
+        const tempOrgId = 'temp-org-' + Date.now();
+        this.selectedTestingOrganization = {
+            ...data.organization,
+            id: (data.organization as any).id || tempOrgId,
+        } as OrganizationResponseDto;
+
+        this.testingOrganizationDraft = {
+            organization: data.organization,
+            contacts: data.contacts || [],
+        };
+
+        this.testingRequirementForm.get('testingOrganizationId')?.setValue(this.selectedTestingOrganization.id);
     }
 
     onTestingOrganizationCleared(): void {
         this.selectedTestingOrganization = null;
+        this.testingOrganizationDraft = null;
         this.testingRequirementForm.get('testingOrganizationId')?.setValue(null);
     }
 
@@ -265,6 +296,7 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 isRequired: formValue.isRequired ?? true,
                 frequency: formValue.frequency,
                 testingOrganizationId: formValue.testingOrganizationId,
+                testingOrganizationDraft: this.testingOrganizationDraft || undefined,
                 uicRequired: formValue.uicRequired ?? false,
                 uicExemptReason: formValue.uicExemptReason,
                 uiCertExpiryDate: formValue.uiCertExpiryDate,

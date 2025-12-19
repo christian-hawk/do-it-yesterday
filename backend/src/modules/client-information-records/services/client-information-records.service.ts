@@ -2902,14 +2902,14 @@ export class ClientInformationRecordService {
         return null;
     }
 
- 
+
     private async trackVersionChanges(
         recordId: string,
         versionMajor: number,
         versionMinor: number,
         userId: string | null | undefined,
         manager: any,
-        oldDataOverride?: any, 
+        oldDataOverride?: any,
         mlJobId?: string,
     ): Promise<void> {
         try {
@@ -2949,11 +2949,11 @@ export class ClientInformationRecordService {
             this.logger.log(`Successfully tracked changes for version ${versionMajor}.${versionMinor}`);
         } catch (error) {
             this.logger.error(`Failed to track version changes: ${error.message}`, error.stack);
-           
+
         }
     }
 
-   
+
     private async fetchCompleteRecordData(recordId: string, manager: any): Promise<any> {
         const recordResult = await manager.query(
             `SELECT * FROM client_information_records WHERE id = $1`,
@@ -3015,15 +3015,41 @@ export class ClientInformationRecordService {
             [recordId],
         );
         const complaintsConfig = await manager.query(
-            `SELECT * FROM complaints_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            `SELECT cpc.*,
+                    o.organization_name as intake_report_organization_name
+             FROM complaints_process_configs cpc
+             LEFT JOIN organizations o ON cpc.intake_report_organization_id = o.id
+             WHERE cpc.client_information_record_id = $1 AND cpc.deleted_at IS NULL`,
             [recordId],
         );
         const pvConfig = await manager.query(
-            `SELECT * FROM pv_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            `SELECT ppc.*,
+                    ao.organization_name as ae_assessment_organization_name
+             FROM pv_process_configs ppc
+             LEFT JOIN organizations ao ON ppc.ae_assessment_organization_id = ao.id
+             WHERE ppc.client_information_record_id = $1 AND ppc.deleted_at IS NULL`,
             [recordId],
         );
         const recallConfig = await manager.query(
-            `SELECT * FROM recall_process_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            `SELECT rpc.*,
+                    c1.full_name as emergency_contact1_full_name,
+                    c1.position_title as emergency_contact1_position_title,
+                    c1.email as emergency_contact1_email,
+                    c2.full_name as emergency_contact2_full_name,
+                    c2.position_title as emergency_contact2_position_title,
+                    c2.email as emergency_contact2_email,
+                    c3.full_name as reporting_to_hc_contact_full_name,
+                    c3.position_title as reporting_to_hc_contact_position_title,
+                    c3.email as reporting_to_hc_contact_email,
+                    c4.full_name as follow_up_to_hc_contact_full_name,
+                    c4.position_title as follow_up_to_hc_contact_position_title,
+                    c4.email as follow_up_to_hc_contact_email
+             FROM recall_process_configs rpc
+             LEFT JOIN contacts c1 ON rpc.emergency_contact1_id = c1.id
+             LEFT JOIN contacts c2 ON rpc.emergency_contact2_id = c2.id
+             LEFT JOIN contacts c3 ON rpc.reporting_to_hc_contact_id = c3.id
+             LEFT JOIN contacts c4 ON rpc.follow_up_to_hc_contact_id = c4.id
+             WHERE rpc.client_information_record_id = $1 AND rpc.deleted_at IS NULL`,
             [recordId],
         );
         const returnsConfig = await manager.query(
@@ -3035,11 +3061,19 @@ export class ClientInformationRecordService {
             [recordId],
         );
         const tempExcursionConfig = await manager.query(
-            `SELECT * FROM temp_excursion_post_release_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            `SELECT tec.*,
+                    o.organization_name as intake_organization_name
+             FROM temp_excursion_post_release_configs tec
+             LEFT JOIN organizations o ON tec.intake_organization_id = o.id
+             WHERE tec.client_information_record_id = $1 AND tec.deleted_at IS NULL`,
             [recordId],
         );
         const hcLotReleaseConfig = await manager.query(
-            `SELECT * FROM hc_lot_release_configs WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            `SELECT hlrc.*,
+                    p.product_name as product_name
+             FROM hc_lot_release_configs hlrc
+             LEFT JOIN products p ON hlrc.product_id = p.id
+             WHERE hlrc.client_information_record_id = $1 AND hlrc.deleted_at IS NULL`,
             [recordId],
         );
         const medicalDeviceReleaseConfig = await manager.query(
@@ -3052,7 +3086,11 @@ export class ClientInformationRecordService {
         );
 
         const warehouse = await manager.query(
-            `SELECT * FROM warehouse_details WHERE client_information_record_id = $1 AND deleted_at IS NULL`,
+            `SELECT wd.*,
+                    o.organization_name as organization_name
+             FROM warehouse_details wd
+             LEFT JOIN organizations o ON wd.organization_id = o.id
+             WHERE wd.client_information_record_id = $1 AND wd.deleted_at IS NULL`,
             [recordId],
         );
 

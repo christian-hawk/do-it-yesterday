@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
 import { ApiService } from './api.service';
 
 export interface ProductTestingRequirementsResponseDto {
@@ -10,6 +9,7 @@ export interface ProductTestingRequirementsResponseDto {
     isRequired: boolean;
     frequency?: string;
     testingOrganizationId?: string;
+    testingOrganizationDraft?: any;
     uicRequired: boolean;
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;

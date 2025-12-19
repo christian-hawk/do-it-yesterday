@@ -1,8 +1,8 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap, catchError } from 'rxjs/operators';
-import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
+import { ProductResponseDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 import { ProductService } from '@/app/core/services/product.service';
 import {
@@ -13,9 +13,17 @@ import {
     ProductSampleRequirementsService,
     ProductSampleRequirementsResponseDto,
 } from '@/app/core/services/product-sample-requirements.service';
+import { ProductSpecificationsService, ProductSpecification } from '@/app/core/services/product-specifications.service';
+import {
+    ProductPackagingComponentsService,
+    ProductPackagingComponent,
+} from '@/app/core/services/product-packaging-components.service';
+import { BatchRecordsService, BatchRecordsResponseDto } from '@/app/core/services/batch-records.service';
+import { DeviationsService, DeviationsResponseDto } from '@/app/core/services/deviations.service';
+import { ChangeControlFormsService, ChangeControlFormsResponseDto } from '@/app/core/services/change-control-forms.service';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { OrganizationService } from '@/app/core/services/organization.service';
-import { LocalProductOrganizationRole, ProductFormData } from '../interfaces';
+import { ProductFormData } from '../interfaces';
 
 @Injectable()
 export class ProductFormService {
@@ -23,6 +31,11 @@ export class ProductFormService {
     private productService = inject(ProductService);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private sampleRequirementsService = inject(ProductSampleRequirementsService);
+    private specificationsService = inject(ProductSpecificationsService);
+    private packagingComponentsService = inject(ProductPackagingComponentsService);
+    private batchRecordsService = inject(BatchRecordsService);
+    private deviationsService = inject(DeviationsService);
+    private changeControlFormsService = inject(ChangeControlFormsService);
     private clientRecordsService = inject(ClientRecordsService);
     private organizationService = inject(OrganizationService);
 
@@ -122,6 +135,11 @@ export class ProductFormService {
         organizationRoles: ProductOrganizationRoleResponseDto[];
         testingRequirements: ProductTestingRequirementsResponseDto[];
         sampleRequirements: ProductSampleRequirementsResponseDto[];
+        specifications: ProductSpecification[];
+        packagingComponents: ProductPackagingComponent[];
+        batchRecords: BatchRecordsResponseDto[];
+        deviations: DeviationsResponseDto[];
+        changeControlForms: ChangeControlFormsResponseDto[];
     }> {
         return forkJoin({
             organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId).pipe(
@@ -149,6 +167,11 @@ export class ProductFormService {
             ),
             testingRequirements: this.testingRequirementsService.getByProductId(productId),
             sampleRequirements: this.sampleRequirementsService.getByProductId(productId),
+            specifications: this.specificationsService.getByProductId(productId),
+            packagingComponents: this.packagingComponentsService.getByProductId(productId),
+            batchRecords: this.batchRecordsService.getByProductId(productId),
+            deviations: this.deviationsService.getByProductId(productId),
+            changeControlForms: this.changeControlFormsService.getByProductId(productId),
         });
     }
 
@@ -156,9 +179,19 @@ export class ProductFormService {
         return {
             localTestingRequirements: [],
             localSampleRequirements: [],
+            localSpecifications: [],
+            localPackagingComponents: [],
+            localBatchRecords: [],
+            localDeviations: [],
+            localChangeControlForms: [],
             localOrganizationRoles: [],
             serverTestingRequirements: [],
             serverSampleRequirements: [],
+            serverSpecifications: [],
+            serverPackagingComponents: [],
+            serverBatchRecords: [],
+            serverDeviations: [],
+            serverChangeControlForms: [],
             serverOrganizationRoles: [],
         };
     }

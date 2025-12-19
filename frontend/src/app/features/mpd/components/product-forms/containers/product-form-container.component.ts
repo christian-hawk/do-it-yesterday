@@ -9,6 +9,7 @@ import {
     signal,
     computed,
     ViewChild,
+    SimpleChanges,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subject, takeUntil, firstValueFrom } from 'rxjs';
@@ -135,13 +136,13 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     @Input() showCreateButton: boolean = true;
     @Input() clientRecordId: string | null = null;
     @Input() loading: boolean = false;
-    @Input() deferSave: boolean = false; 
+    @Input() deferSave: boolean = false;
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
-    @Output() productCreated = new EventEmitter<ProductResponseDto>(); 
+    @Output() productCreated = new EventEmitter<ProductResponseDto>();
     @ViewChild('basicForm') basicFormComponent?: ProductDetailFormComponent;
     @ViewChild('detailForm') detailFormComponent?: ProductDetailFormComponent;
 
@@ -189,6 +190,24 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
             } else {
                 this.currentMode.set('search');
             }
+        }
+
+        this.validationChange.emit(this.isValid());
+    }
+
+    ngAfterViewInit(): void {
+        
+        setTimeout(() => {
+            this.validationChange.emit(this.isValid());
+        });
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['initialProduct'] || changes['mode'] || changes['isCreateMode']) {
+            // initialProduct typically arrives async in edit mode; re-emit validity once it lands
+            setTimeout(() => {
+                this.validationChange.emit(this.isValid());
+            });
         }
     }
 

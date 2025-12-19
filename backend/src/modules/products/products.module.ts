@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { OrganizationsModule } from '@qc/modules/organizations';
+import { ContactsModule } from '@qc/modules/contacts';
 import { MLJobStatusModule } from '@qc/modules/ml-job-status';
 import { RbacModule } from '@qc/modules/rbac';
 import { NotificationsModule } from '@qc/modules/notifications';
@@ -73,6 +74,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         ]),
         HttpModule,
         OrganizationsModule,
+        ContactsModule,
         MLJobStatusModule,
         RbacModule,
         NotificationsModule,

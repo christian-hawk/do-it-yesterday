@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
@@ -11,8 +11,7 @@ import {
     ChangeControlFormsResponseDto,
     CreateChangeControlFormsRequestDto,
 } from '../../../../../core/services/change-control-forms.service';
-import { ConfirmationService } from 'primeng/api';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import {
     AddChangeControlFormDialogComponent,
     ChangeControlFormData,
@@ -92,6 +91,16 @@ import {
 export class ProductChangeControlFormsComponent implements OnInit, OnDestroy, OnChanges {
     @Input() productId: string | null = null;
     @Input() readonly: boolean = false;
+    @Input() deferSave: boolean = false;
+    @Input() localChangeControlForms: ChangeControlFormsResponseDto[] = [];
+    @Input() serverChangeControlForms: ChangeControlFormsResponseDto[] = [];
+
+    @Output() localChangeControlFormAdded = new EventEmitter<ChangeControlFormsResponseDto>();
+    @Output() localChangeControlFormUpdated = new EventEmitter<ChangeControlFormsResponseDto>();
+    @Output() localChangeControlFormRemoved = new EventEmitter<string>();
+    @Output() serverChangeControlFormAdded = new EventEmitter<ChangeControlFormsResponseDto>();
+    @Output() serverChangeControlFormUpdated = new EventEmitter<ChangeControlFormsResponseDto>();
+    @Output() serverChangeControlFormRemoved = new EventEmitter<string>();
 
     private changeControlFormsService = inject(ChangeControlFormsService);
     private dialog = inject(Dialog);
@@ -107,18 +116,36 @@ export class ProductChangeControlFormsComponent implements OnInit, OnDestroy, On
         }
     }
 
+    private createTempId(): string {
+        return `temp_ccf_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    }
+
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
     }
 
     ngOnChanges(changes: SimpleChanges) {
+        if (this.deferSave) {
+            if (changes['localChangeControlForms']) {
+                this.changeControlForms.set(
+                    Array.isArray(this.localChangeControlForms) ? this.localChangeControlForms : [],
+                );
+            }
+            return;
+        }
+
         if (changes['productId'] && this.productId) {
             this.loadChangeControlForms();
         }
     }
 
     private loadChangeControlForms() {
+        if (this.deferSave) {
+            this.changeControlForms.set(Array.isArray(this.localChangeControlForms) ? this.localChangeControlForms : []);
+            return;
+        }
+
         if (this.productId) {
             this.changeControlFormsService
                 .getByProductId(this.productId!)
@@ -166,18 +193,43 @@ export class ProductChangeControlFormsComponent implements OnInit, OnDestroy, On
             dateClosed: data.dateClosed ? (data.dateClosed.toISOString().split('T')[0] as any) : undefined,
         };
 
+        if (this.deferSave) {
+            const localCcf: ChangeControlFormsResponseDto = {
+                id: data.id || this.createTempId(),
+                productId: this.productId as any,
+                ccfNumber: (data.ccfNumber as any) || '',
+                description: data.description as any,
+                status: data.status as any,
+                dateOpened: data.dateOpened as any,
+                dateClosed: data.dateClosed as any,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+
+            if (data.id) {
+                this.localChangeControlFormUpdated.emit(localCcf);
+            } else {
+                this.localChangeControlFormAdded.emit(localCcf);
+            }
+
+            return;
+        }
+
         if (data.id) {
             this.changeControlFormsService
                 .update(this.productId!, data.id, requestData)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
-                    next: () => {
+                    next: (updated: any) => {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
                             detail: 'Change control form updated successfully',
                         });
                         this.loadChangeControlForms();
+                        if (updated) {
+                            this.serverChangeControlFormUpdated.emit(updated);
+                        }
                     },
                     error: (error) => {
                         this.messageService.add({
@@ -192,13 +244,16 @@ export class ProductChangeControlFormsComponent implements OnInit, OnDestroy, On
                 .create(requestData)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
-                    next: () => {
+                    next: (created: any) => {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
                             detail: 'Change control form created successfully',
                         });
                         this.loadChangeControlForms();
+                        if (created) {
+                            this.serverChangeControlFormAdded.emit(created);
+                        }
                     },
                     error: (error) => {
                         this.messageService.add({
@@ -212,6 +267,19 @@ export class ProductChangeControlFormsComponent implements OnInit, OnDestroy, On
     }
 
     deleteChangeControlForm(ccf: ChangeControlFormsResponseDto) {
+        if (this.deferSave) {
+            this.confirmationService.confirm({
+                message: `Are you sure you want to delete change control form "${ccf.ccfNumber || ccf.id}"?`,
+                header: 'Confirm Delete',
+                icon: 'pi pi-exclamation-triangle',
+                acceptButtonStyleClass: 'p-button-danger',
+                accept: () => {
+                    this.localChangeControlFormRemoved.emit(ccf.id);
+                },
+            });
+            return;
+        }
+
         this.confirmationService.confirm({
             message: `Are you sure you want to delete change control form "${ccf.ccfNumber || ccf.id}"?`,
             header: 'Confirm Delete',
@@ -226,6 +294,7 @@ export class ProductChangeControlFormsComponent implements OnInit, OnDestroy, On
                             detail: 'Change control form deleted successfully',
                         });
                         this.loadChangeControlForms();
+                        this.serverChangeControlFormRemoved.emit(ccf.id);
                     },
                     error: (error: any) => {
                         this.messageService.add({

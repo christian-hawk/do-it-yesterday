@@ -8,7 +8,7 @@ import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
 import { S3Service } from '@qc/modules/common/services/s3.service';
 
 export interface VersionUpgradeDecision {
-    upgradeMajor: boolean; // true = major version upgrade, false = minor version upgrade
+    upgradeMajor: boolean; 
 }
 
 export interface VersionInfo {
@@ -28,9 +28,7 @@ export class ProductVersioningService {
         private readonly s3Service: S3Service,
     ) { }
 
-    /**
-     * Check if a product with given name and client_product_number already exists and return version info
-     */
+   
     async checkProductExists(productName: string, clientProductNumber: string, mahOrganizationId?: string): Promise<{
         exists: boolean;
         latestVersion?: VersionInfo;
@@ -68,9 +66,7 @@ export class ProductVersioningService {
         };
     }
 
-    /**
-     * Calculate next version (minor resets to 0 and major increments when minor reaches 10)
-     */
+    
     calculateNextVersion(currentVersion: VersionInfo): VersionInfo {
         let nextMajor = currentVersion.versionMajor;
         let nextMinor = currentVersion.versionMinor + 1;
@@ -82,17 +78,13 @@ export class ProductVersioningService {
         };
     }
 
-    /**
-     * Create a new version of a product
-     * This marks the old version as deleted and creates a new record with incremented version
-     */
+    
     async createNewVersion(
         previousProductId: string,
         newData: any,
         userId: string | null,
         manager: EntityManager,
     ): Promise<string> {
-        // Get previous version using raw query
         const previousRecords = await manager.query(
             `SELECT id, version_major, version_minor, version_string, product_name, client_product_number 
              FROM products 
@@ -106,7 +98,6 @@ export class ProductVersioningService {
 
         const previousRecord = previousRecords[0];
 
-        // Calculate next version (always minor increment)
         const nextVersion = this.calculateNextVersion({
             versionMajor: previousRecord.version_major,
             versionMinor: previousRecord.version_minor,
@@ -117,12 +108,10 @@ export class ProductVersioningService {
             `Creating new version ${nextVersion.versionString} for product ${previousRecord.product_name}`,
         );
 
-        return previousProductId; // Return for reference
+        return previousProductId; 
     }
 
-    /**
-     * Track changes between two versions
-     */
+    
     async trackChanges(
         newProductId: string,
         oldData: any,
@@ -134,10 +123,8 @@ export class ProductVersioningService {
     ): Promise<void> {
         const changes: Partial<ProductVersionChangeEntity>[] = [];
 
-        // Track basic info changes
         this.trackBasicInfoChanges(changes, oldData, newData, newProductId, versionMajor, versionMinor, userId);
 
-        // Track organization roles changes
         await this.trackOrganizationRolesChanges(
             changes,
             oldData.productOrganizationRoles || [],
@@ -148,7 +135,36 @@ export class ProductVersioningService {
             userId,
         );
 
-        // Track testing requirements changes
+        await this.trackBatchRecordsChanges(
+            changes,
+            oldData.batchRecords || [],
+            newData.batchRecords || [],
+            newProductId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
+        await this.trackDeviationsChanges(
+            changes,
+            oldData.deviations || [],
+            newData.deviations || [],
+            newProductId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
+        await this.trackChangeControlFormsChanges(
+            changes,
+            oldData.changeControlForms || [],
+            newData.changeControlForms || [],
+            newProductId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
         await this.trackTestingRequirementsChanges(
             changes,
             oldData.testingRequirements || [],
@@ -159,7 +175,6 @@ export class ProductVersioningService {
             userId,
         );
 
-        // Track sample requirements changes
         await this.trackSampleRequirementsChanges(
             changes,
             oldData.sampleRequirements || [],
@@ -170,7 +185,6 @@ export class ProductVersioningService {
             userId,
         );
 
-        // Track specifications changes
         await this.trackSpecificationsChanges(
             changes,
             oldData.specifications || [],
@@ -181,7 +195,6 @@ export class ProductVersioningService {
             userId,
         );
 
-        // Track packaging components changes
         await this.trackPackagingComponentsChanges(
             changes,
             oldData.packagingComponents || [],
@@ -192,7 +205,6 @@ export class ProductVersioningService {
             userId,
         );
 
-        // Track document changes (filename and storage_uri)
         await this.trackDocumentChanges(
             changes,
             oldData.document,
@@ -203,14 +215,11 @@ export class ProductVersioningService {
             userId,
         );
 
-        // Save all changes
         if (changes.length > 0) {
             await manager.save('product_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
 
-            // Create high-level audit log entry for compliance
             try {
-                // Group changes by category for summary
                 const categorySummary = changes.reduce((acc, change) => {
                     const category = change.changeCategory || ChangeCategory.BASIC_INFO;
                     acc[category] = (acc[category] || 0) + 1;
@@ -239,15 +248,12 @@ export class ProductVersioningService {
                 );
                 this.logger.log(`Audit log created for Product version ${versionMajor}.${versionMinor}`);
             } catch (auditError) {
-                // Log error but don't fail the version tracking
                 this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
             }
         }
     }
 
-    /**
-     * Track only basic info changes (for manual product updates)
-     */
+   
     async trackBasicInfoChangesOnly(
         productId: string,
         oldData: any,
@@ -259,15 +265,12 @@ export class ProductVersioningService {
     ): Promise<void> {
         const changes: Partial<ProductVersionChangeEntity>[] = [];
 
-        // Track only basic info changes
         this.trackBasicInfoChanges(changes, oldData, newData, productId, versionMajor, versionMinor, userId);
 
-        // Save changes if any
         if (changes.length > 0) {
             await manager.save('product_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} basic info changes for version ${versionMajor}.${versionMinor}`);
 
-            // Create high-level audit log entry for compliance
             try {
                 await this.auditLogService.logUserAction(
                     userId || '',
@@ -288,15 +291,12 @@ export class ProductVersioningService {
                 );
                 this.logger.log(`Audit log created for Product version ${versionMajor}.${versionMinor}`);
             } catch (auditError) {
-                // Log error but don't fail the version tracking
                 this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
             }
         }
     }
 
-    /**
-     * Track basic field changes
-     */
+ 
     private trackBasicInfoChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldData: any,
@@ -348,9 +348,7 @@ export class ProductVersioningService {
         }
     }
 
-    /**
-     * Track organization roles changes
-     */
+   
     private async trackOrganizationRolesChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldRoles: any[],
@@ -360,12 +358,10 @@ export class ProductVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Create maps for easier comparison
         const oldRoleMap = new Map(oldRoles.map(role => [`${role.organizationName}_${role.role_type}`, role]));
         const newRoleMap = new Map(newRoles.map(role => [`${role.organizationName}_${role.role_type}`, role]));
 
 
-        // Find added roles
         for (const newRole of newRoles) {
             const key = `${newRole.organizationName}_${newRole.role_type}`;
             if (!oldRoleMap.has(key)) {
@@ -384,7 +380,6 @@ export class ProductVersioningService {
             }
         }
 
-        // Find removed roles
         for (const oldRole of oldRoles) {
             const key = `${oldRole.organizationName}_${oldRole.role_type}`;
             if (!newRoleMap.has(key)) {
@@ -402,11 +397,40 @@ export class ProductVersioningService {
                 } as Partial<ProductVersionChangeEntity>);
             }
         }
+
+        for (const [key, oldRole] of oldRoleMap.entries()) {
+            const newRole = newRoleMap.get(key);
+            if (!newRole) continue;
+
+            const roleLabel = `${oldRole.organizationName || 'Unknown'} (${oldRole.role_type})`;
+            const fieldsToTrack: Array<{ key: string; label: string }> = [
+                { key: 'is_primary_for_role', label: 'Is Primary For Role' },
+                { key: 'notes', label: 'Notes' },
+            ];
+
+            for (const field of fieldsToTrack) {
+                const oldValue = oldRole?.[field.key];
+                const newValue = newRole?.[field.key];
+
+                if (this.hasChanged(oldValue, newValue)) {
+                    changes.push({
+                        productId,
+                        versionMajor,
+                        versionMinor,
+                        changeType: ChangeType.UPDATED,
+                        fieldName: this.truncate(`${'organizationRoles'}.${oldRole.id}.${field.key}`),
+                        fieldLabel: this.truncate(`Organization Role: ${roleLabel} - ${field.label}`),
+                        oldValue: this.serializeValue(oldValue) || undefined,
+                        newValue: this.serializeValue(newValue) || undefined,
+                        changeCategory: ChangeCategory.ORGANIZATION_ROLES,
+                        createdBy: userId,
+                    } as Partial<ProductVersionChangeEntity>);
+                }
+            }
+        }
     }
 
-    /**
-     * Track testing requirements changes
-     */
+    
     private async trackTestingRequirementsChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldRequirements: any[],
@@ -430,9 +454,79 @@ export class ProductVersioningService {
         );
     }
 
-    /**
-     * Track sample requirements changes
-     */
+   
+    private async trackChangeControlFormsChanges(
+        changes: Partial<ProductVersionChangeEntity>[],
+        oldForms: any[],
+        newForms: any[],
+        productId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        await this.trackArrayChanges(
+            changes,
+            oldForms,
+            newForms,
+            'changeControlForms',
+            'Change Control Forms',
+            ChangeCategory.OTHER,
+            productId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+    }
+
+    
+    private async trackDeviationsChanges(
+        changes: Partial<ProductVersionChangeEntity>[],
+        oldDeviations: any[],
+        newDeviations: any[],
+        productId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        await this.trackArrayChanges(
+            changes,
+            oldDeviations,
+            newDeviations,
+            'deviations',
+            'Deviations',
+            ChangeCategory.OTHER,
+            productId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+    }
+
+    
+    private async trackBatchRecordsChanges(
+        changes: Partial<ProductVersionChangeEntity>[],
+        oldRecords: any[],
+        newRecords: any[],
+        productId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        await this.trackArrayChanges(
+            changes,
+            oldRecords,
+            newRecords,
+            'batchRecords',
+            'Batch Records',
+            ChangeCategory.OTHER,
+            productId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+    }
+
+    
     private async trackSampleRequirementsChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldRequirements: any[],
@@ -456,9 +550,7 @@ export class ProductVersioningService {
         );
     }
 
-    /**
-     * Track specifications changes
-     */
+    
     private async trackSpecificationsChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldSpecs: any[],
@@ -482,9 +574,7 @@ export class ProductVersioningService {
         );
     }
 
-    /**
-     * Track packaging components changes
-     */
+   
     private async trackPackagingComponentsChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldComponents: any[],
@@ -508,9 +598,7 @@ export class ProductVersioningService {
         );
     }
 
-    /**
-     * Track array changes (for related entities)
-     */
+    
     private async trackArrayChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldArray: any[],
@@ -523,11 +611,12 @@ export class ProductVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
     ): Promise<void> {
-        // Convert arrays to comparable format
         const oldSet = new Set(oldArray.map((item) => this.getArrayItemKey(item)));
         const newSet = new Set(newArray.map((item) => this.getArrayItemKey(item)));
 
-        // Find added items
+        const oldMap = new Map(oldArray.map((item) => [this.getArrayItemKey(item), item] as const));
+        const newMap = new Map(newArray.map((item) => [this.getArrayItemKey(item), item] as const));
+
         for (const item of newArray) {
             const key = this.getArrayItemKey(item);
             if (!oldSet.has(key)) {
@@ -546,7 +635,6 @@ export class ProductVersioningService {
             }
         }
 
-        // Find removed items
         for (const item of oldArray) {
             const key = this.getArrayItemKey(item);
             if (!newSet.has(key)) {
@@ -564,11 +652,100 @@ export class ProductVersioningService {
                 } as Partial<ProductVersionChangeEntity>);
             }
         }
+
+        const ignoredKeys = new Set([
+            'id',
+            'product_id',
+            'productId',
+            'created_at',
+            'updated_at',
+            'deleted_at',
+            'createdAt',
+            'updatedAt',
+            'deletedAt',
+        ]);
+
+        if (fieldName === 'testingRequirements') {
+            ignoredKeys.add('testing_organization_name');
+        }
+
+        for (const [key, oldItem] of oldMap.entries()) {
+            const newItem = newMap.get(key);
+            if (!newItem) continue;
+
+            const fields = new Set<string>([...Object.keys(oldItem || {}), ...Object.keys(newItem || {})]);
+            const itemLabel = this.getArrayItemLabel(fieldName, oldItem, key);
+
+            for (const field of fields) {
+                if (ignoredKeys.has(field)) continue;
+
+                const oldValue = oldItem?.[field];
+                const newValue = newItem?.[field];
+
+                if (!this.hasChanged(oldValue, newValue)) continue;
+
+                let oldDisplayValue = oldValue;
+                let newDisplayValue = newValue;
+
+                if (fieldName === 'testingRequirements' && field === 'testing_organization_id') {
+                    oldDisplayValue = oldItem?.testing_organization_name || oldValue;
+                    newDisplayValue = newItem?.testing_organization_name || newValue;
+                }
+
+                changes.push({
+                    productId,
+                    versionMajor,
+                    versionMinor,
+                    changeType: ChangeType.UPDATED,
+                    fieldName: this.truncate(`${fieldName}.${key}.${field}`),
+                    fieldLabel: this.truncate(
+                        `${fieldLabel}${itemLabel ? ` (${itemLabel})` : ''} - ${this.humanizeFieldName(field)}`,
+                    ),
+                    oldValue: this.serializeValue(oldDisplayValue) || undefined,
+                    newValue: this.serializeValue(newDisplayValue) || undefined,
+                    changeCategory: category,
+                    createdBy: userId,
+                } as Partial<ProductVersionChangeEntity>);
+            }
+        }
     }
 
-    /**
-     * Track document changes (filename and storage_uri)
-     */
+    private getArrayItemLabel(arrayFieldName: string, item: any, fallbackKey: string): string {
+        switch (arrayFieldName) {
+            case 'testingRequirements':
+                return item?.test_type || item?.testName || fallbackKey;
+            case 'sampleRequirements':
+                return item?.package_size || fallbackKey;
+            case 'batchRecords':
+                return item?.batch_number || fallbackKey;
+            case 'deviations':
+                return item?.deviation_number || fallbackKey;
+            case 'changeControlForms':
+                return item?.ccf_number || fallbackKey;
+            default:
+                return fallbackKey;
+        }
+    }
+
+    private humanizeFieldName(fieldName: string): string {
+        const withSpaces = fieldName
+            .replaceAll(/_/g, ' ')
+            .replaceAll(/([a-z])([A-Z])/g, '$1 $2')
+            .trim();
+
+        return withSpaces
+            .split(' ')
+            .filter(Boolean)
+            .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ');
+    }
+
+    private truncate(value: string, maxLength: number = 255): string {
+        if (!value) return value;
+        return value.length <= maxLength ? value : value.slice(0, maxLength);
+    }
+
+   
     async trackDocumentChanges(
         changes: Partial<ProductVersionChangeEntity>[],
         oldDocument: any,
@@ -609,9 +786,7 @@ export class ProductVersioningService {
 
     }
 
-    /**
-     * Get unique key for array item comparison
-     */
+   
     private getArrayItemKey(item: any): string {
         if (item.id) return item.id;
         if (item.testName) return item.testName;
@@ -619,27 +794,32 @@ export class ProductVersioningService {
         return JSON.stringify(item);
     }
 
-    /**
-     * Check if value has changed
-     */
+   
     private hasChanged(oldValue: any, newValue: any): boolean {
         if (oldValue === newValue) return false;
         if (oldValue === null && newValue === undefined) return false;
         if (oldValue === undefined && newValue === null) return false;
         if (oldValue === '' && newValue === null) return false;
         if (oldValue === null && newValue === '') return false;
+
+        if (oldValue instanceof Date && newValue instanceof Date) {
+            return oldValue.getTime() !== newValue.getTime();
+        }
         return true;
     }
 
-    /**
-     * Serialize value for storage
-     */
+    
     private serializeValue(value: any): string | null {
         if (value === null || value === undefined) return null;
         if (typeof value === 'string') return value;
         if (typeof value === 'boolean') return value.toString();
         if (typeof value === 'number') return value.toString();
         if (value instanceof Date) return value.toISOString();
+
+        if (typeof value === 'object') {
+            const { id, ...rest } = value;
+            return JSON.stringify(rest);
+        }
         return JSON.stringify(value);
     }
 
@@ -647,7 +827,6 @@ export class ProductVersioningService {
     async getVersionHistory(productId: string): Promise<any[]> {
 
 
-        // Get all version changes for this product
         const versionChanges = await this.productVersionChangeRepository.find({
             where: { productId },
             order: {
@@ -658,7 +837,6 @@ export class ProductVersioningService {
             relations: ['creator'],
         });
 
-        // Group by version and get unique versions
         const versionMap = new Map<string, any>();
 
         for (const change of versionChanges) {
@@ -681,7 +859,6 @@ export class ProductVersioningService {
             const versionData = versionMap.get(versionKey);
             versionData.changeCount++;
 
-            // Generate signed URL for document_storage_uri fields
             let oldValue = change.oldValue;
             let newValue = change.newValue;
 
@@ -708,7 +885,6 @@ export class ProductVersioningService {
             });
         }
 
-        // Convert map to array and sort by version (descending)
         return Array.from(versionMap.values()).sort((a, b) => {
             if (a.versionMajor !== b.versionMajor) {
                 return b.versionMajor - a.versionMajor;
@@ -717,16 +893,12 @@ export class ProductVersioningService {
         });
     }
 
-    /**
-     * Get changes for a specific version
-     */
+    
     async getVersionChanges(productId: string, versionMajor: number, versionMinor: number): Promise<ProductVersionChangeEntity[]> {
         return this.productVersionChangeRepository.findByVersion(productId, versionMajor, versionMinor);
     }
 
-    /**
-     * Get all changes grouped by version for a product
-     */
+    
     async getChangesByProductGrouped(productName: string, clientProductNumber: string): Promise<any> {
         return this.productVersionChangeRepository.findChangesByVersionGrouped(productName, clientProductNumber);
     }

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
@@ -11,8 +11,7 @@ import {
     BatchRecordsResponseDto,
     CreateBatchRecordsRequestDto,
 } from '../../../../../core/services/batch-records.service';
-import { ConfirmationService } from 'primeng/api';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import {
     AddBatchRecordDialogComponent,
     BatchRecordData,
@@ -94,6 +93,16 @@ import {
 export class ProductBatchRecordsComponent implements OnInit, OnDestroy, OnChanges {
     @Input() productId: string | null = null;
     @Input() readonly: boolean = false;
+    @Input() deferSave: boolean = false;
+    @Input() localBatchRecords: BatchRecordsResponseDto[] = [];
+    @Input() serverBatchRecords: BatchRecordsResponseDto[] = [];
+
+    @Output() localBatchRecordAdded = new EventEmitter<BatchRecordsResponseDto>();
+    @Output() localBatchRecordUpdated = new EventEmitter<BatchRecordsResponseDto>();
+    @Output() localBatchRecordRemoved = new EventEmitter<string>();
+    @Output() serverBatchRecordAdded = new EventEmitter<BatchRecordsResponseDto>();
+    @Output() serverBatchRecordUpdated = new EventEmitter<BatchRecordsResponseDto>();
+    @Output() serverBatchRecordRemoved = new EventEmitter<string>();
 
     private batchRecordsService = inject(BatchRecordsService);
     private dialog = inject(Dialog);
@@ -109,18 +118,34 @@ export class ProductBatchRecordsComponent implements OnInit, OnDestroy, OnChange
         }
     }
 
+    private createTempId(): string {
+        return `temp_batch_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    }
+
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
     }
 
     ngOnChanges(changes: SimpleChanges) {
+        if (this.deferSave) {
+            if (changes['localBatchRecords']) {
+                this.batchRecords.set(Array.isArray(this.localBatchRecords) ? this.localBatchRecords : []);
+            }
+            return;
+        }
+
         if (changes['productId'] && this.productId) {
             this.loadBatchRecords();
         }
     }
 
     private loadBatchRecords() {
+        if (this.deferSave) {
+            this.batchRecords.set(Array.isArray(this.localBatchRecords) ? this.localBatchRecords : []);
+            return;
+        }
+
         if (this.productId) {
             this.batchRecordsService
                 .getByProductId(this.productId!)
@@ -167,18 +192,46 @@ export class ProductBatchRecordsComponent implements OnInit, OnDestroy, OnChange
             releasedDate: data.releasedDate ? (data.releasedDate.toISOString().split('T')[0] as any) : undefined,
         };
 
+        if (this.deferSave) {
+            const localRecord: BatchRecordsResponseDto = {
+                id: data.id || this.createTempId(),
+                productId: this.productId as any,
+                batchNumber: (data.batchNumber as any) || '',
+                manufactureDate: data.manufactureDate as any,
+                expiryDate: data.expiryDate as any,
+                quantity: data.quantity as any,
+                status: data.status as any,
+                releasedDate: data.releasedDate as any,
+                releaseNotes: data.releaseNotes as any,
+                qcOfficerId: data.qcOfficerId as any,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+
+            if (data.id) {
+                this.localBatchRecordUpdated.emit(localRecord);
+            } else {
+                this.localBatchRecordAdded.emit(localRecord);
+            }
+
+            return;
+        }
+
         if (data.id) {
             this.batchRecordsService
                 .update(this.productId!, data.id, requestData)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
-                    next: () => {
+                    next: (updated: any) => {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
                             detail: 'Batch record updated successfully',
                         });
                         this.loadBatchRecords();
+                        if (updated) {
+                            this.serverBatchRecordUpdated.emit(updated);
+                        }
                     },
                     error: (error) => {
                         this.messageService.add({
@@ -193,13 +246,16 @@ export class ProductBatchRecordsComponent implements OnInit, OnDestroy, OnChange
                 .create(requestData)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
-                    next: () => {
+                    next: (created: any) => {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
                             detail: 'Batch record created successfully',
                         });
                         this.loadBatchRecords();
+                        if (created) {
+                            this.serverBatchRecordAdded.emit(created);
+                        }
                     },
                     error: (error) => {
                         this.messageService.add({
@@ -213,6 +269,19 @@ export class ProductBatchRecordsComponent implements OnInit, OnDestroy, OnChange
     }
 
     deleteBatchRecord(record: BatchRecordsResponseDto) {
+        if (this.deferSave) {
+            this.confirmationService.confirm({
+                message: `Are you sure you want to delete batch record "${record.batchNumber || record.id}"?`,
+                header: 'Confirm Delete',
+                icon: 'pi pi-exclamation-triangle',
+                acceptButtonStyleClass: 'p-button-danger',
+                accept: () => {
+                    this.localBatchRecordRemoved.emit(record.id);
+                },
+            });
+            return;
+        }
+
         this.confirmationService.confirm({
             message: `Are you sure you want to delete batch record "${record.batchNumber || record.id}"?`,
             header: 'Confirm Delete',
@@ -227,6 +296,7 @@ export class ProductBatchRecordsComponent implements OnInit, OnDestroy, OnChange
                             detail: 'Batch record deleted successfully',
                         });
                         this.loadBatchRecords();
+                        this.serverBatchRecordRemoved.emit(record.id);
                     },
                     error: (error: any) => {
                         this.messageService.add({

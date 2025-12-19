@@ -297,12 +297,12 @@ export class ProductController {
         body: { organizationId: string; roleType: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.create({
-                productId: id,
+            productId: id,
             organizationId: body.organizationId,
             roleType: body.roleType,
             isPrimaryForRole: body.isPrimaryForRole || false,
             notes: body.notes,
-            });
+        });
         return plainToInstance(ProductOrganizationRoleResponseDto, role);
     }
 
@@ -338,7 +338,7 @@ export class ProductController {
         @Param('id', ParseUUIDPipe) id: string,
         @Param('roleId', ParseUUIDPipe) roleId: string,
     ): Promise<void> {
-            await this.productOrganizationRoleService.remove(roleId);
+        await this.productOrganizationRoleService.remove(roleId);
     }
 
     @Get(':id/testing-requirements')
@@ -787,6 +787,24 @@ export class ProductController {
             userId: (updateProductDto as any).userId || user?.id,
         };
         const product = await this.productService.update(id, updateData);
+        return plainToInstance(ProductResponseDto, product);
+    }
+
+    @Patch(':id/bulk-update')
+    @ApiOperation({ summary: 'Bulk update a product (basic info + nested sections) in a single transaction' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: UpdateProductRequestDto })
+    @ApiResourceResponse(ProductResponseDto, { description: 'Product bulk-updated successfully' })
+    async bulkUpdate(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: any,
+        @GetCurrentUser() user: UserBasicInfo,
+    ): Promise<ProductResponseDto> {
+        const updateData = {
+            ...body,
+            userId: body?.userId || user?.id,
+        };
+        const product = await this.productService.bulkUpdate(id, updateData);
         return plainToInstance(ProductResponseDto, product);
     }
 

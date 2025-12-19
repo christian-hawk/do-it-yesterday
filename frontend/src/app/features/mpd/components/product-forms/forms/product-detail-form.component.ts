@@ -9,7 +9,6 @@ import {
     EventEmitter,
     signal,
     inject,
-    computed,
     ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -26,6 +25,11 @@ import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleRes
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
+import { ProductSpecification } from '@/app/core/services/product-specifications.service';
+import { ProductPackagingComponent } from '@/app/core/services/product-packaging-components.service';
+import { BatchRecordsResponseDto } from '@/app/core/services/batch-records.service';
+import { DeviationsResponseDto } from '@/app/core/services/deviations.service';
+import { ChangeControlFormsResponseDto } from '@/app/core/services/change-control-forms.service';
 import { ProductOrganizationRolesComponent } from '../sections/product-organization-roles.component';
 import { ProductTestingRequirementsComponent } from '../sections/product-testing-requirements.component';
 import { ProductSampleRequirementsComponent } from '../sections/product-sample-requirements.component';
@@ -286,6 +290,7 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         <qc-product-organization-roles
                             [productId]="productId"
                             [isCreateMode]="isCreateMode"
+                            [deferSave]="deferSave"
                             [localRoles]="formData().localOrganizationRoles"
                             [serverRoles]="formData().serverOrganizationRoles"
                             [loading]="loading"
@@ -301,6 +306,7 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         <qc-product-testing-requirements
                             [productId]="productId"
                             [isCreateMode]="isCreateMode"
+                            [deferSave]="deferSave"
                             [localRequirements]="formData().localTestingRequirements"
                             [serverRequirements]="formData().serverTestingRequirements"
                             [loading]="loading"
@@ -315,6 +321,7 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         <qc-product-sample-requirements
                             [productId]="productId"
                             [isCreateMode]="isCreateMode"
+                            [deferSave]="deferSave"
                             [localRequirements]="formData().localSampleRequirements"
                             [serverRequirements]="formData().serverSampleRequirements"
                             [loading]="loading"
@@ -326,19 +333,80 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         />
                     </div>
                     <div>
-                        <qc-product-specifications [productId]="productId!" [readonly]="false" />
+                        <qc-product-specifications
+                            [productId]="productId"
+                            [readonly]="false"
+                            [isCreateMode]="isCreateMode"
+                            [deferSave]="deferSave"
+                            [localSpecifications]="formData().localSpecifications"
+                            [serverSpecifications]="formData().serverSpecifications"
+                            (localSpecificationAdded)="onLocalSpecificationAdded($event)"
+                            (localSpecificationUpdated)="onLocalSpecificationUpdated($event)"
+                            (localSpecificationRemoved)="onLocalSpecificationRemoved($event)"
+                            (serverSpecificationAdded)="onServerSpecificationAdded($event)"
+                            (serverSpecificationUpdated)="onServerSpecificationUpdated($event)"
+                            (serverSpecificationRemoved)="onServerSpecificationRemoved($event)"
+                        />
                     </div>
                     <div>
-                        <qc-product-packaging-components [productId]="productId!" [readonly]="false" />
+                        <qc-product-packaging-components
+                            [productId]="productId!"
+                            [readonly]="false"
+                            [deferSave]="deferSave"
+                            [localComponents]="formData().localPackagingComponents"
+                            [serverComponents]="formData().serverPackagingComponents"
+                            (localComponentAdded)="onLocalPackagingComponentAdded($event)"
+                            (localComponentUpdated)="onLocalPackagingComponentUpdated($event)"
+                            (localComponentRemoved)="onLocalPackagingComponentRemoved($event)"
+                            (serverComponentAdded)="onServerPackagingComponentAdded($event)"
+                            (serverComponentUpdated)="onServerPackagingComponentUpdated($event)"
+                            (serverComponentRemoved)="onServerPackagingComponentRemoved($event)"
+                        />
                     </div>
                     <div>
-                        <qc-product-batch-records [productId]="productId!" [readonly]="false" />
+                        <qc-product-batch-records
+                            [productId]="productId!"
+                            [readonly]="false"
+                            [deferSave]="deferSave"
+                            [localBatchRecords]="formData().localBatchRecords"
+                            [serverBatchRecords]="formData().serverBatchRecords"
+                            (localBatchRecordAdded)="onLocalBatchRecordAdded($event)"
+                            (localBatchRecordUpdated)="onLocalBatchRecordUpdated($event)"
+                            (localBatchRecordRemoved)="onLocalBatchRecordRemoved($event)"
+                            (serverBatchRecordAdded)="onServerBatchRecordAdded($event)"
+                            (serverBatchRecordUpdated)="onServerBatchRecordUpdated($event)"
+                            (serverBatchRecordRemoved)="onServerBatchRecordRemoved($event)"
+                        />
                     </div>
                     <div>
-                        <qc-product-deviations [productId]="productId!" [readonly]="false" />
+                        <qc-product-deviations
+                            [productId]="productId!"
+                            [readonly]="false"
+                            [deferSave]="deferSave"
+                            [localDeviations]="formData().localDeviations"
+                            [serverDeviations]="formData().serverDeviations"
+                            (localDeviationAdded)="onLocalDeviationAdded($event)"
+                            (localDeviationUpdated)="onLocalDeviationUpdated($event)"
+                            (localDeviationRemoved)="onLocalDeviationRemoved($event)"
+                            (serverDeviationAdded)="onServerDeviationAdded($event)"
+                            (serverDeviationUpdated)="onServerDeviationUpdated($event)"
+                            (serverDeviationRemoved)="onServerDeviationRemoved($event)"
+                        />
                     </div>
                     <div>
-                        <qc-product-change-control-forms [productId]="productId!" [readonly]="false" />
+                        <qc-product-change-control-forms
+                            [productId]="productId!"
+                            [readonly]="false"
+                            [deferSave]="deferSave"
+                            [localChangeControlForms]="formData().localChangeControlForms"
+                            [serverChangeControlForms]="formData().serverChangeControlForms"
+                            (localChangeControlFormAdded)="onLocalChangeControlFormAdded($event)"
+                            (localChangeControlFormUpdated)="onLocalChangeControlFormUpdated($event)"
+                            (localChangeControlFormRemoved)="onLocalChangeControlFormRemoved($event)"
+                            (serverChangeControlFormAdded)="onServerChangeControlFormAdded($event)"
+                            (serverChangeControlFormUpdated)="onServerChangeControlFormUpdated($event)"
+                            (serverChangeControlFormRemoved)="onServerChangeControlFormRemoved($event)"
+                        />
                     </div>
                 </div>
             </ng-container>
@@ -350,7 +418,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     @Input() isCreateMode: boolean = false;
     @Input() basicMode: boolean = false;
     @Input() loading: boolean = false;
-    @Input() deferSave: boolean = false; 
+    @Input() deferSave: boolean = false;
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
@@ -380,9 +448,17 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         if (this.initialProduct) {
             this.form.patchValue(this.initialProduct);
 
+            this.form.updateValueAndValidity({ emitEvent: false });
+            this.validationChange.emit(this.form.valid);
+
             if (!this.isCreateMode && this.initialProduct.id) {
                 this.loadProductData();
             }
+        }
+
+        if (!this.initialProduct) {
+            this.form.updateValueAndValidity({ emitEvent: false });
+            this.validationChange.emit(this.form.valid);
         }
 
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
@@ -410,6 +486,9 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     ngOnChanges(changes: SimpleChanges) {
         if (changes['initialProduct'] && this.initialProduct) {
             this.form.patchValue(this.initialProduct);
+
+            this.form.updateValueAndValidity({ emitEvent: false });
+            this.validationChange.emit(this.form.valid);
 
             if (!this.isCreateMode && this.initialProduct.id) {
                 this.loadProductData();
@@ -439,12 +518,211 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                         serverOrganizationRoles: data.organizationRoles,
                         serverTestingRequirements: data.testingRequirements,
                         serverSampleRequirements: data.sampleRequirements,
+                        serverSpecifications: data.specifications,
+                        serverPackagingComponents: data.packagingComponents,
+                        serverBatchRecords: data.batchRecords,
+                        serverDeviations: data.deviations,
+                        serverChangeControlForms: data.changeControlForms,
                     }));
+
+                    if (this.deferSave) {
+                        this.formData.update((current) => ({
+                            ...current,
+                            localOrganizationRoles: [...data.organizationRoles],
+                            localTestingRequirements: [...data.testingRequirements],
+                            localSampleRequirements: [...data.sampleRequirements],
+                            localSpecifications: [...data.specifications],
+                            localPackagingComponents: [...data.packagingComponents],
+                            localBatchRecords: [...data.batchRecords],
+                            localDeviations: [...data.deviations],
+                            localChangeControlForms: [...data.changeControlForms],
+                        }));
+                    }
                 },
                 error: (error: HttpErrorResponse) => {
                     this.handleServerError(error);
                 },
             });
+    }
+
+    onLocalChangeControlFormAdded(ccf: ChangeControlFormsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localChangeControlForms: [...current.localChangeControlForms, ccf],
+        }));
+    }
+
+    onLocalChangeControlFormUpdated(updatedCcf: ChangeControlFormsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localChangeControlForms: current.localChangeControlForms.map((c) => (c.id === updatedCcf.id ? updatedCcf : c)),
+        }));
+    }
+
+    onLocalChangeControlFormRemoved(ccfId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localChangeControlForms: current.localChangeControlForms.filter((c) => c.id !== ccfId),
+        }));
+    }
+
+    onServerChangeControlFormAdded(ccf: ChangeControlFormsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverChangeControlForms: [...current.serverChangeControlForms, ccf],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerChangeControlFormUpdated(updatedCcf: ChangeControlFormsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverChangeControlForms: current.serverChangeControlForms.map((c) => (c.id === updatedCcf.id ? updatedCcf : c)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerChangeControlFormRemoved(ccfId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverChangeControlForms: current.serverChangeControlForms.filter((c) => c.id !== ccfId),
+        }));
+    }
+
+    onLocalDeviationAdded(deviation: DeviationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localDeviations: [...current.localDeviations, deviation],
+        }));
+    }
+
+    onLocalDeviationUpdated(updatedDeviation: DeviationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localDeviations: current.localDeviations.map((d) => (d.id === updatedDeviation.id ? updatedDeviation : d)),
+        }));
+    }
+
+    onLocalDeviationRemoved(deviationId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localDeviations: current.localDeviations.filter((d) => d.id !== deviationId),
+        }));
+    }
+
+    onServerDeviationAdded(deviation: DeviationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverDeviations: [...current.serverDeviations, deviation],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerDeviationUpdated(updatedDeviation: DeviationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverDeviations: current.serverDeviations.map((d) => (d.id === updatedDeviation.id ? updatedDeviation : d)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerDeviationRemoved(deviationId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverDeviations: current.serverDeviations.filter((d) => d.id !== deviationId),
+        }));
+    }
+
+    onLocalBatchRecordAdded(record: BatchRecordsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localBatchRecords: [...current.localBatchRecords, record],
+        }));
+    }
+
+    onLocalBatchRecordUpdated(updatedRecord: BatchRecordsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localBatchRecords: current.localBatchRecords.map((r) => (r.id === updatedRecord.id ? updatedRecord : r)),
+        }));
+    }
+
+    onLocalBatchRecordRemoved(recordId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localBatchRecords: current.localBatchRecords.filter((r) => r.id !== recordId),
+        }));
+    }
+
+    onServerBatchRecordAdded(record: BatchRecordsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverBatchRecords: [...current.serverBatchRecords, record],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerBatchRecordUpdated(updatedRecord: BatchRecordsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverBatchRecords: current.serverBatchRecords.map((r) => (r.id === updatedRecord.id ? updatedRecord : r)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerBatchRecordRemoved(recordId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverBatchRecords: current.serverBatchRecords.filter((r) => r.id !== recordId),
+        }));
+    }
+
+    onLocalPackagingComponentAdded(component: ProductPackagingComponent): void {
+        this.formData.update((current) => ({
+            ...current,
+            localPackagingComponents: [...current.localPackagingComponents, component],
+        }));
+    }
+
+    onLocalPackagingComponentUpdated(updatedComponent: ProductPackagingComponent): void {
+        this.formData.update((current) => ({
+            ...current,
+            localPackagingComponents: current.localPackagingComponents.map((c) =>
+                c.id === updatedComponent.id ? updatedComponent : c,
+            ),
+        }));
+    }
+
+    onLocalPackagingComponentRemoved(componentId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localPackagingComponents: current.localPackagingComponents.filter((c) => c.id !== componentId),
+        }));
+    }
+
+    onServerPackagingComponentAdded(component: ProductPackagingComponent): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverPackagingComponents: [...current.serverPackagingComponents, component],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerPackagingComponentUpdated(updatedComponent: ProductPackagingComponent): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverPackagingComponents: current.serverPackagingComponents.map((c) =>
+                c.id === updatedComponent.id ? updatedComponent : c,
+            ),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerPackagingComponentRemoved(componentId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverPackagingComponents: current.serverPackagingComponents.filter((c) => c.id !== componentId),
+        }));
     }
 
     onLocalRoleAdded(role: LocalProductOrganizationRole): void {
@@ -577,6 +855,51 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         this.formData.update((current) => ({
             ...current,
             serverSampleRequirements: current.serverSampleRequirements.filter((r) => r.id !== requirementId),
+        }));
+    }
+
+    // Specifications handlers
+    onLocalSpecificationAdded(spec: ProductSpecification): void {
+        this.formData.update((current) => ({
+            ...current,
+            localSpecifications: [...current.localSpecifications, spec],
+        }));
+    }
+
+    onLocalSpecificationUpdated(updatedSpec: ProductSpecification): void {
+        this.formData.update((current) => ({
+            ...current,
+            localSpecifications: current.localSpecifications.map((s) => (s.id === updatedSpec.id ? updatedSpec : s)),
+        }));
+    }
+
+    onLocalSpecificationRemoved(specId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localSpecifications: current.localSpecifications.filter((s) => s.id !== specId),
+        }));
+    }
+
+    onServerSpecificationAdded(spec: ProductSpecification): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverSpecifications: [...current.serverSpecifications, spec],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerSpecificationUpdated(updatedSpec: ProductSpecification): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverSpecifications: current.serverSpecifications.map((s) => (s.id === updatedSpec.id ? updatedSpec : s)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerSpecificationRemoved(specId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverSpecifications: current.serverSpecifications.filter((s) => s.id !== specId),
         }));
     }
 

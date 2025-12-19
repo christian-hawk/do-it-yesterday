@@ -3,12 +3,24 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { ProductRepository, MpdDocumentsRepository } from '../repositories';
-import { ProductEntity, ProductOrganizationRoleEntity } from '../entities';
+import {
+    ProductEntity,
+    ProductOrganizationRoleEntity,
+    ProductTestingRequirementsEntity,
+    ProductSampleRequirementsEntity,
+    SpecificationsEntity,
+    PackagingComponentsEntity,
+    BatchRecordsEntity,
+    DeviationsEntity,
+    ChangeControlFormsEntity,
+} from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
-import { OrganizationType, SizeUnit } from '@qc/shared/enums';
+import { EntityType, OrganizationType, SizeUnit } from '@qc/shared/enums';
+import { OrganizationEntity } from '@qc/modules/organizations/entities';
+import { ContactEntity, EntityContactEntity } from '@qc/modules/contacts/entities';
 import { ProductVersioningService } from './product-versioning.service';
 import { NotificationService } from '@qc/modules/notifications/services';
 import { NotificationType, NotificationCategory, NotificationPriority } from '@qc/modules/notifications/enums';
@@ -214,6 +226,486 @@ export class ProductService {
         const product = await this.findOne(id);
         Object.assign(product, productData);
         return await this.productRepository.save(product);
+    }
+
+    async bulkUpdate(
+        id: string,
+        data: Partial<ProductEntity> & {
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            userId?: string;
+            organizationRoles?: any[];
+            testingRequirements?: any[];
+            sampleRequirements?: any[];
+            specifications?: any[];
+            packagingComponents?: any[];
+            batchRecords?: any[];
+            deviations?: any[];
+            changeControlForms?: any[];
+        },
+    ): Promise<ProductEntity> {
+        const {
+            targetVersionMajor,
+            targetVersionMinor,
+            userId,
+            organizationRoles = [],
+            testingRequirements = [],
+            sampleRequirements = [],
+            specifications = [],
+            packagingComponents = [],
+            batchRecords = [],
+            deviations = [],
+            changeControlForms = [],
+            ...productData
+        } = data as any;
+
+        return await this.productRepository.manager.transaction(async (manager) => {
+            const product = await manager.findOne(ProductEntity, { where: { id } });
+            if (!product) {
+                throw new NotFoundException(`Product with ID "${id}" not found`);
+            }
+
+            const oldProductData = await this.fetchCompleteProductData(id, manager);
+            if (!oldProductData) {
+                throw new NotFoundException(`Product with ID "${id}" not found`);
+            }
+
+            Object.assign(product, productData);
+            if (targetVersionMajor !== undefined && targetVersionMinor !== undefined) {
+                product.versionMajor = targetVersionMajor;
+                product.versionMinor = targetVersionMinor;
+            }
+            await manager.save(ProductEntity, product);
+
+            await this.syncProductOrganizationRoles(manager, id, organizationRoles || []);
+            await this.syncTestingRequirements(manager, id, testingRequirements || []);
+            await this.syncSampleRequirements(manager, id, sampleRequirements || []);
+            await this.syncSpecifications(manager, id, specifications || []);
+            await this.syncPackagingComponents(manager, id, packagingComponents || []);
+            await this.syncBatchRecords(manager, id, batchRecords || []);
+            await this.syncDeviations(manager, id, deviations || []);
+            await this.syncChangeControlForms(manager, id, changeControlForms || []);
+
+            const updatedProduct = await manager.findOne(ProductEntity, { where: { id } });
+            if (!updatedProduct) {
+                throw new NotFoundException(`Failed to update product with ID "${id}"`);
+            }
+
+            if (targetVersionMajor !== undefined && targetVersionMinor !== undefined) {
+                const newProductData = await this.fetchCompleteProductData(id, manager);
+                await this.productVersioningService.trackChanges(
+                    id,
+                    oldProductData,
+                    newProductData,
+                    targetVersionMajor,
+                    targetVersionMinor,
+                    userId || null,
+                    manager,
+                );
+            }
+
+            return updatedProduct;
+        });
+    }
+
+    private isUuid(value: string | undefined | null): boolean {
+        if (!value) return false;
+        return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    }
+
+    private async createOrganizationFromDraft(
+        manager: any,
+        draft: { organization: any; contacts?: any[] },
+    ): Promise<string> {
+        if (!draft?.organization?.organizationName) {
+            throw new BadRequestException('Invalid organization draft payload');
+        }
+
+        const orgRepo = manager.getRepository(OrganizationEntity);
+        const contactRepo = manager.getRepository(ContactEntity);
+        const entityContactRepo = manager.getRepository(EntityContactEntity);
+
+        const createdOrg = await orgRepo.save(orgRepo.create({
+            ...draft.organization,
+        }));
+
+        const contacts = Array.isArray(draft.contacts) ? draft.contacts : [];
+        for (const c of contacts) {
+            let contactId = c?.id;
+            if (!this.isUuid(contactId)) {
+                const createdContact = await contactRepo.save(contactRepo.create({
+                    fullName: c.fullName,
+                    positionTitle: c.positionTitle,
+                    email: c.email,
+                    phone: c.phone,
+                }));
+                contactId = createdContact.id;
+            }
+
+            await entityContactRepo.save(entityContactRepo.create({
+                entityId: createdOrg.id,
+                entityType: EntityType.ORGANIZATION,
+                contactId,
+                roleDescription: c.roleDescription,
+                context: c.context,
+            }));
+        }
+
+        return createdOrg.id;
+    }
+
+    private async ensureOrganizationForRole(manager: any, role: any): Promise<string> {
+        if (this.isUuid(role?.organizationId)) {
+            return role.organizationId;
+        }
+
+        const draft = role?.organizationDraft;
+        if (!draft?.organization?.organizationName) {
+            throw new BadRequestException('Invalid organization role: missing organizationId or organizationDraft');
+        }
+
+        return await this.createOrganizationFromDraft(manager, draft);
+    }
+
+    private async syncProductOrganizationRoles(manager: any, productId: string, roles: any[]): Promise<void> {
+        const repo = manager.getRepository(ProductOrganizationRoleEntity);
+
+        const existing = await repo.find({ where: { productId } });
+
+        const desired = [] as Array<{
+            organizationId: string;
+            roleType: OrganizationType;
+            isPrimaryForRole: boolean;
+            notes?: string;
+        }>;
+
+        for (const r of roles) {
+            const organizationId = await this.ensureOrganizationForRole(manager, r);
+            desired.push({
+                organizationId,
+                roleType: r.roleType,
+                isPrimaryForRole: !!r.isPrimaryForRole,
+                notes: r.notes,
+            });
+        }
+
+        const desiredKey = (r: any) => `${r.organizationId}_${r.roleType}`;
+        const desiredKeys = new Set(desired.map(desiredKey));
+
+        for (const ex of existing) {
+            const key = `${ex.organizationId}_${ex.roleType}`;
+            if (!desiredKeys.has(key)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const r of desired) {
+            const match = existing.find((ex) => ex.organizationId === r.organizationId && ex.roleType === r.roleType);
+            if (match) {
+                match.isPrimaryForRole = r.isPrimaryForRole;
+                match.notes = r.notes as any;
+                await repo.save(match);
+            } else {
+                await repo.save(repo.create({
+                    productId,
+                    organizationId: r.organizationId,
+                    roleType: r.roleType,
+                    isPrimaryForRole: r.isPrimaryForRole,
+                    notes: r.notes,
+                }));
+            }
+        }
+
+        const primaryByType = desired.filter((r) => r.isPrimaryForRole);
+        for (const p of primaryByType) {
+            await repo
+                .createQueryBuilder()
+                .update(ProductOrganizationRoleEntity)
+                .set({ isPrimaryForRole: false })
+                .where('product_id = :productId', { productId })
+                .andWhere('role_type = :roleType', { roleType: p.roleType })
+                .andWhere('organization_id != :orgId', { orgId: p.organizationId })
+                .execute();
+        }
+    }
+
+    private toDate(value: any): Date | undefined {
+        if (!value) return undefined;
+        if (value instanceof Date) return value;
+        const d = new Date(value);
+        return isNaN(d.getTime()) ? undefined : d;
+    }
+
+    private async syncTestingRequirements(manager: any, productId: string, reqs: any[]): Promise<void> {
+        const repo = manager.getRepository(ProductTestingRequirementsEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(reqs.map((r) => r?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const r of reqs) {
+            let testingOrgId: string | undefined = this.isUuid(r.testingOrganizationId) ? r.testingOrganizationId : undefined;
+            if (!testingOrgId && r.testingOrganizationDraft?.organization?.organizationName) {
+                testingOrgId = await this.createOrganizationFromDraft(manager, r.testingOrganizationDraft);
+            }
+
+            const payload: any = {
+                productId,
+                testType: r.testType,
+                isRequired: r.isRequired,
+                frequency: r.frequency,
+                testingOrganizationId: testingOrgId,
+                uicRequired: r.uicRequired,
+                uicExemptReason: r.uicExemptReason,
+                uiCertExpiryDate: this.toDate(r.uiCertExpiryDate),
+                certificateValidationDate: this.toDate(r.certificateValidationDate),
+                exemptionNotes: r.exemptionNotes,
+                comments: r.comments,
+            };
+
+            if (this.isUuid(r.id)) {
+                const match = existing.find((ex) => ex.id === r.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncChangeControlForms(manager: any, productId: string, forms: any[]): Promise<void> {
+        const repo = manager.getRepository(ChangeControlFormsEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(forms.map((f) => f?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const f of forms) {
+            const payload: any = {
+                productId,
+                ccfNumber: f.ccfNumber,
+                description: f.description,
+                status: f.status,
+                dateOpened: this.toDate(f.dateOpened),
+                dateClosed: this.toDate(f.dateClosed),
+                responsiblePersonId: f.responsiblePersonId,
+            };
+
+            if (this.isUuid(f.id)) {
+                const match = existing.find((ex) => ex.id === f.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncDeviations(manager: any, productId: string, deviations: any[]): Promise<void> {
+        const repo = manager.getRepository(DeviationsEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(deviations.map((d) => d?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const d of deviations) {
+            const payload: any = {
+                productId,
+                deviationNumber: d.deviationNumber,
+                description: d.description,
+                referenceNote: d.referenceNote,
+                dateOpened: this.toDate(d.dateOpened),
+                dateClosed: this.toDate(d.dateClosed),
+                status: d.status,
+                impact: d.impact,
+                resolution: d.resolution,
+            };
+
+            if (this.isUuid(d.id)) {
+                const match = existing.find((ex) => ex.id === d.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncBatchRecords(manager: any, productId: string, records: any[]): Promise<void> {
+        const repo = manager.getRepository(BatchRecordsEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(records.map((r) => r?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const r of records) {
+            const payload: any = {
+                productId,
+                batchNumber: r.batchNumber,
+                manufactureDate: this.toDate(r.manufactureDate),
+                expiryDate: this.toDate(r.expiryDate),
+                quantity: r.quantity,
+                status: r.status,
+                releasedDate: this.toDate(r.releasedDate),
+                releaseNotes: r.releaseNotes,
+                qcOfficerId: this.isUuid(r.qcOfficerId) ? r.qcOfficerId : undefined,
+            };
+
+            if (this.isUuid(r.id)) {
+                const match = existing.find((ex) => ex.id === r.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncPackagingComponents(manager: any, productId: string, components: any[]): Promise<void> {
+        const repo = manager.getRepository(PackagingComponentsEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(components.map((c) => c?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const c of components) {
+            const payload: any = {
+                productId,
+                componentType: c.componentType,
+                componentNumberCode: c.componentNumberCode,
+                revision: c.revision,
+                revisionDate: this.toDate(c.revisionDate),
+                qaReviewDate: this.toDate(c.qaReviewDate),
+                description: c.description,
+                upcGtin: c.upcGtin,
+                specificationId: this.isUuid(c.specificationId) ? c.specificationId : undefined,
+                isCurrentVersion: c.isCurrentVersion,
+            };
+
+            if (this.isUuid(c.id)) {
+                const match = existing.find((ex) => ex.id === c.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncSampleRequirements(manager: any, productId: string, reqs: any[]): Promise<void> {
+        const repo = manager.getRepository(ProductSampleRequirementsEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(reqs.map((r) => r?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const r of reqs) {
+            const payload: any = {
+                productId,
+                packageSize: r.packageSize,
+                qtyForTesting: r.qtyForTesting,
+                qtyForIdTesting: r.qtyForIdTesting,
+                qtyForQc: r.qtyForQc,
+                qtyForRetains: r.qtyForRetains,
+                qtyForOtherSamples: r.qtyForOtherSamples,
+                noteForTesting: r.noteForTesting,
+                noteForQc: r.noteForQc,
+                noteForRetains: r.noteForRetains,
+                noteForOtherSamples: r.noteForOtherSamples,
+                notes: r.notes,
+            };
+
+            if (this.isUuid(r.id)) {
+                const match = existing.find((ex) => ex.id === r.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncSpecifications(manager: any, productId: string, specs: any[]): Promise<void> {
+        const repo = manager.getRepository(SpecificationsEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(specs.map((s) => s?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const s of specs) {
+            const payload: any = {
+                productId,
+                specificationType: s.specificationType,
+                documentNumber: s.documentNumber,
+                revision: s.revision,
+                revisionDate: this.toDate(s.revisionDate),
+                effectiveDate: this.toDate(s.effectiveDate),
+                description: s.description,
+                relatedSpecQty: s.relatedSpecQty,
+                isMaster: s.isMaster,
+                filePathOrReference: s.filePathOrReference,
+                isCurrentVersion: s.isCurrentVersion,
+                sourceOrganizationId: this.isUuid(s.sourceOrganizationId) ? s.sourceOrganizationId : undefined,
+                regulatoryReviewRequired: s.regulatoryReviewRequired,
+            };
+
+            if (this.isUuid(s.id)) {
+                const match = existing.find((ex) => ex.id === s.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
     }
 
     /**
@@ -1876,9 +2368,8 @@ export class ProductService {
 
         const product = productResult[0];
 
-        // Fetch organization roles
         const orgRoles = await manager.query(
-            `SELECT por.role_type, por.is_primary_for_role, por.notes,
+            `SELECT por.id, por.role_type, por.is_primary_for_role, por.notes,
                     o.organization_name as "organizationName"
              FROM product_organization_roles por
              LEFT JOIN organizations o ON por.organization_id = o.id
@@ -1886,19 +2377,19 @@ export class ProductService {
             [productId],
         );
 
-        // Fetch testing requirements
         const testingRequirements = await manager.query(
-            `SELECT test_type, is_required, frequency, uic_required, 
-                    uic_exempt_reason, ui_cert_expiry_date, certificate_validation_date,
-                    exemption_notes, comments
-             FROM product_testing_requirements 
-             WHERE product_id = $1`,
+            `SELECT ptr.id, ptr.test_type, ptr.is_required, ptr.frequency, ptr.testing_organization_id, ptr.uic_required, 
+                    ptr.uic_exempt_reason, ptr.ui_cert_expiry_date, ptr.certificate_validation_date,
+                    ptr.exemption_notes, ptr.comments,
+                    o.organization_name as testing_organization_name
+             FROM product_testing_requirements ptr
+             LEFT JOIN organizations o ON ptr.testing_organization_id = o.id
+             WHERE ptr.product_id = $1`,
             [productId],
         );
 
-        // Fetch specifications
         const specifications = await manager.query(
-            `SELECT specification_type, document_number, revision, revision_date,
+            `SELECT id, specification_type, document_number, revision, revision_date,
                     effective_date, description, related_spec_qty, is_master,
                     file_path_or_reference, is_current_version, regulatory_review_required
              FROM specifications 
@@ -1906,11 +2397,42 @@ export class ProductService {
             [productId],
         );
 
-        // Fetch packaging components
+        const sampleRequirements = await manager.query(
+            `SELECT id, package_size, qty_for_testing, qty_for_id_testing, qty_for_qc,
+                    qty_for_retains, qty_for_other_samples, note_for_testing, note_for_qc,
+                    note_for_retains, note_for_other_samples, notes
+             FROM product_sample_requirements
+             WHERE product_id = $1`,
+            [productId],
+        );
+
         const packagingComponents = await manager.query(
-            `SELECT component_type, component_number_code, revision, revision_date,
-                    qa_review_date, description, upc_gtin, is_current_version
+            `SELECT id, component_type, component_number_code, revision, revision_date,
+                    qa_review_date, description, upc_gtin, specification_id, is_current_version
              FROM packaging_components 
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        const batchRecords = await manager.query(
+            `SELECT id, batch_number, manufacture_date, expiry_date, quantity, status,
+                    released_date, release_notes, qc_officer_id
+             FROM batch_records
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        const deviations = await manager.query(
+            `SELECT id, deviation_number, description, reference_note, date_opened, date_closed,
+                    status, impact, resolution
+             FROM product_deviations
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        const changeControlForms = await manager.query(
+            `SELECT id, ccf_number, description, status, date_opened, date_closed
+             FROM change_control_forms
              WHERE product_id = $1`,
             [productId],
         );
@@ -1919,8 +2441,12 @@ export class ProductService {
             ...product,
             productOrganizationRoles: orgRoles || [],
             testingRequirements: testingRequirements || [],
+            sampleRequirements: sampleRequirements || [],
             specifications: specifications || [],
             packagingComponents: packagingComponents || [],
+            batchRecords: batchRecords || [],
+            deviations: deviations || [],
+            changeControlForms: changeControlForms || [],
         };
     }
 

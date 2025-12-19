@@ -1,19 +1,17 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
-import { ConfirmationService } from 'primeng/api';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { Dialog } from '@angular/cdk/dialog';
 import { Subject, takeUntil } from 'rxjs';
 import {
     ProductTestingRequirementsResponseDto,
     ProductTestingRequirementsService,
 } from '@/app/core/services/product-testing-requirements.service';
-import { OrganizationResponseDto } from '@qc/shared/dto';
 import {
     AddTestingRequirementDialogComponent,
     TestingRequirementData,
@@ -91,6 +89,7 @@ import {
 export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() deferSave: boolean = false;
     @Input() localRequirements: ProductTestingRequirementsResponseDto[] = [];
     @Input() serverRequirements: ProductTestingRequirementsResponseDto[] = [];
     @Input() loading: boolean = false;
@@ -108,7 +107,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     private destroy$ = new Subject<void>();
 
     get displayedRequirements(): ProductTestingRequirementsResponseDto[] {
-        return this.isCreateMode ? this.localRequirements : this.serverRequirements;
+        return this.isCreateMode || this.deferSave ? this.localRequirements : this.serverRequirements;
     }
 
     ngOnInit() {
@@ -123,9 +122,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     openTestingRequirementDialog(): void {
         const dialogRef = this.dialog.open(AddTestingRequirementDialogComponent);
         const componentInstance = dialogRef.componentInstance! as AddTestingRequirementDialogComponent;
+        (componentInstance as any).deferSave = this.deferSave;
 
         componentInstance.testingRequirementAdded.subscribe((data: TestingRequirementData) => {
-            if (this.isCreateMode || !this.productId) {
+            if (this.isCreateMode || this.deferSave || !this.productId) {
                 const newTestingRequirement: ProductTestingRequirementsResponseDto = {
                     id: 'temp-' + Date.now(),
                     productId: this.productId || '',
@@ -139,6 +139,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     certificateValidationDate: data.certificateValidationDate || undefined,
                     exemptionNotes: data.exemptionNotes || '',
                     comments: data.comments || '',
+                    testingOrganizationDraft: (data as any).testingOrganizationDraft,
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 };
@@ -203,10 +204,30 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     certificateValidationDate: data.certificateValidationDate || undefined,
                     exemptionNotes: data.exemptionNotes || '',
                     comments: data.comments || '',
+                    testingOrganizationDraft: (data as any).testingOrganizationDraft,
                     updatedAt: new Date(),
                 };
 
                 // Remove old and add updated
+                this.localRequirementRemoved.emit(item.id);
+                this.localRequirementAdded.emit(updatedRequirement);
+                dialogRef.close();
+            } else if (this.deferSave) {
+                const updatedRequirement: ProductTestingRequirementsResponseDto = {
+                    ...item,
+                    testType: data.testType,
+                    isRequired: data.isRequired,
+                    frequency: data.frequency,
+                    testingOrganizationId: data.testingOrganizationId || '',
+                    uicRequired: data.uicRequired,
+                    uicExemptReason: data.uicExemptReason || '',
+                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
+                    certificateValidationDate: data.certificateValidationDate || undefined,
+                    exemptionNotes: data.exemptionNotes || '',
+                    comments: data.comments || '',
+                    updatedAt: new Date(),
+                };
+
                 this.localRequirementRemoved.emit(item.id);
                 this.localRequirementAdded.emit(updatedRequirement);
                 dialogRef.close();
@@ -262,6 +283,8 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
             acceptButtonStyleClass: 'p-button-danger',
             accept: () => {
                 if (this.isCreateMode) {
+                    this.localRequirementRemoved.emit(id);
+                } else if (this.deferSave) {
                     this.localRequirementRemoved.emit(id);
                 } else if (this.productId) {
                     this.testingRequirementsService
