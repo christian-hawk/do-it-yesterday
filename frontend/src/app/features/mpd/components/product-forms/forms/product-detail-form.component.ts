@@ -740,12 +740,30 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     }
 
     onLocalRoleUpdated(updatedRole: LocalProductOrganizationRole): void {
-        this.formData.update((current) => ({
-            ...current,
-            localOrganizationRoles: current.localOrganizationRoles.map((role) =>
+        this.formData.update((current) => {
+            let updatedRoles = current.localOrganizationRoles.map((role) =>
                 role.id === updatedRole.id ? updatedRole : role,
-            ),
-        }));
+            );
+
+            // If the updated role is now primary, unset primary for others of the same type
+            if (updatedRole.isPrimaryForRole && updatedRole.roleType) {
+                updatedRoles = updatedRoles.map((role) => {
+                    if (
+                        role.id !== updatedRole.id &&
+                        role.roleType === updatedRole.roleType &&
+                        role.isPrimaryForRole
+                    ) {
+                        return { ...role, isPrimaryForRole: false };
+                    }
+                    return role;
+                });
+            }
+
+            return {
+                ...current,
+                localOrganizationRoles: updatedRoles,
+            };
+        });
     }
 
     onServerRoleAdded(role: LocalProductOrganizationRole): void {
@@ -761,11 +779,27 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
     onServerRoleUpdated(updatedRole: LocalProductOrganizationRole): void {
         this.formData.update((current) => {
+            let updatedRoles = current.serverOrganizationRoles.map((role) =>
+                role.id === updatedRole.id ? updatedRole : role,
+            );
+
+            // If the updated role is now primary, unset primary for others of the same type
+            if (updatedRole.isPrimaryForRole && updatedRole.roleType) {
+                updatedRoles = updatedRoles.map((role) => {
+                    if (
+                        role.id !== updatedRole.id &&
+                        role.roleType === updatedRole.roleType &&
+                        role.isPrimaryForRole
+                    ) {
+                        return { ...role, isPrimaryForRole: false };
+                    }
+                    return role;
+                });
+            }
+
             const updated = {
                 ...current,
-                serverOrganizationRoles: current.serverOrganizationRoles.map((role) =>
-                    role.id === updatedRole.id ? updatedRole : role,
-                ),
+                serverOrganizationRoles: updatedRoles,
             };
             return updated;
         });

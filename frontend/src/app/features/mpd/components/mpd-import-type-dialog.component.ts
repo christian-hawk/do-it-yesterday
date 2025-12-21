@@ -427,10 +427,21 @@ export class MpdImportTypeDialogComponent implements OnInit {
                     }));
                     this.products.set(productOptions);
 
-                    // Set current version from first product
+
+                    // Set current version from maximum version across all products
                     if (productOptions.length > 0) {
-                        this.currentProductVersion = productOptions[0].currentVersion;
-                        this.calculateNextVersions(productOptions[0].versionMajor, productOptions[0].versionMinor);
+                        // Find product with max version
+                        const maxVersionProduct = productOptions.reduce((prev: ProductOption, current: ProductOption) => {
+                            if (current.versionMajor > prev.versionMajor) {
+                                return current;
+                            } else if (current.versionMajor === prev.versionMajor) {
+                                return current.versionMinor > prev.versionMinor ? current : prev;
+                            }
+                            return prev;
+                        }, productOptions[0]);
+
+                        this.currentProductVersion = maxVersionProduct.currentVersion;
+                        this.calculateNextVersions(maxVersionProduct.versionMajor, maxVersionProduct.versionMinor);
                     }
 
                     this.loadingProducts = false;
