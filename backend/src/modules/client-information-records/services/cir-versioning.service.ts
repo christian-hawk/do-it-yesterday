@@ -251,38 +251,62 @@ export class CirVersioningService {
             await manager.save('cir_version_changes', changes);
             this.logger.log(`Tracked ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
 
-            try {
-                const categorySummary = changes.reduce((acc, change) => {
-                    const category = change.changeCategory || ChangeCategory.OTHER;
-                    acc[category] = (acc[category] || 0) + 1;
-                    return acc;
-                }, {} as Record<string, number>);
-
-                await this.auditLogService.logUserAction(
-                    userId || '',
-                    'client_information_record',
-                    newRecordId,
-                    AuditAction.CIR_VERSION_UPDATED,
-                    AuditOutcome.SUCCESS,
-                    {
-                        versionMajor,
-                        versionMinor,
-                        versionString: `${versionMajor}.${versionMinor}`,
-                        changeCount: changes.length,
-                        categorySummary,
-                        hasBasicInfoChanges: changes.some(c => c.changeCategory === ChangeCategory.BASIC_INFO),
-                        hasProductChanges: changes.some(c => c.changeCategory === ChangeCategory.PRODUCTS),
-                        hasOrganizationChanges: changes.some(c => c.changeCategory === ChangeCategory.ORGANIZATIONS),
-                        hasContactChanges: changes.some(c => c.changeCategory === ChangeCategory.CONTACTS),
-                        hasProcessConfigChanges: changes.some(c => c.changeCategory === ChangeCategory.PROCESS_CONFIG),
-                    },
-                );
-                this.logger.log(`Audit log created for CIR version ${versionMajor}.${versionMinor}`);
-            } catch (auditError) {
-                this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
-            }
+            await this.logVersionUpdateAudit(
+                userId,
+                newRecordId,
+                versionMajor,
+                versionMinor,
+                changes
+            );
         } else {
             this.logger.log(`No changes detected for version ${versionMajor}.${versionMinor}`);
+        }
+    }
+
+    /**
+     * Public method to log audit event for version update
+     * Exposed so ClientInformationRecordService can call it directly
+     */
+    async logVersionUpdateAudit(
+        userId: string | null | undefined,
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        changes: Partial<CirVersionChangeEntity>[],
+    ): Promise<void> {
+        try {
+            const categorySummary = changes.reduce((acc, change) => {
+                const category = change.changeCategory || ChangeCategory.OTHER;
+                acc[category] = (acc[category] || 0) + 1;
+                return acc;
+            }, {} as Record<string, number>);
+
+            // Extract changed field names for the audit log payload (unique list)
+            const changedFields = Array.from(new Set(changes.map(c => c.fieldName).filter(f => f)));
+
+            await this.auditLogService.logUserAction(
+                userId || '',
+                'client_information_record',
+                recordId,
+                AuditAction.CIR_VERSION_UPDATED,
+                AuditOutcome.SUCCESS,
+                {
+                    versionMajor,
+                    versionMinor,
+                    versionString: `${versionMajor}.${versionMinor}`,
+                    changeCount: changes.length,
+                    categorySummary,
+                    changedFields, // Added list of changed fields
+                    hasBasicInfoChanges: changes.some(c => c.changeCategory === ChangeCategory.BASIC_INFO),
+                    hasProductChanges: changes.some(c => c.changeCategory === ChangeCategory.PRODUCTS),
+                    hasOrganizationChanges: changes.some(c => c.changeCategory === ChangeCategory.ORGANIZATIONS),
+                    hasContactChanges: changes.some(c => c.changeCategory === ChangeCategory.CONTACTS),
+                    hasProcessConfigChanges: changes.some(c => c.changeCategory === ChangeCategory.PROCESS_CONFIG),
+                },
+            );
+            this.logger.log(`Audit log created for CIR version ${versionMajor}.${versionMinor}`);
+        } catch (auditError) {
+            this.logger.error(`Failed to create audit log for version ${versionMajor}.${versionMinor}`, auditError);
         }
     }
 

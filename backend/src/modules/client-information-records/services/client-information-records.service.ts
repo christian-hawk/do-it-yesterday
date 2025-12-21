@@ -322,6 +322,14 @@ export class ClientInformationRecordService {
 
             if (changes.length > 0) {
                 await this.clientInformationRecordRepository.manager.save('cir_version_changes', changes);
+
+                await this.cirVersioningService.logVersionUpdateAudit(
+                    userId,
+                    id,
+                    updatedClientRecord.versionMajor,
+                    updatedClientRecord.versionMinor,
+                    changes,
+                );
             }
         }
 
