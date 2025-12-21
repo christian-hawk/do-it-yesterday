@@ -290,7 +290,7 @@ def test_ocr_uses_to_markdown_method(mock_env, mock_aws_clients, sample_textract
     mock_aws_clients['document'].to_markdown.assert_called_once()
 
 
-def test_ocr_uses_layout_and_signatures_features(mock_env, mock_aws_clients, step_functions_event):
+def test_ocr_uses_correct_features(mock_env, mock_aws_clients, step_functions_event):
     """Test that OCR enables LAYOUT and SIGNATURES features for better markdown extraction."""
     from src.lambdas.ocr_task.handler import lambda_handler
     from textractor.data.constants import TextractFeatures
