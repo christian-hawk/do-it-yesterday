@@ -7,7 +7,7 @@ import { Button } from 'primeng/button';
 import { Toast } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
 import { Tooltip } from 'primeng/tooltip';
-import { Subject } from 'rxjs';
+import { Subject, firstValueFrom } from 'rxjs';
 import { takeUntil, map, take } from 'rxjs/operators';
 
 import { FormManagerService } from '../core/form-manager.service';
@@ -853,9 +853,14 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
                 life: 3000,
             });
 
-            this.formManagerService.formData$.pipe(take(1)).subscribe((formData) => {
-                this.formManagerService.setBaselineData(formData);
-            });
+            const formData = await firstValueFrom(this.formManagerService.formData$.pipe(take(1)));
+            this.formManagerService.setBaselineData(formData);
+
+            if (recordId && !isCreating) {
+                await this.router.navigate(['/clients/records', recordId], {
+                    replaceUrl: true,
+                });
+            }
         } catch (error) {
             this.messageService.add({
                 severity: 'error',

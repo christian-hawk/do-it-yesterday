@@ -100,12 +100,10 @@ import { CanAccessDirective } from '@/app/shared/directives';
                     >
                     </qc-process-configs-tab>
 
-                    <qc-cir-version-history 
-                        *ngIf="activeTab() === 'history'" 
+                    <qc-cir-version-history
+                        *ngIf="activeTab() === 'history'"
                         [clientRecordId]="clientRecordId()"
-                        [versionHistory]="versionHistory()"
-                        [loadingVersionHistory]="loadingVersionHistory()">
-                    </qc-cir-version-history>
+                    />
                 </div>
             </div>
         </div>
@@ -163,8 +161,6 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     });
     loadingStatistics = signal<boolean>(false);
 
-    versionHistory = signal<any[]>([]);
-    loadingVersionHistory = signal<boolean>(false);
 
     recordId = signal<string | null>(null);
     clientRecordId = signal<string>('');
@@ -226,7 +222,6 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     private loadStatistics(id: string): void {
         this.loadingStatistics.set(true);
-        this.loadingVersionHistory.set(true);
 
         forkJoin({
             products: this.clientRecordsService.getProductsForClient(id).pipe(
@@ -285,10 +280,6 @@ export class ClientInformationRecordDetailComponent implements OnInit {
                 map((details) => (Array.isArray(details) ? details.length : 0)),
                 catchError(() => of(0)),
             ),
-            versionHistory: this.clientRecordsService.getVersionHistory(id).pipe(
-                map((versions) => (Array.isArray(versions) ? versions : [])),
-                catchError(() => of([])),
-            ),
         }).subscribe({
             next: (results) => {
                 const processConfigsTotal =
@@ -322,14 +313,11 @@ export class ClientInformationRecordDetailComponent implements OnInit {
                     },
                 });
 
-                this.versionHistory.set(results.versionHistory);
                 this.loadingStatistics.set(false);
-                this.loadingVersionHistory.set(false);
             },
             error: (error) => {
                 console.error('Error loading statistics:', error);
                 this.loadingStatistics.set(false);
-                this.loadingVersionHistory.set(false);
             },
         });
     }

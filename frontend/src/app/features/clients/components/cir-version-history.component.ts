@@ -1,12 +1,11 @@
-import { Component, Input, OnInit, inject, signal } from '@angular/core';
+import { Component, Input, OnChanges, OnInit, SimpleChanges, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { APP_CONFIG } from '@environments/environment';
 import { ButtonModule } from 'primeng/button';
 import { AccordionModule } from 'primeng/accordion';
 import { TagModule } from 'primeng/tag';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { firstValueFrom } from 'rxjs';
+import { ClientRecordsService } from '@/app/core/services/client-records.service';
 
 interface VersionInfo {
     id: string;
@@ -37,7 +36,7 @@ interface VersionChange {
             <div class="flex items-center justify-between mb-6">
                 <h3 class="text-xl font-semibold text-gray-900">Version History</h3>
                 <p-button
-                    *ngIf="!showHistory() && !loadingVersionHistory"
+                    *ngIf="!showHistory()"
                     label="Show History"
                     icon="pi pi-history"
                     severity="secondary"
@@ -57,11 +56,11 @@ interface VersionChange {
                 />
             </div>
 
-            <div *ngIf="(loading() || loadingVersionHistory) && !showHistory()" class="flex justify-center py-8">
+            <div *ngIf="loading()" class="flex justify-center py-8">
                 <p-progressSpinner styleClass="w-12 h-12" />
             </div>
 
-            <div *ngIf="showHistory() && versions().length === 0" class="text-center py-8 text-gray-500">
+            <div *ngIf="showHistory() && !loading() && versions().length === 0" class="text-center py-8 text-gray-500">
                 <span class="material-symbols-outlined text-4xl mb-2">history</span>
                 <p>No version history available</p>
             </div>
@@ -352,12 +351,10 @@ interface VersionChange {
 
     ],
 })
-export class CirVersionHistoryComponent implements OnInit {
+export class CirVersionHistoryComponent implements OnInit, OnChanges {
     @Input() clientRecordId!: string;
-    @Input() versionHistory: any[] = [];
-    @Input() loadingVersionHistory: boolean = false;
 
-    private readonly http = inject(HttpClient);
+    private readonly clientRecordsService = inject(ClientRecordsService);
 
     versions = signal<VersionInfo[]>([]);
     versionChanges = signal<Record<string, VersionChange[]>>({});
@@ -367,44 +364,30 @@ export class CirVersionHistoryComponent implements OnInit {
     showHistory = signal(false);
 
     ngOnInit(): void {
-        // Set versions from input data
-        if (this.versionHistory && this.versionHistory.length > 0) {
-            // Transform input data to ensure it has proper IDs
-            const transformedVersions = this.versionHistory.map((v: any) => {
-                const versionString = v.versionString || v.version_string || `${v.versionMajor || v.version_major}.${v.versionMinor || v.version_minor}`;
-                return {
-                    id: versionString, // Use versionString as unique ID
-                    versionMajor: v.versionMajor || v.version_major,
-                    versionMinor: v.versionMinor || v.version_minor,
-                    versionString: versionString,
-                    versionCreatedAt: v.versionCreatedAt || v.version_created_at,
-                    versionCreatedBy: v.versionCreatedBy || v.version_created_by,
-                    creatorEmail: v.creatorEmail || v.creator_email,
-                };
-            });
-            this.versions.set(transformedVersions);
-            this.showHistory.set(true);
-        }
+        if (!this.clientRecordId) return;
+        this.showHistory.set(true);
+        void this.loadVersionHistory();
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        const newId = changes['clientRecordId']?.currentValue;
+        if (!newId || changes['clientRecordId']?.firstChange) return;
+
+        this.versions.set([]);
+        this.versionChanges.set({});
+        this.expandedVersionId.set(null);
+        this.showHistory.set(true);
+        void this.loadVersionHistory();
     }
 
     async loadVersionHistory(): Promise<void> {
+        if (!this.clientRecordId) return;
+
         this.loading.set(true);
         this.showHistory.set(true);
 
         try {
-            const response = await firstValueFrom(
-                this.http.get<any>(
-                    `${APP_CONFIG.apiUrl}/client-information-records/${this.clientRecordId}/versions`
-                )
-            );
-
-            // Handle both wrapped (with data/meta) and unwrapped API responses
-            const versionsData = response?.data || response;
-
-            // Ensure it's an array
-            const versions = Array.isArray(versionsData) ? versionsData : [];
-
-
+            const versions = await firstValueFrom(this.clientRecordsService.getVersionHistory(this.clientRecordId));
             const transformedVersions = versions.map((v: any) => {
                 const versionString = v.versionString || v.version_string || `${v.versionMajor || v.version_major}.${v.versionMinor || v.version_minor}`;
                 const versionId = versionString;
@@ -469,18 +452,9 @@ export class CirVersionHistoryComponent implements OnInit {
         this.loadingChanges.set(true);
 
         try {
-            const response = await firstValueFrom(
-                this.http.get<any>(
-                    `${APP_CONFIG.apiUrl}/client-information-records/${this.clientRecordId}/versions/${version.versionMajor}/${version.versionMinor}/changes`
-                )
+            const changes = await firstValueFrom(
+                this.clientRecordsService.getVersionChanges(this.clientRecordId, version.versionMajor, version.versionMinor),
             );
-
-
-            // Handle both wrapped (with data/meta) and unwrapped API responses
-            const changesData = response?.data || response;
-
-            // Ensure it's an array
-            const changes = Array.isArray(changesData) ? changesData : [];
 
             // Transform snake_case to camelCase if needed
             const transformedChanges = changes.map((c: any) => ({
