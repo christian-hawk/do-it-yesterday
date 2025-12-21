@@ -51,6 +51,18 @@
             "Resource": "${llm_lambda_arn}",
             "ResultPath": "$.llmResult",
             "Next": "ValidationTask",
+            "Retry": [
+                {
+                    "ErrorEquals": [
+                        "GeminiRateLimitError"
+                    ],
+                    "IntervalSeconds": 40,
+                    "MaxAttempts": 50,
+                    "BackoffRate": 1.5,
+                    "JitterStrategy": "FULL",
+                    "MaxDelaySeconds": 90
+                }
+            ],
             "Catch": [
                 {
                     "ErrorEquals": [

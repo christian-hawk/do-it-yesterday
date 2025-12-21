@@ -3,11 +3,15 @@ import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { SpecificationsRepository } from '../repositories';
 import { SpecificationsEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
+import { S3Service } from '@qc/modules/common/services';
 import { DocumentComparisonQueryDto, DocumentComparisonResponseDto } from '../dto/document-comparison.dto';
 
 @Injectable()
 export class SpecificationsService {
-    constructor(private readonly specificationsRepository: SpecificationsRepository) {}
+    constructor(
+        private readonly specificationsRepository: SpecificationsRepository,
+        private readonly s3Service: S3Service,
+    ) {}
 
     async create(data: Partial<SpecificationsEntity>): Promise<SpecificationsEntity> {
         const specification = this.specificationsRepository.create(data);
@@ -64,6 +68,27 @@ export class SpecificationsService {
     async remove(id: string): Promise<void> {
         const specification = await this.findOne(id);
         await this.specificationsRepository.remove(specification);
+    }
+
+    async getDocumentDownloadUrl(specificationId: string): Promise<{ url: string; filename: string; expiresIn: number }> {
+        const urlExpirationInSeconds = 3600; // 1 hour
+        const specification = await this.findOne(specificationId);
+
+        if (!specification.filePathOrReference) {
+            throw new NotFoundException('No document associated with this specification');
+        }
+
+        // Extract filename from S3 URI or use document number as fallback
+        const s3Uri = specification.filePathOrReference;
+        const filename = s3Uri.split('/').pop() || `${specification.documentNumber}.pdf`;
+
+        const url = await this.s3Service.getSignedDownloadUrl(s3Uri, urlExpirationInSeconds);
+
+        return {
+            url,
+            filename,
+            expiresIn: urlExpirationInSeconds,
+        };
     }
 
     async findAllForComparison(query: DocumentComparisonQueryDto): Promise<PaginatedResult<DocumentComparisonResponseDto>> {

@@ -5,6 +5,8 @@ import puppeteer from 'puppeteer';
 import { ProductEntity } from '@qc/modules/products/entities/product.entity';
 import { ShipmentDocumentEntity } from '../entities/shipment-document.entity';
 import { DocumentParsedFieldEntity } from '../entities/document-parsed-field.entity';
+import { SignatureDataForPdfDto } from '@qc/modules/users/dto/user-signature.dto';
+import { PdfGeneratorService } from './pdf-generator.service';
 
 interface PackagingInspectionFormData {
     // Section 1: Receiving
@@ -40,7 +42,8 @@ export class PackagingInspectionPdfService {
         private readonly shipmentDocumentsRepository: Repository<ShipmentDocumentEntity>,
         @InjectRepository(DocumentParsedFieldEntity)
         private readonly documentParsedFieldsRepository: Repository<DocumentParsedFieldEntity>,
-    ) {}
+        private readonly pdfGeneratorService: PdfGeneratorService,
+    ) { }
 
     /**
      * Generate packaging inspection HTML
@@ -49,6 +52,7 @@ export class PackagingInspectionPdfService {
         shipmentId: string,
         productId: string,
         formData: PackagingInspectionFormData,
+        signatureData: SignatureDataForPdfDto | null = null,
     ): Promise<string> {
         // Fetch product details
         const product = await this.productRepository.findOne({
@@ -121,6 +125,9 @@ export class PackagingInspectionPdfService {
         const labelCodeField = parsedFields.find((f) => f.fieldKey === 'label_code');
         const labelCode = labelCodeField?.valueText || 'N/A';
 
+        // Build signature block HTML
+        const signatureBlockHtml = this.pdfGeneratorService.buildSignatureBlockHtml(signatureData);
+
         // Build template data
         const templateData = this.buildTemplateData(product, formData, {
             receivingDate,
@@ -132,7 +139,7 @@ export class PackagingInspectionPdfService {
         });
 
         // Build HTML template
-        const html = this.buildHtmlTemplate(templateData);
+        const html = this.buildHtmlTemplate(templateData, signatureBlockHtml);
 
         return html;
     }
@@ -207,7 +214,7 @@ export class PackagingInspectionPdfService {
             meetsUniqueIdentifierCertificateNo: formData.meetsUniqueIdentifierCertificate === 'No' ? 'x' : '',
             approvedBy: formData.approvedBy || 'N/A',
             signatureReason: formData.signatureReason || 'N/A',
-            recordApprovalDate: formData.recordApprovalDate || 'N/A',
+            recordApprovalDate: this.pdfGeneratorService.formatSigningDateTime(new Date()) || 'N/A',
 
             // Metadata
             generatedDate: new Date().toLocaleDateString('en-US', {
@@ -222,7 +229,7 @@ export class PackagingInspectionPdfService {
     /**
      * Build HTML template
      */
-    private buildHtmlTemplate(data: Record<string, any>): string {
+    private buildHtmlTemplate(data: Record<string, any>, signatureBlockHtml: string): string {
         return `
 <!DOCTYPE html>
 <html>
@@ -413,7 +420,7 @@ export class PackagingInspectionPdfService {
     </div>
 
     <!-- Section 1 - Receiving -->
-    <div class="section-header">Section 1 - Receiving</div>
+    <div class="section-header" style="margin-top: 20px;">Section 1 - Receiving</div>
     <div class="field-row">
         <span class="field-label">Receiving Date:</span>
         <span class="field-value">${data.receivingDate || ''}</span>
@@ -450,7 +457,7 @@ export class PackagingInspectionPdfService {
     </div>
 
     <!-- Section 2 - Product Inspection -->
-    <div class="section-header">Section 2 - Product Inspection</div>
+    <div class="section-header" style="margin-top: 20px;">Section 2 - Product Inspection</div>
     <div class="checkbox-row">
         <span class="field-label">Product Visual Inspection Found to be Acceptable</span><br>
         <span style="font-size: 8pt;">(i.e. no visible defects (e.g., missing cap, missing labels, cracked primary packaging))</span>
@@ -493,7 +500,7 @@ export class PackagingInspectionPdfService {
         </tbody>
     </table>
     
-    <div class="signature-section">
+    <div class="signature-section" >
         <div class="sig-left">
             <span class="field-label">Inspected by:</span>
             <span class="field-value">${data.inspectedBy || ''}</span>
@@ -505,7 +512,7 @@ export class PackagingInspectionPdfService {
     </div>
 
     <!-- Section 3 - Packaging Component Codes -->
-    <div class="section-header">Section 3 - Packaging Component Codes</div>
+    <div class="section-header" style="margin-top: 20px;">Section 3 - Packaging Component Codes</div>
     <div class="field-row">
         <span class="field-label">Primary Front Label Code:</span>
         <span class="field-value">${data.primaryFrontLabelCode || ''}</span>
@@ -538,7 +545,7 @@ export class PackagingInspectionPdfService {
     </div>
 
     <!-- Section 4 - QCO Packaging Component Approvals -->
-    <div class="section-header">Section 4 - QCO Packaging Component Approvals</div>
+    <div class="section-header" style="margin-top: 20px;">Section 4 - QCO Packaging Component Approvals</div>
     <div class="approval-row">
         <span class="approval-label">Meets Unique Identifier Certificate (as per QR-018):</span>
         <span class="approval-checkboxes">
@@ -546,10 +553,10 @@ export class PackagingInspectionPdfService {
             <span class="checkbox ${data.meetsUniqueIdentifierCertificateNo ? 'checked' : ''}"></span> No
         </span>
     </div>
-    <div class="signature-section">
+    <div class="signature-section" style="margin-top: 20px;">
         <div class="sig-left">
             <span class="field-label">Approved by:</span>
-            <span class="field-value">${data.approvedBy || ''}</span>
+            <span class="field-value">${signatureBlockHtml}</span>
         </div>
         <div class="sig-right">
             <span class="field-label">Date:</span>

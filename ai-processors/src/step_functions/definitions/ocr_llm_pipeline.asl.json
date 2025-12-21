@@ -106,6 +106,18 @@
             "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:doc-type-validation-task",
             "ResultPath": "$.docTypeValidation",
             "Next": "OCRTask",
+            "Retry": [
+                {
+                    "ErrorEquals": [
+                        "ProvisionedThroughputExceededException"
+                    ],
+                    "IntervalSeconds": 2,
+                    "MaxAttempts": 50,
+                    "BackoffRate": 2,
+                    "JitterStrategy": "FULL",
+                    "MaxDelaySeconds": 60
+                }
+            ],
             "Catch": [
                 {
                     "ErrorEquals": [
@@ -121,6 +133,18 @@
             "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:ocr-task",
             "ResultPath": "$.ocrResult",
             "Next": "OCRTaskMap",
+            "Retry": [
+                {
+                    "ErrorEquals": [
+                        "ProvisionedThroughputExceededException"
+                    ],
+                    "IntervalSeconds": 2,
+                    "MaxAttempts": 50,
+                    "BackoffRate": 2,
+                    "JitterStrategy": "FULL",
+                    "MaxDelaySeconds": 60
+                }
+            ],
             "Catch": [
                 {
                     "ErrorEquals": [
@@ -148,6 +172,18 @@
             "Resource": "arn:aws:lambda:eu-central-1:000000000000:function:llm-task",
             "ResultPath": "$.llmResult",
             "Next": "ValidationTask",
+            "Retry": [
+                {
+                    "ErrorEquals": [
+                        "GeminiRateLimitError"
+                    ],
+                    "IntervalSeconds": 40,
+                    "MaxAttempts": 50,
+                    "BackoffRate": 1.5,
+                    "JitterStrategy": "FULL",
+                    "MaxDelaySeconds": 90
+                }
+            ],
             "Catch": [
                 {
                     "ErrorEquals": [
