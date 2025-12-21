@@ -311,5 +311,5 @@ def test_ocr_uses_layout_and_signatures_features(mock_env, mock_aws_clients, ste
 
     assert TextractFeatures.LAYOUT in features
     assert TextractFeatures.SIGNATURES in features
-    assert TextractFeatures.TABLES in features
+    assert TextractFeatures.TABLES not in features
     assert TextractFeatures.FORMS in features
