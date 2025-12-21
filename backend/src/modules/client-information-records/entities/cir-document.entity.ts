@@ -63,6 +63,10 @@ export class CirDocumentEntity {
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_started_at' })
     mlProcessingStartedAt: Date | null;
 
+    @ApiProperty({ description: 'Configuration for version upgrade (e.g. target version, major upgrade)' })
+    @Column({ type: 'jsonb', nullable: true, name: 'version_config' })
+    versionConfig: any | null;
+
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_completed_at' })
     mlProcessingCompletedAt: Date | null;
 

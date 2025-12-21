@@ -58,7 +58,7 @@ interface UpdateClientInformationRecordData
 @Injectable()
 export class ClientInformationRecordService {
     private readonly logger = new Logger(ClientInformationRecordService.name);
-    private readonly versionConfigCache = new Map<string, { targetVersionMajor?: number; targetVersionMinor?: number; upgradeMajor?: boolean }>();
+
 
     constructor(
         private readonly clientInformationRecordRepository: ClientInformationRecordRepository,
@@ -264,7 +264,7 @@ export class ClientInformationRecordService {
             const changes: any[] = [];
 
 
-            this.cirVersioningService['trackBasicInfoChanges'](
+            this.cirVersioningService.trackBasicInfoChanges(
                 changes,
                 oldDataForTracking,
                 updatedClientRecord,
@@ -944,10 +944,10 @@ export class ClientInformationRecordService {
 
             this.logger.log(`CIR document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
 
-            // Cache version config for use in ML callback
-            if (versionConfig && (versionConfig.targetVersionMajor !== undefined || versionConfig.upgradeMajor !== undefined)) {
-                this.versionConfigCache.set(doc.id, versionConfig);
-                this.logger.log(`Cached version config for document ${doc.id}: ${JSON.stringify(versionConfig)}`);
+            // Store version configuration in the document record for stateless retrieval during callback
+            if (versionConfig) {
+                await this.cirDocumentsRepository.update({ id: doc.id } as any, { versionConfig } as any);
+                this.logger.log(`Persisted version config for document ${doc.id}: ${JSON.stringify(versionConfig)}`);
             }
 
             return {
@@ -1022,21 +1022,13 @@ export class ClientInformationRecordService {
                     this.logger.log(`Using existing client information record ID: ${finalClientRecordId}`);
                 }
 
-                // Retrieve cached version config if exists
-                const versionConfig = this.versionConfigCache.get(documentId);
+                // Retrieve persisted version config from document
+                const versionConfig = (doc as any).versionConfig;
                 if (versionConfig) {
-                    this.logger.log(`Retrieved version config for document ${documentId}: ${JSON.stringify(versionConfig)}`);
+                    this.logger.log(`Retrieved version config from document ${documentId}: ${JSON.stringify(versionConfig)}`);
                 }
 
-                // Store extracted data in database (this will create the client record if it doesn't exist)
-                // Returns the actual client record ID used (may differ if found by document_number)
                 const actualClientRecordId = await this.storeExtractedData(finalClientRecordId, extractedData, (doc as any).uploadedBy, versionConfig, (doc as any).mlJobId);
-
-                // Clear cached version config after use
-                if (versionConfig) {
-                    this.versionConfigCache.delete(documentId);
-                    this.logger.log(`Cleared version config cache for document ${documentId}`);
-                }
 
                 // Update document with client_information_record_id and mark as parsed
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;

@@ -28,13 +28,6 @@ import { NotificationType, NotificationCategory, NotificationPriority } from '@q
 @Injectable()
 export class ProductService {
     private readonly logger = new Logger(ProductService.name);
-    private readonly versionConfigCache = new Map<string, {
-        clientRecordId?: string;
-        targetVersionMajor?: number;
-        targetVersionMinor?: number;
-        upgradeMajor?: boolean;
-        isCreateNew?: boolean;
-    }>();
 
     constructor(
         private readonly productRepository: ProductRepository,
@@ -807,12 +800,12 @@ export class ProductService {
 
             this.logger.log(`MPD document sent to ML pipeline: ${doc.id}, Job ID: ${mlResponse.jobId}`);
 
-            // Cache version config for use in ML callback
-            if (versionConfig && (versionConfig.clientRecordId || versionConfig.targetVersionMajor !== undefined || versionConfig.upgradeMajor !== undefined || versionConfig.isCreateNew)) {
-                // Add userId to version config for notification purposes
+            // Store version configuration in the document record for stateless retrieval during callback
+            if (versionConfig) {
+                // Add userId to version config for notification and audit purposes
                 const configWithUserId = { ...versionConfig, userId };
-                this.versionConfigCache.set(doc.id, configWithUserId);
-                this.logger.log(`Cached version config for document ${doc.id}: ${JSON.stringify(configWithUserId)}`);
+                await this.mpdDocumentsRepository.update({ id: doc.id } as any, { versionConfig: configWithUserId } as any);
+                this.logger.log(`Persisted version config for document ${doc.id}: ${JSON.stringify(configWithUserId)}`);
             }
 
             return {
@@ -874,22 +867,15 @@ export class ProductService {
                 this.logger.log(`Downloading extracted data from: ${payload.resultUrl}`);
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
-                // Retrieve cached version config if exists
-                const versionConfig = this.versionConfigCache.get(documentId);
+                // Retrieve persisted version config from document
+                const versionConfig = (doc as any).versionConfig;
                 if (versionConfig) {
-                    this.logger.log(`Retrieved version config for document ${documentId}: ${JSON.stringify(versionConfig)}`);
+                    this.logger.log(`Retrieved version config from document ${documentId}: ${JSON.stringify(versionConfig)}`);
                 }
-
 
                 const mlJobId = doc.mlJobId || payload.jobId;
                 this.logger.log(`Using mlJobId for document tracking: ${mlJobId}`);
                 await this.storeExtractedData(extractedData, versionConfig, mlJobId);
-
-                // Clear cached version config after use
-                if (versionConfig) {
-                    this.versionConfigCache.delete(documentId);
-                    this.logger.log(`Cleared version config cache for document ${documentId}`);
-                }
 
                 // Update document and mark as parsed
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ClientInformationRecordRepository } from '../repositories';
+import { ClientInformationRecordRepository } from '../repositories/client-information-record.repository';
 import { CirVersionChangeRepository } from '../repositories/cir-version-change.repository';
-import { ChangeType, ChangeCategory, CirVersionChangeEntity } from '../entities';
+import { ChangeType, ChangeCategory, CirVersionChangeEntity } from '../entities/cir-version-change.entity';
 import { EntityManager } from 'typeorm';
 import { AuditLogService } from '@qc/modules/audit/services';
 import { AuditAction, AuditOutcome } from '@qc/modules/audit/enums';
@@ -287,7 +287,7 @@ export class CirVersioningService {
     }
 
 
-    private trackBasicInfoChanges(
+    public trackBasicInfoChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldData: any,
         newData: any,
@@ -794,49 +794,29 @@ export class CirVersioningService {
                 { key: 'certificate_of_destruction_req', label: 'Certificate of Destruction Required' },
                 { key: 'notes', label: 'Notes' },
             ],
+            shipping: [
+                { key: 'carrier_organization_id', label: 'Carrier Organization' },
+                { key: 'notes', label: 'Notes' },
+            ]
         };
 
-        const configLabels = {
+        const configLabels: Record<string, string> = {
             disposition: 'Disposition Process',
             complaints: 'Complaints Process',
             pv: 'PV Process',
+            hcLotRelease: 'HC Lot Release Process',
+            tempExcursion: 'Temp Excursion Process',
             recall: 'Recall Process',
             returns: 'Returns Process',
             destruction: 'Destruction Process',
-            hcLotRelease: 'Hc Lot Release Process',
-            tempExcursion: 'Temperature Excursion Process',
-        };
-
-        const getOrganizationDisplay = (config: any, idKey: string, nameKey: string): string | null => {
-            const id = config?.[idKey];
-            if (!id) return null;
-            return config?.[nameKey] || id;
-        };
-
-        const getProductDisplay = (config: any, idKey: string, nameKey: string): string | null => {
-            const id = config?.[idKey];
-            if (!id) return null;
-            return config?.[nameKey] || id;
-        };
-
-        const getContactDisplay = (config: any, idKey: string, prefix: string): string | null => {
-            const id = config?.[idKey];
-            if (!id) return null;
-
-            const fullName = config?.[`${prefix}_full_name`];
-            const positionTitle = config?.[`${prefix}_position_title`];
-            const email = config?.[`${prefix}_email`];
-
-            if (!fullName && !positionTitle && !email) return id;
-
-            const parts = [fullName, positionTitle, email].filter(Boolean);
-            return parts.join(' | ');
+            shipping: 'Shipping Process',
         };
 
         for (const configType of Object.keys(configFieldMappings)) {
-            const oldConfig = oldConfigs[configType];
-            const newConfig = newConfigs[configType];
+            const oldConfig = oldConfigs?.[configType];
+            const newConfig = newConfigs?.[configType];
 
+            // If new config exists but old one doesn't (Added)
             if (!oldConfig && newConfig) {
                 changes.push({
                     clientInformationRecordId: recordId,
@@ -851,6 +831,7 @@ export class CirVersioningService {
                     createdBy: userId,
                 } as Partial<CirVersionChangeEntity>);
             }
+            // If old config exists but new one doesn't (Removed)
             else if (oldConfig && !newConfig) {
                 changes.push({
                     clientInformationRecordId: recordId,
@@ -865,8 +846,9 @@ export class CirVersioningService {
                     createdBy: userId,
                 } as Partial<CirVersionChangeEntity>);
             }
+            // If both exist, check changes
             else if (oldConfig && newConfig) {
-                const fields = configFieldMappings[configType];
+                const fields = configFieldMappings[configType as keyof typeof configFieldMappings];
                 for (const field of fields) {
                     const oldValue = oldConfig[field.key];
                     const newValue = newConfig[field.key];
@@ -887,40 +869,40 @@ export class CirVersioningService {
                         let newDisplayValue: any = newValue;
 
                         if (configType === 'complaints' && field.key === 'intake_report_organization_id') {
-                            oldDisplayValue = getOrganizationDisplay(oldConfig, 'intake_report_organization_id', 'intake_report_organization_name');
-                            newDisplayValue = getOrganizationDisplay(newConfig, 'intake_report_organization_id', 'intake_report_organization_name');
+                            oldDisplayValue = this.getOrganizationDisplay(oldConfig, 'intake_report_organization_id', 'intake_report_organization_name');
+                            newDisplayValue = this.getOrganizationDisplay(newConfig, 'intake_report_organization_id', 'intake_report_organization_name');
                         }
 
                         if (configType === 'pv' && field.key === 'ae_assessment_organization_id') {
-                            oldDisplayValue = getOrganizationDisplay(oldConfig, 'ae_assessment_organization_id', 'ae_assessment_organization_name');
-                            newDisplayValue = getOrganizationDisplay(newConfig, 'ae_assessment_organization_id', 'ae_assessment_organization_name');
+                            oldDisplayValue = this.getOrganizationDisplay(oldConfig, 'ae_assessment_organization_id', 'ae_assessment_organization_name');
+                            newDisplayValue = this.getOrganizationDisplay(newConfig, 'ae_assessment_organization_id', 'ae_assessment_organization_name');
                         }
 
                         if (configType === 'hcLotRelease' && field.key === 'product_id') {
-                            oldDisplayValue = getProductDisplay(oldConfig, 'product_id', 'product_name');
-                            newDisplayValue = getProductDisplay(newConfig, 'product_id', 'product_name');
+                            oldDisplayValue = this.getProductDisplay(oldConfig, 'product_id', 'product_name');
+                            newDisplayValue = this.getProductDisplay(newConfig, 'product_id', 'product_name');
                         }
 
                         if (configType === 'tempExcursion' && field.key === 'intake_organization_id') {
-                            oldDisplayValue = getOrganizationDisplay(oldConfig, 'intake_organization_id', 'intake_organization_name');
-                            newDisplayValue = getOrganizationDisplay(newConfig, 'intake_organization_id', 'intake_organization_name');
+                            oldDisplayValue = this.getOrganizationDisplay(oldConfig, 'intake_organization_id', 'intake_organization_name');
+                            newDisplayValue = this.getOrganizationDisplay(newConfig, 'intake_organization_id', 'intake_organization_name');
                         }
 
                         if (configType === 'recall' && field.key === 'emergency_contact1_id') {
-                            oldDisplayValue = getContactDisplay(oldConfig, 'emergency_contact1_id', 'emergency_contact1');
-                            newDisplayValue = getContactDisplay(newConfig, 'emergency_contact1_id', 'emergency_contact1');
+                            oldDisplayValue = this.getContactDisplay(oldConfig, 'emergency_contact1_id', 'emergency_contact1');
+                            newDisplayValue = this.getContactDisplay(newConfig, 'emergency_contact1_id', 'emergency_contact1');
                         }
                         if (configType === 'recall' && field.key === 'emergency_contact2_id') {
-                            oldDisplayValue = getContactDisplay(oldConfig, 'emergency_contact2_id', 'emergency_contact2');
-                            newDisplayValue = getContactDisplay(newConfig, 'emergency_contact2_id', 'emergency_contact2');
+                            oldDisplayValue = this.getContactDisplay(oldConfig, 'emergency_contact2_id', 'emergency_contact2');
+                            newDisplayValue = this.getContactDisplay(newConfig, 'emergency_contact2_id', 'emergency_contact2');
                         }
                         if (configType === 'recall' && field.key === 'reporting_to_hc_contact_id') {
-                            oldDisplayValue = getContactDisplay(oldConfig, 'reporting_to_hc_contact_id', 'reporting_to_hc_contact');
-                            newDisplayValue = getContactDisplay(newConfig, 'reporting_to_hc_contact_id', 'reporting_to_hc_contact');
+                            oldDisplayValue = this.getContactDisplay(oldConfig, 'reporting_to_hc_contact_id', 'reporting_to_hc_contact');
+                            newDisplayValue = this.getContactDisplay(newConfig, 'reporting_to_hc_contact_id', 'reporting_to_hc_contact');
                         }
                         if (configType === 'recall' && field.key === 'follow_up_to_hc_contact_id') {
-                            oldDisplayValue = getContactDisplay(oldConfig, 'follow_up_to_hc_contact_id', 'follow_up_to_hc_contact');
-                            newDisplayValue = getContactDisplay(newConfig, 'follow_up_to_hc_contact_id', 'follow_up_to_hc_contact');
+                            oldDisplayValue = this.getContactDisplay(oldConfig, 'follow_up_to_hc_contact_id', 'follow_up_to_hc_contact');
+                            newDisplayValue = this.getContactDisplay(newConfig, 'follow_up_to_hc_contact_id', 'follow_up_to_hc_contact');
                         }
 
                         changes.push({
@@ -939,6 +921,32 @@ export class CirVersioningService {
                 }
             }
         }
+    }
+
+    private getOrganizationDisplay(config: any, idKey: string, nameKey: string): string | null {
+        const id = config?.[idKey];
+        if (!id) return null;
+        return config?.[nameKey] || id;
+    }
+
+    private getProductDisplay(config: any, idKey: string, nameKey: string): string | null {
+        const id = config?.[idKey];
+        if (!id) return null;
+        return config?.[nameKey] || id;
+    }
+
+    private getContactDisplay(config: any, idKey: string, prefix: string): string | null {
+        const id = config?.[idKey];
+        if (!id) return null;
+
+        const fullName = config?.[`${prefix}_full_name`];
+        const positionTitle = config?.[`${prefix}_position_title`];
+        const email = config?.[`${prefix}_email`];
+
+        if (!fullName && !positionTitle && !email) return id;
+
+        const parts = [fullName, positionTitle, email].filter(Boolean);
+        return parts.join(' | ');
     }
 
 
@@ -993,8 +1001,7 @@ export class CirVersioningService {
                 changeCategory: ChangeCategory.OTHER,
                 createdBy: userId,
             } as Partial<CirVersionChangeEntity>);
-        }
-        else if (oldWarehouse && !newWarehouse) {
+        } else if (oldWarehouse && !newWarehouse) {
             changes.push({
                 clientInformationRecordId: recordId,
                 versionMajor,
@@ -1007,8 +1014,7 @@ export class CirVersioningService {
                 changeCategory: ChangeCategory.OTHER,
                 createdBy: userId,
             } as Partial<CirVersionChangeEntity>);
-        }
-        else if (oldWarehouse && newWarehouse) {
+        } else if (oldWarehouse && newWarehouse) {
             for (const field of warehouseFields) {
                 const oldValue = oldWarehouse[field.key];
                 const newValue = newWarehouse[field.key];
