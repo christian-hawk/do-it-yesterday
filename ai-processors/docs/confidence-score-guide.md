@@ -105,7 +105,7 @@ The `confidence_metadata` definition provides the structure for confidence-score
         "type": "number",
         "minimum": 0.00,
         "maximum": 1.00,
-        "description": "Heuristic confidence score (0.00 (0%) to 1.00 (100%)) for this property'svalue extraction. A qualitative assessment of semantic certainty. Higher scores reflect a definitive, unambiguous match between the source text and the intended field. Lower the score to express doubt arising from context ambiguity, competing values for the same field, or structural inconsistencies in the source text."
+        "description": "Heuristic confidence score (0.00 (0%) to 1.00 (100%)) for this property's value extraction. A qualitative assessment of semantic certainty. Higher scores reflect a definitive, unambiguous match between the source text and the intended field. Lower the score to express doubt arising from context ambiguity, competing values for the same field, or structural inconsistencies in the source text."
       },
       "reasoning": {
         "type": "string",
@@ -148,7 +148,7 @@ Include the `confidence_metadata` definition in your schema's `definitions` bloc
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Heuristic confidence score (0.00 (0%) to 1.00 (100%)) for this property'svalue extraction. A qualitative assessment of semantic certainty. Higher scores reflect a definitive, unambiguous match between the source text and the intended field. Lower the score to express doubt arising from context ambiguity, competing values for the same field, or structural inconsistencies in the source text."
+          "description": "Heuristic confidence score (0.00 (0%) to 1.00 (100%)) for this property's value extraction. A qualitative assessment of semantic certainty. Higher scores reflect a definitive, unambiguous match between the source text and the intended field. Lower the score to express doubt arising from context ambiguity, competing values for the same field, or structural inconsistencies in the source text."
         },
         "reasoning": {
           "type": "string",
