@@ -949,3 +949,4 @@ ai-processors/
 
 - [TESTING.md](TESTING.md) - Testing guide
 - [deployment-guide.md](docs/deployment-guide.md) - Local and production deployment guide
+- [confidence-score-guide.md](docs/confidence-score-guide.md) - Field-level confidence scoring for extractions
