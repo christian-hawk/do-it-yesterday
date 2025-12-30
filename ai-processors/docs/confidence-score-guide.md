@@ -71,10 +71,11 @@ Then apply it to a field using `allOf`:
   "lot_number": {
     "allOf": [
       { "$ref": "#/definitions/confidence_metadata" },
-      { "properties": { 
-        "value": { 
-          "type": "string",
-          "description": "product lot number",          
+      { 
+        "properties": { 
+          "value": { 
+            "type": "string",
+            "description": "product lot number"
           } 
         } 
       }
