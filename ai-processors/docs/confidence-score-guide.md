@@ -139,7 +139,7 @@ Include the `confidence_metadata` definition in your schema's `definitions` bloc
   "definitions": {
     "confidence_metadata": {
       "type": "object",
-      "required": ["value", "confidence"],
+      "required": ["value", "confidence", "reasoning"],
       "properties": {
         "value": {
           "description": "The extracted value from the source text."
@@ -218,7 +218,7 @@ Add confidence-scored fields to the `required` array as needed:
   "definitions": {
     "confidence_metadata": {
       "type": "object",
-      "required": ["value", "confidence"],
+      "required": ["value", "confidence", "reasoning"]
       "properties": {
         "value": {
           "description": "The extracted value from the source text."
