@@ -3,15 +3,13 @@
 These tests define contracts for helper functions used by xls_to_markdown_task:
 
 1. read_excel_file(file_bytes) → ExcelFile
-2. get_first_sheet_dataframe(excel_file) → DataFrame (raw, sem header)
+2. get_first_sheet_dataframe(excel_file) → DataFrame (raw, without header)
 3. detect_header_row(df_raw) → int
 4. calculate_row_score(row, next_row) → float
-5. read_dataframe_with_header(excel_file, sheet_name, header_row) → DataFrame (com header)
-6. extract_metadata(df_raw) → dict
-7. build_markdown_header(metadata) → str
-8. dataframe_to_markdown_table(df) → str
-9. build_markdown_result(header, table) → str (markdown completo)
-10. build_ocr_compatible_response(job_id, s3_key, processing_time) → dict
+5. read_dataframe_with_header(excel_file, sheet_name, header_row) → DataFrame (w/ header)
+6. extract_pre_header(df, header_row) → str
+7. dataframe_to_markdown_table(df) → str (twice, for pre-header and for the main the table)
+8. build_markdown_result(pre_header_markdown, table_markdown) → str (complete markdown)
 
 Each function is tested in isolation with appropriate mocks.
 """
@@ -22,13 +20,12 @@ import pandas as pd
 import pytest
 
 from src.lambdas.xls_to_markdown_task.xls_markdown_utils import (
+    extract_pre_header,
     read_excel_file,
     get_first_sheet_dataframe,
     calculate_row_score,
     detect_header_row,
     read_dataframe_with_header,
-    extract_metadata,
-    build_markdown_header,
     dataframe_to_markdown_table,
     build_markdown_result,
 )
@@ -40,12 +37,12 @@ class TestReadExcelFile:
     def test_read_excel_file_calls_pd_excelfile(self):
         """read_excel_file must call pd.ExcelFile with bytes."""
         file_bytes = b'file-content'
-        
+    
         with patch('src.lambdas.xls_to_markdown_task.xls_markdown_utils.pd.ExcelFile') as mock_pd_excel_file:
             mock_pd_excel_file.return_value = Mock()
             
             read_excel_file(file_bytes)
-            
+           
             mock_pd_excel_file.assert_called_once_with(file_bytes)
 
     def test_read_excel_file_returns_excelfile_object(self):
@@ -585,87 +582,32 @@ class TestReadDataframeWithHeader:
             
             assert result == mock_pd_dataframe_result
 
-
-class TestExtractMetadata:
-    """Tests for extract_metadata function."""
-
-    def test_extract_metadata_extracts_quality_record_code(self):
-        """extract_metadata must extract quality_record_code from specific cell."""
-        mock_pd_dataframe = Mock()
-        mock_pd_dataframe.iloc = Mock()
-        mock_pd_dataframe.iloc.__getitem__ = Mock(return_value="QR-019-1")
-        
-        result = extract_metadata(mock_pd_dataframe)
-        
-        assert result['quality_record_code'] == "QR-019-1"
-
-    def test_extract_metadata_extracts_client_name(self):
-        """extract_metadata must extract client_name from specific cell."""
-        mock_pd_dataframe = Mock()
-        mock_pd_dataframe.iloc = Mock()
-        
-        def iloc_side_effect(position):
-            if position == (1, 6):
-                return "QR-019"
-            if position == (3, 0):
-                return "Jazz Pharmaceuticals"
-            return ""
-        
-        mock_pd_dataframe.iloc.__getitem__ = Mock(side_effect=iloc_side_effect)
-        
-        result = extract_metadata(mock_pd_dataframe)
-        
-        assert result['client_name'] == "Jazz Pharmaceuticals"
-
-    def test_extract_metadata_returns_dict(self):
-        """extract_metadata must return dict with metadata fields."""
-        mock_pd_dataframe = Mock()
-        mock_pd_dataframe.iloc = Mock()
-        mock_pd_dataframe.iloc.__getitem__ = Mock(return_value="")
-        
-        result = extract_metadata(mock_pd_dataframe)
-        
-        assert isinstance(result, dict)
-        assert 'quality_record_code' in result
-        assert 'client_name' in result
+class TestExtractPreHeader:
+    """Tests for extract_pre_header function.
+    receive header row index, normalize, remove blanks/empty cells, return markdown table.
+    """
 
 
-class TestBuildMarkdownHeader:
-    """Tests for build_markdown_header function."""
+    def test_extract_pre_header_calls_cleaning_steps(self):
+        df_raw = MagicMock(spec=pd.DataFrame)
+        header_row = 2
 
-    def test_build_markdown_header_includes_title(self):
-        """build_markdown_header must include document title."""
-        metadata = {'quality_record_code': 'QR-019', 'client_name': 'Test Client'}
-        
-        result = build_markdown_header(metadata)
-        
-        assert '# Master Product Database' in result or '#' in result
+        df_clean = MagicMock(spec=pd.DataFrame)
+        df_raw.iloc.__getitem__.return_value = df_clean  # slice [:header_row]
 
-    def test_build_markdown_header_includes_quality_record(self):
-        """build_markdown_header must include quality record if present."""
-        metadata = {'quality_record_code': 'QR-019-1', 'client_name': ''}
-        
-        result = build_markdown_header(metadata)
-        
-        assert 'QR-019-1' in result
+        with patch.object(df_clean, "applymap", return_value=df_clean) as mock_applymap, \
+            patch.object(df_clean, "replace", return_value=df_clean) as mock_replace, \
+            patch.object(df_clean, "dropna", return_value=df_clean) as mock_dropna, \
+            patch.object(df_clean, "fillna", return_value='Valid Pre Header') as mock_fillna:
 
-    def test_build_markdown_header_includes_client_name(self):
-        """build_markdown_header must include client name if present."""
-        metadata = {'quality_record_code': '', 'client_name': 'Jazz Pharmaceuticals'}
-        
-        result = build_markdown_header(metadata)
-        
-        assert 'Jazz Pharmaceuticals' in result
+            result = extract_pre_header(df_raw, header_row)
 
-    def test_build_markdown_header_returns_string(self):
-        """build_markdown_header must return formatted markdown string."""
-        metadata = {'quality_record_code': 'QR-001', 'client_name': 'Client'}
-        
-        result = build_markdown_header(metadata)
-        
-        assert isinstance(result, str)
-        assert len(result) > 0
-
+            mock_applymap.assert_called_once()
+            mock_replace.assert_called_once()
+            # duas chamadas em dropna: cols e linhas
+            assert mock_dropna.call_count == 2
+            mock_fillna.assert_called_once_with("")
+            assert result == "Valid Pre Header"
 
 class TestDataframeToMarkdownTable:
     """Tests for dataframe_to_markdown_table function."""
@@ -693,25 +635,25 @@ class TestDataframeToMarkdownTable:
 class TestBuildMarkdownResult:
     """Tests for build_markdown_result function."""
 
-    def test_build_markdown_result_combines_header_and_table(self):
-        """build_markdown_result must concatenate header and table."""
-        header = "# Title\n\n**Client:** Test\n\n"
+    def test_build_markdown_result_combines_pre_header_and_table(self):
+        """build_markdown_result must concatenate pre_header and table."""
+        pre_header = "Valid Pre Header"
         table = "| Col1 | Col2 |\n|------|------|"
         
-        result = build_markdown_result(header, table)
+        result = build_markdown_result(pre_header, table)
         
-        assert header in result
+        assert pre_header in result
         assert table in result
 
     def test_build_markdown_result_returns_string(self):
         """build_markdown_result must return complete markdown string."""
-        header = "# Header"
+        pre_header = "Valid Pre Header"
         table = "| A | B |"
         
-        result = build_markdown_result(header, table)
+        result = build_markdown_result(pre_header, table)
         
         assert isinstance(result, str)
-        assert len(result) > len(header)
+        assert len(result) > len(pre_header)
         assert len(result) > len(table)
 
 
