@@ -65,6 +65,32 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                         <label class="block text-sm mb-1">Alternate Name</label>
                         <div>{{ selectedProduct()?.alternateName }}</div>
                     </div>
+                    <div *ngIf="selectedProduct()?.fabricatorProductNumber">
+                        <label class="block text-sm mb-1">Fabricator Product Number</label>
+                        <div>{{ selectedProduct()?.fabricatorProductNumber }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.mraStatus">
+                        <label class="block text-sm mb-1">MRA Status</label>
+                        <div>{{ selectedProduct()?.mraStatus }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.picsStatus">
+                        <label class="block text-sm mb-1">PICS Status</label>
+                        <div>{{ selectedProduct()?.picsStatus }}</div>
+                    </div>
+
+                    <div *ngIf="selectedProduct()?.qcGvpResponsibleForPv !== undefined && selectedProduct()?.qcGvpResponsibleForPv !== null">
+                        <label class="block text-sm mb-1">QC GVP Responsible for PV</label>
+                        <div>{{ selectedProduct()?.qcGvpResponsibleForPv ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div
+                        *ngIf="
+                            selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle !== undefined &&
+                            selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle !== null
+                        "
+                    >
+                        <label class="block text-sm mb-1">QC Regulatory Responsible for Product Lifecycle</label>
+                        <div>{{ selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle ? 'Yes' : 'No' }}</div>
+                    </div>
                     <div *ngIf="selectedProduct()?.approvalLaunchNotes" class="md:col-span-2">
                         <label class="block text-sm mb-1">Approval/Launch Notes</label>
                         <div>{{ selectedProduct()?.approvalLaunchNotes }}</div>

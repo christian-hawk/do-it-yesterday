@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsInt, IsBoolean, IsEnum, Min } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsUUID, MaxLength, IsInt, IsBoolean, IsEnum, Min, IsDateString } from 'class-validator';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '../../../enums';
 
 export class CreateProductRequestDto {
@@ -28,6 +28,37 @@ export class CreateProductRequestDto {
     @IsString()
     @MaxLength(100)
     clientProductNumber?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(256)
+    fabricatorProductNumber?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(256)
+    mraStatus?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(256)
+    picsStatus?: string;
+
+    @IsOptional()
+    @IsString()
+    uicDescription?: string;
+
+    @IsOptional()
+    @IsDateString()
+    uicExpiry?: string;
+
+    @IsOptional()
+    @IsBoolean()
+    qcGvpResponsibleForPv?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    qcRegulatoryResponsibleForProductLifecycle?: boolean;
 
     /**
      * Product size value

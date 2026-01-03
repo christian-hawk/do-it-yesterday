@@ -1,6 +1,8 @@
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
+import { ProductPreservativesResponseDto } from '@/app/core/services/product-preservatives.service';
+import { ProductProcessValidationsResponseDto } from '@/app/core/services/product-process-validations.service';
 
 export enum ProductFormMode {
     SELECTOR = 'selector',
@@ -36,9 +38,13 @@ export type ProductCurrentMode = 'search' | 'create' | 'display' | 'edit';
 export interface ProductFormData {
     localTestingRequirements: ProductTestingRequirementsResponseDto[];
     localSampleRequirements: ProductSampleRequirementsResponseDto[];
+    localPreservatives: ProductPreservativesResponseDto[];
+    localProcessValidations: ProductProcessValidationsResponseDto[];
     localOrganizationRoles: LocalProductOrganizationRole[];
     serverTestingRequirements: ProductTestingRequirementsResponseDto[];
     serverSampleRequirements: ProductSampleRequirementsResponseDto[];
+    serverPreservatives: ProductPreservativesResponseDto[];
+    serverProcessValidations: ProductProcessValidationsResponseDto[];
     serverOrganizationRoles: LocalProductOrganizationRole[];
 }
 

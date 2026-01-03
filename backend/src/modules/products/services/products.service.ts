@@ -14,6 +14,24 @@ import { OrganizationType, SizeUnit } from '@qc/shared/enums';
 export class ProductService {
     private readonly logger = new Logger(ProductService.name);
 
+    private static readonly ORG_FIELD_MAPPINGS: Array<{
+        field: string;
+        type: OrganizationType;
+        isPrimaryDefault?: boolean;
+    }> = [
+            { field: 'api_sites', type: OrganizationType.API_SITE },
+            { field: 'fabricators', type: OrganizationType.FABRICATOR },
+            { field: 'primary_packagers', type: OrganizationType.PRIMARY_PACKAGER, isPrimaryDefault: true },
+            { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
+            { field: 'labellers', type: OrganizationType.LABELLER },
+            { field: 'finished_product_testers', type: OrganizationType.TESTER, isPrimaryDefault: true },
+            { field: 'identity_testers', type: OrganizationType.TESTER },
+            { field: 'microbial_testers', type: OrganizationType.TESTER },
+            { field: 'canadian_labs', type: OrganizationType.TESTER },
+            { field: 'confirmatory_testers', type: OrganizationType.TESTER },
+            { field: 'stability_testers', type: OrganizationType.TESTER },
+        ];
+
     constructor(
         private readonly productRepository: ProductRepository,
         private readonly organizationService: OrganizationService,
@@ -22,7 +40,7 @@ export class ProductService {
         private readonly mlPipelineService: MLPipelineService,
         @InjectRepository(ProductOrganizationRoleEntity)
         private readonly productOrganizationRoleRepository: Repository<ProductOrganizationRoleEntity>,
-    ) {}
+    ) { }
 
     /**
      * Creates a new product record.
@@ -41,6 +59,58 @@ export class ProductService {
                 throw new ConflictException(`Product with name "${data.productName}" already exists`);
             }
             throw error;
+        }
+    }
+
+    private async processProcessValidations(validations: any[], productId: string, manager: any): Promise<void> {
+        const seen = new Set<string>();
+
+        for (const validation of validations) {
+            if (!validation) continue;
+
+            const protocolRaw = validation.protocol_number ?? validation.protocolNumber;
+            const reportRaw = validation.report_number ?? validation.reportNumber;
+
+            const protocolNumber = protocolRaw ? String(protocolRaw).trim() : null;
+            const reportNumber = reportRaw ? String(reportRaw).trim() : null;
+
+            if (!protocolNumber && !reportNumber) continue;
+
+            const key = `${(protocolNumber ?? '').toLowerCase()}::${(reportNumber ?? '').toLowerCase()}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            const existing = await manager.query(
+                `SELECT id FROM product_process_validations
+                 WHERE product_id = $1
+                 AND (
+                    (protocol_number IS NULL AND $2::text IS NULL)
+                    OR (protocol_number IS NOT NULL AND $2::text IS NOT NULL AND protocol_number ILIKE $2::text)
+                 )
+                 AND (
+                    (report_number IS NULL AND $3::text IS NULL)
+                    OR (report_number IS NOT NULL AND $3::text IS NOT NULL AND report_number ILIKE $3::text)
+                 )
+                 LIMIT 1`,
+                [productId, protocolNumber, reportNumber],
+            );
+
+            if (existing && existing.length > 0) {
+                await manager.query(
+                    `UPDATE product_process_validations
+                     SET deleted_at = NULL,
+                         updated_at = NOW()
+                     WHERE id = $1`,
+                    [existing[0].id],
+                );
+            } else {
+                await manager.query(
+                    `INSERT INTO product_process_validations (
+                        product_id, protocol_number, report_number
+                    ) VALUES ($1, $2, $3)`,
+                    [productId, protocolNumber, reportNumber],
+                );
+            }
         }
     }
 
@@ -363,56 +433,33 @@ export class ProductService {
             }
 
             if (extractedData.products && Array.isArray(extractedData.products)) {
-                for (const productBrand of extractedData.products) {
-                    if (
-                        !productBrand.product_name ||
-                        !productBrand.variants ||
-                        !Array.isArray(productBrand.variants)
-                    ) {
+                for (const productOrEntry of extractedData.products) {
+                    if (!productOrEntry?.product_name) {
                         continue;
                     }
 
-                    for (const variant of productBrand.variants) {
-                        await this.processOrganizationsFromVariant(variant, organizationMap, manager);
-
-                        const productId = await this.processProductFromVariant(
-                            productBrand.product_name,
-                            productBrand.alternate_name,
-                            variant,
-                            organizationMap,
-                            manager,
-                        );
-                        if (productId) {
-                            // Track processed product IDs for client record association
-                            if (!processedProductIds.includes(productId)) {
-                                processedProductIds.push(productId);
-                            }
-
-                            await this.processProductOrganizationRoles(variant, productId, organizationMap, manager);
-
-                            if (variant.specifications) {
-                                await this.processSpecifications(variant.specifications, productId, variant, manager);
-                            }
-                            if (variant.packaging_components && Array.isArray(variant.packaging_components)) {
-                                await this.processPackagingComponents(variant.packaging_components, productId, manager);
-                            }
-                            if (variant.master_manufacturing_document_number) {
-                                await this.processMasterManufacturingDocument(variant, productId, manager);
-                            }
-                            if (
-                                variant.specifications &&
-                                variant.specifications.tests &&
-                                Array.isArray(variant.specifications.tests)
-                            ) {
-                                await this.processTestingRequirements(
-                                    variant.specifications.tests,
-                                    productId,
-                                    organizationMap,
-                                    manager,
-                                );
-                            }
+                    if (productOrEntry.variants && Array.isArray(productOrEntry.variants)) {
+                        for (const variant of productOrEntry.variants) {
+                            await this.processVariant(
+                                productOrEntry.product_name,
+                                productOrEntry.alternate_name || null,
+                                variant,
+                                organizationMap,
+                                processedProductIds,
+                                manager,
+                            );
                         }
+                        continue;
                     }
+
+                    await this.processVariant(
+                        productOrEntry.product_name,
+                        productOrEntry.alternate_name || null,
+                        productOrEntry,
+                        organizationMap,
+                        processedProductIds,
+                        manager,
+                    );
                 }
             }
 
@@ -425,6 +472,113 @@ export class ProductService {
         });
     }
 
+    private async processVariant(
+        productBrandName: string,
+        alternateName: string | null,
+        variant: any,
+        organizationMap: Map<string, string>,
+        processedProductIds: string[],
+        manager: any,
+    ): Promise<void> {
+        await this.processOrganizationsFromVariant(variant, organizationMap, manager);
+
+        const productId = await this.processProductFromVariant(
+            productBrandName,
+            alternateName,
+            variant,
+            organizationMap,
+            manager,
+        );
+        if (!productId) {
+            return;
+        }
+
+        if (!processedProductIds.includes(productId)) {
+            processedProductIds.push(productId);
+        }
+
+        await this.processProductOrganizationRoles(variant, productId, organizationMap, manager);
+
+        const hasVariantSpecificationFields =
+            !!variant.finished_product_specification?.number ||
+            !!variant.finished_product_specification?.revision ||
+            !!variant.confirmatory_testing_revision ||
+            (variant.master_manufacturing_documents &&
+                Array.isArray(variant.master_manufacturing_documents) &&
+                variant.master_manufacturing_documents.length > 0);
+
+        if (variant.specifications || hasVariantSpecificationFields) {
+            await this.processSpecifications(variant.specifications || {}, productId, variant, manager);
+        }
+
+        const packagingComponentsToProcess: any[] = [];
+        if (variant.packaging_components && Array.isArray(variant.packaging_components)) {
+            packagingComponentsToProcess.push(...variant.packaging_components);
+        }
+
+        if (
+            variant.master_packaging_documents &&
+            Array.isArray(variant.master_packaging_documents) &&
+            variant.master_packaging_documents.length > 0
+        ) {
+            for (const doc of variant.master_packaging_documents) {
+                if (!doc) continue;
+                packagingComponentsToProcess.unshift({
+                    component_type: 'Master Packaging Document',
+                    item_code: doc.number || 'NA',
+                    revision: doc.revision || null,
+                    review_date: doc.effective_date || null,
+                });
+            }
+        }
+
+        if (
+            variant.primary_label_item_codes &&
+            Array.isArray(variant.primary_label_item_codes) &&
+            variant.primary_label_item_codes.length > 0
+        ) {
+            for (const item of variant.primary_label_item_codes) {
+                if (!item) continue;
+                packagingComponentsToProcess.unshift({
+                    component_type: 'Primary Label',
+                    item_code: item.code || 'NA',
+                    revision: item.revision || null,
+                });
+            }
+        }
+
+        if (variant.ifu_codes && Array.isArray(variant.ifu_codes) && variant.ifu_codes.length > 0) {
+            for (const item of variant.ifu_codes) {
+                if (!item) continue;
+                packagingComponentsToProcess.unshift({
+                    component_type: 'IFU',
+                    item_code: item.code || 'NA',
+                    revision: item.revision || null,
+                });
+            }
+        }
+
+        if (packagingComponentsToProcess.length > 0) {
+            await this.processPackagingComponents(packagingComponentsToProcess, productId, manager);
+        }
+
+        if (variant.specifications && variant.specifications.tests && Array.isArray(variant.specifications.tests)) {
+            await this.processTestingRequirements(variant.specifications.tests, productId, organizationMap, manager);
+        }
+
+        if (variant.test_specifications && Array.isArray(variant.test_specifications)) {
+            await this.processTestingRequirements(variant.test_specifications, productId, organizationMap, manager);
+        }
+
+        if (variant.preservatives && Array.isArray(variant.preservatives)) {
+            await this.processPreservatives(variant.preservatives, productId, manager);
+        }
+
+        if (variant.process_validations && Array.isArray(variant.process_validations)) {
+            await this.processProcessValidations(variant.process_validations, productId, manager);
+        }
+    }
+
     /**
      * Helper: Process organizations from variant fields
      */
@@ -433,42 +587,35 @@ export class ProductService {
         organizationMap: Map<string, string>,
         manager: any,
     ): Promise<void> {
-        if (variant.din_npn_owner?.organization_name) {
+        const mahOrg = variant.mah || variant.din_npn_owner;
+        if (mahOrg?.organization_name) {
             await this.processOrganization(
-                variant.din_npn_owner.organization_name,
+                mahOrg.organization_name,
                 OrganizationType.MAH,
-                variant.din_npn_owner.address,
+                mahOrg.address,
                 organizationMap,
                 manager,
             );
         }
 
-        const orgArrayFields = [
-            { field: 'drug_substance_fabricator', type: OrganizationType.FABRICATOR },
-            { field: 'fabricator', type: OrganizationType.FABRICATOR },
-            { field: 'primary_packager', type: OrganizationType.PACKAGER_LABELER },
-            { field: 'secondary_packager', type: OrganizationType.PACKAGER_LABELER },
-            { field: 'labeller', type: OrganizationType.PACKAGER_LABELER },
-            { field: 'release_tester', type: OrganizationType.TESTER },
-            { field: 'additional_release_testing_labs', type: OrganizationType.TESTER },
-            { field: 'stability_tester', type: OrganizationType.TESTER },
-            { field: 'confirmatory_tester', type: OrganizationType.TESTER },
-        ];
-
-        for (const orgField of orgArrayFields) {
+        for (const orgField of ProductService.ORG_FIELD_MAPPINGS) {
             const fieldValue = variant[orgField.field];
             if (!fieldValue) continue;
 
             if (Array.isArray(fieldValue)) {
-                for (const assignedRole of fieldValue) {
-                    if (assignedRole.organization?.organization_name) {
+                for (const entry of fieldValue) {
+                    if (!entry) continue;
+                    const org = entry.organization ? entry.organization : entry;
+                    if (org?.organization_name) {
                         await this.processOrganization(
-                            assignedRole.organization.organization_name,
+                            org.organization_name,
                             orgField.type,
-                            assignedRole.organization.address,
+                            org.address,
                             organizationMap,
                             manager,
                         );
+                    } else if (typeof entry === 'string') {
+                        await this.processOrganization(entry, orgField.type, null, organizationMap, manager);
                     }
                 }
             } else if (fieldValue.organization_name) {
@@ -555,50 +702,78 @@ export class ProductService {
             return null;
         }
 
-        const dinNpnOwnerName = variant.din_npn_owner?.organization_name || 'NA';
-        const dinNpnOwnerId = dinNpnOwnerName ? organizationMap.get(dinNpnOwnerName) || null : null;
-        
+        const clientProductNumber = variant.product_item_code || variant.product_number || variant.client_product_number || null;
+
+        const mahOrg = variant.mah || variant.din_npn_owner;
+        const mahOrgName = mahOrg?.organization_name || 'NA';
+        const mahOrganizationId = mahOrgName ? organizationMap.get(mahOrgName) || null : null;
+
         // Extract size from package_quantity if available, otherwise fall back to variant.size
         let sizeValue: number | null = null;
         let sizeUnit: SizeUnit | null = null;
-        
+
         if (variant.package_quantity?.value && variant.package_quantity?.unit) {
             sizeValue = variant.package_quantity.value;
-            // Map the unit string to SizeUnit enum
-            const unitLower = variant.package_quantity.unit.toLowerCase();
-            if (unitLower.includes('vial')) {
-                sizeUnit = SizeUnit.VIALS;
-            } else if (unitLower.includes('tablet')) {
-                sizeUnit = SizeUnit.TABLETS;
-            } else if (unitLower.includes('capsule')) {
-                sizeUnit = SizeUnit.CAPSULES;
-            } else if (unitLower.includes('bottle')) {
-                sizeUnit = SizeUnit.BOTTLES;
-            } else if (unitLower.includes('carton') || unitLower.includes('pack') || unitLower.includes('box')) {
-                sizeUnit = SizeUnit.BOXES;
-            }
-        } else {
-            // Fallback to parsing variant.size
-            const parsed = this.parseSizeAndUnit(variant.size);
-            sizeValue = parsed.sizeValue;
-            sizeUnit = parsed.sizeUnit;
+            sizeUnit = this.mapSizeUnitFromString(variant.package_quantity.unit);
         }
 
-        // Use product_number (client_product_number) as the unique identifier for variants
-        // Fall back to product_name only if product_number is not available
+        const activeIngredientValues: string[] = [];
+        const dosageStrengthValues: string[] = [];
+        if (variant.active_ingredients && Array.isArray(variant.active_ingredients)) {
+            for (const item of variant.active_ingredients) {
+                if (item?.active_ingredient) {
+                    activeIngredientValues.push(String(item.active_ingredient).trim());
+                }
+                if (item?.dosage_strength) {
+                    dosageStrengthValues.push(String(item.dosage_strength).trim());
+                }
+            }
+        }
+        const activeIngredientsCsv = activeIngredientValues.filter(Boolean).join(', ') || null;
+        const dosageStrengthCsv = dosageStrengthValues.filter(Boolean).join(', ') || null;
+
+        const batchSizesCsv =
+            variant.batch_sizes && Array.isArray(variant.batch_sizes)
+                ? variant.batch_sizes.map((x: any) => String(x).trim()).filter(Boolean).join(', ') || null
+                : null;
+
+        const commentsParts: string[] = [];
+        if (variant.comments) commentsParts.push(String(variant.comments).trim());
+        if (variant.notes) commentsParts.push(String(variant.notes).trim());
+        const generalComments = commentsParts.filter(Boolean).join('\n') || null;
+
+        const fabricatorProductNumber = variant.fabricator_product_number || null;
+        const mraStatus = variant.mra_status || null;
+        const picsStatus = variant.pics_status || null;
+
+        const uicDescription = variant.unique_identifier_certificate?.description || null;
+        const uicExpiry = this.parseDate(variant.unique_identifier_certificate?.expiry_date) || null;
+
+        const qcGvpResponsibleForPv =
+            typeof variant.qc_gvp_responsible_for_pv === 'boolean' ? variant.qc_gvp_responsible_for_pv : null;
+        const qcRegulatoryResponsibleForProductLifecycle =
+            typeof variant.qc_regulatory_responsible_for_product_lifecycle === 'boolean'
+                ? variant.qc_regulatory_responsible_for_product_lifecycle
+                : null;
+
+        // Prefer client_product_number (product_item_code in flat schema) as the upsert key.
+        // Fall back to case-insensitive product_name only if no identifier is present.
         // let existing;
-        // if (variant.product_number) {
+        // if (clientProductNumber) {
         //     existing = await manager.query(
         //         `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
-        //         [variant.product_number],
+        //         [clientProductNumber],
         //     );
         // } else {
-            // Fallback: If no product_number, use case-insensitive product_name lookup
-        let  existing = await manager.query(
-                `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
-                [productBrandName],
-            );
+        //     existing = await manager.query(
+        //         `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
+        //         [productBrandName],
+        //     );
         // }
+        let existing = await manager.query(
+            `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
+            [productBrandName],
+        );
 
         let productId: string;
         if (existing && existing.length > 0) {
@@ -607,67 +782,92 @@ export class ProductService {
                 `UPDATE products SET
                     alternate_name = $2,
                     client_product_number = $3,
-                    size = $4,
-                    size_unit = $5,
-                    dosage_form = $6,
-                    din = $7,
-                    npn = $8,
-                    active_ingredients = $9,
-                    dosage_strength = $10,
-                    shelf_life_months = $11,
-                    schedule = $12,
-                    labelled_storage_conditions = $13,
-                    mah_organization_id = $14,
-                    batch_sizes = $15,
-                    general_comments = $16,
+                    fabricator_product_number = $4,
+                    mra_status = $5,
+                    pics_status = $6,
+                    size = $7,
+                    size_unit = $8,
+                    dosage_form = $9,
+                    din = $10,
+                    npn = $11,
+                    active_ingredients = $12,
+                    dosage_strength = $13,
+                    shelf_life_months = $14,
+                    schedule = $15,
+                    labelled_storage_conditions = $16,
+                    upc_gtin = $17,
+                    mah_organization_id = $18,
+                    batch_sizes = $19,
+                    general_comments = $20,
+                    uic_description = $21,
+                    uic_expiry = $22,
+                    qc_gvp_responsible_for_pv = $23,
+                    qc_regulatory_responsible_for_product_lifecycle = $24,
                     updated_at = NOW()
                 WHERE id = $1 AND deleted_at IS NULL`,
                 [
                     productId,
                     alternateName || null,
-                    variant.product_number || null,
+                    clientProductNumber,
+                    fabricatorProductNumber,
+                    mraStatus,
+                    picsStatus,
                     sizeValue,
                     sizeUnit,
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
-                    variant.active_ingredient || null,
-                    variant.dosage_strength || null,
+                    activeIngredientsCsv,
+                    dosageStrengthCsv,
                     variant.shelf_life_months || null,
                     this.getScheduleEnum(variant.schedule || 'NA'),
-                    variant.storage_conditions || null,
-                    dinNpnOwnerId,
-                    variant.batch_size || null,
-                    variant.comments || null,
+                    variant.labelled_storage_conditions || variant.storage_conditions || null,
+                    variant.upc_number || variant.upc_gtin || null,
+                    mahOrganizationId,
+                    batchSizesCsv,
+                    generalComments,
+                    uicDescription,
+                    uicExpiry,
+                    qcGvpResponsibleForPv,
+                    qcRegulatoryResponsibleForProductLifecycle,
                 ],
             );
             this.logger.log(`Updated existing product ${productId}: ${productBrandName}`);
         } else {
             const result = await manager.query(
                 `INSERT INTO products (
-                    product_name, alternate_name, client_product_number, size, size_unit, dosage_form,
-                    din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule, labelled_storage_conditions,
-                    mah_organization_id, batch_sizes, general_comments
+                    product_name, alternate_name, client_product_number, fabricator_product_number, mra_status, pics_status,
+                    size, size_unit, dosage_form, din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule,
+                    labelled_storage_conditions, upc_gtin, mah_organization_id, batch_sizes, general_comments,
+                    uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
                 RETURNING id`,
                 [
                     productBrandName,
                     alternateName || null,
-                    variant.product_number || null,
+                    clientProductNumber,
+                    fabricatorProductNumber,
+                    mraStatus,
+                    picsStatus,
                     sizeValue,
                     sizeUnit,
                     this.getDosageFormEnum(variant.dosage_form || ''),
                     variant.din || null,
                     variant.npn || null,
-                    variant.active_ingredient || null,
-                    variant.dosage_strength || null,
+                    activeIngredientsCsv,
+                    dosageStrengthCsv,
                     variant.shelf_life_months || null,
                     this.getScheduleEnum(variant.schedule || 'NA'),
-                    variant.storage_conditions || null,
-                    dinNpnOwnerId,
-                    variant.batch_size || null,
-                    variant.comments || null,
+                    variant.labelled_storage_conditions || variant.storage_conditions || null,
+                    variant.upc_number || variant.upc_gtin || null,
+                    mahOrganizationId,
+                    batchSizesCsv,
+                    generalComments,
+                    uicDescription,
+                    uicExpiry,
+                    qcGvpResponsibleForPv,
+                    qcRegulatoryResponsibleForProductLifecycle,
                 ],
             );
             productId = result[0].id;
@@ -675,6 +875,48 @@ export class ProductService {
         }
 
         return productId;
+    }
+
+    private async processPreservatives(preservatives: any[], productId: string, manager: any): Promise<void> {
+        const seen = new Set<string>();
+
+        for (const preservative of preservatives) {
+            if (!preservative) continue;
+            const name = preservative.name ? String(preservative.name).trim() : '';
+            if (!name) continue;
+            const concentrationRaw = preservative.concentration ?? preservative.preservative_concentration;
+            const concentration = concentrationRaw ? String(concentrationRaw).trim() : null;
+
+            const key = `${name.toLowerCase()}::${concentration ?? ''}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            const existing = await manager.query(
+                `SELECT id FROM product_preservatives
+                 WHERE product_id = $1
+                 AND LOWER(name) = LOWER($2)
+                 AND (concentration = $3 OR (concentration IS NULL AND $3 IS NULL))
+                 LIMIT 1`,
+                [productId, name, concentration],
+            );
+
+            if (existing && existing.length > 0) {
+                await manager.query(
+                    `UPDATE product_preservatives
+                     SET deleted_at = NULL,
+                         updated_at = NOW()
+                     WHERE id = $1`,
+                    [existing[0].id],
+                );
+            } else {
+                await manager.query(
+                    `INSERT INTO product_preservatives (
+                        product_id, name, concentration
+                    ) VALUES ($1, $2, $3)`,
+                    [productId, name, concentration],
+                );
+            }
+        }
     }
 
     /**
@@ -686,42 +928,25 @@ export class ProductService {
         organizationMap: Map<string, string>,
         manager: any,
     ): Promise<void> {
-        const roleMappings = [
-            { field: 'drug_substance_fabricator', type: OrganizationType.FABRICATOR },
-            { field: 'fabricator', type: OrganizationType.FABRICATOR },
-            { field: 'primary_packager', type: OrganizationType.PACKAGER_LABELER, isPrimaryDefault: true },
-            { field: 'secondary_packager', type: OrganizationType.PACKAGER_LABELER },
-            { field: 'labeller', type: OrganizationType.PACKAGER_LABELER },
-            { field: 'release_tester', type: OrganizationType.TESTER, isPrimaryDefault: true },
-            { field: 'stability_tester', type: OrganizationType.TESTER },
-            { field: 'confirmatory_tester', type: OrganizationType.TESTER },
-            { field: 'additional_release_testing_labs', type: OrganizationType.TESTER },
-        ];
-
-        for (const mapping of roleMappings) {
+        for (const mapping of ProductService.ORG_FIELD_MAPPINGS) {
             const fieldValue = variant[mapping.field];
             if (!fieldValue) continue;
 
             if (Array.isArray(fieldValue)) {
-                for (const assignedRole of fieldValue) {
-                    const orgName = assignedRole.organization?.organization_name;
-                    if (orgName) {
-                        const orgId = organizationMap.get(orgName);
-                        if (orgId) {
-                            const isPrimary =
-                                !assignedRole.is_alternate &&
-                                (mapping.isPrimaryDefault ||
-                                    assignedRole.task_descriptor?.toLowerCase().includes('primary'));
-                            await this.upsertProductOrganizationRole(
-                                manager,
-                                productId,
-                                orgId,
-                                mapping.type,
-                                isPrimary,
-                                assignedRole.task_descriptor || null,
-                            );
-                        }
-                    }
+                for (let i = 0; i < fieldValue.length; i++) {
+                    const entry = fieldValue[i];
+                    if (!entry) continue;
+
+                    const org = entry.organization ? entry.organization : entry;
+                    const orgName = org?.organization_name || (typeof entry === 'string' ? entry : null);
+                    if (!orgName) continue;
+
+                    const orgId = organizationMap.get(orgName);
+                    if (!orgId) continue;
+
+                    const isPrimary = !!mapping.isPrimaryDefault && i === 0;
+                    const notes = entry.task_descriptor || null;
+                    await this.upsertProductOrganizationRole(manager, productId, orgId, mapping.type, isPrimary, notes);
                 }
             } else if (fieldValue.organization_name) {
                 const orgId = organizationMap.get(fieldValue.organization_name);
@@ -798,15 +1023,16 @@ export class ProductService {
      */
     private async processPackagingComponents(components: any[], productId: string, manager: any): Promise<void> {
         for (const component of components) {
-            if (!component.component_type || !component.item_code_and_revision) {
+            if (!component.component_type || (!component.item_code_and_revision && !component.item_code)) {
                 continue;
             }
 
             // Parse item_code_and_revision to extract component_number_code and revision
             // Format: "10180-02, 65519801" or "EMCA004501, 0306"
-            const parts = component.item_code_and_revision.split(',').map((p: string) => p.trim());
-            const componentNumberCode = parts[0] || component.item_code_and_revision;
-            const revision = parts[1] || null;
+            const legacyValue = component.item_code_and_revision || '';
+            const parts = legacyValue ? legacyValue.split(',').map((p: string) => p.trim()) : [];
+            const componentNumberCode = component.item_code || parts[0] || legacyValue;
+            const revision = component.revision || parts[1] || null;
 
             let revisionDate: string | null = null;
             if (component.review_date) {
@@ -854,11 +1080,17 @@ export class ProductService {
      * Helper: Process specifications
      */
     private async processSpecifications(specData: any, productId: string, variant: any, manager: any): Promise<void> {
-        if (variant.finished_product_specification_and_revision) {
-            const specParts = this.parseSpecificationString(variant.finished_product_specification_and_revision);
+        const finishedSpecNumberRaw =
+            variant.finished_product_specification_number || variant.finished_product_specification?.number;
+        const finishedSpecRevisionRaw =
+            variant.finished_product_specification_revision || variant.finished_product_specification?.revision;
+
+        if (finishedSpecNumberRaw || finishedSpecRevisionRaw) {
             const specType = 'Finished Product Specification';
-            const docNumber = specParts.documentNumber || 'NA';
-            const revision = specParts.revision || null;
+            const normalized = this.normalizeDocNumberAndRevision(finishedSpecNumberRaw, finishedSpecRevisionRaw);
+            const docNumber = normalized.documentNumber || 'NA';
+            const revision = normalized.revision;
+            const effectiveDate = this.parseDate(variant.master_packaging_effective_date || variant.effective_date);
 
             const existing = await manager.query(
                 `SELECT id FROM specifications
@@ -881,7 +1113,7 @@ export class ProductService {
                         updated_at = NOW()
                      WHERE id = $5`,
                     [
-                        specParts.effectiveDate || null,
+                        effectiveDate || null,
                         specData.cpid_control_number ? `CPID: ${specData.cpid_control_number}` : null,
                         true,
                         true,
@@ -901,7 +1133,7 @@ export class ProductService {
                         specType,
                         docNumber,
                         revision,
-                        specParts.effectiveDate || null,
+                        effectiveDate || null,
                         specData.cpid_control_number ? `CPID: ${specData.cpid_control_number}` : null,
                         true,
                         true,
@@ -964,17 +1196,15 @@ export class ProductService {
             }
         }
 
-        if (
-            variant.confirmatory_finished_product_specification_and_revision &&
-            variant.confirmatory_finished_product_specification_and_revision !==
-            variant.finished_product_specification_and_revision
-        ) {
-            const specParts = this.parseSpecificationString(
-                variant.confirmatory_finished_product_specification_and_revision,
-            );
+        if (variant.confirmatory_testing_revision) {
             const specType = 'Confirmatory Finished Product Specification';
-            const docNumber = specParts.documentNumber || 'NA';
-            const revision = specParts.revision || null;
+            const normalized = this.normalizeDocNumberAndRevision(
+                variant.finished_product_specification_number,
+                variant.confirmatory_testing_revision,
+            );
+            const docNumber = normalized.documentNumber || 'NA';
+            const revision = normalized.revision;
+            const effectiveDate = this.parseDate(variant.master_packaging_effective_date || variant.effective_date);
 
             const existing = await manager.query(
                 `SELECT id FROM specifications
@@ -996,7 +1226,7 @@ export class ProductService {
                         is_current_version = $4,
                         updated_at = NOW()
                      WHERE id = $5`,
-                    [specParts.effectiveDate || null, 'Confirmatory specification', false, true, existing[0].id],
+                    [effectiveDate || null, 'Confirmatory specification', false, true, existing[0].id],
                 );
                 this.logger.log(`Updated specification for product ${productId}: ${specType}`);
             } else {
@@ -1011,7 +1241,7 @@ export class ProductService {
                         specType,
                         docNumber,
                         revision,
-                        specParts.effectiveDate || null,
+                        effectiveDate || null,
                         'Confirmatory specification',
                         false,
                         true,
@@ -1020,6 +1250,110 @@ export class ProductService {
                 this.logger.log(`Created specification for product ${productId}: ${specType}`);
             }
         }
+
+        if (
+            variant.master_manufacturing_documents &&
+            Array.isArray(variant.master_manufacturing_documents) &&
+            variant.master_manufacturing_documents.length > 0
+        ) {
+            const specType = 'Master Manufacturing Document';
+            for (const doc of variant.master_manufacturing_documents) {
+                if (!doc?.number) continue;
+                const docNumber = String(doc.number).trim() || 'NA';
+                const revision = doc.revision ? String(doc.revision).trim() : null;
+                const effectiveDate = this.parseDate(doc.effective_date) || this.parseDate(variant.effective_date);
+                const description = specType;
+
+                const existing = await manager.query(
+                    `SELECT id FROM specifications
+                     WHERE product_id = $1
+                     AND specification_type = $2
+                     AND (document_number = $3 OR (document_number IS NULL AND $3 IS NULL))
+                     AND (revision = $4 OR (revision IS NULL AND $4 IS NULL))
+                     AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [productId, specType, docNumber, revision],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE specifications SET
+                            effective_date = COALESCE($1, effective_date),
+                            description = COALESCE($2, description),
+                            is_master = $3,
+                            is_current_version = $4,
+                            updated_at = NOW()
+                         WHERE id = $5`,
+                        [effectiveDate || null, description, true, true, existing[0].id],
+                    );
+                    this.logger.log(`Updated specification for product ${productId}: ${specType}`);
+                } else {
+                    await manager.query(
+                        `INSERT INTO specifications (
+                            product_id, specification_type, document_number, revision, effective_date,
+                            description, is_master, is_current_version
+                        )
+                        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                        [productId, specType, docNumber, revision, effectiveDate || null, description, true, true],
+                    );
+                    this.logger.log(`Created specification for product ${productId}: ${specType}`);
+                }
+            }
+        }
+    }
+
+
+    private normalizeDocNumberAndRevision(
+        documentNumberRaw: string | null | undefined,
+        revisionRaw: string | null | undefined,
+    ): { documentNumber: string | null; revision: string | null } {
+        const documentNumber =
+            typeof documentNumberRaw === 'string' && documentNumberRaw.trim()
+                ? this.extractLikelyDocumentNumber(documentNumberRaw)
+                : null;
+        const revision =
+            typeof revisionRaw === 'string' && revisionRaw.trim()
+                ? this.extractLikelyRevision(revisionRaw)
+                : null;
+        return { documentNumber, revision };
+    }
+
+    private extractLikelyDocumentNumber(value: string): string {
+        const normalized = value.trim();
+        const firstSegment = normalized.split(';')[0]?.trim() || normalized;
+        const withoutLabel = firstSegment.includes(':') ? firstSegment.split(':').slice(1).join(':').trim() : firstSegment;
+        const m = withoutLabel.match(/[A-Za-z0-9\-_/]+/);
+        return (m?.[0] || withoutLabel || normalized).trim();
+    }
+
+    private extractLikelyRevision(value: string): string {
+        const normalized = value.trim();
+        const firstSegment = normalized.split(';')[0]?.trim() || normalized;
+        const withoutLabel = firstSegment.includes(':') ? firstSegment.split(':').slice(1).join(':').trim() : firstSegment;
+        const verMatch = withoutLabel.match(/\b(?:ver\.?|rev\.?)\s*([A-Za-z0-9._\-/ ]+)/i);
+        if (verMatch?.[1]) {
+            return verMatch[1].trim();
+        }
+        return withoutLabel.trim();
+    }
+
+    private splitSemicolonParts(value: string): string[] {
+        if (!value || typeof value !== 'string') {
+            return [];
+        }
+        return value
+            .split(';')
+            .map((p) => p.trim())
+            .filter((p) => !!p);
+    }
+
+    private extractLabelPrefix(value: string): string | null {
+        const idx = value.indexOf(':');
+        if (idx <= 0) {
+            return null;
+        }
+        const label = value.slice(0, idx).trim();
+        return label || null;
     }
 
     /**
@@ -1032,8 +1366,21 @@ export class ProductService {
         manager: any,
     ): Promise<void> {
         for (const test of tests) {
-            if (!test.test_name) {
+            const testType = test.test_name || test.test_method_name || test.testType;
+            if (!testType) {
                 continue;
+            }
+
+            const testRevision = test.test_revision || test.test_method_revision_number || null;
+            const testValidation = test.test_validation || test.test_method_validation || null;
+
+            const approvalDateRaw =
+                test.test_validation_approval_date || test.validation_approved_date || test.validationApprovalDate || null;
+            let testValidationApprovalDate: Date | null = null;
+            if (approvalDateRaw instanceof Date) {
+                testValidationApprovalDate = isNaN(approvalDateRaw.getTime()) ? null : approvalDateRaw;
+            } else if (typeof approvalDateRaw === 'string') {
+                testValidationApprovalDate = this.parseDate(approvalDateRaw);
             }
 
             let testerOrgId: string | null = null;
@@ -1059,7 +1406,7 @@ export class ProductService {
                  AND (comments = $4 OR (comments IS NULL AND $4 IS NULL))
                  AND deleted_at IS NULL
                  LIMIT 1`,
-                [productId, test.test_name, true, comments],
+                [productId, testType, true, comments],
             );
 
             if (existing && existing.length > 0) {
@@ -1067,26 +1414,33 @@ export class ProductService {
                     `UPDATE product_testing_requirements
                      SET is_required = $1,
                          testing_organization_id = COALESCE($2, testing_organization_id),
+                         test_revision = COALESCE($3, test_revision),
+                         test_validation = COALESCE($4, test_validation),
+                         test_validation_approval_date = COALESCE($5, test_validation_approval_date),
                          updated_at = NOW()
-                     WHERE id = $3`,
-                    [true, testerOrgId, existing[0].id],
+                     WHERE id = $6`,
+                    [true, testerOrgId, testRevision, testValidation, testValidationApprovalDate, existing[0].id],
                 );
-                this.logger.log(`Updated testing requirement for product ${productId}: ${test.test_name}`);
+                this.logger.log(`Updated testing requirement for product ${productId}: ${testType}`);
             } else {
                 await manager.query(
                     `INSERT INTO product_testing_requirements (
-                        product_id, test_type, is_required, testing_organization_id, comments
+                        product_id, test_type, is_required, testing_organization_id, comments,
+                        test_revision, test_validation, test_validation_approval_date
                     )
-                    VALUES ($1, $2, $3, $4, $5)`,
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
                     [
                         productId,
-                        test.test_name,
+                        testType,
                         true, // is_required
                         testerOrgId,
                         comments,
+                        testRevision,
+                        testValidation,
+                        testValidationApprovalDate,
                     ],
                 );
-                this.logger.log(`Created testing requirement for product ${productId}: ${test.test_name}`);
+                this.logger.log(`Created testing requirement for product ${productId}: ${testType}`);
             }
         }
     }
@@ -1180,32 +1534,76 @@ export class ProductService {
         const numericMatch = sizeLower.match(/(\d+\.?\d*)/);
         const sizeValue = numericMatch ? parseInt(numericMatch[1]) : null;
 
-        // Extract unit based on keywords
-        let sizeUnit: SizeUnit | null = null;
-
-        if (sizeLower.includes('ml') || sizeLower.includes('milliliter')) {
-            sizeUnit = SizeUnit.ML;
-        } else if (sizeLower.includes('l') && !sizeLower.includes('ml')) {
-            sizeUnit = SizeUnit.L;
-        } else if (sizeLower.includes('kg') || sizeLower.includes('kilogram')) {
-            sizeUnit = SizeUnit.KG;
-        } else if (sizeLower.includes('g') && !sizeLower.includes('kg') && !sizeLower.includes('mg')) {
-            sizeUnit = SizeUnit.G;
-        } else if (sizeLower.includes('mg') || sizeLower.includes('milligram')) {
-            sizeUnit = SizeUnit.MG;
-        } else if (sizeLower.includes('vial')) {
-            sizeUnit = SizeUnit.VIALS;
-        } else if (sizeLower.includes('tablet')) {
-            sizeUnit = SizeUnit.TABLETS;
-        } else if (sizeLower.includes('capsule')) {
-            sizeUnit = SizeUnit.CAPSULES;
-        } else if (sizeLower.includes('bottle')) {
-            sizeUnit = SizeUnit.BOTTLES;
-        } else if (sizeLower.includes('carton') || sizeLower.includes('pack')) {
-            sizeUnit = SizeUnit.BOXES;
-        }
+        const sizeUnit = this.mapSizeUnitFromString(sizeLower);
 
         return { sizeValue, sizeUnit };
+    }
+
+    private mapSizeUnitFromString(rawUnit: string | null | undefined): SizeUnit | null {
+        if (!rawUnit || typeof rawUnit !== 'string') {
+            return null;
+        }
+
+        const unitLower = rawUnit.toLowerCase().trim();
+
+        if (unitLower.includes('ml') || unitLower.includes('milliliter')) {
+            return SizeUnit.ML;
+        }
+        if (unitLower === 'gal' || unitLower === 'gl' || unitLower.includes('gallon')) {
+            return SizeUnit.GAL;
+        }
+        if ((unitLower.includes('l') || unitLower.includes('liter')) && !unitLower.includes('ml')) {
+            return SizeUnit.L;
+        }
+        if (unitLower.includes('kg') || unitLower.includes('kilogram')) {
+            return SizeUnit.KG;
+        }
+        if (unitLower.includes('mg') || unitLower.includes('milligram')) {
+            return SizeUnit.MG;
+        }
+        if ((unitLower.includes('g') || unitLower.includes('gram')) && !unitLower.includes('kg') && !unitLower.includes('mg')) {
+            return SizeUnit.G;
+        }
+
+        if (unitLower === 'ct' || unitLower.includes('count')) {
+            return SizeUnit.CT;
+        }
+        if (unitLower.includes('unit')) {
+            return SizeUnit.UNITS;
+        }
+        if (unitLower.includes('piece')) {
+            return SizeUnit.PIECES;
+        }
+
+        if (unitLower.includes('tablet')) {
+            return SizeUnit.TABLETS;
+        }
+        if (unitLower.includes('capsule')) {
+            return SizeUnit.CAPSULES;
+        }
+        if (unitLower.includes('bottle')) {
+            return SizeUnit.BOTTLES;
+        }
+        if (unitLower.includes('vial')) {
+            return SizeUnit.VIALS;
+        }
+        if (unitLower.includes('ampoule')) {
+            return SizeUnit.AMPOULES;
+        }
+        if (unitLower.includes('sachet')) {
+            return SizeUnit.SACHETS;
+        }
+        if (unitLower.includes('tube')) {
+            return SizeUnit.TUBES;
+        }
+        if (unitLower.includes('carton') || unitLower.includes('box')) {
+            return SizeUnit.BOXES;
+        }
+        if (unitLower.includes('pack')) {
+            return SizeUnit.PACKS;
+        }
+
+        return SizeUnit.OTHER;
     }
 
     /**
@@ -1265,44 +1663,7 @@ export class ProductService {
         }
     }
 
-    /**
-     * Helper: Process master manufacturing document information
-     * Stores in general_comments or could create a specification entry
-     */
-    private async processMasterManufacturingDocument(variant: any, productId: string, manager: any): Promise<void> {
-        const docInfo: string[] = [];
-        if (variant.master_manufacturing_document_number) {
-            docInfo.push(`Master Mfg Doc: ${variant.master_manufacturing_document_number}`);
-        }
-        if (variant.master_manufacturing_document_revision) {
-            docInfo.push(`Rev: ${variant.master_manufacturing_document_revision}`);
-        }
-        if (variant.effective_date) {
-            docInfo.push(`Effective: ${variant.effective_date}`);
-        }
 
-        if (docInfo.length > 0) {
-            const newComment = docInfo.join(' | ');
-
-            // Check if this comment already exists to avoid duplicates
-            const existing = await manager.query(`SELECT general_comments FROM products WHERE id = $1`, [productId]);
-
-            const currentComments = existing[0]?.general_comments || '';
-
-            // Only append if not already present
-            if (!currentComments.includes(newComment)) {
-                await manager.query(
-                    `UPDATE products
-                    SET general_comments = COALESCE(general_comments || E'\n\n', '') || $1
-                    WHERE id = $2`,
-                    [newComment, productId],
-                );
-                this.logger.log(`Added master manufacturing document info for product ${productId}`);
-            } else {
-                this.logger.log(`Skipped duplicate master manufacturing document info for product ${productId}`);
-            }
-        }
-    }
 
     /**
      * Helper: Associate products with client information record

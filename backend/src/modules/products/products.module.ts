@@ -11,6 +11,8 @@ import {
     ProductOrganizationRoleEntity,
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
+    ProductPreservativeEntity,
+    ProductProcessValidationEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     ChangeControlFormsEntity,
@@ -30,6 +32,7 @@ import {
     BatchRecordsRepository,
     MpdDocumentsRepository,
 } from './repositories';
+import { ProductPreservativesRepository } from './repositories/product-preservatives.repository';
 import {
     ProductService,
     ProductOrganizationRoleService,
@@ -41,6 +44,9 @@ import {
     DeviationsService,
     BatchRecordsService,
 } from './services';
+import { ProductPreservativesService } from './services/product-preservatives.service';
+import { ProductProcessValidationsRepository } from './repositories/product-process-validations.repository';
+import { ProductProcessValidationsService } from './services/product-process-validations.service';
 import {
     ProductController,
     SpecificationsController,
@@ -58,6 +64,8 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             ProductOrganizationRoleEntity,
             ProductTestingRequirementsEntity,
             ProductSampleRequirementsEntity,
+            ProductPreservativeEntity,
+            ProductProcessValidationEntity,
             SpecificationsEntity,
             PackagingComponentsEntity,
             ChangeControlFormsEntity,
@@ -88,6 +96,10 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         ProductTestingRequirementsService,
         ProductSampleRequirementsRepository,
         ProductSampleRequirementsService,
+        ProductPreservativesRepository,
+        ProductPreservativesService,
+        ProductProcessValidationsRepository,
+        ProductProcessValidationsService,
         SpecificationsRepository,
         SpecificationsService,
         PackagingComponentsRepository,
@@ -107,6 +119,8 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         ProductOrganizationRoleService,
         ProductTestingRequirementsService,
         ProductSampleRequirementsService,
+        ProductPreservativesService,
+        ProductProcessValidationsService,
         SpecificationsService,
         PackagingComponentsService,
         ChangeControlFormsService,
@@ -114,4 +128,4 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         BatchRecordsService,
     ],
 })
-export class ProductsModule {}
+export class ProductsModule { }

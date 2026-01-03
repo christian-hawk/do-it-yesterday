@@ -20,15 +20,20 @@ import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
+import { CheckboxModule } from 'primeng/checkbox';
 import { Subject, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
+import { ProductPreservativesResponseDto } from '@/app/core/services/product-preservatives.service';
+import { ProductProcessValidationsResponseDto } from '@/app/core/services/product-process-validations.service';
 import { ProductOrganizationRolesComponent } from '../sections/product-organization-roles.component';
 import { ProductTestingRequirementsComponent } from '../sections/product-testing-requirements.component';
 import { ProductSampleRequirementsComponent } from '../sections/product-sample-requirements.component';
+import { ProductPreservativesComponent } from '../sections/product-preservatives.component';
+import { ProductProcessValidationsComponent } from '../sections/product-process-validations.component';
 import { ProductSpecificationsComponent } from '../sections/product-specifications.component';
 import { ProductPackagingComponentsComponent } from '../sections/product-packaging-components.component';
 import { ProductBatchRecordsComponent } from '../sections/product-batch-records.component';
@@ -50,9 +55,12 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
         TextareaModule,
         ButtonModule,
         MessageModule,
+        CheckboxModule,
         ProductOrganizationRolesComponent,
         ProductTestingRequirementsComponent,
         ProductSampleRequirementsComponent,
+        ProductPreservativesComponent,
+        ProductProcessValidationsComponent,
         ProductSpecificationsComponent,
         ProductPackagingComponentsComponent,
         ProductBatchRecordsComponent,
@@ -107,6 +115,42 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                             />
                             <div *ngIf="hasServerFieldError('alternateName')" class="text-rose-500 text-sm mt-1">
                                 {{ getServerFieldError('alternateName') }}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Fabricator Product Number</label>
+                            <input
+                                pInputText
+                                formControlName="fabricatorProductNumber"
+                                placeholder="Fabricator product number"
+                                class="w-full"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">MRA Status</label>
+                            <input pInputText formControlName="mraStatus" placeholder="MRA status" class="w-full" />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">PICS Status</label>
+                            <input pInputText formControlName="picsStatus" placeholder="PICS status" class="w-full" />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="flex items-center gap-2">
+                                    <p-checkbox formControlName="qcGvpResponsibleForPv" [binary]="true" />
+                                    <label>QC GVP Responsible for PV</label>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <p-checkbox
+                                        formControlName="qcRegulatoryResponsibleForProductLifecycle"
+                                        [binary]="true"
+                                    />
+                                    <label>QC Regulatory Responsible for Product Lifecycle</label>
+                                </div>
                             </div>
                         </div>
                         <ng-container *ngIf="!basicMode">
@@ -326,6 +370,34 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         />
                     </div>
                     <div>
+                        <qc-product-preservatives
+                            [productId]="productId"
+                            [isCreateMode]="isCreateMode"
+                            [localPreservatives]="formData().localPreservatives"
+                            [serverPreservatives]="formData().serverPreservatives"
+                            [loading]="loading"
+                            (localPreservativeAdded)="onLocalPreservativeAdded($event)"
+                            (localPreservativeRemoved)="onLocalPreservativeRemoved($event)"
+                            (serverPreservativeAdded)="onServerPreservativeAdded($event)"
+                            (serverPreservativeUpdated)="onServerPreservativeUpdated($event)"
+                            (serverPreservativeRemoved)="onServerPreservativeRemoved($event)"
+                        />
+                    </div>
+                    <div>
+                        <qc-product-process-validations
+                            [productId]="productId"
+                            [isCreateMode]="isCreateMode"
+                            [localValidations]="formData().localProcessValidations"
+                            [serverValidations]="formData().serverProcessValidations"
+                            [loading]="loading"
+                            (localValidationAdded)="onLocalProcessValidationAdded($event)"
+                            (localValidationRemoved)="onLocalProcessValidationRemoved($event)"
+                            (serverValidationAdded)="onServerProcessValidationAdded($event)"
+                            (serverValidationUpdated)="onServerProcessValidationUpdated($event)"
+                            (serverValidationRemoved)="onServerProcessValidationRemoved($event)"
+                        />
+                    </div>
+                    <div>
                         <qc-product-specifications [productId]="productId!" [readonly]="false" />
                     </div>
                     <div>
@@ -438,6 +510,8 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                         serverOrganizationRoles: data.organizationRoles,
                         serverTestingRequirements: data.testingRequirements,
                         serverSampleRequirements: data.sampleRequirements,
+                        serverPreservatives: data.preservatives,
+                        serverProcessValidations: data.processValidations,
                     }));
                 },
                 error: (error: HttpErrorResponse) => {
@@ -576,6 +650,84 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         this.formData.update((current) => ({
             ...current,
             serverSampleRequirements: current.serverSampleRequirements.filter((r) => r.id !== requirementId),
+        }));
+    }
+
+    // Preservatives handlers
+    onLocalPreservativeAdded(preservative: ProductPreservativesResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localPreservatives: [...current.localPreservatives, preservative],
+        }));
+    }
+
+    onLocalPreservativeRemoved(preservativeId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localPreservatives: current.localPreservatives.filter((p) => p.id !== preservativeId),
+        }));
+    }
+
+    onServerPreservativeAdded(preservative: ProductPreservativesResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverPreservatives: [...current.serverPreservatives, preservative],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerPreservativeUpdated(updatedPreservative: ProductPreservativesResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverPreservatives: current.serverPreservatives.map((p) =>
+                p.id === updatedPreservative.id ? updatedPreservative : p,
+            ),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerPreservativeRemoved(preservativeId: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverPreservatives: current.serverPreservatives.filter((p) => p.id !== preservativeId),
+        }));
+    }
+
+    // Process Validations handlers
+    onLocalProcessValidationAdded(item: ProductProcessValidationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localProcessValidations: [...current.localProcessValidations, item],
+        }));
+    }
+
+    onLocalProcessValidationRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localProcessValidations: current.localProcessValidations.filter((x) => x.id !== id),
+        }));
+    }
+
+    onServerProcessValidationAdded(item: ProductProcessValidationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverProcessValidations: [...current.serverProcessValidations, item],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerProcessValidationUpdated(updated: ProductProcessValidationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverProcessValidations: current.serverProcessValidations.map((x) => (x.id === updated.id ? updated : x)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerProcessValidationRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverProcessValidations: current.serverProcessValidations.filter((x) => x.id !== id),
         }));
     }
 

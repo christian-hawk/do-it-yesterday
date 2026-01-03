@@ -15,6 +15,7 @@ import {
     HttpStatus,
     BadRequestException,
     NotFoundException,
+    Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -34,6 +35,8 @@ import { ProductService } from '../services/products.service';
 import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
 import { ProductTestingRequirementsService } from '../services/product-testing-requirements.service';
 import { ProductSampleRequirementsService } from '../services/product-sample-requirements.service';
+import { ProductPreservativesService } from '../services/product-preservatives.service';
+import { ProductProcessValidationsService } from '../services/product-process-validations.service';
 import { SpecificationsService } from '../services/specifications.service';
 import { PackagingComponentsService } from '../services/packaging-components.service';
 import { BatchRecordsService } from '../services/batch-records.service';
@@ -42,6 +45,8 @@ import { DeviationsService } from '../services/deviations.service';
 import {
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
+    ProductPreservativeEntity,
+    ProductProcessValidationEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     BatchRecordsEntity,
@@ -50,6 +55,7 @@ import {
 } from '../entities';
 import { OrganizationType } from '@qc/shared/enums';
 import { OrganizationService } from '@qc/modules/organizations/services/organizations.service';
+import { Request } from 'express';
 
 @ApiTags('Products')
 @Controller('products')
@@ -61,6 +67,8 @@ export class ProductController {
         private readonly productOrganizationRoleService: ProductOrganizationRoleService,
         private readonly productTestingRequirementsService: ProductTestingRequirementsService,
         private readonly productSampleRequirementsService: ProductSampleRequirementsService,
+        private readonly productPreservativesService: ProductPreservativesService,
+        private readonly productProcessValidationsService: ProductProcessValidationsService,
         private readonly specificationsService: SpecificationsService,
         private readonly packagingComponentsService: PackagingComponentsService,
         private readonly batchRecordsService: BatchRecordsService,
@@ -70,13 +78,31 @@ export class ProductController {
         private readonly organizationService: OrganizationService,
     ) { }
 
+    private parseDate(dateString?: string): Date | null {
+        if (!dateString) {
+            return null;
+        }
+
+        const date = new Date(dateString);
+        return isNaN(date.getTime()) ? null : date;
+    }
+
     @Post()
     @ApiOperation({ summary: 'Create a new product' })
     @ApiBody({ type: CreateProductRequestDto })
     @ApiResourceResponse(ProductResponseDto, { status: 201, description: 'Product created successfully' })
     @ApiResponse({ status: 409, description: 'Product name already exists' })
-    async create(@Body() createProductDto: CreateProductRequestDto): Promise<ProductResponseDto> {
-        const product = await this.productService.create(createProductDto);
+    async create(
+        @Body() createProductDto: CreateProductRequestDto,
+        @Req() req: Request,
+    ): Promise<ProductResponseDto> {
+        const user = (req as any)?.user;
+        createProductDto.lastUpdatedBy = user?.email || createProductDto.lastUpdatedBy;
+
+        const product = await this.productService.create({
+            ...createProductDto,
+            uicExpiry: this.parseDate(createProductDto.uicExpiry),
+        } as any);
         return plainToInstance(ProductResponseDto, product);
     }
 
@@ -419,6 +445,120 @@ export class ProductController {
         await this.productSampleRequirementsService.remove(requirementId);
     }
 
+    // Preservatives endpoints
+    @Get(':id/preservatives')
+    @ApiOperation({ summary: 'Get preservatives for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Preservatives retrieved successfully',
+        type: [ProductPreservativeEntity],
+    })
+    async getPreservatives(@Param('id', ParseUUIDPipe) id: string): Promise<ProductPreservativeEntity[]> {
+        await this.productService.findOne(id);
+        const preservatives = await this.productPreservativesService.findByProductId(id);
+        return plainToInstance(ProductPreservativeEntity, preservatives);
+    }
+
+    @Post(':id/preservatives')
+    @ApiOperation({ summary: 'Add preservative to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductPreservativeEntity })
+    @ApiResourceResponse(ProductPreservativeEntity, { status: 201 })
+    async addPreservative(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ProductPreservativeEntity>,
+    ): Promise<ProductPreservativeEntity> {
+        const preservative = await this.productPreservativesService.create({
+            ...body,
+            productId: id,
+        });
+        return plainToInstance(ProductPreservativeEntity, preservative);
+    }
+
+    @Patch(':id/preservatives/:preservativeId')
+    @ApiOperation({ summary: 'Update preservative for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'preservativeId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductPreservativeEntity })
+    @ApiResourceResponse(ProductPreservativeEntity)
+    async updatePreservative(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('preservativeId', ParseUUIDPipe) preservativeId: string,
+        @Body() body: Partial<ProductPreservativeEntity>,
+    ): Promise<ProductPreservativeEntity> {
+        const preservative = await this.productPreservativesService.update(preservativeId, body);
+        return plainToInstance(ProductPreservativeEntity, preservative);
+    }
+
+    @Delete(':id/preservatives/:preservativeId')
+    @ApiOperation({ summary: 'Remove preservative from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'preservativeId', type: 'string', format: 'uuid' })
+    async removePreservative(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('preservativeId', ParseUUIDPipe) preservativeId: string,
+    ): Promise<void> {
+        await this.productPreservativesService.remove(preservativeId);
+    }
+
+    // Process Validations endpoints
+    @Get(':id/process-validations')
+    @ApiOperation({ summary: 'Get process validations for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Process validations retrieved successfully',
+        type: [ProductProcessValidationEntity],
+    })
+    async getProcessValidations(@Param('id', ParseUUIDPipe) id: string): Promise<ProductProcessValidationEntity[]> {
+        await this.productService.findOne(id);
+        const items = await this.productProcessValidationsService.findByProductId(id);
+        return plainToInstance(ProductProcessValidationEntity, items);
+    }
+
+    @Post(':id/process-validations')
+    @ApiOperation({ summary: 'Add process validation to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductProcessValidationEntity })
+    @ApiResourceResponse(ProductProcessValidationEntity, { status: 201 })
+    async addProcessValidation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ProductProcessValidationEntity>,
+    ): Promise<ProductProcessValidationEntity> {
+        const created = await this.productProcessValidationsService.create({
+            ...body,
+            productId: id,
+        });
+        return plainToInstance(ProductProcessValidationEntity, created);
+    }
+
+    @Patch(':id/process-validations/:processValidationId')
+    @ApiOperation({ summary: 'Update process validation for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'processValidationId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductProcessValidationEntity })
+    @ApiResourceResponse(ProductProcessValidationEntity)
+    async updateProcessValidation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('processValidationId', ParseUUIDPipe) processValidationId: string,
+        @Body() body: Partial<ProductProcessValidationEntity>,
+    ): Promise<ProductProcessValidationEntity> {
+        const updated = await this.productProcessValidationsService.update(processValidationId, body);
+        return plainToInstance(ProductProcessValidationEntity, updated);
+    }
+
+    @Delete(':id/process-validations/:processValidationId')
+    @ApiOperation({ summary: 'Remove process validation from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'processValidationId', type: 'string', format: 'uuid' })
+    async removeProcessValidation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('processValidationId', ParseUUIDPipe) processValidationId: string,
+    ): Promise<void> {
+        await this.productProcessValidationsService.remove(processValidationId);
+    }
+
     @Post('sample-request-form/data')
     @ApiOperation({ summary: 'Get sample request form data for selected products' })
     @ApiBody({
@@ -740,8 +880,15 @@ export class ProductController {
     async update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() updateProductDto: UpdateProductRequestDto,
+        @Req() req: Request,
     ): Promise<ProductResponseDto> {
-        const product = await this.productService.update(id, updateProductDto);
+        const user = (req as any)?.user;
+        updateProductDto.lastUpdatedBy = user?.email || updateProductDto.lastUpdatedBy;
+
+        const product = await this.productService.update(id, {
+            ...updateProductDto,
+            uicExpiry: this.parseDate(updateProductDto.uicExpiry),
+        } as any);
         return plainToInstance(ProductResponseDto, product);
     }
 

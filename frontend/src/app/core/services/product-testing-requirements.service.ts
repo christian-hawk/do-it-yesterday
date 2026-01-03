@@ -14,6 +14,9 @@ export interface ProductTestingRequirementsResponseDto {
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
+    testRevision?: string;
+    testValidation?: string;
+    testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
     createdAt: Date;
@@ -30,6 +33,9 @@ export interface CreateProductTestingRequirementsRequestDto {
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
+    testRevision?: string;
+    testValidation?: string;
+    testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
 }
@@ -43,6 +49,9 @@ export interface UpdateProductTestingRequirementsRequestDto {
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
+    testRevision?: string;
+    testValidation?: string;
+    testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
 }
