@@ -588,25 +588,34 @@ class TestExtractPreHeader:
     """
 
 
-    def test_extract_pre_header_calls_cleaning_steps(self):
+    def test_extract_pre_header_calls_cleaning_steps_in_correct_chain(self):
+        """extract_pre_header must call cleaning methods in sequence on each previous result."""
         df_raw = MagicMock(spec=pd.DataFrame)
         header_row = 2
 
-        df_clean = MagicMock(spec=pd.DataFrame)
-        df_raw.iloc.__getitem__.return_value = df_clean  # slice [:header_row]
+        df_after_iloc = MagicMock(spec=pd.DataFrame)
+        df_after_applymap = MagicMock(spec=pd.DataFrame)
+        df_after_replace = MagicMock(spec=pd.DataFrame)
+        df_after_dropna_cols = MagicMock(spec=pd.DataFrame)
+        df_after_dropna_rows = MagicMock(spec=pd.DataFrame)
+        df_final = MagicMock(spec=pd.DataFrame)
 
-        with patch.object(df_clean, "applymap", return_value=df_clean) as mock_applymap, \
-            patch.object(df_clean, "replace", return_value=df_clean) as mock_replace, \
-            patch.object(df_clean, "dropna", return_value=df_clean) as mock_dropna, \
-            patch.object(df_clean, "fillna", return_value='Valid Pre Header') as mock_fillna:
+        df_raw.iloc.__getitem__.return_value = df_after_iloc
+        df_after_iloc.applymap.return_value = df_after_applymap
+        df_after_applymap.replace.return_value = df_after_replace
+        df_after_replace.dropna.return_value = df_after_dropna_cols
+        df_after_dropna_cols.dropna.return_value = df_after_dropna_rows
+        df_after_dropna_rows.fillna.return_value = df_final
 
-            result = extract_pre_header(df_raw, header_row)
+        result = extract_pre_header(df_raw, header_row)
 
-            mock_applymap.assert_called_once()
-            mock_replace.assert_called_once()
-            assert mock_dropna.call_count == 2
-            mock_fillna.assert_called_once_with("")
-            assert result == "Valid Pre Header"
+        df_raw.iloc.__getitem__.assert_called_once_with((slice(None, header_row), slice(None)))
+        df_after_iloc.applymap.assert_called_once()
+        df_after_applymap.replace.assert_called_once_with(r'^\s*$', pd.NA, regex=True)
+        df_after_replace.dropna.assert_called_once_with(axis=1, how='all')
+        df_after_dropna_cols.dropna.assert_called_once_with(axis=0, how='all')
+        df_after_dropna_rows.fillna.assert_called_once_with("")
+        assert result == df_final
 
 class TestDataframeToMarkdownTable:
     """Tests for dataframe_to_markdown_table function."""
