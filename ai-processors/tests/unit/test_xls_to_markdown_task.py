@@ -57,8 +57,8 @@ def setup_json_serializable_mocks(mock_df_to_markdown=None, mock_build_result=No
     """
     if mock_df_to_markdown:
         mock_df_to_markdown.side_effect = [
-            "| Pre Header |\n|------------|",  # primeira chamada (pre_header)
-            "| Col1 | Col2 |\n|------|------|"  # segunda chamada (table)
+            "| Pre Header |\n|------------|",
+            "| Col1 | Col2 |\n|------|------|"
         ]
     if mock_build_result:
         mock_build_result.return_value = "| Pre Header |\n|------------|\n---\n---\n| Col1 | Col2 |\n|------|------|"
@@ -376,12 +376,10 @@ class TestXlsToMarkdownHandler:
             
             lambda_handler(sample_event, {})
             
-            # Verifica que foi chamado duas vezes: primeiro com pre_header_df, depois com df
             assert mock_df_to_markdown.call_count == 2
             mock_df_to_markdown.assert_any_call(mock_pre_header_dataframe)
             mock_df_to_markdown.assert_any_call(mock_clean_dataframe_from_read_with_header)
             
-            # Verifica ordem: primeira chamada com pre_header, segunda com table
             calls = mock_df_to_markdown.call_args_list
             assert calls[0][0][0] == mock_pre_header_dataframe
             assert calls[1][0][0] == mock_clean_dataframe_from_read_with_header
@@ -400,7 +398,6 @@ class TestXlsToMarkdownHandler:
             mock_excel_file.sheet_names = ["Sheet1"]
             mock_read_excel.return_value = mock_excel_file
             
-            # Simula falha na primeira chamada (pre_header)
             mock_df_to_markdown.side_effect = AttributeError("to_markdown failed")
             
             with pytest.raises(AttributeError, match="to_markdown failed"):
@@ -429,13 +426,11 @@ class TestXlsToMarkdownHandler:
             mock_excel_file.sheet_names = ["Sheet1"]
             mock_read_excel.return_value = mock_excel_file
             
-            # Configura side_effect para retornar valores diferentes nas duas chamadas
             mock_df_to_markdown.side_effect = [
-                pre_header_string_from_df_to_markdown,  # primeira chamada (pre_header)
-                table_string_from_df_to_markdown        # segunda chamada (table)
+                pre_header_string_from_df_to_markdown,
+                table_string_from_df_to_markdown
             ]
             
-            # Configura retorno de build_markdown_result com string válida para JSON serialization
             expected_markdown_result = f"{pre_header_string_from_df_to_markdown}\n---\n---\n{table_string_from_df_to_markdown}"
             mock_build_result.return_value = expected_markdown_result
             

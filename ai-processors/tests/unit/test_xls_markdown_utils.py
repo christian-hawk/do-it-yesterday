@@ -604,7 +604,6 @@ class TestExtractPreHeader:
 
             mock_applymap.assert_called_once()
             mock_replace.assert_called_once()
-            # duas chamadas em dropna: cols e linhas
             assert mock_dropna.call_count == 2
             mock_fillna.assert_called_once_with("")
             assert result == "Valid Pre Header"
