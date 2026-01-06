@@ -1329,20 +1329,6 @@ export class ProductService {
                 ? variant.qc_regulatory_responsible_for_product_lifecycle
                 : null;
 
-        // Prefer client_product_number (product_item_code in flat schema) as the upsert key.
-        // Fall back to case-insensitive product_name only if no identifier is present.
-        // let existing;
-        // if (clientProductNumber) {
-        //     existing = await manager.query(
-        //         `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
-        //         [clientProductNumber],
-        //     );
-        // } else {
-        //     existing = await manager.query(
-        //         `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
-        //         [productBrandName],
-        //     );
-        // }
 
         let existing = await manager.query(
             `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
@@ -2072,7 +2058,7 @@ export class ProductService {
         return 'OTHER';
     }
 
-    
+
     private mapSizeUnitFromString(rawUnit: string | null | undefined): SizeUnit | null {
         if (!rawUnit || typeof rawUnit !== 'string') {
             return null;
@@ -2140,7 +2126,7 @@ export class ProductService {
         return SizeUnit.OTHER;
     }
 
-   
+
     /**
      * Helper: Parse date string to Date object
      */
