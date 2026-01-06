@@ -1377,6 +1377,7 @@ export class ProductService {
                     uic_expiry = $22,
                     qc_gvp_responsible_for_pv = $23,
                     qc_regulatory_responsible_for_product_lifecycle = $24,
+                    product_name = $25,
                     updated_at = NOW()
                 WHERE id = $1 AND deleted_at IS NULL`,
                 [
@@ -1404,6 +1405,7 @@ export class ProductService {
                     uicExpiry,
                     qcGvpResponsibleForPv,
                     qcRegulatoryResponsibleForProductLifecycle,
+                    productBrandName
                 ],
             );
             this.logger.log(`Updated existing product ${productId}: ${productBrandName}`);
@@ -1911,25 +1913,6 @@ export class ProductService {
         return withoutLabel.trim();
     }
 
-    private splitSemicolonParts(value: string): string[] {
-        if (!value || typeof value !== 'string') {
-            return [];
-        }
-        return value
-            .split(';')
-            .map((p) => p.trim())
-            .filter((p) => !!p);
-    }
-
-    private extractLabelPrefix(value: string): string | null {
-        const idx = value.indexOf(':');
-        if (idx <= 0) {
-            return null;
-        }
-        const label = value.slice(0, idx).trim();
-        return label || null;
-    }
-
     /**
      * Helper: Process testing requirements from test methods
      */
@@ -2089,30 +2072,7 @@ export class ProductService {
         return 'OTHER';
     }
 
-    /**
-     * Helper: Parse size string to extract numeric value and unit
-     * Examples: "3.2mL" -> { sizeValue: 3, sizeUnit: 'ML' }
-     *           "50mL vial" -> { sizeValue: 50, sizeUnit: 'ML' }
-     */
-    private parseSizeAndUnit(sizeString: string | null | undefined): {
-        sizeValue: number | null;
-        sizeUnit: SizeUnit | null;
-    } {
-        if (!sizeString || typeof sizeString !== 'string') {
-            return { sizeValue: null, sizeUnit: null };
-        }
-
-        const sizeLower = sizeString.toLowerCase();
-
-        // Extract numeric value (first number found)
-        const numericMatch = sizeLower.match(/(\d+\.?\d*)/);
-        const sizeValue = numericMatch ? parseInt(numericMatch[1]) : null;
-
-        const sizeUnit = this.mapSizeUnitFromString(sizeLower);
-
-        return { sizeValue, sizeUnit };
-    }
-
+    
     private mapSizeUnitFromString(rawUnit: string | null | undefined): SizeUnit | null {
         if (!rawUnit || typeof rawUnit !== 'string') {
             return null;
@@ -2180,44 +2140,7 @@ export class ProductService {
         return SizeUnit.OTHER;
     }
 
-    /**
-     * Helper: Parse specification string to extract document number, revision, and date
-     * Example: "00005419 ver. 13" -> { documentNumber: "00005419", revision: "13" }
-     */
-    private parseSpecificationString(specString: string): {
-        documentNumber: string | null;
-        revision: string | null;
-        effectiveDate: Date | null;
-    } {
-        if (!specString || typeof specString !== 'string') {
-            return { documentNumber: null, revision: null, effectiveDate: null };
-        }
-
-        // Extract document number (usually alphanumeric at start)
-        const docMatch = specString.match(/^([A-Z0-9\-_]+(?:\s+[A-Z0-9\-_]+)*)/i);
-        const documentNumber = docMatch ? docMatch[1].trim() : null;
-
-        // Extract revision (ver., v., rev., version, etc.)
-        const revMatch = specString.match(/(?:ver\.?|v\.?|rev\.?|version)\s*(\d+(?:\.\d+)?(?:\s*variant\s*\d+)?)/i);
-        const revision = revMatch ? revMatch[1].trim() : null;
-
-        // Extract date (various formats)
-        let effectiveDate: Date | null = null;
-        const dateMatch = specString.match(/(\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}[-/]\d{1,2}[-/]\d{1,2})/);
-        if (dateMatch) {
-            try {
-                effectiveDate = new Date(dateMatch[1]);
-                if (isNaN(effectiveDate.getTime())) {
-                    effectiveDate = null;
-                }
-            } catch {
-                effectiveDate = null;
-            }
-        }
-
-        return { documentNumber, revision, effectiveDate };
-    }
-
+   
     /**
      * Helper: Parse date string to Date object
      */

@@ -36,7 +36,7 @@
                     "description": "The unique number from the 'Fabricator Product Number' column (e.g., 7751-0240-231)."
                 },
                 "package_quantity": {
-                    "description": "Structured extraction from package size or size column. must use the units seen in the 'Batch Size' columns.",
+                    "description": "Structured extraction from package size or size column. Must use the units seen in the 'Batch Size' columns. If there are multiple units seen in the 'Package Size' columns, use the most common unit with integer values.",
                     "$ref": "#/$defs/PackageQuantity"
                 },
                 "din": {
