@@ -30,6 +30,8 @@ import {
     UpdateProductRequestDto,
     ProductResponseDto,
     ProductOrganizationRoleResponseDto,
+    CreateApprovedCarrierRequestDto, 
+    UpdateApprovedCarrierRequestDto
 } from '@qc/shared/dto/backend';
 import { ProductService } from '../services/products.service';
 import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
@@ -472,6 +474,66 @@ export class ProductController {
     async getApprovedCarriers(@Param('id', ParseUUIDPipe) id: string): Promise<{ data: any[] }> {
         const rows = await this.productService.getApprovedCarriers(id);
         return { data: rows };
+    }
+
+    @Post(':id/approved-carriers')
+    @ApiOperation({ summary: 'Create approved carrier for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: CreateApprovedCarrierRequestDto })
+    @ApiResponse({
+        status: 201,
+        description: 'Approved carrier created successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: { type: 'object' },
+            },
+        },
+    })
+    @HttpCode(HttpStatus.CREATED)
+    async createApprovedCarrier(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: CreateApprovedCarrierRequestDto,
+    ): Promise<{ data: any }> {
+        const created = await this.productService.createApprovedCarrier(id, body);
+        return { data: created };
+    }
+
+    @Patch(':id/approved-carriers/:carrierId')
+    @ApiOperation({ summary: 'Update approved carrier for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'carrierId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: UpdateApprovedCarrierRequestDto })
+    @ApiResponse({
+        status: 200,
+        description: 'Approved carrier updated successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: { type: 'object' },
+            },
+        },
+    })
+    async updateApprovedCarrier(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('carrierId', ParseUUIDPipe) carrierId: string,
+        @Body() body: UpdateApprovedCarrierRequestDto,
+    ): Promise<{ data: any }> {
+        const updated = await this.productService.updateApprovedCarrier(id, carrierId, body);
+        return { data: updated };
+    }
+
+    @Delete(':id/approved-carriers/:carrierId')
+    @ApiOperation({ summary: 'Delete approved carrier for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'carrierId', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 204, description: 'Approved carrier deleted successfully' })
+    @HttpCode(HttpStatus.NO_CONTENT)
+    async deleteApprovedCarrier(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('carrierId', ParseUUIDPipe) carrierId: string,
+    ): Promise<void> {
+        await this.productService.deleteApprovedCarrier(id, carrierId);
     }
 
     @Post(':id/testing-requirements')

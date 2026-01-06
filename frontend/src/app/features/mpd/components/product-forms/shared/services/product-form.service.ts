@@ -4,7 +4,7 @@ import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap, catchError } from 'rxjs/operators';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
-import { ProductService } from '@/app/core/services/product.service';
+import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
 import {
     ProductTestingRequirementsService,
     ProductTestingRequirementsResponseDto,
@@ -161,6 +161,7 @@ export class ProductFormService {
         sampleRequirements: ProductSampleRequirementsResponseDto[];
         preservatives: ProductPreservativesResponseDto[];
         processValidations: ProductProcessValidationsResponseDto[];
+        approvedCarriers: ApprovedCarrierConfig[];
     }> {
         return forkJoin({
             organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId).pipe(
@@ -190,6 +191,7 @@ export class ProductFormService {
             sampleRequirements: this.sampleRequirementsService.getByProductId(productId),
             preservatives: this.preservativesService.getByProductId(productId),
             processValidations: this.processValidationsService.getByProductId(productId),
+            approvedCarriers: this.productService.getApprovedCarriers(productId),
         });
     }
 
@@ -199,11 +201,13 @@ export class ProductFormService {
             localSampleRequirements: [],
             localPreservatives: [],
             localProcessValidations: [],
+            localApprovedCarriers: [],
             localOrganizationRoles: [],
             serverTestingRequirements: [],
             serverSampleRequirements: [],
             serverPreservatives: [],
             serverProcessValidations: [],
+            serverApprovedCarriers: [],
             serverOrganizationRoles: [],
         };
     }

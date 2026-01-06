@@ -174,6 +174,22 @@ export class ClientInformationRecordsController {
         return accessList;
     }
 
+    @Get('by-product/:productId')
+    @RequireOperation('read', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get client records associated with a product' })
+    @ApiParam({ name: 'productId', description: 'Product ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'List of associated client records.' })
+    async getClientRecordsByProductId(
+        @Param('productId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        productId: string,
+    ): Promise<ClientInformationRecordResponseDto[]> {
+        const rows = await this.clientInformationRecordService.getClientRecordsByProductId(productId);
+        return rows.map((clientRecord) =>
+            plainToInstance(ClientInformationRecordResponseDto, clientRecord, { excludeExtraneousValues: true }),
+        );
+    }
+
     @Get(':id')
     @RequireOperation('read', 'clients')
     @HttpCode(HttpStatus.OK)

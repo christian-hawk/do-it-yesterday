@@ -42,8 +42,57 @@ export class ProductService extends ApiService {
     getApprovedCarriers(productId: string): Observable<ApprovedCarrierConfig[]> {
         const url = `${this.apiUrl}/products/${productId}/approved-carriers`;
         return this.http
-            .get<{ data: { data: ApprovedCarrierConfig[] }; meta?: any }>(url)
-            .pipe(map((response) => response.data.data || []));
+            .get<any>(url)
+            .pipe(
+                map((response) => {
+                    const payload = response?.data;
+                    if (Array.isArray(payload)) {
+                        return payload as ApprovedCarrierConfig[];
+                    }
+                    if (payload?.data && Array.isArray(payload.data)) {
+                        return payload.data as ApprovedCarrierConfig[];
+                    }
+                    return [] as ApprovedCarrierConfig[];
+                }),
+            );
+    }
+
+    createApprovedCarrier(
+        productId: string,
+        data: {
+            warehouseDetailId: string;
+            direction?: 'INBOUND' | 'OUTBOUND';
+            transportationProviderName?: string;
+            heatedServiceRequired?: boolean;
+            tempDataLoggersUsed?: boolean;
+            loggerType?: string;
+            notes?: string;
+        },
+    ): Observable<ApprovedCarrierConfig> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers`;
+        return this.http.post<any>(url, data).pipe(map((response) => response.data || response));
+    }
+
+    updateApprovedCarrier(
+        productId: string,
+        carrierId: string,
+        data: {
+            warehouseDetailId?: string;
+            direction?: 'INBOUND' | 'OUTBOUND';
+            transportationProviderName?: string;
+            heatedServiceRequired?: boolean;
+            tempDataLoggersUsed?: boolean;
+            loggerType?: string;
+            notes?: string;
+        },
+    ): Observable<ApprovedCarrierConfig> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers/${carrierId}`;
+        return this.http.patch<any>(url, data).pipe(map((response) => response.data.data || response.data));
+    }
+
+    deleteApprovedCarrier(productId: string, carrierId: string): Observable<void> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers/${carrierId}`;
+        return this.http.delete<void>(url);
     }
 
     // Cache for individual products

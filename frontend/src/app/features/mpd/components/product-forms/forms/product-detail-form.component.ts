@@ -24,7 +24,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { Subject, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
-import { ProductService } from '@/app/core/services/product.service';
+import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
 import { ProductPreservativesResponseDto } from '@/app/core/services/product-preservatives.service';
@@ -34,6 +34,7 @@ import { ProductTestingRequirementsComponent } from '../sections/product-testing
 import { ProductSampleRequirementsComponent } from '../sections/product-sample-requirements.component';
 import { ProductPreservativesComponent } from '../sections/product-preservatives.component';
 import { ProductProcessValidationsComponent } from '../sections/product-process-validations.component';
+import { ProductApprovedCarriersComponent } from '../sections/product-approved-carriers.component';
 import { ProductSpecificationsComponent } from '../sections/product-specifications.component';
 import { ProductPackagingComponentsComponent } from '../sections/product-packaging-components.component';
 import { ProductBatchRecordsComponent } from '../sections/product-batch-records.component';
@@ -61,6 +62,7 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
         ProductSampleRequirementsComponent,
         ProductPreservativesComponent,
         ProductProcessValidationsComponent,
+        ProductApprovedCarriersComponent,
         ProductSpecificationsComponent,
         ProductPackagingComponentsComponent,
         ProductBatchRecordsComponent,
@@ -398,6 +400,21 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         />
                     </div>
                     <div>
+                        <qc-product-approved-carriers
+                            [productId]="productId"
+                            [clientRecordId]="clientRecordId"
+                            [isCreateMode]="isCreateMode"
+                            [localCarriers]="formData().localApprovedCarriers"
+                            [serverCarriers]="formData().serverApprovedCarriers"
+                            [loading]="loading"
+                            (localCarrierAdded)="onLocalApprovedCarrierAdded($event)"
+                            (localCarrierRemoved)="onLocalApprovedCarrierRemoved($event)"
+                            (serverCarrierAdded)="onServerApprovedCarrierAdded($event)"
+                            (serverCarrierUpdated)="onServerApprovedCarrierUpdated($event)"
+                            (serverCarrierRemoved)="onServerApprovedCarrierRemoved($event)"
+                        />
+                    </div>
+                    <div>
                         <qc-product-specifications [productId]="productId!" [readonly]="false" />
                     </div>
                     <div>
@@ -422,6 +439,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     @Input() isCreateMode: boolean = false;
     @Input() basicMode: boolean = false;
     @Input() loading: boolean = false;
+    @Input() clientRecordId: string | null = null;
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
@@ -512,6 +530,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                         serverSampleRequirements: data.sampleRequirements,
                         serverPreservatives: data.preservatives,
                         serverProcessValidations: data.processValidations,
+                        serverApprovedCarriers: data.approvedCarriers,
                     }));
                 },
                 error: (error: HttpErrorResponse) => {
@@ -728,6 +747,46 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         this.formData.update((current) => ({
             ...current,
             serverProcessValidations: current.serverProcessValidations.filter((x) => x.id !== id),
+        }));
+    }
+
+    onServerApprovedCarrierAdded(item: ApprovedCarrierConfig): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverApprovedCarriers: [...current.serverApprovedCarriers, item],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerApprovedCarrierUpdated(updated: ApprovedCarrierConfig): void {
+        console.log(updated);
+        console.log(this.formData());
+        this.formData.update((current) => ({
+            ...current,
+            serverApprovedCarriers: current.serverApprovedCarriers.map((x) => (x.id === updated.id ? updated : x)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerApprovedCarrierRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverApprovedCarriers: current.serverApprovedCarriers.filter((x) => x.id !== id),
+        }));
+    }
+
+    onLocalApprovedCarrierAdded(item: ApprovedCarrierConfig): void {
+        this.formData.update((current) => ({
+            ...current,
+            localApprovedCarriers: [...current.localApprovedCarriers, item],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onLocalApprovedCarrierRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localApprovedCarriers: current.localApprovedCarriers.filter((x) => x.id !== id),
         }));
     }
 

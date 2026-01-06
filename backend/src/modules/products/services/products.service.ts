@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { PaginationQueryDto } from '@qc/shared/dto/backend';
+import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
 import { ProductRepository, MpdDocumentsRepository } from '../repositories';
 import { ProductEntity, ProductOrganizationRoleEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
@@ -211,6 +211,253 @@ export class ProductService {
         );
 
         return Array.isArray(rows) ? rows : [];
+    }
+
+    async createApprovedCarrier(
+        productId: string,
+        data: CreateApprovedCarrierRequestDto
+    ): Promise<any> {
+        await this.findOne(productId);
+
+        const warehouseDetailId = data.warehouseDetailId;
+        if (!warehouseDetailId) {
+            throw new BadRequestException('warehouseDetailId is required');
+        }
+
+        const direction = (data.direction || 'OUTBOUND').toUpperCase();
+        if (direction !== 'INBOUND' && direction !== 'OUTBOUND') {
+            throw new BadRequestException('direction must be INBOUND or OUTBOUND');
+        }
+
+        const warehouseRows = await this.productRepository.manager.query(
+            `SELECT id, client_information_record_id AS "clientInformationRecordId"
+             FROM warehouse_details
+             WHERE id = $1
+             AND deleted_at IS NULL
+             LIMIT 1`,
+            [warehouseDetailId],
+        );
+        if (!warehouseRows?.[0]?.id) {
+            throw new NotFoundException('Warehouse detail not found');
+        }
+
+        const clientRecordId = warehouseRows?.[0]?.clientInformationRecordId || null;
+        if (clientRecordId) {
+            const linkRows = await this.productRepository.manager.query(
+                `SELECT 1
+                 FROM client_information_record_products
+                 WHERE client_information_record_id = $1
+                   AND product_id = $2
+                 LIMIT 1`,
+                [clientRecordId, productId],
+            );
+            if (!linkRows || linkRows.length === 0) {
+                throw new BadRequestException('Product is not linked to the warehouse client record');
+            }
+        }
+
+        const existing = await this.productRepository.manager.query(
+            `SELECT id
+             FROM shipping_process_configs
+             WHERE deleted_at IS NULL
+               AND product_id = $1
+               AND warehouse_detail_id = $2
+               AND direction = $3
+               AND transportation_provider_name = $4
+             LIMIT 1`,
+            [productId, warehouseDetailId, direction, data.transportationProviderName],
+        );
+        if (existing && existing.length > 0) {
+            throw new ConflictException('Approved carrier already exists for this warehouse');
+        }
+
+        const inserted = await this.productRepository.manager.query(
+            `INSERT INTO shipping_process_configs (
+                warehouse_detail_id,
+                product_id,
+                direction,
+                controlled_temp_shipping_used,
+                temp_data_loggers_used,
+                heated_service_required,
+                transportation_provider_name,
+                logger_type,
+                notes
+            )
+            VALUES ($1, $2, $3, false, $4, $5, $6, $7, $8)
+            RETURNING id`,
+            [
+                warehouseDetailId,
+                productId,
+                direction,
+                data.tempDataLoggersUsed ?? false,
+                data.heatedServiceRequired ?? false,
+                data.transportationProviderName ?? null,
+                data.loggerType ?? null,
+                data.notes ?? null,
+            ],
+        );
+
+        const createdId = inserted?.[0]?.id;
+        const rows = await this.getApprovedCarriers(productId);
+        return rows.find((r) => r.id === createdId) || null;
+    }
+
+    async updateApprovedCarrier(
+        productId: string,
+        shippingProcessConfigId: string,
+        data: UpdateApprovedCarrierRequestDto,
+    ): Promise<any> {
+        await this.findOne(productId);
+
+        const existingRows = await this.productRepository.manager.query(
+            `SELECT id,
+                    warehouse_detail_id AS "warehouseDetailId",
+                    direction,
+                    temp_data_loggers_used AS "tempDataLoggersUsed",
+                    heated_service_required AS "heatedServiceRequired",
+                    transportation_provider_name AS "transportationProviderName",
+                    logger_type AS "loggerType",
+                    notes
+             FROM shipping_process_configs
+             WHERE id = $1
+               AND deleted_at IS NULL
+               AND product_id = $2
+             LIMIT 1`,
+            [shippingProcessConfigId, productId],
+        );
+
+        if (!existingRows?.[0]?.id) {
+            throw new NotFoundException('Approved carrier not found');
+        }
+
+        const currentWarehouseDetailId = existingRows[0].warehouseDetailId;
+        const currentDirection = String(existingRows[0].direction || 'OUTBOUND').toUpperCase();
+        const requestedDirection = data.direction ? String(data.direction).toUpperCase() : undefined;
+        const nextDirection = (requestedDirection || currentDirection).toUpperCase();
+        if (nextDirection !== 'INBOUND' && nextDirection !== 'OUTBOUND') {
+            throw new BadRequestException('direction must be INBOUND or OUTBOUND');
+        }
+        const nextWarehouseDetailId = data.warehouseDetailId || currentWarehouseDetailId;
+
+        if (data.warehouseDetailId) {
+            const warehouseRows = await this.productRepository.manager.query(
+                `SELECT id, client_information_record_id AS "clientInformationRecordId"
+                 FROM warehouse_details
+                 WHERE id = $1
+                 AND deleted_at IS NULL
+                 LIMIT 1`,
+                [nextWarehouseDetailId],
+            );
+            if (!warehouseRows?.[0]?.id) {
+                throw new NotFoundException('Warehouse detail not found');
+            }
+
+            const clientRecordId = warehouseRows?.[0]?.clientInformationRecordId || null;
+            if (clientRecordId) {
+                const linkRows = await this.productRepository.manager.query(
+                    `SELECT 1
+                     FROM client_information_record_products
+                     WHERE client_information_record_id = $1
+                       AND product_id = $2
+                     LIMIT 1`,
+                    [clientRecordId, productId],
+                );
+                if (!linkRows || linkRows.length === 0) {
+                    throw new BadRequestException('Product is not linked to the warehouse client record');
+                }
+            }
+
+        }
+
+        // If either warehouse or direction changes, enforce uniqueness (product_id, warehouse_detail_id, direction)
+        if (data.warehouseDetailId || data.direction) {
+            const dupe = await this.productRepository.manager.query(
+                `SELECT id
+                 FROM shipping_process_configs
+                 WHERE deleted_at IS NULL
+                   AND product_id = $1
+                   AND warehouse_detail_id = $2
+                   AND direction = $3
+                   AND id <> $4
+                   AND transportation_provider_name = $5
+                 LIMIT 1`,
+                [productId, nextWarehouseDetailId, nextDirection, shippingProcessConfigId, data.transportationProviderName],
+            );
+            if (dupe && dupe.length > 0) {
+                throw new ConflictException('Approved carrier already exists for this warehouse');
+            }
+        }
+
+        const currentTransportationProviderName = existingRows[0].transportationProviderName;
+        const currentTempDataLoggersUsed = existingRows[0].tempDataLoggersUsed;
+        const currentHeatedServiceRequired = existingRows[0].heatedServiceRequired;
+        const currentLoggerType = existingRows[0].loggerType;
+        const currentNotes = existingRows[0].notes;
+
+        const nextTransportationProviderName =
+            data.transportationProviderName !== undefined ? data.transportationProviderName : currentTransportationProviderName;
+        const nextTempDataLoggersUsed =
+            data.tempDataLoggersUsed !== undefined ? data.tempDataLoggersUsed : currentTempDataLoggersUsed;
+        const nextHeatedServiceRequired =
+            data.heatedServiceRequired !== undefined ? data.heatedServiceRequired : currentHeatedServiceRequired;
+        const nextLoggerType = data.loggerType !== undefined ? data.loggerType : currentLoggerType;
+        const nextNotes = data.notes !== undefined ? data.notes : currentNotes;
+
+        await this.productRepository.manager.query(
+            `UPDATE shipping_process_configs
+             SET warehouse_detail_id = $1,
+                 direction = $2,
+                 temp_data_loggers_used = $3,
+                 heated_service_required = $4,
+                 transportation_provider_name = $5,
+                 logger_type = $6,
+                 notes = $7,
+                 updated_at = NOW()
+             WHERE id = $8
+               AND product_id = $9
+               AND deleted_at IS NULL`,
+            [
+                nextWarehouseDetailId,
+                nextDirection,
+                nextTempDataLoggersUsed ?? false,
+                nextHeatedServiceRequired ?? false,
+                nextTransportationProviderName ?? null,
+                nextLoggerType ?? null,
+                nextNotes ?? null,
+                shippingProcessConfigId,
+                productId,
+            ],
+        );
+
+        const rows = await this.getApprovedCarriers(productId);
+        return rows.find((r) => r.id === shippingProcessConfigId) || null;
+    }
+
+    async deleteApprovedCarrier(productId: string, shippingProcessConfigId: string): Promise<void> {
+        await this.findOne(productId);
+
+        const existingRows = await this.productRepository.manager.query(
+            `SELECT id
+             FROM shipping_process_configs
+             WHERE id = $1
+               AND deleted_at IS NULL
+               AND product_id = $2
+             LIMIT 1`,
+            [shippingProcessConfigId, productId],
+        );
+
+        if (!existingRows?.[0]?.id) {
+            throw new NotFoundException('Approved carrier not found');
+        }
+
+        await this.productRepository.manager.query(
+            `UPDATE shipping_process_configs
+             SET deleted_at = NOW()
+             WHERE id = $1
+               AND product_id = $2
+               AND deleted_at IS NULL`,
+            [shippingProcessConfigId, productId],
+        );
     }
 
     /**

@@ -3,6 +3,7 @@ import { ProductTestingRequirementsResponseDto } from '@/app/core/services/produ
 import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
 import { ProductPreservativesResponseDto } from '@/app/core/services/product-preservatives.service';
 import { ProductProcessValidationsResponseDto } from '@/app/core/services/product-process-validations.service';
+import { ApprovedCarrierConfig } from '@/app/core/services/product.service';
 
 export enum ProductFormMode {
     SELECTOR = 'selector',
@@ -40,11 +41,13 @@ export interface ProductFormData {
     localSampleRequirements: ProductSampleRequirementsResponseDto[];
     localPreservatives: ProductPreservativesResponseDto[];
     localProcessValidations: ProductProcessValidationsResponseDto[];
+    localApprovedCarriers: ApprovedCarrierConfig[];
     localOrganizationRoles: LocalProductOrganizationRole[];
     serverTestingRequirements: ProductTestingRequirementsResponseDto[];
     serverSampleRequirements: ProductSampleRequirementsResponseDto[];
     serverPreservatives: ProductPreservativesResponseDto[];
     serverProcessValidations: ProductProcessValidationsResponseDto[];
+    serverApprovedCarriers: ApprovedCarrierConfig[];
     serverOrganizationRoles: LocalProductOrganizationRole[];
 }
 

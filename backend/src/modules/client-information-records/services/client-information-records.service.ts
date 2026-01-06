@@ -333,6 +333,17 @@ export class ClientInformationRecordService {
         return clientRecord.products || [];
     }
 
+    async getClientRecordsByProductId(productId: string): Promise<ClientInformationRecordEntity[]> {
+        const rows = await this.clientInformationRecordRepository
+            .createQueryBuilder('record')
+            .leftJoin('record.products', 'product')
+            .where('record.deletedAt IS NULL')
+            .andWhere('product.id = :productId', { productId })
+            .getMany();
+
+        return Array.isArray(rows) ? rows : [];
+    }
+
     async getOrganizations(clientRecordId: string): Promise<any[]> {
         const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
             where: { id: clientRecordId },
