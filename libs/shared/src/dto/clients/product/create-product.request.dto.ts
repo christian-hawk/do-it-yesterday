@@ -32,7 +32,7 @@ export class CreateProductRequestDto {
     @IsOptional()
     @IsString()
     @MaxLength(256)
-    fabricatorProductNumber?: string;
+    productItemCode?: string;
 
     @IsOptional()
     @IsString()

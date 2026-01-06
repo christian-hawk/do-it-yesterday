@@ -65,9 +65,9 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                         <label class="block text-sm mb-1">Alternate Name</label>
                         <div>{{ selectedProduct()?.alternateName }}</div>
                     </div>
-                    <div *ngIf="selectedProduct()?.fabricatorProductNumber">
-                        <label class="block text-sm mb-1">Fabricator Product Number</label>
-                        <div>{{ selectedProduct()?.fabricatorProductNumber }}</div>
+                    <div *ngIf="selectedProduct()?.productItemCode">
+                        <label class="block text-sm mb-1">Product Item Code</label>
+                        <div>{{ selectedProduct()?.productItemCode }}</div>
                     </div>
                     <div *ngIf="selectedProduct()?.mraStatus">
                         <label class="block text-sm mb-1">MRA Status</label>

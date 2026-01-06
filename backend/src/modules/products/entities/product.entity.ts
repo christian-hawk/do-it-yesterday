@@ -42,8 +42,8 @@ export class ProductEntity {
     clientProductNumber: string;
 
     @ApiProperty({ example: '100487', description: 'Fabricator internal product number', nullable: true })
-    @Column({ type: 'varchar', length: 256, nullable: true, name: 'fabricator_product_number' })
-    fabricatorProductNumber: string;
+    @Column({ type: 'varchar', length: 256, nullable: true, name: 'product_item_code' })
+    productItemCode: string;
 
     @ApiProperty({ example: 'Yes', description: 'MRA status', nullable: true })
     @Column({ type: 'varchar', length: 256, nullable: true, name: 'mra_status' })

@@ -615,6 +615,10 @@ export class ProductService {
                         [clientRecordId, productName],
                     );
                     productId = productRows?.[0]?.id || null;
+                    if (!productId) {
+                        this.logger.warn(`Product not found for approved carrier row. client=${clientRecordId}, product=${productName}`);
+                        continue;
+                    }
                 }
 
                 for (const carrier of carriers) {
@@ -715,7 +719,7 @@ export class ProductService {
             }
         });
 
-        this.logger.log('Approved carrier data stored successfully');
+        this.logger.log('Approved carrier data extraction completed successfully');
     }
 
     /**
@@ -1020,7 +1024,7 @@ export class ProductService {
             return null;
         }
 
-        const clientProductNumber = variant.product_item_code || variant.product_number || variant.client_product_number || null;
+        const clientProductNumber = variant.fabricator_product_number || variant.client_product_number || null;
 
         if (!clientProductNumber) {
             return null;
@@ -1064,7 +1068,7 @@ export class ProductService {
         if (variant.notes) commentsParts.push(String(variant.notes).trim());
         const generalComments = commentsParts.filter(Boolean).join('\n') || null;
 
-        const fabricatorProductNumber = variant.fabricator_product_number || null;
+        const productItemCode = variant.product_item_code || null;
         const mraStatus = variant.mra_status || null;
         const picsStatus = variant.pics_status || null;
 
@@ -1105,7 +1109,7 @@ export class ProductService {
                 `UPDATE products SET
                     alternate_name = $2,
                     client_product_number = $3,
-                    fabricator_product_number = $4,
+                    product_item_code = $4,
                     mra_status = $5,
                     pics_status = $6,
                     size = $7,
@@ -1132,7 +1136,7 @@ export class ProductService {
                     productId,
                     alternateName || null,
                     clientProductNumber,
-                    fabricatorProductNumber,
+                    productItemCode,
                     mraStatus,
                     picsStatus,
                     sizeValue,
@@ -1159,7 +1163,7 @@ export class ProductService {
         } else {
             const result = await manager.query(
                 `INSERT INTO products (
-                    product_name, alternate_name, client_product_number, fabricator_product_number, mra_status, pics_status,
+                    product_name, alternate_name, client_product_number, product_item_code, mra_status, pics_status,
                     size, size_unit, dosage_form, din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule,
                     labelled_storage_conditions, upc_gtin, mah_organization_id, batch_sizes, general_comments,
                     uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle
@@ -1170,7 +1174,7 @@ export class ProductService {
                     productBrandName,
                     alternateName || null,
                     clientProductNumber,
-                    fabricatorProductNumber,
+                    productItemCode,
                     mraStatus,
                     picsStatus,
                     sizeValue,

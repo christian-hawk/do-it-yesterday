@@ -119,11 +119,11 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         </div>
 
                         <div>
-                            <label class="block mb-2">Fabricator Product Number</label>
+                            <label class="block mb-2">Product Item Code</label>
                             <input
                                 pInputText
-                                formControlName="fabricatorProductNumber"
-                                placeholder="Fabricator product number"
+                                formControlName="productItemCode"
+                                placeholder="Product Item Code"
                                 class="w-full"
                             />
                         </div>

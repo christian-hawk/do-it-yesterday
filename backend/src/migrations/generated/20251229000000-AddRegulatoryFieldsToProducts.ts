@@ -6,7 +6,7 @@ export class AddRegulatoryFieldsToProducts20251229000000 implements MigrationInt
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`
             ALTER TABLE "products"
-            ADD COLUMN "fabricator_product_number" character varying(256)
+            ADD COLUMN "product_item_code" character varying(256)
         `);
 
         await queryRunner.query(`
@@ -33,7 +33,7 @@ export class AddRegulatoryFieldsToProducts20251229000000 implements MigrationInt
 
         await queryRunner.query(`
             ALTER TABLE "products"
-            DROP COLUMN "fabricator_product_number"
+            DROP COLUMN "product_item_code"
         `);
     }
 }

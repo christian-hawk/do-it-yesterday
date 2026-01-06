@@ -68,7 +68,7 @@ export class ProductFormService {
             productName: ['', [Validators.required, Validators.maxLength(255)]],
             alternateName: ['', [Validators.maxLength(255)]],
             clientProductNumber: ['', [Validators.maxLength(100)]],
-            fabricatorProductNumber: ['', [Validators.maxLength(256)]],
+            productItemCode: ['', [Validators.maxLength(256)]],
             mraStatus: ['', [Validators.maxLength(256)]],
             picsStatus: ['', [Validators.maxLength(256)]],
             qcGvpResponsibleForPv: [false],

@@ -24,6 +24,10 @@ import { ProductResponseDto } from '@qc/shared/dto';
                         <div class="">{{ product.clientProductNumber || 'Not specified' }}</div>
                     </div>
                     <div>
+                        <label class="block opacity-50 mb-1">Product Item Code</label>
+                        <div class="">{{ product.productItemCode || 'Not specified' }}</div>
+                    </div>
+                    <div>
                         <label class="block opacity-50 mb-1">Size</label>
                         <div class="">
                             <span *ngIf="product.size">{{ product.size }} {{ product.sizeUnit }}</span>
@@ -57,6 +61,14 @@ import { ProductResponseDto } from '@qc/shared/dto';
                     <div>
                         <label class="block opacity-50 mb-1">UPC/GTIN</label>
                         <div class="">{{ product.upcGtin || 'Not specified' }}</div>
+                    </div>
+                    <div>
+                        <label class="block opacity-50 mb-1">PICS Status</label>
+                        <div class="">{{ product.picsStatus || 'N/A' }}</div>
+                    </div>
+                    <div>
+                        <label class="block opacity-50 mb-1">MRA Status</label>
+                        <div class="">{{ product.mraStatus || 'N/A' }}</div>
                     </div>
                 </div>
             </div>

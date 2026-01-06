@@ -31,7 +31,7 @@ export class ProductResponseDto {
     clientProductNumber: string;
 
     @Expose()
-    fabricatorProductNumber: string;
+    productItemCode: string;
 
     @Expose()
     mraStatus: string;
