@@ -6,6 +6,8 @@ import { MLJobStatusModule } from '@qc/modules/ml-job-status';
 import { RbacModule } from '@qc/modules/rbac';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
+import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities';
+import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
@@ -72,6 +74,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             DeviationsEntity,
             BatchRecordsEntity,
             MpdDocumentEntity,
+            ApprovedCarrierDocumentEntity,
         ]),
         HttpModule,
         OrganizationsModule,
@@ -111,6 +114,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         BatchRecordsRepository,
         BatchRecordsService,
         MpdDocumentsRepository,
+        ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
     ],

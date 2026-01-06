@@ -40,6 +40,7 @@ import {
 } from '@qc/modules/common';
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
 import { UserBasicInfo } from '@qc/modules/users/interfaces';
+import { ProductService } from '@qc/modules/products/services';
 
 @ApiTags('Client Information Records')
 @Controller('client-information-records')
@@ -49,7 +50,23 @@ export class ClientInformationRecordsController {
     constructor(
         private readonly clientInformationRecordService: ClientInformationRecordService,
         private readonly mlJobStatusService: MLJobStatusService,
-    ) {}
+        private readonly productService: ProductService,
+    ) { }
+
+    @Public()
+    @Post('approved-carriers/documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for Approved Carrier document processing (legacy route)' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleApprovedCarrierMLCallbackLegacy(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleApprovedCarrierMLCallback(documentId, payload);
+    }
 
     @Post()
     @RequireOperation('create', 'clients')

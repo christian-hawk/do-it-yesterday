@@ -1072,7 +1072,7 @@ export class ClientInformationRecordService {
 
                 this.logger.log(`Successfully stored all extracted data for client record ${actualClientRecordId} (original ID: ${clientRecordId})`);
             });
-            
+
             return actualClientRecordId;
         } catch (error) {
             this.logger.error(`Failed to store extracted data for client record ${clientRecordId}: ${error.message}`, error.stack);

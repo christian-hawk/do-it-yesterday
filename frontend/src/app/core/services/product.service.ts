@@ -8,12 +8,42 @@ import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '@/app/shared/dt
 
 type Product = ProductResponseDto;
 
+export interface ApprovedCarrierConfig {
+    id: string;
+    clientInformationRecordId?: string;
+    clientName?: string;
+    warehouseDetailId?: string;
+    warehouseName?: string;
+    productId?: string;
+    direction?: string;
+    controlledTempShippingUsed?: boolean;
+    containerOrVehicleType?: string;
+    tempDataLoggersUsed?: boolean;
+    loggerType?: string;
+    loggerLocation?: string;
+    heatedServiceRequired?: boolean;
+    heatedServiceDateRange?: string;
+    protectFromFreezingRequired?: boolean;
+    transportationProviderName?: string;
+    logisticsContactId?: string;
+    notes?: string;
+    createdAt?: string | Date;
+    updatedAt?: string | Date;
+}
+
 @Injectable({
     providedIn: 'root',
 })
 export class ProductService extends ApiService {
     protected get basePath(): string {
         return '/products';
+    }
+
+    getApprovedCarriers(productId: string): Observable<ApprovedCarrierConfig[]> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers`;
+        return this.http
+            .get<{ data: { data: ApprovedCarrierConfig[] }; meta?: any }>(url)
+            .pipe(map((response) => response.data.data || []));
     }
 
     // Cache for individual products

@@ -20,6 +20,9 @@ import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/servi
 import { CanAccessDirective } from '@/app/shared/directives';
 import { InProcessDocument } from '@/app/shared/types';
 import { Subscription } from 'rxjs';
+import { Dialog } from '@angular/cdk/dialog';
+import { ImportApprovedCarriersDialogComponent } from '@/app/shared/components/dialogs/import-approved-carriers-dialog.component';
+import { forkJoin } from 'rxjs';
 
 @Component({
     selector: 'qc-products-list',
@@ -50,6 +53,15 @@ import { Subscription } from 'rxjs';
                         label="Import MPD"
                         icon="pi pi-upload"
                         (click)="importMpd()"
+                        severity="secondary"
+                        variant="outlined"
+                    />
+                </div>
+                <div *canAccess="'update'" canAccessSubject="'clients'">
+                    <p-button
+                        label="Import Carriers"
+                        icon="pi pi-upload"
+                        (click)="importCarriers()"
                         severity="secondary"
                         variant="outlined"
                     />
@@ -201,6 +213,7 @@ export class ProductsListComponent implements OnInit, OnDestroy {
     private router = inject(Router);
     private fb = inject(FormBuilder);
     private permissionsService = inject(PermissionsService);
+    private dialog = inject(Dialog);
 
     products = signal<ProductResponseDto[]>([]);
     filteredProducts = signal<ProductResponseDto[]>([]);
@@ -236,7 +249,10 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     private startPollingForInProcessDocuments(): void {
         this.pollingSubscription = this.mlJobStatusService
-            .startPolling('MPD')
+            .startPollingMany([
+                () => this.mlJobStatusService.getInProcessDocuments('MPD'),
+                () => this.mlJobStatusService.getApprovedCarrierInProcessDocuments(),
+            ])
             .subscribe({
                 next: (documents) => {
                     this.inProcessDocuments.set(documents);
@@ -279,7 +295,12 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     syncDocumentStatus(documentId: string): void {
         this.syncingDocumentId.set(documentId);
-        this.mlJobStatusService.syncDocumentStatus(documentId, 'MPD').subscribe({
+        const doc = this.inProcessDocuments().find((d) => d.documentId === documentId);
+        const sync$ = doc?.entityType === 'APPROVED_CARRIER'
+            ? this.mlJobStatusService.syncApprovedCarrierDocumentStatus(documentId)
+            : this.mlJobStatusService.syncDocumentStatus(documentId, 'MPD');
+
+        sync$.subscribe({
             next: (status) => {
                 this.syncingDocumentId.set(null);
                 this.messageService.add({
@@ -367,6 +388,46 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     importMpd(): void {
         this.router.navigate(['/mpd/import']);
+    }
+
+    importCarriers(): void {
+        const ref = this.dialog.open(ImportApprovedCarriersDialogComponent, {
+            panelClass: ['custom-dialog-panel'],
+            backdropClass: ['custom-dialog-backdrop', 'cdk-overlay-dark-backdrop'],
+            disableClose: false,
+            width: 'auto',
+            maxWidth: '90vw',
+        });
+
+        ref.closed.subscribe({
+            next: (result) => {
+                if (result) {
+                    this.messageService.add({
+                        severity: 'info',
+                        summary: 'Processing Started',
+                        detail: 'Carrier document is being processed. You can track progress in the banner above.',
+                        life: 5000,
+                    });
+
+                    // Force an immediate refresh so the banner appears without waiting for the next poll tick.
+                    forkJoin([
+                        this.mlJobStatusService.getInProcessDocuments('MPD'),
+                        this.mlJobStatusService.getApprovedCarrierInProcessDocuments(),
+                    ]).subscribe({
+                        next: ([mpdDocs, carrierDocs]) => {
+                            const byId = new Map<string, InProcessDocument>();
+                            for (const d of [...mpdDocs, ...carrierDocs]) {
+                                byId.set(d.documentId, d);
+                            }
+                            this.inProcessDocuments.set(Array.from(byId.values()));
+                        },
+                        error: (error) => {
+                            console.error('Error refreshing in-process documents:', error);
+                        },
+                    });
+                }
+            },
+        });
     }
 
     deleteProduct(product: ProductResponseDto): void {

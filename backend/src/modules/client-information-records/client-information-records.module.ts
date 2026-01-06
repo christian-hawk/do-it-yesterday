@@ -29,6 +29,7 @@ import {
     MedicalDeviceReleaseConfigEntity,
     MandatoryProblemReportingConfigEntity,
     CirDocumentEntity,
+    ApprovedCarrierDocumentEntity,
 } from './entities';
 import { ContactEntity } from '../contacts/entities/contact.entity';
 import { SopEntity } from '../sops/entities/sop.entity';
@@ -50,6 +51,7 @@ import {
     MandatoryProblemReportingConfigRepository,
     DispositionProcessContactRepository,
     CirDocumentsRepository,
+    ApprovedCarrierDocumentsRepository,
 } from './repositories';
 import {
     ClientInformationRecordService,
@@ -107,6 +109,7 @@ import {
             MedicalDeviceReleaseConfigEntity,
             MandatoryProblemReportingConfigEntity,
             CirDocumentEntity,
+            ApprovedCarrierDocumentEntity,
             ContactEntity,
             SopEntity,
         ]),
@@ -165,6 +168,7 @@ import {
         MandatoryProblemReportingConfigRepository,
         MandatoryProblemReportingConfigService,
         CirDocumentsRepository,
+        ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
     ],

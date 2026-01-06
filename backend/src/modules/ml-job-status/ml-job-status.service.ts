@@ -3,8 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository } from 'typeorm';
 import { CirDocumentEntity } from '@qc/modules/client-information-records/entities/cir-document.entity';
+import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities/approved-carrier-document.entity';
 import { MpdDocumentEntity } from '@qc/modules/products/entities/mpd-document.entity';
 
 export interface MLJobStatusResponse {
@@ -45,6 +46,8 @@ export class MLJobStatusService {
         private readonly httpService: HttpService,
         @InjectRepository(CirDocumentEntity)
         private readonly cirDocumentsRepository: Repository<CirDocumentEntity>,
+        @InjectRepository(ApprovedCarrierDocumentEntity)
+        private readonly approvedCarrierDocumentsRepository: Repository<ApprovedCarrierDocumentEntity>,
         @InjectRepository(MpdDocumentEntity)
         private readonly mpdDocumentsRepository: Repository<MpdDocumentEntity>,
     ) {
@@ -102,8 +105,13 @@ export class MLJobStatusService {
     /**
      * Update document with latest job status
      */
-    async syncJobStatus(documentId: string, entityType: 'CIR' | 'MPD'): Promise<void> {
-        const repository = entityType === 'CIR' ? this.cirDocumentsRepository : this.mpdDocumentsRepository;
+    async syncJobStatus(documentId: string, entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER'): Promise<void> {
+        const repository =
+            entityType === 'CIR'
+                ? this.cirDocumentsRepository
+                : entityType === 'APPROVED_CARRIER'
+                    ? this.approvedCarrierDocumentsRepository
+                    : this.mpdDocumentsRepository;
 
         const doc = await repository.findOne({ where: { id: documentId } as any });
         if (!doc || !doc.mlJobId) {
@@ -149,7 +157,7 @@ export class MLJobStatusService {
     /**
      * Get all documents with in-process jobs
      */
-    async getInProcessDocuments(entityType: 'CIR' | 'MPD'): Promise<DocumentWithJobStatus[]> {
+    async getInProcessDocuments(entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER'): Promise<DocumentWithJobStatus[]> {
         try {
             if (entityType === 'CIR') {
                 const documents = await this.cirDocumentsRepository
@@ -162,6 +170,17 @@ export class MLJobStatusService {
                     .getMany();
 
                 return documents.map((doc) => this.mapCirDocumentToJobStatus(doc));
+            } else if (entityType === 'APPROVED_CARRIER') {
+                const documents = await this.approvedCarrierDocumentsRepository
+                    .createQueryBuilder('doc')
+                    .leftJoinAndSelect('doc.clientInformationRecord', 'cir')
+                    .where('doc.mlJobStatus IN (:...statuses)', {
+                        statuses: ['PENDING', 'RUNNING'],
+                    })
+                    .andWhere('doc.mlJobId IS NOT NULL')
+                    .getMany();
+
+                return documents.map((doc) => this.mapApprovedCarrierDocumentToJobStatus(doc));
             } else {
                 const documents = await this.mpdDocumentsRepository
                     .createQueryBuilder('doc')
@@ -182,7 +201,7 @@ export class MLJobStatusService {
     /**
      * Sync all in-process documents
      */
-    async syncAllInProcessDocuments(entityType: 'CIR' | 'MPD'): Promise<DocumentWithJobStatus[]> {
+    async syncAllInProcessDocuments(entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER'): Promise<DocumentWithJobStatus[]> {
         const documents = await this.getInProcessDocuments(entityType);
 
         // Sync each document in parallel
@@ -199,11 +218,11 @@ export class MLJobStatusService {
         const processingDuration =
             doc.mlProcessingStartedAt && doc.mlProcessingCompletedAt
                 ? Math.floor(
-                      (doc.mlProcessingCompletedAt.getTime() - doc.mlProcessingStartedAt.getTime()) / 1000,
-                  )
+                    (doc.mlProcessingCompletedAt.getTime() - doc.mlProcessingStartedAt.getTime()) / 1000,
+                )
                 : doc.mlProcessingStartedAt
-                  ? Math.floor((Date.now() - doc.mlProcessingStartedAt.getTime()) / 1000)
-                  : undefined;
+                    ? Math.floor((Date.now() - doc.mlProcessingStartedAt.getTime()) / 1000)
+                    : undefined;
 
         return {
             documentId: doc.id,
@@ -225,16 +244,42 @@ export class MLJobStatusService {
         const processingDuration =
             doc.mlProcessingStartedAt && doc.mlProcessingCompletedAt
                 ? Math.floor(
-                      (doc.mlProcessingCompletedAt.getTime() - doc.mlProcessingStartedAt.getTime()) / 1000,
-                  )
+                    (doc.mlProcessingCompletedAt.getTime() - doc.mlProcessingStartedAt.getTime()) / 1000,
+                )
                 : doc.mlProcessingStartedAt
-                  ? Math.floor((Date.now() - doc.mlProcessingStartedAt.getTime()) / 1000)
-                  : undefined;
+                    ? Math.floor((Date.now() - doc.mlProcessingStartedAt.getTime()) / 1000)
+                    : undefined;
 
         return {
             documentId: doc.id,
             entityId: '', // MPD documents don't have a direct entity ID
             entityName: 'Master Product Database',
+            filename: doc.filename,
+            mlJobId: doc.mlJobId!,
+            mlJobStatus: doc.mlJobStatus!,
+            mlProcessingStartedAt: doc.mlProcessingStartedAt!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            processingDurationSeconds: processingDuration,
+        };
+    }
+
+    /**
+     * Map Approved Carrier document to job status DTO
+     */
+    private mapApprovedCarrierDocumentToJobStatus(doc: ApprovedCarrierDocumentEntity): DocumentWithJobStatus {
+        const processingDuration =
+            doc.mlProcessingStartedAt && doc.mlProcessingCompletedAt
+                ? Math.floor(
+                    (doc.mlProcessingCompletedAt.getTime() - doc.mlProcessingStartedAt.getTime()) / 1000,
+                )
+                : doc.mlProcessingStartedAt
+                    ? Math.floor((Date.now() - doc.mlProcessingStartedAt.getTime()) / 1000)
+                    : undefined;
+
+        return {
+            documentId: doc.id,
+            entityId: doc.clientInformationRecordId || '',
+            entityName: (doc.clientInformationRecord as any)?.documentNumber || 'Unknown',
             filename: doc.filename,
             mlJobId: doc.mlJobId!,
             mlJobStatus: doc.mlJobStatus!,

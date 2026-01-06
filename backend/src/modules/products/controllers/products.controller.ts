@@ -217,6 +217,118 @@ export class ProductController {
         };
     }
 
+    @Post('approved-carriers/upload')
+    @HttpCode(HttpStatus.OK)
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Upload Approved Carrier document (PDF/DOCX) for AI processing and extraction' })
+    @ApiBody({
+        description:
+            'Approved Carrier document upload. Use multipart/form-data with fields: file (file) and clientRecordId (string UUID).',
+        schema: {
+            type: 'object',
+            properties: {
+                file: {
+                    type: 'string',
+                    format: 'binary',
+                    description: 'The PDF/DOC/DOCX file to upload',
+                },
+                clientRecordId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Client Information Record ID to associate this document with.',
+                },
+            },
+            required: ['file', 'clientRecordId'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'File uploaded successfully and sent to ML pipeline for processing' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async uploadApprovedCarrier(
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: { clientRecordId: string },
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        if (!body?.clientRecordId) {
+            throw new BadRequestException('clientRecordId is required');
+        }
+
+        const allowedMimeTypes = [
+            'application/pdf',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/msword',
+        ];
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+            throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
+        }
+
+        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, file);
+    }
+
+    @Public()
+    @Post('approved-carriers/documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for Approved Carrier document processing' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleApprovedCarrierMLCallback(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleApprovedCarrierMLCallback(documentId, payload);
+    }
+
+    @Get('approved-carriers/documents/in-process')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all Approved Carrier documents currently being processed by ML pipeline' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of documents being processed',
+        type: [InProcessDocumentDto],
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getApprovedCarrierInProcessDocuments(): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.getInProcessDocuments('APPROVED_CARRIER');
+    }
+
+    @Post('approved-carriers/documents/:documentId/sync-status')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually sync ML job status for an Approved Carrier document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Document status synced successfully',
+        type: DocumentStatusDto,
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async syncApprovedCarrierDocumentStatus(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<DocumentStatusDto> {
+        await this.mlJobStatusService.syncJobStatus(documentId, 'APPROVED_CARRIER');
+
+        const doc = await this.productService.getApprovedCarrierDocumentById(documentId);
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
+
+        return {
+            documentId: doc.id,
+            mlJobStatus: doc.mlJobStatus!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            mlValidationStatus: doc.mlValidationStatus || undefined,
+            parseStatus: doc.parseStatus || 'Pending',
+            mlErrorMessage: doc.mlErrorMessage || undefined,
+        };
+    }
+
     @Get()
     @ApiOperation({ summary: 'Get all products with pagination' })
     @ApiPaginatedResponse(ProductResponseDto, { description: 'Products retrieved successfully' })
@@ -342,6 +454,24 @@ export class ProductController {
 
         const requirements = await this.productTestingRequirementsService.findByProductId(id);
         return plainToInstance(ProductTestingRequirementsEntity, requirements);
+    }
+
+    @Get(':id/approved-carriers')
+    @ApiOperation({ summary: 'Get approved carriers for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Approved carriers retrieved successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: { type: 'array', items: { type: 'object' } },
+            },
+        },
+    })
+    async getApprovedCarriers(@Param('id', ParseUUIDPipe) id: string): Promise<{ data: any[] }> {
+        const rows = await this.productService.getApprovedCarriers(id);
+        return { data: rows };
     }
 
     @Post(':id/testing-requirements')

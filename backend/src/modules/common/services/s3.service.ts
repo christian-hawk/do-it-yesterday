@@ -68,6 +68,7 @@ export class S3Service {
             | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
             | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
             | { type: 'mpd'; file: Express.Multer.File; documentId: string }
+            | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
             | { type: 'signature'; file: Express.Multer.File; documentId: string },
     ): Promise<{ storageUri: string; sha256: string }>;
     async uploadDocument(
@@ -99,6 +100,7 @@ export class S3Service {
                 | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
                 | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
                 | { type: 'mpd'; file: Express.Multer.File; documentId: string }
+                | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
                 | { type: 'signature'; file: Express.Multer.File; documentId: string };
 
             const { file } = options as any;
@@ -125,6 +127,13 @@ export class S3Service {
             } else if (options.type === 'mpd') {
                 key = `master-product-database/${options.documentId}/${file.originalname}`;
                 metadata = {
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'approved-carrier') {
+                key = `approved-carriers/${options.clientRecordId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    clientRecordId: options.clientRecordId,
                     documentId: options.documentId,
                     originalName: file.originalname,
                 };

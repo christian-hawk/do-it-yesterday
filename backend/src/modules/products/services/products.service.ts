@@ -8,6 +8,7 @@ import { PaginatedResult } from '@qc/modules/common';
 import { OrganizationService } from '@qc/modules/organizations';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
+import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import { OrganizationType, SizeUnit } from '@qc/shared/enums';
 
 @Injectable()
@@ -36,6 +37,7 @@ export class ProductService {
         private readonly productRepository: ProductRepository,
         private readonly organizationService: OrganizationService,
         private readonly mpdDocumentsRepository: MpdDocumentsRepository,
+        private readonly approvedCarrierDocumentsRepository: ApprovedCarrierDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
         @InjectRepository(ProductOrganizationRoleEntity)
@@ -168,6 +170,47 @@ export class ProductService {
         }
 
         return product;
+    }
+
+    async getApprovedCarriers(productId: string): Promise<any[]> {
+        await this.findOne(productId);
+
+        const rows = await this.productRepository.manager.query(
+            `SELECT
+                spc.id,
+                spc.product_id AS "productId",
+                spc.warehouse_detail_id AS "warehouseDetailId",
+                spc.direction AS "direction",
+                spc.controlled_temp_shipping_used AS "controlledTempShippingUsed",
+                spc.container_or_vehicle_type AS "containerOrVehicleType",
+                spc.temp_data_loggers_used AS "tempDataLoggersUsed",
+                spc.logger_type AS "loggerType",
+                spc.logger_location AS "loggerLocation",
+                spc.heated_service_required AS "heatedServiceRequired",
+                spc.heated_service_date_range AS "heatedServiceDateRange",
+                spc.protect_from_freezing_required AS "protectFromFreezingRequired",
+                spc.transportation_provider_name AS "transportationProviderName",
+                spc.logistics_contact_id AS "logisticsContactId",
+                spc.notes AS "notes",
+                spc.created_at AS "createdAt",
+                spc.updated_at AS "updatedAt",
+                wd.warehouse_name AS "warehouseName",
+                wd.client_information_record_id AS "clientInformationRecordId",
+                cir.client_name AS "clientName"
+            FROM shipping_process_configs spc
+            LEFT JOIN warehouse_details wd
+                ON wd.id = spc.warehouse_detail_id
+                AND wd.deleted_at IS NULL
+            LEFT JOIN client_information_records cir
+                ON cir.id = wd.client_information_record_id
+                AND cir.deleted_at IS NULL
+            WHERE spc.deleted_at IS NULL
+              AND spc.product_id = $1
+            ORDER BY COALESCE(wd.warehouse_name, ''), spc.direction, spc.transportation_provider_name, spc.created_at DESC`,
+            [productId],
+        );
+
+        return Array.isArray(rows) ? rows : [];
     }
 
     /**
@@ -398,6 +441,281 @@ export class ProductService {
      */
     async getDocumentById(documentId: string) {
         return await this.mpdDocumentsRepository.findOne({ where: { id: documentId } as any });
+    }
+
+    async processAndStoreApprovedCarrierDocument(
+        clientRecordId: string,
+        file: Express.Multer.File | undefined,
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        const doc = await this.approvedCarrierDocumentsRepository.save({
+            clientInformationRecordId: clientRecordId,
+            type: 'ApprovedCarrier',
+            filename: file.originalname,
+            mimeType: file.mimetype,
+            storageUri: null,
+            uploadedAt: new Date(),
+            parseStatus: 'Pending',
+        } as any);
+
+        try {
+            const { storageUri, sha256 } = await this.s3Service.uploadDocument({
+                type: 'approved-carrier',
+                file,
+                clientRecordId,
+                documentId: doc.id,
+            });
+
+            await this.approvedCarrierDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    storageUri,
+                    sha256,
+                } as any,
+            );
+
+            const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/products/approved-carriers/documents/${doc.id}/ml-callback`;
+
+            const mlResponse = await this.mlPipelineService.processDocument({
+                documentId: doc.id,
+                storageUri,
+                documentType: 'ApprovedCarrier',
+                callbackUrl,
+            });
+
+            await this.approvedCarrierDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    parseStatus: 'Parsing',
+                    mlJobId: mlResponse.jobId,
+                    mlJobStatus: 'PENDING',
+                    mlProcessingStartedAt: new Date(),
+                } as any,
+            );
+
+            return {
+                documentId: doc.id,
+                clientRecordId,
+                documentType: 'ApprovedCarrier',
+                status: 'processing',
+                mlJobId: mlResponse.jobId,
+                message: 'Document uploaded and sent to ML pipeline for processing',
+            };
+        } catch (error) {
+            await this.approvedCarrierDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
+            this.logger.error(`Failed to process Approved Carrier document ${doc.id}: ${error.message}`, error.stack);
+            throw error;
+        }
+    }
+
+    async getApprovedCarrierDocumentById(documentId: string) {
+        return await this.approvedCarrierDocumentsRepository.findOne({ where: { id: documentId } as any });
+    }
+
+    async handleApprovedCarrierMLCallback(documentId: string, payload: any): Promise<any> {
+        this.logger.log(`Received ML callback for Approved Carrier document ${documentId}: ${JSON.stringify(payload)}`);
+
+        const doc = await this.approvedCarrierDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        if (!this.mlPipelineService.validateCallbackPayload(payload)) {
+            throw new BadRequestException('Invalid callback payload');
+        }
+
+        if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            await this.approvedCarrierDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    parseStatus: 'Failed',
+                    mlJobStatus: payload.status,
+                    mlProcessingCompletedAt: new Date(),
+                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                } as any,
+            );
+            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+        }
+
+        if (payload.status === 'COMPLETED') {
+            try {
+                if (!payload.resultUrl) {
+                    throw new Error('Missing resultUrl in callback payload');
+                }
+
+                const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
+                await this.storeApprovedCarrierExtractedData(doc.clientInformationRecordId, extractedData);
+
+                const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
+                await this.approvedCarrierDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parsedAt: new Date(),
+                        parseStatus: 'Parsed',
+                        confidence: confidenceDecimal,
+                        mlJobStatus: 'COMPLETED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlValidationStatus: payload.validationResult?.validation_status || null,
+                    } as any,
+                );
+
+                return {
+                    status: 'success',
+                    confidence: payload.confidence,
+                };
+            } catch (error) {
+                await this.approvedCarrierDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parseStatus: 'Failed',
+                        mlJobStatus: 'FAILED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlErrorMessage: `Failed to process extracted data: ${error.message}`,
+                    } as any,
+                );
+                throw error;
+            }
+        }
+
+        return { status: 'unknown' };
+    }
+
+    private async storeApprovedCarrierExtractedData(clientRecordId: string, extractedData: any): Promise<void> {
+        const productGroups = extractedData?.product_shipping_data;
+        if (!productGroups || !Array.isArray(productGroups) || productGroups.length === 0) {
+            this.logger.warn(`No product_shipping_data found in approved carrier extraction for client ${clientRecordId}`);
+            return;
+        }
+
+        await this.productRepository.manager.transaction(async (manager) => {
+            for (const group of productGroups) {
+                const productName = group?.product_name;
+                const carriers = group?.carriers;
+
+                if (!carriers || !Array.isArray(carriers) || carriers.length === 0) {
+                    continue;
+                }
+
+                let productId: string | null = null;
+                if (productName) {
+                    const productRows = await manager.query(
+                        `SELECT p.id
+                         FROM products p
+                         INNER JOIN client_information_record_products cirp ON cirp.product_id = p.id
+                         WHERE cirp.client_information_record_id = $1
+                         AND p.deleted_at IS NULL
+                         AND (
+                             LOWER(p.product_name) = LOWER($2)
+                             OR LOWER(COALESCE(p.alternate_name, '')) = LOWER($2)
+                         )
+                         LIMIT 1`,
+                        [clientRecordId, productName],
+                    );
+                    productId = productRows?.[0]?.id || null;
+                }
+
+                for (const carrier of carriers) {
+                    const warehouseName = carrier?.warehouse_name;
+                    const providerName = carrier?.transportation_provider_name;
+                    const direction = carrier?.direction;
+
+                    if (!warehouseName || !providerName || !direction) {
+                        continue;
+                    }
+
+                    const warehouseRows = await manager.query(
+                        `SELECT id FROM warehouse_details
+                         WHERE client_information_record_id = $1
+                         AND COALESCE(warehouse_name, '') = COALESCE($2, '')
+                         AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [clientRecordId, warehouseName || null],
+                    );
+                    const warehouseDetailId = warehouseRows?.[0]?.id;
+
+                    if (!warehouseDetailId) {
+                        this.logger.warn(
+                            `Warehouse not found for approved carrier row. client=${clientRecordId}, warehouse=${warehouseName}`,
+                        );
+                        continue;
+                    }
+
+                    const heatedRaw = carrier?.heated_service_required;
+                    const heatedServiceRequired =
+                        typeof heatedRaw === 'string' ? heatedRaw.trim().toLowerCase() === 'yes' : false;
+                    const tempDataLoggersUsed = !!carrier?.temp_data_loggers_used;
+                    const loggerType = carrier?.logger_type || null;
+                    const containerOrVehicleType = carrier?.container_or_vehicle_type || null;
+                    const notes = carrier?.notes || null;
+
+                    const controlledTempShippingUsed =
+                        tempDataLoggersUsed ||
+                        heatedServiceRequired ||
+                        (typeof containerOrVehicleType === 'string' &&
+                            containerOrVehicleType.toLowerCase().includes('temp'));
+
+                    const existing = await manager.query(
+                        `SELECT id FROM shipping_process_configs
+                         WHERE warehouse_detail_id = $1 AND direction = $2
+                         AND (product_id = $3 OR (product_id IS NULL AND $3 IS NULL))
+                         AND transportation_provider_name = $4
+                         AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [warehouseDetailId, direction, productId, providerName],
+                    );
+
+                    if (existing && existing.length > 0) {
+                        await manager.query(
+                            `UPDATE shipping_process_configs
+                             SET controlled_temp_shipping_used = $1,
+                                 container_or_vehicle_type = $2,
+                                 temp_data_loggers_used = $3,
+                                 logger_type = $4,
+                                 heated_service_required = $5,
+                                 transportation_provider_name = $6,
+                                 notes = $7,
+                                 updated_at = NOW()
+                             WHERE id = $8`,
+                            [
+                                controlledTempShippingUsed,
+                                containerOrVehicleType,
+                                tempDataLoggersUsed,
+                                loggerType,
+                                heatedServiceRequired,
+                                providerName,
+                                notes,
+                                existing[0].id,
+                            ],
+                        );
+                    } else {
+                        await manager.query(
+                            `INSERT INTO shipping_process_configs
+                             (warehouse_detail_id, product_id, direction, controlled_temp_shipping_used,
+                              container_or_vehicle_type, temp_data_loggers_used, logger_type,
+                              heated_service_required, transportation_provider_name, notes)
+                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                            [
+                                warehouseDetailId,
+                                productId,
+                                direction,
+                                controlledTempShippingUsed,
+                                containerOrVehicleType,
+                                tempDataLoggersUsed,
+                                loggerType,
+                                heatedServiceRequired,
+                                providerName,
+                                notes,
+                            ],
+                        );
+                    }
+                }
+            }
+        });
+
+        this.logger.log('Approved carrier data stored successfully');
     }
 
     /**
@@ -704,6 +1022,10 @@ export class ProductService {
 
         const clientProductNumber = variant.product_item_code || variant.product_number || variant.client_product_number || null;
 
+        if (!clientProductNumber) {
+            return null;
+        }
+
         const mahOrg = variant.mah || variant.din_npn_owner;
         const mahOrgName = mahOrg?.organization_name || 'NA';
         const mahOrganizationId = mahOrgName ? organizationMap.get(mahOrgName) || null : null;
@@ -770,9 +1092,10 @@ export class ProductService {
         //         [productBrandName],
         //     );
         // }
+
         let existing = await manager.query(
-            `SELECT id FROM products WHERE LOWER(product_name) = LOWER($1) AND deleted_at IS NULL LIMIT 1`,
-            [productBrandName],
+            `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
+            [clientProductNumber],
         );
 
         let productId: string;
