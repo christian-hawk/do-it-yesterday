@@ -355,7 +355,7 @@ export class CirVersioningService {
     }
 
 
-    private async trackArrayChanges(
+    async trackArrayChanges(
         changes: Partial<CirVersionChangeEntity>[],
         oldArray: any[],
         newArray: any[],
