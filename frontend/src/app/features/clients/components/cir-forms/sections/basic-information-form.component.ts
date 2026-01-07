@@ -408,6 +408,11 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             description: 'Ethical pharmaceutical products',
         },
         {
+            value: GeneralOverviewType.VETERINARY_DRUG,
+            label: 'Veterinary Drug',
+            description: 'Veterinary pharmaceutical products',
+        },
+        {
             value: GeneralOverviewType.SCHEDULE_C_RADIOPHARMACEUTICAL,
             label: 'Schedule C Radiopharmaceutical',
             description: 'Radiopharmaceutical products',
@@ -474,6 +479,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             value: ServicesProvidedType.FULL_REGULATORY_COMPLIANCE,
         },
         { label: 'Custom services', value: ServicesProvidedType.CUSTOM_SERVICES },
+        { label: 'Importing Quality Services', value: ServicesProvidedType.IMPORTING_QUALITY_SERVICES },
     ];
 
     productStorageTypes = [
@@ -682,12 +688,12 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         this.form
             .get('documentControlContact')
             ?.valueChanges.pipe(takeUntil(this.destroy$))
-            .subscribe((selectedContactId: string) => {});
+            .subscribe((selectedContactId: string) => { });
 
         this.form
             .get('documentControlType')
             ?.valueChanges.pipe(takeUntil(this.destroy$))
-            .subscribe((documentControlType: string) => {});
+            .subscribe((documentControlType: string) => { });
     }
 
     private setupDocumentNumberValidation(): void {
