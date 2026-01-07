@@ -253,7 +253,6 @@ def _process_document_with_textract(
                 file_source=f"s3://{bucket}/{key}",
                 save_image=False,
                 features=[
-                    TextractFeatures.TABLES,
                     TextractFeatures.FORMS,
                     TextractFeatures.LAYOUT,      # Better document structure for markdown
                     TextractFeatures.SIGNATURES    # Signature detection
