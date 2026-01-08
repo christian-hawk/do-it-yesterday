@@ -4,7 +4,7 @@ import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap, catchError } from 'rxjs/operators';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
-import { ProductService } from '@/app/core/services/product.service';
+import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
 import {
     ProductTestingRequirementsService,
     ProductTestingRequirementsResponseDto,
@@ -13,6 +13,14 @@ import {
     ProductSampleRequirementsService,
     ProductSampleRequirementsResponseDto,
 } from '@/app/core/services/product-sample-requirements.service';
+import {
+    ProductPreservativesService,
+    ProductPreservativesResponseDto,
+} from '@/app/core/services/product-preservatives.service';
+import {
+    ProductProcessValidationsService,
+    ProductProcessValidationsResponseDto,
+} from '@/app/core/services/product-process-validations.service';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { OrganizationService } from '@/app/core/services/organization.service';
 import { LocalProductOrganizationRole, ProductFormData } from '../interfaces';
@@ -23,6 +31,8 @@ export class ProductFormService {
     private productService = inject(ProductService);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private sampleRequirementsService = inject(ProductSampleRequirementsService);
+    private preservativesService = inject(ProductPreservativesService);
+    private processValidationsService = inject(ProductProcessValidationsService);
     private clientRecordsService = inject(ClientRecordsService);
     private organizationService = inject(OrganizationService);
 
@@ -58,6 +68,11 @@ export class ProductFormService {
             productName: ['', [Validators.required, Validators.maxLength(255)]],
             alternateName: ['', [Validators.maxLength(255)]],
             clientProductNumber: ['', [Validators.maxLength(100)]],
+            productItemCode: ['', [Validators.maxLength(256)]],
+            mraStatus: ['', [Validators.maxLength(256)]],
+            picsStatus: ['', [Validators.maxLength(256)]],
+            qcGvpResponsibleForPv: [false],
+            qcRegulatoryResponsibleForProductLifecycle: [false],
             size: [null, [Validators.min(0)]],
             sizeUnit: [null],
             dosageForm: [null],
@@ -111,6 +126,28 @@ export class ProductFormService {
             });
         }
 
+        if (formData.localPreservatives.length > 0) {
+            const preservativesToSave = formData.localPreservatives.map((item) => ({
+                name: item.name,
+                concentration: item.concentration,
+            }));
+
+            preservativesToSave.forEach((item) => {
+                saveOperations.push(this.preservativesService.create(productId, item));
+            });
+        }
+
+        if (formData.localProcessValidations.length > 0) {
+            const validationsToSave = formData.localProcessValidations.map((item) => ({
+                protocolNumber: item.protocolNumber,
+                reportNumber: item.reportNumber,
+            }));
+
+            validationsToSave.forEach((item) => {
+                saveOperations.push(this.processValidationsService.create(productId, item));
+            });
+        }
+
         if (saveOperations.length > 0) {
             return forkJoin(saveOperations);
         }
@@ -122,6 +159,9 @@ export class ProductFormService {
         organizationRoles: ProductOrganizationRoleResponseDto[];
         testingRequirements: ProductTestingRequirementsResponseDto[];
         sampleRequirements: ProductSampleRequirementsResponseDto[];
+        preservatives: ProductPreservativesResponseDto[];
+        processValidations: ProductProcessValidationsResponseDto[];
+        approvedCarriers: ApprovedCarrierConfig[];
     }> {
         return forkJoin({
             organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId).pipe(
@@ -149,6 +189,9 @@ export class ProductFormService {
             ),
             testingRequirements: this.testingRequirementsService.getByProductId(productId),
             sampleRequirements: this.sampleRequirementsService.getByProductId(productId),
+            preservatives: this.preservativesService.getByProductId(productId),
+            processValidations: this.processValidationsService.getByProductId(productId),
+            approvedCarriers: this.productService.getApprovedCarriers(productId),
         });
     }
 
@@ -156,9 +199,15 @@ export class ProductFormService {
         return {
             localTestingRequirements: [],
             localSampleRequirements: [],
+            localPreservatives: [],
+            localProcessValidations: [],
+            localApprovedCarriers: [],
             localOrganizationRoles: [],
             serverTestingRequirements: [],
             serverSampleRequirements: [],
+            serverPreservatives: [],
+            serverProcessValidations: [],
+            serverApprovedCarriers: [],
             serverOrganizationRoles: [],
         };
     }

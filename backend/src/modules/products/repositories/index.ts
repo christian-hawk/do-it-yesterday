@@ -2,6 +2,8 @@ export * from './product.repository';
 export * from './product-organization-role.repository';
 export * from './product-testing-requirements.repository';
 export * from './product-sample-requirements.repository';
+export * from './product-preservatives.repository';
+export * from './product-process-validations.repository';
 export * from './specifications.repository';
 export * from './packaging-components.repository';
 export * from './change-control-forms.repository';

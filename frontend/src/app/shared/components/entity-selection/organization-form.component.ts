@@ -380,6 +380,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
         { label: 'Wholesaler', value: OrganizationType.WHOLESALER },
         { label: 'MAH', value: OrganizationType.MAH },
         { label: 'Third Party Logistics', value: OrganizationType.THIRD_PARTY_LOGISTICS },
+        { label: 'API Site', value: OrganizationType.API_SITE },
         { label: 'Fabricator', value: OrganizationType.FABRICATOR },
         { label: 'Primary Packager', value: OrganizationType.PRIMARY_PACKAGER },
         { label: 'Secondary Packager', value: OrganizationType.SECONDARY_PACKAGER },
@@ -551,7 +552,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             });
     }
 
-    onContactsUpdated() {}
+    onContactsUpdated() { }
 
     onContactAdded(contact: ContactWithRole) {
         this.organizationContacts.update((contacts) => {
@@ -687,7 +688,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                     await this.clientRecordsService
                         .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
                         .toPromise();
-                } catch (error) {}
+                } catch (error) { }
             }
         }
     }

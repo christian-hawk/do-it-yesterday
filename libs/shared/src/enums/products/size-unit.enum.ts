@@ -1,6 +1,7 @@
 export enum SizeUnit {
     ML = 'ML',
     L = 'L',
+    GAL = 'GAL',
     G = 'G',
     KG = 'KG',
     MG = 'MG',
