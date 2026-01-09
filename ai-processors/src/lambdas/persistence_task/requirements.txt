@@ -1,5 +1,7 @@
-# Persistence Task Lambda dependencies
-# Note: boto3 is pre-installed in AWS Lambda runtime, but listed here for local development
+pydantic==2.12.5
 
-boto3>=1.40.0
-pydantic>=2.9.0
+# via pydantic
+pydantic_core==2.41.5
+annotated-types==0.7.0
+typing_extensions==4.15.0
+typing-inspection==0.4.2
