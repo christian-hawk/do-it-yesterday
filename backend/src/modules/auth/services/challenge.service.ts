@@ -334,7 +334,9 @@ export class ChallengeService {
             return { authChallengeToken: token };
         }
 
-        if (!payload.deviceVerified && req) {
+        const deviceVerificationRequired = this.configService.get<string>(ConfigKey.DEVICE_VERIFICATION_REQUIRED) === 'true';
+
+        if (deviceVerificationRequired && !payload.deviceVerified && req) {
             const deviceInfo = await this.deviceService.handleDeviceVerification(userId, req);
             if (deviceInfo && deviceInfo.isNewDevice) {
                 challenge = {
@@ -347,6 +349,8 @@ export class ChallengeService {
             } else {
                 payload.deviceVerified = true;
             }
+        } else if (!deviceVerificationRequired) {
+            payload.deviceVerified = true;
         }
 
         if (challenge && challenge.type === ChallengeType.DEVICE_VERIFICATION) {
