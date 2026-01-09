@@ -4,6 +4,9 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
     name = 'CompleteInitialSchema20240115120000';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
+        // Enable UUID extension
+        await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+
         // Create users table
         await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "users" (
