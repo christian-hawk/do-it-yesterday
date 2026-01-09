@@ -83,7 +83,7 @@
 		"Xls2MarkdownTask": {
 			"Type": "Task",
 			"Resource": "${xls_to_markdown_lambda_arn}",
-			"Next": "InitializeRetryCounter",
+			"Next": "Xls2MarkdownMap",
 			"Catch": [
 				{
 					"ErrorEquals": [
@@ -95,11 +95,29 @@
 			],
 			"ResultPath": "$.xls2MarkdownResult"
 		},
+        "Xls2MarkdownMap": {
+            "Type": "Pass",
+            "QueryLanguage": "JSONata",
+            "Output": "{% $merge([$states.input, {\"inputS3Key\": $states.input.xls2MarkdownResult.s3_markdown_key}]) %}",
+            "Next": "InitializeRetryCounter"
+        },
 		"DocTypeValidationTask": {
 			"Type": "Task",
 			"Resource": "${doc_type_validation_lambda_arn}",
 			"ResultPath": "$.docTypeValidation",
 			"Next": "OCRTask",
+			"Retry": [
+				{
+					"ErrorEquals": [
+						"ProvisionedThroughputExceededException"
+					],
+					"IntervalSeconds": 2,
+					"MaxAttempts": 50,
+					"BackoffRate": 2,
+					"JitterStrategy": "FULL",
+					"MaxDelaySeconds": 60
+				}
+			],
 			"Catch": [
 				{
 					"ErrorEquals": [
@@ -114,7 +132,19 @@
 			"Type": "Task",
 			"Resource": "${ocr_lambda_arn}",
 			"ResultPath": "$.ocrResult",
-			"Next": "InitializeRetryCounter",
+			"Next": "OCRTaskMap",
+			"Retry": [
+				{
+					"ErrorEquals": [
+						"ProvisionedThroughputExceededException"
+					],
+					"IntervalSeconds": 2,
+					"MaxAttempts": 50,
+					"BackoffRate": 2,
+					"JitterStrategy": "FULL",
+					"MaxDelaySeconds": 60
+				}
+			],
 			"Catch": [
 				{
 					"ErrorEquals": [
@@ -125,6 +155,12 @@
 				}
 			]
 		},
+        "OCRTaskMap": {
+            "Type": "Pass",
+            "QueryLanguage": "JSONata",
+            "Output": "{% $merge([$states.input, {\"inputS3Key\": $states.input.ocrResult.s3_raw_result_key}]) %}",
+            "Next": "InitializeRetryCounter"
+        },
 		"InitializeRetryCounter": {
 			"Type": "Pass",
 			"Next": "LLMTask",
@@ -136,6 +172,18 @@
 			"Resource": "${llm_lambda_arn}",
 			"ResultPath": "$.llmResult",
 			"Next": "ValidationTask",
+			"Retry": [
+				{
+					"ErrorEquals": [
+						"GeminiRateLimitError"
+					],
+					"IntervalSeconds": 40,
+					"MaxAttempts": 50,
+					"BackoffRate": 1.5,
+					"JitterStrategy": "FULL",
+					"MaxDelaySeconds": 90
+				}
+			],
 			"Catch": [
 				{
 					"ErrorEquals": [

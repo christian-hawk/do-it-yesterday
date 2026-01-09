@@ -101,20 +101,19 @@ def read_dataframe_with_header(excel_file, sheet_name, header_row_index):
     return pd.read_excel(excel_file, sheet_name, header=header_row_index)
 
 
-def extract_metadata(df: pd.DataFrame) -> dict[str, str]:
-    return {
-        'quality_record_code': df.iloc[1, 6],
-        'client_name': df.iloc[3, 0],
-    }
+def extract_pre_header(df: pd.DataFrame, header_row: int) -> pd.DataFrame:
+    df_preheader = df.iloc[:header_row, :]
+    df_preheader = df_preheader.applymap(lambda x: x.strip() if isinstance(x, str) else x)
+    df_preheader = df_preheader.replace(r'^\s*$', pd.NA, regex=True)
+    df_preheader = df_preheader.dropna(axis=1, how='all')
+    df_preheader = df_preheader.dropna(axis=0, how='all')
+    df_preheader = df_preheader.fillna("")
 
-
-def build_markdown_header(metadata):
-    return f"# Quality Record\n\n**QR Code:** {metadata['quality_record_code']}\n\n**Client:** {metadata['client_name']}\n\n"
-
+    return df_preheader
 
 def dataframe_to_markdown_table(df):
     return df.to_markdown(index=False)
 
 
-def build_markdown_result(header, table):
-    return header + "\n" + table
+def build_markdown_result(pre_header_markdown, table_markdown):
+    return pre_header_markdown + "\n---\n---\n" + table_markdown

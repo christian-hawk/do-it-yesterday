@@ -8,10 +8,9 @@ Handler must:
    - get_first_sheet_dataframe(excel_file)
    - detect_header_row(df_raw)
    - read_dataframe_with_header(excel_file, sheet, header_row)
-   - extract_metadata(df_raw)
-   - build_markdown_header(metadata)
+   - extract_pre_header(df_raw, header_row)
    - dataframe_to_markdown_table(df)
-   - build_markdown_result(header, table)
+   - build_markdown_result(pre_header_markdown, table_markdown)
 4. Use S3Service to save result
 5. Call build_ocr_compatible_response
 6. Return OCR-compatible dict
@@ -20,10 +19,6 @@ Handler must:
 Should return a dictionary with the following keys:
  
 {
-    "metadata": {
-        "quality_record_code": "QR-001",
-        "client_name": "Test Client"
-    },
     "s3_markdown_key": "s3://test-bucket/sheets/workbook.xlsx",
 }
 
@@ -53,17 +48,20 @@ def mock_env(monkeypatch):
     monkeypatch.setenv("BUCKET_NAME", "test-bucket")
 
 
-def setup_json_serializable_mocks(mock_extract_metadata=None, mock_build_header=None, 
-                                  mock_df_to_markdown=None, mock_build_result=None):
-    """Helper to setup mocks that return JSON-serializable values."""
-    if mock_extract_metadata:
-        mock_extract_metadata.return_value = {"quality_record_code": "QR-001", "client_name": "Test"}
-    if mock_build_header:
-        mock_build_header.return_value = "# Header\n\n"
+def setup_json_serializable_mocks(mock_df_to_markdown=None, mock_build_result=None):
+    """Helper to setup mocks that return JSON-serializable values.
+    
+    dataframe_to_markdown_table is called twice:
+    1. With pre_header_df -> returns pre_header markdown
+    2. With df -> returns table markdown
+    """
     if mock_df_to_markdown:
-        mock_df_to_markdown.return_value = "| Col1 | Col2 |\n|------|------|"
+        mock_df_to_markdown.side_effect = [
+            "| Pre Header |\n|------------|",
+            "| Col1 | Col2 |\n|------|------|"
+        ]
     if mock_build_result:
-        mock_build_result.return_value = "# Header\n\n| Col1 | Col2 |\n|------|------|"
+        mock_build_result.return_value = "| Pre Header |\n|------------|\n---\n---\n| Col1 | Col2 |\n|------|------|"
 
 
 
@@ -74,28 +72,21 @@ class TestXlsToMarkdownHandler:
     def test_module_has_xls_2_markdown_response_model(self):
         """Module must have Xls2MarkdownResponse model."""
         response = Xls2MarkdownResponse(
-            metadata={
-                "quality_record_code": "QR-001",
-                "client_name": "Test Client"
-            },
             s3_markdown_key="s3://test-bucket/sheets/workbook.xlsx"
         )
         
-        assert response.metadata['quality_record_code'] == "QR-001"
-        assert response.metadata['client_name'] == "Test Client"
         assert response.s3_markdown_key == "s3://test-bucket/sheets/workbook.xlsx"
 
     def test_xls_2_markdown_response_model_raises_if_missing_fields(self):
         """Xls2MarkdownResponse model must raise if missing fields."""
         with pytest.raises(ValidationError):
-            Xls2MarkdownResponse(metadata={"qr": "QR-001"})
+            Xls2MarkdownResponse()
 
     def test_xls_2_markdown_response_model_raises_if_invalid_fields(self):
         """Xls2MarkdownResponse model must raise if invalid fields."""
         with pytest.raises(ValidationError):
             Xls2MarkdownResponse(
-                metadata="invalid-not-dict",
-                s3_markdown_key="s3://bucket/key"
+                s3_markdown_key=123  # invalid type, should be string
             )
 
     def test_handler_extracts_job_id_and_file_url_from_event(self, sample_event):
@@ -110,8 +101,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -125,10 +115,7 @@ class TestXlsToMarkdownHandler:
             mock_read_excel.return_value = mock_excel_file
             
             # Setup JSON-serializable return values
-            mock_extract_metadata.return_value = {"quality_record_code": "QR-001", "client_name": "Test"}
-            mock_build_header.return_value = "# Header\n\n"
-            mock_df_to_markdown.return_value = "| Col1 | Col2 |\n|------|------|"
-            mock_build_result.return_value = "# Header\n\n| Col1 | Col2 |\n|------|------|"
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             lambda_handler(sample_event, {})
             
@@ -153,8 +140,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -167,7 +153,7 @@ class TestXlsToMarkdownHandler:
             mock_excel_file.sheet_names = ["Sheet1"]
             mock_read_excel.return_value = mock_excel_file
             
-            setup_json_serializable_mocks(mock_extract_metadata, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             lambda_handler(sample_event, {})
             
@@ -197,8 +183,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe') as mock_get_first_sheet, \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -210,7 +195,7 @@ class TestXlsToMarkdownHandler:
             mock_read_excel.return_value = mock_excel_file_from_read
             mock_get_first_sheet.return_value = Mock()
             
-            setup_json_serializable_mocks(mock_extract_metadata, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             lambda_handler(sample_event, {})
             
@@ -236,8 +221,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe') as mock_get_first_sheet, \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row') as mock_detect_header, \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -253,7 +237,7 @@ class TestXlsToMarkdownHandler:
             mock_get_first_sheet.return_value = mock_raw_dataframe_from_get_first_sheet
             mock_detect_header.return_value = 2
             
-            setup_json_serializable_mocks(mock_extract_metadata, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             lambda_handler(sample_event, {})
             
@@ -282,8 +266,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row') as mock_detect_header, \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header') as mock_read_with_header, \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -296,7 +279,7 @@ class TestXlsToMarkdownHandler:
             mock_detect_header.return_value = detected_header_row_index
             mock_read_with_header.return_value = Mock()
             
-            setup_json_serializable_mocks(mock_extract_metadata, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             lambda_handler(sample_event, {})
             
@@ -315,17 +298,17 @@ class TestXlsToMarkdownHandler:
             with pytest.raises(ValueError, match="Failed to read with header"):
                 lambda_handler(sample_event, {})
 
-    def test_handler_calls_extract_metadata_with_raw_dataframe(self, sample_event):
-        """Handler must call extract_metadata with raw DataFrame."""
-        mock_raw_dataframe = Mock()
+    def test_handler_calls_extract_pre_header_with_raw_dataframe_and_header_row(self, sample_event):
+        """Handler must call extract_pre_header with raw DataFrame and header row index."""
+        mock_raw_dataframe_from_get_first_sheet = Mock()
+        detected_header_row_index = 2
         
         with patch('src.lambdas.xls_to_markdown_task.handler.S3Service') as mock_s3_service_class, \
              patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file') as mock_read_excel, \
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe') as mock_get_first_sheet, \
-             patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
+             patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row') as mock_detect_header, \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header') as mock_extract_pre_header, \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -338,86 +321,34 @@ class TestXlsToMarkdownHandler:
             mock_excel_file.sheet_names = ["Sheet1"]
             mock_read_excel.return_value = mock_excel_file
             
-            mock_get_first_sheet.return_value = mock_raw_dataframe
-            mock_extract_metadata.return_value = {}
+            mock_get_first_sheet.return_value = mock_raw_dataframe_from_get_first_sheet
+            mock_detect_header.return_value = detected_header_row_index
+            mock_extract_pre_header.return_value = Mock()
             
-            setup_json_serializable_mocks(None, mock_build_header, mock_df_to_markdown, mock_build_result)
-            
-            lambda_handler(sample_event, {})
-            
-            mock_extract_metadata.assert_called_once_with(mock_raw_dataframe)
-
-    def test_handler_propagates_exception_if_extract_metadata_fails(self, sample_event):
-        """Handler must propagate exceptions from extract_metadata."""
-        with patch('src.lambdas.xls_to_markdown_task.handler.S3Service'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file') as mock_read_excel, \
-             patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata:
-            
-            mock_excel_file = Mock()
-            mock_excel_file.sheet_names = ["Sheet1"]
-            mock_read_excel.return_value = mock_excel_file
-            
-            mock_extract_metadata.side_effect = IndexError("Metadata cell not found")
-            
-            with pytest.raises(IndexError, match="Metadata cell not found"):
-                lambda_handler(sample_event, {})
-
-    def test_handler_calls_build_markdown_header_with_metadata(self, sample_event):
-        """Handler must call build_markdown_header with extracted metadata."""
-        extracted_metadata_from_extract = {"quality_record_code": "QR-001", "client_name": "Test"}
-        
-        with patch('src.lambdas.xls_to_markdown_task.handler.S3Service') as mock_s3_service_class, \
-             patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file') as mock_read_excel, \
-             patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
-             patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
-             patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
-            
-            mock_s3_service = Mock()
-            mock_s3_service.download.return_value = b'file-bytes'
-            mock_s3_service_class.return_value = mock_s3_service
-            
-            mock_excel_file = Mock()
-            mock_excel_file.sheet_names = ["Sheet1"]
-            mock_read_excel.return_value = mock_excel_file
-            
-            mock_extract_metadata.return_value = extracted_metadata_from_extract
-            mock_build_header.return_value = ""
-            
-            setup_json_serializable_mocks(None, None, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             lambda_handler(sample_event, {})
             
-            mock_build_header.assert_called_once_with(extracted_metadata_from_extract)
+            mock_extract_pre_header.assert_called_once_with(mock_raw_dataframe_from_get_first_sheet, detected_header_row_index)
 
-    def test_handler_propagates_exception_if_build_markdown_header_fails(self, sample_event):
-        """Handler must propagate exceptions from build_markdown_header."""
+    def test_handler_propagates_exception_if_extract_pre_header_fails(self, sample_event):
+        """Handler must propagate exceptions from extract_pre_header."""
         with patch('src.lambdas.xls_to_markdown_task.handler.S3Service'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file') as mock_read_excel, \
+             patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file'), \
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header:
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header') as mock_extract_pre_header:
             
-            mock_excel_file = Mock()
-            mock_excel_file.sheet_names = ["Sheet1"]
-            mock_read_excel.return_value = mock_excel_file
+            mock_extract_pre_header.side_effect = ValueError("Failed to extract pre-header")
             
-            mock_build_header.side_effect = TypeError("Invalid metadata type")
-            
-            with pytest.raises(TypeError, match="Invalid metadata type"):
+            with pytest.raises(ValueError, match="Failed to extract pre-header"):
                 lambda_handler(sample_event, {})
 
-    def test_handler_calls_dataframe_to_markdown_table_with_clean_dataframe(self, sample_event):
-        """Handler must call dataframe_to_markdown_table with DataFrame that has header."""
+
+    def test_handler_calls_dataframe_to_markdown_table_with_pre_header_and_table_dataframes(self, sample_event):
+        """Handler must call dataframe_to_markdown_table twice: with pre_header_df and with df."""
+        mock_pre_header_dataframe = Mock()
         mock_clean_dataframe_from_read_with_header = Mock()
         
         with patch('src.lambdas.xls_to_markdown_task.handler.S3Service') as mock_s3_service_class, \
@@ -425,8 +356,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header') as mock_read_with_header, \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header') as mock_extract_pre_header, \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -440,23 +370,28 @@ class TestXlsToMarkdownHandler:
             mock_read_excel.return_value = mock_excel_file
             
             mock_read_with_header.return_value = mock_clean_dataframe_from_read_with_header
-            mock_df_to_markdown.return_value = ""
+            mock_extract_pre_header.return_value = mock_pre_header_dataframe
             
-            setup_json_serializable_mocks(mock_extract_metadata, mock_build_header, None, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             lambda_handler(sample_event, {})
             
-            mock_df_to_markdown.assert_called_once_with(mock_clean_dataframe_from_read_with_header)
+            assert mock_df_to_markdown.call_count == 2
+            mock_df_to_markdown.assert_any_call(mock_pre_header_dataframe)
+            mock_df_to_markdown.assert_any_call(mock_clean_dataframe_from_read_with_header)
+            
+            calls = mock_df_to_markdown.call_args_list
+            assert calls[0][0][0] == mock_pre_header_dataframe
+            assert calls[1][0][0] == mock_clean_dataframe_from_read_with_header
 
     def test_handler_propagates_exception_if_dataframe_to_markdown_table_fails(self, sample_event):
-        """Handler must propagate exceptions from dataframe_to_markdown_table."""
+        """Handler must propagate exceptions from dataframe_to_markdown_table (both calls)."""
         with patch('src.lambdas.xls_to_markdown_task.handler.S3Service'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file') as mock_read_excel, \
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header'), \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown:
             
             mock_excel_file = Mock()
@@ -468,9 +403,9 @@ class TestXlsToMarkdownHandler:
             with pytest.raises(AttributeError, match="to_markdown failed"):
                 lambda_handler(sample_event, {})
 
-    def test_handler_calls_build_markdown_result_with_header_and_table(self, sample_event):
-        """Handler must call build_markdown_result with header and table strings."""
-        header_string_from_build_header = "# Header\n\n**QR:** QR-001\n\n"
+    def test_handler_calls_build_markdown_result_with_pre_header_and_table(self, sample_event):
+        """Handler must call build_markdown_result with pre_header and table markdown strings."""
+        pre_header_string_from_df_to_markdown = "| Pre Header |\n|------------|"
         table_string_from_df_to_markdown = "| Col1 | Col2 |\n|------|------|"
         
         with patch('src.lambdas.xls_to_markdown_task.handler.S3Service') as mock_s3_service_class, \
@@ -478,8 +413,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -492,14 +426,17 @@ class TestXlsToMarkdownHandler:
             mock_excel_file.sheet_names = ["Sheet1"]
             mock_read_excel.return_value = mock_excel_file
             
-            mock_extract_metadata.return_value = {"quality_record_code": "QR-001", "client_name": "Test"}
-            mock_build_header.return_value = header_string_from_build_header
-            mock_df_to_markdown.return_value = table_string_from_df_to_markdown
-            mock_build_result.return_value = ""
+            mock_df_to_markdown.side_effect = [
+                pre_header_string_from_df_to_markdown,
+                table_string_from_df_to_markdown
+            ]
+            
+            expected_markdown_result = f"{pre_header_string_from_df_to_markdown}\n---\n---\n{table_string_from_df_to_markdown}"
+            mock_build_result.return_value = expected_markdown_result
             
             lambda_handler(sample_event, {})
             
-            mock_build_result.assert_called_once_with(header_string_from_build_header, table_string_from_df_to_markdown)
+            mock_build_result.assert_called_once_with(pre_header_string_from_df_to_markdown, table_string_from_df_to_markdown)
 
     def test_handler_propagates_exception_if_build_markdown_result_fails(self, sample_event):
         """Handler must propagate exceptions from build_markdown_result."""
@@ -508,8 +445,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header'), \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table'), \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result:
             
@@ -526,12 +462,10 @@ class TestXlsToMarkdownHandler:
         """Handler must use S3Service.upload() to save markdown result."""
         import json
         
-        mock_metadata = {"quality_record_code": "QR-001", "client_name": "Test Client"}
-        mock_markdown_result = "# Header\n\n| Col1 | Col2 |\n|------|------|"
+        mock_markdown_result = "| Pre Header |\n|------------|\n---\n---\n| Col1 | Col2 |\n|------|------|"
         expected_upload_data = {
             'JobStatus': 'SUCCEEDED',
-            'DocumentMetadata': mock_metadata,
-            'markdown_text': mock_markdown_result
+            'data': mock_markdown_result
         }
         expected_content = json.dumps(expected_upload_data)
         
@@ -540,8 +474,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header'), \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table'), \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse'):
@@ -554,7 +487,6 @@ class TestXlsToMarkdownHandler:
             mock_s3_service.download.return_value = b'file-bytes'
             mock_s3_service_class.return_value = mock_s3_service
             
-            mock_extract_metadata.return_value = mock_metadata
             mock_build_result.return_value = mock_markdown_result
             
             lambda_handler(sample_event, {})
@@ -572,8 +504,6 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result:
             
@@ -586,20 +516,19 @@ class TestXlsToMarkdownHandler:
             mock_s3_service.upload.side_effect = IOError("S3 upload failed")
             mock_s3_service_class.return_value = mock_s3_service
             
-            setup_json_serializable_mocks(mock_extract_metadata, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             with pytest.raises(IOError, match="S3 upload failed"):
                 lambda_handler(sample_event, {})
 
     def test_handler_returns_dict_with_xls_2_markdown_response_model(self, sample_event):
-        """Handler must return dict with metadata and s3_markdown_key."""
+        """Handler must return dict with s3_markdown_key."""
         with patch('src.lambdas.xls_to_markdown_task.handler.S3Service') as mock_s3_service_class, \
              patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file') as mock_read_excel, \
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result:
             
@@ -611,9 +540,7 @@ class TestXlsToMarkdownHandler:
             mock_s3_service.download.return_value = b'file-bytes'
             mock_s3_service_class.return_value = mock_s3_service
             
-            mock_extract_metadata.return_value = {"quality_record_code": "QR-001", "client_name": "Test"}
-            
-            setup_json_serializable_mocks(None, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             result = lambda_handler(sample_event, {})
             
@@ -622,21 +549,17 @@ class TestXlsToMarkdownHandler:
             except Exception as exc:
                 pytest.fail(f"model_validate raised an exception: {exc}")
 
-            assert 'metadata' in result
             assert 's3_markdown_key' in result
-            assert result['metadata'] == {"quality_record_code": "QR-001", "client_name": "Test"}
+            assert result['s3_markdown_key'] == "xls2md/test-job-123/result.json"
 
     def test_handler_constructs_xls_2_markdown_response_with_correct_arguments(self, sample_event):
-        """Handler must construct Xls2MarkdownResponse with metadata and s3_markdown_key."""
-        metadata_from_extract = {"quality_record_code": "QR-019", "client_name": "Jazz"}
-        
+        """Handler must construct Xls2MarkdownResponse with s3_markdown_key."""
         with patch('src.lambdas.xls_to_markdown_task.handler.S3Service') as mock_s3_service_class, \
              patch('src.lambdas.xls_to_markdown_task.handler.read_excel_file') as mock_read_excel, \
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse') as mock_response_class:
@@ -649,9 +572,7 @@ class TestXlsToMarkdownHandler:
             mock_s3_service.download.return_value = b'file-bytes'
             mock_s3_service_class.return_value = mock_s3_service
             
-            mock_extract_metadata.return_value = metadata_from_extract
-            
-            setup_json_serializable_mocks(None, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             mock_response_instance = Mock()
             mock_response_instance.model_dump.return_value = {}
@@ -660,7 +581,6 @@ class TestXlsToMarkdownHandler:
             lambda_handler(sample_event, {})
 
             mock_response_class.assert_called_once_with(
-                metadata=metadata_from_extract,
                 s3_markdown_key="xls2md/test-job-123/result.json"
             )
 
@@ -671,8 +591,7 @@ class TestXlsToMarkdownHandler:
              patch('src.lambdas.xls_to_markdown_task.handler.get_first_sheet_dataframe'), \
              patch('src.lambdas.xls_to_markdown_task.handler.detect_header_row'), \
              patch('src.lambdas.xls_to_markdown_task.handler.read_dataframe_with_header'), \
-             patch('src.lambdas.xls_to_markdown_task.handler.extract_metadata') as mock_extract_metadata, \
-             patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_header') as mock_build_header, \
+             patch('src.lambdas.xls_to_markdown_task.handler.extract_pre_header'), \
              patch('src.lambdas.xls_to_markdown_task.handler.dataframe_to_markdown_table') as mock_df_to_markdown, \
              patch('src.lambdas.xls_to_markdown_task.handler.build_markdown_result') as mock_build_result, \
              patch('src.lambdas.xls_to_markdown_task.handler.Xls2MarkdownResponse') as mock_response_class:
@@ -685,7 +604,7 @@ class TestXlsToMarkdownHandler:
             mock_s3_service.download.return_value = b'file-bytes'
             mock_s3_service_class.return_value = mock_s3_service
             
-            setup_json_serializable_mocks(mock_extract_metadata, mock_build_header, mock_df_to_markdown, mock_build_result)
+            setup_json_serializable_mocks(mock_df_to_markdown, mock_build_result)
             
             mock_response_instance = Mock()
             mock_response_instance.model_dump.return_value = {}

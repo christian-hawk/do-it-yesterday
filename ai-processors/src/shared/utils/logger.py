@@ -32,9 +32,31 @@ class JSONFormatter(logging.Formatter):
             "function": record.funcName,
         }
 
-        # Add jobId if provided in extra
-        if hasattr(record, 'job_id'):
-            log_data['jobId'] = getattr(record, 'job_id')
+        used_fields = {
+            'levelname', 'module', 'funcName',
+            'msg', 'args',  # used by getMessage()
+        }
+        internal_fields = {
+            'name', 'created', 'filename', 'levelno', 'lineno', 'pathname',
+            'process', 'processName', 'relativeCreated', 'thread', 'threadName',
+            'exc_info', 'exc_text', 'stack_info', 'msecs', 'taskName',
+            'getMessage'  
+        }
+
+        # Collect extra fields (excluding used and internal ones)
+        excluded = used_fields | internal_fields
+        extra_fields = {
+            key: value for key, value in record.__dict__.items()
+            if key not in excluded
+        }
+        
+        # Add them in alphabetical order
+        for key in sorted(extra_fields.keys()):
+            # Convert job_id to jobId for consistency
+            if key == 'job_id':
+                log_data['jobId'] = extra_fields[key]
+            else:
+                log_data[key] = extra_fields[key]
 
         # Add any exception info
         if record.exc_info:

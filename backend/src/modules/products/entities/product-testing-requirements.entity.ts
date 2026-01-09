@@ -31,6 +31,18 @@ export class ProductTestingRequirementsEntity {
     @Column({ type: 'varchar', length: 100, name: 'test_type' })
     testType: string;
 
+    @ApiProperty({ example: 'Rev 2', description: 'Test method revision', required: false })
+    @Column({ type: 'text', nullable: true, name: 'test_revision' })
+    testRevision?: string;
+
+    @ApiProperty({ example: 'Validated', description: 'Test method validation status', required: false })
+    @Column({ type: 'text', nullable: true, name: 'test_validation' })
+    testValidation?: string;
+
+    @ApiProperty({ example: '2024-01-15', description: 'Test validation approval date', required: false })
+    @Column({ type: 'date', nullable: true, name: 'test_validation_approval_date' })
+    testValidationApprovalDate?: Date;
+
     @ApiProperty({ example: true, description: 'Is this test generally required?' })
     @Column({ type: 'boolean', default: true, name: 'is_required' })
     isRequired: boolean;

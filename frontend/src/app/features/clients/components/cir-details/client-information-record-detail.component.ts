@@ -1,9 +1,10 @@
 import { HeaderComponent } from '@/app/shared/components';
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
+import { ContactService } from '../../../../core/services/contact.service';
 import { ClientInformationSectionComponent } from './client-information-section.component';
 import { ServicesOverviewSectionComponent } from './services-overview-section.component';
 import { GeneralOverviewSectionComponent } from './general-overview-section.component';
@@ -166,11 +167,15 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         { id: 'processes', label: 'Process Configs' },
     ];
 
+    private contactService = inject(ContactService);
+    private contactCache = signal<Map<string, string>>(new Map());
+    private contactRequests = new Map<string, Promise<string>>();
+
     constructor(
         private route: ActivatedRoute,
         private clientRecordsService: ClientRecordsService,
         private router: Router,
-    ) {}
+    ) { }
 
     ngOnInit(): void {
         this.route.paramMap.subscribe((params) => {
@@ -346,7 +351,39 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     getContactName(contactId: string | undefined): string {
         if (!contactId) return 'N/A';
-        return 'Contact Name';
+
+        const cache = this.contactCache();
+        if (cache.has(contactId)) {
+            return cache.get(contactId)!;
+        }
+
+        if (this.contactRequests.has(contactId)) {
+            return 'Loading...';
+        }
+
+        const requestPromise = new Promise<string>((resolve) => {
+            this.contactService.getContactById(contactId).subscribe({
+                next: (contact) => {
+                    const name = contact.fullName || 'Unknown Contact';
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(contactId, name);
+                    this.contactCache.set(updatedCache);
+                    this.contactRequests.delete(contactId);
+                    resolve(name);
+                },
+                error: () => {
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(contactId, 'Unknown Contact');
+                    this.contactCache.set(updatedCache);
+                    this.contactRequests.delete(contactId);
+                    resolve('Unknown Contact');
+                },
+            });
+        });
+
+        this.contactRequests.set(contactId, requestPromise);
+
+        return 'Loading...';
     }
 
     getProductName(productId: string): string {

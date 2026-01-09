@@ -45,6 +45,7 @@ export interface CreateSpecificationRequest {
 export class ProductSpecificationsService {
     private http = inject(HttpClient);
     private apiUrl = `${APP_CONFIG.apiUrl}/products`;
+    private specificationsApiUrl = `${APP_CONFIG.apiUrl}/specifications`;
 
     getByProductId(productId: string): Observable<ProductSpecification[]> {
         return this.http
@@ -66,5 +67,12 @@ export class ProductSpecificationsService {
 
     delete(productId: string, id: string): Observable<void> {
         return this.http.delete<void>(`${this.apiUrl}/${productId}/specifications/${id}`);
+    }
+
+    getDownloadUrl(specificationId: string): Observable<{ url: string; filename: string; expiresIn: number }> {
+        type DownloadUrlResponse = { url: string; filename: string; expiresIn: number };
+        return this.http
+            .get<DownloadUrlResponse | { data: DownloadUrlResponse }>(`${this.specificationsApiUrl}/${specificationId}/download-url`)
+            .pipe(map((response) => ('data' in response ? response.data : response)));
     }
 }

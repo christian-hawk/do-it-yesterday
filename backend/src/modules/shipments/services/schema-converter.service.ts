@@ -23,6 +23,7 @@ export class SchemaConverterService {
         PhysicalInspectionPhoto: 'package-inspection.json',
         ClientInformationRecord: 'cir.json',
         MasterProductDatabase: 'mpd.json',
+        ApprovedCarrier: 'approved-carrier.json',
     };
 
     // Map document types to schema names within OpenAPI

@@ -65,6 +65,32 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                         <label class="block text-sm mb-1">Alternate Name</label>
                         <div>{{ selectedProduct()?.alternateName }}</div>
                     </div>
+                    <div *ngIf="selectedProduct()?.productItemCode">
+                        <label class="block text-sm mb-1">Product Item Code</label>
+                        <div>{{ selectedProduct()?.productItemCode }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.mraStatus">
+                        <label class="block text-sm mb-1">MRA Status</label>
+                        <div>{{ selectedProduct()?.mraStatus }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.picsStatus">
+                        <label class="block text-sm mb-1">PICS Status</label>
+                        <div>{{ selectedProduct()?.picsStatus }}</div>
+                    </div>
+
+                    <div *ngIf="selectedProduct()?.qcGvpResponsibleForPv !== undefined && selectedProduct()?.qcGvpResponsibleForPv !== null">
+                        <label class="block text-sm mb-1">QC GVP Responsible for PV</label>
+                        <div>{{ selectedProduct()?.qcGvpResponsibleForPv ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div
+                        *ngIf="
+                            selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle !== undefined &&
+                            selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle !== null
+                        "
+                    >
+                        <label class="block text-sm mb-1">QC Regulatory Responsible for Product Lifecycle</label>
+                        <div>{{ selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle ? 'Yes' : 'No' }}</div>
+                    </div>
                     <div *ngIf="selectedProduct()?.approvalLaunchNotes" class="md:col-span-2">
                         <label class="block text-sm mb-1">Approval/Launch Notes</label>
                         <div>{{ selectedProduct()?.approvalLaunchNotes }}</div>
@@ -99,6 +125,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                     [initialProduct]="currentMode() === 'edit' ? selectedProduct() : null"
                     [isCreateMode]="currentMode() === 'create'"
                     [basicMode]="true"
+                    [clientRecordId]="clientRecordId"
                     (productCreated)="onProductCreatedBasic($event)"
                     (validationChange)="onValidationChange($event)"
                     (productUpdated)="onProductUpdatedBasic($event)"
@@ -113,6 +140,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
             [initialProduct]="initialProduct"
             [isCreateMode]="isCreateMode"
             [basicMode]="false"
+            [clientRecordId]="clientRecordId"
             [loading]="loading"
             (formSubmit)="onFormSubmit($event)"
             (validationChange)="onValidationChange($event)"

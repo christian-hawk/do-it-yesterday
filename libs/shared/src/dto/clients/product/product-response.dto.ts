@@ -30,6 +30,15 @@ export class ProductResponseDto {
     @Expose()
     clientProductNumber: string;
 
+    @Expose()
+    productItemCode: string;
+
+    @Expose()
+    mraStatus: string;
+
+    @Expose()
+    picsStatus: string;
+
     /**
      * Product size value
      * @example 10
@@ -106,6 +115,19 @@ export class ProductResponseDto {
      */
     @Expose()
     currentStatusNotes: string;
+
+    @Expose()
+    uicDescription: string;
+
+    @Expose()
+    @Type(() => Date)
+    uicExpiry: Date;
+
+    @Expose()
+    qcGvpResponsibleForPv: boolean;
+
+    @Expose()
+    qcRegulatoryResponsibleForProductLifecycle: boolean;
 
     /**
      * Discontinuation status

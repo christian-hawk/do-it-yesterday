@@ -1,11 +1,15 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { finalize } from 'rxjs/operators';
+import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
 import { ProductSpecificationsService, ProductSpecification } from '@/app/core/services/product-specifications.service';
 
 @Component({
     selector: 'qc-product-specifications-tab',
     standalone: true,
-    imports: [CommonModule],
+    imports: [CommonModule, ToastModule],
+    providers: [MessageService],
     template: `
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div *ngIf="isLoading()" class="flex justify-center py-8">
@@ -14,7 +18,8 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
             <div *ngIf="!isLoading()">
                 <div *ngIf="specifications().length > 0; else noSpecifications" class="divide-y divide-gray-200">
                     <div *ngFor="let spec of specifications()" class="p-6">
-                        <div class="mb-4">
+                        <div class="mb-4 flex justify-between items-start">
+                            <div>
                             <h4 class="text-lg font-semibold text-gray-900">{{ spec.specificationType }}</h4>
                             <div class="flex gap-4 mt-2">
                                 <span
@@ -35,6 +40,19 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
                                 >
                                     Regulatory Review Required
                                 </span>
+                                </div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button
+                                    *ngIf="spec.filePathOrReference"
+                                    (click)="downloadDocument(spec.id)"
+                                    class="px-3 py-1.5 text-sm bg-lime-500 hover:bg-lime-600 text-white rounded-lg transition-colors flex items-center gap-1"
+                                    [disabled]="downloadingSpecId() === spec.id"
+                                >
+                                    <span *ngIf="downloadingSpecId() === spec.id" class="animate-spin">⟳</span>
+                                    <span *ngIf="downloadingSpecId() !== spec.id">⬇</span>
+                                    Download
+                                </button>
                             </div>
                         </div>
 
@@ -85,15 +103,19 @@ import { ProductSpecificationsService, ProductSpecification } from '@/app/core/s
                 </ng-template>
             </div>
         </div>
+
+        <p-toast position="bottom-right" />
     `,
 })
 export class ProductSpecificationsTabComponent implements OnInit {
     @Input() productId!: string;
 
     private specificationsService = inject(ProductSpecificationsService);
+    private messageService = inject(MessageService);
 
     isLoading = signal<boolean>(false);
     specifications = signal<ProductSpecification[]>([]);
+    downloadingSpecId = signal<string | null>(null);
 
     ngOnInit(): void {
         this.loadSpecifications();
@@ -112,5 +134,26 @@ export class ProductSpecificationsTabComponent implements OnInit {
                 this.isLoading.set(false);
             },
         });
+    }
+
+    downloadDocument(specificationId: string): void {
+        this.downloadingSpecId.set(specificationId);
+        this.specificationsService
+            .getDownloadUrl(specificationId)
+            .pipe(finalize(() => this.downloadingSpecId.set(null)))
+            .subscribe({
+                next: (response) => {
+                    // Open the signed URL in a new tab
+                    window.open(response.url, '_blank');
+                },
+                error: (error) => {
+                    console.error('Error getting download URL:', error);
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Download Failed',
+                        detail: 'Failed to download document. Please try again.',
+                    });
+                },
+            });
     }
 }

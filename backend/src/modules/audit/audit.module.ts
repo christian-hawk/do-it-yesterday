@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AuditLogEntity } from './entities';
@@ -12,7 +12,7 @@ import { AuthModule } from '../auth/auth.module';
 @Module({
     imports: [
         TypeOrmModule.forFeature([AuditLogEntity]),
-        AuthModule, // For UserAgentService dependency
+        forwardRef(() => AuthModule), // For UserAgentService dependency
     ],
     controllers: [AuditLogController],
     providers: [

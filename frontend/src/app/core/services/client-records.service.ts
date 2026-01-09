@@ -138,6 +138,12 @@ export class ClientRecordsService {
         return this.fetchAllPages<Product>(`${this.apiUrl}/${recordId}/products`);
     }
 
+    getClientRecordsByProductId(productId: string): Observable<ClientRecord[]> {
+        return this.http
+            .get<ClientRecord[]>(`${this.apiUrl}/by-product/${productId}`)
+            .pipe(map((response: any) => response.data || response));
+    }
+
     getOrganizationsForClient(recordId: string): Observable<Organization[]> {
         return this.fetchAllPages<Organization>(`${this.apiUrl}/${recordId}/organizations`);
     }
@@ -848,8 +854,8 @@ export class ClientRecordsService {
     }
 
     revokeUserAccess(clientId: string, userId: string): Observable<{ message: string }> {
-        return this.http.delete<{ message: string }>(`${this.apiUrl}/${clientId}/revoke-access`, { 
-            body: { userId } 
+        return this.http.delete<{ message: string }>(`${this.apiUrl}/${clientId}/revoke-access`, {
+            body: { userId }
         });
     }
 

@@ -5,16 +5,23 @@ Entry point for API Gateway requests to create and retrieve jobs.
 
 import json
 import os
-import boto3
+from urllib.parse import urlparse
 from uuid import uuid4
+
+import boto3
 from botocore.exceptions import ClientError
 from pydantic import ValidationError
 from jsonschema import Draft7Validator
 from jsonschema.exceptions import SchemaError
 
-from src.shared.models import CreateJobRequest, ErrorResponse
+from src.shared.models.enums import DocumentInputType
+from src.shared.services.s3_service import S3Service
+from src.shared.services.dynamodb_service import DynamoDBService
+from src.shared.models import CreateJobRequest, ErrorResponse, JobRecord, JobStatus
 from src.shared.models.api_models import GetJobResponse, GetJobResponseFinished
 from src.shared.utils import get_logger, generate_schema_checksum, get_current_timestamp
+from .prompts import CONSOLIDATION_SYSTEM_PROMPT_TEMPLATE, EXTRACTION_SYSTEM_PROMPT_TEMPLATE
+
 
 # Initialize logger
 logger = get_logger("api_handler")
@@ -26,7 +33,9 @@ stepfunctions_client = boto3.client('stepfunctions', endpoint_url=ENDPOINT_URL)
 
 # Environment variables
 JOBS_TABLE_NAME = os.environ["JOBS_TABLE_NAME"]
-STATE_MACHINE_ARN = os.environ["STATE_MACHINE_ARN"]
+EXTRACTION_STATE_MACHINE_ARN = os.environ["EXTRACTION_STATE_MACHINE_ARN"]
+CONSOLIDATION_STATE_MACHINE_ARN = os.environ["CONSOLIDATION_STATE_MACHINE_ARN"]
+BUCKET_NAME = os.environ["BUCKET_NAME"]
 
 def _json_response(status_code: int, body: dict) -> dict:  # noqa: D401
     """Return a JSON API Gateway-compatible response."""
@@ -208,6 +217,9 @@ def lambda_handler(event, context):
         if http_method == "GET" and path.startswith("/jobs/"):
             return get_job(event)
 
+        if http_method == "POST" and path == "/consolidation-jobs":
+            return create_consolidation_job(event)
+
         # Unsupported route
         return {
             "statusCode": 404,
@@ -229,6 +241,158 @@ def lambda_handler(event, context):
                 ErrorResponse(
                     errorCode="INTERNAL_ERROR",
                     message="An unexpected error occurred"
+                ).model_dump(by_alias=True)
+            )
+        }
+
+def download_documents_from_s3(file_url: str) -> str:
+    """Download documents from S3."""
+    logger.info("Downloading documents from S3", extra={"documents_key": file_url})
+    s3_service = S3Service()
+    documents = s3_service.download(BUCKET_NAME, file_url)
+    return documents
+
+def save_documents_to_s3(documents: list[dict], key: str):
+    consolidation_data = {
+            'data': documents
+        }
+    s3_service = S3Service()
+    s3_service.upload(BUCKET_NAME, key, json.dumps(consolidation_data))
+
+def make_new_job_record(job_id: str, file_url: str, callback_url: str, schema_checksum: str, input_type: DocumentInputType):
+    job_record = JobRecord(
+        job_id=job_id,
+        status=JobStatus.PENDING,
+        file_url=file_url,
+        callback_url=callback_url,
+        schema_checksum=schema_checksum,
+        webhook_delivered=False,
+        input_type=input_type,
+        created_at=get_current_timestamp(),
+        updated_at=get_current_timestamp(),
+    )
+    return job_record
+
+
+def create_consolidation_job(event: dict):
+    """Handle POST /jobs request.
+
+    Validates request, creates DynamoDB record, starts Step Functions execution.
+
+    Args:
+        event: API Gateway event.
+    """
+    logger.info("Creating consolidation job")
+    body = {}
+    try:
+        try:
+            
+            body = json.loads(event.get("body", "{}"))
+            logger.debug("body", extra={"body": body})
+        except json.JSONDecodeError as e:
+            logger.warning(f"Invalid JSON: {str(e)}")
+            return {
+                "statusCode": 400,
+                "headers": {"Content-Type": "application/json"},
+                "body": json.dumps(
+                    ErrorResponse(
+                        errorCode="INVALID_REQUEST",
+                        message=f"Invalid JSON: {str(e)}"
+                    ).model_dump(by_alias=True)
+                )
+            }
+
+        request = CreateJobRequest.model_validate(body)
+
+        # Validate JSON Schema Draft 7
+        try:
+            Draft7Validator.check_schema(request.extraction_schema)
+        except SchemaError as e:
+            return _error_response(
+                "INVALID_SCHEMA",
+                f"Invalid JSON Schema: {e.message}",
+                400
+            )
+
+        job_id = uuid4().hex
+
+        schema_checksum = generate_schema_checksum(request.extraction_schema)
+
+        job_record = make_new_job_record(job_id, request.file_url, str(request.callback_url), schema_checksum, DocumentInputType.CONSOLIDATION)
+
+        dynamo_service = DynamoDBService(JOBS_TABLE_NAME)
+        dynamo_service.create_job(job_record)
+        
+        parsed_url = urlparse(request.file_url)
+        documents_file_key = parsed_url.path.lstrip('/')
+
+        logger.debug("documents_file_key", extra={"documents_file_key": documents_file_key})
+
+        documents_file_str = download_documents_from_s3(documents_file_key)
+        documents_file_json = json.loads(documents_file_str)
+
+        documents = documents_file_json['documents']
+        documents_key = f'consolidation/{job_id}/documents.json'
+        save_documents_to_s3(documents, documents_key)
+
+
+        logger.info("Created consolidation job record in DynamoDB", extra={"job_id": job_id})
+
+        # TODO: Map in state machine agnostic inputType
+
+        step_input = {
+            "jobId": job_id,
+            "fileUrl": request.file_url,
+            "callbackUrl": str(request.callback_url),
+            "fileTypeDetection": {
+                "inputType": DocumentInputType.CONSOLIDATION
+            },
+            "schema": request.extraction_schema,
+            "documentsKey": documents_key,
+            "jobsTableName": JOBS_TABLE_NAME,
+            "systemPromptTemplate": CONSOLIDATION_SYSTEM_PROMPT_TEMPLATE,
+        }
+
+        stepfunctions_client.start_execution(
+            stateMachineArn=CONSOLIDATION_STATE_MACHINE_ARN,
+            name=job_id,  # Use jobId for idempotency
+            input=json.dumps(step_input)
+        )
+
+        logger.info("Started Step Functions execution", extra={"job_id": job_id})
+
+        return {
+            "statusCode": 202,
+            "headers": {"Content-Type": "application/json"},
+            "body": json.dumps({
+                "jobId": job_id,
+                "status": "PENDING"
+            })
+        }
+
+    except ValidationError as e:
+        logger.warning(f"Validation error: {str(e)}")
+        return {
+            "statusCode": 400,
+            "headers": {"Content-Type": "application/json"},
+            "body": json.dumps(
+                ErrorResponse(
+                    errorCode="INVALID_REQUEST",
+                    message=str(e)
+                ).model_dump(by_alias=True)
+            )
+        }
+
+    except ClientError as e:
+        error_code = e.response['Error']['Code']
+        logger.error(f"AWS ClientError: {error_code} - {str(e)}")
+        return {
+            "statusCode": 500,
+            "headers": {"Content-Type": "application/json"},
+            "body": json.dumps(
+                ErrorResponse(
+                    errorCode="INTERNAL_ERROR",
+                    message=f"AWS service error: {error_code}"
                 ).model_dump(by_alias=True)
             )
         }
@@ -302,11 +466,12 @@ def create_job(event):
             "fileUrl": request.file_url,
             "callbackUrl": str(request.callback_url),
             "schema": request.extraction_schema,
-            "jobsTableName": JOBS_TABLE_NAME
+            "jobsTableName": JOBS_TABLE_NAME,
+            "systemPromptTemplate": EXTRACTION_SYSTEM_PROMPT_TEMPLATE
         }
 
         stepfunctions_client.start_execution(
-            stateMachineArn=STATE_MACHINE_ARN,
+            stateMachineArn=EXTRACTION_STATE_MACHINE_ARN,
             name=job_id,  # Use jobId for idempotency
             input=json.dumps(step_input)
         )
