@@ -309,7 +309,7 @@
     },
     "ProductDefinition": {
       "type": "object",
-      "description": "CRITICAL: If a list of products is found in the source (e.g., 'Product A, Product B'), this object MUST be duplicated for EACH individual product. Do NOT include commas or 'and' in the product_name.",
+      "description": "CRITICAL: If a list of products is found in the source (e.g., 'Product A, Product B'), this object MUST be duplicated for EACH individual product.",
       "required": [
         "product_name",
         "mah_organization_name"
@@ -318,7 +318,6 @@
         "product_name": {
           "type": "string",
           "description": "The EXACT individual name of a single product. STRICT RULE: Must not contain more than one product. If the source says 'Product X, Product Y', create two separate objects.",
-          "pattern": "^[^,]*$",
           "example": "Rylaze"
         },
         "alternate_name": {
