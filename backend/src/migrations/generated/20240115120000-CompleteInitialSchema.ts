@@ -312,7 +312,6 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
                 "ip_address" varchar(45) NOT NULL,
                 "status" varchar(50) NOT NULL DEFAULT 'PENDING',
                 "verification_code" varchar(255),
-                "verified_at" TIMESTAMP,
                 "last_login_at" TIMESTAMP,
                 "created_at" TIMESTAMP NOT NULL DEFAULT now(),
                 "updated_at" TIMESTAMP NOT NULL DEFAULT now(),
