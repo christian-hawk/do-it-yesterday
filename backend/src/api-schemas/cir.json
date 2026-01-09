@@ -268,7 +268,7 @@
         },
         "notes": {
           "type": "string",
-          "description": "Include site-specific notes, designee signing authorities, laboratory requirements, and Special Laboratory Notes. Consolidate notes from Sections FABRICATOR/MANUFACTURER, PACKAGER/LABELER, and TESTER for this product."
+          "description": "Include site-specific notes, designee signing authorities, laboratory requirements, and Special Laboratory Notes. Consolidate all notes for this organization from across the entire document."
         },
         "contacts": {
           "type": "array",
@@ -311,8 +311,7 @@
       "type": "object",
       "description": "CRITICAL: If a list of products is found in the source (e.g., 'Product A, Product B'), this object MUST be duplicated for EACH individual product.",
       "required": [
-        "product_name",
-        "mah_organization_name"
+        "product_name"
       ],
       "properties": {
         "product_name": {
