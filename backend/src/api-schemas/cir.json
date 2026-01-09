@@ -268,7 +268,7 @@
         },
         "notes": {
           "type": "string",
-          "description": "Any free-text notes associated with the organization's entry."
+          "description": "Include site-specific notes, designee signing authorities, laboratory requirements, and Special Laboratory Notes. Consolidate notes from Sections FABRICATOR/MANUFACTURER, PACKAGER/LABELER, and TESTER for this product."
         },
         "contacts": {
           "type": "array",
@@ -309,11 +309,16 @@
     },
     "ProductDefinition": {
       "type": "object",
-      "description": "Used to populate the `products` table.",
+      "description": "CRITICAL: If a list of products is found in the source (e.g., 'Product A, Product B'), this object MUST be duplicated for EACH individual product. Do NOT include commas or 'and' in the product_name.",
+      "required": [
+        "product_name",
+        "mah_organization_name"
+      ],
       "properties": {
         "product_name": {
           "type": "string",
-          "description": "The primary name of the product.",
+          "description": "The EXACT individual name of a single product. STRICT RULE: Must not contain more than one product. If the source says 'Product X, Product Y', create two separate objects.",
+          "pattern": "^[^,]*$",
           "example": "Rylaze"
         },
         "alternate_name": {
@@ -323,7 +328,7 @@
         },
         "mah_organization_name": {
           "type": "string",
-          "description": "This name must also be in the main `organizations` list.",
+          "description": "The MAH for this specific product. From Section MAH details.",
           "example": "JAZZ PHARMACEUTICALS IRELAND LIMITED"
         },
         "fabricators": {
@@ -360,8 +365,8 @@
         },
         "role_type": {
           "type": "string",
-          "description": "The specific role, e.g., Primary, Alternate, Secondary.",
-          "example": "Primary"
+          "description": "The role as defined in Sections FABRICATOR, PACKAGER/LABELER, TESTER etc. (e.g., Fabricator, Tester).",
+          "example": "Fabricator"
         },
         "testing_services": {
           "type": "array",
@@ -372,13 +377,14 @@
               "API",
               "ID",
               "Confirmatory",
+              "Stability",
               "Special Laboratory"
             ]
           }
         },
         "notes": {
           "type": "string",
-          "description": "Any notes associated with this specific role, e.g., 'Lot not be released until Confirmatory Testing complete?' comments."
+          "description": "Include site-specific notes, designee signing authorities, laboratory requirements, and Special Laboratory Notes. Consolidate notes from Sections FABRICATOR/MANUFACTURER, PACKAGER/LABELER, and TESTER for this product."
         }
       }
     },
