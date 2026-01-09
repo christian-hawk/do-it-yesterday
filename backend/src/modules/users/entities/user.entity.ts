@@ -59,7 +59,7 @@ export class UserEntity implements User {
     hashedRefreshToken?: string | null;
 
     @Exclude()
-    @Column({ type: 'varchar', nullable: true, select: false })
+    @Column({ type: 'text', nullable: true, select: false })
     passwordResetToken?: string | null;
 
     @Exclude()

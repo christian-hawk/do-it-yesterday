@@ -37,8 +37,6 @@ export class MakeCustomerIdNullableInPdfTemplates20251201132424 implements Migra
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_PDF_TEMPLATES_UNIQUE_CUSTOMER_ACTIVE"`);
         await queryRunner.query(`DROP INDEX IF EXISTS "IDX_PDF_TEMPLATES_CUSTOMER_TYPE"`);
 
-        // Make customer_id NOT NULL again (Note: this will fail if there are NULL values in the table)
-        await queryRunner.query(`ALTER TABLE "pdf_templates" ALTER COLUMN "customer_id" SET NOT NULL`);
 
         // Recreate original indexes
         await queryRunner.query(

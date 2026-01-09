@@ -68,11 +68,13 @@ export class MigrateUserRoleEnum20250916085528 implements MigrationInterface {
 
         await queryRunner.query(
             'ALTER TABLE "users" ALTER COLUMN "role" TYPE "users_role_enum" USING ' +
-                'CASE "role"::text ' +
-                "WHEN 'Auditor' THEN 'User'::\"users_role_enum\" " +
-                "WHEN 'System Administrator' THEN 'Admin'::\"users_role_enum\" " +
-                'ELSE "role"::text::"users_role_enum" ' +
-                'END;',
+            'CASE "role"::text ' +
+            "WHEN 'Auditor' THEN 'User'::\"users_role_enum\" " +
+            "WHEN 'System Administrator' THEN 'Admin'::\"users_role_enum\" " +
+            "WHEN 'Quality Control Officer' THEN 'User'::\"users_role_enum\" " +
+            "WHEN 'Disposition Consultant' THEN 'User'::\"users_role_enum\" " +
+            'ELSE "role"::text::"users_role_enum" ' +
+            'END;',
         );
 
         await queryRunner.query('DROP TYPE "old_users_role_enum";');
