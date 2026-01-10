@@ -8,6 +8,23 @@ from src.lambdas.api_handler.handler import create_job
 from src.lambdas.api_handler.prompts import EXTRACTION_SYSTEM_PROMPT_TEMPLATE
 
 
+def create_post_jobs_event(
+    schema: dict = None,
+    callback_url: str = "https://example.com/webhook",
+    file_url: str = "s3://bucket/document.pdf"
+) -> dict:
+    """Create Lambda URL event for POST /jobs."""
+    body = {"fileUrl": file_url}
+    if callback_url is not None:
+        body["callbackUrl"] = callback_url
+    if schema is not None:
+        body["schema"] = schema
+    return {
+        "requestContext": {"http": {"method": "POST", "path": "/jobs"}},
+        "body": json.dumps(body)
+    }
+
+
 @pytest.fixture
 def mock_env(monkeypatch):
     """Set up environment variables for tests."""
@@ -33,19 +50,7 @@ def test_create_job_success(mock_env, mock_aws_clients):
     """Test POST /jobs creates DynamoDB record and starts Step Functions execution."""
     from src.lambdas.api_handler.handler import lambda_handler
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {"name": {"type": "string"}, "age": {"type": "number"}}
-        })
-    }
+    event = create_post_jobs_event(schema={"name": {"type": "string"}, "age": {"type": "number"}})
 
     mock_aws_clients['dynamodb'].put_item.return_value = {}
     mock_aws_clients['stepfunctions'].start_execution.return_value = {
@@ -85,19 +90,7 @@ def test_create_job_validation_error(mock_env, mock_aws_clients):
     """Test POST /jobs returns 400 for invalid request body."""
     from src.lambdas.api_handler.handler import lambda_handler
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook"
-            # Missing required "schema" field
-        })
-    }
+    event = create_post_jobs_event()  # Missing schema
 
     response = lambda_handler(event, {})
 
@@ -111,19 +104,7 @@ def test_create_job_missing_callback_url(mock_env, mock_aws_clients):
     """Test POST /jobs returns 400 when callbackUrl is missing."""
     from src.lambdas.api_handler.handler import lambda_handler
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "schema": {"name": {"type": "string"}}
-            # Missing required "callbackUrl" field
-        })
-    }
+    event = create_post_jobs_event(schema={"name": {"type": "string"}}, callback_url=None)
 
     response = lambda_handler(event, {})
 
@@ -137,19 +118,7 @@ def test_create_job_empty_schema(mock_env, mock_aws_clients):
     """Test POST /jobs returns 400 for empty schema."""
     from src.lambdas.api_handler.handler import lambda_handler
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {}  # Empty schema should fail validation
-        })
-    }
+    event = create_post_jobs_event(schema={})  # Empty schema
 
     response = lambda_handler(event, {})
 
@@ -162,24 +131,10 @@ def test_create_job_invalid_json_schema_draft7(mock_env, mock_aws_clients):
     """Test POST /jobs returns 400 for invalid JSON Schema Draft 7."""
     from src.lambdas.api_handler.handler import lambda_handler
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {
-                "type": "invalid_type",  # Invalid JSON Schema type
-                "properties": {
-                    "name": {"type": "string"}
-                }
-            }
-        })
-    }
+    event = create_post_jobs_event(schema={
+        "type": "invalid_type",  # Invalid JSON Schema type
+        "properties": {"name": {"type": "string"}}
+    })
 
     response = lambda_handler(event, {})
 
@@ -369,19 +324,7 @@ def test_dynamodb_error_handling(mock_env, mock_aws_clients):
     from src.lambdas.api_handler.handler import lambda_handler
     from botocore.exceptions import ClientError
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {"name": {"type": "string"}}
-        })
-    }
+    event = create_post_jobs_event(schema={"name": {"type": "string"}})
 
     # Simulate DynamoDB error
     mock_aws_clients['dynamodb'].put_item.side_effect = ClientError(
@@ -706,19 +649,10 @@ class TestHttpsCallbackValidation:
         with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
             from src.lambdas.api_handler.handler import lambda_handler
 
-            event = {
-                "requestContext": {
-                    "http": {
-                        "method": "POST",
-                        "path": "/jobs"
-                    }
-                },
-                "body": json.dumps({
-                    "fileUrl": "s3://bucket/document.pdf",
-                    "callbackUrl": "http://example.com/webhook",
-                    "schema": {"type": "object"}
-                })
-            }
+            event = create_post_jobs_event(
+                schema={"type": "object"},
+                callback_url="http://example.com/webhook"
+            )
 
             response = lambda_handler(event, None)
 
@@ -737,19 +671,10 @@ class TestHttpsCallbackValidation:
                 'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
             }
 
-            event = {
-                "requestContext": {
-                    "http": {
-                        "method": "POST",
-                        "path": "/jobs"
-                    }
-                },
-                "body": json.dumps({
-                    "fileUrl": "s3://bucket/document.pdf",
-                    "callbackUrl": "http://example.com/webhook",
-                    "schema": {"type": "object"}
-                })
-            }
+            event = create_post_jobs_event(
+                schema={"type": "object"},
+                callback_url="http://example.com/webhook"
+            )
 
             response = lambda_handler(event, None)
 
@@ -765,19 +690,7 @@ class TestHttpsCallbackValidation:
                 'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
             }
 
-            event = {
-                "requestContext": {
-                    "http": {
-                        "method": "POST",
-                        "path": "/jobs"
-                    }
-                },
-                "body": json.dumps({
-                    "fileUrl": "s3://bucket/document.pdf",
-                    "callbackUrl": "https://example.com/webhook",
-                    "schema": {"type": "object"}
-                })
-            }
+            event = create_post_jobs_event(schema={"type": "object"})
 
             response = lambda_handler(event, None)
 
