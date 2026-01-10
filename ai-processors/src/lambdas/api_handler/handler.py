@@ -36,6 +36,7 @@ JOBS_TABLE_NAME = os.environ["JOBS_TABLE_NAME"]
 EXTRACTION_STATE_MACHINE_ARN = os.environ["EXTRACTION_STATE_MACHINE_ARN"]
 CONSOLIDATION_STATE_MACHINE_ARN = os.environ["CONSOLIDATION_STATE_MACHINE_ARN"]
 BUCKET_NAME = os.environ["BUCKET_NAME"]
+REQUIRE_HTTPS_CALLBACK = os.environ.get('REQUIRE_HTTPS_CALLBACK', 'true').lower() != 'false'
 
 def _json_response(status_code: int, body: dict) -> dict:  # noqa: D401
     """Return a JSON API Gateway-compatible response."""
@@ -52,6 +53,16 @@ def _error_response(error_code: str, message: str, status_code: int) -> dict:  #
         status_code,
         ErrorResponse(errorCode=error_code, message=message).model_dump(by_alias=True),
     )
+
+
+def validate_https_callback(callback_url: str) -> None:
+    """Validate callback URL uses HTTPS when required.
+
+    Raises:
+        ValueError: If HTTPS is required and URL uses HTTP.
+    """
+    if REQUIRE_HTTPS_CALLBACK and str(callback_url).startswith('http://'):
+        raise ValueError("callback_url must use HTTPS in this environment")
 
 
 def _extract_job_id(event) -> str | None:  # noqa: D401
@@ -304,6 +315,8 @@ def create_consolidation_job(event: dict):
 
         request = CreateJobRequest.model_validate(body)
 
+        validate_https_callback(str(request.callback_url))
+
         # Validate JSON Schema Draft 7
         try:
             Draft7Validator.check_schema(request.extraction_schema)
@@ -383,6 +396,10 @@ def create_consolidation_job(event: dict):
             )
         }
 
+    except ValueError as e:
+        logger.warning(f"Value error: {str(e)}")
+        return _error_response("INVALID_REQUEST", str(e), 400)
+
     except ClientError as e:
         error_code = e.response['Error']['Code']
         logger.error(f"AWS ClientError: {error_code} - {str(e)}")
@@ -426,6 +443,8 @@ def create_job(event):
             }
 
         request = CreateJobRequest.model_validate(body)
+
+        validate_https_callback(str(request.callback_url))
 
         # Validate JSON Schema Draft 7
         try:
@@ -499,6 +518,10 @@ def create_job(event):
                 ).model_dump(by_alias=True)
             )
         }
+
+    except ValueError as e:
+        logger.warning(f"Value error: {str(e)}")
+        return _error_response("INVALID_REQUEST", str(e), 400)
 
     except ClientError as e:
         error_code = e.response['Error']['Code']
