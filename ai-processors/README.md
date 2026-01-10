@@ -183,6 +183,7 @@ cp .env.example .env
 | `BUCKET_NAME` | S3 bucket name for storing documents and results | `doc-pipe-poc-bucket` | Yes |
 | `IS_LOCAL_DEV` | Use real AWS Textract instead of LocalStack mock (`true`/`false`) | `false` | No |
 | `AWS_BRIDGE_BUCKET` | S3 bridge bucket for real Textract (required if `IS_LOCAL_DEV=true`) | - | Conditional |
+| `REQUIRE_HTTPS_CALLBACK` | Enforce HTTPS for callback URLs (`true`/`false`) | `true` | No |
 
 **Testing Variables** (for integration tests with mock Gemini API):
 
