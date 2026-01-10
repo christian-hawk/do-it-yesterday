@@ -385,16 +385,7 @@ def create_consolidation_job(event: dict):
 
     except ValidationError as e:
         logger.warning(f"Validation error: {str(e)}")
-        return {
-            "statusCode": 400,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INVALID_REQUEST",
-                    message=str(e)
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INVALID_REQUEST", str(e), 400)
 
     except ValueError as e:
         logger.warning(f"Value error: {str(e)}")
@@ -403,16 +394,7 @@ def create_consolidation_job(event: dict):
     except ClientError as e:
         error_code = e.response['Error']['Code']
         logger.error(f"AWS ClientError: {error_code} - {str(e)}")
-        return {
-            "statusCode": 500,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INTERNAL_ERROR",
-                    message=f"AWS service error: {error_code}"
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INTERNAL_ERROR", f"AWS service error: {error_code}", 500)
 
 
 def create_job(event):
@@ -508,16 +490,7 @@ def create_job(event):
 
     except ValidationError as e:
         logger.warning(f"Validation error: {str(e)}")
-        return {
-            "statusCode": 400,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INVALID_REQUEST",
-                    message=str(e)
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INVALID_REQUEST", str(e), 400)
 
     except ValueError as e:
         logger.warning(f"Value error: {str(e)}")
@@ -526,16 +499,7 @@ def create_job(event):
     except ClientError as e:
         error_code = e.response['Error']['Code']
         logger.error(f"AWS ClientError: {error_code} - {str(e)}")
-        return {
-            "statusCode": 500,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INTERNAL_ERROR",
-                    message=f"AWS service error: {error_code}"
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INTERNAL_ERROR", f"AWS service error: {error_code}", 500)
 
 
 def get_job(event):
