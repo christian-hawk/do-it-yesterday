@@ -7,6 +7,55 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         // Enable UUID extension
         await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
 
+        // Create all enums first
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "size_unit_enum" AS ENUM('mg', 'g', 'kg', 'mcg', 'mL', 'L', 'IU', 'mcg/mL', 'mg/mL', 'g/mL', 'units', '%', 'gal');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "dosage_form_enum" AS ENUM('Tablet', 'Capsule', 'Liquid', 'Cream', 'Ointment', 'Injectable', 'Powder', 'Other');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "schedule_enum" AS ENUM('I', 'II', 'III', 'IV', 'V', 'VI', 'Unscheduled');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "discontinuation_status_enum" AS ENUM('Active', 'Discontinued', 'Suspended');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "storage_type_enum" AS ENUM('Room Temperature', 'Refrigerated', 'Frozen', 'Controlled Room Temperature');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "activity_type_enum" AS ENUM('Manufacture', 'Package/Label', 'Import', 'Distribute', 'Test');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "disposition_process_contact_type_enum" AS ENUM('Primary', 'Secondary', 'CC');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "auth_logs_type_enum" AS ENUM('INVALID_PASSWORD', 'INVALID_MFA_CODE', 'INVALID_DEVICE_VERIFICATION', 'PASSWORD_MIGRATION_FAILED');
+            EXCEPTION WHEN duplicate_object THEN null; END $$;
+        `);
+
         // Create users table
         await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "users" (
@@ -25,6 +74,28 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
                 CONSTRAINT "UQ_users_email" UNIQUE ("email"),
                 CONSTRAINT "PK_users" PRIMARY KEY ("id")
             )
+        `);
+
+        // Create organization enums
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "organization_type_enum" AS ENUM(
+                    'CLIENT', 'IMPORTER', 'DISTRIBUTOR', 'WHOLESALER', 'MAH',
+                    'THIRD_PARTY_LOGISTICS', 'API_SITE', 'FABRICATOR',
+                    'PRIMARY_PACKAGER', 'SECONDARY_PACKAGER', 'PACKAGER_LABELER',
+                    'TESTER', 'MANUFACTURER', 'SUPPLIER', 'LABELLER'
+                );
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "sample_retention_annex_enum" AS ENUM('Yes', 'No', 'N/A');
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
         `);
 
         // Create organizations table
@@ -74,6 +145,15 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
                 "deleted_at" TIMESTAMP,
                 CONSTRAINT "PK_contacts" PRIMARY KEY ("id")
             )
+        `);
+
+        // Create entity_type enum
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "entity_type_enum" AS ENUM('CLIENT_RECORD', 'ORGANIZATION', 'PRODUCT_PROCESS');
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
         `);
 
         // Create entity_contacts table
@@ -319,6 +399,23 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
                 CONSTRAINT "UQ_auth_devices_fingerprint" UNIQUE ("fingerprint"),
                 CONSTRAINT "PK_auth_devices" PRIMARY KEY ("id")
             )
+        `);
+
+        // Create MFA enums
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "mfa_method_type_enum" AS ENUM('SMS', 'TOTP');
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
+        `);
+
+        await queryRunner.query(`
+            DO $$ BEGIN
+                CREATE TYPE "mfa_method_status_enum" AS ENUM('PENDING', 'ACTIVE', 'INACTIVE');
+            EXCEPTION
+                WHEN duplicate_object THEN null;
+            END $$;
         `);
 
         // Create mfa_methods table (instead of mfa)
