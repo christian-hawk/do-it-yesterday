@@ -29,7 +29,9 @@ def create_post_jobs_event(
 def mock_env(monkeypatch):
     """Set up environment variables for tests."""
     monkeypatch.setenv("JOBS_TABLE_NAME", "test-jobs-table")
-    monkeypatch.setenv("STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:test-machine")
+    monkeypatch.setenv("EXTRACTION_STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:test-extraction")
+    monkeypatch.setenv("CONSOLIDATION_STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:test-consolidation")
+    monkeypatch.setenv("BUCKET_NAME", "test-bucket")
     monkeypatch.setenv("AWS_REGION", "us-east-1")
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:4566")
 
