@@ -692,3 +692,117 @@ def test_create_job_includes_system_prompt_template_in_step_input(mock_env, mock
     execution_input = json.loads(sf_call[1]['input'])
 
     assert execution_input['systemPromptTemplate'] == EXTRACTION_SYSTEM_PROMPT_TEMPLATE
+
+
+# ============================================================================
+# HTTPS Callback URL Validation Tests
+# ============================================================================
+
+class TestHttpsCallbackValidation:
+    """Tests for HTTPS callback URL validation."""
+
+    def test_rejects_http_callback_when_https_required(self, mock_env, mock_aws_clients):
+        """HTTP callback rejected when REQUIRE_HTTPS_CALLBACK=true."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import lambda_handler
+
+            event = {
+                "requestContext": {
+                    "http": {
+                        "method": "POST",
+                        "path": "/jobs"
+                    }
+                },
+                "body": json.dumps({
+                    "fileUrl": "s3://bucket/document.pdf",
+                    "callbackUrl": "http://example.com/webhook",
+                    "schema": {"type": "object"}
+                })
+            }
+
+            response = lambda_handler(event, None)
+
+            assert response["statusCode"] == 400
+            body = json.loads(response["body"])
+            assert body["errorCode"] == "INVALID_REQUEST"
+            assert "HTTPS" in body["message"]
+
+    def test_accepts_http_callback_when_https_not_required(self, mock_env, mock_aws_clients):
+        """HTTP callback accepted when REQUIRE_HTTPS_CALLBACK=false."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', False):
+            from src.lambdas.api_handler.handler import lambda_handler
+
+            mock_aws_clients['dynamodb'].put_item.return_value = {}
+            mock_aws_clients['stepfunctions'].start_execution.return_value = {
+                'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
+            }
+
+            event = {
+                "requestContext": {
+                    "http": {
+                        "method": "POST",
+                        "path": "/jobs"
+                    }
+                },
+                "body": json.dumps({
+                    "fileUrl": "s3://bucket/document.pdf",
+                    "callbackUrl": "http://example.com/webhook",
+                    "schema": {"type": "object"}
+                })
+            }
+
+            response = lambda_handler(event, None)
+
+            assert response["statusCode"] == 202
+
+    def test_always_accepts_https_callback(self, mock_env, mock_aws_clients):
+        """HTTPS callback always accepted regardless of setting."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import lambda_handler
+
+            mock_aws_clients['dynamodb'].put_item.return_value = {}
+            mock_aws_clients['stepfunctions'].start_execution.return_value = {
+                'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
+            }
+
+            event = {
+                "requestContext": {
+                    "http": {
+                        "method": "POST",
+                        "path": "/jobs"
+                    }
+                },
+                "body": json.dumps({
+                    "fileUrl": "s3://bucket/document.pdf",
+                    "callbackUrl": "https://example.com/webhook",
+                    "schema": {"type": "object"}
+                })
+            }
+
+            response = lambda_handler(event, None)
+
+            assert response["statusCode"] == 202
+
+    def test_validate_https_callback_function_raises_for_http(self):
+        """Test validate_https_callback raises ValueError for HTTP URLs."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import validate_https_callback
+
+            with pytest.raises(ValueError, match="HTTPS"):
+                validate_https_callback("http://example.com/webhook")
+
+    def test_validate_https_callback_function_allows_https(self):
+        """Test validate_https_callback allows HTTPS URLs."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import validate_https_callback
+
+            # Should not raise
+            validate_https_callback("https://example.com/webhook")
+
+    def test_validate_https_callback_function_allows_http_when_disabled(self):
+        """Test validate_https_callback allows HTTP when REQUIRE_HTTPS_CALLBACK=false."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', False):
+            from src.lambdas.api_handler.handler import validate_https_callback
+
+            # Should not raise
+            validate_https_callback("http://example.com/webhook")
