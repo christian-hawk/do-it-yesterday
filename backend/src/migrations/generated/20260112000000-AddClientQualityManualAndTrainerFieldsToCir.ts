@@ -4,21 +4,6 @@ export class AddClientQualityManualAndTrainerFieldsToCir20260112000000 implement
     name = 'AddClientQualityManualAndTrainerFieldsToCir20260112000000';
 
     public async up(queryRunner: QueryRunner): Promise<void> {
-        // Add CLIENT_QUALITY_MANUAL to entity_type_enum
-        await queryRunner.query(`
-            DO $$
-            BEGIN
-                IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'entity_type_enum') THEN
-                    BEGIN
-                        EXECUTE 'ALTER TYPE entity_type_enum ADD VALUE ''CLIENT_QUALITY_MANUAL''';
-                    EXCEPTION
-                        WHEN duplicate_object THEN NULL;
-                    END;
-                END IF;
-            END
-            $$;
-        `);
-
         // Add columns to client_information_records table
         await queryRunner.query(`
             ALTER TABLE "client_information_records"

@@ -644,62 +644,6 @@
               "description": "Maps to `temp_excursion_post_release_configs.notes`."
             }
           }
-        },
-        "returns_process": {
-          "type": "object",
-          "description": "From Sec 4.5. Maps to `returns_process_configs`.",
-          "properties": {
-            "has_no_return_policy": {
-              "type": "boolean",
-              "description": "Maps to `returns_process_configs.has_no_return_policy`."
-            },
-            "no_return_policy_comments": {
-              "type": "string",
-              "description": "Maps to `returns_process_configs.no_return_policy_comments`."
-            },
-            "uses_warehouse_returns_form": {
-              "type": "boolean",
-              "description": "Maps to `returns_process_configs.uses_warehouse_returns_form`."
-            },
-            "warehouse_returns_form_comments": {
-              "type": "string",
-              "description": "Maps to `returns_process_configs.warehouse_returns_form_comments`."
-            },
-            "notes": {
-              "type": "string",
-              "description": "Maps to `returns_process_configs.notes`."
-            }
-          }
-        },
-        "destruction_process": {
-          "type": "object",
-          "description": "From Sec 4.6. Maps to `destruction_process_configs`.",
-          "properties": {
-            "approved_by_qnc_only": {
-              "type": "boolean",
-              "description": "Maps to `destruction_process_configs.approved_by_qnc_only`."
-            },
-            "approved_by_qnc_and_client": {
-              "type": "boolean",
-              "description": "Maps to `destruction_process_configs.approved_by_qnc_and_client`."
-            },
-            "warehouse_damage_report_ref": {
-              "type": "string",
-              "description": "e.g., 'Warehouse Damage Report W-017' from notes."
-            },
-            "short_dated_report_details": {
-              "type": "string",
-              "description": "e.g., 'Lynden generates a monthly Short-Dated report...'"
-            },
-            "certificate_of_destruction_req": {
-              "type": "boolean",
-              "description": "Inferred from notes: 'The Certificate of Destruction will be obtained and reviewed.'"
-            },
-            "notes": {
-              "type": "string",
-              "description": "Maps to `destruction_process_configs.notes`."
-            }
-          }
         }
       }
     },
@@ -716,6 +660,47 @@
           "type": "string",
           "description": "'Address'. Maps to `warehouse_details.warehouse_address`.",
           "example": "10 Corrine Ct., Vaughan, ON L4K 4T7"
+        },
+        "del_number": {
+          "type": "string",
+          "description": "DEL Number. Maps to `warehouse_details.del_number`."
+        },
+        "has_del": {
+          "type": "boolean",
+          "description": "Has DEL? Maps to `warehouse_details.has_del`."
+        },
+        "mdel_number": {
+          "type": "string",
+          "description": "MDEL Number. Maps to `warehouse_details.mdel_number`."
+        },
+        "has_mdel": {
+          "type": "boolean",
+          "description": "Has MDEL? Maps to `warehouse_details.has_mdel`."
+        },
+        "nhp_site_licence": {
+          "type": "string",
+          "description": "NHP Site Licence Number. Maps to `warehouse_details.nhp_site_licence`."
+        },
+        "has_nhp_site_licence": {
+          "type": "boolean",
+          "description": "Has NHP Site Licence? Maps to `warehouse_details.has_nhp_site_licence`."
+        },
+        "dealers_licence": {
+          "type": "string",
+          "description": "Dealer's Licence Number. Maps to `warehouse_details.dealers_licence`."
+        },
+        "has_dealers_licence": {
+          "type": "boolean",
+          "description": "Has Dealer's Licence? Maps to `warehouse_details.has_dealers_licence`."
+        },
+        "facility_license_comments": {
+          "type": "string",
+          "description": "Comments regarding facility licenses and DEL annex status. Maps to `warehouse_details.facility_license_comments`."
+        },
+        "client_manual_number": {
+          "type": "string",
+          "description": "Client Manual Number. Maps to `warehouse_details.client_manual_number`.",
+          "example": "QM-WH-001"
         },
         "on_client_del_annex": {
           "type": "boolean",
@@ -811,6 +796,13 @@
             }
           }
         },
+        "contacts": {
+          "type": "array",
+          "description": "All contacts associated with this warehouse. Used to populate `contacts` and `entity_contacts` tables.",
+          "items": {
+            "$ref": "#/$defs/ContactDefinition"
+          }
+        },
         "product_management": {
           "type": "object",
           "description": " Maps to `warehouse_product_management`.",
@@ -856,6 +848,10 @@
             "wms_screenshot_on_disposition": {
               "type": "boolean",
               "description": "Maps to `warehouse_product_management.wms_screenshot_on_disposition`."
+            },
+            "notes": {
+              "type": "string",
+              "description": "Include product management related notes"
             }
           }
         },
@@ -865,21 +861,45 @@
           "items": {
             "type": "object",
             "properties": {
-              "product_name": {
-                "type": "string",
-                "example": "Defitelio"
+              "is_controlled_temp_shipping_used": {
+                "type": "boolean",
+                "example": true
               },
-              "container_type": {
+              "controlled_temp_shipping_container_type": {
                 "type": "string",
                 "example": "Topa Thermal GTS-15L5D & GTS-30L5D (passive system)"
               },
-              "logger_type": {
+              "is_temp_data_loggers_used": {
+                "type": "boolean",
+                "example": true
+              },
+              "temp_data_loggers_type": {
                 "type": "string",
                 "example": "LIBERO CB V4.32"
               },
-              "provider_name": {
+              "temp_data_loggers_location": {
+                "type": "string",
+                "example": "Internal"
+              },
+              "heated_service_required": {
+                "type": "boolean",
+                "example": true
+              },
+              "heated_service_date_range": {
+                "type": "string",
+                "example": "2025-01-01 to 2025-01-31"
+              },
+              "protect_from_freezing_required": {
+                "type": "boolean",
+                "example": true
+              },
+              "transportation_provider_name": {
                 "type": "string",
                 "example": "DHL Global Forwarding"
+              },
+              "temp_data_loggers_notes": {
+                "type": "string",
+                "example": "Notes regarding the temperature data loggers"
               }
             }
           }
@@ -888,17 +908,37 @@
           "type": "object",
           "description": "Maps to `shipping_process_configs` with direction='OUTBOUND'.",
           "properties": {
-            "controlled_temp_shipping_used": {
+            "is_controlled_temp_shipping_used": {
               "type": "boolean",
               "example": true
             },
-            "container_type": {
+            "controlled_temp_shipping_container_type": {
               "type": "string",
-              "example": "Credo Cubes (validated) or temperature-controlled vehicle"
+              "example": "Topa Thermal GTS-15L5D & GTS-30L5D (passive system)"
             },
-            "provider_name": {
+            "comments": {
               "type": "string",
-              "example": "ATS"
+              "example": "Comments regarding the controlled temperature shipping"
+            },
+            "heated_service_required": {
+              "type": "boolean",
+              "example": true
+            },
+            "heated_service_date_range": {
+              "type": "string",
+              "example": "2025-01-01 to 2025-01-31"
+            },
+            "protect_from_freezing_required": {
+              "type": "boolean",
+              "example": true
+            },
+            "transportation_provider_name": {
+              "type": "string",
+              "example": "DHL Global Forwarding"
+            },
+            "temp_data_loggers_notes": {
+              "type": "string",
+              "example": "Notes regarding the temperature data loggers"
             }
           }
         }

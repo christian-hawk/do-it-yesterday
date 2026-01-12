@@ -1,11 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, In } from 'typeorm';
 import { WarehouseDetailsRepository } from '../repositories';
 import { WarehouseDetailsEntity } from '../entities/warehouse-details.entity';
+import { ShippingProcessConfigEntity } from '@qc/modules/client-information-records/entities/shipping-process-config.entity';
 import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class WarehouseDetailsService {
-    constructor(private readonly warehouseDetailsRepository: WarehouseDetailsRepository) {}
+    constructor(
+        private readonly warehouseDetailsRepository: WarehouseDetailsRepository,
+        @InjectRepository(ShippingProcessConfigEntity)
+        private readonly shippingProcessConfigRepository: Repository<ShippingProcessConfigEntity>,
+    ) {}
 
     /**
      * Creates a new warehouse details configuration.
@@ -37,11 +44,14 @@ export class WarehouseDetailsService {
             orderBy: { field: 'createdAt', direction: 'DESC' },
             limit,
             offset,
-            relations: ['productManagement'],
+            relations: ['productManagement', 'sops'],
         });
 
+        // Manually attach shipping process configs
+        const enrichedItems = await this.attachShippingProcessConfigs(items);
+
         return {
-            items,
+            items: enrichedItems,
             meta: {
                 totalCount,
                 totalPages: Math.ceil(totalCount / limit),
@@ -61,14 +71,16 @@ export class WarehouseDetailsService {
     async findOne(id: string): Promise<WarehouseDetailsEntity> {
         const warehouseDetails = await this.warehouseDetailsRepository.findOneExtended({
             where: { id },
-            relations: ['productManagement'],
+            relations: ['productManagement', 'sops'],
         });
 
         if (!warehouseDetails) {
             throw new NotFoundException(`Warehouse details configuration with ID "${id}" not found`);
         }
 
-        return warehouseDetails;
+        // Manually attach shipping process configs
+        const enriched = await this.attachShippingProcessConfigs([warehouseDetails]);
+        return enriched[0];
     }
 
     /**
@@ -95,5 +107,37 @@ export class WarehouseDetailsService {
     async remove(id: string): Promise<void> {
         const warehouseDetails = await this.findOne(id);
         await this.warehouseDetailsRepository.remove(warehouseDetails);
+    }
+
+    /**
+     * Manually attaches shipping process configurations to warehouse details
+     * Since there's no foreign key constraint, we need to manually query and attach
+     *
+     * @param warehouses - Array of warehouse details entities
+     * @returns Promise containing warehouses with attached shipping process configs
+     */
+    private async attachShippingProcessConfigs(
+        warehouses: WarehouseDetailsEntity[],
+    ): Promise<WarehouseDetailsEntity[]> {
+        if (!warehouses || warehouses.length === 0) {
+            return warehouses;
+        }
+
+        const warehouseIds = warehouses.map((w) => w.id);
+
+        // Query all shipping process configs for these warehouses
+        const shippingConfigs = await this.shippingProcessConfigRepository.find({
+            where: {
+                warehouseDetailId: In(warehouseIds),
+            },
+        });
+
+        // Attach shipping configs to their respective warehouses
+        return warehouses.map((warehouse) => {
+            warehouse.shippingProcessConfigs = shippingConfigs.filter(
+                (config) => config.warehouseDetailId === warehouse.id,
+            );
+            return warehouse;
+        });
     }
 }

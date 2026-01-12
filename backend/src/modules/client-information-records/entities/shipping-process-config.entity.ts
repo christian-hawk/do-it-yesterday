@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, ManyToOne, JoinColumn, PrimaryGeneratedColumn, UpdateDateColumn, DeleteDateColumn } from 'typeorm';
 
 @Entity('shipping_process_configs')
 export class ShippingProcessConfigEntity {
@@ -10,6 +10,10 @@ export class ShippingProcessConfigEntity {
     @ApiProperty({ description: 'Warehouse Detail ID reference' })
     @Column({ type: 'uuid', name: 'warehouse_detail_id', nullable: true })
     warehouseDetailId: string;
+
+    @ManyToOne('WarehouseDetailsEntity', 'shippingProcessConfigs')
+    @JoinColumn({ name: 'warehouse_detail_id' })
+    warehouseDetail: any;
 
     @ApiProperty({ description: 'Product ID reference' })
     @Column({ type: 'uuid', name: 'product_id', nullable: true })

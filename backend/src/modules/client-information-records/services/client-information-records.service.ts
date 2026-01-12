@@ -1811,14 +1811,24 @@ export class ClientInformationRecordService {
                         }
 
                         if (contactId && configId) {
-
-                            await manager.query(
-                                `INSERT INTO disposition_process_contacts 
-                             (disposition_process_config_id, contact_id, contact_type)
-                             VALUES ($1, $2, $3)
-                             ON CONFLICT DO NOTHING`,
+                            const existingDispositionContact = await manager.query(
+                                `SELECT id FROM disposition_process_contacts
+                                 WHERE disposition_process_config_id = $1
+                                   AND contact_id = $2
+                                   AND contact_type = $3
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
                                 [configId, contactId, 'QA_DOC_PACKAGE_PROVIDER'],
                             );
+
+                            if (!existingDispositionContact || existingDispositionContact.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO disposition_process_contacts
+                                     (disposition_process_config_id, contact_id, contact_type)
+                                     VALUES ($1, $2, $3)`,
+                                    [configId, contactId, 'QA_DOC_PACKAGE_PROVIDER'],
+                                );
+                            }
                         }
                     }
                 }
@@ -1829,13 +1839,25 @@ export class ClientInformationRecordService {
                         if (contactId) {
                             const contactKey = `${contactData.full_name}_${contactData.email}`;
                             contactMap.set(contactKey, contactId);
-                            await manager.query(
-                                `INSERT INTO disposition_process_contacts 
-                             (disposition_process_config_id, contact_id, contact_type)
-                             VALUES ($1, $2, $3)
-                             ON CONFLICT DO NOTHING`,
+
+                            const existingDispositionContact = await manager.query(
+                                `SELECT id FROM disposition_process_contacts
+                                 WHERE disposition_process_config_id = $1
+                                   AND contact_id = $2
+                                   AND contact_type = $3
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
                                 [configId, contactId, 'RECEIVING_DOCS_PROVIDER'],
                             );
+
+                            if (!existingDispositionContact || existingDispositionContact.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO disposition_process_contacts
+                                     (disposition_process_config_id, contact_id, contact_type)
+                                     VALUES ($1, $2, $3)`,
+                                    [configId, contactId, 'RECEIVING_DOCS_PROVIDER'],
+                                );
+                            }
                         }
                     }
                 }
@@ -2323,6 +2345,39 @@ export class ClientInformationRecordService {
                     warehouseDetailId = warehouseResult[0].id;
                 }
 
+                if (warehouseConfig.contacts && Array.isArray(warehouseConfig.contacts)) {
+                    for (const contact of warehouseConfig.contacts) {
+                        const contactId = await this.processContact(contact, manager);
+                        if (!contactId) {
+                            continue;
+                        }
+
+                        const warehouseEntityType = EntityType.WAREHOUSE;
+
+                        const existingRel = await manager.query(
+                            `SELECT id FROM entity_contacts
+                             WHERE entity_id = $1 AND entity_type = $2 AND contact_id = $3 AND COALESCE(role_description, '') = COALESCE($4, '')
+                             AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [warehouseDetailId, warehouseEntityType, contactId, contact.role_description || null],
+                        );
+
+                        if (!existingRel || existingRel.length === 0) {
+                            await manager.query(
+                                `INSERT INTO entity_contacts (entity_id, entity_type, contact_id, role_description, context)
+                                 VALUES ($1, $2, $3, $4, $5)`,
+                                [
+                                    warehouseDetailId,
+                                    warehouseEntityType,
+                                    contactId,
+                                    contact.role_description || null,
+                                    'Warehouse Contact',
+                                ],
+                            );
+                        }
+                    }
+                }
+
                 if (warehouseConfig.sops && Array.isArray(warehouseConfig.sops)) {
                     for (const sop of warehouseConfig.sops) {
                         if (sop.sop_number) {
@@ -2438,8 +2493,11 @@ export class ClientInformationRecordService {
                 }
 
                 if (warehouseConfig.inbound_shipping_processes && Array.isArray(warehouseConfig.inbound_shipping_processes)) {
+                    this.logger.log(`Processing ${warehouseConfig.inbound_shipping_processes.length} inbound shipping processes for warehouse ${warehouseDetailId}`);
+                    
                     for (const inbound of warehouseConfig.inbound_shipping_processes) {
                         const productId = productMap.get(inbound.product_name);
+                        this.logger.log(`Inbound shipping process: ${JSON.stringify(inbound)}`);
 
                         // Check if shipping config exists
                         const existing = await manager.query(
@@ -2454,28 +2512,54 @@ export class ClientInformationRecordService {
                         if (existing && existing.length > 0) {
                             await manager.query(
                                 `UPDATE shipping_process_configs
-                                 SET container_or_vehicle_type = $1, logger_type = $2,
-                                     transportation_provider_name = $3, updated_at = NOW()
-                                 WHERE id = $4`,
+                                 SET controlled_temp_shipping_used = $1, 
+                                     container_or_vehicle_type = $2, 
+                                     temp_data_loggers_used = $3,
+                                     logger_type = $4,
+                                     logger_location = $5,
+                                     heated_service_required = $6,
+                                     heated_service_date_range = $7,
+                                     protect_from_freezing_required = $8,
+                                     transportation_provider_name = $9,
+                                     notes = $10,
+                                     updated_at = NOW()
+                                 WHERE id = $11`,
                                 [
-                                    inbound.container_type || null,
-                                    inbound.logger_type || null,
-                                    inbound.provider_name || null,
+                                    inbound.is_controlled_temp_shipping_used || false,
+                                    inbound.controlled_temp_shipping_container_type || null,
+                                    inbound.is_temp_data_loggers_used || false,
+                                    inbound.temp_data_loggers_type || null,
+                                    inbound.temp_data_loggers_location || null,
+                                    inbound.heated_service_required || false,
+                                    inbound.heated_service_date_range || null,
+                                    inbound.protect_from_freezing_required || false,
+                                    inbound.transportation_provider_name || null,
+                                    inbound.temp_data_loggers_notes || null,
                                     existing[0].id,
                                 ],
                             );
                         } else {
                             await manager.query(
                                 `INSERT INTO shipping_process_configs
-                                 (warehouse_detail_id, product_id, direction, container_or_vehicle_type, logger_type, transportation_provider_name)
-                                 VALUES ($1, $2, $3, $4, $5, $6)`,
+                                 (warehouse_detail_id, product_id, direction, controlled_temp_shipping_used, 
+                                  container_or_vehicle_type, temp_data_loggers_used, logger_type, logger_location,
+                                  heated_service_required, heated_service_date_range, protect_from_freezing_required,
+                                  transportation_provider_name, notes)
+                                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
                                 [
                                     warehouseDetailId,
                                     productId,
                                     'INBOUND',
-                                    inbound.container_type || null,
-                                    inbound.logger_type || null,
-                                    inbound.provider_name || null,
+                                    inbound.is_controlled_temp_shipping_used || false,
+                                    inbound.controlled_temp_shipping_container_type || null,
+                                    inbound.is_temp_data_loggers_used || false,
+                                    inbound.temp_data_loggers_type || null,
+                                    inbound.temp_data_loggers_location || null,
+                                    inbound.heated_service_required || false,
+                                    inbound.heated_service_date_range || null,
+                                    inbound.protect_from_freezing_required || false,
+                                    inbound.transportation_provider_name || null,
+                                    inbound.temp_data_loggers_notes || null,
                                 ],
                             );
                         }
@@ -2483,6 +2567,8 @@ export class ClientInformationRecordService {
                 }
 
                 if (warehouseConfig.outbound_shipping_process) {
+                    this.logger.log(`Processing outbound shipping for warehouse ${warehouseDetailId}: ${JSON.stringify(warehouseConfig.outbound_shipping_process)}`);
+                    
                     // Check if shipping config exists
                     const existing = await manager.query(
                         `SELECT id FROM shipping_process_configs
@@ -2492,34 +2578,56 @@ export class ClientInformationRecordService {
                          LIMIT 1`,
                         [warehouseDetailId, 'OUTBOUND'],
                     );
+                    
+                    this.logger.log(`Outbound shipping - existing record: ${existing.length > 0 ? 'found' : 'not found'}`);
 
                     if (existing && existing.length > 0) {
                         await manager.query(
                             `UPDATE shipping_process_configs
-                             SET controlled_temp_shipping_used = $1, container_or_vehicle_type = $2,
-                                 transportation_provider_name = $3, updated_at = NOW()
-                             WHERE id = $4`,
+                             SET controlled_temp_shipping_used = $1, 
+                                 container_or_vehicle_type = $2,
+                                 heated_service_required = $3,
+                                 heated_service_date_range = $4,
+                                 protect_from_freezing_required = $5,
+                                 transportation_provider_name = $6,
+                                 notes = $7,
+                                 updated_at = NOW()
+                             WHERE id = $8`,
                             [
-                                warehouseConfig.outbound_shipping_process.controlled_temp_shipping_used || false,
-                                warehouseConfig.outbound_shipping_process.container_type || null,
-                                warehouseConfig.outbound_shipping_process.provider_name || null,
+                                warehouseConfig.outbound_shipping_process.is_controlled_temp_shipping_used || false,
+                                warehouseConfig.outbound_shipping_process.controlled_temp_shipping_container_type || null,
+                                warehouseConfig.outbound_shipping_process.heated_service_required || false,
+                                warehouseConfig.outbound_shipping_process.heated_service_date_range || null,
+                                warehouseConfig.outbound_shipping_process.protect_from_freezing_required || false,
+                                warehouseConfig.outbound_shipping_process.transportation_provider_name || null,
+                                warehouseConfig.outbound_shipping_process.comments || warehouseConfig.outbound_shipping_process.temp_data_loggers_notes || null,
                                 existing[0].id,
                             ],
                         );
                     } else {
-                        await manager.query(
+                        const result = await manager.query(
                             `INSERT INTO shipping_process_configs
-                             (warehouse_detail_id, direction, controlled_temp_shipping_used, container_or_vehicle_type, transportation_provider_name)
-                             VALUES ($1, $2, $3, $4, $5)`,
+                             (warehouse_detail_id, direction, controlled_temp_shipping_used, container_or_vehicle_type,
+                              heated_service_required, heated_service_date_range, protect_from_freezing_required,
+                              transportation_provider_name, notes)
+                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                             RETURNING id`,
                             [
                                 warehouseDetailId,
                                 'OUTBOUND',
-                                warehouseConfig.outbound_shipping_process.controlled_temp_shipping_used || false,
-                                warehouseConfig.outbound_shipping_process.container_type || null,
-                                warehouseConfig.outbound_shipping_process.provider_name || null,
+                                warehouseConfig.outbound_shipping_process.is_controlled_temp_shipping_used || false,
+                                warehouseConfig.outbound_shipping_process.controlled_temp_shipping_container_type || null,
+                                warehouseConfig.outbound_shipping_process.heated_service_required || false,
+                                warehouseConfig.outbound_shipping_process.heated_service_date_range || null,
+                                warehouseConfig.outbound_shipping_process.protect_from_freezing_required || false,
+                                warehouseConfig.outbound_shipping_process.transportation_provider_name || null,
+                                warehouseConfig.outbound_shipping_process.comments || warehouseConfig.outbound_shipping_process.temp_data_loggers_notes || null,
                             ],
                         );
+                        this.logger.log(`Outbound shipping config created with ID: ${result[0]?.id}`);
                     }
+                } else {
+                    this.logger.log(`No outbound_shipping_process found for warehouse ${warehouseDetailId}`);
                 }
             }
         } catch (error) {

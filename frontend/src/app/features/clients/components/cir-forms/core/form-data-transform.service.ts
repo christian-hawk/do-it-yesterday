@@ -376,6 +376,7 @@ export class FormDataTransformService {
                     warehouseAddress: warehouse.warehouseAddress || '',
                     warehouseWebsite: warehouse.warehouseWebsite || '',
                     warehouseContactId: warehouse.warehouseContactId || null,
+                    contacts: warehouse.contacts || [],
                     storageType: warehouse.storageType || '',
                     clientImporterDelAnnex: warehouse.clientImporterDelAnnex || false,
                     hasOwnQms: warehouse.hasOwnQms || false,

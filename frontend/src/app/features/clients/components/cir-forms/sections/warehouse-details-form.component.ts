@@ -10,7 +10,8 @@ import { DialogModule } from 'primeng/dialog';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { OrganizationSelectorComponent } from '../../../../../shared/components/entity-selection/organization-selector.component';
-import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection';
+import { WarehouseContactsManagerComponent } from '../../../../../shared/components/entity-selection/warehouse-contacts-manager.component';
+import { ContactWithRole } from '../../../../../shared/interfaces/contact.interface';
 
 @Component({
     selector: 'qc-warehouse-details-form',
@@ -25,7 +26,7 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
         AutoCompleteModule,
         DialogModule,
         OrganizationSelectorComponent,
-        ContactSelectorComponent,
+        WarehouseContactsManagerComponent,
     ],
     template: `
         <div class="space-y-6">
@@ -111,14 +112,14 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                             />
                         </div>
 
-                        <qc-contact-selector
-                            label="Warehouse Contact"
-                            [showCreateButton]="true"
-                            [disabled]="isReadOnly"
-                            [initialValue]="initialWarehouseContact"
-                            (contactSelected)="onWarehouseContactSelected($event)"
-                            (contactCleared)="onWarehouseContactCleared()"
-                        />
+                        <div class="md:col-span-2">
+                            <qc-warehouse-contacts-manager
+                                [contacts]="warehouseContacts"
+                                [disabled]="isReadOnly"
+                                (contactAdded)="onWarehouseContactUpsert($event)"
+                                (contactRemoved)="onWarehouseContactRemoved($event)"
+                            />
+                        </div>
                     </div>
                 </div>
 
@@ -425,8 +426,9 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
     @ViewChild('organizationSelector') organizationSelector!: OrganizationSelectorComponent;
 
     private cachedInitialOrganization: any = null;
-    private cachedInitialWarehouseContact: any = null;
     private lastInitialDataHash: string = '';
+
+    warehouseContacts: ContactWithRole[] = [];
 
     frequencyOptions = [
         { label: 'Daily', value: 'Daily' },
@@ -452,6 +454,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             warehouseAddress: [''],
             warehouseWebsite: [''],
             warehouseContactId: [null],
+            contacts: [[]],
             storageType: [''],
             clientImporterDelAnnex: [false],
             hasOwnQms: [false],
@@ -489,6 +492,15 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             this.form.get('storageType')?.setValue('DIRECT_SHIP');
         }
 
+        this.warehouseContacts = this.buildInitialWarehouseContacts();
+        this.form.patchValue({
+            contacts: this.warehouseContacts.map((c) => ({
+                contactId: c.id,
+                roleDescription: c.roleDescription,
+                context: c.context,
+            })),
+        });
+
         this.emitFormChange();
     }
 
@@ -514,7 +526,6 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
 
     private refreshCachedValues(): void {
         this.cachedInitialOrganization = this.buildInitialOrganization();
-        this.cachedInitialWarehouseContact = this.buildInitialWarehouseContact();
     }
 
     private getInitialDataHash(): string {
@@ -524,8 +535,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             organizationName: this.initialData.organizationName,
             organizationType: this.initialData.organizationType,
             organizationAddress: this.initialData.organizationAddress,
-            warehouseContactId: this.initialData.warehouseContactId,
-            warehouseContactName: this.initialData.warehouseContactName,
+            contacts: this.initialData.contacts || [],
         });
     }
 
@@ -568,43 +578,54 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         this.validationChange.emit(this.form.valid);
     }
 
-    get initialWarehouseContact(): any {
-        const currentHash = this.getInitialDataHash();
-        if (currentHash !== this.lastInitialDataHash) {
-            this.refreshCachedValues();
-            this.lastInitialDataHash = currentHash;
+    private buildInitialWarehouseContacts(): ContactWithRole[] {
+        if (!this.initialData || !Array.isArray(this.initialData.contacts)) {
+            return [];
         }
-        return this.cachedInitialWarehouseContact;
+
+        return this.initialData.contacts
+            .filter((c: any) => c?.id)
+            .map((c: any) => ({
+                id: c.id,
+                fullName: c.fullName,
+                email: c.email,
+                phone: c.phone,
+                positionTitle: c.positionTitle,
+                roleDescription: c.roleDescription,
+                context: c.context,
+            })) as ContactWithRole[];
     }
 
-    private buildInitialWarehouseContact(): any {
-        if (this.initialData && this.initialData.warehouseContactId) {
-            if (this.initialData.warehouseContactName) {
-                return {
-                    id: this.initialData.warehouseContactId,
-                    fullName: this.initialData.warehouseContactName,
-                };
-            } else {
-                return {
-                    id: this.initialData.warehouseContactId,
-                };
-            }
+    onWarehouseContactUpsert(contact: ContactWithRole): void {
+        if (!contact?.id) {
+            return;
         }
-        return null;
-    }
 
-    onWarehouseContactSelected(contact: any): void {
-        if (contact && contact.id) {
-            this.form.patchValue({
-                warehouseContactId: contact.id,
-            });
-            this.emitFormChange();
+        const idx = this.warehouseContacts.findIndex((c) => c.id === contact.id);
+        if (idx >= 0) {
+            this.warehouseContacts = this.warehouseContacts.map((c, i) => (i === idx ? contact : c));
+        } else {
+            this.warehouseContacts = [...this.warehouseContacts, contact];
         }
-    }
 
-    onWarehouseContactCleared(): void {
         this.form.patchValue({
-            warehouseContactId: null,
+            contacts: this.warehouseContacts.map((c) => ({
+                contactId: c.id,
+                roleDescription: c.roleDescription,
+                context: c.context,
+            })),
+        });
+        this.emitFormChange();
+    }
+
+    onWarehouseContactRemoved(contactId: string): void {
+        this.warehouseContacts = this.warehouseContacts.filter((c) => c.id !== contactId);
+        this.form.patchValue({
+            contacts: this.warehouseContacts.map((c) => ({
+                contactId: c.id,
+                roleDescription: c.roleDescription,
+                context: c.context,
+            })),
         });
         this.emitFormChange();
     }
@@ -628,11 +649,11 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         let isValid = true;
 
         // Only validate if form has meaningful data (not empty initial state)
-        const hasData = this.form.get('organizationId')?.value || 
-                       this.form.get('warehouseName')?.value || 
-                       this.form.get('warehouseAddress')?.value ||
-                       this.form.get('warehouseWebsite')?.value ||
-                       this.form.get('warehouseContactId')?.value;
+        const hasData = this.form.get('organizationId')?.value ||
+            this.form.get('warehouseName')?.value ||
+            this.form.get('warehouseAddress')?.value ||
+            this.form.get('warehouseWebsite')?.value ||
+            (Array.isArray(this.form.get('contacts')?.value) && this.form.get('contacts')?.value.length > 0);
 
         if (hasData) {
             const requiredFields = ['organizationId', 'warehouseName', 'storageType'];
@@ -645,12 +666,14 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             });
         }
 
-        const contactId = this.form.get('warehouseContactId')?.value;
-        if (contactId) {
+        const contactsValue = this.form.get('contacts')?.value;
+        if (Array.isArray(contactsValue)) {
             const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-            if (!uuidPattern.test(contactId)) {
-                this.form.get('warehouseContactId')?.setErrors({ invalidUuid: true });
-                isValid = false;
+            for (const c of contactsValue) {
+                if (c?.contactId && !uuidPattern.test(c.contactId)) {
+                    isValid = false;
+                    break;
+                }
             }
         }
 
