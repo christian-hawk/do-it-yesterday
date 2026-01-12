@@ -29,11 +29,18 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
                     </div>
 
                     <div class="border-t border-t-gray-200 pt-4 mt-6">
-                        <h3 class="text-lg font-semibold mb-1">Document Control</h3>
+                        <h3 class="text-lg font-semibold mb-1">Client Quality Manual</h3>
 
                         <div class="space-y-3">
                             <div>
-                                <label class="block  opacity-50 mb-1">Document Control Type</label>
+                                <label class="block  opacity-50 mb-1">Reference Number (As per QR-004)</label>
+                                <div class="">
+                                    {{ clientRecord.clientQualityManualReferenceNumber || 'Not specified' }}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block  opacity-50 mb-1">Document Control to send to Client?</label>
                                 <div class="">
                                     {{
                                         clientRecord.documentControlToClient
@@ -43,8 +50,8 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
                                 </div>
                             </div>
 
-                            <div>
-                                <label class="block  opacity-50 mb-1">Document Control Contact</label>
+                            <div *ngIf="shouldShowDocumentControlContact()">
+                                <label class="block  opacity-50 mb-1">Contact</label>
                                 <div class="">
                                     {{
                                         getContactName
@@ -68,6 +75,22 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
                             <div>
                                 <label class="block  opacity-50 mb-1">Who sends/arranges the training?</label>
                                 <div class="">{{ clientRecord.sopTrainingArrangedBy || 'Not specified' }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-t-gray-200 pt-4 mt-6">
+                        <h3 class="text-lg font-semibold mb-1">Client/3PL GMP Training</h3>
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block  opacity-50 mb-1">Delivery</label>
+                                <div class="">{{ getGmpTrainingDeliveryText() }}</div>
+                            </div>
+
+                            <div>
+                                <label class="block  opacity-50 mb-1">Who sends/arranges the training?</label>
+                                <div class="">{{ clientRecord.gmpTrainingArrangedBy || 'Not specified' }}</div>
                             </div>
                         </div>
                     </div>
@@ -138,5 +161,22 @@ export class ServicesOverviewSectionComponent {
         }
 
         return parts.length > 0 ? parts.join(', ') : 'Not specified';
+    }
+
+    getGmpTrainingDeliveryText(): string {
+        const parts: string[] = [];
+        if (this.clientRecord?.gmpTrainingDeliveryElectronically) {
+            parts.push('Electronically');
+        }
+        if (this.clientRecord?.gmpTrainingDeliveryOnsite) {
+            parts.push('Onsite');
+        }
+
+        return parts.length > 0 ? parts.join(', ') : 'Not specified';
+    }
+
+    shouldShowDocumentControlContact(): boolean {
+        const documentControlValue = this.clientRecord?.documentControlToClient;
+        return documentControlValue && documentControlValue !== 'NO' && documentControlValue !== 'NA';
     }
 }

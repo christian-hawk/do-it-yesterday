@@ -135,16 +135,37 @@
             "$ref": "#/$defs/ContactDefinition"
           }
         },
-        "document_control_to_client": {
-          "type": "string",
-          "description": "From Sec 1.1 'Document Control to send to Client?'. Maps to `client_information_records.document_control_to_client`.",
-          "enum": [
-            "YES",
-            "HARD_COPY",
-            "ECOPY",
-            "NO",
-            "NA"
-          ]
+        "client_quality_manual": {
+          "type": "object",
+          "description": "From Sec 1.1 'Client Quality Manual'.",
+          "properties": {
+            "reference_number": {
+              "type": "string",
+              "description": "The document reference number (e.g., 'QM32'). From 'Client Quality Manual (As per QR-004)#: QM32'."
+            },
+            "document_control_to_client": {
+              "type": "string",
+              "description": "From Sec 1.1 'Document Control to send to Client?'. Maps to `client_information_records.document_control_to_client`.",
+              "enum": [
+                "YES",
+                "HARD_COPY",
+                "ECOPY",
+                "NO",
+                "NA"
+              ]
+            },
+            "contacts": {
+              "type": "array",
+              "description": "List of contacts for the Client Quality Manual. Maps to `client_information_record_contacts` with distinct context.",
+              "items": {
+                "$ref": "#/$defs/ContactDefinition"
+              }
+            }
+          }
+        },
+        "sop_training_provided": {
+          "type": "boolean",
+          "description": "From Sec 1.1 'Does Q&C provide SOP training to client?'. Maps to `client_information_records.sop_training_provided`."
         },
         "sop_training_delivery_electronically": {
           "type": "boolean",
@@ -157,6 +178,22 @@
         "sop_training_arranged_by": {
           "type": "string",
           "description": "From Sec 1.1 'Who sends/arranges the training?'. Maps to `client_information_records.sop_training_arranged_by`."
+        },
+        "gmp_training_provided": {
+          "type": "boolean",
+          "description": "From Sec 1.1 'Client/3PL GMP Training' -> 'Does Q&C provide GMP training to client?'. Maps to `client_information_records.gmp_training_provided`."
+        },
+        "gmp_training_delivery_electronically": {
+          "type": "boolean",
+          "description": "From Sec 1.1 'Client/3PL GMP Training' -> 'How is training being delivered? Electronically'. Maps to `client_information_records.gmp_training_delivery_electronically`."
+        },
+        "gmp_training_delivery_onsite": {
+          "type": "boolean",
+          "description": "From Sec 1.1 'Client/3PL GMP Training' -> 'How is training being delivered? Onsite'. Maps to `client_information_records.gmp_training_delivery_onsite`."
+        },
+        "gmp_training_arranged_by": {
+          "type": "string",
+          "description": "From Sec 1.1 'Client/3PL GMP Training' -> 'Who sends/arranges the training?'. Maps to `client_information_records.gmp_training_arranged_by`."
         },
         "approval": {
           "type": "object",
@@ -181,7 +218,7 @@
     },
     "OrganizationDefinition": {
       "type": "object",
-      "description": "Used to populate the `organizations` table. Ensure one entry per unique organization.",
+      "description": "CRITICAL: If an organization has multiple roles (e.g., CLIENT and IMPORTER), create SEPARATE OrganizationDefinition objects for EACH role. Each object must have organization_type as a single string value. Used to populate the `organizations` table.",
       "properties": {
         "organization_name": {
           "type": "string",
@@ -189,27 +226,24 @@
           "example": "PATHEON ITALIA S.p.A."
         },
         "organization_type": {
-          "type": "array",
-          "description": "The role(s) this organization plays *as defined in the document*. An organization can be both a CLIENT and an IMPORTER. Maps to `organizations.organization_type` (first role) and `product_organization_roles.role_type`.",
-          "items": {
-            "type": "string",
-            "enum": [
-              "CLIENT",
-              "IMPORTER",
-              "DISTRIBUTOR",
-              "WHOLESALER",
-              "MAH",
-              "THIRD_PARTY_LOGISTICS",
-              "FABRICATOR",
-              "PACKAGER_LABELER",
-              "TESTER",
-              "MANUFACTURER",
-              "SUPPLIER",
-              "LABELLER",
-              "PRIMARY_PACKAGER",
-              "SECONDARY_PACKAGER"
-            ]
-          }
+          "type": "string",
+          "description": "STRICT RULE: Must be a SINGLE role type (not an array). If an organization has multiple roles, create separate OrganizationDefinition objects. Maps to `organizations.organization_type`.",
+          "enum": [
+            "CLIENT",
+            "IMPORTER",
+            "DISTRIBUTOR",
+            "WHOLESALER",
+            "MAH",
+            "THIRD_PARTY_LOGISTICS",
+            "FABRICATOR",
+            "PACKAGER_LABELER",
+            "TESTER",
+            "MANUFACTURER",
+            "SUPPLIER",
+            "LABELLER",
+            "PRIMARY_PACKAGER",
+            "SECONDARY_PACKAGER"
+          ]
         },
         "address": {
           "type": "string",
@@ -265,6 +299,10 @@
             "No",
             "N/A"
           ]
+        },
+        "additional_licensable_activities": {
+          "type": "string",
+          "description": "Additional Licensable Activities as free text (e.g., 'Importer, Distributor'). Maps to `organizations.additional_licensable_activities`."
         },
         "notes": {
           "type": "string",

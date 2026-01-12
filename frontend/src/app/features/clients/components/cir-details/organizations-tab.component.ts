@@ -1,10 +1,9 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { from, of } from 'rxjs';
-import { catchError, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { OrganizationResponseDto, ContactWithRoleResponseDto } from '@qc/shared';
-import { EntityCacheService } from '../../../../core/services/entity-cache.service';
 
 type ContactWithRole = ContactWithRoleResponseDto;
 
@@ -154,9 +153,6 @@ type ContactWithRole = ContactWithRoleResponseDto;
 })
 export class OrganizationsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
-    private entityCacheService = inject(EntityCacheService);
-
-    private readonly CONTACT_REQUEST_CONCURRENCY = 3;
 
     @Input() clientRecordId!: string;
 
@@ -174,32 +170,25 @@ export class OrganizationsTabComponent implements OnInit {
         this.clientRecordsService
             .getOrganizationsForClient(this.clientRecordId)
             .pipe(
-                switchMap((organizations) => {
+                map((organizations) => {
                     const orgList = Array.isArray(organizations) ? organizations : [];
                     this.organizations.set(orgList);
 
-                    if (orgList.length === 0) {
-                        return of(new Map());
-                    }
-
-                    return from(orgList).pipe(
-                        mergeMap(
-                            (org) =>
-                                this.entityCacheService.getOrganizationContacts(org.id).pipe(
-                                    catchError(() => of([])),
-                                    map((contacts) => ({ orgId: org.id, contacts })),
-                                ),
-                            this.CONTACT_REQUEST_CONCURRENCY,
-                        ),
-                        toArray(),
-                        map((results) => {
-                            const contactsMap = new Map<string, ContactWithRole[]>();
-                            results.forEach((result) => {
-                                contactsMap.set(result.orgId, result.contacts);
-                            });
-                            return contactsMap;
-                        }),
-                    );
+                    // Build contacts map from organization.contacts field
+                    const contactsMap = new Map<string, ContactWithRole[]>();
+                    orgList.forEach((org) => {
+                        if (org.contacts && Array.isArray(org.contacts)) {
+                            contactsMap.set(org.id, org.contacts);
+                        } else {
+                            contactsMap.set(org.id, []);
+                        }
+                    });
+                    return contactsMap;
+                }),
+                catchError((error) => {
+                    console.error('Error loading organizations:', error);
+                    this.organizations.set([]);
+                    return of(new Map());
                 }),
             )
             .subscribe({
@@ -208,7 +197,7 @@ export class OrganizationsTabComponent implements OnInit {
                     this.isLoading.set(false);
                 },
                 error: (error) => {
-                    console.error('Error loading organizations:', error);
+                    console.error('Unexpected error:', error);
                     this.organizations.set([]);
                     this.organizationContacts.set(new Map());
                     this.isLoading.set(false);

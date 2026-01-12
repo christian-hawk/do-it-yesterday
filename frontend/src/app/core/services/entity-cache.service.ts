@@ -301,22 +301,22 @@ export class EntityCacheService {
 
     /**
      * Get contacts for a specific organization with caching
+     * Contacts are now included in the organization response, so we fetch the organization
+     * and extract the contacts from it.
      */
     getOrganizationContacts(organizationId: string): Observable<any[]> {
-        const cacheKey = this.getRelationCacheKey('organization', organizationId, 'contacts');
-        return this.getCachedRequest(
-            cacheKey,
-            () => this.clientRecordsService.getContactsForOrganization(organizationId),
-            this.CACHE_TTL,
+        return this.organizationService.getOrganization(organizationId).pipe(
+            map((organization) => organization.contacts || []),
+            catchError(() => of([])),
         );
     }
 
     /**
      * Invalidate organization contacts cache for a specific organization
+     * Since contacts are now part of the organization response, we invalidate the organization cache
      */
     invalidateOrganizationContacts(organizationId: string): void {
-        const cacheKey = this.getRelationCacheKey('organization', organizationId, 'contacts');
-        this.invalidateCacheEntry(cacheKey);
+        this.organizationService.clearOrganizationCache(organizationId);
     }
 
     private getCacheKey(searchTerm: string, page: number, limit: number): string {

@@ -24,6 +24,7 @@ interface CreateClientInformationRecordData
     generalOverview?: GeneralOverviewType[];
     licensableActivities?: ActivityType[];
     productStorageConfigs?: StorageType[];
+    clientQualityManualContactIds?: string[];
 }
 
 interface UpdateClientInformationRecordData
@@ -34,6 +35,7 @@ interface UpdateClientInformationRecordData
     generalOverview?: GeneralOverviewType[];
     licensableActivities?: ActivityType[];
     productStorageConfigs?: StorageType[];
+    clientQualityManualContactIds?: string[];
 }
 
 @Injectable()
@@ -60,7 +62,7 @@ export class ClientInformationRecordService {
      * @returns Promise containing the newly created client information record entity
      */
     async create(data: CreateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
-        const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
+        const { generalOverview, licensableActivities, productStorageConfigs, clientQualityManualContactIds, ...clientRecordData } = data;
 
         const clientRecord = this.clientInformationRecordRepository.create(clientRecordData);
 
@@ -76,6 +78,10 @@ export class ClientInformationRecordService {
 
         if (productStorageConfigs && productStorageConfigs.length > 0) {
             await this.saveProductStorageConfigs(savedClientRecord.id, productStorageConfigs);
+        }
+
+        if (clientQualityManualContactIds && clientQualityManualContactIds.length > 0) {
+            await this.saveClientQualityManualContacts(savedClientRecord.id, clientQualityManualContactIds);
         }
 
         return await this.findOne(savedClientRecord.id);
@@ -176,7 +182,7 @@ export class ClientInformationRecordService {
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async update(id: string, data: UpdateClientInformationRecordData): Promise<ClientInformationRecordEntity> {
-        const { generalOverview, licensableActivities, productStorageConfigs, ...clientRecordData } = data;
+        const { generalOverview, licensableActivities, productStorageConfigs, clientQualityManualContactIds, ...clientRecordData } = data;
 
         const clientRecord = await this.findOne(id);
 
@@ -201,6 +207,10 @@ export class ClientInformationRecordService {
 
         if (productStorageConfigs !== undefined) {
             await this.updateProductStorageConfigs(id, productStorageConfigs);
+        }
+
+        if (clientQualityManualContactIds !== undefined) {
+            await this.updateClientQualityManualContacts(id, clientQualityManualContactIds);
         }
 
         return await this.findOne(id);
@@ -354,7 +364,23 @@ export class ClientInformationRecordService {
             throw new NotFoundException(`Client information record with ID "${clientRecordId}" not found`);
         }
 
-        return clientRecord.organizations || [];
+        const organizations = clientRecord.organizations || [];
+
+        // Load contacts for each organization
+        const organizationsWithContacts = await Promise.all(
+            organizations.map(async (org) => {
+                const contacts = await this.entityContactService.getContactsByEntityIdAndType(
+                    org.id,
+                    EntityType.ORGANIZATION,
+                );
+                return {
+                    ...org,
+                    contacts,
+                };
+            }),
+        );
+
+        return organizationsWithContacts;
     }
 
     async getContacts(clientRecordId: string): Promise<any[]> {
@@ -1134,6 +1160,7 @@ export class ClientInformationRecordService {
             }
             if (cirData.general_overview_notes) updateData.generalOverviewNotes = cirData.general_overview_notes;
             if (cirData.document_control_to_client) updateData.documentControlToClient = cirData.document_control_to_client;
+            if (cirData.sop_training_provided !== undefined) updateData.sopTrainingProvided = cirData.sop_training_provided;
             if (cirData.sop_training_delivery_electronically !== undefined) {
                 updateData.sopTrainingDeliveryElectronically = cirData.sop_training_delivery_electronically;
             }
@@ -1141,14 +1168,33 @@ export class ClientInformationRecordService {
                 updateData.sopTrainingDeliveryOnsite = cirData.sop_training_delivery_onsite;
             }
             if (cirData.sop_training_arranged_by) updateData.sopTrainingArrangedBy = cirData.sop_training_arranged_by;
+            if (cirData.gmp_training_provided !== undefined) updateData.gmpTrainingProvided = cirData.gmp_training_provided;
+            if (cirData.gmp_training_delivery_electronically !== undefined) {
+                updateData.gmpTrainingDeliveryElectronically = cirData.gmp_training_delivery_electronically;
+            }
+            if (cirData.gmp_training_delivery_onsite !== undefined) {
+                updateData.gmpTrainingDeliveryOnsite = cirData.gmp_training_delivery_onsite;
+            }
+            if (cirData.gmp_training_arranged_by) updateData.gmpTrainingArrangedBy = cirData.gmp_training_arranged_by;
+
+            // Process client_quality_manual data
+            if (cirData.client_quality_manual) {
+                if (cirData.client_quality_manual.reference_number) {
+                    updateData.clientQualityManualReferenceNumber = cirData.client_quality_manual.reference_number;
+                }
+                if (cirData.client_quality_manual.document_control_to_client) {
+                    updateData.documentControlToClient = cirData.client_quality_manual.document_control_to_client;
+                }
+            }
 
             if (!existing || existing.length === 0) {
                 const newRecord = await manager.query(
                     `INSERT INTO client_information_records 
                  (id, document_number, as_of_date, client_name, client_address, client_website, services_provided_by_qc, 
-                  general_overview_notes, document_control_to_client, sop_training_delivery_electronically, 
-                  sop_training_delivery_onsite, sop_training_arranged_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                  general_overview_notes, document_control_to_client, sop_training_provided, sop_training_delivery_electronically, 
+                  sop_training_delivery_onsite, sop_training_arranged_by, gmp_training_provided, gmp_training_delivery_electronically,
+                  gmp_training_delivery_onsite, gmp_training_arranged_by, client_quality_manual_reference_number)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
                  RETURNING id`,
                     [
                         finalClientRecordId,
@@ -1160,9 +1206,15 @@ export class ClientInformationRecordService {
                         updateData.servicesProvidedByQc || null,
                         updateData.generalOverviewNotes || null,
                         updateData.documentControlToClient || null,
+                        updateData.sopTrainingProvided || false,
                         updateData.sopTrainingDeliveryElectronically || false,
                         updateData.sopTrainingDeliveryOnsite || false,
                         updateData.sopTrainingArrangedBy || null,
+                        updateData.gmpTrainingProvided || false,
+                        updateData.gmpTrainingDeliveryElectronically || false,
+                        updateData.gmpTrainingDeliveryOnsite || false,
+                        updateData.gmpTrainingArrangedBy || null,
+                        updateData.clientQualityManualReferenceNumber || null,
                     ],
                 );
                 this.logger.log(`Created new client information record with ID: ${finalClientRecordId}`);
@@ -1305,6 +1357,37 @@ export class ClientInformationRecordService {
                 }
             }
 
+            // Step: Process client_quality_manual contacts and link them to the client record
+            if (cirData.client_quality_manual?.contacts && Array.isArray(cirData.client_quality_manual.contacts)) {
+                for (const contactData of cirData.client_quality_manual.contacts) {
+                    const contactId = await this.processContact(contactData, manager);
+                    if (contactId) {
+                        const contactKey = `${contactData.full_name}_${contactData.email}`;
+                        contactMap.set(contactKey, contactId);
+
+                        const existingEntityContact = await manager.query(
+                            `SELECT id FROM entity_contacts 
+                         WHERE entity_id = $1 AND entity_type = $2 AND contact_id = $3 AND deleted_at IS NULL
+                         LIMIT 1`,
+                            [finalClientRecordId, EntityType.CLIENT_QUALITY_MANUAL, contactId],
+                        );
+                        if (!existingEntityContact || existingEntityContact.length === 0) {
+                            await manager.query(
+                                `INSERT INTO entity_contacts (entity_id, entity_type, contact_id, role_description, context)
+                             VALUES ($1, $2, $3, $4, $5)`,
+                                [
+                                    finalClientRecordId,
+                                    EntityType.CLIENT_QUALITY_MANUAL,
+                                    contactId,
+                                    contactData.role_description || null,
+                                    'Client Quality Manual Contact',
+                                ],
+                            );
+                        }
+                    }
+                }
+            }
+
             return { clientOrgId, finalClientRecordId };
         } catch (error) {
             this.logger.error(`Failed to update client record ${finalClientRecordId}: ${error.message}`, error.stack);
@@ -1323,19 +1406,19 @@ export class ClientInformationRecordService {
         }
 
         try {
+            const orgType = orgData.organization_type || OrganizationType.CLIENT;
 
+            // Match by both name AND organization_type to support multiple roles for same organization
             const existing = await manager.query(
-                `SELECT id FROM organizations 
-                 WHERE LOWER(organization_name) = LOWER($1) AND deleted_at IS NULL 
+                `SELECT id FROM organizations
+                 WHERE LOWER(organization_name) = LOWER($1)
+                 AND organization_type = $2
+                 AND deleted_at IS NULL
                  LIMIT 1`,
-                [orgData.organization_name],
+                [orgData.organization_name, orgType],
             );
 
             let orgId: string;
-
-            const orgType = orgData.organization_type && Array.isArray(orgData.organization_type)
-                ? orgData.organization_type[0]
-                : OrganizationType.CLIENT;
 
             if (existing && existing.length > 0) {
                 orgId = existing[0].id;
@@ -1352,6 +1435,7 @@ export class ClientInformationRecordService {
                     hasNhpSiteLicence: orgData.has_nhp_site_licence !== undefined ? orgData.has_nhp_site_licence : false,
                     hasDealersLicence: orgData.has_dealers_licence !== undefined ? orgData.has_dealers_licence : false,
                     sampleRetentionAnnex: orgData.sample_retention_annex || null,
+                    additionalLicensableActivities: orgData.additional_licensable_activities || null,
                     notes: orgData.notes || null,
                 };
 
@@ -1360,11 +1444,11 @@ export class ClientInformationRecordService {
             } else {
 
                 const result = await manager.query(
-                    `INSERT INTO organizations 
-                     (organization_name, address, country, organization_type, del_number, mdel_number, nhp_site_licence, 
-                      dealers_licence, is_mra, has_del, has_mdel, has_nhp_site_licence, has_dealers_licence, 
-                      sample_retention_annex, notes)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                    `INSERT INTO organizations
+                     (organization_name, address, country, organization_type, del_number, mdel_number, nhp_site_licence,
+                      dealers_licence, is_mra, has_del, has_mdel, has_nhp_site_licence, has_dealers_licence,
+                      sample_retention_annex, additional_licensable_activities, notes)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
                      RETURNING id`,
                     [
                         orgData.organization_name,
@@ -1381,6 +1465,7 @@ export class ClientInformationRecordService {
                         orgData.has_nhp_site_licence || false,
                         orgData.has_dealers_licence || false,
                         orgData.sample_retention_annex || null,
+                        orgData.additional_licensable_activities || null,
                         orgData.notes || null,
                     ],
                 );
@@ -2487,4 +2572,30 @@ export class ClientInformationRecordService {
         }
     }
 
+    private async saveClientQualityManualContacts(clientRecordId: string, contactIds: string[]): Promise<void> {
+        const promises = contactIds.map((contactId) =>
+            this.entityContactService.create({
+                entityId: clientRecordId,
+                entityType: EntityType.CLIENT_QUALITY_MANUAL,
+                contactId: contactId,
+                context: 'Client Quality Manual Contact',
+            }),
+        );
+        await Promise.all(promises);
+    }
+
+    private async updateClientQualityManualContacts(clientRecordId: string, contactIds: string[]): Promise<void> {
+        // Find existing contacts for this entity type
+        const manualContacts = await this.entityContactService.findByEntityIdAndType(clientRecordId, EntityType.CLIENT_QUALITY_MANUAL);
+
+        // Remove them
+        if (manualContacts.length > 0) {
+            await Promise.all(manualContacts.map((c) => this.entityContactService.remove(c.id)));
+        }
+
+        // Save new ones
+        if (contactIds.length > 0) {
+            await this.saveClientQualityManualContacts(clientRecordId, contactIds);
+        }
+    }
 }
