@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BaseRepository } from '@qc/core/base-repository';
 import { ProductOrganizationRoleEntity } from '../entities/product-organization-role.entity';
 import { OrganizationType } from '@qc/shared/enums';
@@ -22,6 +22,21 @@ export class ProductOrganizationRoleRepository extends BaseRepository<ProductOrg
             where: { productId },
             orderBy: { field: 'createdAt', direction: 'DESC' },
         });
+    }
+
+    async findByProductIds(productIds: string[]): Promise<ProductOrganizationRoleEntity[]> {
+        if (!Array.isArray(productIds) || productIds.length === 0) {
+            return [];
+        }
+
+        const alias = this.entityAlias;
+        const query = this.createQueryBuilder(alias)
+            .leftJoinAndSelect(`${alias}.organization`, `${alias}_organization`)
+            .where(`${alias}.productId IN (:...productIds)`, { productIds })
+            .andWhere(`${alias}.deletedAt IS NULL`)
+            .orderBy(`${alias}.createdAt`, 'DESC');
+
+        return query.getMany();
     }
 
     async findByOrganizationId(organizationId: string): Promise<ProductOrganizationRoleEntity[]> {

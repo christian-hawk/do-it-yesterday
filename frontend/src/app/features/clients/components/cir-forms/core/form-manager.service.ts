@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { FormSection, FormConfiguration, NavigationItem, FormSectionType } from './form-section.interface';
+import { FormSection, FormConfiguration, NavigationItem, FormSectionType, FormValidationDetails } from './form-section.interface';
 import { FormSectionConfigService } from './form-section-config.service';
 import { FormDataService } from './form-data.service';
 import { FormValidationService } from './form-validation.service';
@@ -25,7 +25,7 @@ export class FormManagerService {
         private sectionManagerService: FormSectionManagerService,
         private transformService: FormDataTransformService,
         private changeTrackingService: FormChangeTrackingService,
-    ) {}
+    ) { }
 
     get sections$(): Observable<FormSection[]> {
         return this.sectionManagerService.sections$;
@@ -134,6 +134,12 @@ export class FormManagerService {
         this.validationService.updateSectionValidation(sectionId, isValid);
         const data = this.dataService.getSectionData(sectionId);
         this.sectionManagerService.updateSectionCompletion(sectionId, data, isValid);
+    }
+
+    updateSectionValidationDetails(sectionId: string, details: FormValidationDetails): void {
+        this.validationService.updateSectionValidationDetails(sectionId, details);
+        const data = this.dataService.getSectionData(sectionId);
+        this.sectionManagerService.updateSectionCompletion(sectionId, data, details.isValid);
     }
 
     getFormData(): any {

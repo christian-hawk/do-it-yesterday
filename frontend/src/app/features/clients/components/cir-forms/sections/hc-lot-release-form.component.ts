@@ -111,6 +111,9 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
 
     override ngOnInit(): void {
         super.ngOnInit();
+        if (this.initialData) {
+            this.form.patchValue(this.initialData);
+        }
     }
 
     get initialProduct(): any {

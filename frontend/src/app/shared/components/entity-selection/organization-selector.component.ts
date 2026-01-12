@@ -24,6 +24,7 @@ import { OrganizationFormComponent } from './organization-form.component';
 import { takeUntil, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { Subject, BehaviorSubject } from 'rxjs';
 import { ContactWithRole } from '../../interfaces/contact.interface';
+import { FormValidationDetails } from '@/app/features/clients/components/cir-forms/core/form-section.interface';
 
 @Component({
     selector: 'qc-organization-selector',
@@ -349,6 +350,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         contacts: ContactWithRole[];
     }>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
     @Output() createModeChange = new EventEmitter<boolean>();
 
     private organizationService = inject(OrganizationService);
@@ -377,6 +379,14 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     ngOnInit(): void {
         this.setupSearch();
         this.handleInitialValue();
+
+        const validateAllHandler = () => {
+            this.markAsTouched();
+        };
+        document.addEventListener('validateAllForms', validateAllHandler as EventListener);
+        this.destroy$.subscribe(() => {
+            document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
+        });
     }
 
     ngOnDestroy(): void {
@@ -389,7 +399,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             this.handleInitialValue();
         }
         if (changes['required']) {
-            this.emitValidationChange();
+            this.emitValidation();
         }
         if (changes['excludedOrganizationIds']) {
             this.loadInitialOrganizations();
@@ -412,7 +422,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             this.organizationContacts.set([]);
             this.loadedOrganizationId = null;
         }
-        this.emitValidationChange();
+        this.emitValidation();
     }
 
     private loadOrganizationById(id: string): void {
@@ -426,13 +436,13 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                     if (!this.useTaggedDisplay) {
                         this.loadOrganizationContacts(organization.id);
                     }
-                    this.emitValidationChange();
+                    this.emitValidation();
                 },
                 error: (error) => {
                     this.selectedOrganization.set(null);
                     this.organizationContacts.set([]);
                     this.loadedOrganizationId = null;
-                    this.emitValidationChange();
+                    this.emitValidation();
                 },
             });
     }
@@ -475,7 +485,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                     this.allOrganizations.set(this.filterExcludedOrganizations(result.items));
                     this.filteredOrganizations.set(this.filterExcludedOrganizations(result.items));
                 },
-                error: (error) => {},
+                error: (error) => { },
             });
     }
 
@@ -503,7 +513,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             this.organizationContacts.set([]);
             this.organizationCleared.emit();
         }
-        this.validationChange.emit(this.isValid());
+        this.emitValidation();
     }
 
     clearSelection(): void {
@@ -511,7 +521,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         this.selectedOrganization.set(null);
         this.organizationContacts.set([]);
         this.organizationCleared.emit();
-        this.validationChange.emit(this.isValid());
+        this.emitValidation();
     }
 
     openCreateModal(): void {
@@ -543,7 +553,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         this.showInlineForm.set(false);
         this.createModeChange.emit(false);
         this.entityCacheService.invalidateOrganizationsCache();
-        this.emitValidationChange();
+        this.emitValidation();
     }
 
     onOrganizationUpdated(updatedOrganization: OrganizationResponseDto): void {
@@ -559,7 +569,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         this.organizationUpdated.emit(updatedOrganization);
         this.showInlineEditForm.set(false);
         this.entityCacheService.invalidateOrganizationsCache();
-        this.emitValidationChange();
+        this.emitValidation();
     }
 
     onOrganizationEditCancel(): void {
@@ -577,11 +587,37 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
 
     markAsTouched(): void {
         this.touched.set(true);
-        this.emitValidationChange();
+        this.emitValidation();
     }
 
-    private emitValidationChange(): void {
-        this.validationChange.emit(this.isValid());
+    private emitValidation(): void {
+        const details = this.buildValidationDetails();
+        this.validationChange.emit(details.isValid);
+        this.validationDetailsChange.emit(details);
+    }
+
+    private buildValidationDetails(): FormValidationDetails {
+        if (!this.required) {
+            return { isValid: true, errors: [] };
+        }
+
+        if (this.selectedOrganization()) {
+            return { isValid: true, errors: [] };
+        }
+
+        if (!this.touched()) {
+            return { isValid: false, errors: [] };
+        }
+
+        return {
+            isValid: false,
+            errors: [
+                {
+                    field: 'organization',
+                    message: this.getValidationError(),
+                },
+            ],
+        };
     }
 
     private loadOrganizationContacts(organizationId: string): void {

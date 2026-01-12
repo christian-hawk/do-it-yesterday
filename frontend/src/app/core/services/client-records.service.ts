@@ -329,6 +329,12 @@ export class ClientRecordsService {
             .pipe(map((response) => response.data || []));
     }
 
+    getProductOrganizationRolesBatch(productIds: string[]): Observable<any[]> {
+        return this.http
+            .post<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/organization-roles/batch`, { productIds })
+            .pipe(map((response) => response.data || []));
+    }
+
     addProductOrganizationRole(productId: string, roleData: any): Observable<any> {
         return this.http.post<any>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`, roleData);
     }

@@ -95,7 +95,6 @@ export interface ContactWithType {
             </div>
         </div>
 
-        <p-confirmDialog></p-confirmDialog>
     `,
 })
 export class MultiContactManagerComponent implements OnInit, OnDestroy, OnChanges {

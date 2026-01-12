@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ContactService } from '../../../../core/services/contact.service';
+import { OrganizationService } from '../../../../core/services/organization.service';
 import { ClientInformationSectionComponent } from './client-information-section.component';
 import { ServicesOverviewSectionComponent } from './services-overview-section.component';
 import { GeneralOverviewSectionComponent } from './general-overview-section.component';
@@ -60,7 +61,10 @@ import { CanAccessDirective } from '@/app/shared/directives';
             <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
                 <div class="xl:col-span-2">
                     <qc-client-information-section [clientRecord]="record"></qc-client-information-section>
-                    <qc-services-overview-section [clientRecord]="record"></qc-services-overview-section>
+                    <qc-services-overview-section
+                        [clientRecord]="record"
+                        [getContactName]="getContactName.bind(this)"
+                    ></qc-services-overview-section>
                     <qc-general-overview-section [clientRecord]="record"></qc-general-overview-section>
                     <qc-licensable-activities-section [clientRecord]="record"></qc-licensable-activities-section>
                 </div>
@@ -168,8 +172,11 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     ];
 
     private contactService = inject(ContactService);
+    private organizationService = inject(OrganizationService);
     private contactCache = signal<Map<string, string>>(new Map());
+    private organizationCache = signal<Map<string, string>>(new Map());
     private contactRequests = new Map<string, Promise<string>>();
+    private organizationRequests = new Map<string, Promise<string>>();
 
     constructor(
         private route: ActivatedRoute,
@@ -394,7 +401,40 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     getOrganizationName(orgId: string): string {
         if (!orgId) return 'N/A';
-        return 'Organization Name';
+
+        const cache = this.organizationCache();
+        if (cache.has(orgId)) {
+            return cache.get(orgId)!;
+        }
+
+        // Check if request is already in progress
+        if (this.organizationRequests.has(orgId)) {
+            return 'Loading...';
+        }
+
+        const requestPromise = new Promise<string>((resolve) => {
+            this.organizationService.getOrganization(orgId).subscribe({
+                next: (organization) => {
+                    const name = organization.organizationName || 'N/A';
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(orgId, name);
+                    this.organizationCache.set(updatedCache);
+                    this.organizationRequests.delete(orgId);
+                    resolve(name);
+                },
+                error: () => {
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(orgId, 'N/A');
+                    this.organizationCache.set(updatedCache);
+                    this.organizationRequests.delete(orgId);
+                    resolve('N/A');
+                },
+            });
+        });
+
+        this.organizationRequests.set(orgId, requestPromise);
+
+        return 'Loading...';
     }
 
     onTabChange(tab: string): void {

@@ -12,6 +12,119 @@ import { DispositionProcessConfigResponseDto } from '@qc/shared';
                 <h3 class="text-xl font-semibold text-gray-800">Disposition Process Configuration</h3>
             </div>
             <div class="p-6">
+                <div class="space-y-6">
+                    <div>
+                        <h4 class="text-lg font-bold mb-3">QA Doc Package Provider Contacts</h4>
+                        <div
+                            *ngIf="getQaDocPackageProviderContacts().length > 0; else noQaDocPackageProviderContacts"
+                            class="space-y-3"
+                        >
+                            <div
+                                *ngFor="let contact of getQaDocPackageProviderContacts()"
+                                class="border border-gray-200 rounded-lg p-3"
+                            >
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Name</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.fullName || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Position Title</label>
+                                        <div class="text-sm font-medium text-gray-900">
+                                            {{ contact.positionTitle || 'N/A' }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Email</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.email || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Phone</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.phone || 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ng-template #noQaDocPackageProviderContacts>
+                            <div class="text-gray-500">No contacts recorded.</div>
+                        </ng-template>
+                    </div>
+
+                    <div>
+                        <h4 class="text-lg font-bold mb-3">Receiving Docs Provider Contacts</h4>
+                        <div
+                            *ngIf="getReceivingDocsProviderContacts().length > 0; else noReceivingDocsProviderContacts"
+                            class="space-y-3"
+                        >
+                            <div
+                                *ngFor="let contact of getReceivingDocsProviderContacts()"
+                                class="border border-gray-200 rounded-lg p-3"
+                            >
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Name</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.fullName || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Position Title</label>
+                                        <div class="text-sm font-medium text-gray-900">
+                                            {{ contact.positionTitle || 'N/A' }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Email</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.email || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Phone</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.phone || 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ng-template #noReceivingDocsProviderContacts>
+                            <div class="text-gray-500">No contacts recorded.</div>
+                        </ng-template>
+                    </div>
+
+                    <div>
+                        <h4 class="text-lg font-bold mb-3">Temperature Data Logger Contacts</h4>
+                        <div
+                            *ngIf="getTempDataLoggerContacts().length > 0; else noTempDataLoggerContacts"
+                            class="space-y-3"
+                        >
+                            <div
+                                *ngFor="let contact of getTempDataLoggerContacts()"
+                                class="border border-gray-200 rounded-lg p-3"
+                            >
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Name</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.fullName || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Position Title</label>
+                                        <div class="text-sm font-medium text-gray-900">
+                                            {{ contact.positionTitle || 'N/A' }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Email</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.email || 'N/A' }}</div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Phone</label>
+                                        <div class="text-sm font-medium text-gray-900">{{ contact.phone || 'N/A' }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <ng-template #noTempDataLoggerContacts>
+                            <div class="text-gray-500">No contacts recorded.</div>
+                        </ng-template>
+                    </div>
+                </div>
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label class="block text-sm mb-1">Sampling Required</label>
@@ -54,14 +167,18 @@ import { DispositionProcessConfigResponseDto } from '@qc/shared';
                     <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.samplingNotes }}</div>
                 </div>
 
-                <div *ngIf="config.assessmentNotes" class="mt-4">
-                    <label class="block text-sm mb-1">Assessment Notes</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.assessmentNotes }}</div>
-                </div>
+                <div class="border-t border-t-gray-200 pt-6 mt-6">
+                    <h4 class="text-lg font-bold mb-3">Additional Information</h4>
 
-                <div *ngIf="config.notes" class="mt-4">
-                    <label class="block text-sm mb-1">Notes</label>
-                    <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
+                    <div *ngIf="config.assessmentNotes" class="mt-4">
+                        <label class="block text-sm mb-1">Assessment Notes</label>
+                        <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.assessmentNotes }}</div>
+                    </div>
+
+                    <div *ngIf="config.notes" class="mt-4">
+                        <label class="block text-sm mb-1">General Notes</label>
+                        <div class=" text-gray-900 bg-gray-50 p-3 rounded border">{{ config.notes }}</div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -69,4 +186,43 @@ import { DispositionProcessConfigResponseDto } from '@qc/shared';
 })
 export class DispositionProcessConfigComponent {
     @Input() config!: DispositionProcessConfigResponseDto | null;
+
+    private dedupeContacts(contacts: any[]): any[] {
+        if (!Array.isArray(contacts) || contacts.length === 0) {
+            return [];
+        }
+
+        const map = new Map<string, any>();
+        for (const c of contacts) {
+            const key = [c?.fullName, c?.positionTitle, c?.email, c?.phone]
+                .map((v) => (v ?? '').toString().trim().toLowerCase())
+                .join('::');
+            if (!map.has(key)) {
+                map.set(key, c);
+            }
+        }
+
+        return Array.from(map.values());
+    }
+
+    private getContactsByType(contactType: string): any[] {
+        const all = this.config?.contacts;
+        if (!Array.isArray(all) || all.length === 0) {
+            return [];
+        }
+
+        return this.dedupeContacts(all.filter((c: any) => c?.contactType === contactType));
+    }
+
+    getQaDocPackageProviderContacts(): any[] {
+        return this.getContactsByType('QA_DOC_PACKAGE_PROVIDER');
+    }
+
+    getReceivingDocsProviderContacts(): any[] {
+        return this.getContactsByType('RECEIVING_DOCS_PROVIDER');
+    }
+
+    getTempDataLoggerContacts(): any[] {
+        return this.getContactsByType('TEMP_DATA_LOGGER');
+    }
 }

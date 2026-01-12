@@ -40,40 +40,76 @@ type ContactWithRole = ContactWithRoleResponseDto;
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div>
-                                    <label class="block text-sm mb-1">Address</label>
-                                    <div class=" text-gray-900">{{ org.address || 'Not specified' }}</div>
+                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Address</label>
+                                    <div class="text-sm font-medium text-gray-900">{{ org.address || 'Not specified' }}</div>
                                 </div>
                             </div>
 
                             <div class="space-y-3">
                                 <div>
-                                    <label class="block text-sm mb-1">Licensing Information</label>
+                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Licensing Information</label>
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                        <div *ngIf="org.delNumber">
-                                            <span class="text-xs font-medium text-gray-500">DEL Number</span>
-                                            <div class=" font-mono text-gray-900">{{ org.delNumber }}</div>
+                                        <div class="border border-gray-200 rounded-lg p-3">
+                                            <div class="flex items-start gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="org.hasDel" disabled />
+                                                <div class="min-w-0">
+                                                    <div class="text-xs uppercase tracking-wide text-gray-500">DEL Number</div>
+                                                    <div *ngIf="org.hasDel" class="text-sm font-medium text-gray-900 font-mono">
+                                                        {{ org.delNumber || 'Not specified' }}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div *ngIf="org.nhpSiteLicence">
-                                            <span class="text-xs font-medium text-gray-500">NHP Site Licence</span>
-                                            <div class=" font-mono text-gray-900">{{ org.nhpSiteLicence }}</div>
+
+                                        <div class="border border-gray-200 rounded-lg p-3">
+                                            <div class="flex items-start gap-2">
+                                                <input
+                                                    type="checkbox"
+                                                    class="mt-0.5"
+                                                    [checked]="org.hasNhpSiteLicence"
+                                                    disabled
+                                                />
+                                                <div class="min-w-0">
+                                                    <div class="text-xs uppercase tracking-wide text-gray-500">NHP Site Licence</div>
+                                                    <div *ngIf="org.hasNhpSiteLicence" class="text-sm font-medium text-gray-900 font-mono">
+                                                        {{ org.nhpSiteLicence || 'Not specified' }}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div *ngIf="org.mdelNumber">
-                                            <span class="text-xs font-medium text-gray-500">MDEL Number</span>
-                                            <div class=" font-mono text-gray-900">{{ org.mdelNumber }}</div>
+
+                                        <div class="border border-gray-200 rounded-lg p-3">
+                                            <div class="flex items-start gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="org.hasMdel" disabled />
+                                                <div class="min-w-0">
+                                                    <div class="text-xs uppercase tracking-wide text-gray-500">MDEL Number</div>
+                                                    <div *ngIf="org.hasMdel" class="text-sm font-medium text-gray-900 font-mono">
+                                                        {{ org.mdelNumber || 'Not specified' }}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div *ngIf="org.dealersLicence">
-                                            <span class="text-xs font-medium text-gray-500">Dealer's Licence</span>
-                                            <div class=" font-mono text-gray-900">{{ org.dealersLicence }}</div>
+
+                                        <div class="border border-gray-200 rounded-lg p-3">
+                                            <div class="flex items-start gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="org.hasDealersLicence" disabled />
+                                                <div class="min-w-0">
+                                                    <div class="text-xs uppercase tracking-wide text-gray-500">Dealer's Licence</div>
+                                                    <div *ngIf="org.hasDealersLicence" class="text-sm font-medium text-gray-900 font-mono">
+                                                        {{ org.dealersLicence || 'Not specified' }}
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                     <div
                                         *ngIf="
-                                            !org.delNumber &&
-                                            !org.nhpSiteLicence &&
-                                            !org.mdelNumber &&
-                                            !org.dealersLicence
+                                            !org.hasDel &&
+                                            !org.hasNhpSiteLicence &&
+                                            !org.hasMdel &&
+                                            !org.hasDealersLicence
                                         "
-                                        class=" text-gray-500"
+                                        class="text-gray-500"
                                     >
                                         No licensing information available
                                     </div>
@@ -105,8 +141,8 @@ type ContactWithRole = ContactWithRoleResponseDto;
                     </div>
 
                     <div *ngIf="org.notes" class="mt-4 pt-4 border-t border-gray-200">
-                        <label class="block text-sm mb-1">Notes</label>
-                        <div class=" text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
+                        <label class="block text-xs uppercase tracking-wide text-gray-500">Notes</label>
+                        <div class="text-sm font-medium text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>
                     </div>
                 </div>
                 <div *ngIf="organizations().length === 0" class="text-center py-8 text-gray-500">

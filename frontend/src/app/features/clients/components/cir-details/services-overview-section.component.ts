@@ -17,8 +17,63 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
                             {{ getServicesProvidedLabel(clientRecord.servicesProvidedByQc) || 'Not specified' }}
                         </div>
                     </div>
-                    <div>
-                        <label class="block  opacity-50 mb-1">General Overview Notes</label>
+
+                    <div class="border-t border-t-gray-200 pt-4 mt-6">
+                        <h3 class="text-lg font-semibold mb-1">Product Storage Configuration</h3>
+                        <div class=" opacity-60" *ngIf="getSelectedStorageTypes().length > 0; else noStorage">
+                            {{ getSelectedStorageTypes().join(', ') }}
+                        </div>
+                        <ng-template #noStorage>
+                            <div class=" opacity-60">Not specified</div>
+                        </ng-template>
+                    </div>
+
+                    <div class="border-t border-t-gray-200 pt-4 mt-6">
+                        <h3 class="text-lg font-semibold mb-1">Document Control</h3>
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block  opacity-50 mb-1">Document Control Type</label>
+                                <div class="">
+                                    {{
+                                        clientRecord.documentControlToClient
+                                            ? getDocumentControlTypeLabel(clientRecord.documentControlToClient)
+                                            : 'Not specified'
+                                    }}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block  opacity-50 mb-1">Document Control Contact</label>
+                                <div class="">
+                                    {{
+                                        getContactName
+                                            ? getContactName(clientRecord.documentControlToClientContactId)
+                                            : clientRecord.documentControlToClientContactId || 'Not specified'
+                                    }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-t-gray-200 pt-4 mt-6">
+                        <h3 class="text-lg font-semibold mb-1">Client/3PL SOP Training</h3>
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block  opacity-50 mb-1">Delivery</label>
+                                <div class="">{{ getSopTrainingDeliveryText() }}</div>
+                            </div>
+
+                            <div>
+                                <label class="block  opacity-50 mb-1">Who sends/arranges the training?</label>
+                                <div class="">{{ clientRecord.sopTrainingArrangedBy || 'Not specified' }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-t-gray-200 pt-4 mt-6">
+                        <h3 class="text-lg font-semibold mb-1">Notes</h3>
                         <p class=" whitespace-pre-wrap">
                             {{ clientRecord.generalOverviewNotes || 'No notes provided.' }}
                         </p>
@@ -33,8 +88,55 @@ import { ServicesProvidedLabels } from '@qc/shared/enums';
 })
 export class ServicesOverviewSectionComponent {
     @Input() clientRecord: any;
+    @Input() getContactName?: (contactId: string | undefined) => string;
 
     getServicesProvidedLabel(type: string): string {
         return ServicesProvidedLabels[type as keyof typeof ServicesProvidedLabels] || type;
+    }
+
+    getStorageTypeLabel(type: string): string {
+        const labels: Record<string, string> = {
+            DIRECT_SHIP: 'Direct Ship',
+            THIRD_PARTY_WAREHOUSE: 'Third Party Warehouse',
+            OWN_WAREHOUSE: 'Own Warehouse',
+        };
+
+        return labels[type] || type;
+    }
+
+    getDocumentControlTypeLabel(type: string): string {
+        const labels: Record<string, string> = {
+            YES: 'Yes',
+            HARD_COPY: 'Hard Copy',
+            ECOPY: 'eCopy',
+            NO: 'No',
+            NA: 'N/A',
+        };
+
+        return labels[type] || type;
+    }
+
+    getSelectedStorageTypes(): string[] {
+        const configs = this.clientRecord?.productStorageConfigs;
+        if (!Array.isArray(configs) || configs.length === 0) {
+            return [];
+        }
+
+        return configs
+            .filter((c: any) => !!c?.isSelected)
+            .map((c: any) => this.getStorageTypeLabel(c.storageType))
+            .filter((v: string) => !!v);
+    }
+
+    getSopTrainingDeliveryText(): string {
+        const parts: string[] = [];
+        if (this.clientRecord?.sopTrainingDeliveryElectronically) {
+            parts.push('Electronically');
+        }
+        if (this.clientRecord?.sopTrainingDeliveryOnsite) {
+            parts.push('Onsite');
+        }
+
+        return parts.length > 0 ? parts.join(', ') : 'Not specified';
     }
 }

@@ -17,6 +17,7 @@ import { ProductSelectorComponent } from '../selectors/product-selector.componen
 import { ProductDetailFormComponent } from '../forms/product-detail-form.component';
 import { ProductFormService } from '../shared/services/product-form.service';
 import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutputs } from '../shared/interfaces';
+import { FormValidationDetails } from '@/app/features/clients/components/cir-forms/core/form-section.interface';
 
 @Component({
     selector: 'qc-product-form',
@@ -34,6 +35,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
             (productSelected)="onProductSelected($event)"
             (productCleared)="onProductCleared()"
             (validationChange)="onValidationChange($event)"
+            (validationDetailsChange)="onValidationDetailsChange($any($event))"
         />
         <div *ngIf="mode === ProductFormMode.BASIC_FORM" class="space-y-6">
             <div *ngIf="currentMode() === 'search'">
@@ -46,6 +48,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                     (productSelected)="onProductSelectedBasic($event)"
                     (productCleared)="onProductCleared()"
                     (validationChange)="onValidationChange($event)"
+                    (validationDetailsChange)="onValidationDetailsChange($any($event))"
                 />
             </div>
             <div *ngIf="currentMode() === 'display'">
@@ -128,6 +131,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                     [clientRecordId]="clientRecordId"
                     (productCreated)="onProductCreatedBasic($event)"
                     (validationChange)="onValidationChange($event)"
+                    (validationDetailsChange)="onValidationDetailsChange($any($event))"
                     (productUpdated)="onProductUpdatedBasic($event)"
                     (cancelled)="currentMode() === 'create' ? cancelCreate() : cancelEdit()"
                 />
@@ -144,6 +148,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
             [loading]="loading"
             (formSubmit)="onFormSubmit($event)"
             (validationChange)="onValidationChange($event)"
+            (validationDetailsChange)="onValidationDetailsChange($any($event))"
         />
     `,
 })
@@ -160,6 +165,7 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
@@ -173,6 +179,8 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     selectedProduct = signal<ProductResponseDto | null>(null);
     currentMode = signal<ProductCurrentMode>('search');
     touched = signal<boolean>(false);
+
+    private latestValidationDetails: FormValidationDetails = { isValid: true, errors: [] };
 
     readonly ProductFormMode = ProductFormMode;
 
@@ -222,7 +230,9 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     onProductSelected(product: ProductResponseDto): void {
         this.selectedProduct.set(product);
         this.productSelected.emit(product);
-        this.validationChange.emit(this.isValid());
+        this.latestValidationDetails = { isValid: this.isValid(), errors: [] };
+        this.validationChange.emit(this.latestValidationDetails.isValid);
+        this.validationDetailsChange.emit(this.latestValidationDetails);
     }
 
     onProductCleared(): void {
@@ -231,11 +241,19 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
             this.currentMode.set('search');
         }
         this.productCleared.emit();
-        this.validationChange.emit(this.isValid());
+        this.latestValidationDetails = { isValid: this.isValid(), errors: [] };
+        this.validationChange.emit(this.latestValidationDetails.isValid);
+        this.validationDetailsChange.emit(this.latestValidationDetails);
     }
 
     onValidationChange(isValid: boolean): void {
         this.validationChange.emit(isValid);
+    }
+
+    onValidationDetailsChange(details: FormValidationDetails): void {
+        this.latestValidationDetails = details;
+        this.validationChange.emit(details.isValid);
+        this.validationDetailsChange.emit(details);
     }
 
     onProductSelectedBasic(product: ProductResponseDto): void {

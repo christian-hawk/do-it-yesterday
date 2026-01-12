@@ -556,6 +556,11 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
                     description: 'Biological products and vaccines',
                 },
                 {
+                    value: GeneralOverviewType.VETERINARY_DRUG,
+                    label: 'Veterinary Drug',
+                    description: 'Veterinary pharmaceutical products',
+                },
+                {
                     value: GeneralOverviewType.SPECIAL_ACCESS_PROGRAM,
                     label: 'Special Access Program',
                     description: 'Special access programme products',
