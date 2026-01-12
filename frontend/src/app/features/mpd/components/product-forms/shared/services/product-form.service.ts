@@ -58,8 +58,11 @@ export class ProductFormService {
         return this.fb.group({
             productName: ['', [Validators.required, Validators.maxLength(255)]],
             alternateName: ['', [Validators.maxLength(255)]],
+            uicDescription: [''],
+            uicExpiry: [null],
             approvalLaunchNotes: [''],
             discontinuationNotes: [''],
+            generalComments: [''],
         });
     }
 
@@ -71,6 +74,8 @@ export class ProductFormService {
             productItemCode: ['', [Validators.maxLength(256)]],
             mraStatus: ['', [Validators.maxLength(256)]],
             picsStatus: ['', [Validators.maxLength(256)]],
+            uicDescription: [''],
+            uicExpiry: [null],
             qcGvpResponsibleForPv: [false],
             qcRegulatoryResponsibleForProductLifecycle: [false],
             size: [null, [Validators.min(0)]],
@@ -86,6 +91,7 @@ export class ProductFormService {
             discontinuationStatus: [null],
             approvalLaunchNotes: [''],
             discontinuationNotes: [''],
+            generalComments: [''],
         });
     }
 

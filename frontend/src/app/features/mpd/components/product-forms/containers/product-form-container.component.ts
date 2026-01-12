@@ -81,6 +81,15 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                         <div>{{ selectedProduct()?.picsStatus }}</div>
                     </div>
 
+                    <div *ngIf="selectedProduct()?.uicDescription" class="md:col-span-2">
+                        <label class="block text-sm mb-1">UIC Description</label>
+                        <div>{{ selectedProduct()?.uicDescription }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.uicExpiry">
+                        <label class="block text-sm mb-1">UIC Expiry</label>
+                        <div>{{ selectedProduct()?.uicExpiry | date: 'mediumDate' }}</div>
+                    </div>
+
                     <div *ngIf="selectedProduct()?.qcGvpResponsibleForPv !== undefined && selectedProduct()?.qcGvpResponsibleForPv !== null">
                         <label class="block text-sm mb-1">QC GVP Responsible for PV</label>
                         <div>{{ selectedProduct()?.qcGvpResponsibleForPv ? 'Yes' : 'No' }}</div>
@@ -101,6 +110,10 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                     <div *ngIf="selectedProduct()?.discontinuationNotes" class="md:col-span-2">
                         <label class="block text-sm mb-1">Discontinuation Notes</label>
                         <div>{{ selectedProduct()?.discontinuationNotes }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.generalComments" class="md:col-span-2">
+                        <label class="block text-sm mb-1">General Comments</label>
+                        <div>{{ selectedProduct()?.generalComments }}</div>
                     </div>
                 </div>
 

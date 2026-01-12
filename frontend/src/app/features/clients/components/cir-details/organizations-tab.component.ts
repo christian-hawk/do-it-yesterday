@@ -1,7 +1,7 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { forkJoin, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { from, of } from 'rxjs';
+import { catchError, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { OrganizationResponseDto, ContactWithRoleResponseDto } from '@qc/shared';
 import { EntityCacheService } from '../../../../core/services/entity-cache.service';
@@ -156,6 +156,8 @@ export class OrganizationsTabComponent implements OnInit {
     private clientRecordsService = inject(ClientRecordsService);
     private entityCacheService = inject(EntityCacheService);
 
+    private readonly CONTACT_REQUEST_CONCURRENCY = 3;
+
     @Input() clientRecordId!: string;
 
     isLoading = signal<boolean>(false);
@@ -173,26 +175,29 @@ export class OrganizationsTabComponent implements OnInit {
             .getOrganizationsForClient(this.clientRecordId)
             .pipe(
                 switchMap((organizations) => {
-                    this.organizations.set(Array.isArray(organizations) ? organizations : []);
+                    const orgList = Array.isArray(organizations) ? organizations : [];
+                    this.organizations.set(orgList);
 
-                    if (organizations.length === 0) {
+                    if (orgList.length === 0) {
                         return of(new Map());
                     }
 
-                    const contactRequests = organizations.map((org) =>
-                        this.entityCacheService.getOrganizationContacts(org.id).pipe(
-                            catchError(() => of([])),
-                            switchMap((contacts) => of({ orgId: org.id, contacts })),
+                    return from(orgList).pipe(
+                        mergeMap(
+                            (org) =>
+                                this.entityCacheService.getOrganizationContacts(org.id).pipe(
+                                    catchError(() => of([])),
+                                    map((contacts) => ({ orgId: org.id, contacts })),
+                                ),
+                            this.CONTACT_REQUEST_CONCURRENCY,
                         ),
-                    );
-
-                    return forkJoin(contactRequests).pipe(
-                        switchMap((results) => {
+                        toArray(),
+                        map((results) => {
                             const contactsMap = new Map<string, ContactWithRole[]>();
                             results.forEach((result) => {
                                 contactsMap.set(result.orgId, result.contacts);
                             });
-                            return of(contactsMap);
+                            return contactsMap;
                         }),
                     );
                 }),

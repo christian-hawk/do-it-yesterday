@@ -70,6 +70,42 @@ import { ProductResponseDto } from '@qc/shared/dto';
                         <label class="block opacity-50 mb-1">MRA Status</label>
                         <div class="">{{ product.mraStatus || 'N/A' }}</div>
                     </div>
+
+                    <div *ngIf="product.uicDescription" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">UIC Description</label>
+                        <div class="">{{ product.uicDescription }}</div>
+                    </div>
+                    <div *ngIf="product.uicExpiry">
+                        <label class="block opacity-50 mb-1">UIC Expiry</label>
+                        <div class="">{{ product.uicExpiry | date: 'mediumDate' }}</div>
+                    </div>
+
+                    <div *ngIf="product.qcGvpResponsibleForPv !== undefined && product.qcGvpResponsibleForPv !== null">
+                        <label class="block opacity-50 mb-1">QC GVP Responsible for PV</label>
+                        <div class="">{{ product.qcGvpResponsibleForPv ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div
+                        *ngIf="
+                            product.qcRegulatoryResponsibleForProductLifecycle !== undefined &&
+                            product.qcRegulatoryResponsibleForProductLifecycle !== null
+                        "
+                    >
+                        <label class="block opacity-50 mb-1">QC Regulatory Responsible for Product Lifecycle</label>
+                        <div class="">{{ product.qcRegulatoryResponsibleForProductLifecycle ? 'Yes' : 'No' }}</div>
+                    </div>
+
+                    <div *ngIf="product.approvalLaunchNotes" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">Approval/Launch Notes</label>
+                        <div class="">{{ product.approvalLaunchNotes }}</div>
+                    </div>
+                    <div *ngIf="product.discontinuationNotes" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">Discontinuation Notes</label>
+                        <div class="">{{ product.discontinuationNotes }}</div>
+                    </div>
+                    <div *ngIf="product.generalComments" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">General Comments</label>
+                        <div class="">{{ product.generalComments }}</div>
+                    </div>
                 </div>
             </div>
             <ng-template #noData>

@@ -21,6 +21,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { CheckboxModule } from 'primeng/checkbox';
+import { CalendarModule } from 'primeng/calendar';
 import { Subject, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
@@ -58,6 +59,7 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
         ButtonModule,
         MessageModule,
         CheckboxModule,
+        CalendarModule,
         ProductOrganizationRolesComponent,
         ProductTestingRequirementsComponent,
         ProductSampleRequirementsComponent,
@@ -155,6 +157,27 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                     <label>QC Regulatory Responsible for Product Lifecycle</label>
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">UIC Description</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="uicDescription"
+                                placeholder="UIC description"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">UIC Expiry</label>
+                            <p-calendar
+                                formControlName="uicExpiry"
+                                dateFormat="yy-mm-dd"
+                                [showIcon]="true"
+                                styleClass="w-full"
+                            />
                         </div>
                         <ng-container *ngIf="!basicMode">
                             <div>
@@ -307,6 +330,17 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                 pInputTextarea
                                 formControlName="discontinuationNotes"
                                 placeholder="Discontinuation details (if applicable)"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">General Comments</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="generalComments"
+                                placeholder="General comments"
                                 rows="2"
                                 class="w-full"
                             ></textarea>

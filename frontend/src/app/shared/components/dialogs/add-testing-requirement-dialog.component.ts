@@ -21,6 +21,9 @@ export interface TestingRequirementData {
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
+    testRevision?: string;
+    testValidation?: string;
+    testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
 }
@@ -126,6 +129,37 @@ export interface TestingRequirementData {
                         </div>
                     </div>
 
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block mb-2">Test Revision</label>
+                            <input
+                                pInputText
+                                formControlName="testRevision"
+                                placeholder="e.g. Rev A"
+                                class="w-full"
+                            />
+                        </div>
+                        <div>
+                            <label class="block mb-2">Test Validation</label>
+                            <input
+                                pInputText
+                                formControlName="testValidation"
+                                placeholder="e.g. Validated"
+                                class="w-full"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block mb-2">Test Validation Approval Date</label>
+                        <p-calendar
+                            formControlName="testValidationApprovalDate"
+                            dateFormat="yy-mm-dd"
+                            [showIcon]="true"
+                            styleClass="w-full"
+                        />
+                    </div>
+
                     <div>
                         <label class="block mb-2">Exemption Notes</label>
                         <textarea
@@ -218,6 +252,9 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
             uicExemptReason: [''],
             uiCertExpiryDate: [''],
             certificateValidationDate: [''],
+            testRevision: [''],
+            testValidation: [''],
+            testValidationApprovalDate: [''],
             exemptionNotes: [''],
             comments: [''],
         });
@@ -244,6 +281,9 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 uicExemptReason: this.initialData.uicExemptReason,
                 uiCertExpiryDate: this.initialData.uiCertExpiryDate,
                 certificateValidationDate: this.initialData.certificateValidationDate,
+                testRevision: this.initialData.testRevision,
+                testValidation: this.initialData.testValidation,
+                testValidationApprovalDate: this.initialData.testValidationApprovalDate,
                 exemptionNotes: this.initialData.exemptionNotes,
                 comments: this.initialData.comments,
             });
@@ -269,6 +309,9 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 uicExemptReason: formValue.uicExemptReason,
                 uiCertExpiryDate: formValue.uiCertExpiryDate,
                 certificateValidationDate: formValue.certificateValidationDate,
+                testRevision: formValue.testRevision,
+                testValidation: formValue.testValidation,
+                testValidationApprovalDate: formValue.testValidationApprovalDate,
                 exemptionNotes: formValue.exemptionNotes,
                 comments: formValue.comments,
             };
