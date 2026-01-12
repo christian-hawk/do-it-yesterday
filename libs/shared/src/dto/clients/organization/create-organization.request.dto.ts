@@ -169,4 +169,12 @@ export class CreateOrganizationRequestDto {
     @IsString()
     @MaxLength(1000)
     sampleRetentionComments?: string;
+
+    /**
+     * Additional Licensable Activities (free text)
+     * @example 'Importer, Distributor'
+     */
+    @IsOptional()
+    @IsString()
+    additionalLicensableActivities?: string;
 }

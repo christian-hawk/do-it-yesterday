@@ -13,7 +13,7 @@ import {
     ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup } from '@angular/forms';
+import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { DropdownModule } from 'primeng/dropdown';
@@ -21,6 +21,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { CheckboxModule } from 'primeng/checkbox';
+import { CalendarModule } from 'primeng/calendar';
 import { Subject, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
@@ -38,6 +39,7 @@ import { ProductApprovedCarriersComponent } from '../sections/product-approved-c
 import { ProductSpecificationsComponent } from '../sections/product-specifications.component';
 import { ProductPackagingComponentsComponent } from '../sections/product-packaging-components.component';
 import { ProductBatchRecordsComponent } from '../sections/product-batch-records.component';
+import { FormFieldError, FormValidationDetails } from '@/app/features/clients/components/cir-forms/core/form-section.interface';
 import { ProductDeviationsComponent } from '../sections/product-deviations.component';
 import { ProductChangeControlFormsComponent } from '../sections/product-change-control-forms.component';
 import { ProductFormService } from '../shared/services/product-form.service';
@@ -57,6 +59,7 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
         ButtonModule,
         MessageModule,
         CheckboxModule,
+        CalendarModule,
         ProductOrganizationRolesComponent,
         ProductTestingRequirementsComponent,
         ProductSampleRequirementsComponent,
@@ -154,6 +157,27 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                     <label>QC Regulatory Responsible for Product Lifecycle</label>
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">UIC Description</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="uicDescription"
+                                placeholder="UIC description"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">UIC Expiry</label>
+                            <p-calendar
+                                formControlName="uicExpiry"
+                                dateFormat="yy-mm-dd"
+                                [showIcon]="true"
+                                styleClass="w-full"
+                            />
                         </div>
                         <ng-container *ngIf="!basicMode">
                             <div>
@@ -310,6 +334,17 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                 class="w-full"
                             ></textarea>
                         </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">General Comments</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="generalComments"
+                                placeholder="General comments"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -443,6 +478,7 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
     @Output() productCreated = new EventEmitter<ProductResponseDto>();
     @Output() cancelled = new EventEmitter<void>();
@@ -476,6 +512,16 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
             this.validationChange.emit(this.form.valid);
+            this.emitValidationDetails();
+        });
+
+        const validateAllHandler = () => {
+            this.markAsTouched();
+            this.emitValidationDetails();
+        };
+        document.addEventListener('validateAllForms', validateAllHandler as EventListener);
+        this.destroy$.subscribe(() => {
+            document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
         });
 
         this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((currentValue) => {
@@ -804,6 +850,58 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
     markAsTouched(): void {
         this.validationService.markAllFieldsAsTouched(this.form);
+    }
+
+    private emitValidationDetails(): void {
+        const details: FormValidationDetails = {
+            isValid: this.form.valid,
+            errors: [...this.collectControlErrors(this.form), ...this.collectServerFieldErrors()],
+        };
+
+        // De-dupe by field+message
+        const seen = new Set<string>();
+        details.errors = details.errors.filter((e) => {
+            const key = `${e.field}::${e.message}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+
+        this.validationDetailsChange.emit(details);
+    }
+
+    private collectControlErrors(control: AbstractControl, path: string = ''): FormFieldError[] {
+        if (control instanceof FormGroup) {
+            const results: FormFieldError[] = [];
+            for (const key of Object.keys(control.controls)) {
+                const child = control.controls[key];
+                const childPath = path ? `${path}.${key}` : key;
+                results.push(...this.collectControlErrors(child, childPath));
+            }
+            return results;
+        }
+
+        if (control instanceof FormArray) {
+            return control.controls.flatMap((child, index) => {
+                const childPath = path ? `${path}[${index}]` : `[${index}]`;
+                return this.collectControlErrors(child, childPath);
+            });
+        }
+
+        if (control instanceof FormControl) {
+            if (!control.touched || !control.errors) return [];
+            const message = this.validationService.getFieldError(control) || 'This field has an error';
+            return [{ field: path, message }];
+        }
+
+        return [];
+    }
+
+    private collectServerFieldErrors(): FormFieldError[] {
+        const errors = this.serverFieldErrors();
+        return Object.entries(errors)
+            .filter(([, msg]) => typeof msg === 'string' && msg.trim().length > 0)
+            .map(([field, message]) => ({ field, message }));
     }
 
     onSave(): void {

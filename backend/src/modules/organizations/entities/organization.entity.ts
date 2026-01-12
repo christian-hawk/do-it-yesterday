@@ -115,6 +115,10 @@ export class OrganizationEntity {
     @Column({ nullable: true })
     sampleRetentionComments: string;
 
+    @ApiProperty({ description: 'Additional Licensable Activities (free text)', example: 'Importer, Distributor' })
+    @Column({ type: 'text', nullable: true, name: 'additional_licensable_activities' })
+    additionalLicensableActivities: string;
+
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;

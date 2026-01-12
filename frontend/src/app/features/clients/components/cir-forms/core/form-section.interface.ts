@@ -20,6 +20,16 @@ export interface FormSectionComponent {
     resetForm(): void;
 }
 
+export interface FormFieldError {
+    field: string;
+    message: string;
+}
+
+export interface FormValidationDetails {
+    isValid: boolean;
+    errors: FormFieldError[];
+}
+
 export interface NavigationItem {
     id: string;
     title: string;

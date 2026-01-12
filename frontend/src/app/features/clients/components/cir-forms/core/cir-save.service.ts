@@ -14,7 +14,7 @@ export class CirSaveService {
         private formManagerService: FormManagerService,
         private clientRecordsService: ClientRecordsService,
         private associationService: CirAssociationService,
-    ) {}
+    ) { }
 
     async saveRecord(isCreating: boolean, editingRecordId?: string | null): Promise<any> {
         const formData = this.formManagerService.getFormData();
@@ -711,6 +711,10 @@ export class CirSaveService {
             cleanedData.warehouseContactId = null;
         }
 
+        if (!Array.isArray(cleanedData.contacts)) {
+            cleanedData.contacts = [];
+        }
+
         let savedConfig: any;
         if (cleanedData.id) {
             const { id, ...dataWithoutId } = cleanedData;
@@ -771,7 +775,7 @@ export class CirSaveService {
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 
     private async enrichComplaintsConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -795,7 +799,7 @@ export class CirSaveService {
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 
     private async enrichTempExcursionConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -813,10 +817,10 @@ export class CirSaveService {
                     if (org) {
                         enrichedData.intakeOrganization = org;
                     }
-                } catch (error) {}
+                } catch (error) { }
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 }

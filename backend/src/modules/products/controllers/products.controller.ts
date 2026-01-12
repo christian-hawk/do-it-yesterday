@@ -30,7 +30,7 @@ import {
     UpdateProductRequestDto,
     ProductResponseDto,
     ProductOrganizationRoleResponseDto,
-    CreateApprovedCarrierRequestDto, 
+    CreateApprovedCarrierRequestDto,
     UpdateApprovedCarrierRequestDto
 } from '@qc/shared/dto/backend';
 import { ProductService } from '../services/products.service';
@@ -340,6 +340,33 @@ export class ProductController {
             ...products,
             items: plainToInstance(ProductResponseDto, products.items),
         };
+    }
+
+    @Post('organization-roles/batch')
+    @ApiOperation({ summary: 'Get organization roles for multiple products' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                productIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+            },
+            required: ['productIds'],
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'Organization roles retrieved successfully',
+        type: [ProductOrganizationRoleResponseDto],
+    })
+    async getOrganizationRolesBatch(
+        @Body() body: { productIds: string[] },
+    ): Promise<ProductOrganizationRoleResponseDto[]> {
+        if (!Array.isArray(body?.productIds) || body.productIds.length === 0) {
+            throw new BadRequestException('productIds must be a non-empty array');
+        }
+
+        const roles = await this.productOrganizationRoleService.findByProductIds(body.productIds);
+        return plainToInstance(ProductOrganizationRoleResponseDto, roles);
     }
 
     @Get(':id')

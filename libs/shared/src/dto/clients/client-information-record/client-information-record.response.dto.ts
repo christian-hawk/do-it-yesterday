@@ -144,6 +144,13 @@ export class ClientInformationRecordResponseDto {
     brandManager: string;
 
     /**
+     * Reference number for the Client Quality Manual
+     * @example 'QM32'
+     */
+    @Expose()
+    clientQualityManualReferenceNumber: string;
+
+    /**
      * Method of document delivery to client
      * @example 'Hard Copy'
      */
@@ -177,6 +184,41 @@ export class ClientInformationRecordResponseDto {
      */
     @Expose()
     sopTrainingArrangedBy: string;
+
+    /**
+     * SOP training provided to client
+     * @example true
+     */
+    @Expose()
+    sopTrainingProvided: boolean;
+
+    /**
+     * GMP training provided to client
+     * @example false
+     */
+    @Expose()
+    gmpTrainingProvided: boolean;
+
+    /**
+     * GMP training delivered electronically
+     * @example false
+     */
+    @Expose()
+    gmpTrainingDeliveryElectronically: boolean;
+
+    /**
+     * GMP training delivered onsite
+     * @example false
+     */
+    @Expose()
+    gmpTrainingDeliveryOnsite: boolean;
+
+    /**
+     * Who sends/arranges the GMP training
+     * @example 'QCO'
+     */
+    @Expose()
+    gmpTrainingArrangedBy: string;
 
     /**
      * Timestamp when the record was created

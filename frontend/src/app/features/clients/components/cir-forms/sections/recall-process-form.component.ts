@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -91,6 +91,11 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
 export class RecallProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.RECALL_PROCESS;
 
+    initialEmergencyContact1: any = null;
+    initialEmergencyContact2: any = null;
+    initialReportingToHcContact: any = null;
+    initialFollowUpToHcContact: any = null;
+
     @ViewChild('emergencyContact1Selector') emergencyContact1Selector!: ContactSelectorComponent;
     @ViewChild('emergencyContact2Selector') emergencyContact2Selector!: ContactSelectorComponent;
     @ViewChild('reportingToHcContactSelector') reportingToHcContactSelector!: ContactSelectorComponent;
@@ -109,86 +114,74 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
 
     override ngOnInit(): void {
         super.ngOnInit();
+        this.refreshInitialContactInputs();
     }
 
-    get initialEmergencyContact1(): any {
-        return this.initialData?.emergencyContact1Id ? { id: this.initialData.emergencyContact1Id } : null;
+    override ngOnChanges(changes: SimpleChanges): void {
+        super.ngOnChanges(changes);
+        if (changes['initialData']) {
+            this.refreshInitialContactInputs();
+        }
     }
 
-    get initialEmergencyContact2(): any {
-        return this.initialData?.emergencyContact2Id ? { id: this.initialData.emergencyContact2Id } : null;
-    }
+    private refreshInitialContactInputs(): void {
+        const e1 = this.initialData?.emergencyContact1Id || null;
+        const e2 = this.initialData?.emergencyContact2Id || null;
+        const r = this.initialData?.reportingToHcContactId || null;
+        const f = this.initialData?.followUpToHcContactId || null;
 
-    get initialReportingToHcContact(): any {
-        return this.initialData?.reportingToHcContactId ? { id: this.initialData.reportingToHcContactId } : null;
-    }
-
-    get initialFollowUpToHcContact(): any {
-        return this.initialData?.followUpToHcContactId ? { id: this.initialData.followUpToHcContactId } : null;
+        this.initialEmergencyContact1 = e1 ? { id: e1 } : null;
+        this.initialEmergencyContact2 = e2 ? { id: e2 } : null;
+        this.initialReportingToHcContact = r ? { id: r } : null;
+        this.initialFollowUpToHcContact = f ? { id: f } : null;
     }
 
     onEmergencyContact1Selected(contact: any): void {
         this.form.patchValue({
             emergencyContact1Id: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact1Cleared(): void {
         this.form.patchValue({
             emergencyContact1Id: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact2Selected(contact: any): void {
         this.form.patchValue({
             emergencyContact2Id: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact2Cleared(): void {
         this.form.patchValue({
             emergencyContact2Id: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onReportingToHcContactSelected(contact: any): void {
         this.form.patchValue({
             reportingToHcContactId: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onReportingToHcContactCleared(): void {
         this.form.patchValue({
             reportingToHcContactId: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onFollowUpToHcContactSelected(contact: any): void {
         this.form.patchValue({
             followUpToHcContactId: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onFollowUpToHcContactCleared(): void {
         this.form.patchValue({
             followUpToHcContactId: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact1ValidationChange(isValid: boolean): void {

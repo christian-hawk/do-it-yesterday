@@ -89,6 +89,14 @@ export class ClientInformationRecordEntity {
     })
     documentControlToClient: DocumentControlType;
 
+    @ApiProperty({ description: 'Reference number for the Client Quality Manual' })
+    @Column({ type: 'varchar', length: 50, nullable: true, name: 'client_quality_manual_reference_number' })
+    clientQualityManualReferenceNumber: string;
+
+    @ApiProperty({ description: 'SOP training provided' })
+    @Column({ type: 'boolean', default: false, name: 'sop_training_provided' })
+    sopTrainingProvided: boolean;
+
     @ApiProperty({ description: 'SOP training delivered electronically' })
     @Column({ type: 'boolean', default: false, name: 'sop_training_delivery_electronically' })
     sopTrainingDeliveryElectronically: boolean;
@@ -100,6 +108,22 @@ export class ClientInformationRecordEntity {
     @ApiProperty({ description: 'Who sends/arranges the training' })
     @Column({ type: 'varchar', length: 255, nullable: true, name: 'sop_training_arranged_by' })
     sopTrainingArrangedBy: string;
+
+    @ApiProperty({ description: 'GMP training provided' })
+    @Column({ type: 'boolean', default: false, name: 'gmp_training_provided' })
+    gmpTrainingProvided: boolean;
+
+    @ApiProperty({ description: 'GMP training delivered electronically' })
+    @Column({ type: 'boolean', default: false, name: 'gmp_training_delivery_electronically' })
+    gmpTrainingDeliveryElectronically: boolean;
+
+    @ApiProperty({ description: 'GMP training delivered onsite' })
+    @Column({ type: 'boolean', default: false, name: 'gmp_training_delivery_onsite' })
+    gmpTrainingDeliveryOnsite: boolean;
+
+    @ApiProperty({ description: 'Who sends/arranges the GMP training' })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'gmp_training_arranged_by' })
+    gmpTrainingArrangedBy: string;
 
     @ApiProperty({ description: 'Document Control Contact ID' })
     @Column({ type: 'uuid', nullable: true, name: 'document_control_to_client_contact_id' })

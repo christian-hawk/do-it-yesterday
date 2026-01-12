@@ -1,6 +1,6 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { catchError, forkJoin } from 'rxjs';
+import { catchError } from 'rxjs';
 import { of } from 'rxjs';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ProductResponseDto } from '@qc/shared';
@@ -144,25 +144,34 @@ export class ProductsTabComponent implements OnInit {
             return;
         }
 
-        const organizationRequests = products.map((product) =>
-            this.clientRecordsService.getProductOrganizationRoles(product.id).pipe(catchError(() => of([]))),
-        );
+        const productIds = products.map((p) => p.id).filter((id) => !!id);
+        this.clientRecordsService
+            .getProductOrganizationRolesBatch(productIds)
+            .pipe(catchError(() => of([])))
+            .subscribe({
+                next: (allRoles: any[]) => {
+                    const rolesByProductId = new Map<string, any[]>();
+                    for (const role of allRoles || []) {
+                        const key = role?.productId;
+                        if (!key) continue;
+                        const arr = rolesByProductId.get(key) || [];
+                        arr.push(role);
+                        rolesByProductId.set(key, arr);
+                    }
 
-        forkJoin(organizationRequests).subscribe({
-            next: (organizationRolesArray) => {
-                const productsWithOrganizations = products.map((product, index) => ({
-                    ...product,
-                    organizationRoles: this.dedupeOrganizationRoles(organizationRolesArray[index] || []),
-                }));
-                this.products.set(productsWithOrganizations);
-                this.isLoading.set(false);
-            },
-            error: (error) => {
-                console.error('Error loading organization roles:', error);
-                this.products.set(products);
-                this.isLoading.set(false);
-            },
-        });
+                    const productsWithOrganizations = products.map((product) => ({
+                        ...product,
+                        organizationRoles: this.dedupeOrganizationRoles(rolesByProductId.get(product.id) || []),
+                    }));
+                    this.products.set(productsWithOrganizations);
+                    this.isLoading.set(false);
+                },
+                error: (error) => {
+                    console.error('Error loading organization roles:', error);
+                    this.products.set(products);
+                    this.isLoading.set(false);
+                },
+            });
     }
 
     private dedupeOrganizationRoles(roles: Array<{ id: string; organizationName: string; roleType: string; isPrimaryForRole: boolean }>): Array<{ id: string; organizationName: string; roleType: string; isPrimaryForRole: boolean }> {

@@ -14,31 +14,31 @@ import { ReturnsProcessConfigResponseDto } from '@qc/shared';
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-sm mb-1">Does Client have a NO RETURN Policy?</label>
-                        <div class="text-gray-900">{{ config.hasNoReturnPolicy ? 'Yes' : 'No' }}</div>
+                        <label class="block text-xs uppercase tracking-wide text-gray-500">Does Client have a NO RETURN Policy?</label>
+                        <div class="text-sm font-medium text-gray-900">{{ config.hasNoReturnPolicy ? 'Yes' : 'No' }}</div>
                     </div>
                     <div>
-                        <label class="block text-sm mb-1">Is the 3PL/Warehouse's Returns Form Used?</label>
-                        <div class="text-gray-900">{{ config.usesWarehouseReturnsForm ? 'Yes' : 'No' }}</div>
+                        <label class="block text-xs uppercase tracking-wide text-gray-500">Is the 3PL/Warehouse's Returns Form Used?</label>
+                        <div class="text-sm font-medium text-gray-900">{{ config.usesWarehouseReturnsForm ? 'Yes' : 'No' }}</div>
                     </div>
                 </div>
 
                 <div *ngIf="config.noReturnPolicyComments" class="mt-6">
-                    <label class="block text-sm mb-1">NO RETURN Policy Comments</label>
-                    <div class="text-gray-900 bg-gray-50 p-3 rounded border">{{ config.noReturnPolicyComments }}</div>
+                    <label class="block text-xs uppercase tracking-wide text-gray-500">NO RETURN Policy Comments</label>
+                    <div class="text-sm font-medium text-gray-900 bg-gray-50 p-3 rounded border whitespace-pre-wrap">{{ config.noReturnPolicyComments }}</div>
                 </div>
 
                 <div *ngIf="config.warehouseReturnsFormComments" class="mt-6">
-                    <label class="block text-sm mb-1">Warehouse Returns Form Comments</label>
-                    <div class="text-gray-900 bg-gray-50 p-3 rounded border">
+                    <label class="block text-xs uppercase tracking-wide text-gray-500">Warehouse Returns Form Comments</label>
+                    <div class="text-sm font-medium text-gray-900 bg-gray-50 p-3 rounded border whitespace-pre-wrap">
                         {{ config.warehouseReturnsFormComments }}
                     </div>
                 </div>
 
-                <div *ngIf="config.notes" class="mt-6">
-                    <label class="block text-sm mb-1">Notes</label>
-                    <div class="text-gray-900 bg-gray-50 p-3 rounded border whitespace-pre-wrap">
-                        {{ config.notes }}
+                <div class="mt-6">
+                    <label class="block text-xs uppercase tracking-wide text-gray-500">Notes</label>
+                    <div class="text-sm font-medium text-gray-900 bg-gray-50 p-3 rounded border whitespace-pre-wrap">
+                        {{ config.notes || 'Not specified' }}
                     </div>
                 </div>
             </div>
