@@ -27,6 +27,7 @@ import { DestructionProcessConfigEntity } from './destruction-process-config.ent
 import { MedicalDeviceReleaseConfigEntity } from './medical-device-release-config.entity';
 import { MandatoryProblemReportingConfigEntity } from './mandatory-problem-reporting-config.entity';
 import { ShippingProcessConfigEntity } from './shipping-process-config.entity';
+import { RegulatoryDetailsEntity } from './regulatory-details.entity';
 import { ProductEntity } from '@qc/modules/products/entities';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { UserEntity } from '@qc/modules/users/entities';
@@ -194,6 +195,9 @@ export class ClientInformationRecordEntity {
 
     @OneToMany(() => MandatoryProblemReportingConfigEntity, (config) => config.clientInformationRecord)
     mandatoryProblemReportingConfigs: MandatoryProblemReportingConfigEntity[];
+
+    @OneToMany(() => RegulatoryDetailsEntity, (details) => details.clientInformationRecord)
+    regulatoryDetails: RegulatoryDetailsEntity[];
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp' })

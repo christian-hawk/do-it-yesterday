@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, IsUUID, ValidateIf, IsArray } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID, ValidateIf, IsArray, IsBoolean } from 'class-validator';
 import { SopRelationshipDto } from '../complaints-process-config/sop-relationship.dto';
 
 export class CreatePvProcessConfigRequestDto {
@@ -46,6 +46,14 @@ export class CreatePvProcessConfigRequestDto {
     @ValidateIf((o) => o.literatureSearchOrganizationId !== '' && o.literatureSearchOrganizationId != null)
     @IsUUID()
     literatureSearchOrganizationId?: string;
+
+    @IsOptional()
+    @IsBoolean()
+    qncConductingGvpSelfInspection?: boolean;
+
+    @IsOptional()
+    @IsString()
+    gvpSelfInspectionFrequency?: string;
 
     /**
      * Notes on PV process

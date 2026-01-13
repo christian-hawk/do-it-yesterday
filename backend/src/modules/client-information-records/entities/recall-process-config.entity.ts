@@ -5,11 +5,13 @@ import {
     Entity,
     JoinColumn,
     ManyToOne,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
     DeleteDateColumn,
 } from 'typeorm';
 import { ClientInformationRecordEntity } from './client-information-record.entity';
+import { RecallProcessConfigSopEntity } from './recall-process-config-sop.entity';
 
 @Entity('recall_process_configs')
 export class RecallProcessConfigEntity {
@@ -56,4 +58,7 @@ export class RecallProcessConfigEntity {
     @ApiProperty({ description: 'Timestamp when the record was deleted (soft delete)' })
     @DeleteDateColumn({ type: 'timestamp', nullable: true })
     deletedAt: Date | null;
+
+    @OneToMany(() => RecallProcessConfigSopEntity, (configSop) => configSop.recallProcessConfig)
+    recallProcessConfigSops: RecallProcessConfigSopEntity[];
 }

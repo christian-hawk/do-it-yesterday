@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsBoolean, IsUUID, MaxLength, ValidateIf, IsArray } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsUUID, MaxLength, ValidateIf, IsArray, IsInt } from 'class-validator';
 import { SopRelationshipDto } from './sop-relationship.dto';
 
 export class CreateComplaintsProcessConfigRequestDto {
@@ -45,6 +45,14 @@ export class CreateComplaintsProcessConfigRequestDto {
     @IsString()
     @MaxLength(100)
     investigationReportFrom?: string;
+
+    @IsOptional()
+    @IsInt()
+    investigationReportDueDays?: number;
+
+    @IsOptional()
+    @IsInt()
+    zenProjectDueDays?: number;
 
     @IsOptional()
     @IsString()

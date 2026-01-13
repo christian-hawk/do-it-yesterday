@@ -13,6 +13,7 @@ import {
 import { ComplaintsProcessConfigSopEntity } from '../../client-information-records/entities/complaints-process-config-sop.entity';
 import { PvProcessConfigSopEntity } from '../../client-information-records/entities/pv-process-config-sop.entity';
 import { WarehouseDetailsEntity } from '@qc/modules/warehouses/entities';
+import { RecallProcessConfigSopEntity } from '../../client-information-records/entities/recall-process-config-sop.entity';
 
 @Entity('sops')
 export class SopEntity {
@@ -89,4 +90,7 @@ export class SopEntity {
 
     @OneToMany(() => PvProcessConfigSopEntity, (configSop) => configSop.sop)
     pvProcessConfigSops: PvProcessConfigSopEntity[];
+
+    @OneToMany(() => RecallProcessConfigSopEntity, (configSop) => configSop.sop)
+    recallProcessConfigSops: RecallProcessConfigSopEntity[];
 }

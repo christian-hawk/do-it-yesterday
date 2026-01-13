@@ -5,7 +5,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class RecallProcessConfigService {
-    constructor(private readonly recallProcessConfigRepository: RecallProcessConfigRepository) {}
+    constructor(private readonly recallProcessConfigRepository: RecallProcessConfigRepository) { }
 
     /**
      * Creates a new recall process configuration
@@ -54,8 +54,9 @@ export class RecallProcessConfigService {
      * @throws NotFoundException - When recall process configuration is not found
      */
     async findOne(id: string): Promise<RecallProcessConfigEntity> {
-        const recallConfig = await this.recallProcessConfigRepository.findOne({
+        const recallConfig = await this.recallProcessConfigRepository.findOneExtended({
             where: { id },
+            relations: ['clientInformationRecord', 'recallProcessConfigSops', 'recallProcessConfigSops.sop'],
         });
 
         if (!recallConfig) {
@@ -87,5 +88,23 @@ export class RecallProcessConfigService {
     async remove(id: string): Promise<void> {
         const recallConfig = await this.findOne(id);
         await this.recallProcessConfigRepository.delete(id);
+    }
+
+    /**
+     * Transforms a recall process config entity to DTO format
+     * Converts recallProcessConfigSops array to sops array
+     * @param entity - The recall process config entity
+     * @returns The transformed object ready for DTO serialization
+     */
+    transformEntityToDto(entity: any): any {
+        const transformed = { ...entity };
+        if (entity.recallProcessConfigSops) {
+            transformed.sops = entity.recallProcessConfigSops.map((configSop: any) => ({
+                sop: configSop.sop,
+                relationshipId: configSop.id,
+            }));
+            delete transformed.recallProcessConfigSops;
+        }
+        return transformed;
     }
 }

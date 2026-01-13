@@ -17,3 +17,4 @@ export * from './mandatory-problem-reporting-config';
 export * from './complaints-process-config';
 export * from './destruction-process-config';
 export * from './disposition-process-config';
+export * from './regulatory-details';

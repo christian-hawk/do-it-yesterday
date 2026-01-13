@@ -19,6 +19,7 @@ export class RecallProcessConfigRepository extends BaseRepository<RecallProcessC
     async findByClientInformationRecordId(clientInformationRecordId: string): Promise<RecallProcessConfigEntity[]> {
         return await this.find({
             where: { clientInformationRecordId },
+            relations: ['clientInformationRecord', 'recallProcessConfigSops', 'recallProcessConfigSops.sop'],
             order: { createdAt: 'DESC' },
         });
     }
@@ -30,6 +31,7 @@ export class RecallProcessConfigRepository extends BaseRepository<RecallProcessC
     ): Promise<{ data: RecallProcessConfigEntity[]; total: number }> {
         const [data, total] = await this.findAndCount({
             where: { clientInformationRecordId },
+            relations: ['clientInformationRecord', 'recallProcessConfigSops', 'recallProcessConfigSops.sop'],
             order: { createdAt: 'DESC' },
             skip: (page - 1) * limit,
             take: limit,

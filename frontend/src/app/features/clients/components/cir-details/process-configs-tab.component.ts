@@ -19,6 +19,7 @@ import {
     ComplaintsProcessConfigResponseDto,
     PvProcessConfigResponseDto,
     RecallProcessConfigResponseDto,
+    RegulatoryDetailsResponseDto,
     ReturnsProcessConfigResponseDto,
     DestructionProcessConfigResponseDto,
     MedicalDeviceReleaseConfigResponseDto,
@@ -50,6 +51,38 @@ import {
             </div>
 
             <div *ngIf="!isLoading()">
+                <div *ngIf="regulatoryDetails()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc mb-6">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-xl font-semibold text-gray-800">Regulatory Details</h3>
+                    </div>
+                    <div class="p-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">QC Manages Product Life Cycle</label>
+                                <div class="text-sm font-medium text-gray-900">{{ regulatoryDetails()?.qcManagesProductLifeCycle ? 'Yes' : 'No' }}</div>
+                            </div>
+                            <div>
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">QC Reviews Master Documents</label>
+                                <div class="text-sm font-medium text-gray-900">{{ regulatoryDetails()?.qcReviewsMasterDocuments ? 'Yes' : 'No' }}</div>
+                            </div>
+                            <div>
+                                <label class="block text-xs uppercase tracking-wide text-gray-500">QC Manages DEL</label>
+                                <div class="text-sm font-medium text-gray-900">{{ regulatoryDetails()?.qcManagesDel ? 'Yes' : 'No' }}</div>
+                            </div>
+                        </div>
+
+                        <div *ngIf="regulatoryDetails()?.comments" class="mt-6">
+                            <label class="block text-xs uppercase tracking-wide text-gray-500">Comments</label>
+                            <div class="text-sm font-medium text-gray-900 bg-gray-50 p-3 rounded border whitespace-pre-wrap">{{ regulatoryDetails()?.comments }}</div>
+                        </div>
+
+                        <div *ngIf="regulatoryDetails()?.notes" class="mt-6">
+                            <label class="block text-xs uppercase tracking-wide text-gray-500">Notes</label>
+                            <div class="text-sm font-medium text-gray-900 bg-gray-50 p-3 rounded border whitespace-pre-wrap">{{ regulatoryDetails()?.notes }}</div>
+                        </div>
+                    </div>
+                </div>
+
                 <qc-disposition-process-config [config]="dispositionConfig()"> </qc-disposition-process-config>
 
                 <div *ngFor="let config of hcLotReleaseConfigs()">
@@ -94,6 +127,7 @@ export class ProcessConfigsTabComponent implements OnInit {
     complaintsProcessConfig = signal<ComplaintsProcessConfigResponseDto | null>(null);
     pvProcessConfig = signal<PvProcessConfigResponseDto | null>(null);
     recallProcessConfig = signal<RecallProcessConfigResponseDto | null>(null);
+    regulatoryDetails = signal<RegulatoryDetailsResponseDto | null>(null);
     returnsProcessConfig = signal<ReturnsProcessConfigResponseDto | null>(null);
     destructionProcessConfig = signal<DestructionProcessConfigResponseDto | null>(null);
     medicalDeviceReleaseConfig = signal<MedicalDeviceReleaseConfigResponseDto | null>(null);
@@ -112,6 +146,7 @@ export class ProcessConfigsTabComponent implements OnInit {
         this.isLoading.set(true);
 
         const processConfigs$ = forkJoin({
+            clientRecord: this.clientRecordsService.getClientRecord(this.clientRecordId).pipe(catchError(() => of(null))),
             dispositionConfig: this.clientRecordsService
                 .getDispositionProcessConfig(this.clientRecordId)
                 .pipe(catchError(() => of(null))),
@@ -146,6 +181,7 @@ export class ProcessConfigsTabComponent implements OnInit {
 
         processConfigs$.subscribe({
             next: (configs: {
+                clientRecord: any;
                 dispositionConfig: DispositionProcessConfigResponseDto | null;
                 hcLotReleaseConfigs: HcLotReleaseConfigResponseDto[];
                 complaintsProcessConfig: ComplaintsProcessConfigResponseDto | null;
@@ -157,6 +193,8 @@ export class ProcessConfigsTabComponent implements OnInit {
                 mandatoryProblemReportingConfig: MandatoryProblemReportingConfigResponseDto | null;
                 shippingProcessConfigs: ShippingProcessConfigResponseDto[];
             }) => {
+                const regDetails = configs.clientRecord?.regulatoryDetails;
+                this.regulatoryDetails.set(Array.isArray(regDetails) && regDetails.length > 0 ? regDetails[0] : null);
                 this.dispositionConfig.set(configs.dispositionConfig);
                 this.hcLotReleaseConfigs.set(configs.hcLotReleaseConfigs);
                 this.complaintsProcessConfig.set(configs.complaintsProcessConfig);
