@@ -1142,15 +1142,15 @@ export class ClientInformationRecordService {
             );
 
             finalClientRecordId = clientRecordId;
-            if ((!existing || existing.length === 0) && cirData.document_number) {
-                const existingByDocNumber = await manager.query(
-                    `SELECT id FROM client_information_records WHERE document_number = $1 AND deleted_at IS NULL`,
-                    [cirData.document_number],
+            if ((!existing || existing.length === 0) && cirData.document_number && cirData.client_name) {
+                const existingByDocNumberAndClientName = await manager.query(
+                    `SELECT id FROM client_information_records WHERE document_number = $1 AND client_name = $2 AND deleted_at IS NULL`,
+                    [cirData.document_number, cirData.client_name],
                 );
-                if (existingByDocNumber && existingByDocNumber.length > 0) {
-                    finalClientRecordId = existingByDocNumber[0].id;
-                    existing = existingByDocNumber;
-                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number}, using ID: ${finalClientRecordId}`);
+                if (existingByDocNumberAndClientName && existingByDocNumberAndClientName.length > 0) {
+                    finalClientRecordId = existingByDocNumberAndClientName[0].id;
+                    existing = existingByDocNumberAndClientName;
+                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number} and client_name: ${cirData.client_name}, using ID: ${finalClientRecordId}`);
                 }
             }
 
