@@ -52,6 +52,7 @@ import {
     MedicalDeviceReleaseConfigRepository,
     MandatoryProblemReportingConfigRepository,
     DispositionProcessContactRepository,
+    RegulatoryDetailsRepository,
     CirDocumentsRepository,
     ApprovedCarrierDocumentsRepository,
 } from './repositories';
@@ -69,6 +70,7 @@ import {
     HcLotReleaseConfigService,
     MedicalDeviceReleaseConfigService,
     MandatoryProblemReportingConfigService,
+    RegulatoryDetailsService,
 } from './services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
@@ -86,6 +88,7 @@ import {
     HcLotReleaseConfigController,
     MedicalDeviceReleaseConfigController,
     MandatoryProblemReportingConfigController,
+    RegulatoryDetailsController,
 } from './controllers';
 
 @Module({
@@ -140,6 +143,7 @@ import {
         HcLotReleaseConfigController,
         MedicalDeviceReleaseConfigController,
         MandatoryProblemReportingConfigController,
+        RegulatoryDetailsController,
     ],
     providers: [
         ClientInformationRecordRepository,
@@ -171,6 +175,8 @@ import {
         MedicalDeviceReleaseConfigService,
         MandatoryProblemReportingConfigRepository,
         MandatoryProblemReportingConfigService,
+        RegulatoryDetailsRepository,
+        RegulatoryDetailsService,
         CirDocumentsRepository,
         ApprovedCarrierDocumentsRepository,
         MLPipelineService,

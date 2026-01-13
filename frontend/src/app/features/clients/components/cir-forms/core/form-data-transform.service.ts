@@ -117,6 +117,18 @@ export class FormDataTransformService {
 
         populatedData[FormSectionType.BASIC_INFORMATION] = basicInfoData;
 
+        if (record.regulatoryDetails && Array.isArray(record.regulatoryDetails) && record.regulatoryDetails.length > 0) {
+            const reg = record.regulatoryDetails[0];
+            populatedData[FormSectionType.REGULATORY_DETAILS] = {
+                id: reg.id || null,
+                qcManagesProductLifeCycle: !!reg.qcManagesProductLifeCycle,
+                qcReviewsMasterDocuments: !!reg.qcReviewsMasterDocuments,
+                qcManagesDel: !!reg.qcManagesDel,
+                comments: reg.comments || '',
+                notes: reg.notes || '',
+            };
+        }
+
         if (record.organizations && Array.isArray(record.organizations)) {
             record.organizations.forEach((org: any, index: number) => {
                 const sectionId = index === 0 ? 'organizations' : `organizations-${index + 1}`;

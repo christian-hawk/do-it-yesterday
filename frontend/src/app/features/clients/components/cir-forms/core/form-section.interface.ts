@@ -54,6 +54,7 @@ export enum FormSectionType {
     WAREHOUSE_DETAILS = 'warehouse-details',
     DISPOSITION_PROCESS = 'disposition-process',
     HC_LOT_RELEASE = 'hc-lot-release',
+    REGULATORY_DETAILS = 'regulatory-details',
     COMPLAINTS_PROCESS = 'complaints-process',
     PV_PROCESS = 'pv-process',
     RECALL_PROCESS = 'recall-process',

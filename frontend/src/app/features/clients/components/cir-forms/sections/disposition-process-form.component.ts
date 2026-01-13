@@ -265,7 +265,6 @@ import {
                 </div>
             </form>
         </div>
-        <p-confirmDialog/>
     `,
 })
 export class DispositionProcessFormComponent extends BaseFormComponent implements OnInit, OnDestroy {

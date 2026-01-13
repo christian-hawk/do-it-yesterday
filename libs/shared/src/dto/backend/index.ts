@@ -30,7 +30,10 @@ import {
     CreateWarehouseProductManagementRequestDto,
     CreateProductOrganizationRoleRequestDto,
 } from '../clients';
+import { CreateRegulatoryDetailsRequestDto } from '../clients/client-information-record/regulatory-details/create-regulatory-details.request.dto';
 import { CreateApprovedCarrierRequestDto } from '../products';
+
+export { CreateRegulatoryDetailsRequestDto };
 
 // Main entity Update DTOs
 export class UpdateClientInformationRecordRequestDto extends PartialType(CreateClientInformationRecordRequestDto) { }
@@ -58,6 +61,7 @@ export class UpdateShippingProcessConfigRequestDto extends PartialType(CreateShi
 export class UpdateTempExcursionPostReleaseConfigRequestDto extends PartialType(
     CreateTempExcursionPostReleaseConfigRequestDto,
 ) { }
+export class UpdateRegulatoryDetailsRequestDto extends PartialType(CreateRegulatoryDetailsRequestDto) { }
 export class UpdateWarehouseProductManagementRequestDto extends PartialType(
     CreateWarehouseProductManagementRequestDto,
 ) { }

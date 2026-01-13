@@ -110,6 +110,8 @@ export class CirSaveService {
                 return this.saveComplaintsProcessConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('pv-process')) {
                 return this.savePVProcessConfig(clientRecordId, sectionId, sectionData);
+            } else if (sectionId.startsWith('regulatory-details')) {
+                return this.saveRegulatoryDetails(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('temp-excursion-post-release')) {
                 return this.saveTempExcursionConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('returns-process')) {
@@ -500,6 +502,30 @@ export class CirSaveService {
         }
 
         await this.enrichPVConfigWithOrganizations(sectionId, savedConfig);
+    }
+
+    private async saveRegulatoryDetails(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+        const cleanedData = { ...sectionData };
+        if (cleanedData.comments === '') {
+            cleanedData.comments = null;
+        }
+        if (cleanedData.notes === '') {
+            cleanedData.notes = null;
+        }
+
+        let saved: any;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
+            saved = await this.clientRecordsService.updateRegulatoryDetails(clientRecordId, cleanedData.id, dataWithoutId).toPromise();
+        } else {
+            const { id, ...dataWithoutId } = cleanedData;
+            saved = await this.clientRecordsService.createRegulatoryDetails(clientRecordId, dataWithoutId).toPromise();
+        }
+
+        if (saved) {
+            const updatedData = { ...sectionData, id: saved?.data?.id || saved?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
     }
 
     private async saveTempExcursionConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {

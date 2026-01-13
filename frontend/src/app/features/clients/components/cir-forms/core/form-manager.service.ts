@@ -191,6 +191,8 @@ export class FormManagerService {
                 const existing = sectionsByType.get(FormSectionType.HC_LOT_RELEASE) || [];
                 existing.push(sectionId);
                 sectionsByType.set(FormSectionType.HC_LOT_RELEASE, existing);
+            } else if (sectionId === 'regulatory-details') {
+                sectionsByType.set(FormSectionType.REGULATORY_DETAILS, [sectionId]);
             } else if (sectionId.startsWith('shipping-process')) {
                 const existing = sectionsByType.get(FormSectionType.SHIPPING_PROCESS) || [];
                 existing.push(sectionId);
