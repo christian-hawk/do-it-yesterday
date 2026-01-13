@@ -334,6 +334,26 @@ export class CirSaveService {
             cleanedData.notes = null;
         }
 
+        if (cleanedData.sops && Array.isArray(cleanedData.sops)) {
+            cleanedData.sops = cleanedData.sops
+                .map((sopWithRel: any) => {
+                    if (sopWithRel?.sopId) {
+                        return sopWithRel;
+                    }
+
+                    const sop = sopWithRel?.sop?.data || sopWithRel?.sop;
+                    if (sop?.id) {
+                        return {
+                            sopId: sop.id,
+                            relationshipId: sopWithRel.relationshipId,
+                        };
+                    }
+
+                    return null;
+                })
+                .filter(Boolean);
+        }
+
         let savedConfig: any;
         if (cleanedData.id) {
             const { id, ...dataWithoutId } = cleanedData;
@@ -453,6 +473,9 @@ export class CirSaveService {
         }
         if (cleanedData.literatureSearchOrganizationId === '') {
             cleanedData.literatureSearchOrganizationId = null;
+        }
+        if (cleanedData.gvpSelfInspectionFrequency === '') {
+            cleanedData.gvpSelfInspectionFrequency = null;
         }
         if (cleanedData.notes === '') {
             cleanedData.notes = null;

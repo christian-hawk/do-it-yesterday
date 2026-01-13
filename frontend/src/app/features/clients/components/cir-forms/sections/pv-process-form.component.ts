@@ -1,8 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { takeUntil } from 'rxjs/operators';
 import { InputTextModule } from 'primeng/inputtext';
+import { DropdownModule } from 'primeng/dropdown';
+import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
@@ -29,6 +31,8 @@ interface PvProcessConfig {
         CommonModule,
         ReactiveFormsModule,
         InputTextModule,
+        DropdownModule,
+        CheckboxModule,
         TextareaModule,
         OrganizationSelectorComponent,
         SopManagerComponent,
@@ -114,6 +118,29 @@ interface PvProcessConfig {
                         (organizationCreated)="onLiteratureOrganizationSelected($event)"
                     />
                 </div>
+
+                <div class="border-b border-b-gray-200 pb-6">
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-3">
+                            <p-checkbox formControlName="qncConductingGvpSelfInspection" [binary]="true" />
+                            <label> QNC Conducting GVP Self Inspection </label>
+                        </div>
+
+                        <div *ngIf="form.get('qncConductingGvpSelfInspection')?.value" class="form-field">
+                            <label class="block text-sm mb-1"> GVP Self Inspection Frequency </label>
+                            <p-dropdown
+                                formControlName="gvpSelfInspectionFrequency"
+                                [options]="gvpSelfInspectionFrequencyOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Select frequency"
+                                [disabled]="isReadOnly"
+                                styleClass="w-full"
+                            />
+                        </div>
+                    </div>
+                </div>
+
                 <div class="border-b border-b-gray-200 pb-6">
                     <h4 class="text-lg font-medium text-gray-800 mb-4">Associated SOPs</h4>
 
@@ -121,7 +148,7 @@ interface PvProcessConfig {
                         [label]="'PV Process SOPs'"
                         [required]="false"
                         [disabled]="isReadOnly"
-                        [initialSops]="getValidSops()"
+                        [initialSops]="initialSopsValue"
                         (sopsUpdated)="onSopsUpdated($event)"
                         (sopAdded)="onSopAdded($event)"
                         (sopRemoved)="onSopRemoved($event)"
@@ -146,6 +173,16 @@ interface PvProcessConfig {
 export class PvProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.PV_PROCESS;
 
+    initialSopsValue: SopWithRelationship[] = [];
+    private lastInitialDataId: string | null = null;
+
+    gvpSelfInspectionFrequencyOptions = [
+        { label: 'Weekly', value: 'WEEKLY' },
+        { label: 'Monthly', value: 'MONTHLY' },
+        { label: 'Quarterly', value: 'QUARTERLY' },
+        { label: 'Annually', value: 'ANNUALLY' },
+    ];
+
     createForm(): FormGroup {
         return this.fb.group({
             id: [null],
@@ -154,6 +191,8 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
             pmsOrganizationId: [''],
             pmsEmail: [''],
             literatureSearchOrganizationId: [''],
+            qncConductingGvpSelfInspection: [false],
+            gvpSelfInspectionFrequency: [''],
             notes: [''],
             sops: [[]],
         });
@@ -162,8 +201,61 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
     override ngOnInit(): void {
         super.ngOnInit();
 
-        if (this.initialData) {
-            this.form.patchValue(this.initialData);
+        this.form
+            .get('qncConductingGvpSelfInspection')
+            ?.valueChanges.pipe(takeUntil(this.destroy$))
+            .subscribe((enabled: boolean) => {
+                if (!enabled) {
+                    this.form.patchValue(
+                        {
+                            gvpSelfInspectionFrequency: '',
+                        },
+                        { emitEvent: true },
+                    );
+                }
+            });
+    }
+
+    override ngOnChanges(changes: SimpleChanges): void {
+        if (changes['isReadOnly']) {
+            this.updateFormDisabledState();
+        }
+
+        if (!changes['initialData']) {
+            return;
+        }
+
+        if (this.initialData && typeof this.initialData === 'object') {
+            const { sops, ...rest } = this.initialData as any;
+            try {
+                this.form.patchValue(rest, { emitEvent: false });
+            } catch {
+                // Ignore patch errors for partial payloads
+            }
+        }
+
+        const currentId = this.initialData?.id ?? null;
+        const idChanged = currentId !== this.lastInitialDataId;
+        this.lastInitialDataId = currentId;
+
+        const sops = this.initialData?.sops;
+        const sopsArray = Array.isArray(sops) ? sops : [];
+        const sopsHaveSopObjects = sopsArray.some((s: any) => s?.sop?.id);
+
+        if (idChanged && sopsArray.length === 0) {
+            this.initialSopsValue = [];
+            return;
+        }
+
+        if (sopsHaveSopObjects) {
+            this.initialSopsValue = sopsArray.filter(
+                (sopWithRel: any) =>
+                    sopWithRel &&
+                    typeof sopWithRel === 'object' &&
+                    sopWithRel.sop &&
+                    typeof sopWithRel.sop === 'object' &&
+                    sopWithRel.sop.id,
+            );
         }
     }
 
@@ -318,16 +410,5 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe((status) => {
             this.validationChange.emit(status === 'VALID');
         });
-    }
-
-    getValidSops(): SopWithRelationship[] {
-        const sops = this.form.get('sops')?.value || [];
-        return (Array.isArray(sops) ? sops : []).filter(sopWithRel => 
-            sopWithRel && 
-            typeof sopWithRel === 'object' && 
-            sopWithRel.sop && 
-            typeof sopWithRel.sop === 'object' &&
-            sopWithRel.sop.id
-        );
     }
 }

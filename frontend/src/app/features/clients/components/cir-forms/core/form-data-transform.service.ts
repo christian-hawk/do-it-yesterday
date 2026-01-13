@@ -5,6 +5,13 @@ import { FormSectionType } from './form-section.interface';
     providedIn: 'root',
 })
 export class FormDataTransformService {
+    private normalizeFrequency(value: unknown): string {
+        if (typeof value !== 'string') return '';
+        const trimmed = value.trim();
+        if (!trimmed) return '';
+        return trimmed.toUpperCase();
+    }
+
     getFormDataForApi(formData: any, includeRelations: boolean = true): any {
         const basicInfo = formData[FormSectionType.BASIC_INFORMATION];
 
@@ -196,6 +203,7 @@ export class FormDataTransformService {
                     followUpToHcContactId: configs.recall.followUpToHcContactId,
                     reportingToHcContactId: configs.recall.reportingToHcContactId,
                     notes: configs.recall.notes || '',
+                    sops: configs.recall.sops || [],
                 };
             }
 
@@ -271,8 +279,10 @@ export class FormDataTransformService {
                     qncReceivesFromEmail: configs.complaints.qncReceivesFromEmail || '',
                     qncSendsToEmail: configs.complaints.qncSendsToEmail || '',
                     reconciliationRequired: configs.complaints.reconciliationRequired || false,
-                    reconciliationFrequency: configs.complaints.reconciliationFrequency || '',
+                    reconciliationFrequency: this.normalizeFrequency(configs.complaints.reconciliationFrequency),
                     investigationReportFrom: configs.complaints.investigationReportFrom || '',
+                    investigationReportDueDays: configs.complaints.investigationReportDueDays ?? null,
+                    zenProjectDueDays: configs.complaints.zenProjectDueDays ?? null,
                     notes: configs.complaints.notes || '',
                     sops: configs.complaints.sops || [],
                 };
@@ -289,6 +299,8 @@ export class FormDataTransformService {
                     pmsEmail: configs.pv.pmsEmail || '',
                     literatureSearchOrganizationId: configs.pv.literatureSearchOrganizationId || '',
                     literatureSearchOrganizationName: configs.pv.literatureSearchOrganizationName || '',
+                    qncConductingGvpSelfInspection: configs.pv.qncConductingGvpSelfInspection || false,
+                    gvpSelfInspectionFrequency: this.normalizeFrequency(configs.pv.gvpSelfInspectionFrequency),
                     notes: configs.pv.notes || '',
                     sops: configs.pv.sops || [],
                 };

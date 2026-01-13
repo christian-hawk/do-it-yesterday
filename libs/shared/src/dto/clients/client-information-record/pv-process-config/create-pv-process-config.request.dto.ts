@@ -1,5 +1,7 @@
-import { IsEmail, IsOptional, IsString, IsUUID, ValidateIf, IsArray, IsBoolean } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsEmail, IsOptional, IsString, IsUUID, ValidateIf, IsArray, IsBoolean, ValidateNested } from 'class-validator';
 import { SopRelationshipDto } from '../complaints-process-config/sop-relationship.dto';
+import { IsCommaSeparatedEmails } from '../../../../utils';
 
 export class CreatePvProcessConfigRequestDto {
     /**
@@ -17,7 +19,7 @@ export class CreatePvProcessConfigRequestDto {
      */
     @IsOptional()
     @ValidateIf((o) => o.aeReportingEmail !== '' && o.aeReportingEmail != null)
-    @IsEmail()
+    @IsCommaSeparatedEmails()
     aeReportingEmail?: string;
 
     /**
@@ -35,7 +37,7 @@ export class CreatePvProcessConfigRequestDto {
      */
     @IsOptional()
     @ValidateIf((o) => o.pmsEmail !== '' && o.pmsEmail != null)
-    @IsEmail()
+    @IsCommaSeparatedEmails()
     pmsEmail?: string;
 
     /**
@@ -65,5 +67,7 @@ export class CreatePvProcessConfigRequestDto {
 
     @IsOptional()
     @IsArray()
+    @ValidateNested({ each: true })
+    @Type(() => SopRelationshipDto)
     sops?: SopRelationshipDto[];
 }

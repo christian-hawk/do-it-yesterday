@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -146,6 +146,7 @@ import {
                                 optionLabel="label"
                                 optionValue="value"
                                 placeholder="Select frequency"
+                                [disabled]="isReadOnly"
                                 styleClass="w-full"
                             />
                         </div>
@@ -153,16 +154,44 @@ import {
                 </div>
 
                 <div class="border-b border-b-gray-200 pb-6">
-                    <div class="form-field">
-                        <label class="block text-sm mb-1"> Investigation Report From </label>
-                        <input
-                            pInputText
-                            formControlName="investigationReportFrom"
-                            placeholder="e.g., Jazz, Client, Third Party"
-                            class="w-full"
-                            [readonly]="isReadOnly"
-                        />
-                        <div class="text-xs text-gray-500 mt-1">Entity providing investigation report</div>
+                    <div class="space-y-4">
+                        <div class="form-field">
+                            <label class="block text-sm mb-1"> Investigation Report From </label>
+                            <input
+                                pInputText
+                                formControlName="investigationReportFrom"
+                                placeholder="e.g., Jazz, Client, Third Party"
+                                class="w-full"
+                                [readonly]="isReadOnly"
+                            />
+                            <div class="text-xs text-gray-500 mt-1">Entity providing investigation report</div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="form-field">
+                                <label class="block text-sm mb-1"> Investigation Report Due Days </label>
+                                <input
+                                    pInputText
+                                    type="number"
+                                    formControlName="investigationReportDueDays"
+                                    placeholder="e.g., 30"
+                                    class="w-full"
+                                    [readonly]="isReadOnly"
+                                />
+                            </div>
+
+                            <div class="form-field">
+                                <label class="block text-sm mb-1"> Zen Project Due Days </label>
+                                <input
+                                    pInputText
+                                    type="number"
+                                    formControlName="zenProjectDueDays"
+                                    placeholder="e.g., 30"
+                                    class="w-full"
+                                    [readonly]="isReadOnly"
+                                />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -186,7 +215,7 @@ import {
                         label="Related SOPs"
                         [required]="false"
                         [disabled]="isReadOnly"
-                        [initialSops]="initialSops"
+                        [initialSops]="initialSopsValue"
                         (sopsUpdated)="onSopsUpdated($event)"
                         (sopAdded)="onSopAdded($event)"
                         (sopRemoved)="onSopRemoved($event)"
@@ -198,6 +227,9 @@ import {
 })
 export class ComplaintsProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.COMPLAINTS_PROCESS;
+
+    initialSopsValue: SopWithRelationship[] = [];
+    private lastInitialDataId: string | null = null;
 
     reconciliationFrequencyOptions = [
         { label: 'Weekly', value: 'WEEKLY' },
@@ -218,6 +250,8 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
             reconciliationRequired: [false],
             reconciliationFrequency: [''],
             investigationReportFrom: [''],
+            investigationReportDueDays: [null],
+            zenProjectDueDays: [null],
             notes: [''],
             sops: [[]],
         });
@@ -226,8 +260,82 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
     override ngOnInit(): void {
         super.ngOnInit();
 
-        if (this.initialData) {
-            this.form.patchValue(this.initialData);
+        this.form
+            .get('reconciliationRequired')
+            ?.valueChanges.pipe(takeUntil(this.destroy$))
+            .subscribe((required: boolean) => {
+                if (!required) {
+                    this.form.patchValue(
+                        {
+                            reconciliationFrequency: '',
+                        },
+                        { emitEvent: true },
+                    );
+                }
+            });
+    }
+
+    override ngOnChanges(changes: SimpleChanges): void {
+        if (changes['isReadOnly']) {
+            this.updateFormDisabledState();
+        }
+
+        if (!changes['initialData']) {
+            return;
+        }
+
+        if (this.initialData && typeof this.initialData === 'object') {
+            const { sops, ...rest } = this.initialData as any;
+            try {
+                this.form.patchValue(rest, { emitEvent: false });
+            } catch {
+                // Ignore patch errors for partial payloads
+            }
+        }
+
+        const currentId = this.initialData?.id ?? null;
+        const idChanged = currentId !== this.lastInitialDataId;
+        this.lastInitialDataId = currentId;
+
+        const sops = this.initialData?.sops;
+        const sopsArray = Array.isArray(sops) ? sops : [];
+        const sopsHaveSopObjects = sopsArray.some((s: any) => s?.sop?.id);
+
+        if (idChanged && sopsArray.length === 0) {
+            this.initialSopsValue = [];
+            this.form.patchValue({ sops: [] }, { emitEvent: false });
+            return;
+        }
+
+        if (sopsHaveSopObjects) {
+            const validSops = sopsArray.filter(
+                (sopWithRel: any) =>
+                    sopWithRel &&
+                    typeof sopWithRel === 'object' &&
+                    sopWithRel.sop &&
+                    typeof sopWithRel.sop === 'object' &&
+                    sopWithRel.sop.id,
+            );
+
+            this.initialSopsValue = validSops;
+
+            const currentFormSops = this.form.get('sops')?.value;
+            const currentFormSopsArray = Array.isArray(currentFormSops) ? currentFormSops : [];
+            const formHasSopObjects = currentFormSopsArray.some((x: any) => x?.sop?.id);
+            if (!formHasSopObjects) {
+                this.form.patchValue({ sops: validSops }, { emitEvent: false });
+            }
+            return;
+        }
+
+        // If initialData is in API-payload shape (e.g. [{sopId, relationshipId}]), keep showing the last known SOP objects.
+        if (this.initialSopsValue.length > 0) {
+            const currentFormSops = this.form.get('sops')?.value;
+            const currentFormSopsArray = Array.isArray(currentFormSops) ? currentFormSops : [];
+            const formHasSopObjects = currentFormSopsArray.some((x: any) => x?.sop?.id);
+            if (!formHasSopObjects) {
+                this.form.patchValue({ sops: this.initialSopsValue }, { emitEvent: false });
+            }
         }
     }
 
@@ -311,27 +419,6 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.patchValue({
             intakeReportOrganizationId: organization.id,
         });
-    }
-
-    private _cachedInitialSops: SopWithRelationship[] = [];
-    private _initialDataProcessed = false;
-
-    get initialSops(): SopWithRelationship[] {
-        if (!this._initialDataProcessed) {
-            const sops = this.initialData?.sops || [];
-            const validSops = (Array.isArray(sops) ? sops : []).filter(
-                (sopWithRel) =>
-                    sopWithRel &&
-                    typeof sopWithRel === 'object' &&
-                    sopWithRel.sop &&
-                    typeof sopWithRel.sop === 'object' &&
-                    sopWithRel.sop.id,
-            );
-
-            this._cachedInitialSops = validSops;
-            this._initialDataProcessed = true;
-        }
-        return this._cachedInitialSops;
     }
 
     onSopsUpdated(sops: SopWithRelationship[]): void {
