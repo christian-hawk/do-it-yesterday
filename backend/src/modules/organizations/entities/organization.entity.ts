@@ -83,6 +83,10 @@ export class OrganizationEntity {
     @Column({ type: 'boolean', default: false, name: 'testing_service_confirmatory' })
     testingServiceConfirmatory: boolean;
 
+    @ApiProperty({ description: 'Testing Service - Stability (TESTER type only)' })
+    @Column({ type: 'boolean', default: false, name: 'testing_service_stability' })
+    testingServiceStability: boolean;
+
     @ApiProperty({ description: 'Special Laboratory Notes (TESTER type only)' })
     @Column({ type: 'text', nullable: true, name: 'special_lab_notes' })
     specialLabNotes: string;

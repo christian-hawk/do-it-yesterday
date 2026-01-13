@@ -25,6 +25,10 @@ export class MedicalDeviceReleaseConfigEntity {
     @JoinColumn({ name: 'client_information_record_id' })
     clientInformationRecord: ClientInformationRecordEntity;
 
+    @ApiProperty({ required: false, example: 'Class II', description: 'Device class' })
+    @Column({ type: 'varchar', length: 50, nullable: true })
+    deviceClass?: string;
+
     @ApiProperty({ example: false, description: 'Are medical devices received into quarantine?' })
     @Column({ type: 'boolean', default: false })
     receivedIntoQuarantine: boolean;

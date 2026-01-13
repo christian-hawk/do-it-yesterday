@@ -130,6 +130,14 @@ export class CreateOrganizationRequestDto {
     testingServiceConfirmatory?: boolean;
 
     /**
+     * Testing Service - Stability (TESTER type only)
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    testingServiceStability?: boolean;
+
+    /**
      * Special Laboratory Notes (TESTER type only)
      * @example 'QCO to also follow Jazz Ireland Guidance...'
      */

@@ -1445,16 +1445,30 @@ export class ClientInformationRecordService {
                     notes: orgData.notes || null,
                 };
 
+                if (orgData.testing_services && Array.isArray(orgData.testing_services)) {
+                    updateData.testingServiceApi = orgData.testing_services.includes('API');
+                    updateData.testingServiceId = orgData.testing_services.includes('ID');
+                    updateData.testingServiceConfirmatory = orgData.testing_services.includes('Confirmatory');
+                    updateData.testingServiceStability = orgData.testing_services.includes('Stability');
+                }
+
                 Object.keys(updateData).forEach(key => updateData[key] === undefined && delete updateData[key]);
                 await manager.update('organizations', { id: orgId }, updateData);
             } else {
+
+                const testingServices = orgData.testing_services || [];
+                const testingServiceApi = testingServices.includes('API');
+                const testingServiceId = testingServices.includes('ID');
+                const testingServiceConfirmatory = testingServices.includes('Confirmatory');
+                const testingServiceStability = testingServices.includes('Stability');
 
                 const result = await manager.query(
                     `INSERT INTO organizations
                      (organization_name, address, country, organization_type, del_number, mdel_number, nhp_site_licence,
                       dealers_licence, is_mra, has_del, has_mdel, has_nhp_site_licence, has_dealers_licence,
-                      sample_retention_annex, additional_licensable_activities, notes)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                      sample_retention_annex, additional_licensable_activities, notes,
+                      testing_service_api, testing_service_id, testing_service_confirmatory, testing_service_stability)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
                      RETURNING id`,
                     [
                         orgData.organization_name,
@@ -1473,6 +1487,10 @@ export class ClientInformationRecordService {
                         orgData.sample_retention_annex || null,
                         orgData.additional_licensable_activities || null,
                         orgData.notes || null,
+                        testingServiceApi,
+                        testingServiceId,
+                        testingServiceConfirmatory,
+                        testingServiceStability,
                     ],
                 );
                 orgId = result[0].id;
@@ -2540,12 +2558,12 @@ export class ClientInformationRecordService {
         productMap: Map<string, string>,
         manager: any,
     ): Promise<void> {
-        if (!clientOrgId) {
-            this.logger.warn('Client organization ID not found, cannot link warehouses');
-            return;
-        }
-
         try {
+            if (!clientOrgId) {
+                this.logger.warn('Client organization ID not found, cannot link warehouses');
+                return;
+            }
+
             for (const warehouseConfig of warehouseConfigs) {
                 // Check if warehouse detail exists by warehouse_name and client_information_record_id
                 const existing = await manager.query(
@@ -2765,9 +2783,68 @@ export class ClientInformationRecordService {
                     }
                 }
 
+                if (warehouseConfig.medical_device_process) {
+                    const medicalDeviceProcess = warehouseConfig.medical_device_process;
+
+                    if (Array.isArray(medicalDeviceProcess.device_classes)) {
+                        const notes = medicalDeviceProcess.notes || null;
+
+                        for (const deviceClassConfig of medicalDeviceProcess.device_classes) {
+                            if (!deviceClassConfig?.class_name) {
+                                continue;
+                            }
+
+                            const deviceClass = deviceClassConfig.class_name;
+
+                            const existing = await manager.query(
+                                `SELECT id FROM medical_device_release_configs
+                                 WHERE client_information_record_id = $1
+                                   AND device_class = $2
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [clientRecordId, deviceClass],
+                            );
+
+                            if (existing && existing.length > 0) {
+                                await manager.query(
+                                    `UPDATE medical_device_release_configs
+                                     SET received_into_quarantine = $1,
+                                         verification_by_qc_required = $2,
+                                         destruction_approved_by_qc = $3,
+                                         notes = $4,
+                                         updated_at = NOW()
+                                     WHERE id = $5`,
+                                    [
+                                        deviceClassConfig.received_into_quarantine || false,
+                                        deviceClassConfig.verification_by_qc_required || false,
+                                        deviceClassConfig.destruction_approved_by_qc || false,
+                                        notes,
+                                        existing[0].id,
+                                    ],
+                                );
+                            } else {
+                                await manager.query(
+                                    `INSERT INTO medical_device_release_configs
+                                     (client_information_record_id, device_class,
+                                      received_into_quarantine, verification_by_qc_required, destruction_approved_by_qc, notes)
+                                     VALUES ($1, $2, $3, $4, $5, $6)`,
+                                    [
+                                        clientRecordId,
+                                        deviceClass,
+                                        deviceClassConfig.received_into_quarantine || false,
+                                        deviceClassConfig.verification_by_qc_required || false,
+                                        deviceClassConfig.destruction_approved_by_qc || false,
+                                        notes,
+                                    ],
+                                );
+                            }
+                        }
+                    }
+                }
+
                 if (warehouseConfig.inbound_shipping_processes && Array.isArray(warehouseConfig.inbound_shipping_processes)) {
                     this.logger.log(`Processing ${warehouseConfig.inbound_shipping_processes.length} inbound shipping processes for warehouse ${warehouseDetailId}`);
-                    
+
                     for (const inbound of warehouseConfig.inbound_shipping_processes) {
                         const productId = productMap.get(inbound.product_name);
                         this.logger.log(`Inbound shipping process: ${JSON.stringify(inbound)}`);
@@ -2841,7 +2918,7 @@ export class ClientInformationRecordService {
 
                 if (warehouseConfig.outbound_shipping_process) {
                     this.logger.log(`Processing outbound shipping for warehouse ${warehouseDetailId}: ${JSON.stringify(warehouseConfig.outbound_shipping_process)}`);
-                    
+
                     // Check if shipping config exists
                     const existing = await manager.query(
                         `SELECT id FROM shipping_process_configs
@@ -2851,7 +2928,7 @@ export class ClientInformationRecordService {
                          LIMIT 1`,
                         [warehouseDetailId, 'OUTBOUND'],
                     );
-                    
+
                     this.logger.log(`Outbound shipping - existing record: ${existing.length > 0 ? 'found' : 'not found'}`);
 
                     if (existing && existing.length > 0) {

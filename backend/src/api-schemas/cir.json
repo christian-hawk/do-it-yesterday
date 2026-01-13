@@ -306,7 +306,21 @@
         },
         "notes": {
           "type": "string",
-          "description": "Include site-specific notes, designee signing authorities, laboratory requirements, and Special Laboratory Notes. Consolidate all notes for this organization from across the entire document."
+          "description": "STRICT RULE: Must extract notes. Inludes site-specific notes, designee signing authorities, laboratory requirements and Special Laboratory Notes. Consolidate all these notes for this organization from across the entire document."
+        },
+        "testing_services": {
+          "type": "array",
+          "description": "For 'TESTER' roles, list the services checked (e.g., ID, Confirmatory).",
+          "items": {
+            "type": "string",
+            "enum": [
+              "API",
+              "ID",
+              "Confirmatory",
+              "Stability",
+              "Special Laboratory"
+            ]
+          }
         },
         "contacts": {
           "type": "array",
@@ -1021,6 +1035,51 @@
             "notes": {
               "type": "string",
               "description": "Include product management related notes"
+            }
+          }
+        },
+        "medical_device_process": {
+          "type": "object",
+          "description": "Maps to `medical_device_process_configs`. Captures requirements based on device classification.",
+          "properties": {
+            "is_na": {
+              "type": "boolean",
+              "description": "Indicates if the medical device section is marked as N/A."
+            },
+            "device_classes": {
+              "type": "array",
+              "description": "List of configurations for each medical device class (I, II, III, IV). CRITICAL always extract all information including device_classes even if is_na is true.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "class_name": {
+                    "type": "string",
+                    "enum": [
+                      "Class I",
+                      "Class II",
+                      "Class III",
+                      "Class IV"
+                    ]
+                  },
+                  "is_applicable": {
+                    "type": "boolean",
+                    "description": "True if this specific class is checked."
+                  },
+                  "received_into_quarantine": {
+                    "type": "boolean"
+                  },
+                  "verification_by_qc_required": {
+                    "type": "boolean"
+                  },
+                  "destruction_approved_by_qc": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "notes": {
+              "type": "string",
+              "description": "Maps to `medical_device_process_configs.notes`."
             }
           }
         },

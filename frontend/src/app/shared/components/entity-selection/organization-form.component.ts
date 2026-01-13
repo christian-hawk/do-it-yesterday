@@ -266,7 +266,15 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
                                         binary="true"
                                         inputId="testingServiceConfirmatory"
                                     />
-                                    <label for="testingServiceConfirmatory" class="ml-2">Confirmatory</label>
+                                    <label for="testingServiceConfirmatory" class="ml-2">CONFIRMATORY</label>
+                                </div>
+                                <div class="flex items-center">
+                                    <p-checkbox
+                                        formControlName="testingServiceStability"
+                                        binary="true"
+                                        inputId="testingServiceStability"
+                                    />
+                                    <label for="testingServiceStability" class="ml-2">STABILITY</label>
                                 </div>
                             </div>
                         </div>
@@ -403,6 +411,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: this.organization()!.testingServiceApi || false,
                 testingServiceId: this.organization()!.testingServiceId || false,
                 testingServiceConfirmatory: this.organization()!.testingServiceConfirmatory || false,
+                testingServiceStability: this.organization()!.testingServiceStability || false,
                 specialLabNotes: this.organization()!.specialLabNotes || '',
                 lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: this.organization()!.lotReleaseComments || '',
@@ -508,6 +517,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             testingServiceApi: [false],
             testingServiceId: [false],
             testingServiceConfirmatory: [false],
+            testingServiceStability: [false],
             specialLabNotes: [''],
             lotReleaseBlockedUntilConfirmatory: [null],
             lotReleaseComments: [''],
@@ -522,6 +532,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: orgData.testingServiceApi || false,
                 testingServiceId: orgData.testingServiceId || false,
                 testingServiceConfirmatory: orgData.testingServiceConfirmatory || false,
+                testingServiceStability: orgData.testingServiceStability || false,
                 specialLabNotes: orgData.specialLabNotes || '',
                 lotReleaseBlockedUntilConfirmatory: orgData.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: orgData.lotReleaseComments || '',
@@ -557,7 +568,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     onContactAdded(contact: ContactWithRole) {
         this.organizationContacts.update((contacts) => {
             const updated = [...contacts, contact];
-            return updated;
+                return updated;
         });
 
         const organizationId = this.organizationId();
@@ -623,6 +634,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: formValue.testingServiceApi,
                 testingServiceId: formValue.testingServiceId,
                 testingServiceConfirmatory: formValue.testingServiceConfirmatory,
+                testingServiceStability: formValue.testingServiceStability,
                 specialLabNotes: formValue.specialLabNotes,
                 lotReleaseBlockedUntilConfirmatory: formValue.lotReleaseBlockedUntilConfirmatory,
                 lotReleaseComments: formValue.lotReleaseComments,
@@ -702,6 +714,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: this.organization()!.testingServiceApi || false,
                 testingServiceId: this.organization()!.testingServiceId || false,
                 testingServiceConfirmatory: this.organization()!.testingServiceConfirmatory || false,
+                testingServiceStability: this.organization()!.testingServiceStability || false,
                 specialLabNotes: this.organization()!.specialLabNotes || '',
                 lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: this.organization()!.lotReleaseComments || '',

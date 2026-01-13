@@ -16,7 +16,7 @@ export class CirRecordLoaderService {
         private organizationService: OrganizationService,
         private formManagerService: FormManagerService,
         private associationService: CirAssociationService,
-    ) {}
+    ) { }
 
     async loadExistingRecord(id: string): Promise<void> {
         try {
@@ -33,7 +33,7 @@ export class CirRecordLoaderService {
                 returnsConfig,
                 destructionConfig,
                 hcLotReleaseConfigs,
-                medicalDeviceReleaseConfig,
+                medicalDeviceReleaseConfigs,
                 mandatoryProblemReportingConfig,
                 shippingProcessConfigs,
                 warehouseDetails,
@@ -85,9 +85,9 @@ export class CirRecordLoaderService {
                     .toPromise()
                     .catch(() => []),
                 this.clientRecordsService
-                    .getMedicalDeviceReleaseConfig(id)
+                    .getMedicalDeviceReleaseConfigs(id)
                     .toPromise()
-                    .catch(() => null),
+                    .catch(() => []),
                 this.clientRecordsService
                     .getMandatoryProblemReportingConfig(id)
                     .toPromise()
@@ -130,7 +130,7 @@ export class CirRecordLoaderService {
                         returns: returnsConfig,
                         destruction: destructionConfig,
                         hcLotRelease: hcLotReleaseConfigs || [],
-                        medicalDevice: medicalDeviceReleaseConfig,
+                        medicalDevice: medicalDeviceReleaseConfigs || [],
                         mandatoryProblemReporting: mandatoryProblemReportingConfig,
                         shipping: shippingProcessConfigs,
                     },

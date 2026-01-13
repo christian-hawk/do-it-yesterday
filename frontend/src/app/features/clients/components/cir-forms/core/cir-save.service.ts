@@ -143,8 +143,16 @@ export class CirSaveService {
             return;
         }
 
+        const contactsFromSectionData =
+            (Array.isArray(sectionData.organizationContacts) && sectionData.organizationContacts) ||
+            (Array.isArray(sectionData.contacts) && sectionData.contacts) ||
+            null;
+
         if (sectionData.id && this.associationService.isNewAssignment(sectionData, 'organizations')) {
             await this.clientRecordsService.associateOrganization(clientRecordId, sectionData.id).toPromise();
+            if (contactsFromSectionData) {
+                await this.syncOrganizationContactsInDatabase(sectionData.id, contactsFromSectionData);
+            }
         } else if (sectionData.id && !this.associationService.isNewAssignment(sectionData, 'organizations')) {
             await this.clientRecordsService
                 .updateOrganization(sectionData.id, {
@@ -171,6 +179,10 @@ export class CirSaveService {
                     lotReleaseComments: sectionData.lotReleaseComments,
                 })
                 .toPromise();
+
+            if (contactsFromSectionData) {
+                await this.syncOrganizationContactsInDatabase(sectionData.id, contactsFromSectionData);
+            }
         } else if (sectionData.id && sectionData.isAlreadyAssociated) {
             return;
         } else {
@@ -202,7 +214,65 @@ export class CirSaveService {
 
             const organizationId = newOrg?.id || newOrg?.data?.id;
             if (organizationId) {
+                if (contactsFromSectionData) {
+                    await this.syncOrganizationContactsInDatabase(organizationId, contactsFromSectionData);
+                }
                 await this.clientRecordsService.associateOrganization(clientRecordId, organizationId).toPromise();
+            }
+        }
+    }
+
+    private async syncOrganizationContactsInDatabase(organizationId: string, desiredContacts: any[]): Promise<void> {
+        if (!organizationId) return;
+
+        const desiredById = new Map<string, any>();
+        for (const c of desiredContacts || []) {
+            if (c?.id) {
+                desiredById.set(c.id, c);
+            }
+        }
+
+        let existingContacts: any[] = [];
+        try {
+            existingContacts = (await this.clientRecordsService.getContactsForOrganization(organizationId).toPromise()) || [];
+        } catch (error) {
+            existingContacts = [];
+        }
+
+        const existingById = new Map<string, any>();
+        for (const c of existingContacts || []) {
+            if (c?.id) {
+                existingById.set(c.id, c);
+            }
+        }
+
+        for (const [contactId, desired] of desiredById.entries()) {
+            const existing = existingById.get(contactId);
+            if (!existing) {
+                try {
+                    await this.clientRecordsService
+                        .addContactToOrganization(organizationId, contactId, desired?.roleDescription, desired?.context)
+                        .toPromise();
+                } catch (error) { }
+                continue;
+            }
+
+            const roleChanged = (existing?.roleDescription || '') !== (desired?.roleDescription || '');
+            const contextChanged = (existing?.context || '') !== (desired?.context || '');
+            if (roleChanged || contextChanged) {
+                try {
+                    await this.clientRecordsService
+                        .updateOrganizationContactRole(organizationId, contactId, desired?.roleDescription, desired?.context)
+                        .toPromise();
+                } catch (error) { }
+            }
+        }
+
+        for (const [contactId] of existingById.entries()) {
+            if (!desiredById.has(contactId)) {
+                try {
+                    await this.clientRecordsService.removeContactFromOrganization(organizationId, contactId).toPromise();
+                } catch (error) { }
             }
         }
     }

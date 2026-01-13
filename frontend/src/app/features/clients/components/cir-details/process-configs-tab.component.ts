@@ -102,7 +102,7 @@ import {
 
                 <qc-destruction-process-config [config]="destructionProcessConfig()"> </qc-destruction-process-config>
 
-                <qc-medical-device-release-config [config]="medicalDeviceReleaseConfig()">
+                <qc-medical-device-release-config [configs]="medicalDeviceReleaseConfig()">
                 </qc-medical-device-release-config>
 
                 <qc-mandatory-problem-reporting-config [config]="mandatoryProblemReportingConfig()">
@@ -130,7 +130,7 @@ export class ProcessConfigsTabComponent implements OnInit {
     regulatoryDetails = signal<RegulatoryDetailsResponseDto | null>(null);
     returnsProcessConfig = signal<ReturnsProcessConfigResponseDto | null>(null);
     destructionProcessConfig = signal<DestructionProcessConfigResponseDto | null>(null);
-    medicalDeviceReleaseConfig = signal<MedicalDeviceReleaseConfigResponseDto | null>(null);
+    medicalDeviceReleaseConfig = signal<MedicalDeviceReleaseConfigResponseDto[]>([]);
     mandatoryProblemReportingConfig = signal<MandatoryProblemReportingConfigResponseDto | null>(null);
     shippingProcessConfig = signal<ShippingProcessConfigResponseDto | null>(null);
 
@@ -170,7 +170,7 @@ export class ProcessConfigsTabComponent implements OnInit {
                 .pipe(catchError(() => of(null))),
             medicalDeviceReleaseConfig: this.clientRecordsService
                 .getMedicalDeviceReleaseConfig(this.clientRecordId)
-                .pipe(catchError(() => of(null))),
+                .pipe(catchError(() => of([]))),
             mandatoryProblemReportingConfig: this.clientRecordsService
                 .getMandatoryProblemReportingConfig(this.clientRecordId)
                 .pipe(catchError(() => of(null))),
@@ -189,7 +189,7 @@ export class ProcessConfigsTabComponent implements OnInit {
                 recallProcessConfig: RecallProcessConfigResponseDto | null;
                 returnsProcessConfig: ReturnsProcessConfigResponseDto | null;
                 destructionProcessConfig: DestructionProcessConfigResponseDto | null;
-                medicalDeviceReleaseConfig: MedicalDeviceReleaseConfigResponseDto | null;
+                medicalDeviceReleaseConfig: MedicalDeviceReleaseConfigResponseDto[];
                 mandatoryProblemReportingConfig: MandatoryProblemReportingConfigResponseDto | null;
                 shippingProcessConfigs: ShippingProcessConfigResponseDto[];
             }) => {

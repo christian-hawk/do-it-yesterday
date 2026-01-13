@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, BehaviorSubject, of } from 'rxjs';
-import { map, tap, catchError, finalize, share } from 'rxjs/operators';
+import { Observable, BehaviorSubject, of, Subject, ReplaySubject, timer } from 'rxjs';
+import { map, tap, catchError, finalize, share, concatMap } from 'rxjs/operators';
 import { ClientRecordsService } from './client-records.service';
 import { OrganizationService } from './organization.service';
 import { ProductService } from './product.service';
@@ -12,6 +12,11 @@ interface ContactsCacheEntry {
     timestamp: number;
     page: number;
     limit: number;
+}
+
+interface OrganizationContactsJob {
+    requestFactory: () => Observable<any[]>;
+    subject: ReplaySubject<any[]>;
 }
 
 interface OrganizationsCacheEntry {
@@ -83,6 +88,29 @@ export class EntityCacheService {
     private ongoingRequests = new Map<string, Observable<any>>();
     private genericCache = new Map<string, { data: any; timestamp: number; ttl: number }>();
     private currentContext: string = '';
+
+    private readonly ORG_CONTACTS_THROTTLE_TTL_MS = 60_000;
+    private readonly ORG_CONTACTS_THROTTLE_LIMIT = 6;
+    private readonly ORG_CONTACTS_MIN_SPACING_MS = Math.ceil(this.ORG_CONTACTS_THROTTLE_TTL_MS / this.ORG_CONTACTS_THROTTLE_LIMIT);
+    private orgContactsNextAvailableAt = 0;
+    private organizationContactsQueue$ = new Subject<OrganizationContactsJob>();
+    private organizationContactsQueueSub = this.organizationContactsQueue$
+        .pipe(
+            concatMap((job) =>
+                timer(this.getOrgContactsQueueDelayMs()).pipe(
+                    concatMap(() =>
+                        job.requestFactory().pipe(
+                            catchError(() => of([])),
+                            tap((result) => job.subject.next(result)),
+                            finalize(() => {
+                                job.subject.complete();
+                            }),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        .subscribe();
 
     /**
      * Set the current context (e.g., CIR record ID, edit mode)
@@ -266,6 +294,7 @@ export class EntityCacheService {
         this.loadingProducts.clear();
         this.ongoingRequests.clear();
         this.genericCache.clear();
+        this.orgContactsNextAvailableAt = 0;
     }
 
     /**
@@ -305,10 +334,31 @@ export class EntityCacheService {
      * and extract the contacts from it.
      */
     getOrganizationContacts(organizationId: string): Observable<any[]> {
-        return this.organizationService.getOrganization(organizationId).pipe(
-            map((organization) => organization.contacts || []),
-            catchError(() => of([])),
+        const cacheKey = `organizationContacts:${organizationId}`;
+        return this.getCachedRequest(
+            cacheKey,
+            () => this.enqueueOrganizationContactsRequest(organizationId),
+            60 * 500,
         );
+    }
+
+    private enqueueOrganizationContactsRequest(organizationId: string): Observable<any[]> {
+        const subject = new ReplaySubject<any[]>(1);
+        this.organizationContactsQueue$.next({
+            requestFactory: () =>
+                this.clientRecordsService
+                    .getContactsForOrganization(organizationId)
+                    .pipe(map((contacts) => contacts || [])),
+            subject,
+        });
+        return subject.asObservable();
+    }
+
+    private getOrgContactsQueueDelayMs(): number {
+        const now = Date.now();
+        const delay = Math.max(this.orgContactsNextAvailableAt - now, 0);
+        this.orgContactsNextAvailableAt = Math.max(this.orgContactsNextAvailableAt, now) + this.ORG_CONTACTS_MIN_SPACING_MS;
+        return delay;
     }
 
     /**
@@ -316,6 +366,7 @@ export class EntityCacheService {
      * Since contacts are now part of the organization response, we invalidate the organization cache
      */
     invalidateOrganizationContacts(organizationId: string): void {
+        this.invalidateCacheEntry(`organizationContacts:${organizationId}`);
         this.organizationService.clearOrganizationCache(organizationId);
     }
 

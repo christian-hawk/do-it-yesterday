@@ -176,7 +176,7 @@ export class FormSectionConfigService {
                 order: 14,
                 isRequired: false,
                 isCompleted: false,
-                allowMultiple: false,
+                allowMultiple: true,
                 hasData: false,
                 count: 0,
             },

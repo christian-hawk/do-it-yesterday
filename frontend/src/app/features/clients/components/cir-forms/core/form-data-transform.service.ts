@@ -32,6 +32,10 @@ export class FormDataTransformService {
             sopTrainingDeliveryElectronically: basicInfo.sopTrainingDeliveryElectronically || false,
             sopTrainingDeliveryOnsite: basicInfo.sopTrainingDeliveryOnsite || false,
             sopTrainingArrangedBy: basicInfo.sopTrainingArrangedBy || null,
+            gmpTrainingArrangedBy: basicInfo.gmpTrainingArrangedBy || null,
+            gmpTrainingDeliveryElectronically: basicInfo.gmpTrainingDeliveryElectronically || false,
+            gmpTrainingDeliveryOnsite: basicInfo.gmpTrainingDeliveryOnsite || false,
+            clientQualityManualReferenceNumber: basicInfo.clientQualityManualReferenceNumber || null,
             generalOverview: this.extractSelectedItems(basicInfo, 'generalOverview_'),
             licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_'),
             productStorageConfigs: this.extractSelectedItems(basicInfo, 'productStorage_'),
@@ -86,9 +90,13 @@ export class FormDataTransformService {
             generalOverviewNotes: record.generalOverviewNotes || '',
             documentControlType: record.documentControlToClient || null,
             documentControlContact: record.documentControlToClientContactId || null,
+            clientQualityManualReferenceNumber: record.clientQualityManualReferenceNumber || null,
             sopTrainingDeliveryElectronically: record.sopTrainingDeliveryElectronically || false,
             sopTrainingDeliveryOnsite: record.sopTrainingDeliveryOnsite || false,
             sopTrainingArrangedBy: record.sopTrainingArrangedBy || '',
+            gmpTrainingArrangedBy: record.gmpTrainingArrangedBy || null,
+            gmpTrainingDeliveryElectronically: record.gmpTrainingDeliveryElectronically || false,
+            gmpTrainingDeliveryOnsite: record.gmpTrainingDeliveryOnsite || false,
         };
 
         if (record.generalOverview && Array.isArray(record.generalOverview)) {
@@ -152,6 +160,7 @@ export class FormDataTransformService {
                     testingServiceApi: org.testingServiceApi || false,
                     testingServiceId: org.testingServiceId || false,
                     testingServiceConfirmatory: org.testingServiceConfirmatory || false,
+                    testingServiceStability: org.testingServiceStability || false,
                     specialLabNotes: org.specialLabNotes || '',
                     lotReleaseBlockedUntilConfirmatory: org.lotReleaseBlockedUntilConfirmatory || false,
                     lotReleaseComments: org.lotReleaseComments || '',
@@ -339,6 +348,41 @@ export class FormDataTransformService {
                     warehouseReturnsFormComments: configs.returns.warehouseReturnsFormComments || '',
                     notes: configs.returns.notes || '',
                 };
+            }
+
+            if (configs.destruction) {
+                populatedData['destruction-process'] = {
+                    id: configs.destruction.id,
+                    approvedByQnCOnly: configs.destruction.approvedByQncOnly || false,
+                    approvedByQnCAndClient: configs.destruction.approvedByQncAndClient || false,
+                    certificateOfDestructionReq: configs.destruction.certificateOfDestructionReq || false,
+                    warehouseDamageReportRef: configs.destruction.warehouseDamageReportRef || '',
+                    productOnHoldReportDetails: configs.destruction.productOnHoldReportDetails || '',
+                    shortDatedReportDetails: configs.destruction.shortDatedReportDetails || '',
+                    notes: configs.destruction.notes || '',
+                };
+            }
+
+            if (configs.medicalDevice) {
+                const medicalDeviceConfigs = Array.isArray(configs.medicalDevice)
+                    ? configs.medicalDevice
+                    : [configs.medicalDevice];
+
+                medicalDeviceConfigs.forEach((config: any, index: number) => {
+                    if (!config) {
+                        return;
+                    }
+
+                    const sectionId = index === 0 ? 'medical-device-release' : `medical-device-release-${index + 1}`;
+                    populatedData[sectionId] = {
+                        id: config.id,
+                        deviceClass: config.deviceClass || '',
+                        receivedIntoQuarantine: config.receivedIntoQuarantine || false,
+                        verificationByQcRequired: config.verificationByQcRequired || false,
+                        destructionApprovedByQc: config.destructionApprovedByQc || false,
+                        notes: config.notes || '',
+                    };
+                });
             }
 
             if (configs.hcLotRelease && Array.isArray(configs.hcLotRelease)) {

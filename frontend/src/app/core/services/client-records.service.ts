@@ -216,10 +216,16 @@ export class ClientRecordsService {
         ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
-    getMedicalDeviceReleaseConfig(clientRecordId: string): Observable<MedicalDeviceReleaseConfig | null> {
+    getMedicalDeviceReleaseConfigs(clientRecordId: string): Observable<MedicalDeviceReleaseConfig[]> {
         return this.fetchAllPages<MedicalDeviceReleaseConfig>(
             `${this.apiUrl}/${clientRecordId}/medical-device-release-config`,
-        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
+        );
+    }
+
+    getMedicalDeviceReleaseConfig(clientRecordId: string): Observable<MedicalDeviceReleaseConfig[]> {
+        return this.fetchAllPages<MedicalDeviceReleaseConfig>(
+            `${this.apiUrl}/${clientRecordId}/medical-device-release-config`,
+        );
     }
 
     getMandatoryProblemReportingConfig(clientRecordId: string): Observable<MandatoryProblemReportingConfig | null> {

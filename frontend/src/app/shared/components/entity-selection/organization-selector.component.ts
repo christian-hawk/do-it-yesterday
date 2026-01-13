@@ -370,6 +370,8 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     touched = signal<boolean>(false);
 
     private loadedOrganizationId: string | null = null;
+    private loadedOrganizationContactsId: string | null = null;
+    private loadingOrganizationContactsId: string | null = null;
 
     isValid = computed(() => {
         if (!this.required) return true;
@@ -412,7 +414,19 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 this.selectedOrganization.set(this.initialValue as OrganizationResponseDto);
                 // Load contacts only if they will be displayed (not in tagged mode)
                 if (this.initialValue.id && !this.useTaggedDisplay) {
-                    this.loadOrganizationContacts(this.initialValue.id);
+                    const initialValueAny = this.initialValue as any;
+                    const contactsFromInitialValue =
+                        (Array.isArray(initialValueAny.organizationContacts) && initialValueAny.organizationContacts) ||
+                        (Array.isArray(initialValueAny.contacts) && initialValueAny.contacts) ||
+                        null;
+
+                    if (contactsFromInitialValue) {
+                        this.organizationContacts.set((contactsFromInitialValue as ContactWithRole[]) || []);
+                        this.loadedOrganizationContactsId = this.initialValue.id;
+                        this.loadingOrganizationContactsId = null;
+                    } else {
+                        this.loadOrganizationContacts(this.initialValue.id);
+                    }
                 }
             } else if (this.initialValue.id && this.loadedOrganizationId !== this.initialValue.id) {
                 this.loadOrganizationById(this.initialValue.id);
@@ -421,6 +435,8 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             this.selectedOrganization.set(null);
             this.organizationContacts.set([]);
             this.loadedOrganizationId = null;
+            this.loadedOrganizationContactsId = null;
+            this.loadingOrganizationContactsId = null;
         }
         this.emitValidation();
     }
@@ -434,7 +450,19 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 next: (organization) => {
                     this.selectedOrganization.set(organization);
                     if (!this.useTaggedDisplay) {
-                        this.loadOrganizationContacts(organization.id);
+                        const organizationAny = organization as any;
+                        const contactsFromOrganization =
+                            (Array.isArray(organizationAny.organizationContacts) && organizationAny.organizationContacts) ||
+                            (Array.isArray(organizationAny.contacts) && organizationAny.contacts) ||
+                            null;
+
+                        if (contactsFromOrganization) {
+                            this.organizationContacts.set((contactsFromOrganization as ContactWithRole[]) || []);
+                            this.loadedOrganizationContactsId = organization.id;
+                            this.loadingOrganizationContactsId = null;
+                        } else {
+                            this.loadOrganizationContacts(organization.id);
+                        }
                     }
                     this.emitValidation();
                 },
@@ -505,7 +533,19 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         if (organization) {
             this.selectedOrganization.set(organization);
             if (!this.useTaggedDisplay) {
-                this.loadOrganizationContacts(organization.id);
+                const organizationAny = organization as any;
+                const contactsFromOrganization =
+                    (Array.isArray(organizationAny.organizationContacts) && organizationAny.organizationContacts) ||
+                    (Array.isArray(organizationAny.contacts) && organizationAny.contacts) ||
+                    null;
+
+                if (contactsFromOrganization) {
+                    this.organizationContacts.set((contactsFromOrganization as ContactWithRole[]) || []);
+                    this.loadedOrganizationContactsId = organization.id;
+                    this.loadingOrganizationContactsId = null;
+                } else {
+                    this.loadOrganizationContacts(organization.id);
+                }
             }
             this.organizationSelected.emit(organization);
         } else {
@@ -520,6 +560,8 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
         this.touched.set(true);
         this.selectedOrganization.set(null);
         this.organizationContacts.set([]);
+        this.loadedOrganizationContactsId = null;
+        this.loadingOrganizationContactsId = null;
         this.organizationCleared.emit();
         this.emitValidation();
     }
@@ -564,7 +606,19 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
             orgs.map((org) => (org.id === updatedOrganization.id ? updatedOrganization : org)),
         );
         this.selectedOrganization.set(updatedOrganization);
-        this.loadOrganizationContacts(updatedOrganization.id);
+        const updatedOrganizationAny = updatedOrganization as any;
+        const contactsFromOrganization =
+            (Array.isArray(updatedOrganizationAny.organizationContacts) && updatedOrganizationAny.organizationContacts) ||
+            (Array.isArray(updatedOrganizationAny.contacts) && updatedOrganizationAny.contacts) ||
+            null;
+
+        if (contactsFromOrganization) {
+            this.organizationContacts.set((contactsFromOrganization as ContactWithRole[]) || []);
+            this.loadedOrganizationContactsId = updatedOrganization.id;
+            this.loadingOrganizationContactsId = null;
+        } else {
+            this.loadOrganizationContacts(updatedOrganization.id);
+        }
         this.organizationSelected.emit(updatedOrganization);
         this.organizationUpdated.emit(updatedOrganization);
         this.showInlineEditForm.set(false);
@@ -621,22 +675,43 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     private loadOrganizationContacts(organizationId: string): void {
-        if (this.loadedOrganizationId === organizationId) {
+        if (this.loadedOrganizationContactsId === organizationId) {
             return;
         }
+
+        if (this.loadingOrganizationContactsId === organizationId) {
+            return;
+        }
+
+        this.loadingOrganizationContactsId = organizationId;
 
         this.entityCacheService
             .getOrganizationContacts(organizationId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (contacts) => {
+                    if (this.selectedOrganization()?.id !== organizationId) {
+                        if (this.loadingOrganizationContactsId === organizationId) {
+                            this.loadingOrganizationContactsId = null;
+                        }
+                        return;
+                    }
                     this.organizationContacts.set((contacts as ContactWithRole[]) || []);
-                    this.loadedOrganizationId = organizationId;
+                    this.loadedOrganizationContactsId = organizationId;
+                    if (this.loadingOrganizationContactsId === organizationId) {
+                        this.loadingOrganizationContactsId = null;
+                    }
                 },
                 error: (error) => {
-                    this.organizationContacts.set([]);
-                    this.loadedOrganizationId = null;
+                    if (this.selectedOrganization()?.id === organizationId) {
+                        this.organizationContacts.set([]);
+                        this.loadedOrganizationContactsId = null;
+                    }
+                    if (this.loadingOrganizationContactsId === organizationId) {
+                        this.loadingOrganizationContactsId = null;
+                    }
                 },
             });
+
     }
 }
