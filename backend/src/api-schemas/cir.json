@@ -306,7 +306,7 @@
         },
         "notes": {
           "type": "string",
-          "description": "STRICT RULE: Must extract notes. Inludes site-specific notes, designee signing authorities, laboratory requirements and Special Laboratory Notes. Consolidate all these notes for this organization from across the entire document."
+          "description": "STRICT RULE: Must extract notes. Includes site-specific notes, designee signing authorities, laboratory requirements and Special Laboratory Notes. Consolidate all these notes for this organization from across the entire document."
         },
         "testing_services": {
           "type": "array",
