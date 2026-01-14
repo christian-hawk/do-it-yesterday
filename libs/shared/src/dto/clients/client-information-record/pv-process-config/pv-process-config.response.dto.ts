@@ -50,6 +50,10 @@ export class PvProcessConfigResponseDto {
      */
     @Expose()
     literatureSearchOrganizationId?: string;
+    @Expose()
+    qncConductingGvpSelfInspection?: boolean;
+    @Expose()
+    gvpSelfInspectionFrequency?: string;
 
     /**
      * Notes on PV process

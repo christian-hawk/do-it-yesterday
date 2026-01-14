@@ -83,7 +83,14 @@ export class CirAssociationService {
         }
 
         if (processConfigs.medicalDevice) {
-            this.originalConfigurations.set('medical-device-release', processConfigs.medicalDevice);
+            const configs = Array.isArray(processConfigs.medicalDevice)
+                ? processConfigs.medicalDevice
+                : [processConfigs.medicalDevice];
+
+            configs.forEach((config: any, index: number) => {
+                const sectionId = index === 0 ? 'medical-device-release' : `medical-device-release-${index + 1}`;
+                this.originalConfigurations.set(sectionId, config);
+            });
         }
 
         if (processConfigs.mandatoryProblemReporting) {

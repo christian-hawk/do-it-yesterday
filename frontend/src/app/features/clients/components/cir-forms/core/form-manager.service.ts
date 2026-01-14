@@ -191,10 +191,16 @@ export class FormManagerService {
                 const existing = sectionsByType.get(FormSectionType.HC_LOT_RELEASE) || [];
                 existing.push(sectionId);
                 sectionsByType.set(FormSectionType.HC_LOT_RELEASE, existing);
+            } else if (sectionId === 'regulatory-details') {
+                sectionsByType.set(FormSectionType.REGULATORY_DETAILS, [sectionId]);
             } else if (sectionId.startsWith('shipping-process')) {
                 const existing = sectionsByType.get(FormSectionType.SHIPPING_PROCESS) || [];
                 existing.push(sectionId);
                 sectionsByType.set(FormSectionType.SHIPPING_PROCESS, existing);
+            } else if (sectionId.startsWith('medical-device-release')) {
+                const existing = sectionsByType.get(FormSectionType.MEDICAL_DEVICE_RELEASE) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.MEDICAL_DEVICE_RELEASE, existing);
             } else if (sectionId.startsWith('warehouse-details')) {
                 const existing = sectionsByType.get(FormSectionType.WAREHOUSE_DETAILS) || [];
                 existing.push(sectionId);

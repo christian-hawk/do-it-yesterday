@@ -1,17 +1,30 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PaginationQueryDto } from '@qc/shared/dto/backend';
 import { OrganizationRepository } from '../repositories';
 import { OrganizationEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
-import { EntityContactService } from '@qc/modules/contacts';
+import { ContactService, EntityContactService } from '@qc/modules/contacts';
 import { EntityType } from '@qc/shared/enums';
+
+type OrganizationContactSyncItem = {
+    contactId?: string;
+    contact?: {
+        fullName: string;
+        positionTitle?: string;
+        email?: string;
+        phone?: string;
+    };
+    roleDescription?: string;
+    context?: string;
+};
 
 @Injectable()
 export class OrganizationService {
     constructor(
         private readonly organizationRepository: OrganizationRepository,
         private readonly entityContactService: EntityContactService,
-    ) {}
+        private readonly contactService: ContactService,
+    ) { }
 
     /**
      * Creates a new organization record.
@@ -20,8 +33,18 @@ export class OrganizationService {
      * @returns Promise containing the newly created organization entity
      */
     async create(data: Partial<OrganizationEntity>): Promise<OrganizationEntity> {
-        const organization = this.organizationRepository.create(data);
-        return await this.organizationRepository.save(organization);
+        const { contacts, ...organizationData } = data as Partial<OrganizationEntity> & {
+            contacts?: OrganizationContactSyncItem[];
+        };
+
+        const organization = this.organizationRepository.create(organizationData);
+        const savedOrganization = await this.organizationRepository.save(organization);
+
+        if (contacts) {
+            await this.syncContacts(savedOrganization.id, contacts);
+        }
+
+        return savedOrganization;
     }
 
     /**
@@ -97,9 +120,90 @@ export class OrganizationService {
      * @throws {NotFoundException} When organization with the specified ID is not found
      */
     async update(id: string, data: Partial<OrganizationEntity>): Promise<OrganizationEntity> {
+        const { contacts, ...organizationData } = data as Partial<OrganizationEntity> & {
+            contacts?: OrganizationContactSyncItem[];
+        };
+
         const organization = await this.findOne(id);
-        Object.assign(organization, data);
-        return await this.organizationRepository.save(organization);
+        Object.assign(organization, organizationData);
+        const savedOrganization = await this.organizationRepository.save(organization);
+
+        if (contacts) {
+            await this.syncContacts(id, contacts);
+        }
+
+        return savedOrganization;
+    }
+
+    private async syncContacts(organizationId: string, contacts: OrganizationContactSyncItem[]): Promise<void> {
+        if (!Array.isArray(contacts)) {
+            throw new BadRequestException('contacts must be an array');
+        }
+
+        const existingEntityContacts = await this.entityContactService.findByEntityIdAndType(
+            organizationId,
+            EntityType.ORGANIZATION,
+        );
+
+        const existingByContactId = new Map(existingEntityContacts.map((ec) => [ec.contactId, ec]));
+        const desiredContactIds = new Set<string>();
+
+        for (const item of contacts) {
+            if (!item) {
+                continue;
+            }
+
+            let contactId = item.contactId;
+
+            if (contactId && item.contact) {
+                // If contact details were edited inline, update the contact record.
+                await this.contactService.update(contactId, item.contact);
+            }
+
+            if (!contactId && item.contact) {
+               
+                const created = await this.contactService.create(item.contact);
+                contactId = created.id;
+            }
+
+            if (!contactId) {
+                throw new BadRequestException('Each contact item must have either contactId or contact');
+            }
+
+            if (desiredContactIds.has(contactId)) {
+                continue;
+            }
+            desiredContactIds.add(contactId);
+
+            const existing = existingByContactId.get(contactId);
+            if (existing) {
+                const shouldUpdateRole =
+                    (item.roleDescription ?? null) !== (existing.roleDescription ?? null) ||
+                    (item.context ?? null) !== (existing.context ?? null);
+               
+                if (shouldUpdateRole) {
+                    await this.entityContactService.update(existing.id, {
+                        roleDescription: item.roleDescription,
+                        context: item.context,
+                    });
+                }
+            } else {
+                await this.entityContactService.create({
+                    entityId: organizationId,
+                    entityType: EntityType.ORGANIZATION,
+                    contactId,
+                    roleDescription: item.roleDescription,
+                    context: item.context,
+                });
+            }
+        }
+
+        // Remove relations that are no longer in the desired list
+        for (const existing of existingEntityContacts) {
+            if (!desiredContactIds.has(existing.contactId)) {
+                await this.entityContactService.remove(existing.id);
+            }
+        }
     }
 
     /**

@@ -139,6 +139,36 @@ type ContactWithRole = ContactWithRoleResponseDto;
                         </div>
                     </div>
 
+                    <div *ngIf="org.organizationType === 'TESTER'" class="mt-4 pt-4 border-t border-gray-200">
+                        <label class="block text-xs uppercase tracking-wide text-gray-500 mb-3">Testing Services</label>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" [checked]="org.testingServiceApi" disabled />
+                                    <div class="text-sm font-medium text-gray-900">API</div>
+                                </div>
+                            </div>
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" [checked]="org.testingServiceId" disabled />
+                                    <div class="text-sm font-medium text-gray-900">ID</div>
+                                </div>
+                            </div>
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" [checked]="org.testingServiceConfirmatory" disabled />
+                                    <div class="text-sm font-medium text-gray-900">CONFIRMATORY</div>
+                                </div>
+                            </div>
+                            <div class="border border-gray-200 rounded-lg p-3">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" [checked]="org.testingServiceStability" disabled />
+                                    <div class="text-sm font-medium text-gray-900">STABILITY</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div *ngIf="org.notes" class="mt-4 pt-4 border-t border-gray-200">
                         <label class="block text-xs uppercase tracking-wide text-gray-500">Notes</label>
                         <div class="text-sm font-medium text-gray-900 whitespace-pre-wrap">{{ org.notes }}</div>

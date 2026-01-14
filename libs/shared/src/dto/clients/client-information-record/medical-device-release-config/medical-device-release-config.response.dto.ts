@@ -15,6 +15,9 @@ export class MedicalDeviceReleaseConfigResponseDto {
     @Expose()
     clientInformationRecordId: string;
 
+    @Expose()
+    deviceClass?: string;
+
     /**
      * Are medical devices received into quarantine?
      * @example false

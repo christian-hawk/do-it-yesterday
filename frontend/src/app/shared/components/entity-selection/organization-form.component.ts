@@ -266,7 +266,15 @@ import { EntityCacheService } from '../../../core/services/entity-cache.service'
                                         binary="true"
                                         inputId="testingServiceConfirmatory"
                                     />
-                                    <label for="testingServiceConfirmatory" class="ml-2">Confirmatory</label>
+                                    <label for="testingServiceConfirmatory" class="ml-2">CONFIRMATORY</label>
+                                </div>
+                                <div class="flex items-center">
+                                    <p-checkbox
+                                        formControlName="testingServiceStability"
+                                        binary="true"
+                                        inputId="testingServiceStability"
+                                    />
+                                    <label for="testingServiceStability" class="ml-2">STABILITY</label>
                                 </div>
                             </div>
                         </div>
@@ -403,6 +411,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: this.organization()!.testingServiceApi || false,
                 testingServiceId: this.organization()!.testingServiceId || false,
                 testingServiceConfirmatory: this.organization()!.testingServiceConfirmatory || false,
+                testingServiceStability: this.organization()!.testingServiceStability || false,
                 specialLabNotes: this.organization()!.specialLabNotes || '',
                 lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: this.organization()!.lotReleaseComments || '',
@@ -508,6 +517,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             testingServiceApi: [false],
             testingServiceId: [false],
             testingServiceConfirmatory: [false],
+            testingServiceStability: [false],
             specialLabNotes: [''],
             lotReleaseBlockedUntilConfirmatory: [null],
             lotReleaseComments: [''],
@@ -522,6 +532,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: orgData.testingServiceApi || false,
                 testingServiceId: orgData.testingServiceId || false,
                 testingServiceConfirmatory: orgData.testingServiceConfirmatory || false,
+                testingServiceStability: orgData.testingServiceStability || false,
                 specialLabNotes: orgData.specialLabNotes || '',
                 lotReleaseBlockedUntilConfirmatory: orgData.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: orgData.lotReleaseComments || '',
@@ -530,8 +541,19 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     private loadData() {
-        if (this.mode() === 'edit' && this.organizationId()) {
-            this.loadContacts();
+        if (this.mode() === 'edit') {
+            const org = this.organization();
+            const orgContacts =
+                (org as any)?.organizationContacts || (org as any)?.contacts || (this.organizationContacts() ?? []);
+
+            if (Array.isArray(orgContacts) && orgContacts.length > 0) {
+                this.organizationContacts.set(orgContacts as ContactWithRole[]);
+                return;
+            }
+
+            if (this.organizationId()) {
+                this.loadContacts();
+            }
         }
     }
 
@@ -550,14 +572,21 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                     this.organizationContacts.set([]);
                 },
             });
+
     }
 
     onContactsUpdated() { }
 
     onContactAdded(contact: ContactWithRole) {
         this.organizationContacts.update((contacts) => {
-            const updated = [...contacts, contact];
-            return updated;
+            const existingIndex = contacts.findIndex((c) => c.id === contact.id);
+            if (existingIndex >= 0) {
+                const updated = [...contacts];
+                updated[existingIndex] = contact;
+                return updated;
+            }
+
+            return [...contacts, contact];
         });
 
         const organizationId = this.organizationId();
@@ -604,6 +633,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 sampleRetentionAnnex = SampleRetentionAnnex.NA;
             }
 
+            const contacts = this.organizationContacts();
+
             const organizationData: CreateOrganizationRequestDto = {
                 organizationName: formValue.organizationName,
                 organizationType: formValue.organizationType,
@@ -623,9 +654,15 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: formValue.testingServiceApi,
                 testingServiceId: formValue.testingServiceId,
                 testingServiceConfirmatory: formValue.testingServiceConfirmatory,
+                testingServiceStability: formValue.testingServiceStability,
                 specialLabNotes: formValue.specialLabNotes,
                 lotReleaseBlockedUntilConfirmatory: formValue.lotReleaseBlockedUntilConfirmatory,
                 lotReleaseComments: formValue.lotReleaseComments,
+                contacts: (contacts || []).map((c) => ({
+                    contactId: c.id,
+                    roleDescription: c.roleDescription,
+                    context: c.context,
+                })),
             };
 
             const organizationId = this.organizationId();
@@ -633,11 +670,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 const updateData: UpdateOrganizationRequestDto = organizationData;
                 this.clientRecordsService.updateOrganization(organizationId, updateData).subscribe({
                     next: async (updatedOrganization) => {
-                        const contacts = this.organizationContacts();
-                        if (contacts && contacts.length > 0) {
-                            await this.createOrganizationContactsInDatabase(organizationId, contacts);
-                        }
-
                         const organizationWithContacts = {
                             ...updatedOrganization,
                             organizationContacts: contacts || [],
@@ -653,12 +685,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             } else {
                 this.clientRecordsService.createOrganization(organizationData).subscribe({
                     next: async (newOrganization) => {
-                        const contacts = this.organizationContacts();
-
-                        if (contacts && contacts.length > 0) {
-                            await this.createOrganizationContactsInDatabase(newOrganization.id, contacts);
-                        }
-
                         this.organizationDataWithContacts.emit({
                             organization: newOrganization,
                             contacts: contacts,
@@ -678,21 +704,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
         this.cancel.emit();
     }
 
-    private async createOrganizationContactsInDatabase(
-        organizationId: string,
-        organizationContacts: ContactWithRole[],
-    ): Promise<void> {
-        if (organizationContacts && Array.isArray(organizationContacts) && organizationContacts.length > 0) {
-            for (const contact of organizationContacts) {
-                try {
-                    await this.clientRecordsService
-                        .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
-                        .toPromise();
-                } catch (error) { }
-            }
-        }
-    }
-
     ngOnChanges(changes: SimpleChanges) {
         if (changes['organization'] && this.organization() && this.mode() === 'edit' && this.form) {
             this.form.patchValue({
@@ -702,6 +713,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 testingServiceApi: this.organization()!.testingServiceApi || false,
                 testingServiceId: this.organization()!.testingServiceId || false,
                 testingServiceConfirmatory: this.organization()!.testingServiceConfirmatory || false,
+                testingServiceStability: this.organization()!.testingServiceStability || false,
                 specialLabNotes: this.organization()!.specialLabNotes || '',
                 lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: this.organization()!.lotReleaseComments || '',

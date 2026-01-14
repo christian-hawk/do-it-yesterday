@@ -42,21 +42,21 @@ import { FormSectionType } from '../core/form-section.interface';
                             </div>
                             <div class="flex items-center gap-2">
                                 <p-checkbox
-                                    formControlName="verificationByQnCRequired"
-                                    inputId="verificationByQnCRequired"
+                                    formControlName="verificationByQcRequired"
+                                    inputId="verificationByQcRequired"
                                     [binary]="true"
                                 />
-                                <label for="verificationByQnCRequired" class="cursor-pointer"
+                                <label for="verificationByQcRequired" class="cursor-pointer"
                                     >Verification by Q&C Required</label
                                 >
                             </div>
                             <div class="flex items-center gap-2">
                                 <p-checkbox
-                                    formControlName="destructionApprovedByQnC"
-                                    inputId="destructionApprovedByQnC"
+                                    formControlName="destructionApprovedByQc"
+                                    inputId="destructionApprovedByQc"
                                     [binary]="true"
                                 />
-                                <label for="destructionApprovedByQnC" class="cursor-pointer"
+                                <label for="destructionApprovedByQc" class="cursor-pointer"
                                     >Destruction Approved by Q&C</label
                                 >
                             </div>
@@ -67,7 +67,7 @@ import { FormSectionType } from '../core/form-section.interface';
                         <label class="block text-sm mb-1"> Comments </label>
                         <textarea
                             pTextarea
-                            formControlName="comments"
+                            formControlName="notes"
                             placeholder="Medical device release comments"
                             rows="3"
                             class="w-full"
@@ -88,9 +88,9 @@ export class MedicalDeviceReleaseFormComponent extends BaseFormComponent impleme
             id: [null],
             deviceClass: ['', [Validators.maxLength(50)]],
             receivedIntoQuarantine: [false],
-            verificationByQnCRequired: [false],
-            destructionApprovedByQnC: [false],
-            comments: ['', [Validators.maxLength(1000)]],
+            verificationByQcRequired: [false],
+            destructionApprovedByQc: [false],
+            notes: ['', [Validators.maxLength(1000)]],
         });
     }
 

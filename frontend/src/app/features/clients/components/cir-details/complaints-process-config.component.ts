@@ -56,6 +56,14 @@ import { OrganizationService } from '@/app/core/services/organization.service';
                         <label class="block text-xs uppercase tracking-wide text-gray-500">Investigation Report From</label>
                         <div class="text-sm font-medium text-gray-900">{{ config.investigationReportFrom || 'Not specified' }}</div>
                     </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-wide text-gray-500">Investigation Report Due Days</label>
+                        <div class="text-sm font-medium text-gray-900">{{ config.investigationReportDueDays ?? 'Not specified' }}</div>
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-wide text-gray-500">Zen Project Due Days</label>
+                        <div class="text-sm font-medium text-gray-900">{{ config.zenProjectDueDays ?? 'Not specified' }}</div>
+                    </div>
                 </div>
 
                 <div *ngIf="config.notes" class="mt-6">
@@ -64,29 +72,24 @@ import { OrganizationService } from '@/app/core/services/organization.service';
                 </div>
 
                 <div *ngIf="config.sops && config.sops.length > 0" class="mt-6">
-                    <label class="block text-xs uppercase tracking-wide text-gray-500">SOPs</label>
-                    <div class="space-y-2">
-                        <div
-                            *ngFor="let sopWithRel of config.sops"
-                            class="border border-gray-200 rounded p-3 bg-white"
-                        >
-                            <div class="text-gray-900 font-medium">
-                                {{ sopWithRel.sop.sopNumber || 'SOP' }}
-                            </div>
-                            <div *ngIf="sopWithRel.sop?.sopTitle" class="text-gray-700">
-                                {{ sopWithRel.sop.sopTitle }}
-                            </div>
-                            <div *ngIf="sopWithRel.sop?.documentUrl" class="text-sm">
-                                <a
-                                    class="text-blue-600 hover:text-blue-800 underline"
-                                    [href]="sopWithRel.sop.documentUrl"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                >
-                                    Open Document
-                                </a>
-                            </div>
-                        </div>
+                    <label class="block text-xs uppercase tracking-wide text-gray-500 mb-2">SOPs</label>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full border border-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider border-b border-gray-200">SOP Number</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider border-b border-gray-200">Title</th>
+                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-700 uppercase tracking-wider border-b border-gray-200">Revision</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white">
+                                <tr *ngFor="let sopWithRel of config.sops" class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="px-4 py-3 text-sm text-gray-900">{{ sopWithRel.sop.sopNumber || '-' }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-900">{{ sopWithRel.sop.sopTitle || '-' }}</td>
+                                    <td class="px-4 py-3 text-sm text-gray-900">{{ sopWithRel.sop.sopRevision || '-' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>

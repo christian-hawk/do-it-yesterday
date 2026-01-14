@@ -19,7 +19,7 @@ import { OrganizationService } from '../services/organizations.service';
 @UseGuards(JWTAuthGuard)
 @ApiBearerAuth()
 export class OrganizationsController {
-    constructor(private readonly organizationService: OrganizationService) {}
+    constructor(private readonly organizationService: OrganizationService) { }
 
     @Post()
     @ApiOperation({ summary: 'Create a new organization' })

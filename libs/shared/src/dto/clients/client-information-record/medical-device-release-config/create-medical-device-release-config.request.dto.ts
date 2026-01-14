@@ -1,6 +1,11 @@
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateMedicalDeviceReleaseConfigRequestDto {
+    @IsOptional()
+    @IsString()
+    @MaxLength(50)
+    deviceClass?: string;
+
     /**
      * Are medical devices received into quarantine?
      * @example false

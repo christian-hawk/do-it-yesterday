@@ -1,6 +1,7 @@
 import { Expose, Type } from 'class-transformer';
 import { GeneralOverviewResponseDto } from './general-overview.response.dto';
 import { LicensableActivityResponseDto } from './licensable-activity.response.dto';
+import { RegulatoryDetailsResponseDto } from './regulatory-details/regulatory-details.response.dto';
 import { ServicesProvidedType, StorageType, DocumentControlType } from '../../../enums';
 
 export class ProductStorageResponseDto {
@@ -249,4 +250,8 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     @Type(() => LicensableActivityResponseDto)
     licensableActivities?: LicensableActivityResponseDto[];
+
+    @Expose()
+    @Type(() => RegulatoryDetailsResponseDto)
+    regulatoryDetails?: RegulatoryDetailsResponseDto[];
 }

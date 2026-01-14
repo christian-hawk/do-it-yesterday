@@ -159,7 +159,13 @@ export class ClientInformationRecordService {
      * @throws {NotFoundException} When client information record with the specified ID is not found
      */
     async findOne(id: string): Promise<ClientInformationRecordEntity> {
-        const relations = ['licensableActivities', 'generalOverview', 'documentApprovals', 'productStorageConfigs'];
+        const relations = [
+            'licensableActivities',
+            'generalOverview',
+            'documentApprovals',
+            'productStorageConfigs',
+            'regulatoryDetails',
+        ];
 
         const clientRecord = await this.clientInformationRecordRepository.findOneExtended({
             where: { id },
@@ -1136,15 +1142,15 @@ export class ClientInformationRecordService {
             );
 
             finalClientRecordId = clientRecordId;
-            if ((!existing || existing.length === 0) && cirData.document_number) {
-                const existingByDocNumber = await manager.query(
-                    `SELECT id FROM client_information_records WHERE document_number = $1 AND deleted_at IS NULL`,
-                    [cirData.document_number],
+            if ((!existing || existing.length === 0) && cirData.document_number && cirData.client_name) {
+                const existingByDocNumberAndClientName = await manager.query(
+                    `SELECT id FROM client_information_records WHERE document_number = $1 AND client_name = $2 AND deleted_at IS NULL`,
+                    [cirData.document_number, cirData.client_name],
                 );
-                if (existingByDocNumber && existingByDocNumber.length > 0) {
-                    finalClientRecordId = existingByDocNumber[0].id;
-                    existing = existingByDocNumber;
-                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number}, using ID: ${finalClientRecordId}`);
+                if (existingByDocNumberAndClientName && existingByDocNumberAndClientName.length > 0) {
+                    finalClientRecordId = existingByDocNumberAndClientName[0].id;
+                    existing = existingByDocNumberAndClientName;
+                    this.logger.log(`Found existing client record by document_number: ${cirData.document_number} and client_name: ${cirData.client_name}, using ID: ${finalClientRecordId}`);
                 }
             }
 
@@ -1439,16 +1445,30 @@ export class ClientInformationRecordService {
                     notes: orgData.notes || null,
                 };
 
+                if (orgData.testing_services && Array.isArray(orgData.testing_services)) {
+                    updateData.testingServiceApi = orgData.testing_services.includes('API');
+                    updateData.testingServiceId = orgData.testing_services.includes('ID');
+                    updateData.testingServiceConfirmatory = orgData.testing_services.includes('Confirmatory');
+                    updateData.testingServiceStability = orgData.testing_services.includes('Stability');
+                }
+
                 Object.keys(updateData).forEach(key => updateData[key] === undefined && delete updateData[key]);
                 await manager.update('organizations', { id: orgId }, updateData);
             } else {
+
+                const testingServices = orgData.testing_services || [];
+                const testingServiceApi = testingServices.includes('API');
+                const testingServiceId = testingServices.includes('ID');
+                const testingServiceConfirmatory = testingServices.includes('Confirmatory');
+                const testingServiceStability = testingServices.includes('Stability');
 
                 const result = await manager.query(
                     `INSERT INTO organizations
                      (organization_name, address, country, organization_type, del_number, mdel_number, nhp_site_licence,
                       dealers_licence, is_mra, has_del, has_mdel, has_nhp_site_licence, has_dealers_licence,
-                      sample_retention_annex, additional_licensable_activities, notes)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                      sample_retention_annex, additional_licensable_activities, notes,
+                      testing_service_api, testing_service_id, testing_service_confirmatory, testing_service_stability)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
                      RETURNING id`,
                     [
                         orgData.organization_name,
@@ -1467,6 +1487,10 @@ export class ClientInformationRecordService {
                         orgData.sample_retention_annex || null,
                         orgData.additional_licensable_activities || null,
                         orgData.notes || null,
+                        testingServiceApi,
+                        testingServiceId,
+                        testingServiceConfirmatory,
+                        testingServiceStability,
                     ],
                 );
                 orgId = result[0].id;
@@ -1960,14 +1984,19 @@ export class ClientInformationRecordService {
                         `UPDATE complaints_process_configs
                          SET intake_report_organization_id = $1, intake_report_phone = $2,
                              first_provided_to_email = $3, qnc_receives_from_email = $4,
-                             reconciliation_required = $5, notes = $6, updated_at = NOW()
-                         WHERE id = $7`,
+                             reconciliation_required = $5, reconciliation_frequency = $6,
+                             investigation_report_due_days = $7, zen_project_due_days = $8,
+                             notes = $9, updated_at = NOW()
+                         WHERE id = $10`,
                         [
                             intakeOrgId,
                             processConfigs.complaints_process.intake_phone || null,
                             processConfigs.complaints_process.first_provided_to_email || null,
                             processConfigs.complaints_process.qnc_receives_from_email || null,
                             processConfigs.complaints_process.reconciliation_required || false,
+                            processConfigs.complaints_process.reconciliation_frequency || null,
+                            processConfigs.complaints_process.investigation_report_due_days ?? null,
+                            processConfigs.complaints_process.zen_project_due_days ?? null,
                             processConfigs.complaints_process.notes || null,
                             existing[0].id,
                         ],
@@ -1976,8 +2005,9 @@ export class ClientInformationRecordService {
                     await manager.query(
                         `INSERT INTO complaints_process_configs
                          (client_information_record_id, intake_report_organization_id, intake_report_phone,
-                          first_provided_to_email, qnc_receives_from_email, reconciliation_required, notes)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                          first_provided_to_email, qnc_receives_from_email, reconciliation_required,
+                          reconciliation_frequency, investigation_report_due_days, zen_project_due_days, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
                         [
                             clientRecordId,
                             intakeOrgId,
@@ -1985,9 +2015,81 @@ export class ClientInformationRecordService {
                             processConfigs.complaints_process.first_provided_to_email || null,
                             processConfigs.complaints_process.qnc_receives_from_email || null,
                             processConfigs.complaints_process.reconciliation_required || false,
+                            processConfigs.complaints_process.reconciliation_frequency || null,
+                            processConfigs.complaints_process.investigation_report_due_days ?? null,
+                            processConfigs.complaints_process.zen_project_due_days ?? null,
                             processConfigs.complaints_process.notes || null,
                         ],
                     );
+                }
+
+                if (processConfigs.complaints_process.complaint_sops && Array.isArray(processConfigs.complaints_process.complaint_sops)) {
+                    const configResult = await manager.query(
+                        `SELECT id FROM complaints_process_configs
+                         WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [clientRecordId],
+                    );
+                    const complaintsConfigId = configResult && configResult.length > 0 ? configResult[0].id : null;
+
+                    if (complaintsConfigId) {
+                        for (const sop of processConfigs.complaints_process.complaint_sops) {
+                            if (!sop?.sop_number) {
+                                continue;
+                            }
+
+                            const existingSop = await manager.query(
+                                `SELECT id FROM sops
+                                 WHERE sop_number = $1
+                                   AND COALESCE(sop_revision, '') = COALESCE($2, '')
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [sop.sop_number, sop.sop_revision || null],
+                            );
+
+                            let sopId: string;
+                            if (existingSop && existingSop.length > 0) {
+                                sopId = existingSop[0].id;
+                                await manager.query(
+                                    `UPDATE sops
+                                     SET sop_title = $1, updated_at = NOW()
+                                     WHERE id = $2`,
+                                    [sop.sop_title || null, sopId],
+                                );
+                            } else {
+                                const inserted = await manager.query(
+                                    `INSERT INTO sops (sop_number, sop_revision, sop_title, context)
+                                     VALUES ($1, $2, $3, $4)
+                                     RETURNING id`,
+                                    [sop.sop_number, sop.sop_revision || null, sop.sop_title || null, 'Complaints'],
+                                );
+                                sopId = inserted[0].id;
+                            }
+
+                            const existingJoin = await manager.query(
+                                `SELECT id, deleted_at FROM complaints_process_config_sops
+                                 WHERE complaints_process_config_id = $1
+                                   AND sop_id = $2
+                                 LIMIT 1`,
+                                [complaintsConfigId, sopId],
+                            );
+
+                            if (!existingJoin || existingJoin.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO complaints_process_config_sops (complaints_process_config_id, sop_id)
+                                     VALUES ($1, $2)`,
+                                    [complaintsConfigId, sopId],
+                                );
+                            } else if (existingJoin[0].deleted_at) {
+                                await manager.query(
+                                    `UPDATE complaints_process_config_sops
+                                     SET deleted_at = NULL, updated_at = NOW()
+                                     WHERE id = $1`,
+                                    [existingJoin[0].id],
+                                );
+                            }
+                        }
+                    }
                 }
             }
 
@@ -2018,14 +2120,18 @@ export class ClientInformationRecordService {
                         `UPDATE pv_process_configs
                          SET ae_assessment_organization_id = $1, ae_reporting_email = $2,
                              pms_organization_id = $3, pms_email = $4,
-                             literature_search_organization_id = $5, notes = $6, updated_at = NOW()
-                         WHERE id = $7`,
+                             literature_search_organization_id = $5,
+                             qnc_conducting_gvp_self_inspection = $6, gvp_self_inspection_frequency = $7,
+                             notes = $8, updated_at = NOW()
+                         WHERE id = $9`,
                         [
                             assessmentOrgId,
                             processConfigs.pharmacovigilance_process.reporting_email || null,
                             pmsOrgId,
                             processConfigs.pharmacovigilance_process.pms_email || null,
                             literatureSearchOrgId,
+                            processConfigs.pharmacovigilance_process.qnc_conducting_gvp_self_inspection || false,
+                            processConfigs.pharmacovigilance_process.gvp_self_inspection_frequency || null,
                             processConfigs.pharmacovigilance_process.notes || null,
                             existing[0].id,
                         ],
@@ -2034,8 +2140,9 @@ export class ClientInformationRecordService {
                     await manager.query(
                         `INSERT INTO pv_process_configs
                          (client_information_record_id, ae_assessment_organization_id, ae_reporting_email,
-                          pms_organization_id, pms_email, literature_search_organization_id, notes)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                          pms_organization_id, pms_email, literature_search_organization_id,
+                          qnc_conducting_gvp_self_inspection, gvp_self_inspection_frequency, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
                         [
                             clientRecordId,
                             assessmentOrgId,
@@ -2043,9 +2150,80 @@ export class ClientInformationRecordService {
                             pmsOrgId,
                             processConfigs.pharmacovigilance_process.pms_email || null,
                             literatureSearchOrgId,
+                            processConfigs.pharmacovigilance_process.qnc_conducting_gvp_self_inspection || false,
+                            processConfigs.pharmacovigilance_process.gvp_self_inspection_frequency || null,
                             processConfigs.pharmacovigilance_process.notes || null,
                         ],
                     );
+                }
+
+                if (processConfigs.pharmacovigilance_process.pv_process_sops && Array.isArray(processConfigs.pharmacovigilance_process.pv_process_sops)) {
+                    const configResult = await manager.query(
+                        `SELECT id FROM pv_process_configs
+                         WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [clientRecordId],
+                    );
+                    const pvConfigId = configResult && configResult.length > 0 ? configResult[0].id : null;
+
+                    if (pvConfigId) {
+                        for (const sop of processConfigs.pharmacovigilance_process.pv_process_sops) {
+                            if (!sop?.sop_number) {
+                                continue;
+                            }
+
+                            const existingSop = await manager.query(
+                                `SELECT id FROM sops
+                                 WHERE sop_number = $1
+                                   AND COALESCE(sop_revision, '') = COALESCE($2, '')
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [sop.sop_number, sop.sop_revision || null],
+                            );
+
+                            let sopId: string;
+                            if (existingSop && existingSop.length > 0) {
+                                sopId = existingSop[0].id;
+                                await manager.query(
+                                    `UPDATE sops
+                                     SET sop_title = $1, updated_at = NOW()
+                                     WHERE id = $2`,
+                                    [sop.sop_title || null, sopId],
+                                );
+                            } else {
+                                const inserted = await manager.query(
+                                    `INSERT INTO sops (sop_number, sop_revision, sop_title, context)
+                                     VALUES ($1, $2, $3, $4)
+                                     RETURNING id`,
+                                    [sop.sop_number, sop.sop_revision || null, sop.sop_title || null, 'PV'],
+                                );
+                                sopId = inserted[0].id;
+                            }
+
+                            const existingJoin = await manager.query(
+                                `SELECT id, deleted_at FROM pv_process_config_sops
+                                 WHERE pv_process_config_id = $1
+                                   AND sop_id = $2
+                                 LIMIT 1`,
+                                [pvConfigId, sopId],
+                            );
+
+                            if (!existingJoin || existingJoin.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO pv_process_config_sops (pv_process_config_id, sop_id)
+                                     VALUES ($1, $2)`,
+                                    [pvConfigId, sopId],
+                                );
+                            } else if (existingJoin[0].deleted_at) {
+                                await manager.query(
+                                    `UPDATE pv_process_config_sops
+                                     SET deleted_at = NULL, updated_at = NOW()
+                                     WHERE id = $1`,
+                                    [existingJoin[0].id],
+                                );
+                            }
+                        }
+                    }
                 }
             }
 
@@ -2118,6 +2296,119 @@ export class ClientInformationRecordService {
                             reportingToHcContactId,
                             followUpToHcContactId,
                             processConfigs.recall_process.notes || null,
+                        ],
+                    );
+                }
+
+                if (processConfigs.recall_process.recall_process_sops && Array.isArray(processConfigs.recall_process.recall_process_sops)) {
+                    const configResult = await manager.query(
+                        `SELECT id FROM recall_process_configs
+                         WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [clientRecordId],
+                    );
+                    const recallConfigId = configResult && configResult.length > 0 ? configResult[0].id : null;
+
+                    if (recallConfigId) {
+                        for (const sop of processConfigs.recall_process.recall_process_sops) {
+                            if (!sop?.sop_number) {
+                                continue;
+                            }
+
+                            const existingSop = await manager.query(
+                                `SELECT id FROM sops
+                                 WHERE sop_number = $1
+                                   AND COALESCE(sop_revision, '') = COALESCE($2, '')
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [sop.sop_number, sop.sop_revision || null],
+                            );
+
+                            let sopId: string;
+                            if (existingSop && existingSop.length > 0) {
+                                sopId = existingSop[0].id;
+                                await manager.query(
+                                    `UPDATE sops
+                                     SET sop_title = $1, updated_at = NOW()
+                                     WHERE id = $2`,
+                                    [sop.sop_title || null, sopId],
+                                );
+                            } else {
+                                const inserted = await manager.query(
+                                    `INSERT INTO sops (sop_number, sop_revision, sop_title, context)
+                                     VALUES ($1, $2, $3, $4)
+                                     RETURNING id`,
+                                    [sop.sop_number, sop.sop_revision || null, sop.sop_title || null, 'Recall'],
+                                );
+                                sopId = inserted[0].id;
+                            }
+
+                            const existingJoin = await manager.query(
+                                `SELECT id, deleted_at FROM recall_process_config_sops
+                                 WHERE recall_process_config_id = $1
+                                   AND sop_id = $2
+                                 LIMIT 1`,
+                                [recallConfigId, sopId],
+                            );
+
+                            if (!existingJoin || existingJoin.length === 0) {
+                                await manager.query(
+                                    `INSERT INTO recall_process_config_sops (recall_process_config_id, sop_id)
+                                     VALUES ($1, $2)`,
+                                    [recallConfigId, sopId],
+                                );
+                            } else if (existingJoin[0].deleted_at) {
+                                await manager.query(
+                                    `UPDATE recall_process_config_sops
+                                     SET deleted_at = NULL, updated_at = NOW()
+                                     WHERE id = $1`,
+                                    [existingJoin[0].id],
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (processConfigs.regulatory_details) {
+                const existing = await manager.query(
+                    `SELECT id FROM regulatory_details
+                     WHERE client_information_record_id = $1 AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE regulatory_details
+                         SET qc_manages_product_life_cycle = $1,
+                             qc_reviews_master_documents = $2,
+                             qc_manages_del = $3,
+                             comments = $4,
+                             notes = $5,
+                             updated_at = NOW()
+                         WHERE id = $6`,
+                        [
+                            processConfigs.regulatory_details.qc_manages_product_life_cycle || false,
+                            processConfigs.regulatory_details.qc_reviews_master_documents || false,
+                            processConfigs.regulatory_details.qc_manages_del || false,
+                            processConfigs.regulatory_details.comments || null,
+                            processConfigs.regulatory_details.notes || null,
+                            existing[0].id,
+                        ],
+                    );
+                } else {
+                    await manager.query(
+                        `INSERT INTO regulatory_details
+                         (client_information_record_id, qc_manages_product_life_cycle, qc_reviews_master_documents, qc_manages_del, comments, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6)`,
+                        [
+                            clientRecordId,
+                            processConfigs.regulatory_details.qc_manages_product_life_cycle || false,
+                            processConfigs.regulatory_details.qc_reviews_master_documents || false,
+                            processConfigs.regulatory_details.qc_manages_del || false,
+                            processConfigs.regulatory_details.comments || null,
+                            processConfigs.regulatory_details.notes || null,
                         ],
                     );
                 }
@@ -2267,12 +2558,12 @@ export class ClientInformationRecordService {
         productMap: Map<string, string>,
         manager: any,
     ): Promise<void> {
-        if (!clientOrgId) {
-            this.logger.warn('Client organization ID not found, cannot link warehouses');
-            return;
-        }
-
         try {
+            if (!clientOrgId) {
+                this.logger.warn('Client organization ID not found, cannot link warehouses');
+                return;
+            }
+
             for (const warehouseConfig of warehouseConfigs) {
                 // Check if warehouse detail exists by warehouse_name and client_information_record_id
                 const existing = await manager.query(
@@ -2492,9 +2783,68 @@ export class ClientInformationRecordService {
                     }
                 }
 
+                if (warehouseConfig.medical_device_process) {
+                    const medicalDeviceProcess = warehouseConfig.medical_device_process;
+
+                    if (Array.isArray(medicalDeviceProcess.device_classes)) {
+                        const notes = medicalDeviceProcess.notes || null;
+
+                        for (const deviceClassConfig of medicalDeviceProcess.device_classes) {
+                            if (!deviceClassConfig?.class_name) {
+                                continue;
+                            }
+
+                            const deviceClass = deviceClassConfig.class_name;
+
+                            const existing = await manager.query(
+                                `SELECT id FROM medical_device_release_configs
+                                 WHERE client_information_record_id = $1
+                                   AND device_class = $2
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [clientRecordId, deviceClass],
+                            );
+
+                            if (existing && existing.length > 0) {
+                                await manager.query(
+                                    `UPDATE medical_device_release_configs
+                                     SET received_into_quarantine = $1,
+                                         verification_by_qc_required = $2,
+                                         destruction_approved_by_qc = $3,
+                                         notes = $4,
+                                         updated_at = NOW()
+                                     WHERE id = $5`,
+                                    [
+                                        deviceClassConfig.received_into_quarantine || false,
+                                        deviceClassConfig.verification_by_qc_required || false,
+                                        deviceClassConfig.destruction_approved_by_qc || false,
+                                        notes,
+                                        existing[0].id,
+                                    ],
+                                );
+                            } else {
+                                await manager.query(
+                                    `INSERT INTO medical_device_release_configs
+                                     (client_information_record_id, device_class,
+                                      received_into_quarantine, verification_by_qc_required, destruction_approved_by_qc, notes)
+                                     VALUES ($1, $2, $3, $4, $5, $6)`,
+                                    [
+                                        clientRecordId,
+                                        deviceClass,
+                                        deviceClassConfig.received_into_quarantine || false,
+                                        deviceClassConfig.verification_by_qc_required || false,
+                                        deviceClassConfig.destruction_approved_by_qc || false,
+                                        notes,
+                                    ],
+                                );
+                            }
+                        }
+                    }
+                }
+
                 if (warehouseConfig.inbound_shipping_processes && Array.isArray(warehouseConfig.inbound_shipping_processes)) {
                     this.logger.log(`Processing ${warehouseConfig.inbound_shipping_processes.length} inbound shipping processes for warehouse ${warehouseDetailId}`);
-                    
+
                     for (const inbound of warehouseConfig.inbound_shipping_processes) {
                         const productId = productMap.get(inbound.product_name);
                         this.logger.log(`Inbound shipping process: ${JSON.stringify(inbound)}`);
@@ -2568,7 +2918,7 @@ export class ClientInformationRecordService {
 
                 if (warehouseConfig.outbound_shipping_process) {
                     this.logger.log(`Processing outbound shipping for warehouse ${warehouseDetailId}: ${JSON.stringify(warehouseConfig.outbound_shipping_process)}`);
-                    
+
                     // Check if shipping config exists
                     const existing = await manager.query(
                         `SELECT id FROM shipping_process_configs
@@ -2578,7 +2928,7 @@ export class ClientInformationRecordService {
                          LIMIT 1`,
                         [warehouseDetailId, 'OUTBOUND'],
                     );
-                    
+
                     this.logger.log(`Outbound shipping - existing record: ${existing.length > 0 ? 'found' : 'not found'}`);
 
                     if (existing && existing.length > 0) {

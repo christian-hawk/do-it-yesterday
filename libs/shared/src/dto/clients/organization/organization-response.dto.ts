@@ -53,6 +53,9 @@ export class OrganizationResponseDto {
     testingServiceConfirmatory: boolean;
 
     @Expose()
+    testingServiceStability: boolean;
+
+    @Expose()
     specialLabNotes: string;
 
     @Expose()
