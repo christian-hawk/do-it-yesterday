@@ -541,8 +541,19 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     private loadData() {
-        if (this.mode() === 'edit' && this.organizationId()) {
-            this.loadContacts();
+        if (this.mode() === 'edit') {
+            const org = this.organization();
+            const orgContacts =
+                (org as any)?.organizationContacts || (org as any)?.contacts || (this.organizationContacts() ?? []);
+
+            if (Array.isArray(orgContacts) && orgContacts.length > 0) {
+                this.organizationContacts.set(orgContacts as ContactWithRole[]);
+                return;
+            }
+
+            if (this.organizationId()) {
+                this.loadContacts();
+            }
         }
     }
 
@@ -561,14 +572,21 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                     this.organizationContacts.set([]);
                 },
             });
+
     }
 
     onContactsUpdated() { }
 
     onContactAdded(contact: ContactWithRole) {
         this.organizationContacts.update((contacts) => {
-            const updated = [...contacts, contact];
+            const existingIndex = contacts.findIndex((c) => c.id === contact.id);
+            if (existingIndex >= 0) {
+                const updated = [...contacts];
+                updated[existingIndex] = contact;
                 return updated;
+            }
+
+            return [...contacts, contact];
         });
 
         const organizationId = this.organizationId();
@@ -615,6 +633,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 sampleRetentionAnnex = SampleRetentionAnnex.NA;
             }
 
+            const contacts = this.organizationContacts();
+
             const organizationData: CreateOrganizationRequestDto = {
                 organizationName: formValue.organizationName,
                 organizationType: formValue.organizationType,
@@ -638,6 +658,11 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 specialLabNotes: formValue.specialLabNotes,
                 lotReleaseBlockedUntilConfirmatory: formValue.lotReleaseBlockedUntilConfirmatory,
                 lotReleaseComments: formValue.lotReleaseComments,
+                contacts: (contacts || []).map((c) => ({
+                    contactId: c.id,
+                    roleDescription: c.roleDescription,
+                    context: c.context,
+                })),
             };
 
             const organizationId = this.organizationId();
@@ -645,11 +670,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 const updateData: UpdateOrganizationRequestDto = organizationData;
                 this.clientRecordsService.updateOrganization(organizationId, updateData).subscribe({
                     next: async (updatedOrganization) => {
-                        const contacts = this.organizationContacts();
-                        if (contacts && contacts.length > 0) {
-                            await this.createOrganizationContactsInDatabase(organizationId, contacts);
-                        }
-
                         const organizationWithContacts = {
                             ...updatedOrganization,
                             organizationContacts: contacts || [],
@@ -665,12 +685,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
             } else {
                 this.clientRecordsService.createOrganization(organizationData).subscribe({
                     next: async (newOrganization) => {
-                        const contacts = this.organizationContacts();
-
-                        if (contacts && contacts.length > 0) {
-                            await this.createOrganizationContactsInDatabase(newOrganization.id, contacts);
-                        }
-
                         this.organizationDataWithContacts.emit({
                             organization: newOrganization,
                             contacts: contacts,
@@ -688,21 +702,6 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
 
     onCancel() {
         this.cancel.emit();
-    }
-
-    private async createOrganizationContactsInDatabase(
-        organizationId: string,
-        organizationContacts: ContactWithRole[],
-    ): Promise<void> {
-        if (organizationContacts && Array.isArray(organizationContacts) && organizationContacts.length > 0) {
-            for (const contact of organizationContacts) {
-                try {
-                    await this.clientRecordsService
-                        .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
-                        .toPromise();
-                } catch (error) { }
-            }
-        }
     }
 
     ngOnChanges(changes: SimpleChanges) {

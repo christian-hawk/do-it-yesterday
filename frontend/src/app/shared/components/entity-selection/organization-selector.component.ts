@@ -373,6 +373,32 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     private loadedOrganizationContactsId: string | null = null;
     private loadingOrganizationContactsId: string | null = null;
 
+    private extractContactsFromOrganization(organization: any): ContactWithRole[] | null {
+        if (!organization) return null;
+
+        const candidate = organization.organizationContacts ?? organization.contacts ?? null;
+        if (!candidate) return null;
+
+        if (Array.isArray(candidate)) {
+            return (candidate as ContactWithRole[]) || [];
+        }
+
+        const candidateAny = candidate as any;
+        if (Array.isArray(candidateAny.items)) {
+            return (candidateAny.items as ContactWithRole[]) || [];
+        }
+
+        if (candidateAny.data && Array.isArray(candidateAny.data.items)) {
+            return (candidateAny.data.items as ContactWithRole[]) || [];
+        }
+
+        if (candidateAny.data && Array.isArray(candidateAny.data)) {
+            return (candidateAny.data as ContactWithRole[]) || [];
+        }
+
+        return null;
+    }
+
     isValid = computed(() => {
         if (!this.required) return true;
         return !!this.selectedOrganization();
@@ -414,14 +440,10 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 this.selectedOrganization.set(this.initialValue as OrganizationResponseDto);
                 // Load contacts only if they will be displayed (not in tagged mode)
                 if (this.initialValue.id && !this.useTaggedDisplay) {
-                    const initialValueAny = this.initialValue as any;
-                    const contactsFromInitialValue =
-                        (Array.isArray(initialValueAny.organizationContacts) && initialValueAny.organizationContacts) ||
-                        (Array.isArray(initialValueAny.contacts) && initialValueAny.contacts) ||
-                        null;
+                    const contactsFromInitialValue = this.extractContactsFromOrganization(this.initialValue);
 
-                    if (contactsFromInitialValue) {
-                        this.organizationContacts.set((contactsFromInitialValue as ContactWithRole[]) || []);
+                    if (contactsFromInitialValue !== null) {
+                        this.organizationContacts.set(contactsFromInitialValue || []);
                         this.loadedOrganizationContactsId = this.initialValue.id;
                         this.loadingOrganizationContactsId = null;
                     } else {
@@ -450,14 +472,10 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                 next: (organization) => {
                     this.selectedOrganization.set(organization);
                     if (!this.useTaggedDisplay) {
-                        const organizationAny = organization as any;
-                        const contactsFromOrganization =
-                            (Array.isArray(organizationAny.organizationContacts) && organizationAny.organizationContacts) ||
-                            (Array.isArray(organizationAny.contacts) && organizationAny.contacts) ||
-                            null;
+                        const contactsFromOrganization = this.extractContactsFromOrganization(organization);
 
-                        if (contactsFromOrganization) {
-                            this.organizationContacts.set((contactsFromOrganization as ContactWithRole[]) || []);
+                        if (contactsFromOrganization !== null) {
+                            this.organizationContacts.set(contactsFromOrganization || []);
                             this.loadedOrganizationContactsId = organization.id;
                             this.loadingOrganizationContactsId = null;
                         } else {
@@ -675,6 +693,22 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     }
 
     private loadOrganizationContacts(organizationId: string): void {
+        const selected = this.selectedOrganization();
+        const embeddedContacts = this.extractContactsFromOrganization(selected as any);
+        if (selected?.id === organizationId && embeddedContacts !== null) {
+            this.organizationContacts.set(embeddedContacts || []);
+            this.loadedOrganizationContactsId = organizationId;
+            this.loadingOrganizationContactsId = null;
+
+            const orgWithContacts = {
+                ...(selected as any),
+                organizationContacts: embeddedContacts || [],
+            } as OrganizationResponseDto;
+            this.selectedOrganization.set(orgWithContacts);
+            this.organizationSelected.emit(orgWithContacts);
+            return;
+        }
+
         if (this.loadedOrganizationContactsId === organizationId) {
             return;
         }
@@ -700,6 +734,17 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
                     this.loadedOrganizationContactsId = organizationId;
                     if (this.loadingOrganizationContactsId === organizationId) {
                         this.loadingOrganizationContactsId = null;
+                    }
+
+                    const current = this.selectedOrganization();
+                    if (current?.id === organizationId) {
+                        const orgWithContacts = {
+                            ...(current as any),
+                            organizationContacts: (contacts as ContactWithRole[]) || [],
+                        } as OrganizationResponseDto;
+                        this.selectedOrganization.set(orgWithContacts);
+                        this.organizationSelected.emit(orgWithContacts);
+                        this.emitValidation();
                     }
                 },
                 error: (error) => {

@@ -1,6 +1,8 @@
-import { IsNotEmpty, IsString, IsOptional, IsEnum, MaxLength, IsBoolean } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsNotEmpty, IsString, IsOptional, IsEnum, MaxLength, IsBoolean, IsArray, ValidateNested } from 'class-validator';
 import { OrganizationType } from '../../../enums/clients';
 import { SampleRetentionAnnex } from '../../../enums/sample-retention-annex.enum';
+import { OrganizationContactRequestDto } from './organization-contact.request.dto';
 
 export class CreateOrganizationRequestDto {
     /**
@@ -185,4 +187,10 @@ export class CreateOrganizationRequestDto {
     @IsOptional()
     @IsString()
     additionalLicensableActivities?: string;
+
+    @IsOptional()
+    @IsArray()
+    @ValidateNested({ each: true })
+    @Type(() => OrganizationContactRequestDto)
+    contacts?: OrganizationContactRequestDto[];
 }

@@ -741,9 +741,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             organizationContacts: data.contacts || [],
         };
         this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
-        if (data.contacts && data.contacts.length > 0) {
-            this.createOrganizationContactsInDatabase(data.organization.id, data.contacts);
-        }
         const recordId = this.editingRecordId();
         if (recordId) {
             this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
@@ -757,10 +754,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
     onOrganizationUpdated(sectionId: string, organization: any): void {
         this.formManagerService.updateSectionData(sectionId, organization);
-
-        if (organization.organizationContacts && organization.organizationContacts.length > 0) {
-            this.createOrganizationContactsInDatabase(organization.id, organization.organizationContacts);
-        }
 
         this.triggerAutoSave();
     }
@@ -1089,20 +1082,5 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         }
 
         return !this.formManagerService.hasAnyChanges();
-    }
-
-    private async createOrganizationContactsInDatabase(
-        organizationId: string,
-        organizationContacts: ContactWithRole[],
-    ): Promise<void> {
-        if (organizationContacts && Array.isArray(organizationContacts) && organizationContacts.length > 0) {
-            for (const contact of organizationContacts) {
-                try {
-                    await this.clientRecordsService
-                        .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
-                        .toPromise();
-                } catch (error) { }
-            }
-        }
     }
 }
