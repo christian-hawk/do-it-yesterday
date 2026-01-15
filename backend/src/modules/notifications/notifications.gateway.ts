@@ -19,9 +19,7 @@ import { ConfigKey } from '@qc/core/enums';
 
 @WebSocketGateway({
     cors: {
-        origin: (origin, callback) => {
-            callback(null, true); // Allow all origins for now, will be configured via env
-        },
+        origin: process.env.FRONTEND_URL?.split(',').map(url => url.trim()) || ['http://localhost:4200'],
         credentials: true,
     },
     path: '/notifications/socket',

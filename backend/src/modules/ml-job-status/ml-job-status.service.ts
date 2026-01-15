@@ -51,9 +51,11 @@ export class MLJobStatusService {
         @InjectRepository(MpdDocumentEntity)
         private readonly mpdDocumentsRepository: Repository<MpdDocumentEntity>,
     ) {
-        this.mlEndpoint =
-            this.configService.get<string>('ML_PIPELINE_ENDPOINT') ||
-            'https://zxfxpjdbnn7hpbd3vgydsirjm40dbtbe.lambda-url.eu-central-1.on.aws';
+        const mlEndpoint = this.configService.get<string>('ML_PIPELINE_ENDPOINT');
+        if (!mlEndpoint) {
+            throw new Error('ML_PIPELINE_ENDPOINT environment variable is required');
+        }
+        this.mlEndpoint = mlEndpoint;
     }
 
     /**
