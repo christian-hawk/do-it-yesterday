@@ -133,9 +133,11 @@ export class ProductService {
 
         if (search && search.trim()) {
             const searchTerm = search.trim();
+            // Escape SQL wildcards to prevent wildcard injection
+            const escapedTerm = searchTerm.replace(/[%_]/g, '\\$&');
             queryBuilder.where(
                 '(product.productName ILIKE :searchTerm OR product.alternateName ILIKE :searchTerm OR product.clientProductNumber ILIKE :searchTerm OR product.din ILIKE :searchTerm OR product.npn ILIKE :searchTerm OR mahOrganization.organizationName ILIKE :searchTerm)',
-                { searchTerm: `%${searchTerm}%` },
+                { searchTerm: `%${escapedTerm}%` },
             );
         }
 
