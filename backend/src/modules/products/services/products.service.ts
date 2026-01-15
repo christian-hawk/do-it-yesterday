@@ -163,6 +163,7 @@ export class ProductService {
     private mapSortField(sortBy?: string): string {
         const fieldMap: Record<string, string> = {
             productName: 'product.productName',
+            mahOrganizationName: 'mahOrganization.organizationName',
             dosageForm: 'product.dosageForm',
             din: 'product.din',
             discontinuationStatus: 'product.discontinuationStatus',
