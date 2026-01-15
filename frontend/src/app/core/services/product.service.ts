@@ -126,11 +126,20 @@ export class ProductService extends ApiService {
         searchTerm: string = '',
         page: number = 1,
         limit: number = 50,
+        sortBy?: string,
+        sortOrder?: 'ASC' | 'DESC',
     ): Observable<{ items: Product[]; meta: any }> {
-        const params = new HttpParams()
+        let params = new HttpParams()
             .set('page', page.toString())
             .set('limit', limit.toString())
             .set('search', searchTerm);
+
+        if (sortBy) {
+            params = params.set('sortBy', sortBy);
+        }
+        if (sortOrder) {
+            params = params.set('sortOrder', sortOrder);
+        }
 
         return this.getPaginated<Product>('', params).pipe(
             map((response: ResponsePaginatedWrapper<Product>) => ({

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min, IsIn } from 'class-validator';
 
 export class PaginationQueryDto {
     @IsOptional()
@@ -24,4 +24,14 @@ export class PaginationQueryDto {
     @IsString()
     @MaxLength(50)
     documentNumber?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    sortBy?: string;
+
+    @IsOptional()
+    @IsString()
+    @IsIn(['ASC', 'DESC'])
+    sortOrder?: 'ASC' | 'DESC' = 'ASC';
 }

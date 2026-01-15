@@ -11,17 +11,24 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
     standalone: true,
     imports: [CommonModule, ReturnsProcessConfigComponent, DestructionProcessConfigComponent],
     template: `
-        <div class="warehouse-tab">
+        <div class="warehouse-tab space-y-6">
             <div *ngIf="loading()" class="flex justify-center p-4">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
             </div>
 
             <div *ngIf="!loading()" class="space-y-6">
-                <div *ngIf="warehouseDetails().length > 0" class="bg-white rounded-lg shadow">
-                    <div class="px-6 py-4 border-b border-gray-200">
-                        <h3 class="text-lg font-medium text-gray-900">Warehouse Details</h3>
-                    </div>
-                    <div class="p-6">
+                <!-- Warehouse Details Section - Collapsible -->
+                <div *ngIf="warehouseDetails().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('warehouseDetails')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Warehouse Details</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['warehouseDetails']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['warehouseDetails']" class="p-6 border-t border-gray-200">
                         <div class="grid grid-cols-1 gap-6">
                             <div
                                 *ngFor="let warehouse of warehouseDetails()"
@@ -197,137 +204,6 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                 </div>
 
                                 <div class="mt-6 border-t border-gray-200 pt-4">
-                                    <h4 class="text-base font-semibold text-gray-900 mb-3">3PL/Warehouse SOPs</h4>
-                                    <div *ngIf="warehouse.sops && warehouse.sops.length > 0" class="space-y-2">
-                                        <div class="overflow-x-auto">
-                                            <table class="min-w-full divide-y divide-gray-200">
-                                                <thead class="bg-gray-50">
-                                                    <tr>
-                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Context</th>
-                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SOP Number</th>
-                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
-                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Revision</th>
-                                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Managed By</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody class="bg-white divide-y divide-gray-200">
-                                                    <tr *ngFor="let sop of warehouse.sops">
-                                                        <td class="px-4 py-3 text-sm text-gray-900">{{ sop.context || '-' }}</td>
-                                                        <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ sop.sopNumber || '-' }}</td>
-                                                        <td class="px-4 py-3 text-sm text-gray-900">{{ sop.sopTitle || '-' }}</td>
-                                                        <td class="px-4 py-3 text-sm text-gray-900">{{ sop.sopRevision || '-' }}</td>
-                                                        <td class="px-4 py-3 text-sm text-gray-900">{{ sop.managedBy || '-' }}</td>
-                                                    </tr>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-                                    <div *ngIf="!warehouse.sops || warehouse.sops.length === 0" class="text-sm text-gray-500">
-                                        No SOPs assigned.
-                                    </div>
-                                </div>
-
-                                <div class="mt-6 border-t border-gray-200 pt-4">
-                                    <h4 class="text-base font-semibold text-gray-900 mb-3">Shipping Processes</h4>
-                                    
-                                    <!-- Inbound Shipping -->
-                                    <div class="mb-4">
-                                        <h5 class="text-sm font-semibold text-gray-700 mb-2">Inbound Shipping</h5>
-                                        <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'INBOUND').length > 0" class="space-y-3">
-                                            <div *ngFor="let shipping of getShippingProcessesForWarehouse(warehouse, 'INBOUND')" class="bg-gray-50 rounded p-3 border border-gray-200">
-                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Temp Controlled:</span>
-                                                        <span class="ml-2 text-gray-900">{{ getYesNo(shipping.controlledTempShippingUsed) }}</span>
-                                                    </div>
-                                                    <div *ngIf="shipping.controlledTempShippingUsed">
-                                                        <span class="font-medium text-gray-500">Container Type:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.containerOrVehicleType || 'N/A' }}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Data Loggers Used:</span>
-                                                        <span class="ml-2 text-gray-900">{{ getYesNo(shipping.tempDataLoggersUsed) }}</span>
-                                                    </div>
-                                                    <div *ngIf="shipping.tempDataLoggersUsed">
-                                                        <span class="font-medium text-gray-500">Logger Type:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.loggerType || 'N/A' }}</span>
-                                                    </div>
-                                                    <div *ngIf="shipping.tempDataLoggersUsed">
-                                                        <span class="font-medium text-gray-500">Logger Location:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.loggerLocation || 'N/A' }}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Heated Service Required:</span>
-                                                        <span class="ml-2 text-gray-900">{{ getYesNo(shipping.heatedServiceRequired) }}</span>
-                                                    </div>
-                                                    <div *ngIf="shipping.heatedServiceRequired">
-                                                        <span class="font-medium text-gray-500">Heated Service Date Range:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.heatedServiceDateRange || 'N/A' }}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Protect from Freezing:</span>
-                                                        <span class="ml-2 text-gray-900">{{ getYesNo(shipping.protectFromFreezingRequired) }}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Provider:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.transportationProviderName || 'N/A' }}</span>
-                                                    </div>
-                                                </div>
-                                                <div *ngIf="shipping.notes" class="mt-2 text-sm">
-                                                    <span class="font-medium text-gray-500">Notes:</span>
-                                                    <span class="ml-2 text-gray-900">{{ shipping.notes }}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'INBOUND').length === 0" class="text-sm text-gray-500 italic">
-                                            No inbound shipping processes configured.
-                                        </div>
-                                    </div>
-
-                                    <!-- Outbound Shipping -->
-                                    <div>
-                                        <h5 class="text-sm font-semibold text-gray-700 mb-2">Outbound Shipping</h5>
-                                        <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'OUTBOUND').length > 0" class="space-y-3">
-                                            <div *ngFor="let shipping of getShippingProcessesForWarehouse(warehouse, 'OUTBOUND')" class="bg-gray-50 rounded p-3 border border-gray-200">
-                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Temp Controlled:</span>
-                                                        <span class="ml-2 text-gray-900">{{ getYesNo(shipping.controlledTempShippingUsed) }}</span>
-                                                    </div>
-                                                    <div *ngIf="shipping.controlledTempShippingUsed">
-                                                        <span class="font-medium text-gray-500">Container Type:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.containerOrVehicleType || 'N/A' }}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Heated Service Required:</span>
-                                                        <span class="ml-2 text-gray-900">{{ getYesNo(shipping.heatedServiceRequired) }}</span>
-                                                    </div>
-                                                    <div *ngIf="shipping.heatedServiceRequired">
-                                                        <span class="font-medium text-gray-500">Heated Service Date Range:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.heatedServiceDateRange || 'N/A' }}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Protect from Freezing:</span>
-                                                        <span class="ml-2 text-gray-900">{{ getYesNo(shipping.protectFromFreezingRequired) }}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span class="font-medium text-gray-500">Provider:</span>
-                                                        <span class="ml-2 text-gray-900">{{ shipping.transportationProviderName || 'N/A' }}</span>
-                                                    </div>
-                                                </div>
-                                                <div *ngIf="shipping.notes" class="mt-2 text-sm">
-                                                    <span class="font-medium text-gray-500">Comments:</span>
-                                                    <span class="ml-2 text-gray-900">{{ shipping.notes }}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'OUTBOUND').length === 0" class="text-sm text-gray-500 italic">
-                                            No outbound shipping processes configured.
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="mt-6 border-t border-gray-200 pt-4">
                                     <h4 class="text-base font-semibold text-gray-900 mb-2">Notes</h4>
                                     <p class="text-sm font-medium text-gray-900 whitespace-pre-wrap">
                                         {{ warehouse.notes || 'No notes provided.' }}
@@ -338,11 +214,181 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                     </div>
                 </div>
 
-                <div *ngIf="warehouseProductManagement().length > 0" class="bg-white rounded-lg shadow">
-                    <div class="px-6 py-4 border-b border-gray-200">
-                        <h3 class="text-lg font-medium text-gray-900">Warehouse Product Management</h3>
+                <!-- 3PL/Warehouse SOPs Section - Collapsible (Top Level) -->
+                <div *ngIf="hasSOPs()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('sops')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">3PL/Warehouse SOPs</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['sops']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['sops']" class="p-6 border-t border-gray-200">
+                        <div *ngFor="let warehouse of warehouseDetails()" class="mb-6 last:mb-0">
+                            <h4 *ngIf="warehouseDetails().length > 1" class="text-base font-semibold text-gray-700 mb-3">
+                                {{ warehouse.warehouseName }}
+                            </h4>
+                            <div *ngIf="warehouse.sops && warehouse.sops.length > 0" class="space-y-2">
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full divide-y divide-gray-200">
+                                        <thead class="bg-gray-50">
+                                            <tr>
+                                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Context</th>
+                                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SOP Number</th>
+                                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
+                                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Revision</th>
+                                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Managed By</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="bg-white divide-y divide-gray-200">
+                                            <tr *ngFor="let sop of warehouse.sops">
+                                                <td class="px-4 py-3 text-sm text-gray-900">{{ sop.context || '-' }}</td>
+                                                <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ sop.sopNumber || '-' }}</td>
+                                                <td class="px-4 py-3 text-sm text-gray-900">{{ sop.sopTitle || '-' }}</td>
+                                                <td class="px-4 py-3 text-sm text-gray-900">{{ sop.sopRevision || '-' }}</td>
+                                                <td class="px-4 py-3 text-sm text-gray-900">{{ sop.managedBy || '-' }}</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div *ngIf="!warehouse.sops || warehouse.sops.length === 0" class="text-sm text-gray-500">
+                                No SOPs assigned to this warehouse.
+                            </div>
+                        </div>
                     </div>
-                    <div class="p-6">
+                </div>
+
+                <!-- Shipping Processes Section - Collapsible (Top Level) -->
+                <div *ngIf="hasShippingProcesses()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('shipping')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Shipping Processes</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['shipping']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['shipping']" class="p-6 border-t border-gray-200">
+                        <div *ngFor="let warehouse of warehouseDetails()" class="mb-6 last:mb-0">
+                            <h4 *ngIf="warehouseDetails().length > 1" class="text-base font-semibold text-gray-700 mb-3">
+                                {{ warehouse.warehouseName }}
+                            </h4>
+
+                            <!-- Inbound Shipping -->
+                            <div class="mb-4">
+                                <h5 class="text-sm font-semibold text-gray-700 mb-2">Inbound Shipping</h5>
+                                <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'INBOUND').length > 0" class="space-y-3">
+                                    <div *ngFor="let shipping of getShippingProcessesForWarehouse(warehouse, 'INBOUND')" class="bg-gray-50 rounded p-3 border border-gray-200">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                            <div>
+                                                <span class="font-medium text-gray-500">Temp Controlled:</span>
+                                                <span class="ml-2 text-gray-900">{{ getYesNo(shipping.controlledTempShippingUsed) }}</span>
+                                            </div>
+                                            <div *ngIf="shipping.controlledTempShippingUsed">
+                                                <span class="font-medium text-gray-500">Container Type:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.containerOrVehicleType || 'N/A' }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="font-medium text-gray-500">Data Loggers Used:</span>
+                                                <span class="ml-2 text-gray-900">{{ getYesNo(shipping.tempDataLoggersUsed) }}</span>
+                                            </div>
+                                            <div *ngIf="shipping.tempDataLoggersUsed">
+                                                <span class="font-medium text-gray-500">Logger Type:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.loggerType || 'N/A' }}</span>
+                                            </div>
+                                            <div *ngIf="shipping.tempDataLoggersUsed">
+                                                <span class="font-medium text-gray-500">Logger Location:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.loggerLocation || 'N/A' }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="font-medium text-gray-500">Heated Service Required:</span>
+                                                <span class="ml-2 text-gray-900">{{ getYesNo(shipping.heatedServiceRequired) }}</span>
+                                            </div>
+                                            <div *ngIf="shipping.heatedServiceRequired">
+                                                <span class="font-medium text-gray-500">Heated Service Date Range:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.heatedServiceDateRange || 'N/A' }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="font-medium text-gray-500">Protect from Freezing:</span>
+                                                <span class="ml-2 text-gray-900">{{ getYesNo(shipping.protectFromFreezingRequired) }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="font-medium text-gray-500">Provider:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.transportationProviderName || 'N/A' }}</span>
+                                            </div>
+                                        </div>
+                                        <div *ngIf="shipping.notes" class="mt-2 text-sm">
+                                            <span class="font-medium text-gray-500">Notes:</span>
+                                            <span class="ml-2 text-gray-900">{{ shipping.notes }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'INBOUND').length === 0" class="text-sm text-gray-500 italic">
+                                    No inbound shipping processes configured.
+                                </div>
+                            </div>
+
+                            <!-- Outbound Shipping -->
+                            <div>
+                                <h5 class="text-sm font-semibold text-gray-700 mb-2">Outbound Shipping</h5>
+                                <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'OUTBOUND').length > 0" class="space-y-3">
+                                    <div *ngFor="let shipping of getShippingProcessesForWarehouse(warehouse, 'OUTBOUND')" class="bg-gray-50 rounded p-3 border border-gray-200">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                            <div>
+                                                <span class="font-medium text-gray-500">Temp Controlled:</span>
+                                                <span class="ml-2 text-gray-900">{{ getYesNo(shipping.controlledTempShippingUsed) }}</span>
+                                            </div>
+                                            <div *ngIf="shipping.controlledTempShippingUsed">
+                                                <span class="font-medium text-gray-500">Container Type:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.containerOrVehicleType || 'N/A' }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="font-medium text-gray-500">Heated Service Required:</span>
+                                                <span class="ml-2 text-gray-900">{{ getYesNo(shipping.heatedServiceRequired) }}</span>
+                                            </div>
+                                            <div *ngIf="shipping.heatedServiceRequired">
+                                                <span class="font-medium text-gray-500">Heated Service Date Range:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.heatedServiceDateRange || 'N/A' }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="font-medium text-gray-500">Protect from Freezing:</span>
+                                                <span class="ml-2 text-gray-900">{{ getYesNo(shipping.protectFromFreezingRequired) }}</span>
+                                            </div>
+                                            <div>
+                                                <span class="font-medium text-gray-500">Provider:</span>
+                                                <span class="ml-2 text-gray-900">{{ shipping.transportationProviderName || 'N/A' }}</span>
+                                            </div>
+                                        </div>
+                                        <div *ngIf="shipping.notes" class="mt-2 text-sm">
+                                            <span class="font-medium text-gray-500">Comments:</span>
+                                            <span class="ml-2 text-gray-900">{{ shipping.notes }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div *ngIf="getShippingProcessesForWarehouse(warehouse, 'OUTBOUND').length === 0" class="text-sm text-gray-500 italic">
+                                    No outbound shipping processes configured.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Warehouse Product Management Section - Collapsible -->
+                <div *ngIf="warehouseProductManagement().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('productManagement')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Warehouse Product Management</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['productManagement']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['productManagement']" class="p-6 border-t border-gray-200">
                         <div class="space-y-6">
                             <div *ngFor="let management of warehouseProductManagement()" class="border rounded-lg p-4">
                                 <div class="grid grid-cols-2 gap-4">
@@ -441,9 +487,37 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                     </div>
                 </div>
 
-                <qc-returns-process-config [config]="returnsProcessConfig()"> </qc-returns-process-config>
+                <!-- Returns Process Section - Collapsible -->
+                <div *ngIf="returnsProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('returns')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Returns Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['returns']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['returns']" class="border-t border-gray-200">
+                        <qc-returns-process-config [config]="returnsProcessConfig()"> </qc-returns-process-config>
+                    </div>
+                </div>
 
-                <qc-destruction-process-config [config]="destructionProcessConfig()"> </qc-destruction-process-config>
+                <!-- Destruction Process Section - Collapsible -->
+                <div *ngIf="destructionProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('destruction')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Destruction Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['destruction']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['destruction']" class="border-t border-gray-200">
+                        <qc-destruction-process-config [config]="destructionProcessConfig()"> </qc-destruction-process-config>
+                    </div>
+                </div>
 
                 <div
                     *ngIf="warehouseDetails().length === 0 && warehouseProductManagement().length === 0 && !returnsProcessConfig() && !destructionProcessConfig()"
@@ -465,13 +539,32 @@ export class WarehouseTabComponent implements OnInit {
     warehouseProductManagement = signal<WarehouseProductManagementResponseDto[]>([]);
     returnsProcessConfig = signal<ReturnsProcessConfigResponseDto | null>(null);
     destructionProcessConfig = signal<DestructionProcessConfigResponseDto | null>(null);
+    expandedSections = signal<Record<string, boolean>>({});
 
     ngOnInit() {
         this.loadWarehouseData();
     }
 
+    toggleSection(sectionId: string): void {
+        const current = this.expandedSections();
+        this.expandedSections.set({
+            ...current,
+            [sectionId]: !current[sectionId]
+        });
+    }
+
     getYesNo(value: any): string {
         return value ? 'Yes' : 'No';
+    }
+
+    hasSOPs(): boolean {
+        return this.warehouseDetails().some(w => w.sops && w.sops.length > 0);
+    }
+
+    hasShippingProcesses(): boolean {
+        return this.warehouseDetails().some(w =>
+            w.shippingProcessConfigs && Array.isArray(w.shippingProcessConfigs) && w.shippingProcessConfigs.length > 0
+        );
     }
 
     loadWarehouseData() {
