@@ -123,21 +123,28 @@ export class ProductService {
      * @returns Promise containing paginated product results with metadata
      */
     async findAll(query: PaginationQueryDto): Promise<PaginatedResult<ProductEntity>> {
-        const { page = 1, limit = 10, search } = query;
+        const { page = 1, limit = 10, search, sortBy, sortOrder = 'ASC' } = query;
         const offset = (page - 1) * limit;
 
         const queryBuilder = this.productRepository.createQueryBuilder('product');
 
+        // Left join with organizations table to enable search by organization name
+        queryBuilder.leftJoinAndSelect('product.mahOrganization', 'mahOrganization');
+
         if (search && search.trim()) {
             const searchTerm = search.trim();
             queryBuilder.where(
-                '(product.productName ILIKE :searchTerm OR product.alternateName ILIKE :searchTerm OR product.clientProductNumber ILIKE :searchTerm)',
+                '(product.productName ILIKE :searchTerm OR product.alternateName ILIKE :searchTerm OR product.clientProductNumber ILIKE :searchTerm OR product.din ILIKE :searchTerm OR product.npn ILIKE :searchTerm OR mahOrganization.organizationName ILIKE :searchTerm)',
                 { searchTerm: `%${searchTerm}%` },
             );
         }
 
         queryBuilder.andWhere('product.deletedAt IS NULL');
-        queryBuilder.orderBy('product.productName', 'ASC');
+
+        // Dynamic sorting with field mapping
+        const sortField = this.mapSortField(sortBy);
+        queryBuilder.orderBy(sortField, sortOrder);
+
         queryBuilder.skip(offset).take(limit);
 
         const [items, totalCount] = await queryBuilder.getManyAndCount();
@@ -151,6 +158,22 @@ export class ProductService {
                 limit,
             },
         };
+    }
+
+    private mapSortField(sortBy?: string): string {
+        const fieldMap: Record<string, string> = {
+            productName: 'product.productName',
+            dosageForm: 'product.dosageForm',
+            din: 'product.din',
+            discontinuationStatus: 'product.discontinuationStatus',
+            updatedAt: 'product.updatedAt',
+        };
+
+        if (sortBy && fieldMap[sortBy]) {
+            return fieldMap[sortBy];
+        }
+
+        return 'product.productName';
     }
 
     /**

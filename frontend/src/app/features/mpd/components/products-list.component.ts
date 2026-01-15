@@ -19,10 +19,14 @@ import { HeaderComponent } from '@/app/shared/components';
 import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
 import { CanAccessDirective } from '@/app/shared/directives';
 import { InProcessDocument } from '@/app/shared/types';
-import { Subscription } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { Dialog } from '@angular/cdk/dialog';
 import { ImportApprovedCarriersDialogComponent } from '@/app/shared/components/dialogs/import-approved-carriers-dialog.component';
-import { forkJoin } from 'rxjs';
+
+
+interface ProductWithOrganization extends ProductResponseDto {
+    mahOrganizationName?: string;
+}
 
 @Component({
     selector: 'qc-products-list',
@@ -123,23 +127,30 @@ import { forkJoin } from 'rxjs';
                 <div class="p-6">
                     <form [formGroup]="filterForm">
                         <div class="mb-6 flex flex-col md:flex-row gap-4">
-                            <div class="flex-1">
+                            <div class="flex-1 relative">
                                 <input
                                     type="text"
                                     pInputText
-                                    placeholder="Search by product name, brand name, or product number..."
+                                    placeholder="Search by product name, brand name, product number, or organization..."
                                     class="w-full"
                                     formControlName="searchTerm"
                                     pSize="large"
                                 />
+                                <i
+                                    *ngIf="loading()"
+                                    class="pi pi-spin pi-spinner absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                                ></i>
                             </div>
                         </div>
                     </form>
 
                     <p-table
-                        [value]="filteredProducts()"
+                        [value]="products()"
                         [paginator]="true"
-                        [rows]="10"
+                        [rows]="rowsPerPage"
+                        [totalRecords]="totalRecords()"
+                        [lazy]="true"
+                        (onLazyLoad)="onLazyLoad($event)"
                         [showCurrentPageReport]="true"
                         currentPageReportTemplate="Showing {first} to {last} of {totalRecords} products"
                         styleClass="p-datatable-sm"
@@ -147,12 +158,31 @@ import { forkJoin } from 'rxjs';
                     >
                         <ng-template pTemplate="header">
                             <tr>
-                                <th>Product</th>
-                                <th>Type</th>
-                                <th>DIN/NPN</th>
-                                <th>Status</th>
-                                <th>Last Updated</th>
-                                <th></th>
+                                <th pSortableColumn="productName" style="width: 25%">
+                                    Product
+                                    <p-sortIcon field="productName" />
+                                </th>
+                                <th pSortableColumn="mahOrganizationName" style="width: 20%">
+                                    Organization (MAH)
+                                    <p-sortIcon field="mahOrganizationName" />
+                                </th>
+                                <th pSortableColumn="dosageForm" style="width: 12%">
+                                    Type
+                                    <p-sortIcon field="dosageForm" />
+                                </th>
+                                <th pSortableColumn="din" style="width: 12%">
+                                    DIN/NPN
+                                    <p-sortIcon field="din" />
+                                </th>
+                                <th pSortableColumn="discontinuationStatus" style="width: 10%">
+                                    Status
+                                    <p-sortIcon field="discontinuationStatus" />
+                                </th>
+                                <th pSortableColumn="updatedAt" style="width: 13%">
+                                    Last Updated
+                                    <p-sortIcon field="updatedAt" />
+                                </th>
+                                <th style="width: 8%"></th>
                             </tr>
                         </ng-template>
                         <ng-template pTemplate="body" let-product>
@@ -167,6 +197,9 @@ import { forkJoin } from 'rxjs';
                                     <div class="text-sm text-gray-500" *ngIf="product.alternateName">
                                         {{ product.alternateName }}
                                     </div>
+                                </td>
+                                <td [class.text-gray-300]="!product.mahOrganizationName">
+                                    {{ product.mahOrganizationName || '-' }}
                                 </td>
                                 <td [class.text-gray-300]="!product.dosageForm">{{ product.dosageForm || '-' }}</td>
                                 <td [class.text-gray-300]="!product.din && !product.npn">
@@ -215,16 +248,21 @@ export class ProductsListComponent implements OnInit, OnDestroy {
     private permissionsService = inject(PermissionsService);
     private dialog = inject(Dialog);
 
-    products = signal<ProductResponseDto[]>([]);
-    filteredProducts = signal<ProductResponseDto[]>([]);
+    products = signal<ProductWithOrganization[]>([]);
     inProcessDocuments = signal<InProcessDocument[]>([]);
     syncingDocumentId = signal<string | null>(null);
     loading = signal(false);
     filterForm: FormGroup;
     contextMenuItems: MenuItem[] = [];
+    totalRecords = signal(0);
+    currentPage = signal(1);
+    rowsPerPage = 10;
+    currentSortField: string = 'productName';
+    currentSortOrder: 'ASC' | 'DESC' = 'ASC';
 
     private pollingSubscription?: Subscription;
     private statusChangeSubscription?: Subscription;
+    private searchDebounceTimer?: any;
 
     constructor() {
         this.filterForm = this.fb.group({
@@ -232,7 +270,14 @@ export class ProductsListComponent implements OnInit, OnDestroy {
         });
 
         this.filterForm.valueChanges.subscribe(() => {
-            this.filterProducts();
+            // Debounce search to avoid too many API calls
+            if (this.searchDebounceTimer) {
+                clearTimeout(this.searchDebounceTimer);
+            }
+            this.searchDebounceTimer = setTimeout(() => {
+                this.currentPage.set(1);
+                this.loadProducts();
+            }, 300);
         });
     }
 
@@ -346,40 +391,58 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     loadProducts() {
         this.loading.set(true);
-        this.productService.getAllProducts().subscribe({
-            next: (products: ProductResponseDto[]) => {
-                this.products.set(products);
-                this.filteredProducts.set(products);
-                this.loading.set(false);
-            },
-            error: (error: any) => {
-                this.messageService.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Failed to load products',
-                });
-                this.loading.set(false);
-            },
-        });
+        const searchTerm = this.filterForm.get('searchTerm')?.value || '';
+
+        this.productService
+            .searchProducts(
+                searchTerm,
+                this.currentPage(),
+                this.rowsPerPage,
+                this.currentSortField,
+                this.currentSortOrder
+            )
+            .subscribe({
+                next: (response) => {
+                    const products = response.items;
+                    this.totalRecords.set(response.meta.totalCount || 0);
+
+                    // Map products to include organization name from the mahOrganization relation
+                    // The backend now returns this data via LEFT JOIN, so no additional API calls needed
+                    const productsWithOrg: ProductWithOrganization[] = products.map(product => ({
+                        ...product,
+                        mahOrganizationName: product.mahOrganization?.organizationName
+                    }));
+
+                    this.products.set(productsWithOrg);
+                    this.loading.set(false);
+                },
+                error: (error: any) => {
+                    console.error('Error loading products:', error);
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: 'Failed to load products',
+                    });
+                    this.loading.set(false);
+                },
+            });
     }
 
-    filterProducts() {
-        const searchTerm = this.filterForm.get('searchTerm')?.value?.toLowerCase() || '';
-
-        if (!searchTerm) {
-            this.filteredProducts.set(this.products());
-            return;
+    onLazyLoad(event: any): void {
+        // Handle pagination
+        if (event.first !== undefined && event.rows !== undefined) {
+            const newPage = Math.floor(event.first / event.rows) + 1;
+            this.currentPage.set(newPage);
+            this.rowsPerPage = event.rows;
         }
 
-        const filtered = this.products().filter(
-            (product) =>
-                product.productName.toLowerCase().includes(searchTerm) ||
-                (product.alternateName && product.alternateName.toLowerCase().includes(searchTerm)) ||
-                (product.clientProductNumber && product.clientProductNumber.toLowerCase().includes(searchTerm)) ||
-                (product.din && product.din.toLowerCase().includes(searchTerm)) ||
-                (product.npn && product.npn.toLowerCase().includes(searchTerm)),
-        );
-        this.filteredProducts.set(filtered);
+        // Handle sorting
+        if (event.sortField) {
+            this.currentSortField = event.sortField;
+            this.currentSortOrder = event.sortOrder === 1 ? 'ASC' : 'DESC';
+        }
+
+        this.loadProducts();
     }
 
     createNewProduct(): void {

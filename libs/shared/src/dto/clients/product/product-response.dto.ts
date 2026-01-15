@@ -1,5 +1,6 @@
 import { Expose, Type } from 'class-transformer';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '../../../enums';
+import { OrganizationResponseDto } from '../organization/organization-response.dto';
 
 export class ProductResponseDto {
     /**
@@ -108,6 +109,13 @@ export class ProductResponseDto {
      */
     @Expose()
     mahOrganizationId: string;
+
+    /**
+     * Marketing Authorization Holder organization (populated via LEFT JOIN)
+     */
+    @Expose()
+    @Type(() => OrganizationResponseDto)
+    mahOrganization?: OrganizationResponseDto;
 
     /**
      * Notes on current status

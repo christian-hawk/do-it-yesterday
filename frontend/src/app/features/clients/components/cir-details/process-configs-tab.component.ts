@@ -50,12 +50,19 @@ import {
                 <span class="ml-2 text-gray-600">Loading process configurations...</span>
             </div>
 
-            <div *ngIf="!isLoading()">
-                <div *ngIf="regulatoryDetails()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc mb-6">
-                    <div class="p-6 border-b border-gray-200">
-                        <h3 class="text-xl font-semibold text-gray-800">Regulatory Details</h3>
-                    </div>
-                    <div class="p-6">
+            <div *ngIf="!isLoading()" class="space-y-6">
+                <!-- Regulatory Details -->
+                <div *ngIf="regulatoryDetails()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('regulatory')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Regulatory Details</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['regulatory']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['regulatory']" class="p-6 border-t border-gray-200">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
                                 <label class="block text-xs uppercase tracking-wide text-gray-500">QC Manages Product Life Cycle</label>
@@ -83,32 +90,172 @@ import {
                     </div>
                 </div>
 
-                <qc-disposition-process-config [config]="dispositionConfig()"> </qc-disposition-process-config>
-
-                <div *ngFor="let config of hcLotReleaseConfigs()">
-                    <qc-hc-lot-release-config [config]="config" [getProductName]="getProductName">
-                    </qc-hc-lot-release-config>
+                <!-- Disposition Process -->
+                <div *ngIf="dispositionConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('disposition')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Disposition Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['disposition']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['disposition']" class="border-t border-gray-200">
+                        <qc-disposition-process-config [config]="dispositionConfig()"> </qc-disposition-process-config>
+                    </div>
                 </div>
 
-                <qc-complaints-process-config [config]="complaintsProcessConfig()"> </qc-complaints-process-config>
+                <!-- HC Lot Release -->
+                <div *ngIf="hcLotReleaseConfigs().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('hcLotRelease')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">HC Lot Release</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['hcLotRelease']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['hcLotRelease']" class="border-t border-gray-200">
+                        <div *ngFor="let config of hcLotReleaseConfigs()">
+                            <qc-hc-lot-release-config [config]="config" [getProductName]="getProductName">
+                            </qc-hc-lot-release-config>
+                        </div>
+                    </div>
+                </div>
 
-                <qc-pv-process-config [config]="pvProcessConfig()" [getOrganizationName]="getOrganizationName">
-                </qc-pv-process-config>
+                <!-- Complaints Process -->
+                <div *ngIf="complaintsProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('complaints')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Complaints Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['complaints']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['complaints']" class="border-t border-gray-200">
+                        <qc-complaints-process-config [config]="complaintsProcessConfig()"> </qc-complaints-process-config>
+                    </div>
+                </div>
 
-                <qc-recall-process-config [config]="recallProcessConfig()" [getContactName]="getContactName">
-                </qc-recall-process-config>
+                <!-- Pharmacovigilance Process -->
+                <div *ngIf="pvProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('pv')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Pharmacovigilance Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['pv']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['pv']" class="border-t border-gray-200">
+                        <qc-pv-process-config [config]="pvProcessConfig()" [getOrganizationName]="getOrganizationName">
+                        </qc-pv-process-config>
+                    </div>
+                </div>
 
-                <qc-returns-process-config [config]="returnsProcessConfig()"> </qc-returns-process-config>
+                <!-- Recall Process -->
+                <div *ngIf="recallProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('recall')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Recall Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['recall']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['recall']" class="border-t border-gray-200">
+                        <qc-recall-process-config [config]="recallProcessConfig()" [getContactName]="getContactName">
+                        </qc-recall-process-config>
+                    </div>
+                </div>
 
-                <qc-destruction-process-config [config]="destructionProcessConfig()"> </qc-destruction-process-config>
+                <!-- Returns Process -->
+                <div *ngIf="returnsProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('returns')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Returns Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['returns']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['returns']" class="border-t border-gray-200">
+                        <qc-returns-process-config [config]="returnsProcessConfig()"> </qc-returns-process-config>
+                    </div>
+                </div>
 
-                <qc-medical-device-release-config [configs]="medicalDeviceReleaseConfig()">
-                </qc-medical-device-release-config>
+                <!-- Destruction Process -->
+                <div *ngIf="destructionProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('destruction')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Destruction Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['destruction']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['destruction']" class="border-t border-gray-200">
+                        <qc-destruction-process-config [config]="destructionProcessConfig()"> </qc-destruction-process-config>
+                    </div>
+                </div>
 
-                <qc-mandatory-problem-reporting-config [config]="mandatoryProblemReportingConfig()">
-                </qc-mandatory-problem-reporting-config>
+                <!-- Medical Device Release -->
+                <div *ngIf="medicalDeviceReleaseConfig().length > 0" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('medicalDevice')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Medical Device Release</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['medicalDevice']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['medicalDevice']" class="border-t border-gray-200">
+                        <qc-medical-device-release-config [configs]="medicalDeviceReleaseConfig()">
+                        </qc-medical-device-release-config>
+                    </div>
+                </div>
 
-                <qc-shipping-process-config [config]="shippingProcessConfig()"> </qc-shipping-process-config>
+                <!-- Mandatory Problem Reporting -->
+                <div *ngIf="mandatoryProblemReportingConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('mandatoryProblem')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Mandatory Problem Reporting</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['mandatoryProblem']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['mandatoryProblem']" class="border-t border-gray-200">
+                        <qc-mandatory-problem-reporting-config [config]="mandatoryProblemReportingConfig()">
+                        </qc-mandatory-problem-reporting-config>
+                    </div>
+                </div>
+
+                <!-- Shipping Process -->
+                <div *ngIf="shippingProcessConfig()" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
+                    <button
+                        (click)="toggleSection('shipping')"
+                        class="w-full p-4 flex justify-between items-center bg-gray-50 hover:bg-gray-100 transition-colors"
+                    >
+                        <h3 class="text-lg font-semibold text-gray-800">Shipping Process</h3>
+                        <span class="material-symbols-outlined text-gray-600 transition-transform" [class.rotate-180]="expandedSections()['shipping']">
+                            expand_more
+                        </span>
+                    </button>
+                    <div *ngIf="expandedSections()['shipping']" class="border-t border-gray-200">
+                        <qc-shipping-process-config [config]="shippingProcessConfig()"> </qc-shipping-process-config>
+                    </div>
+                </div>
             </div>
         </div>
     `,
@@ -133,9 +280,18 @@ export class ProcessConfigsTabComponent implements OnInit {
     medicalDeviceReleaseConfig = signal<MedicalDeviceReleaseConfigResponseDto[]>([]);
     mandatoryProblemReportingConfig = signal<MandatoryProblemReportingConfigResponseDto | null>(null);
     shippingProcessConfig = signal<ShippingProcessConfigResponseDto | null>(null);
+    expandedSections = signal<Record<string, boolean>>({});
 
     ngOnInit(): void {
         this.loadProcessConfigurations();
+    }
+
+    toggleSection(sectionId: string): void {
+        const current = this.expandedSections();
+        this.expandedSections.set({
+            ...current,
+            [sectionId]: !current[sectionId]
+        });
     }
 
     private loadProcessConfigurations(): void {
