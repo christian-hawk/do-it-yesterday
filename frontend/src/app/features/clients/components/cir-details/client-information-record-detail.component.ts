@@ -68,10 +68,10 @@ import { CanAccessDirective } from '@/app/shared/directives';
                 </div>
 
                 <div class="xl:col-span-1">
-                    <qc-record-statistics-sidebar [statistics]="statistics()" [isLoading]="loadingStatistics()">
-                    </qc-record-statistics-sidebar>
                     <qc-record-timestamps-sidebar [clientRecord]="record"></qc-record-timestamps-sidebar>
                     <qc-document-approvals-sidebar [clientRecordId]="clientRecordId()"></qc-document-approvals-sidebar>
+                    <!-- <qc-record-statistics-sidebar [statistics]="statistics()" [isLoading]="loadingStatistics()">
+                    </qc-record-statistics-sidebar> -->
                 </div>
             </div>
 
