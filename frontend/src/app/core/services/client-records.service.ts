@@ -45,6 +45,9 @@ import {
     DocumentApprovalResponseDto,
     CreateDocumentApprovalRequestDto,
     UpdateDocumentApprovalRequestDto,
+    RegulatoryDetailsResponseDto,
+    CreateRegulatoryDetailsRequestDto,
+    UpdateRegulatoryDetailsRequestDto,
 } from '@qc/shared';
 
 type ClientRecord = ClientInformationRecordResponseDto;
@@ -67,6 +70,7 @@ type DestructionProcessConfig = DestructionProcessConfigResponseDto;
 type MedicalDeviceReleaseConfig = MedicalDeviceReleaseConfigResponseDto;
 type MandatoryProblemReportingConfig = MandatoryProblemReportingConfigResponseDto;
 type DocumentApproval = DocumentApprovalResponseDto;
+type RegulatoryDetails = RegulatoryDetailsResponseDto;
 
 type CreateClientInformationRecordRequest = CreateClientInformationRecordRequestDto;
 type UpdateClientInformationRecordRequest = UpdateClientInformationRecordRequestDto;
@@ -138,6 +142,12 @@ export class ClientRecordsService {
         return this.fetchAllPages<Product>(`${this.apiUrl}/${recordId}/products`);
     }
 
+    getClientRecordsByProductId(productId: string): Observable<ClientRecord[]> {
+        return this.http
+            .get<ClientRecord[]>(`${this.apiUrl}/by-product/${productId}`)
+            .pipe(map((response: any) => response.data || response));
+    }
+
     getOrganizationsForClient(recordId: string): Observable<Organization[]> {
         return this.fetchAllPages<Organization>(`${this.apiUrl}/${recordId}/organizations`);
     }
@@ -206,16 +216,44 @@ export class ClientRecordsService {
         ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
     }
 
-    getMedicalDeviceReleaseConfig(clientRecordId: string): Observable<MedicalDeviceReleaseConfig | null> {
+    getMedicalDeviceReleaseConfigs(clientRecordId: string): Observable<MedicalDeviceReleaseConfig[]> {
         return this.fetchAllPages<MedicalDeviceReleaseConfig>(
             `${this.apiUrl}/${clientRecordId}/medical-device-release-config`,
-        ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
+        );
+    }
+
+    getMedicalDeviceReleaseConfig(clientRecordId: string): Observable<MedicalDeviceReleaseConfig[]> {
+        return this.fetchAllPages<MedicalDeviceReleaseConfig>(
+            `${this.apiUrl}/${clientRecordId}/medical-device-release-config`,
+        );
     }
 
     getMandatoryProblemReportingConfig(clientRecordId: string): Observable<MandatoryProblemReportingConfig | null> {
         return this.fetchAllPages<MandatoryProblemReportingConfig>(
             `${this.apiUrl}/${clientRecordId}/mandatory-problem-reporting-config`,
         ).pipe(map((configs) => (configs.length > 0 ? configs[0] : null)));
+    }
+
+    getRegulatoryDetails(clientRecordId: string): Observable<RegulatoryDetails | null> {
+        return this.fetchAllPages<RegulatoryDetails>(`${this.apiUrl}/${clientRecordId}/regulatory-details`).pipe(
+            map((rows) => (rows.length > 0 ? rows[0] : null)),
+        );
+    }
+
+    createRegulatoryDetails(clientRecordId: string, data: CreateRegulatoryDetailsRequestDto): Observable<RegulatoryDetails> {
+        return this.http.post<RegulatoryDetails>(`${this.apiUrl}/${clientRecordId}/regulatory-details`, data);
+    }
+
+    updateRegulatoryDetails(
+        clientRecordId: string,
+        id: string,
+        data: UpdateRegulatoryDetailsRequestDto,
+    ): Observable<RegulatoryDetails> {
+        return this.http.patch<RegulatoryDetails>(`${this.apiUrl}/${clientRecordId}/regulatory-details/${id}`, data);
+    }
+
+    deleteRegulatoryDetails(clientRecordId: string, id: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiUrl}/${clientRecordId}/regulatory-details/${id}`);
     }
 
     getHCLotReleaseConfigs(clientRecordId: string): Observable<HCLotReleaseConfig[]> {
@@ -320,6 +358,12 @@ export class ClientRecordsService {
     getProductOrganizationRoles(productId: string): Observable<any[]> {
         return this.http
             .get<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`)
+            .pipe(map((response) => response.data || []));
+    }
+
+    getProductOrganizationRolesBatch(productIds: string[]): Observable<any[]> {
+        return this.http
+            .post<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/organization-roles/batch`, { productIds })
             .pipe(map((response) => response.data || []));
     }
 
@@ -848,8 +892,8 @@ export class ClientRecordsService {
     }
 
     revokeUserAccess(clientId: string, userId: string): Observable<{ message: string }> {
-        return this.http.delete<{ message: string }>(`${this.apiUrl}/${clientId}/revoke-access`, { 
-            body: { userId } 
+        return this.http.delete<{ message: string }>(`${this.apiUrl}/${clientId}/revoke-access`, {
+            body: { userId }
         });
     }
 

@@ -20,7 +20,7 @@ export class AddDosageStrengthToProducts20251110000000 implements MigrationInter
         // Remove dosage_strength column
         await queryRunner.query(`
             ALTER TABLE "products"
-            DROP COLUMN "dosage_strength"
+            DROP COLUMN IF EXISTS "dosage_strength"
         `);
     }
 }

@@ -1,0 +1,154 @@
+name: AI Processors Load Test
+
+permissions:
+  id-token: write
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: "Which environment to target. If 'auto', it is inferred from the branch (dev/staging/main->prod)."
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - dev
+          - staging
+          - prod
+      consolidation_vus:
+        description: "VUs for the consolidation test. Tip: for even distribution, set iterations as a multiple of VUs."
+        required: false
+        default: "200"
+        type: string
+      consolidation_iterations:
+        description: "Iterations for the consolidation test. Tip: for even distribution, use a multiple of VUs."
+        required: false
+        default: "400"
+        type: string
+      extraction_vus:
+        description: "VUs for the extraction test. Tip: for even distribution, set iterations as a multiple of VUs."
+        required: false
+        default: "20"
+        type: string
+      extraction_iterations:
+        description: "Iterations for the extraction test. Tip: for even distribution, use a multiple of VUs."
+        required: false
+        default: "40"
+        type: string
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve ENV (dev/staging/prod)
+        id: resolve_env
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ref="${GITHUB_REF_NAME}"
+          input_env="${{ inputs.target_env }}"
+
+          if [[ "$input_env" != "auto" ]]; then
+            env="$input_env"
+          else
+            if [[ "$ref" == "main" ]]; then
+              env="prod"
+            elif [[ "$ref" == "staging" ]]; then
+              env="staging"
+            else
+              env="dev"
+            fi
+          fi
+
+          echo "env=$env" >> "$GITHUB_OUTPUT"
+          echo "Resolved ENV=$env (ref=$ref, input=$input_env)"
+
+      - name: Configure AWS Credentials (assume role)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::222262904389:role/github_role
+          aws-region: eu-central-1
+
+      - name: Fetch API_URL and BUCKET_NAME from ENV
+        id: fetch_env_vars
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ENV_NAME="${{ steps.resolve_env.outputs.env }}"
+          FUNCTION_NAME="${ENV_NAME}-qc-api-handler"
+          BUCKET_NAME="${ENV_NAME}-qc-pdf-parser"
+
+          API_URL="$(aws lambda get-function-url-config \
+            --function-name "$FUNCTION_NAME" \
+            --query 'FunctionUrl' \
+            --output text)"
+
+          # Lambda Function URLs often end with a trailing slash; normalize to avoid double slashes in paths.
+          API_URL="${API_URL%/}"
+
+          if [[ -z "$API_URL" || "$API_URL" == "None" ]]; then
+            echo "::error::Could not resolve FunctionUrl for Lambda '$FUNCTION_NAME' in region 'eu-central-1'."
+            exit 1
+          fi
+
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "BUCKET_NAME=$BUCKET_NAME" >> "$GITHUB_ENV"
+          echo "ENV_NAME=$ENV_NAME" >> "$GITHUB_ENV"
+
+          echo "Resolved API_URL for $FUNCTION_NAME"
+          echo "Resolved BUCKET_NAME=$BUCKET_NAME"
+
+      - name: Install K6
+        id: install_k6
+        run: |
+          curl -fsSL https://dl.k6.io/key.gpg | sudo gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+          sudo apt-get update && sudo apt-get install -y k6
+      
+      - name: Run Consolidation Throughput Test
+        id: k6_consolidation
+        run: |
+          k6 run \
+            --vus "${{ inputs.consolidation_vus }}" \
+            --iterations "${{ inputs.consolidation_iterations }}" \
+            ai-processors/tests/load/test_consolidation_throughput.js
+      
+      - name: Run K6 Extraction Throughput Test
+        id: k6_extraction
+        if: ${{ always() && steps.install_k6.outcome == 'success' }}
+        run: |
+          k6 run \
+            --vus "${{ inputs.extraction_vus }}" \
+            --iterations "${{ inputs.extraction_iterations }}" \
+            ai-processors/tests/load/test_extraction_throughput.js
+
+      - name: Job summary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          {
+            echo "## Load test summary"
+            echo ""
+            echo "- **Branch**: \`${GITHUB_REF_NAME}\`"
+            echo "- **ENV**: \`${ENV_NAME:-unknown}\`"
+            echo "- **API_URL**: \`${API_URL:-not-set}\`"
+            echo "- **BUCKET_NAME**: \`${BUCKET_NAME:-not-set}\`"
+            echo ""
+            echo "### Consolidation"
+            echo "- **vus**: \`${{ inputs.consolidation_vus }}\`"
+            echo "- **iterations**: \`${{ inputs.consolidation_iterations }}\`"
+            echo "- **result**: \`${{ steps.k6_consolidation.outcome }}\`"
+            echo ""
+            echo "### Extraction"
+            echo "- **vus**: \`${{ inputs.extraction_vus }}\`"
+            echo "- **iterations**: \`${{ inputs.extraction_iterations }}\`"
+            echo "- **result**: \`${{ steps.k6_extraction.outcome }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

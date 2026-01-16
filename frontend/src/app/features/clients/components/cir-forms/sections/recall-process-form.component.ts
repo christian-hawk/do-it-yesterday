@@ -1,16 +1,19 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
+import { takeUntil } from 'rxjs/operators';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
+import { SopManagerComponent } from '../../../../../shared/components';
+import { SopWithRelationship } from '../../../../../shared/components/sop-manager/sop-manager.component';
 
 @Component({
     selector: 'qc-recall-process-form',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, ContactSelectorComponent],
+    imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, ContactSelectorComponent, SopManagerComponent],
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
@@ -72,6 +75,20 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
                     </div>
                 </div>
 
+                <div class="border-b border-b-gray-200 pb-6">
+                    <h4 class="text-lg font-medium text-gray-800 mb-4">Associated SOPs</h4>
+
+                    <qc-sop-manager
+                        [label]="'Recall Process SOPs'"
+                        [required]="false"
+                        [disabled]="isReadOnly"
+                        [initialSops]="initialSopsValue"
+                        (sopsUpdated)="onSopsUpdated($event)"
+                        (sopAdded)="onSopAdded($event)"
+                        (sopRemoved)="onSopRemoved($event)"
+                    />
+                </div>
+
                 <div class="form-field">
                     <label class="block text-sm mb-1"> Notes </label>
                     <textarea
@@ -91,6 +108,14 @@ import { ContactSelectorComponent } from '../../../../../shared/components/entit
 export class RecallProcessFormComponent extends BaseFormComponent implements OnInit {
     sectionId = FormSectionType.RECALL_PROCESS;
 
+    initialSopsValue: SopWithRelationship[] = [];
+    private lastInitialDataId: string | null = null;
+
+    initialEmergencyContact1: any = null;
+    initialEmergencyContact2: any = null;
+    initialReportingToHcContact: any = null;
+    initialFollowUpToHcContact: any = null;
+
     @ViewChild('emergencyContact1Selector') emergencyContact1Selector!: ContactSelectorComponent;
     @ViewChild('emergencyContact2Selector') emergencyContact2Selector!: ContactSelectorComponent;
     @ViewChild('reportingToHcContactSelector') reportingToHcContactSelector!: ContactSelectorComponent;
@@ -104,91 +129,170 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             reportingToHcContactId: [''],
             followUpToHcContactId: [''],
             notes: ['', [Validators.maxLength(1000)]],
+            sops: [[]],
         });
     }
 
     override ngOnInit(): void {
         super.ngOnInit();
+        this.refreshInitialContactInputs();
     }
 
-    get initialEmergencyContact1(): any {
-        return this.initialData?.emergencyContact1Id ? { id: this.initialData.emergencyContact1Id } : null;
+    override ngOnChanges(changes: SimpleChanges): void {
+        if (changes['isReadOnly']) {
+            this.updateFormDisabledState();
+        }
+
+        if (!changes['initialData']) {
+            return;
+        }
+
+        this.refreshInitialContactInputs();
+
+        if (this.initialData && typeof this.initialData === 'object') {
+            const { sops, ...rest } = this.initialData as any;
+            try {
+                this.form.patchValue(rest, { emitEvent: false });
+            } catch {
+                // Ignore patch errors for partial payloads
+            }
+        }
+
+        const currentId = this.initialData?.id ?? null;
+        const idChanged = currentId !== this.lastInitialDataId;
+        this.lastInitialDataId = currentId;
+
+        const sops = this.initialData?.sops;
+        const sopsArray = Array.isArray(sops) ? sops : [];
+        const sopsHaveSopObjects = sopsArray.some((s: any) => s?.sop?.id);
+
+        if (idChanged && sopsArray.length === 0) {
+            this.initialSopsValue = [];
+            this.form.patchValue({ sops: [] }, { emitEvent: false });
+            return;
+        }
+
+        if (sopsHaveSopObjects) {
+            const validSops = sopsArray.filter(
+                (sopWithRel: any) =>
+                    sopWithRel &&
+                    typeof sopWithRel === 'object' &&
+                    sopWithRel.sop &&
+                    typeof sopWithRel.sop === 'object' &&
+                    sopWithRel.sop.id,
+            );
+
+            this.initialSopsValue = validSops;
+
+            const currentFormSops = this.form.get('sops')?.value;
+            const currentFormSopsArray = Array.isArray(currentFormSops) ? currentFormSops : [];
+            const formHasSopObjects = currentFormSopsArray.some((x: any) => x?.sop?.id);
+            if (!formHasSopObjects) {
+                this.form.patchValue({ sops: validSops }, { emitEvent: false });
+            }
+            return;
+        }
+
+        // If initialData is in API-payload shape (e.g. [{sopId, relationshipId}]), keep showing the last known SOP objects.
+        if (this.initialSopsValue.length > 0) {
+            const currentFormSops = this.form.get('sops')?.value;
+            const currentFormSopsArray = Array.isArray(currentFormSops) ? currentFormSops : [];
+            const formHasSopObjects = currentFormSopsArray.some((x: any) => x?.sop?.id);
+            if (!formHasSopObjects) {
+                this.form.patchValue({ sops: this.initialSopsValue }, { emitEvent: false });
+            }
+        }
     }
 
-    get initialEmergencyContact2(): any {
-        return this.initialData?.emergencyContact2Id ? { id: this.initialData.emergencyContact2Id } : null;
+    protected override setupFormSubscriptions(): void {
+        this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((formData) => {
+            const transformedData = { ...formData } as any;
+
+            if (transformedData.sops && Array.isArray(transformedData.sops)) {
+                transformedData.sops = transformedData.sops
+                    .map((sopWithRel: any) => {
+                        if (sopWithRel.sopId) {
+                            return sopWithRel;
+                        }
+
+                        const sop = sopWithRel.sop?.data || sopWithRel.sop;
+                        if (sop?.id) {
+                            return {
+                                sopId: sop.id,
+                                relationshipId: sopWithRel.relationshipId,
+                            };
+                        }
+                        return null;
+                    })
+                    .filter(Boolean);
+            }
+
+            this.formChange.emit(transformedData);
+        });
+
+        this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe((status) => {
+            this.validationChange.emit(status === 'VALID');
+        });
     }
 
-    get initialReportingToHcContact(): any {
-        return this.initialData?.reportingToHcContactId ? { id: this.initialData.reportingToHcContactId } : null;
-    }
+    private refreshInitialContactInputs(): void {
+        const e1 = this.initialData?.emergencyContact1Id || null;
+        const e2 = this.initialData?.emergencyContact2Id || null;
+        const r = this.initialData?.reportingToHcContactId || null;
+        const f = this.initialData?.followUpToHcContactId || null;
 
-    get initialFollowUpToHcContact(): any {
-        return this.initialData?.followUpToHcContactId ? { id: this.initialData.followUpToHcContactId } : null;
+        this.initialEmergencyContact1 = e1 ? { id: e1 } : null;
+        this.initialEmergencyContact2 = e2 ? { id: e2 } : null;
+        this.initialReportingToHcContact = r ? { id: r } : null;
+        this.initialFollowUpToHcContact = f ? { id: f } : null;
     }
 
     onEmergencyContact1Selected(contact: any): void {
         this.form.patchValue({
             emergencyContact1Id: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact1Cleared(): void {
         this.form.patchValue({
             emergencyContact1Id: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact2Selected(contact: any): void {
         this.form.patchValue({
             emergencyContact2Id: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact2Cleared(): void {
         this.form.patchValue({
             emergencyContact2Id: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onReportingToHcContactSelected(contact: any): void {
         this.form.patchValue({
             reportingToHcContactId: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onReportingToHcContactCleared(): void {
         this.form.patchValue({
             reportingToHcContactId: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onFollowUpToHcContactSelected(contact: any): void {
         this.form.patchValue({
             followUpToHcContactId: contact.id,
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onFollowUpToHcContactCleared(): void {
         this.form.patchValue({
             followUpToHcContactId: '',
         });
-        this.formChange.emit(this.form.value);
-        this.validationChange.emit(this.form.valid);
     }
 
     onEmergencyContact1ValidationChange(isValid: boolean): void {
@@ -201,6 +305,30 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
             }
         }
         this.validationChange.emit(this.form.valid);
+    }
+
+    onSopsUpdated(sops: SopWithRelationship[]): void {
+        this.form.patchValue({
+            sops: sops,
+        });
+    }
+
+    onSopAdded(sopWithRel: SopWithRelationship): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = [...currentSops, sopWithRel];
+        this.form.patchValue({
+            sops: updatedSops,
+        });
+    }
+
+    onSopRemoved(sopId: string): void {
+        const currentSops = this.form.get('sops')?.value || [];
+        const updatedSops = currentSops.filter((sopWithRel: SopWithRelationship) => {
+            return sopWithRel?.sop?.id && sopWithRel.sop.id !== sopId;
+        });
+        this.form.patchValue({
+            sops: updatedSops,
+        });
     }
 
     onEmergencyContact2ValidationChange(isValid: boolean): void {

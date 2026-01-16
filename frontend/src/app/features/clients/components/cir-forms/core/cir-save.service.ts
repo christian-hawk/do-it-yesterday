@@ -14,7 +14,7 @@ export class CirSaveService {
         private formManagerService: FormManagerService,
         private clientRecordsService: ClientRecordsService,
         private associationService: CirAssociationService,
-    ) {}
+    ) { }
 
     async saveRecord(isCreating: boolean, editingRecordId?: string | null): Promise<any> {
         const formData = this.formManagerService.getFormData();
@@ -110,6 +110,8 @@ export class CirSaveService {
                 return this.saveComplaintsProcessConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('pv-process')) {
                 return this.savePVProcessConfig(clientRecordId, sectionId, sectionData);
+            } else if (sectionId.startsWith('regulatory-details')) {
+                return this.saveRegulatoryDetails(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('temp-excursion-post-release')) {
                 return this.saveTempExcursionConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('returns-process')) {
@@ -169,6 +171,7 @@ export class CirSaveService {
                     lotReleaseComments: sectionData.lotReleaseComments,
                 })
                 .toPromise();
+
         } else if (sectionData.id && sectionData.isAlreadyAssociated) {
             return;
         } else {
@@ -334,6 +337,26 @@ export class CirSaveService {
             cleanedData.notes = null;
         }
 
+        if (cleanedData.sops && Array.isArray(cleanedData.sops)) {
+            cleanedData.sops = cleanedData.sops
+                .map((sopWithRel: any) => {
+                    if (sopWithRel?.sopId) {
+                        return sopWithRel;
+                    }
+
+                    const sop = sopWithRel?.sop?.data || sopWithRel?.sop;
+                    if (sop?.id) {
+                        return {
+                            sopId: sop.id,
+                            relationshipId: sopWithRel.relationshipId,
+                        };
+                    }
+
+                    return null;
+                })
+                .filter(Boolean);
+        }
+
         let savedConfig: any;
         if (cleanedData.id) {
             const { id, ...dataWithoutId } = cleanedData;
@@ -454,6 +477,9 @@ export class CirSaveService {
         if (cleanedData.literatureSearchOrganizationId === '') {
             cleanedData.literatureSearchOrganizationId = null;
         }
+        if (cleanedData.gvpSelfInspectionFrequency === '') {
+            cleanedData.gvpSelfInspectionFrequency = null;
+        }
         if (cleanedData.notes === '') {
             cleanedData.notes = null;
         }
@@ -477,6 +503,30 @@ export class CirSaveService {
         }
 
         await this.enrichPVConfigWithOrganizations(sectionId, savedConfig);
+    }
+
+    private async saveRegulatoryDetails(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
+        const cleanedData = { ...sectionData };
+        if (cleanedData.comments === '') {
+            cleanedData.comments = null;
+        }
+        if (cleanedData.notes === '') {
+            cleanedData.notes = null;
+        }
+
+        let saved: any;
+        if (cleanedData.id) {
+            const { id, ...dataWithoutId } = cleanedData;
+            saved = await this.clientRecordsService.updateRegulatoryDetails(clientRecordId, cleanedData.id, dataWithoutId).toPromise();
+        } else {
+            const { id, ...dataWithoutId } = cleanedData;
+            saved = await this.clientRecordsService.createRegulatoryDetails(clientRecordId, dataWithoutId).toPromise();
+        }
+
+        if (saved) {
+            const updatedData = { ...sectionData, id: saved?.data?.id || saved?.id };
+            this.formManagerService.updateSectionData(sectionId, updatedData);
+        }
     }
 
     private async saveTempExcursionConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
@@ -711,6 +761,10 @@ export class CirSaveService {
             cleanedData.warehouseContactId = null;
         }
 
+        if (!Array.isArray(cleanedData.contacts)) {
+            cleanedData.contacts = [];
+        }
+
         let savedConfig: any;
         if (cleanedData.id) {
             const { id, ...dataWithoutId } = cleanedData;
@@ -771,7 +825,7 @@ export class CirSaveService {
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 
     private async enrichComplaintsConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -795,7 +849,7 @@ export class CirSaveService {
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 
     private async enrichTempExcursionConfigWithOrganizations(sectionId: string, savedConfig: any): Promise<void> {
@@ -813,10 +867,10 @@ export class CirSaveService {
                     if (org) {
                         enrichedData.intakeOrganization = org;
                     }
-                } catch (error) {}
+                } catch (error) { }
             }
 
             this.formManagerService.updateSectionData(sectionId, enrichedData);
-        } catch (error) {}
+        } catch (error) { }
     }
 }

@@ -51,6 +51,11 @@ export class SettingsComponent {
             link: ['mfa-methods'],
             hasPermission: true,
         },
+        {
+            title: 'Signatures',
+            link: ['signatures'],
+            hasPermission: true,
+        },
     ];
 
     logout() {

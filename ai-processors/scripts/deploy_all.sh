@@ -1,8 +1,9 @@
 #!/bin/bash
 set -e
 
-# Master deployment script for OCR + LLM Pipeline POC
+# Master deployment script for AI Processors Pipelines
 # Orchestrates all deployment steps for LocalStack
+# Deploys both Extraction (OCR+LLM) and Consolidation pipelines
 # Usage: ./deploy_all.sh [env_file]
 #   env_file: Optional .env file to use (default: .env)
 
@@ -19,7 +20,7 @@ YELLOW='\033[1;33m'
 NC='\033[0m'
 
 echo -e "${BLUE}================================${NC}"
-echo -e "${BLUE}OCR + LLM Pipeline Deployment${NC}"
+echo -e "${BLUE}AI Processors Pipeline Deployment${NC}"
 echo -e "${BLUE}================================${NC}"
 echo ""
 
@@ -43,10 +44,18 @@ echo -e "${BLUE}[3/5] Deploying IAM roles...${NC}"
 ./scripts/deploy_iam_roles.sh "${ENV_FILE}"
 echo ""
 
-# Step 4: Deploy State Machine
-echo -e "${BLUE}[4/6] Deploying Step Functions State Machine...${NC}"
-STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" | grep -oP 'arn:aws:states:[^ ]+' | head -1)
-echo -e "${GREEN}✓ State Machine ARN: ${STATE_MACHINE_ARN}${NC}"
+# Step 4: Deploy State Machines (Extraction + Consolidation)
+echo -e "${BLUE}[4/6] Deploying Step Functions State Machines...${NC}"
+
+# Deploy Extraction Pipeline (OCR + LLM)
+EXTRACTION_STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" "ocr-llm-pipeline" | grep -oP 'arn:aws:states:[^ ]+' | head -1)
+export EXTRACTION_STATE_MACHINE_ARN
+echo -e "${GREEN}✓ Extraction Pipeline ARN: ${EXTRACTION_STATE_MACHINE_ARN}${NC}"
+
+# Deploy Consolidation Pipeline
+CONSOLIDATION_STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" "consolidation-pipeline" | grep -oP 'arn:aws:states:[^ ]+' | head -1)
+export CONSOLIDATION_STATE_MACHINE_ARN
+echo -e "${GREEN}✓ Consolidation Pipeline ARN: ${CONSOLIDATION_STATE_MACHINE_ARN}${NC}"
 echo ""
 
 # Step 5: Deploy Lambda Layers
@@ -58,7 +67,6 @@ echo ""
 
 # Step 6: Deploy Lambda functions (includes Lambda Function URL creation)
 echo -e "${BLUE}[6/6] Deploying Lambda functions...${NC}"
-export STATE_MACHINE_ARN
 ./scripts/deploy_lambdas.sh "${ENV_FILE}"
 echo ""
 
@@ -73,8 +81,9 @@ echo -e "${GREEN}================================${NC}"
 echo -e "${GREEN}Deployment Complete!${NC}"
 echo -e "${GREEN}================================${NC}"
 echo ""
-echo "State Machine ARN:"
-echo "  ${STATE_MACHINE_ARN}"
+echo "State Machine ARNs:"
+echo "  Extraction:    ${EXTRACTION_STATE_MACHINE_ARN}"
+echo "  Consolidation: ${CONSOLIDATION_STATE_MACHINE_ARN}"
 echo ""
 echo "Lambda Function URL:"
 echo "  Run: aws --endpoint-url=${ENDPOINT_URL} lambda get-function-url-config --function-name api-handler --query 'FunctionUrl' --output text"

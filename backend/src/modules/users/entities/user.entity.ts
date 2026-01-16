@@ -8,6 +8,8 @@ import {
     Entity,
     Index,
     ManyToMany,
+    ManyToOne,
+    JoinColumn,
     JoinTable,
     PrimaryGeneratedColumn,
     UpdateDateColumn,
@@ -15,6 +17,7 @@ import {
 import { UserRole, UserStatus } from '@qc/shared/enums';
 import { User } from '../interfaces';
 import { ClientInformationRecordEntity } from '@qc/modules/client-information-records/entities';
+import { UserSignatureEntity } from './user-signature.entity';
 
 @Entity('users')
 export class UserEntity implements User {
@@ -56,12 +59,24 @@ export class UserEntity implements User {
     hashedRefreshToken?: string | null;
 
     @Exclude()
-    @Column({ type: 'varchar', nullable: true, select: false })
+    @Column({ type: 'text', nullable: true, select: false })
     passwordResetToken?: string | null;
 
     @Exclude()
     @Column({ type: 'varchar', nullable: true, select: false })
     verificationToken?: string | null;
+
+    @ApiProperty({
+        example: 'a1b2c3d4-e5f6-7890-1234-567890abcdef',
+        description: 'Current active signature ID',
+        nullable: true,
+    })
+    @Column({ type: 'uuid', name: 'current_signature_id', nullable: true })
+    currentSignatureId: string | null;
+
+    @ManyToOne(() => UserSignatureEntity, { onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'current_signature_id' })
+    currentSignature: UserSignatureEntity;
 
     @ApiProperty({ description: 'Timestamp when the user was created' })
     @CreateDateColumn({ type: 'timestamp' })

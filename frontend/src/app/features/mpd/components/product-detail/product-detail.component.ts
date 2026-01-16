@@ -30,6 +30,7 @@ import { ProductBatchRecordsTabComponent } from './product-batch-records-tab.com
 import { ProductDeviationsTabComponent } from './product-deviations-tab.component';
 import { ProductSpecificationsTabComponent } from './product-specifications-tab.component';
 import { ProductChangeControlTabComponent } from './product-change-control-tab.component';
+import { ProductApprovedCarriersTabComponent } from './product-approved-carriers-tab.component';
 import { ProductResponseDto } from '@qc/shared/dto';
 
 @Component({
@@ -54,6 +55,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
         ProductDeviationsTabComponent,
         ProductSpecificationsTabComponent,
         ProductChangeControlTabComponent,
+        ProductApprovedCarriersTabComponent,
         CanAccessDirective,
     ],
     template: `
@@ -108,6 +110,9 @@ import { ProductResponseDto } from '@qc/shared/dto';
 
                     <qc-product-change-control-tab *ngIf="activeTab() === 'changes'" [productId]="productId()">
                     </qc-product-change-control-tab>
+
+                    <qc-product-approved-carriers-tab *ngIf="activeTab() === 'approvedCarriers'" [productId]="productId()">
+                    </qc-product-approved-carriers-tab>
                 </div>
             </div>
         </div>
@@ -150,6 +155,7 @@ export class ProductDetailComponent implements OnInit {
         { id: 'deviations', label: 'Deviations' },
         { id: 'specifications', label: 'Specifications' },
         { id: 'changes', label: 'Change Control' },
+        { id: 'approvedCarriers', label: 'Approved Carriers' },
     ];
 
     private route = inject(ActivatedRoute);

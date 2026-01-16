@@ -14,6 +14,8 @@ import { OrganizationEntity } from '@qc/modules/organizations/entities';
 import { ProductOrganizationRoleEntity } from './product-organization-role.entity';
 import { ProductTestingRequirementsEntity } from './product-testing-requirements.entity';
 import { ProductSampleRequirementsEntity } from './product-sample-requirements.entity';
+import { ProductPreservativeEntity } from './product-preservative.entity';
+import { ProductProcessValidationEntity } from './product-process-validation.entity';
 import { SpecificationsEntity } from './specifications.entity';
 import { PackagingComponentsEntity } from './packaging-components.entity';
 import { ChangeControlFormsEntity } from './change-control-forms.entity';
@@ -38,6 +40,18 @@ export class ProductEntity {
     @ApiProperty({ example: 'ALV-00009', description: 'Client internal product number' })
     @Column({ type: 'varchar', length: 100, nullable: true, name: 'client_product_number' })
     clientProductNumber: string;
+
+    @ApiProperty({ example: '100487', description: 'Fabricator internal product number', nullable: true })
+    @Column({ type: 'varchar', length: 256, nullable: true, name: 'product_item_code' })
+    productItemCode: string;
+
+    @ApiProperty({ example: 'Yes', description: 'MRA status', nullable: true })
+    @Column({ type: 'varchar', length: 256, nullable: true, name: 'mra_status' })
+    mraStatus: string;
+
+    @ApiProperty({ example: 'No', description: 'PICS status', nullable: true })
+    @Column({ type: 'varchar', length: 256, nullable: true, name: 'pics_status' })
+    picsStatus: string;
 
     @ApiProperty({ example: 10, description: 'Product size value' })
     @Column({ type: 'int', nullable: true, name: 'size' })
@@ -90,6 +104,22 @@ export class ProductEntity {
     @ApiProperty({ example: 'DO NOT RELEASE CCF-73', description: 'Notes on current status' })
     @Column({ type: 'text', nullable: true, name: 'current_status_notes' })
     currentStatusNotes: string;
+
+    @ApiProperty({ example: 'Full text description of the Unique Identifier Certificate.', nullable: true })
+    @Column({ type: 'text', nullable: true, name: 'uic_description' })
+    uicDescription: string;
+
+    @ApiProperty({ example: '2025-01-15', description: 'Expiry date for the Unique Identifier Certificate.', nullable: true })
+    @Column({ type: 'date', nullable: true, name: 'uic_expiry' })
+    uicExpiry: Date;
+
+    @ApiProperty({ example: true, description: 'QC GVP responsible for PV', nullable: true })
+    @Column({ type: 'boolean', nullable: true, name: 'qc_gvp_responsible_for_pv' })
+    qcGvpResponsibleForPv: boolean;
+
+    @ApiProperty({ example: true, description: 'QC Regulatory responsible for product lifecycle', nullable: true })
+    @Column({ type: 'boolean', nullable: true, name: 'qc_regulatory_responsible_for_product_lifecycle' })
+    qcRegulatoryResponsibleForProductLifecycle: boolean;
 
     @ApiProperty({ example: 'DISCONTINUED', description: 'Discontinuation status' })
     @Column({ type: 'enum', enum: DiscontinuationStatus, nullable: true, name: 'discontinuation_status' })
@@ -156,6 +186,20 @@ export class ProductEntity {
         cascade: true,
     })
     sampleRequirements: ProductSampleRequirementsEntity[];
+
+    @OneToMany(() => ProductPreservativeEntity, (preservative: ProductPreservativeEntity) => preservative.product, {
+        cascade: true,
+    })
+    preservatives: ProductPreservativeEntity[];
+
+    @OneToMany(
+        () => ProductProcessValidationEntity,
+        (processValidation: ProductProcessValidationEntity) => processValidation.product,
+        {
+            cascade: true,
+        },
+    )
+    processValidations: ProductProcessValidationEntity[];
 
     @OneToMany(() => SpecificationsEntity, (specification) => specification.product, { cascade: true })
     specifications: SpecificationsEntity[];

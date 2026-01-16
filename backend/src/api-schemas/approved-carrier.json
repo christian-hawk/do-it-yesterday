@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shipping Configuration by Product",
+  "description": "Extracts shipping process configurations where each product is a unique key to facilitate individual database inserts.",
+  "type": "object",
+  "properties": {
+    "product_shipping_data": {
+      "type": "array",
+      "description": "An array of products, each containing their approved carrier configurations.",
+      "items": {
+        "$ref": "#/$defs/ProductGroup"
+      }
+    }
+  },
+  "required": ["product_shipping_data"],
+  "$defs": {
+    "ProductGroup": {
+      "type": "object",
+      "properties": {
+        "product_name": {
+          "type": "string",
+          "description": "The name of a single product (e.g., 'Zepzelca'). Multi-product rows must be split into individual entries."
+        },
+        "carriers": {
+          "type": "array",
+          "description": "All approved carriers and configurations for this specific product.",
+          "items": {
+            "$ref": "#/$defs/CarrierConfig"
+          }
+        }
+      },
+      "required": ["product_name", "carriers"]
+    },
+    "CarrierConfig": {
+      "type": "object",
+      "properties": {
+        "warehouse_name": {
+          "type": "string",
+          "description": "Name of the warehouse (e.g., Lynden International Logistics Co.)."
+        },
+        "transportation_provider_name": {
+          "type": "string",
+          "description": "The carrier name (e.g., 'FedEx Custom Critical', 'ATS')."
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["INBOUND", "OUTBOUND"],
+          "description": "Mapping 'Inbound Carriers' to 'INBOUND' and 'Outbound Carriers' to 'OUTBOUND'[cite: 1, 5]."
+        },
+        "heated_service_required": {
+          "type": "string",
+          "enum": ["Yes", "No", "N/A"],
+          "description": "Extracted from the 'Heated Services' column."
+        },
+        "temp_data_loggers_used": {
+          "type": "boolean",
+          "description": "Set to true if the column contains 'Yes'."
+        },
+        "logger_type": {
+          "type": "string",
+          "description": "Extracted specific logger types like 'Credo Cubes' or 'data loggers (ambient)'."
+        },
+        "container_or_vehicle_type": {
+          "type": "string",
+          "description": "Extracted from Comments, e.g., 'Temperature controlled vehicle (TCV)', 'CSafe RKN', or 'Topa Thermal'."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Additional info such as 'Primary method', 'Active system', or 'Secondary method'."
+        }
+      },
+      "required": [
+        "warehouse_name", 
+        "transportation_provider_name", 
+        "direction"
+      ]
+    }
+  }
+}

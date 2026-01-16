@@ -5,6 +5,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TextareaModule } from 'primeng/textarea';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ProductFormComponent, ProductFormMode } from '../../../../../features/mpd/components/product-forms';
@@ -25,6 +26,7 @@ import {
         TextareaModule,
         ProductFormComponent,
         MultiContactManagerComponent,
+        ConfirmDialogModule
     ],
     template: `
         <div class="space-y-6">

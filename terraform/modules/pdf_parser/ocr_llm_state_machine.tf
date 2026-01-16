@@ -1,13 +1,13 @@
 locals {
-  state_machine_name              = "${var.environment}-${var.name}-pdf-parser-sfn"
-  step_functions_role_name        = "${var.environment}-${var.name}-sfn-role"
-  definition_template             = "state_machine.json.tpl"
-  step_functions_managed_policies = []
+  ocr_llm_state_machine_name              = "${var.environment}-${var.name}-ocr-llm-sfn"
+  ocr_llm_step_functions_role_name        = "${var.environment}-${var.name}-ocr-llm-sfn-role"
+  ocr_llm_definition_template             = "ocr_llm_state_machine.json.tpl"
+  ocr_llm_step_functions_managed_policies = []
 }
 
 
 
-data "aws_iam_policy_document" "sfn_trust" {
+data "aws_iam_policy_document" "ocr_llm_sfn_trust" {
   statement {
     effect = "Allow"
     principals {
@@ -18,28 +18,28 @@ data "aws_iam_policy_document" "sfn_trust" {
   }
 }
 
-resource "aws_iam_role" "step_functions" {
-  name               = local.step_functions_role_name
-  assume_role_policy = data.aws_iam_policy_document.sfn_trust.json
-  tags               = try(var.additional_tags, null) != null ? merge(var.additional_tags, { Name = local.step_functions_role_name }) : { Name = local.step_functions_role_name }
+resource "aws_iam_role" "ocr_llm_step_functions" {
+  name               = local.ocr_llm_step_functions_role_name
+  assume_role_policy = data.aws_iam_policy_document.ocr_llm_sfn_trust.json
+  tags               = try(var.additional_tags, null) != null ? merge(var.additional_tags, { Name = local.ocr_llm_step_functions_role_name }) : { Name = local.ocr_llm_step_functions_role_name }
 }
 
-resource "aws_iam_role_policy_attachment" "sfn_managed" {
-  for_each   = toset(local.step_functions_managed_policies)
-  role       = aws_iam_role.step_functions.name
+resource "aws_iam_role_policy_attachment" "ocr_llm_sfn_managed" {
+  for_each   = toset(local.ocr_llm_step_functions_managed_policies)
+  role       = aws_iam_role.ocr_llm_step_functions.name
   policy_arn = each.value
 }
 
-resource "aws_cloudwatch_log_group" "state_machine" {
-  name              = "/aws/states/${local.state_machine_name}"
+resource "aws_cloudwatch_log_group" "ocr_llm_state_machine" {
+  name              = "/aws/states/${local.ocr_llm_state_machine_name}"
   retention_in_days = 7
 }
 
-resource "aws_sfn_state_machine" "pipeline" {
-  name     = local.state_machine_name
-  role_arn = aws_iam_role.step_functions.arn
+resource "aws_sfn_state_machine" "ocr_llm_pipeline" {
+  name     = local.ocr_llm_state_machine_name
+  role_arn = aws_iam_role.ocr_llm_step_functions.arn
 
-  definition = templatefile("${path.module}/${local.definition_template}", {
+  definition = templatefile("${path.module}/${local.ocr_llm_definition_template}", {
     file_type_detection_lambda_arn = aws_lambda_function.file_type_detection_task.arn
     xls_to_markdown_lambda_arn     = aws_lambda_function.xls_to_markdown_task.arn
     doc_type_validation_lambda_arn = aws_lambda_function.doc_type_validation_task.arn
@@ -51,19 +51,19 @@ resource "aws_sfn_state_machine" "pipeline" {
   })
 
   logging_configuration {
-    log_destination        = "${aws_cloudwatch_log_group.state_machine.arn}:*"
+    log_destination        = "${aws_cloudwatch_log_group.ocr_llm_state_machine.arn}:*"
     include_execution_data = true
     level                  = "ALL"
   }
 
-  tags = merge(var.additional_tags, { Name = local.state_machine_name })
+  tags = merge(var.additional_tags, { Name = local.ocr_llm_state_machine_name })
 
   depends_on = [
-    aws_cloudwatch_log_group.state_machine
+    aws_cloudwatch_log_group.ocr_llm_state_machine
   ]
 }
 
-data "aws_iam_policy_document" "sfn_invoke_lambda" {
+data "aws_iam_policy_document" "ocr_llm_sfn_invoke_lambda" {
   statement {
     effect = "Allow"
     actions = [
@@ -116,8 +116,8 @@ data "aws_iam_policy_document" "sfn_invoke_lambda" {
 
 }
 
-resource "aws_iam_role_policy" "sfn_invoke_lambda" {
-  name   = "${local.state_machine_name}-invoke-lambda"
-  role   = aws_iam_role.step_functions.id
-  policy = data.aws_iam_policy_document.sfn_invoke_lambda.json
+resource "aws_iam_role_policy" "ocr_llm_sfn_invoke_lambda" {
+  name   = "${local.ocr_llm_state_machine_name}-invoke-lambda"
+  role   = aws_iam_role.ocr_llm_step_functions.id
+  policy = data.aws_iam_policy_document.ocr_llm_sfn_invoke_lambda.json
 }

@@ -6,7 +6,9 @@ export { ComplaintsProcessConfigSopEntity } from './complaints-process-config-so
 export { PvProcessConfigSopEntity } from './pv-process-config-sop.entity';
 export { PvProcessConfigEntity } from './pv-process-config.entity';
 export { RecallProcessConfigEntity } from './recall-process-config.entity';
+export { RecallProcessConfigSopEntity } from './recall-process-config-sop.entity';
 export { TempExcursionPostReleaseConfigEntity } from './temp-excursion-post-release-config.entity';
+export { RegulatoryDetailsEntity } from './regulatory-details.entity';
 
 export { ShippingProcessConfigEntity } from './shipping-process-config.entity';
 export { ReturnsProcessConfigEntity } from './returns-process-config.entity';
@@ -19,3 +21,4 @@ export { ClientInformationRecordGeneralOverviewEntity } from './client-informati
 export { ClientInformationRecordDocumentApprovalEntity } from './client-information-record-document-approval.entity';
 export { ClientInformationRecordProductStorageEntity } from './client-information-record-product-storage.entity';
 export { CirDocumentEntity } from './cir-document.entity';
+export { ApprovedCarrierDocumentEntity } from './approved-carrier-document.entity';

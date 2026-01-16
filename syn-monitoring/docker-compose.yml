@@ -1,0 +1,26 @@
+services:
+    syn-monitoring:
+        
+        volumes:
+            # for SSO login credentials
+            - ~/.aws:/root/.aws:ro
+
+        environment:
+            # use your AWS profile name 
+            - AWS_PROFILE=${AWS_PROFILE}
+            # use ngrok for localtesting, WEBHOOK_PUBLIC_URL will be setup automatically
+            - USE_NGROK=${USE_NGROK:-true}
+            - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+            # if not using ngrok, provide your webhook public url
+            - WEBHOOK_PUBLIC_URL=${WEBHOOK_PUBLIC_URL}
+
+            # internal port for pytest httpserver to listen to the webhook
+            - PYTEST_HTTPSERVER_PORT=${PYTEST_HTTPSERVER_PORT:-9999}
+    
+            - AWS_REGION=${AWS_REGION:-eu-central-1}
+            - BUCKET_NAME=${BUCKET_NAME:-dev-qc-pdf-parser}
+            - JOBS_TABLE_NAME=${JOBS_TABLE_NAME:-dev-qc-jobs-table}
+            - API_BASE_URL=${API_BASE_URL:-https://6nqyxwa2ekrplqbh35afaamjde0pdriy.lambda-url.eu-central-1.on.aws}
+       
+        build: .
+        

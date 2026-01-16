@@ -1,426 +1,456 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Master Product Database",
-  "description": "Schema for extracting product data from the MPD Excel file. The LLM should group data by product, find all variants from Sheet1, and attach the corresponding test methods from the 'TMs...' sheets.",
-  "type": "object",
-  "properties": {
-    "client_organization_name": {
-      "type": "string",
-      "description": "The name of the client organization. typically found at the top of the document in first column (e.g., 'Jazz Pharmaceuticals Canada')"
-    },
-    "products": {
-      "type": "array",
-      "description": "An array of all products found in the database.",
-      "items": {
-        "$ref": "#/$defs/Product"
-      }
-    }
-  },
-  "required": [
-    "products"
-  ],
-  "$defs": {
-    "Product": {
-      "type": "object",
-      "description": "Represents a single product brand, grouping all its variants.",
-      "properties": {
-        "product_name": {
-          "type": "string",
-          "description": "The main, primary product brand name (e.g., 'Rylaze', 'Vyxeos', 'Defitelio'). This is the key to group data from the main tables and the 'TMs...' specification pages. This maps to the 'products.product_name' table column."
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Master Product Database - Flat Structure",
+    "description": "Schema for extracting product data where each package size/row is treated as a unique product entry to prevent incorrect grouping.",
+    "type": "object",
+    "properties": {
+        "client_organization_name": {
+            "type": "string",
+            "description": "The name of the client organization found at the top of the document[cite: 1]."
         },
-        "alternate_name": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "Any additional descriptive text, parenthetical names, or codes found with the brand name (e.g., '(crisantaspase recombinant) (JZP-458)', 'Daunorubicin and Cytarabine for Injection (CPX-351)'). Should be null if no alternate name is present. This maps to the 'products.alternate_name' table column."
-        },
-        "variants": {
-          "type": "array",
-          "description": "An array of all product variants for this brand.",
-          "items": {
-            "$ref": "#/$defs/ProductVariant"
-          }
-        }
-      },
-      "required": [
-        "product_name",
-        "variants"
-      ]
-    },
-    "Address": {
-      "type": "object",
-      "description": "A structured postal address.",
-      "properties": {
-        "street_address": {
-          "type": "string",
-          "description": "The street address, e.g., 'Piazza XX Settembre, 2'."
-        },
-        "locality": {
-          "type": "string",
-          "description": "The city or locality, e.g., 'VILLA GUARDIA'."
-        },
-        "region": {
-          "type": "string",
-          "description": "The state, province, or region, e.g., 'Como'."
-        },
-        "postal_code": {
-          "type": "string",
-          "description": "The postal code, e.g., '22079'."
-        },
-        "country": {
-          "type": "string",
-          "description": "The country, e.g., 'Italy'."
-        },
-        "raw_full_address": {
-          "type": "string",
-          "description": "The complete, original address string as a fallback, excluding the organization name."
-        }
-      }
-    },
-    "Organization": {
-      "type": "object",
-      "description": "Represents an organization with its name and optional address.",
-      "properties": {
-        "organization_name": {
-          "type": "string",
-          "description": "The name of the organization (e.g., 'Gentium S.r.L.')."
-        },
-        "address": {
-          "description": "The structured address of the organization. Should be null if no address is provided.",
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Address"
-            },
-            {
-              "type": "null"
+        "products": {
+            "type": "array",
+            "description": "An array where each entry represents one row from the product tables[cite: 2, 3].",
+            "items": {
+                "$ref": "#/$defs/ProductEntry"
             }
-          ]
         }
-      },
-      "required": [
-        "organization_name"
-      ]
     },
-    "PackagingComponent": {
-      "type": "object",
-      "description": "Represents a single packaging component (e.g., label, insert) corresponding to an entry in the 'packaging_components' table.",
-      "properties": {
-        "component_type": {
-          "type": "string",
-          "description": "The type of packaging component.",
-          "enum": [
-            "Primary Label",
-            "Secondary Label",
-            "Insert Label"
-          ]
-        },
-        "item_code_and_revision": {
-          "type": "string",
-          "description": "The full string for the item code and revision (e.g., '10180-02, 65519801'). Maps to packaging_components.component_number_code."
-        },
-        "review_date": {
-          "type": "string",
-          "description": "The review date for the component (e.g., '5-Feb-24'). Maps to packaging_components.revision_date."
-        }
-      },
-      "required": [
-        "component_type",
-        "item_code_and_revision"
-      ]
-    },
-    "AssignedRole": {
-      "type": "object",
-      "description": "Links an organization to a specific task, sub-task, or role (e.g., 'Primary', 'Alternate', 'Copper testing').",
-      "properties": {
-        "task_descriptor": {
-          "type": "string",
-          "description": "The specific task or role, e.g., 'Primary', 'Alternate', 'Copper testing', 'Lyso-PC & Lyso-PG impurities'."
-        },
-        "is_alternate": {
-          "type": "boolean",
-          "description": "True if this organization is an alternate for the task. The LLM should infer this from text like '(alternate)' or 'Alternate:'."
-        },
-        "organization": {
-          "$ref": "#/$defs/Organization",
-          "description": "The organization performing the task."
-        }
-      },
-      "required": [
-        "task_descriptor",
-        "is_alternate",
-        "organization"
-      ]
-    },
-    "PackageQuantity": {
-      "type": "object",
-      "description": "Represents the packaged quantity of the product, extracted from the 'Size' column. For example, from '...x 10 vials per carton', extract '10' and 'vials'. From '1 vial per carton', extract '1' and 'vial'.",
-      "properties": {
-        "value": {
-          "type": "number",
-          "description": "The numeric quantity of items in the package (e.g., 10, 1, 3)."
-        },
-        "unit": {
-          "type": "string",
-          "description": "The unit for the package quantity (e.g., 'vials', 'vial')."
-        }
-      },
-      "required": [
-        "value",
-        "unit"
-      ]
-    },
-    "ProductVariant": {
-      "type": "object",
-      "description": "corresponding to a specific product variant.",
-      "properties": {
-        "product_number": {
-          "type": "string",
-          "description": "The unique numeric identifier for the product variant (e.g., '100487'). This field must *only* contain the number itself. Any additional parenthetical text or notes found with the product number should be extracted into the 'comments' field.",
-          "pattern": "^\\d+$"
-        },
-        "size": {
-          "type": "string",
-          "description": "The full, original text from the 'Size' column (e.g., '3.2mL vial (total capacity) with 13mm grey bromobutyl rubber stopper... 2.5mL (extractable volume) x 10 vials per carton')."
-        },
-        "package_quantity": {
-          "$ref": "#/$defs/PackageQuantity",
-          "description": "The structured package quantity extracted from the 'Size' column (e.Example: 10 vials)."
-        },
-        "din": {
-          "type": "string",
-          "description": "DIN"
-        },
-        "npn": {
-          "type": "string",
-          "description": "NPN"
-        },
-        "active_ingredient": {
-          "type": "string",
-          "description": "The name of the active drug substance(s), (e.g., 'Defibrotide', 'Daunorubicin & Cytarabine', 'Lurbinectedin'). This is extracted from the 'Active Ingredient Strength' column."
-        },
-        "dosage_strength": {
-          "type": "string",
-          "description": "The full description of the strength, concentration, and form (e.g., '80mg/ml (200 mg/2.5 mL)', '44 mg Daunorubicin & 100 mg Cytarabine encapsulated in liposomes per vial (single-dose)'). This is all the text in the 'Active Ingredient Strength' column *except* the active ingredient name."
-        },
-        "dosage_form": {
-          "type": "string",
-          "description": "The standardized base dosage form category.",
-          "enum": [
-            "LIQUID",
-            "TABLET",
-            "CAPLETS",
-            "GEL",
-            "PILL",
-            "CAPSULE",
-            "CREAM",
-            "OINTMENT",
-            "LOTION",
-            "SOLUTION",
-            "SUSPENSION",
-            "POWDER",
-            "SPRAY",
-            "DROPS",
-            "PATCH",
-            "INHALER",
-            "INJECTION",
-            "SUPPOSITORY",
-            "OTHER"
-          ]
-        },
-        "shelf_life_months": {
-          "type": [
-            "integer",
-            "null"
-          ],
-          "description": "Shelf Life (months)"
-        },
-        "storage_conditions": {
-          "type": "string",
-          "description": "Storage Conditions"
-        },
-        "schedule": {
-          "type": "string",
-          "description": "The standardized general access category for the product.",
-          "enum": [
-            "PRESCRIPTION",
-            "OTC",
-            "CONTROLLED",
-            "NA",
-            "OTHER"
-          ]
-        },
-        "lot_release_group": {
-          "type": "string",
-          "description": "Lot Release Group."
-        },
-        "three_pl": {
-          "type": "string",
-          "description": "3PL"
-        },
-        "din_npn_owner": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Organization"
+    "required": [
+        "products"
+    ],
+    "$defs": {
+        "ProductEntry": {
+            "type": "object",
+            "properties": {
+                "product_name": {
+                    "type": "string",
+                    "description": "The Product Name as listed in the table (e.g., 'Apprehend', 'Apprehend_p1')."
+                },
+                "product_item_code": {
+                    "type": "string",
+                    "description": "The code found in the 'Product Item Code' column (e.g., 7751-1550-000)."
+                },
+                "fabricator_product_number": {
+                    "type": "string",
+                    "description": "The unique number from the 'Fabricator Product Number' column (e.g., 7751-0240-231)."
+                },
+                "package_quantity": {
+                    "description": "Structured extraction from package size or size column. Must use the units seen in the 'Batch Size' columns. If there are multiple units seen in the 'Package Size' columns, use the most common unit with integer values.",
+                    "$ref": "#/$defs/PackageQuantity"
+                },
+                "din": {
+                    "type": "string",
+                    "description": "The Drug Identification Number."
+                },
+                "npn": {
+                    "type": "string",
+                    "description": "Natural Product Number[cite: 5]."
+                },
+                "upc_number": {
+                    "type": "string",
+                    "description": "Universal Product Code[cite: 5]."
+                },
+                "lot_release_group": {
+                    "type": "string",
+                    "description": "Lot Release Group status[cite: 7]."
+                },
+                "shelf_life_months": {
+                    "type": "integer",
+                    "description": "Shelf life in months[cite: 5]."
+                },
+                "dosage_form": {
+                    "type": "string",
+                    "enum": [
+                        "LIQUID",
+                        "TABLET",
+                        "CAPLETS",
+                        "GEL",
+                        "PILL",
+                        "CAPSULE",
+                        "CREAM",
+                        "OINTMENT",
+                        "LOTION",
+                        "SOLUTION",
+                        "SUSPENSION",
+                        "POWDER",
+                        "SPRAY",
+                        "DROPS",
+                        "PATCH",
+                        "INHALER",
+                        "INJECTION",
+                        "SUPPOSITORY",
+                        "OTHER"
+                    ],
+                    "description": "The physical form of the product[cite: 5]."
+                },
+                "active_ingredients": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ActiveIngredient"
+                    }
+                },
+                "preservatives": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Preservative"
+                    }
+                },
+                "labelled_storage_conditions": {
+                    "type": "string",
+                    "description": "Full text of storage instructions[cite: 5]."
+                },
+                "storage_condition_category": {
+                    "type": "string",
+                    "enum": [
+                        "RARE DRUG",
+                        "NEW DRUG",
+                        "IV",
+                        "HOMEOPATHIC",
+                        "NHP",
+                        "BIOLOGIC",
+                        "PRESCRIPTION",
+                        "ETHICAL",
+                        "VETERINARY"
+                    ],
+                    "description": "The product category (e.g., Veterinary)[cite: 5]."
+                },
+                "schedule": {
+                    "type": "string",
+                    "enum": [
+                        "PRESCRIPTION",
+                        "OTC",
+                        "CONTROLLED",
+                        "NA",
+                        "OTHER"
+                    ],
+                    "description": "Regulatory schedule (e.g., OTC)[cite: 5]."
+                },
+                "mra_status": {
+                    "type": "string"
+                },
+                "pics_status": {
+                    "type": "string"
+                },
+                "primary_packaging_container": {
+                    "type": "string",
+                    "enum": [
+                        "BOTTLE",
+                        "TUBE",
+                        "CAN",
+                        "VIAL",
+                        "AMPULE",
+                        "BLISTER",
+                        "DRUM",
+                        "JAR",
+                        "PAIL",
+                        "TOTE",
+                        "OTHER"
+                    ],
+                    "description": "Type of primary container (e.g., Drum, Pail, Tote)[cite: 5, 6]."
+                },
+                "unique_identifier_certificate": {
+                    "type": "object",
+                    "properties": {
+                        "description": {
+                            "type": "string"
+                        },
+                        "expiry_date": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "mah": {
+                    "$ref": "#/$defs/Organization"
+                },
+                "api_sites": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "fabricators": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "primary_packagers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "secondary_packagers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "labellers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "finished_product_testers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "identity_testers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "microbial_testers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "canadian_labs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "confirmatory_testers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "stability_testers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Organization"
+                    }
+                },
+                "batch_sizes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "description": "Available batch sizes (e.g., 500 gal, 600 gal)[cite: 19]."
+                },
+                "finished_product_specification": {
+                    "type": "object",
+                    "properties": {
+                        "number": {
+                            "type": "string",
+                            "description": "Extract ONLY the numeric identifier(s). If multiple numbers exist (e.g. for Mfg vs Inspection), list them separated by commas. Remove text like 'Mfg & Filling:'."
+                        },
+                        "revision": {
+                            "type": "string",
+                            "description": "Extract the full revision/version string including variants. If multiple exist, separate with commas."
+                        }
+                    }
+                },
+                "confirmatory_testing_revision": {
+                    "type": "string",
+                    "description": "Extract the full revision string including variants."
+                },
+                "master_manufacturing_documents": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ManufacturingDocument"
+                    }
+                },
+                "master_packaging_documents": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/PackagingDocument"
+                    }
+                },
+                "process_validations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/ProcessValidation"
+                    }
+                },
+                "qc_gvp_responsible_for_pv": {
+                    "type": "boolean"
+                },
+                "qc_regulatory_responsible_for_product_lifecycle": {
+                    "type": "boolean"
+                },
+                "test_specifications": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/TestSpecification"
+                    }
+                },
+                "primary_label_item_codes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/LabelItem"
+                    }
+                },
+                "ifu_codes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/LabelItem"
+                    }
+                },
+                "comments": {
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                }
             },
-            {
-              "type": "null"
+            "required": [
+                "product_name",
+                "product_item_code",
+                "fabricator_product_number"
+            ]
+        },
+        "Address": {
+            "type": "object",
+            "properties": {
+                "street_address": {
+                    "type": "string"
+                },
+                "locality": {
+                    "type": "string"
+                },
+                "region": {
+                    "type": "string"
+                },
+                "postal_code": {
+                    "type": "string"
+                },
+                "country": {
+                    "type": "string"
+                },
+                "raw_full_address": {
+                    "type": "string"
+                }
             }
-          ],
-          "description": "DIN / NPN Owner. This should be a structured Organization object or null if the value is 'NA'."
         },
-        "drug_substance_fabricator": {
-          "type": "array",
-          "description": "A list of organizations and their specific roles in drug substance fabrication. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "Organization": {
+            "type": "object",
+            "properties": {
+                "organization_name": {
+                    "type": "string"
+                },
+                "address": {
+                    "$ref": "#/$defs/Address"
+                }
+            },
+            "required": [
+                "organization_name"
+            ]
         },
-        "fabricator": {
-          "type": "array",
-          "description": "A list of fabricators and their specific roles (e.g., primary, alternate). Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "PackageQuantity": {
+            "type": "object",
+            "description": "Structured quantity extracted from 'Package Size' (e.g., '10' and 'vials').",
+            "properties": {
+                "value": {
+                    "type": "integer",
+                    "description": "The integer quantity of items in the package (e.g., 10, 1, 3)."
+                },
+                "unit": {
+                    "type": "string",
+                    "description": "The unit for the package quantity (e.g., 'vial', 'gal')."
+                }
+            },
+            "required": [
+                "value",
+                "unit"
+            ]
         },
-        "primary_packager": {
-          "type": "array",
-          "description": "A list of primary packagers and their specific roles. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "ActiveIngredient": {
+            "type": "object",
+            "properties": {
+                "active_ingredient": {
+                    "type": "string"
+                },
+                "dosage_strength": {
+                    "type": "string"
+                }
+            }
         },
-        "secondary_packager": {
-          "type": "array",
-          "description": "A list of secondary packagers and their specific roles. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "Preservative": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "concentration": {
+                    "type": "string"
+                }
+            }
         },
-        "labeller": {
-          "type": "array",
-          "description": "A list of labellers and their specific roles. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "ManufacturingDocument": {
+            "type": "object",
+            "properties": {
+                "number": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "string"
+                },
+                "effective_date": {
+                    "type": "string"
+                }
+            }
         },
-        "release_tester": {
-          "type": "array",
-          "description": "A list of release testers, broken down by specific test or role. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "PackagingDocument": {
+            "type": "object",
+            "properties": {
+                "number": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "string"
+                },
+                "effective_date": {
+                    "type": "string"
+                }
+            }
         },
-        "additional_release_testing_labs": {
-          "type": "array",
-          "description": "A list of additional testers, broken down by specific test or role. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "LabelItem": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "string"
+                }
+            }
         },
-        "stability_tester": {
-          "type": "array",
-          "description": "A list of stability testers, broken down by specific test or role. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
+        "ProcessValidation": {
+            "type": "object",
+            "properties": {
+                "protocol_number": {
+                    "type": "string"
+                },
+                "report_number": {
+                    "type": "string"
+                }
+            }
         },
-        "confirmatory_tester": {
-          "type": "array",
-          "description": "A list of confirmatory testers, broken down by specific test or role. Empty array if 'NA'.",
-          "items": {
-            "$ref": "#/$defs/AssignedRole"
-          }
-        },
-        "batch_size": {
-          "type": "string",
-          "description": "Batch Size"
-        },
-        "master_manufacturing_document_number": {
-          "type": "string",
-          "description": "Master Manufacturing Document Number"
-        },
-        "master_manufacturing_document_revision": {
-          "type": "string",
-          "description": "Master Manufacturing Document Revision"
-        },
-        "effective_date": {
-          "type": "string",
-          "description": "Effective Date"
-        },
-        "finished_product_specification_and_revision": {
-          "type": "string",
-          "description": "Finished Product Specification and Revision"
-        },
-        "confirmatory_finished_product_specification_and_revision": {
-          "type": "string",
-          "description": "Confirmatory Finished Product Specification and Revision"
-        },
-        "comments": {
-          "type": "string",
-          "description": "Comments"
-        },
-        "packaging_components": {
-          "type": "array",
-          "description": "A list of packaging components (labels, inserts) for this product variant. Maps to the 'packaging_components' table.",
-          "items": {
-            "$ref": "#/$defs/PackagingComponent"
-          }
-        },
-        "specifications": {
-          "$ref": "#/$defs/Specification",
-          "description": "Product Specifications"
+        "TestSpecification": {
+            "type": "object",
+            "properties": {
+                "test_method_name": {
+                    "type": "string"
+                },
+                "test_method_revision_number": {
+                    "type": "string"
+                },
+                "test_method_validation": {
+                    "type": "string"
+                },
+                "validation_approved_date": {
+                    "type": "string"
+                }
+            }
         }
-      },
-      "required": [
-        "product_number"
-      ]
-    },
-    "Specification": {
-      "type": "object",
-      "description": "Product Specifications",
-      "properties": {
-        "cpid_control_number": {
-          "type": "string",
-          "description": "The CPID Control#"
-        },
-        "document_number": {
-          "type": "string",
-          "description": "The main document number for the specification, e.g., 'Gentium Document #' from 'TMs Defitelio"
-        },
-        "tests": {
-          "type": "array",
-          "description": "An array of all tests",
-          "items": {
-            "$ref": "#/$defs/TestMethod"
-          }
-        }
-      }
-    },
-    "TestMethod": {
-      "type": "object",
-      "description": "A single test method.",
-      "properties": {
-        "assigned_number": {
-          "type": "string",
-          "description": "Assigned number May be null."
-        },
-        "test_name": {
-          "type": "string",
-          "description": "'Test' or Test Methods"
-        },
-        "method": {
-          "type": "string",
-          "description": "Method"
-        },
-        "tester_details": {
-          "type": "string",
-          "description": "Tester / Method / Version / Eff.Date."
-        }
-      },
-      "required": [
-        "test_name"
-      ]
     }
-  }
 }

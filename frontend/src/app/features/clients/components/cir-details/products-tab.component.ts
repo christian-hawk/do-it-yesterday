@@ -1,6 +1,6 @@
 import { Component, Input, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { catchError, forkJoin } from 'rxjs';
+import { catchError } from 'rxjs';
 import { of } from 'rxjs';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ProductResponseDto } from '@qc/shared';
@@ -39,7 +39,17 @@ interface ProductWithOrganizations extends ProductResponseDto {
                                 <th
                                     class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
                                 >
-                                    Alternate Name
+                                    DIN / NPN
+                                </th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                >
+                                    Dosage Form & Size
+                                </th>
+                                <th
+                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                                >
+                                    Active Ingredients
                                 </th>
                                 <th
                                     class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
@@ -49,19 +59,35 @@ interface ProductWithOrganizations extends ProductResponseDto {
                                 <th
                                     class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
                                 >
-                                    Launch Notes
-                                </th>
-                                <th
-                                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
-                                >
-                                    Discontinuation Notes
+                                    Status
                                 </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-200">
                             <tr *ngFor="let product of products()">
-                                <td class="px-6 py-4 font-medium text-gray-900">{{ product.productName }}</td>
-                                <td class="px-6 py-4 text-gray-500">{{ product.alternateName || '-' }}</td>
+                                <td class="px-6 py-4">
+                                    <div class="font-medium text-gray-900">{{ product.productName }}</div>
+                                    <div *ngIf="product.alternateName" class="text-sm text-gray-500">{{ product.alternateName }}</div>
+                                </td>
+                                <td class="px-6 py-4">
+                                    <div *ngIf="product.din" class="font-mono text-sm text-gray-900">
+                                        <span class="font-medium">DIN:</span> {{ product.din }}
+                                    </div>
+                                    <div *ngIf="product.npn" class="font-mono text-sm text-gray-900">
+                                        <span class="font-medium">NPN:</span> {{ product.npn }}
+                                    </div>
+                                    <span *ngIf="!product.din && !product.npn" class="text-gray-400">-</span>
+                                </td>
+                                <td class="px-6 py-4 text-sm text-gray-900">
+                                    <div *ngIf="product.dosageForm">{{ product.dosageForm }}</div>
+                                    <div *ngIf="product.size && product.sizeUnit" class="text-gray-600">
+                                        {{ product.size }} {{ product.sizeUnit }}
+                                    </div>
+                                    <span *ngIf="!product.dosageForm && !product.size" class="text-gray-400">-</span>
+                                </td>
+                                <td class="px-6 py-4 text-sm text-gray-900">
+                                    {{ product.activeIngredients || '-' }}
+                                </td>
                                 <td class="px-6 py-4">
                                     <div
                                         class="space-y-1"
@@ -89,11 +115,29 @@ interface ProductWithOrganizations extends ProductResponseDto {
                                         </div>
                                     </div>
                                     <ng-template #noOrganizations>
-                                        <span class="text-gray-400 text-sm">No organizations</span>
+                                        <span class="text-gray-400 text-sm">-</span>
                                     </ng-template>
                                 </td>
-                                <td class="px-6 py-4 text-gray-500">{{ product.approvalLaunchNotes || '-' }}</td>
-                                <td class="px-6 py-4 text-gray-500">{{ product.discontinuationNotes || '-' }}</td>
+                                <td class="px-6 py-4">
+                                    <div *ngIf="product.mraStatus" class="mb-1">
+                                        <span
+                                            class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-purple-100 text-purple-800"
+                                        >
+                                            {{ product.mraStatus }}
+                                        </span>
+                                    </div>
+                                    <div *ngIf="product.discontinuationStatus" class="mb-1">
+                                        <span
+                                            class="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-red-100 text-red-800"
+                                        >
+                                            {{ product.discontinuationStatus }}
+                                        </span>
+                                    </div>
+                                    <div *ngIf="product.schedule" class="text-xs text-gray-600">
+                                        Schedule: {{ product.schedule }}
+                                    </div>
+                                    <span *ngIf="!product.mraStatus && !product.discontinuationStatus && !product.schedule" class="text-gray-400">-</span>
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -144,25 +188,34 @@ export class ProductsTabComponent implements OnInit {
             return;
         }
 
-        const organizationRequests = products.map((product) =>
-            this.clientRecordsService.getProductOrganizationRoles(product.id).pipe(catchError(() => of([]))),
-        );
+        const productIds = products.map((p) => p.id).filter((id) => !!id);
+        this.clientRecordsService
+            .getProductOrganizationRolesBatch(productIds)
+            .pipe(catchError(() => of([])))
+            .subscribe({
+                next: (allRoles: any[]) => {
+                    const rolesByProductId = new Map<string, any[]>();
+                    for (const role of allRoles || []) {
+                        const key = role?.productId;
+                        if (!key) continue;
+                        const arr = rolesByProductId.get(key) || [];
+                        arr.push(role);
+                        rolesByProductId.set(key, arr);
+                    }
 
-        forkJoin(organizationRequests).subscribe({
-            next: (organizationRolesArray) => {
-                const productsWithOrganizations = products.map((product, index) => ({
-                    ...product,
-                    organizationRoles: this.dedupeOrganizationRoles(organizationRolesArray[index] || []),
-                }));
-                this.products.set(productsWithOrganizations);
-                this.isLoading.set(false);
-            },
-            error: (error) => {
-                console.error('Error loading organization roles:', error);
-                this.products.set(products);
-                this.isLoading.set(false);
-            },
-        });
+                    const productsWithOrganizations = products.map((product) => ({
+                        ...product,
+                        organizationRoles: this.dedupeOrganizationRoles(rolesByProductId.get(product.id) || []),
+                    }));
+                    this.products.set(productsWithOrganizations);
+                    this.isLoading.set(false);
+                },
+                error: (error) => {
+                    console.error('Error loading organization roles:', error);
+                    this.products.set(products);
+                    this.isLoading.set(false);
+                },
+            });
     }
 
     private dedupeOrganizationRoles(roles: Array<{ id: string; organizationName: string; roleType: string; isPrimaryForRole: boolean }>): Array<{ id: string; organizationName: string; roleType: string; isPrimaryForRole: boolean }> {

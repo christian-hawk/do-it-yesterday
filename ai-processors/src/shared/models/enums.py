@@ -27,3 +27,4 @@ class DocumentInputType(str, Enum):
     XLSX = "XLSX"
     XLS = "XLS"
     JPEG = "JPEG"
+    CONSOLIDATION = "CONSOLIDATION"

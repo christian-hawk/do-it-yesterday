@@ -51,9 +51,11 @@ locals {
   }
 
   api_handler_lambda_env = {
-    STATE_MACHINE_ARN         = aws_sfn_state_machine.pipeline.arn
-    JOBS_TABLE_NAME           = aws_dynamodb_table.jobs.name
-    LOG_LEVEL                 = var.lambda_log_level
+    EXTRACTION_STATE_MACHINE_ARN            = aws_sfn_state_machine.ocr_llm_pipeline.arn
+    CONSOLIDATION_STATE_MACHINE_ARN         = aws_sfn_state_machine.consolidation_pipeline.arn
+    JOBS_TABLE_NAME                         = aws_dynamodb_table.jobs.name
+    BUCKET_NAME                             = var.bucket_name
+    LOG_LEVEL                               = var.lambda_log_level
   }
 
 }

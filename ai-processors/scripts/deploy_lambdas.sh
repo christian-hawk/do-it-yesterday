@@ -2,7 +2,7 @@
 set -e
 
 # Deploy all Lambda functions to LocalStack
-# Requires: STATE_MACHINE_ARN environment variable
+# Requires: EXTRACTION_STATE_MACHINE_ARN and CONSOLIDATION_STATE_MACHINE_ARN environment variables
 
 # Accept .env file name as first parameter (default: .env)
 ENV_FILE="${1:-.env}"
@@ -49,7 +49,8 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-[ -z "$STATE_MACHINE_ARN" ] && echo -e "${YELLOW}Warning: STATE_MACHINE_ARN not set${NC}"
+[ -z "$EXTRACTION_STATE_MACHINE_ARN" ] && echo -e "${YELLOW}Warning: EXTRACTION_STATE_MACHINE_ARN not set${NC}"
+[ -z "$CONSOLIDATION_STATE_MACHINE_ARN" ] && echo -e "${YELLOW}Warning: CONSOLIDATION_STATE_MACHINE_ARN not set${NC}"
 
 deploy_lambda() {
     local function_name="$1"
@@ -125,7 +126,9 @@ echo "=========================================="
 echo "Deploying Lambda functions to LocalStack"
 echo "Endpoint: ${ENDPOINT_URL}"
 echo "=========================================="
-deploy_lambda "api-handler" "api_handler" 60 128 "STATE_MACHINE_ARN=${STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:ocr-llm-pipeline}"
+API_HANDLER_EXTRA_ENV="EXTRACTION_STATE_MACHINE_ARN=${EXTRACTION_STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:ocr-llm-pipeline},CONSOLIDATION_STATE_MACHINE_ARN=${CONSOLIDATION_STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:consolidation-pipeline}"
+[ -n "${REQUIRE_HTTPS_CALLBACK}" ] && API_HANDLER_EXTRA_ENV="${API_HANDLER_EXTRA_ENV},REQUIRE_HTTPS_CALLBACK=${REQUIRE_HTTPS_CALLBACK}"
+deploy_lambda "api-handler" "api_handler" 60 128 "${API_HANDLER_EXTRA_ENV}"
 
 # Create Lambda Function URL for api-handler
 echo "Creating Lambda Function URL for api-handler..."

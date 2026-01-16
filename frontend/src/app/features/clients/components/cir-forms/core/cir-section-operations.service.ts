@@ -9,7 +9,7 @@ import { DynamicFormSection } from './form-navigation.service';
 export class CirSectionOperationsService {
     private dynamicSections = signal<DynamicFormSection[]>([]);
 
-    constructor(private formManagerService: FormManagerService) {}
+    constructor(private formManagerService: FormManagerService) { }
 
     getDynamicSections() {
         return this.dynamicSections.asReadonly();
@@ -37,6 +37,7 @@ export class CirSectionOperationsService {
         if (sectionId.startsWith('contacts')) return 'contacts';
         if (sectionId.startsWith('recall-process')) return 'recall-process';
         if (sectionId.startsWith('disposition-process')) return 'disposition-process';
+        if (sectionId.startsWith('regulatory-details')) return 'regulatory-details';
         if (sectionId.startsWith('complaints-process')) return 'complaints-process';
         if (sectionId.startsWith('pv-process')) return 'pv-process';
         if (sectionId.startsWith('temp-excursion-post-release')) return 'temp-excursion-post-release';
@@ -66,6 +67,7 @@ export class CirSectionOperationsService {
             'medical-device-release': 'Medical Device Release',
             'mandatory-problem-reporting': 'Mandatory Problem Reporting',
             'shipping-process': 'Shipping Process',
+            'regulatory-details': 'Regulatory Details',
             'complaints-process': 'Complaints Process',
             'document-approvals': 'Document Approval',
             'warehouse-details': 'Warehouse Details',
@@ -183,6 +185,7 @@ export class CirSectionOperationsService {
             'contacts',
             'recall-process',
             'disposition-process',
+            'regulatory-details',
             'complaints-process',
             'pv-process',
             'temp-excursion-post-release',

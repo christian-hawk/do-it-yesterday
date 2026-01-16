@@ -28,10 +28,17 @@ export class MLPipelineService {
         private httpService: HttpService,
         private schemaConverter: SchemaConverterService,
     ) {
-        this.mlEndpoint =
-            this.configService.get<string>('ML_PIPELINE_ENDPOINT') ||
-            'https://zxfxpjdbnn7hpbd3vgydsirjm40dbtbe.lambda-url.eu-central-1.on.aws/jobs';
-        this.backendUrl = this.configService.get<string>('BACKEND_URL') || 'http://localhost:3000';
+        const mlEndpoint = this.configService.get<string>('ML_PIPELINE_ENDPOINT');
+        if (!mlEndpoint) {
+            throw new Error('ML_PIPELINE_ENDPOINT environment variable is required');
+        }
+        this.mlEndpoint = mlEndpoint;
+
+        const backendUrl = this.configService.get<string>('BACKEND_URL');
+        if (!backendUrl) {
+            throw new Error('BACKEND_URL environment variable is required');
+        }
+        this.backendUrl = backendUrl;
 
         this.logger.log(`MLPipelineService initialized with endpoint: ${this.mlEndpoint}`);
     }

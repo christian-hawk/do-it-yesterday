@@ -35,6 +35,7 @@ import { DocumentFieldValidationsRepository } from './repositories/document-fiel
 import { AuditModule } from '@qc/modules/audit/audit.module';
 import { ProductsModule } from '@qc/modules/products/products.module';
 import { OrganizationsModule } from '@qc/modules/organizations';
+import { UsersModule } from '@qc/modules/users/users.module';
 import {
     ProductEntity,
     ProductTestingRequirementsEntity,
@@ -73,6 +74,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
         AuditModule,
         ProductsModule,
         OrganizationsModule,
+        UsersModule,
     ],
     controllers: [ShipmentsController],
     providers: [

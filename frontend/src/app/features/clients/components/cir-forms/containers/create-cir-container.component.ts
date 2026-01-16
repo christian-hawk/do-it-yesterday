@@ -5,13 +5,14 @@ import { HeaderComponent } from '@/app/shared/components';
 import { Dialog } from '@angular/cdk/dialog';
 import { Button } from 'primeng/button';
 import { Toast } from 'primeng/toast';
-import { MessageService } from 'primeng/api';
+import { MessageService, ConfirmationService } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { Tooltip } from 'primeng/tooltip';
 import { Subject } from 'rxjs';
 import { takeUntil, map, take } from 'rxjs/operators';
 
 import { FormManagerService } from '../core/form-manager.service';
-import { FormSectionType, NavigationItem } from '../core/form-section.interface';
+import { FormSectionType, NavigationItem, FormValidationDetails } from '../core/form-section.interface';
 import { FormValidationService } from '../core/form-validation.service';
 import { CirCreationModeService, CreationMode } from '../core/cir-creation-mode.service';
 import { FormNavigationService, DynamicFormSection } from '../core/form-navigation.service';
@@ -43,11 +44,12 @@ import { ShippingProcessFormComponent } from '../sections/shipping-process-form.
 import { ComplaintsProcessFormComponent } from '../sections/complaints-process-form.component';
 import { DocumentApprovalsFormComponent } from '../sections/document-approvals-form.component';
 import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-form.component';
+import { RegulatoryDetailsFormComponent } from '../sections/regulatory-details-form.component';
 
 @Component({
     selector: 'qc-create-cir-container',
     standalone: true,
-    providers: [MessageService],
+    providers: [MessageService, ConfirmationService],
     styles: [
         `
             @keyframes highlight {
@@ -90,7 +92,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
         ComplaintsProcessFormComponent,
         DocumentApprovalsFormComponent,
         WarehouseDetailsFormComponent,
+        RegulatoryDetailsFormComponent,
         Tooltip,
+        ConfirmDialogModule,
     ],
     template: `
         <qc-header
@@ -120,6 +124,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                             [initialData]="basicInformationData()"
                             (formChange)="onFormDataChange({ sectionId: 'basic-information', data: $event })"
                             (validationChange)="onValidationChange({ sectionId: 'basic-information', isValid: $event })"
+                            (validationDetailsChange)="
+                                onValidationDetailsChange({ sectionId: 'basic-information', details: $event })
+                            "
                         >
                         </qc-basic-information-form>
                     </div>
@@ -188,6 +195,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-organization-selector>
 
@@ -201,6 +211,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     ></qc-product-form>
 
                                     <qc-contacts-form
@@ -210,9 +223,25 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                         (contactSelected)="onContactSelected(section.id, $event)"
                                     >
                                     </qc-contacts-form>
+
+                                    <qc-regulatory-details-form
+                                        *ngIf="section.type === 'regulatory-details'"
+                                        [initialData]="getSectionData(section.id)"
+                                        (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
+                                        (validationChange)="
+                                            onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
+                                    >
+                                    </qc-regulatory-details-form>
 
                                     <qc-recall-process-form
                                         *ngIf="section.type === 'recall-process'"
@@ -220,6 +249,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-recall-process-form>
@@ -231,6 +263,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-pv-process-form>
 
@@ -240,6 +275,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-disposition-process-form>
@@ -251,6 +289,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-hc-lot-release-form>
 
@@ -260,6 +301,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-temp-excursion-post-release-form>
@@ -271,6 +315,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-returns-process-form>
 
@@ -280,6 +327,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-destruction-process-form>
@@ -291,6 +341,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-medical-device-release-form>
 
@@ -300,6 +353,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-mandatory-problem-reporting-form>
@@ -312,6 +368,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-shipping-process-form>
 
@@ -321,6 +380,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-complaints-process-form>
@@ -332,6 +394,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-document-approvals-form>
 
@@ -342,6 +407,9 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     ></qc-warehouse-details-form>
 
@@ -404,6 +472,7 @@ import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-for
         </div>
 
         <p-toast position="bottom-right"></p-toast>
+        <p-confirmDialog/>
     `,
 })
 export class CreateCirContainerComponent implements OnInit, OnDestroy, CanComponentDeactivate {
@@ -420,6 +489,7 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     private router = inject(Router);
     private route = inject(ActivatedRoute);
     private messageService = inject(MessageService);
+    private confirmationService = inject(ConfirmationService);
     private destroy$ = new Subject<void>();
 
     readonly ProductFormMode = ProductFormMode;
@@ -648,6 +718,10 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.formManagerService.updateSectionValidation(validation.sectionId, validation.isValid);
     }
 
+    onValidationDetailsChange(validation: { sectionId: string; details: FormValidationDetails }): void {
+        this.formManagerService.updateSectionValidationDetails(validation.sectionId, validation.details);
+    }
+
     onOrganizationSelected(sectionId: string, organization: any): void {
         this.formManagerService.updateSectionData(sectionId, organization);
         this.triggerAutoSave();
@@ -667,14 +741,11 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             organizationContacts: data.contacts || [],
         };
         this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
-        if (data.contacts && data.contacts.length > 0) {
-            this.createOrganizationContactsInDatabase(data.organization.id, data.contacts);
-        }
         const recordId = this.editingRecordId();
         if (recordId) {
             this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
-                next: () => {},
-                error: (error) => {},
+                next: () => { },
+                error: (error) => { },
             });
         }
 
@@ -683,10 +754,6 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
     onOrganizationUpdated(sectionId: string, organization: any): void {
         this.formManagerService.updateSectionData(sectionId, organization);
-
-        if (organization.organizationContacts && organization.organizationContacts.length > 0) {
-            this.createOrganizationContactsInDatabase(organization.id, organization.organizationContacts);
-        }
 
         this.triggerAutoSave();
     }
@@ -755,14 +822,33 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.triggerGlobalValidation();
         await new Promise((resolve) => setTimeout(resolve, 200));
 
-        const hasDataValidationErrors = this.checkSectionsWithDataForErrors();
-        if (hasDataValidationErrors) {
+        const validationIssues = this.checkSectionsWithDataForErrors();
+        if (validationIssues.hasErrors) {
+            const sectionNames = validationIssues.invalidSections.map((s) => s.title).join(', ');
+            const details = validationIssues.invalidSections
+                .slice(0, 3)
+                .map((s) =>
+                    s.errors.length > 0
+                        ? `${s.title}: ${s.errors
+                            .slice(0, 2)
+                            .map((e) => `${e.field} - ${e.message}`)
+                            .join(' | ')}`
+                        : s.title,
+                )
+                .join('  •  ');
+
             this.messageService.add({
                 severity: 'error',
                 summary: 'Validation Error',
-                detail: 'Please correct the errors in all sections with data before saving.',
+                detail:
+                    `Please correct errors in: ${sectionNames}.` + (details ? ` (${details})` : ''),
                 life: 5000,
             });
+
+            const firstInvalidSectionId = validationIssues.invalidSections[0]?.sectionId;
+            if (firstInvalidSectionId) {
+                this.focusSection(firstInvalidSectionId);
+            }
 
             return;
         }
@@ -819,35 +905,38 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     async removeSection(index: number): Promise<void> {
-        if (!confirm('Are you sure you want to remove this section?')) {
-            return;
-        }
+        this.confirmationService.confirm({
+            message: 'Are you sure you want to remove this section?',
+            header: 'Confirm',
+            icon: 'pi pi-exclamation-triangle',
+            accept: async () => {
+                const sectionToRemove = this.dynamicSections()[index];
+                const sectionData = this.formManagerService.getSectionData(sectionToRemove.id);
+                const clientRecordId = this.editingRecordId();
 
-        const sectionToRemove = this.dynamicSections()[index];
-        const sectionData = this.formManagerService.getSectionData(sectionToRemove.id);
-        const clientRecordId = this.editingRecordId();
+                if (sectionData?.id && clientRecordId) {
+                    try {
+                        await this.deleteSectionFromDatabase(sectionToRemove.id, sectionData.id, clientRecordId);
+                    } catch (error) {
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to delete section. Please try again.',
+                            life: 5000,
+                        });
+                        return;
+                    }
+                }
 
-        if (sectionData?.id && clientRecordId) {
-            try {
-                await this.deleteSectionFromDatabase(sectionToRemove.id, sectionData.id, clientRecordId);
-            } catch (error) {
+                this.sectionOperationsService.removeSection(index);
+
                 this.messageService.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Failed to delete section. Please try again.',
-                    life: 5000,
+                    severity: 'success',
+                    summary: 'Success',
+                    detail: 'Section removed successfully.',
+                    life: 3000,
                 });
-                return;
-            }
-        }
-
-        this.sectionOperationsService.removeSection(index);
-
-        this.messageService.add({
-            severity: 'success',
-            summary: 'Success',
-            detail: 'Section removed successfully.',
-            life: 3000,
+            },
         });
     }
 
@@ -874,6 +963,8 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
         } else if (sectionId.startsWith('pv-process')) {
             await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('regulatory-details')) {
+            await this.clientRecordsService.deleteRegulatoryDetails(clientRecordId, configId).toPromise();
         } else if (sectionId.startsWith('temp-excursion-post-release')) {
             await this.clientRecordsService.deleteTempExcursionPostReleaseConfig(clientRecordId, configId).toPromise();
         } else if (sectionId.startsWith('returns-process')) {
@@ -908,9 +999,19 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.formManagerService.setActiveSection(FormSectionType.BASIC_INFORMATION);
     }
 
-    checkSectionsWithDataForErrors(): boolean {
+    checkSectionsWithDataForErrors(): {
+        hasErrors: boolean;
+        invalidSections: Array<{ sectionId: string; title: string; errors: Array<{ field: string; message: string }> }>;
+    } {
         const formData = this.formManagerService.getFormData();
         const validationState = this.validationService.getValidationMap();
+        const validationDetails = this.validationService.getValidationDetailsMap();
+
+        const invalidSections: Array<{
+            sectionId: string;
+            title: string;
+            errors: Array<{ field: string; message: string }>;
+        }> = [];
 
         for (const [sectionId, data] of Object.entries(formData)) {
             if (sectionId === 'basic-information') {
@@ -922,12 +1023,24 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
             if (hasMeaningfulData) {
                 if (isValid === false) {
-                    return true;
+                    const section = this.dynamicSections().find((s) => s.id === sectionId);
+                    const title = section ? this.getSectionTitle(section) : sectionId;
+                    const errors = validationDetails.get(sectionId)?.errors || [];
+                    invalidSections.push({ sectionId, title, errors });
                 }
             }
         }
 
-        return false;
+        return { hasErrors: invalidSections.length > 0, invalidSections };
+    }
+
+    private focusSection(sectionId: string): void {
+        const el = document.getElementById(`section-${sectionId}`);
+        if (!el) return;
+
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('highlight-section');
+        setTimeout(() => el.classList.remove('highlight-section'), 2000);
     }
 
     private sectionHasMeaningfulData(sectionId: string, data: any): boolean {
@@ -969,20 +1082,5 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         }
 
         return !this.formManagerService.hasAnyChanges();
-    }
-
-    private async createOrganizationContactsInDatabase(
-        organizationId: string,
-        organizationContacts: ContactWithRole[],
-    ): Promise<void> {
-        if (organizationContacts && Array.isArray(organizationContacts) && organizationContacts.length > 0) {
-            for (const contact of organizationContacts) {
-                try {
-                    await this.clientRecordsService
-                        .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
-                        .toPromise();
-                } catch (error) {}
-            }
-        }
     }
 }

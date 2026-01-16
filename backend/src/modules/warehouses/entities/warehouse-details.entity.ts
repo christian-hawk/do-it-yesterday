@@ -9,6 +9,8 @@ import {
     DeleteDateColumn,
 } from 'typeorm';
 import { WarehouseProductManagementEntity } from './warehouse-product-management.entity';
+import { SopEntity } from '@qc/modules/sops/entities/sop.entity';
+import { ShippingProcessConfigEntity } from '@qc/modules/client-information-records/entities/shipping-process-config.entity';
 
 @Entity('warehouse_details')
 export class WarehouseDetailsEntity {
@@ -139,6 +141,20 @@ export class WarehouseDetailsEntity {
     })
     @OneToMany(() => WarehouseProductManagementEntity, (wpm) => wpm.warehouse)
     productManagement: WarehouseProductManagementEntity[];
+
+    @ApiProperty({
+        description: 'SOPs associated with this warehouse',
+        type: () => [SopEntity],
+    })
+    @OneToMany(() => SopEntity, (sop) => sop.warehouseDetail)
+    sops: SopEntity[];
+
+    @ApiProperty({
+        description: 'Shipping process configurations for this warehouse',
+        type: () => [ShippingProcessConfigEntity],
+    })
+    @OneToMany(() => ShippingProcessConfigEntity, (config) => config.warehouseDetail)
+    shippingProcessConfigs: ShippingProcessConfigEntity[];
 
     @ApiProperty({ description: 'Creation date' })
     @CreateDateColumn()

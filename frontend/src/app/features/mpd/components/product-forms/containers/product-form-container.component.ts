@@ -17,6 +17,7 @@ import { ProductSelectorComponent } from '../selectors/product-selector.componen
 import { ProductDetailFormComponent } from '../forms/product-detail-form.component';
 import { ProductFormService } from '../shared/services/product-form.service';
 import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutputs } from '../shared/interfaces';
+import { FormValidationDetails } from '@/app/features/clients/components/cir-forms/core/form-section.interface';
 
 @Component({
     selector: 'qc-product-form',
@@ -34,6 +35,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
             (productSelected)="onProductSelected($event)"
             (productCleared)="onProductCleared()"
             (validationChange)="onValidationChange($event)"
+            (validationDetailsChange)="onValidationDetailsChange($any($event))"
         />
         <div *ngIf="mode === ProductFormMode.BASIC_FORM" class="space-y-6">
             <div *ngIf="currentMode() === 'search'">
@@ -46,6 +48,7 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                     (productSelected)="onProductSelectedBasic($event)"
                     (productCleared)="onProductCleared()"
                     (validationChange)="onValidationChange($event)"
+                    (validationDetailsChange)="onValidationDetailsChange($any($event))"
                 />
             </div>
             <div *ngIf="currentMode() === 'display'">
@@ -65,6 +68,41 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                         <label class="block text-sm mb-1">Alternate Name</label>
                         <div>{{ selectedProduct()?.alternateName }}</div>
                     </div>
+                    <div *ngIf="selectedProduct()?.productItemCode">
+                        <label class="block text-sm mb-1">Product Item Code</label>
+                        <div>{{ selectedProduct()?.productItemCode }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.mraStatus">
+                        <label class="block text-sm mb-1">MRA Status</label>
+                        <div>{{ selectedProduct()?.mraStatus }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.picsStatus">
+                        <label class="block text-sm mb-1">PICS Status</label>
+                        <div>{{ selectedProduct()?.picsStatus }}</div>
+                    </div>
+
+                    <div *ngIf="selectedProduct()?.uicDescription" class="md:col-span-2">
+                        <label class="block text-sm mb-1">UIC Description</label>
+                        <div>{{ selectedProduct()?.uicDescription }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.uicExpiry">
+                        <label class="block text-sm mb-1">UIC Expiry</label>
+                        <div>{{ selectedProduct()?.uicExpiry | date: 'mediumDate' }}</div>
+                    </div>
+
+                    <div *ngIf="selectedProduct()?.qcGvpResponsibleForPv !== undefined && selectedProduct()?.qcGvpResponsibleForPv !== null">
+                        <label class="block text-sm mb-1">QC GVP Responsible for PV</label>
+                        <div>{{ selectedProduct()?.qcGvpResponsibleForPv ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div
+                        *ngIf="
+                            selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle !== undefined &&
+                            selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle !== null
+                        "
+                    >
+                        <label class="block text-sm mb-1">QC Regulatory Responsible for Product Lifecycle</label>
+                        <div>{{ selectedProduct()?.qcRegulatoryResponsibleForProductLifecycle ? 'Yes' : 'No' }}</div>
+                    </div>
                     <div *ngIf="selectedProduct()?.approvalLaunchNotes" class="md:col-span-2">
                         <label class="block text-sm mb-1">Approval/Launch Notes</label>
                         <div>{{ selectedProduct()?.approvalLaunchNotes }}</div>
@@ -72,6 +110,10 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                     <div *ngIf="selectedProduct()?.discontinuationNotes" class="md:col-span-2">
                         <label class="block text-sm mb-1">Discontinuation Notes</label>
                         <div>{{ selectedProduct()?.discontinuationNotes }}</div>
+                    </div>
+                    <div *ngIf="selectedProduct()?.generalComments" class="md:col-span-2">
+                        <label class="block text-sm mb-1">General Comments</label>
+                        <div>{{ selectedProduct()?.generalComments }}</div>
                     </div>
                 </div>
 
@@ -99,8 +141,10 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
                     [initialProduct]="currentMode() === 'edit' ? selectedProduct() : null"
                     [isCreateMode]="currentMode() === 'create'"
                     [basicMode]="true"
+                    [clientRecordId]="clientRecordId"
                     (productCreated)="onProductCreatedBasic($event)"
                     (validationChange)="onValidationChange($event)"
+                    (validationDetailsChange)="onValidationDetailsChange($any($event))"
                     (productUpdated)="onProductUpdatedBasic($event)"
                     (cancelled)="currentMode() === 'create' ? cancelCreate() : cancelEdit()"
                 />
@@ -113,9 +157,11 @@ import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutp
             [initialProduct]="initialProduct"
             [isCreateMode]="isCreateMode"
             [basicMode]="false"
+            [clientRecordId]="clientRecordId"
             [loading]="loading"
             (formSubmit)="onFormSubmit($event)"
             (validationChange)="onValidationChange($event)"
+            (validationDetailsChange)="onValidationDetailsChange($any($event))"
         />
     `,
 })
@@ -132,6 +178,7 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
@@ -145,6 +192,8 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     selectedProduct = signal<ProductResponseDto | null>(null);
     currentMode = signal<ProductCurrentMode>('search');
     touched = signal<boolean>(false);
+
+    private latestValidationDetails: FormValidationDetails = { isValid: true, errors: [] };
 
     readonly ProductFormMode = ProductFormMode;
 
@@ -194,7 +243,9 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     onProductSelected(product: ProductResponseDto): void {
         this.selectedProduct.set(product);
         this.productSelected.emit(product);
-        this.validationChange.emit(this.isValid());
+        this.latestValidationDetails = { isValid: this.isValid(), errors: [] };
+        this.validationChange.emit(this.latestValidationDetails.isValid);
+        this.validationDetailsChange.emit(this.latestValidationDetails);
     }
 
     onProductCleared(): void {
@@ -203,11 +254,19 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
             this.currentMode.set('search');
         }
         this.productCleared.emit();
-        this.validationChange.emit(this.isValid());
+        this.latestValidationDetails = { isValid: this.isValid(), errors: [] };
+        this.validationChange.emit(this.latestValidationDetails.isValid);
+        this.validationDetailsChange.emit(this.latestValidationDetails);
     }
 
     onValidationChange(isValid: boolean): void {
         this.validationChange.emit(isValid);
+    }
+
+    onValidationDetailsChange(details: FormValidationDetails): void {
+        this.latestValidationDetails = details;
+        this.validationChange.emit(details.isValid);
+        this.validationDetailsChange.emit(details);
     }
 
     onProductSelectedBasic(product: ProductResponseDto): void {

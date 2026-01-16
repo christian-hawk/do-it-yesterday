@@ -15,6 +15,7 @@ import {
     HttpStatus,
     BadRequestException,
     NotFoundException,
+    Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -29,11 +30,15 @@ import {
     UpdateProductRequestDto,
     ProductResponseDto,
     ProductOrganizationRoleResponseDto,
+    CreateApprovedCarrierRequestDto,
+    UpdateApprovedCarrierRequestDto
 } from '@qc/shared/dto/backend';
 import { ProductService } from '../services/products.service';
 import { ProductOrganizationRoleService } from '../services/product-organization-role.service';
 import { ProductTestingRequirementsService } from '../services/product-testing-requirements.service';
 import { ProductSampleRequirementsService } from '../services/product-sample-requirements.service';
+import { ProductPreservativesService } from '../services/product-preservatives.service';
+import { ProductProcessValidationsService } from '../services/product-process-validations.service';
 import { SpecificationsService } from '../services/specifications.service';
 import { PackagingComponentsService } from '../services/packaging-components.service';
 import { BatchRecordsService } from '../services/batch-records.service';
@@ -42,6 +47,8 @@ import { DeviationsService } from '../services/deviations.service';
 import {
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
+    ProductPreservativeEntity,
+    ProductProcessValidationEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     BatchRecordsEntity,
@@ -50,6 +57,7 @@ import {
 } from '../entities';
 import { OrganizationType } from '@qc/shared/enums';
 import { OrganizationService } from '@qc/modules/organizations/services/organizations.service';
+import { Request } from 'express';
 
 @ApiTags('Products')
 @Controller('products')
@@ -61,6 +69,8 @@ export class ProductController {
         private readonly productOrganizationRoleService: ProductOrganizationRoleService,
         private readonly productTestingRequirementsService: ProductTestingRequirementsService,
         private readonly productSampleRequirementsService: ProductSampleRequirementsService,
+        private readonly productPreservativesService: ProductPreservativesService,
+        private readonly productProcessValidationsService: ProductProcessValidationsService,
         private readonly specificationsService: SpecificationsService,
         private readonly packagingComponentsService: PackagingComponentsService,
         private readonly batchRecordsService: BatchRecordsService,
@@ -70,13 +80,31 @@ export class ProductController {
         private readonly organizationService: OrganizationService,
     ) { }
 
+    private parseDate(dateString?: string): Date | null {
+        if (!dateString) {
+            return null;
+        }
+
+        const date = new Date(dateString);
+        return isNaN(date.getTime()) ? null : date;
+    }
+
     @Post()
     @ApiOperation({ summary: 'Create a new product' })
     @ApiBody({ type: CreateProductRequestDto })
     @ApiResourceResponse(ProductResponseDto, { status: 201, description: 'Product created successfully' })
     @ApiResponse({ status: 409, description: 'Product name already exists' })
-    async create(@Body() createProductDto: CreateProductRequestDto): Promise<ProductResponseDto> {
-        const product = await this.productService.create(createProductDto);
+    async create(
+        @Body() createProductDto: CreateProductRequestDto,
+        @Req() req: Request,
+    ): Promise<ProductResponseDto> {
+        const user = (req as any)?.user;
+        createProductDto.lastUpdatedBy = user?.email || createProductDto.lastUpdatedBy;
+
+        const product = await this.productService.create({
+            ...createProductDto,
+            uicExpiry: this.parseDate(createProductDto.uicExpiry),
+        } as any);
         return plainToInstance(ProductResponseDto, product);
     }
 
@@ -191,6 +219,118 @@ export class ProductController {
         };
     }
 
+    @Post('approved-carriers/upload')
+    @HttpCode(HttpStatus.OK)
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Upload Approved Carrier document (PDF/DOCX) for AI processing and extraction' })
+    @ApiBody({
+        description:
+            'Approved Carrier document upload. Use multipart/form-data with fields: file (file) and clientRecordId (string UUID).',
+        schema: {
+            type: 'object',
+            properties: {
+                file: {
+                    type: 'string',
+                    format: 'binary',
+                    description: 'The PDF/DOC/DOCX file to upload',
+                },
+                clientRecordId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Client Information Record ID to associate this document with.',
+                },
+            },
+            required: ['file', 'clientRecordId'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'File uploaded successfully and sent to ML pipeline for processing' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async uploadApprovedCarrier(
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: { clientRecordId: string },
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        if (!body?.clientRecordId) {
+            throw new BadRequestException('clientRecordId is required');
+        }
+
+        const allowedMimeTypes = [
+            'application/pdf',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/msword',
+        ];
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+            throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
+        }
+
+        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, file);
+    }
+
+    @Public()
+    @Post('approved-carriers/documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for Approved Carrier document processing' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleApprovedCarrierMLCallback(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleApprovedCarrierMLCallback(documentId, payload);
+    }
+
+    @Get('approved-carriers/documents/in-process')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all Approved Carrier documents currently being processed by ML pipeline' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of documents being processed',
+        type: [InProcessDocumentDto],
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getApprovedCarrierInProcessDocuments(): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.getInProcessDocuments('APPROVED_CARRIER');
+    }
+
+    @Post('approved-carriers/documents/:documentId/sync-status')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually sync ML job status for an Approved Carrier document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Document status synced successfully',
+        type: DocumentStatusDto,
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async syncApprovedCarrierDocumentStatus(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<DocumentStatusDto> {
+        await this.mlJobStatusService.syncJobStatus(documentId, 'APPROVED_CARRIER');
+
+        const doc = await this.productService.getApprovedCarrierDocumentById(documentId);
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
+
+        return {
+            documentId: doc.id,
+            mlJobStatus: doc.mlJobStatus!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            mlValidationStatus: doc.mlValidationStatus || undefined,
+            parseStatus: doc.parseStatus || 'Pending',
+            mlErrorMessage: doc.mlErrorMessage || undefined,
+        };
+    }
+
     @Get()
     @ApiOperation({ summary: 'Get all products with pagination' })
     @ApiPaginatedResponse(ProductResponseDto, { description: 'Products retrieved successfully' })
@@ -200,6 +340,33 @@ export class ProductController {
             ...products,
             items: plainToInstance(ProductResponseDto, products.items),
         };
+    }
+
+    @Post('organization-roles/batch')
+    @ApiOperation({ summary: 'Get organization roles for multiple products' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                productIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+            },
+            required: ['productIds'],
+        },
+    })
+    @ApiResponse({
+        status: 200,
+        description: 'Organization roles retrieved successfully',
+        type: [ProductOrganizationRoleResponseDto],
+    })
+    async getOrganizationRolesBatch(
+        @Body() body: { productIds: string[] },
+    ): Promise<ProductOrganizationRoleResponseDto[]> {
+        if (!Array.isArray(body?.productIds) || body.productIds.length === 0) {
+            throw new BadRequestException('productIds must be a non-empty array');
+        }
+
+        const roles = await this.productOrganizationRoleService.findByProductIds(body.productIds);
+        return plainToInstance(ProductOrganizationRoleResponseDto, roles);
     }
 
     @Get(':id')
@@ -318,6 +485,84 @@ export class ProductController {
         return plainToInstance(ProductTestingRequirementsEntity, requirements);
     }
 
+    @Get(':id/approved-carriers')
+    @ApiOperation({ summary: 'Get approved carriers for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Approved carriers retrieved successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: { type: 'array', items: { type: 'object' } },
+            },
+        },
+    })
+    async getApprovedCarriers(@Param('id', ParseUUIDPipe) id: string): Promise<{ data: any[] }> {
+        const rows = await this.productService.getApprovedCarriers(id);
+        return { data: rows };
+    }
+
+    @Post(':id/approved-carriers')
+    @ApiOperation({ summary: 'Create approved carrier for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: CreateApprovedCarrierRequestDto })
+    @ApiResponse({
+        status: 201,
+        description: 'Approved carrier created successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: { type: 'object' },
+            },
+        },
+    })
+    @HttpCode(HttpStatus.CREATED)
+    async createApprovedCarrier(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: CreateApprovedCarrierRequestDto,
+    ): Promise<{ data: any }> {
+        const created = await this.productService.createApprovedCarrier(id, body);
+        return { data: created };
+    }
+
+    @Patch(':id/approved-carriers/:carrierId')
+    @ApiOperation({ summary: 'Update approved carrier for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'carrierId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: UpdateApprovedCarrierRequestDto })
+    @ApiResponse({
+        status: 200,
+        description: 'Approved carrier updated successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                data: { type: 'object' },
+            },
+        },
+    })
+    async updateApprovedCarrier(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('carrierId', ParseUUIDPipe) carrierId: string,
+        @Body() body: UpdateApprovedCarrierRequestDto,
+    ): Promise<{ data: any }> {
+        const updated = await this.productService.updateApprovedCarrier(id, carrierId, body);
+        return { data: updated };
+    }
+
+    @Delete(':id/approved-carriers/:carrierId')
+    @ApiOperation({ summary: 'Delete approved carrier for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'carrierId', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 204, description: 'Approved carrier deleted successfully' })
+    @HttpCode(HttpStatus.NO_CONTENT)
+    async deleteApprovedCarrier(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('carrierId', ParseUUIDPipe) carrierId: string,
+    ): Promise<void> {
+        await this.productService.deleteApprovedCarrier(id, carrierId);
+    }
+
     @Post(':id/testing-requirements')
     @ApiOperation({ summary: 'Add testing requirement to a product' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
@@ -417,6 +662,120 @@ export class ProductController {
         @Param('requirementId', ParseUUIDPipe) requirementId: string,
     ): Promise<void> {
         await this.productSampleRequirementsService.remove(requirementId);
+    }
+
+    // Preservatives endpoints
+    @Get(':id/preservatives')
+    @ApiOperation({ summary: 'Get preservatives for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Preservatives retrieved successfully',
+        type: [ProductPreservativeEntity],
+    })
+    async getPreservatives(@Param('id', ParseUUIDPipe) id: string): Promise<ProductPreservativeEntity[]> {
+        await this.productService.findOne(id);
+        const preservatives = await this.productPreservativesService.findByProductId(id);
+        return plainToInstance(ProductPreservativeEntity, preservatives);
+    }
+
+    @Post(':id/preservatives')
+    @ApiOperation({ summary: 'Add preservative to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductPreservativeEntity })
+    @ApiResourceResponse(ProductPreservativeEntity, { status: 201 })
+    async addPreservative(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ProductPreservativeEntity>,
+    ): Promise<ProductPreservativeEntity> {
+        const preservative = await this.productPreservativesService.create({
+            ...body,
+            productId: id,
+        });
+        return plainToInstance(ProductPreservativeEntity, preservative);
+    }
+
+    @Patch(':id/preservatives/:preservativeId')
+    @ApiOperation({ summary: 'Update preservative for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'preservativeId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductPreservativeEntity })
+    @ApiResourceResponse(ProductPreservativeEntity)
+    async updatePreservative(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('preservativeId', ParseUUIDPipe) preservativeId: string,
+        @Body() body: Partial<ProductPreservativeEntity>,
+    ): Promise<ProductPreservativeEntity> {
+        const preservative = await this.productPreservativesService.update(preservativeId, body);
+        return plainToInstance(ProductPreservativeEntity, preservative);
+    }
+
+    @Delete(':id/preservatives/:preservativeId')
+    @ApiOperation({ summary: 'Remove preservative from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'preservativeId', type: 'string', format: 'uuid' })
+    async removePreservative(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('preservativeId', ParseUUIDPipe) preservativeId: string,
+    ): Promise<void> {
+        await this.productPreservativesService.remove(preservativeId);
+    }
+
+    // Process Validations endpoints
+    @Get(':id/process-validations')
+    @ApiOperation({ summary: 'Get process validations for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Process validations retrieved successfully',
+        type: [ProductProcessValidationEntity],
+    })
+    async getProcessValidations(@Param('id', ParseUUIDPipe) id: string): Promise<ProductProcessValidationEntity[]> {
+        await this.productService.findOne(id);
+        const items = await this.productProcessValidationsService.findByProductId(id);
+        return plainToInstance(ProductProcessValidationEntity, items);
+    }
+
+    @Post(':id/process-validations')
+    @ApiOperation({ summary: 'Add process validation to a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductProcessValidationEntity })
+    @ApiResourceResponse(ProductProcessValidationEntity, { status: 201 })
+    async addProcessValidation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: Partial<ProductProcessValidationEntity>,
+    ): Promise<ProductProcessValidationEntity> {
+        const created = await this.productProcessValidationsService.create({
+            ...body,
+            productId: id,
+        });
+        return plainToInstance(ProductProcessValidationEntity, created);
+    }
+
+    @Patch(':id/process-validations/:processValidationId')
+    @ApiOperation({ summary: 'Update process validation for a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'processValidationId', type: 'string', format: 'uuid' })
+    @ApiBody({ type: ProductProcessValidationEntity })
+    @ApiResourceResponse(ProductProcessValidationEntity)
+    async updateProcessValidation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('processValidationId', ParseUUIDPipe) processValidationId: string,
+        @Body() body: Partial<ProductProcessValidationEntity>,
+    ): Promise<ProductProcessValidationEntity> {
+        const updated = await this.productProcessValidationsService.update(processValidationId, body);
+        return plainToInstance(ProductProcessValidationEntity, updated);
+    }
+
+    @Delete(':id/process-validations/:processValidationId')
+    @ApiOperation({ summary: 'Remove process validation from a product' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiParam({ name: 'processValidationId', type: 'string', format: 'uuid' })
+    async removeProcessValidation(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('processValidationId', ParseUUIDPipe) processValidationId: string,
+    ): Promise<void> {
+        await this.productProcessValidationsService.remove(processValidationId);
     }
 
     @Post('sample-request-form/data')
@@ -740,8 +1099,15 @@ export class ProductController {
     async update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() updateProductDto: UpdateProductRequestDto,
+        @Req() req: Request,
     ): Promise<ProductResponseDto> {
-        const product = await this.productService.update(id, updateProductDto);
+        const user = (req as any)?.user;
+        updateProductDto.lastUpdatedBy = user?.email || updateProductDto.lastUpdatedBy;
+
+        const product = await this.productService.update(id, {
+            ...updateProductDto,
+            uicExpiry: this.parseDate(updateProductDto.uicExpiry),
+        } as any);
         return plainToInstance(ProductResponseDto, product);
     }
 

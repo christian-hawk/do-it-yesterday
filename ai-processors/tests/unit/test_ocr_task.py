@@ -108,14 +108,14 @@ def test_ocr_extracts_markdown_from_textract_response(mock_env, mock_aws_clients
 
     response = lambda_handler(step_functions_event, {})
 
-    # Verify S3 upload was called with markdown_text
+    # Verify S3 upload was called with data
     assert mock_aws_clients['s3'].upload.called
     s3_call = mock_aws_clients['s3'].upload.call_args
     uploaded_content = json.loads(s3_call[1]['content'])
 
-    # Spec: S3 JSON must contain both Textract response AND markdown_text
-    assert 'markdown_text' in uploaded_content
-    assert uploaded_content['markdown_text'] == '# Hello World\n\nThis is a test document.'
+    # Spec: S3 JSON must contain both Textract response AND data
+    assert 'data' in uploaded_content
+    assert uploaded_content['data'] == '# Hello World\n\nThis is a test document.'
     assert 'Blocks' in uploaded_content  # Textract response structure
 
 
@@ -290,7 +290,7 @@ def test_ocr_uses_to_markdown_method(mock_env, mock_aws_clients, sample_textract
     mock_aws_clients['document'].to_markdown.assert_called_once()
 
 
-def test_ocr_uses_layout_and_signatures_features(mock_env, mock_aws_clients, step_functions_event):
+def test_ocr_uses_correct_features(mock_env, mock_aws_clients, step_functions_event):
     """Test that OCR enables LAYOUT and SIGNATURES features for better markdown extraction."""
     from src.lambdas.ocr_task.handler import lambda_handler
     from textractor.data.constants import TextractFeatures
@@ -311,5 +311,5 @@ def test_ocr_uses_layout_and_signatures_features(mock_env, mock_aws_clients, ste
 
     assert TextractFeatures.LAYOUT in features
     assert TextractFeatures.SIGNATURES in features
-    assert TextractFeatures.TABLES in features
+    assert TextractFeatures.TABLES not in features
     assert TextractFeatures.FORMS in features

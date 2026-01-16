@@ -3,13 +3,18 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { HttpModule } from '@nestjs/axios';
 import { OrganizationsModule } from '@qc/modules/organizations';
 import { MLJobStatusModule } from '@qc/modules/ml-job-status';
+import { RbacModule } from '@qc/modules/rbac';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
+import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities';
+import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
+    ProductPreservativeEntity,
+    ProductProcessValidationEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     ChangeControlFormsEntity,
@@ -29,6 +34,7 @@ import {
     BatchRecordsRepository,
     MpdDocumentsRepository,
 } from './repositories';
+import { ProductPreservativesRepository } from './repositories/product-preservatives.repository';
 import {
     ProductService,
     ProductOrganizationRoleService,
@@ -40,6 +46,9 @@ import {
     DeviationsService,
     BatchRecordsService,
 } from './services';
+import { ProductPreservativesService } from './services/product-preservatives.service';
+import { ProductProcessValidationsRepository } from './repositories/product-process-validations.repository';
+import { ProductProcessValidationsService } from './services/product-process-validations.service';
 import {
     ProductController,
     SpecificationsController,
@@ -48,6 +57,7 @@ import {
     DeviationsController,
     BatchRecordsController,
 } from './controllers';
+import { DocumentComparisonController } from './controllers/document-comparison.controller';
 
 @Module({
     imports: [
@@ -56,16 +66,20 @@ import {
             ProductOrganizationRoleEntity,
             ProductTestingRequirementsEntity,
             ProductSampleRequirementsEntity,
+            ProductPreservativeEntity,
+            ProductProcessValidationEntity,
             SpecificationsEntity,
             PackagingComponentsEntity,
             ChangeControlFormsEntity,
             DeviationsEntity,
             BatchRecordsEntity,
             MpdDocumentEntity,
+            ApprovedCarrierDocumentEntity,
         ]),
         HttpModule,
         OrganizationsModule,
         MLJobStatusModule,
+        RbacModule,
     ],
     controllers: [
         ProductController,
@@ -74,6 +88,7 @@ import {
         ChangeControlFormsController,
         DeviationsController,
         BatchRecordsController,
+        DocumentComparisonController,
     ],
     providers: [
         ProductRepository,
@@ -84,6 +99,10 @@ import {
         ProductTestingRequirementsService,
         ProductSampleRequirementsRepository,
         ProductSampleRequirementsService,
+        ProductPreservativesRepository,
+        ProductPreservativesService,
+        ProductProcessValidationsRepository,
+        ProductProcessValidationsService,
         SpecificationsRepository,
         SpecificationsService,
         PackagingComponentsRepository,
@@ -95,6 +114,7 @@ import {
         BatchRecordsRepository,
         BatchRecordsService,
         MpdDocumentsRepository,
+        ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
     ],
@@ -103,6 +123,8 @@ import {
         ProductOrganizationRoleService,
         ProductTestingRequirementsService,
         ProductSampleRequirementsService,
+        ProductPreservativesService,
+        ProductProcessValidationsService,
         SpecificationsService,
         PackagingComponentsService,
         ChangeControlFormsService,
@@ -110,4 +132,4 @@ import {
         BatchRecordsService,
     ],
 })
-export class ProductsModule {}
+export class ProductsModule { }

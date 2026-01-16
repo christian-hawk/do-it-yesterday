@@ -83,6 +83,10 @@ export class OrganizationEntity {
     @Column({ type: 'boolean', default: false, name: 'testing_service_confirmatory' })
     testingServiceConfirmatory: boolean;
 
+    @ApiProperty({ description: 'Testing Service - Stability (TESTER type only)' })
+    @Column({ type: 'boolean', default: false, name: 'testing_service_stability' })
+    testingServiceStability: boolean;
+
     @ApiProperty({ description: 'Special Laboratory Notes (TESTER type only)' })
     @Column({ type: 'text', nullable: true, name: 'special_lab_notes' })
     specialLabNotes: string;
@@ -114,6 +118,10 @@ export class OrganizationEntity {
     @ApiProperty({ description: 'Sample Retention Comments' })
     @Column({ nullable: true })
     sampleRetentionComments: string;
+
+    @ApiProperty({ description: 'Additional Licensable Activities (free text)', example: 'Importer, Distributor' })
+    @Column({ type: 'text', nullable: true, name: 'additional_licensable_activities' })
+    additionalLicensableActivities: string;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })

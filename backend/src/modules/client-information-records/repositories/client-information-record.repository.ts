@@ -27,7 +27,7 @@ export class ClientInformationRecordRepository
     }
 
     /**
-     * Sets up a custom unique constraint for documentNumber that respects soft deletes
+     * Sets up a custom unique constraint for documentNumber + clientName combination that respects soft deletes
      */
     async setupDocumentNumberUniqueConstraint() {
         // Use an advisory lock to avoid concurrent DDL causing catalog update conflicts
@@ -41,11 +41,11 @@ export class ClientInformationRecordRepository
 
             // Drop the existing unique constraint if it exists (idempotent)
             await this.dataSource.query(`
-                ALTER TABLE client_information_records 
+                ALTER TABLE client_information_records
                 DROP CONSTRAINT IF EXISTS UQ_active_document_number;
             `);
 
-            // Create function to check uniqueness excluding deleted records
+            // Create function to check uniqueness on document_number + client_name excluding deleted records
             await this.dataSource.query(`
                 CREATE OR REPLACE FUNCTION check_document_number_unique()
                 RETURNS TRIGGER AS $$
@@ -53,10 +53,11 @@ export class ClientInformationRecordRepository
                     IF EXISTS (
                         SELECT 1 FROM client_information_records
                         WHERE document_number = NEW.document_number
+                        AND client_name = NEW.client_name
                         AND deleted_at IS NULL
                         AND id != NEW.id
                     ) THEN
-                        RAISE EXCEPTION 'Document number % already exists', NEW.document_number;
+                        RAISE EXCEPTION 'Document number % with client name % already exists', NEW.document_number, NEW.client_name;
                     END IF;
                     RETURN NEW;
                 END;

@@ -73,6 +73,20 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                     {{ requirement.certificateValidationDate | date: 'mediumDate' }}
                                 </div>
                             </div>
+                            <div *ngIf="requirement.testRevision">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Revision</label>
+                                <div class="text-gray-900">{{ requirement.testRevision }}</div>
+                            </div>
+                            <div *ngIf="requirement.testValidation">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Validation</label>
+                                <div class="text-gray-900">{{ requirement.testValidation }}</div>
+                            </div>
+                            <div *ngIf="requirement.testValidationApprovalDate">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Validation Approval Date</label>
+                                <div class="text-gray-900">
+                                    {{ requirement.testValidationApprovalDate | date: 'mediumDate' }}
+                                </div>
+                            </div>
                             <div *ngIf="requirement.uicExemptReason" class="md:col-span-2">
                                 <label class="block text-sm font-medium text-gray-700 mb-1">UIC Exempt Reason</label>
                                 <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">

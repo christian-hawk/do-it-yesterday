@@ -12,3 +12,4 @@ export * from './temp-excursion-post-release-config.controller';
 export * from './hc-lot-release-config.controller';
 export * from './medical-device-release-config.controller';
 export * from './mandatory-problem-reporting-config.controller';
+export * from './regulatory-details.controller';

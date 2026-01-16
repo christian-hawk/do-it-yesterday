@@ -30,7 +30,7 @@ import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/
 @UseGuards(JWTAuthGuard, RbacGuard)
 @ApiBearerAuth()
 export class RecallProcessConfigController {
-    constructor(private readonly recallProcessConfigService: RecallProcessConfigService) {}
+    constructor(private readonly recallProcessConfigService: RecallProcessConfigService) { }
 
     @Post()
     @RequireOperation('create', 'clients')
@@ -64,7 +64,7 @@ export class RecallProcessConfigController {
             ...createDto,
             clientInformationRecordId: clientRecordId,
         });
-        return plainToInstance(RecallProcessConfigResponseDto, recallConfig, {
+        return plainToInstance(RecallProcessConfigResponseDto, this.recallProcessConfigService.transformEntityToDto(recallConfig), {
             excludeExtraneousValues: true,
         });
     }
@@ -103,7 +103,7 @@ export class RecallProcessConfigController {
         return {
             ...result,
             items: result.items.map((config) =>
-                plainToInstance(RecallProcessConfigResponseDto, config, {
+                plainToInstance(RecallProcessConfigResponseDto, this.recallProcessConfigService.transformEntityToDto(config), {
                     excludeExtraneousValues: true,
                 }),
             ),
@@ -143,7 +143,7 @@ export class RecallProcessConfigController {
         id: string,
     ): Promise<RecallProcessConfigResponseDto> {
         const config = await this.recallProcessConfigService.findOne(id);
-        return plainToInstance(RecallProcessConfigResponseDto, config, {
+        return plainToInstance(RecallProcessConfigResponseDto, this.recallProcessConfigService.transformEntityToDto(config), {
             excludeExtraneousValues: true,
         });
     }
@@ -183,7 +183,7 @@ export class RecallProcessConfigController {
         @Body() updateDto: UpdateRecallProcessConfigRequestDto,
     ): Promise<RecallProcessConfigResponseDto> {
         const config = await this.recallProcessConfigService.update(id, updateDto);
-        return plainToInstance(RecallProcessConfigResponseDto, config, {
+        return plainToInstance(RecallProcessConfigResponseDto, this.recallProcessConfigService.transformEntityToDto(config), {
             excludeExtraneousValues: true,
         });
     }

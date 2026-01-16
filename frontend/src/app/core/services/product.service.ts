@@ -8,12 +8,91 @@ import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '@/app/shared/dt
 
 type Product = ProductResponseDto;
 
+export interface ApprovedCarrierConfig {
+    id: string;
+    clientInformationRecordId?: string;
+    clientName?: string;
+    warehouseDetailId?: string;
+    warehouseName?: string;
+    productId?: string;
+    direction?: string;
+    controlledTempShippingUsed?: boolean;
+    containerOrVehicleType?: string;
+    tempDataLoggersUsed?: boolean;
+    loggerType?: string;
+    loggerLocation?: string;
+    heatedServiceRequired?: boolean;
+    heatedServiceDateRange?: string;
+    protectFromFreezingRequired?: boolean;
+    transportationProviderName?: string;
+    logisticsContactId?: string;
+    notes?: string;
+    createdAt?: string | Date;
+    updatedAt?: string | Date;
+}
+
 @Injectable({
     providedIn: 'root',
 })
 export class ProductService extends ApiService {
     protected get basePath(): string {
         return '/products';
+    }
+
+    getApprovedCarriers(productId: string): Observable<ApprovedCarrierConfig[]> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers`;
+        return this.http
+            .get<any>(url)
+            .pipe(
+                map((response) => {
+                    const payload = response?.data;
+                    if (Array.isArray(payload)) {
+                        return payload as ApprovedCarrierConfig[];
+                    }
+                    if (payload?.data && Array.isArray(payload.data)) {
+                        return payload.data as ApprovedCarrierConfig[];
+                    }
+                    return [] as ApprovedCarrierConfig[];
+                }),
+            );
+    }
+
+    createApprovedCarrier(
+        productId: string,
+        data: {
+            warehouseDetailId: string;
+            direction?: 'INBOUND' | 'OUTBOUND';
+            transportationProviderName?: string;
+            heatedServiceRequired?: boolean;
+            tempDataLoggersUsed?: boolean;
+            loggerType?: string;
+            notes?: string;
+        },
+    ): Observable<ApprovedCarrierConfig> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers`;
+        return this.http.post<any>(url, data).pipe(map((response) => response.data || response));
+    }
+
+    updateApprovedCarrier(
+        productId: string,
+        carrierId: string,
+        data: {
+            warehouseDetailId?: string;
+            direction?: 'INBOUND' | 'OUTBOUND';
+            transportationProviderName?: string;
+            heatedServiceRequired?: boolean;
+            tempDataLoggersUsed?: boolean;
+            loggerType?: string;
+            notes?: string;
+        },
+    ): Observable<ApprovedCarrierConfig> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers/${carrierId}`;
+        return this.http.patch<any>(url, data).pipe(map((response) => response.data.data || response.data));
+    }
+
+    deleteApprovedCarrier(productId: string, carrierId: string): Observable<void> {
+        const url = `${this.apiUrl}/products/${productId}/approved-carriers/${carrierId}`;
+        return this.http.delete<void>(url);
     }
 
     // Cache for individual products
@@ -47,11 +126,20 @@ export class ProductService extends ApiService {
         searchTerm: string = '',
         page: number = 1,
         limit: number = 50,
+        sortBy?: string,
+        sortOrder?: 'ASC' | 'DESC',
     ): Observable<{ items: Product[]; meta: any }> {
-        const params = new HttpParams()
+        let params = new HttpParams()
             .set('page', page.toString())
             .set('limit', limit.toString())
             .set('search', searchTerm);
+
+        if (sortBy) {
+            params = params.set('sortBy', sortBy);
+        }
+        if (sortOrder) {
+            params = params.set('sortOrder', sortOrder);
+        }
 
         return this.getPaginated<Product>('', params).pipe(
             map((response: ResponsePaginatedWrapper<Product>) => ({

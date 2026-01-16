@@ -63,6 +63,14 @@ export class ComplaintsProcessConfigEntity {
     @Column({ type: 'varchar', length: 100, nullable: true })
     investigationReportFrom: string;
 
+    @ApiProperty({ description: 'Number of days from Day 0 until Investigation Report Expected (outlined in QTA).' })
+    @Column({ type: 'integer', nullable: true, name: 'investigation_report_due_days' })
+    investigationReportDueDays: number;
+
+    @ApiProperty({ description: 'Number of days to set Project Due date in Zen (report day + 15 business days).' })
+    @Column({ type: 'integer', nullable: true, name: 'zen_project_due_days' })
+    zenProjectDueDays: number;
+
     @ApiProperty({
         example: 'Eversana reports received through iEnvision system',
         description: 'Notes on complaint process',
