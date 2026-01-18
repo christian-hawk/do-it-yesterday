@@ -2180,8 +2180,8 @@ export class ShipmentsService {
                 'metadata.expiry_date': ValidationType.EXPIRY_DATE_CALCULATION,
 
                 // Test Results validation (when implemented)
-                // 'test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
-                // 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                test_results: ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
             };
         }
 
@@ -2965,7 +2965,7 @@ export class ShipmentsService {
             } as any,
         });
 
-        
+
         const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group');
 
         this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
@@ -3087,7 +3087,7 @@ export class ShipmentsService {
 
                 result.push({
                     fieldKey,
-                    value: valuesArray.join(', '), 
+                    value: valuesArray.join(', '),
                     confidence: avgConfidence,
                     hasMultipleValues: valuesArray.length > 1,
                 });

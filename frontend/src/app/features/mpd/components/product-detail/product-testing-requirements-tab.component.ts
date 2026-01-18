@@ -25,7 +25,7 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                 <div *ngIf="testingRequirements().length > 0; else noRequirements" class="divide-y divide-gray-200">
                     <div *ngFor="let requirement of testingRequirements()" class="p-6">
                         <div class="mb-4">
-                            <h4 class="text-lg font-semibold text-gray-900">{{ requirement.testType }}</h4>
+                            <h4 class="text-lg font-semibold text-gray-900">{{ requirement.testMethod }}</h4>
                             <div class="flex gap-4 mt-2">
                                 <span
                                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
@@ -50,6 +50,18 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Frequency</label>
                                 <div class="text-gray-900">{{ requirement.frequency || 'Not specified' }}</div>
+                            </div>
+
+                            <div *ngIf="requirement.testDescription">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Description</label>
+                                <div class="text-gray-900">{{ requirement.testDescription }}</div>
+                            </div>
+
+                            <div *ngIf="requirement.testSpecifications" class="md:col-span-2">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Specifications</label>
+                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
+                                    {{ requirement.testSpecifications }}
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Testing Organization</label>

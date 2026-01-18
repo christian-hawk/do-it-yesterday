@@ -27,9 +27,17 @@ export class ProductTestingRequirementsEntity {
     @JoinColumn({ name: 'product_id' })
     product: ProductEntity;
 
-    @ApiProperty({ example: 'Heavy Metals', description: 'Type of test' })
-    @Column({ type: 'varchar', length: 100, name: 'test_type' })
-    testType: string;
+    @ApiProperty({ example: 'WSM#4', description: 'Test method identifier/name' })
+    @Column({ type: 'varchar', length: 100, name: 'test_method' })
+    testMethod: string;
+
+    @ApiProperty({ example: 'Appearance', description: 'Test method description', required: false })
+    @Column({ type: 'text', nullable: true, name: 'test_description' })
+    testDescription?: string;
+
+    @ApiProperty({ example: 'As per finished product specification', description: 'Test specifications', required: false })
+    @Column({ type: 'text', nullable: true, name: 'test_specifications' })
+    testSpecifications?: string;
 
     @ApiProperty({ example: 'Rev 2', description: 'Test method revision', required: false })
     @Column({ type: 'text', nullable: true, name: 'test_revision' })

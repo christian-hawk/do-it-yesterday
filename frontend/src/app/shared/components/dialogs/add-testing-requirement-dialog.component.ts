@@ -13,7 +13,9 @@ import { ProductTestingRequirementsResponseDto } from '@/app/core/services/produ
 
 export interface TestingRequirementData {
     id?: string;
-    testType: string;
+    testMethod: string;
+    testDescription?: string;
+    testSpecifications?: string;
     isRequired: boolean;
     frequency: string;
     testingOrganizationId?: string;
@@ -55,13 +57,35 @@ export interface TestingRequirementData {
             <div class="p-6">
                 <form [formGroup]="testingRequirementForm" class="space-y-4">
                     <div>
-                        <label class="block mb-2">Test Type *</label>
+                        <label class="block mb-2">Test Method *</label>
                         <input
                             pInputText
-                            formControlName="testType"
-                            placeholder="e.g. Heavy Metals, Microbiological"
+                            formControlName="testMethod"
+                            placeholder="e.g. WSM#4"
                             class="w-full"
                         />
+                    </div>
+
+                    <div>
+                        <label class="block mb-2">Test Description</label>
+                        <textarea
+                            pTextarea
+                            formControlName="testDescription"
+                            placeholder="e.g. Appearance"
+                            rows="2"
+                            class="w-full"
+                        ></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block mb-2">Test Specifications</label>
+                        <textarea
+                            pTextarea
+                            formControlName="testSpecifications"
+                            placeholder="e.g. As per finished product specification"
+                            rows="2"
+                            class="w-full"
+                        ></textarea>
                     </div>
 
                     <div class="grid grid-cols-2 gap-4">
@@ -244,7 +268,9 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
 
     private initForm(): void {
         this.testingRequirementForm = this.fb.group({
-            testType: ['', [Validators.required]],
+            testMethod: ['', [Validators.required]],
+            testDescription: [''],
+            testSpecifications: [''],
             isRequired: [true],
             frequency: [''],
             testingOrganizationId: [''],
@@ -273,7 +299,9 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
     private loadInitialData(): void {
         if (this.initialData) {
             this.testingRequirementForm.patchValue({
-                testType: this.initialData.testType,
+                testMethod: this.initialData.testMethod,
+                testDescription: this.initialData.testDescription,
+                testSpecifications: this.initialData.testSpecifications,
                 isRequired: this.initialData.isRequired,
                 frequency: this.initialData.frequency,
                 testingOrganizationId: this.initialData.testingOrganizationId,
@@ -301,7 +329,9 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
             const formValue = this.testingRequirementForm.value;
             const data: TestingRequirementData = {
                 id: this.initialData?.id,
-                testType: formValue.testType,
+                testMethod: formValue.testMethod,
+                testDescription: formValue.testDescription,
+                testSpecifications: formValue.testSpecifications,
                 isRequired: formValue.isRequired ?? true,
                 frequency: formValue.frequency,
                 testingOrganizationId: formValue.testingOrganizationId,

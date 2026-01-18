@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { CirDocumentEntity } from '@qc/modules/client-information-records/entities/cir-document.entity';
 import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities/approved-carrier-document.entity';
 import { MpdDocumentEntity } from '@qc/modules/products/entities/mpd-document.entity';
+import { FinishedProductSpecificationDocumentEntity } from '@qc/modules/products/entities/finished-product-specification-document.entity';
 
 export interface MLJobStatusResponse {
     jobId: string;
@@ -50,6 +51,8 @@ export class MLJobStatusService {
         private readonly approvedCarrierDocumentsRepository: Repository<ApprovedCarrierDocumentEntity>,
         @InjectRepository(MpdDocumentEntity)
         private readonly mpdDocumentsRepository: Repository<MpdDocumentEntity>,
+        @InjectRepository(FinishedProductSpecificationDocumentEntity)
+        private readonly finishedProductSpecificationDocumentsRepository: Repository<FinishedProductSpecificationDocumentEntity>,
     ) {
         const mlEndpoint = this.configService.get<string>('ML_PIPELINE_ENDPOINT');
         if (!mlEndpoint) {
@@ -107,13 +110,18 @@ export class MLJobStatusService {
     /**
      * Update document with latest job status
      */
-    async syncJobStatus(documentId: string, entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER'): Promise<void> {
+    async syncJobStatus(
+        documentId: string,
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+    ): Promise<void> {
         const repository =
             entityType === 'CIR'
                 ? this.cirDocumentsRepository
                 : entityType === 'APPROVED_CARRIER'
                     ? this.approvedCarrierDocumentsRepository
-                    : this.mpdDocumentsRepository;
+                    : entityType === 'FINISHED_PRODUCT_SPECIFICATION'
+                        ? this.finishedProductSpecificationDocumentsRepository
+                        : this.mpdDocumentsRepository;
 
         const doc = await repository.findOne({ where: { id: documentId } as any });
         if (!doc || !doc.mlJobId) {
@@ -159,7 +167,9 @@ export class MLJobStatusService {
     /**
      * Get all documents with in-process jobs
      */
-    async getInProcessDocuments(entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER'): Promise<DocumentWithJobStatus[]> {
+    async getInProcessDocuments(
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+    ): Promise<DocumentWithJobStatus[]> {
         try {
             if (entityType === 'CIR') {
                 const documents = await this.cirDocumentsRepository
@@ -183,6 +193,16 @@ export class MLJobStatusService {
                     .getMany();
 
                 return documents.map((doc) => this.mapApprovedCarrierDocumentToJobStatus(doc));
+            } else if (entityType === 'FINISHED_PRODUCT_SPECIFICATION') {
+                const documents = await this.finishedProductSpecificationDocumentsRepository
+                    .createQueryBuilder('doc')
+                    .where('doc.mlJobStatus IN (:...statuses)', {
+                        statuses: ['PENDING', 'RUNNING'],
+                    })
+                    .andWhere('doc.mlJobId IS NOT NULL')
+                    .getMany();
+
+                return documents.map((doc) => this.mapFinishedProductSpecificationDocumentToJobStatus(doc));
             } else {
                 const documents = await this.mpdDocumentsRepository
                     .createQueryBuilder('doc')
@@ -203,7 +223,9 @@ export class MLJobStatusService {
     /**
      * Sync all in-process documents
      */
-    async syncAllInProcessDocuments(entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER'): Promise<DocumentWithJobStatus[]> {
+    async syncAllInProcessDocuments(
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+    ): Promise<DocumentWithJobStatus[]> {
         const documents = await this.getInProcessDocuments(entityType);
 
         // Sync each document in parallel
@@ -282,6 +304,31 @@ export class MLJobStatusService {
             documentId: doc.id,
             entityId: doc.clientInformationRecordId || '',
             entityName: (doc.clientInformationRecord as any)?.documentNumber || 'Unknown',
+            filename: doc.filename,
+            mlJobId: doc.mlJobId!,
+            mlJobStatus: doc.mlJobStatus!,
+            mlProcessingStartedAt: doc.mlProcessingStartedAt!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            processingDurationSeconds: processingDuration,
+        };
+    }
+
+    private mapFinishedProductSpecificationDocumentToJobStatus(
+        doc: FinishedProductSpecificationDocumentEntity,
+    ): DocumentWithJobStatus {
+        const processingDuration =
+            doc.mlProcessingStartedAt && doc.mlProcessingCompletedAt
+                ? Math.floor(
+                    (doc.mlProcessingCompletedAt.getTime() - doc.mlProcessingStartedAt.getTime()) / 1000,
+                )
+                : doc.mlProcessingStartedAt
+                    ? Math.floor((Date.now() - doc.mlProcessingStartedAt.getTime()) / 1000)
+                    : undefined;
+
+        return {
+            documentId: doc.id,
+            entityId: doc.productId || '',
+            entityName: 'Finished Product Specification',
             filename: doc.filename,
             mlJobId: doc.mlJobId!,
             mlJobStatus: doc.mlJobStatus!,

@@ -1,0 +1,84 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://example.com/schemas/gea-coa.schema.json",
+    "title": "Finished Product Specifications Extraction",
+    "description": "Schema for extracting product metadata and detailed test specifications or Finished Product Specifications from documents.",
+    "type": "object",
+    "properties": {
+        "metadata": {
+            "type": "object",
+            "description": "Product identification and document metadata.",
+            "properties": {
+                "product_name": {
+                    "type": "string",
+                    "description": "The name of the material (e.g., Teat Kote 10/III RM).",
+                    "aliases": [
+                        "Material Name",
+                        "Product"
+                    ]
+                },
+                "din_number": {
+                    "type": "string",
+                    "description": "The specific din identifier."
+                }
+            },
+            "required": [
+                "product_name"
+            ]
+        },
+        "test_specifications": {
+            "type": "array",
+            "description": "Extracted rows from the Finished Product table or Specifications table.",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "parameter": {
+                        "type": "string",
+                        "description": "The name of the test (e.g., Appearance, pH, % Iodine).",
+                        "aliases": [
+                            "Finished Product",
+                            "Tests",
+                            "Test Item"
+                        ]
+                    },
+                    "test_method": {
+                        "type": "string",
+                        "description": "The test method reference code (WSM #4, PF001_06_01), usually found under finidhed product, Analytical Procedure,",
+                        "aliases": [
+                            "Finished Product",
+                            "Analytical Procedure"
+                        ]
+                    },
+                    "specification": {
+                        "type": "string",
+                        "description": "The required range or description (e.g., 'Viscous Liquid' or '3.9 to 5.9').",
+                        "aliases": [
+                            "Specified Range",
+                            "Min",
+                            "Max",
+                            "Acceptance Criteria",
+                            "Specifications",
+                            "Limits"
+                        ]
+                    },
+                    "actual_result": {
+                        "type": "string",
+                        "description": "The recorded measurement for this specific lot.",
+                        "aliases": [
+                            "Results"
+                        ]
+                    }
+                },
+                "required": [
+                    "parameter",
+                    "test_method",
+                    "specification"
+                ]
+            }
+        }
+    },
+    "required": [
+        "metadata",
+        "test_specifications"
+    ]
+}

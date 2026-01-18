@@ -47,7 +47,9 @@ import {
             >
                 <ng-template pTemplate="header">
                     <tr>
-                        <th>Test Type</th>
+                        <th>Test Method</th>
+                        <th>Test Description</th>
+                        <th>Test Specifications</th>
                         <th>Required</th>
                         <th>Frequency</th>
                         <th>UIC Required</th>
@@ -56,7 +58,9 @@ import {
                 </ng-template>
                 <ng-template pTemplate="body" let-item>
                     <tr>
-                        <td>{{ item.testType || '-' }}</td>
+                        <td>{{ item.testMethod || '-' }}</td>
+                        <td>{{ item.testDescription || '-' }}</td>
+                        <td>{{ item.testSpecifications || '-' }}</td>
                         <td>{{ item.isRequired ? 'Yes' : 'No' }}</td>
                         <td>{{ item.frequency || '-' }}</td>
                         <td>{{ item.uicRequired ? 'Yes' : 'No' }}</td>
@@ -78,7 +82,7 @@ import {
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="5" class="text-center p-4 text-gray-500">No testing requirements defined yet</td>
+                        <td colspan="8" class="text-center p-4 text-gray-500">No testing requirements defined yet</td>
                     </tr>
                 </ng-template>
             </p-table>
@@ -129,7 +133,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                 const newTestingRequirement: ProductTestingRequirementsResponseDto = {
                     id: 'temp-' + Date.now(),
                     productId: this.productId || '',
-                    testType: data.testType,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
                     isRequired: data.isRequired,
                     frequency: data.frequency,
                     testingOrganizationId: data.testingOrganizationId || '',
@@ -151,7 +157,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
             } else if (this.productId) {
                 const processedData = {
                     productId: this.productId,
-                    testType: data.testType,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
                     isRequired: data.isRequired,
                     frequency: data.frequency,
                     testingOrganizationId: data.testingOrganizationId || undefined,
@@ -199,7 +207,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                 // In create mode, update local array
                 const updatedRequirement: ProductTestingRequirementsResponseDto = {
                     ...item,
-                    testType: data.testType,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
                     isRequired: data.isRequired,
                     frequency: data.frequency,
                     testingOrganizationId: data.testingOrganizationId || '',
@@ -222,7 +232,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
             } else if (this.productId && data.id) {
                 // In edit mode, update on server
                 const processedData = {
-                    testType: data.testType,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
                     isRequired: data.isRequired,
                     frequency: data.frequency,
                     testingOrganizationId: data.testingOrganizationId || undefined,
@@ -265,7 +277,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
 
     removeTestingRequirement(id: string): void {
         const requirement = this.displayedRequirements.find((r) => r.id === id);
-        const testType = requirement?.testType || 'this testing requirement';
+        const testType = requirement?.testMethod || 'this testing requirement';
 
         this.confirmationService.confirm({
             message: `Are you sure you want to remove "${testType}"?`,

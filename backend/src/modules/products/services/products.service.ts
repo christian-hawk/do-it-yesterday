@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException, 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
-import { ProductRepository, MpdDocumentsRepository } from '../repositories';
+import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository } from '../repositories';
 import { ProductEntity, ProductOrganizationRoleEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { OrganizationService } from '@qc/modules/organizations';
@@ -10,10 +10,12 @@ import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import { OrganizationType, SizeUnit } from '@qc/shared/enums';
+import { calculateSimilarity, normalizeString } from '@qc/modules/shipments/utils/fuzzy-matching.util';
 
 @Injectable()
 export class ProductService {
     private readonly logger = new Logger(ProductService.name);
+    private static readonly PRODUCT_NAME_SIMILARITY_THRESHOLD = 0.75;
 
     private static readonly ORG_FIELD_MAPPINGS: Array<{
         field: string;
@@ -37,6 +39,7 @@ export class ProductService {
         private readonly productRepository: ProductRepository,
         private readonly organizationService: OrganizationService,
         private readonly mpdDocumentsRepository: MpdDocumentsRepository,
+        private readonly finishedProductSpecificationDocumentsRepository: FinishedProductSpecificationDocumentsRepository,
         private readonly approvedCarrierDocumentsRepository: ApprovedCarrierDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
@@ -786,6 +789,263 @@ export class ProductService {
 
     async getApprovedCarrierDocumentById(documentId: string) {
         return await this.approvedCarrierDocumentsRepository.findOne({ where: { id: documentId } as any });
+    }
+
+    async processAndStoreFinishedProductSpecificationDocument(
+        productId: string,
+        file: Express.Multer.File | undefined,
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        await this.findOne(productId);
+
+        const doc = await this.finishedProductSpecificationDocumentsRepository.save({
+            productId,
+            type: 'FinishedProductSpecification',
+            filename: file.originalname,
+            mimeType: file.mimetype,
+            storageUri: null,
+            uploadedAt: new Date(),
+            parseStatus: 'Pending',
+        } as any);
+
+        try {
+            const { storageUri, sha256 } = await this.s3Service.uploadDocument({
+                type: 'finished-product-specification',
+                file,
+                productId,
+                documentId: doc.id,
+            });
+
+            await this.finishedProductSpecificationDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    storageUri,
+                    sha256,
+                } as any,
+            );
+
+            const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/products/finished-product-specifications/documents/${doc.id}/ml-callback`;
+
+            const mlResponse = await this.mlPipelineService.processDocument({
+                documentId: doc.id,
+                storageUri,
+                documentType: 'FinishedProductSpecification',
+                callbackUrl,
+            });
+
+            await this.finishedProductSpecificationDocumentsRepository.update(
+                { id: doc.id } as any,
+                {
+                    parseStatus: 'Parsing',
+                    mlJobId: mlResponse.jobId,
+                    mlJobStatus: 'PENDING',
+                    mlProcessingStartedAt: new Date(),
+                } as any,
+            );
+
+            return {
+                documentId: doc.id,
+                productId,
+                documentType: 'FinishedProductSpecification',
+                status: 'processing',
+                mlJobId: mlResponse.jobId,
+                message: 'Document uploaded and sent to ML pipeline for processing',
+            };
+        } catch (error) {
+            await this.finishedProductSpecificationDocumentsRepository.update(
+                { id: doc.id } as any,
+                { parseStatus: 'Failed' } as any,
+            );
+            this.logger.error(
+                `Failed to process Finished Product Specification document ${doc.id}: ${error.message}`,
+                error.stack,
+            );
+            throw error;
+        }
+    }
+
+    async getFinishedProductSpecificationDocumentById(documentId: string) {
+        return await this.finishedProductSpecificationDocumentsRepository.findOne({ where: { id: documentId } as any });
+    }
+
+    async handleFinishedProductSpecificationMLCallback(documentId: string, payload: any): Promise<any> {
+        this.logger.log(
+            `Received ML callback for Finished Product Specification document ${documentId}: ${JSON.stringify(payload)}`,
+        );
+
+        const doc = await this.finishedProductSpecificationDocumentsRepository.findOne({ where: { id: documentId } as any });
+        if (!doc) {
+            throw new BadRequestException('Document not found');
+        }
+
+        if (!this.mlPipelineService.validateCallbackPayload(payload)) {
+            throw new BadRequestException('Invalid callback payload');
+        }
+
+        if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            await this.finishedProductSpecificationDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    parseStatus: 'Failed',
+                    mlJobStatus: payload.status,
+                    mlProcessingCompletedAt: new Date(),
+                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                } as any,
+            );
+            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+        }
+
+        if (payload.status === 'COMPLETED') {
+            try {
+                if (!payload.resultUrl) {
+                    throw new Error('Missing resultUrl in callback payload');
+                }
+
+                const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
+
+                const extractedProductNameRaw = extractedData?.metadata?.product_name;
+                const product = await this.findOne(doc.productId);
+                // const matchesPrimary = this.isProductNameMatch(extractedProductNameRaw, product.productName);
+                // const matchesAlternate = this.isProductNameMatch(extractedProductNameRaw, product.alternateName);
+
+                // if (!matchesPrimary && !matchesAlternate) {
+                //     const msg = `Extracted product_name does not match target product. extracted=${extractedProductNameRaw}, product=${product.productName}`;
+
+                //     await this.finishedProductSpecificationDocumentsRepository.update(
+                //         { id: documentId } as any,
+                //         {
+                //             parsedAt: new Date(),
+                //             parseStatus: 'Failed',
+                //             mlJobStatus: 'COMPLETED',
+                //             mlProcessingCompletedAt: new Date(),
+                //             mlErrorMessage: msg,
+                //             mlValidationStatus: payload.validationResult?.validation_status || null,
+                //             confidence: payload.confidence ? payload.confidence / 100 : null,
+                //         } as any,
+                //     );
+
+                //     this.logger.warn(msg);
+                //     return { status: 'failed', message: msg };
+                // }
+
+                const rows = extractedData?.test_specifications;
+                if (Array.isArray(rows)) {
+                    await this.productRepository.manager.transaction(async (manager) => {
+                        for (const row of rows) {
+                            const testMethodRaw = row?.test_method;
+                            const specificationRaw = row?.specification;
+                            const testDescriptionRaw = row?.parameter;
+
+                            const testMethod = typeof testMethodRaw === 'string' ? testMethodRaw.trim() : '';
+                            const specification = typeof specificationRaw === 'string' ? specificationRaw.trim() : '';
+                            const testDescription =
+                                typeof testDescriptionRaw === 'string' ? testDescriptionRaw.trim() : '';
+
+                            if (!testMethod || !specification) {
+                                continue;
+                            }
+
+                            const candidates: Array<{
+                                id: string;
+                                test_method: string;
+                                test_description: string | null;
+                            }> = await manager.query(
+                                `SELECT id, test_method, test_description
+                                 FROM product_testing_requirements
+                                 WHERE product_id = $1
+                                   AND LOWER(test_method) = LOWER($2)
+                                   AND deleted_at IS NULL`,
+                                [doc.productId, testMethod],
+                            );
+
+                            if (!Array.isArray(candidates) || candidates.length === 0) {
+                                this.logger.warn(
+                                    `No product testing requirement found for product=${doc.productId}, test_method=${testMethod}`,
+                                );
+                                continue;
+                            }
+
+                            let selectedId: string | null = null;
+
+                            if (testDescription) {
+                                const exactDesc = candidates.find(
+                                    (c) => (c.test_description || '').trim().toLowerCase() === testDescription.toLowerCase(),
+                                );
+                                if (exactDesc) {
+                                    selectedId = exactDesc.id;
+                                } else {
+                                    const partial = candidates.find(
+                                        (c) =>
+                                            (c.test_description || '').trim().toLowerCase().includes(testDescription.toLowerCase()) ||
+                                            testDescription.toLowerCase().includes((c.test_description || '').trim().toLowerCase()),
+                                    );
+                                    if (partial) {
+                                        selectedId = partial.id;
+                                    }
+                                }
+
+                                if (!selectedId) {
+                                    this.logger.warn(
+                                        `Multiple requirements for product=${doc.productId}, test_method=${testMethod} but none match test_description="${testDescription}". Skipping update.`,
+                                    );
+                                    continue;
+                                }
+                            } else {
+                                if (candidates.length > 1) {
+                                    this.logger.warn(
+                                        `Multiple requirements exist for product=${doc.productId}, test_method=${testMethod} but extracted row has no parameter/description. Skipping update to avoid overwriting multiple rows.`,
+                                    );
+                                    continue;
+                                }
+                                selectedId = candidates[0].id;
+                            }
+
+                            await manager.query(
+                                `UPDATE product_testing_requirements
+                                 SET test_specifications = $1,
+                                     updated_at = NOW()
+                                 WHERE id = $2
+                                   AND deleted_at IS NULL`,
+                                [specification, selectedId],
+                            );
+                        }
+                    });
+                }
+
+                await this.finishedProductSpecificationDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parsedAt: new Date(),
+                        parseStatus: 'Parsed',
+                        confidence: payload.confidence ? payload.confidence / 100 : null,
+                        mlJobStatus: 'COMPLETED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlValidationStatus: payload.validationResult?.validation_status || null,
+                    } as any,
+                );
+
+                return {
+                    status: 'success',
+                    confidence: payload.confidence,
+                };
+            } catch (error) {
+                await this.finishedProductSpecificationDocumentsRepository.update(
+                    { id: documentId } as any,
+                    {
+                        parseStatus: 'Failed',
+                        mlJobStatus: 'FAILED',
+                        mlProcessingCompletedAt: new Date(),
+                        mlErrorMessage: `Failed to process extracted data: ${error.message}`,
+                    } as any,
+                );
+                throw error;
+            }
+        }
+
+        return { status: 'unknown' };
     }
 
     async handleApprovedCarrierMLCallback(documentId: string, payload: any): Promise<any> {
@@ -1935,9 +2195,39 @@ export class ProductService {
         manager: any,
     ): Promise<void> {
         for (const test of tests) {
-            const testType = test.test_name || test.test_method_name || test.testType;
-            if (!testType) {
+            const rawTestMethod = test.test_method_name || test.test_name || test.testType;
+            if (!rawTestMethod) {
                 continue;
+            }
+
+            let testMethod: string = String(rawTestMethod).trim();
+            let testDescription: string | null =
+                typeof test.test_method_description === 'string' && test.test_method_description.trim()
+                    ? test.test_method_description.trim()
+                    : null;
+
+            // If description is missing, try to infer it from the method name (e.g., "WSM#4 Appearance")
+            if (!testDescription && testMethod.includes(' ')) {
+                const [firstToken, ...rest] = testMethod.split(' ');
+                const restText = rest.join(' ').trim();
+                // Only split when the first token looks like a method identifier (contains digit/#)
+                if (firstToken && restText && /[0-9#]/.test(firstToken)) {
+                    testMethod = firstToken.trim();
+                    testDescription = restText;
+                }
+            }
+
+            let testSpecifications: string | null = null;
+            const rawSpecs =
+                test.test_specifications || test.test_specification || test.specifications || test.specification || null;
+            if (typeof rawSpecs === 'string') {
+                testSpecifications = rawSpecs.trim() || null;
+            } else if (rawSpecs && typeof rawSpecs === 'object') {
+                try {
+                    testSpecifications = JSON.stringify(rawSpecs);
+                } catch {
+                    testSpecifications = null;
+                }
             }
 
             const testRevision = test.test_revision || test.test_method_revision_number || null;
@@ -1970,12 +2260,12 @@ export class ProductService {
             const existing = await manager.query(
                 `SELECT id FROM product_testing_requirements
                  WHERE product_id = $1
-                 AND test_type = $2
-                 AND is_required = $3
-                 AND (comments = $4 OR (comments IS NULL AND $4 IS NULL))
+                 AND test_method = $2
+                 AND (COALESCE(test_description, '') = COALESCE($3, ''))
+                 AND (COALESCE(test_specifications, '') = COALESCE($4, ''))
                  AND deleted_at IS NULL
                  LIMIT 1`,
-                [productId, testType, true, comments],
+                [productId, testMethod, testDescription, testSpecifications],
             );
 
             if (existing && existing.length > 0) {
@@ -1986,21 +2276,37 @@ export class ProductService {
                          test_revision = COALESCE($3, test_revision),
                          test_validation = COALESCE($4, test_validation),
                          test_validation_approval_date = COALESCE($5, test_validation_approval_date),
+                         test_description = COALESCE($6, test_description),
+                         test_specifications = COALESCE($7, test_specifications),
+                         comments = COALESCE($8, comments),
                          updated_at = NOW()
-                     WHERE id = $6`,
-                    [true, testerOrgId, testRevision, testValidation, testValidationApprovalDate, existing[0].id],
+                     WHERE id = $9`,
+                    [
+                        true,
+                        testerOrgId,
+                        testRevision,
+                        testValidation,
+                        testValidationApprovalDate,
+                        testDescription,
+                        testSpecifications,
+                        comments,
+                        existing[0].id,
+                    ],
                 );
-                this.logger.log(`Updated testing requirement for product ${productId}: ${testType}`);
+                this.logger.log(`Updated testing requirement for product ${productId}: ${testMethod}`);
             } else {
                 await manager.query(
                     `INSERT INTO product_testing_requirements (
-                        product_id, test_type, is_required, testing_organization_id, comments,
+                        product_id, test_method, test_description, test_specifications,
+                        is_required, testing_organization_id, comments,
                         test_revision, test_validation, test_validation_approval_date
                     )
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
                     [
                         productId,
-                        testType,
+                        testMethod,
+                        testDescription,
+                        testSpecifications,
                         true, // is_required
                         testerOrgId,
                         comments,
@@ -2009,7 +2315,7 @@ export class ProductService {
                         testValidationApprovalDate,
                     ],
                 );
-                this.logger.log(`Created testing requirement for product ${productId}: ${testType}`);
+                this.logger.log(`Created testing requirement for product ${productId}: ${testMethod}`);
             }
         }
     }
@@ -2265,5 +2571,25 @@ export class ProductService {
             address: role.organization.address,
             country: role.organization.country,
         }));
+    }
+
+    private isProductNameMatch(extractedName: unknown, targetName: string | null | undefined): boolean {
+        if (typeof extractedName !== 'string' || !extractedName.trim() || !targetName || !targetName.trim()) {
+            return false;
+        }
+
+        const normalizedExtracted = normalizeString(extractedName);
+        const normalizedTarget = normalizeString(targetName);
+
+        if (!normalizedExtracted || !normalizedTarget) {
+            return false;
+        }
+
+        if (normalizedExtracted === normalizedTarget) {
+            return true;
+        }
+
+        const similarity = calculateSimilarity(normalizedExtracted, normalizedTarget);
+        return similarity >= ProductService.PRODUCT_NAME_SIMILARITY_THRESHOLD;
     }
 }
