@@ -268,11 +268,6 @@ export class ValidationDisplayComponent implements OnInit {
     }
 
     reloadValidations() {
-        if (this.documentId) {
-            this.validationService.clearDocumentCache(this.shipmentId, this.documentId);
-        } else {
-            this.validationService.clearShipmentCache(this.shipmentId);
-        }
         this.summary = null;
         this.error = null;
         this.loadValidations();

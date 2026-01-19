@@ -1034,15 +1034,7 @@ interface ShipmentDetail {
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="getDocumentsForReview().length">
                             <h3 class="text-lg font-semibold mb-4">Review & Accept Parsed Fields</h3>
                             <p class="text-sm text-neutral-600 mb-4">Review the AI-extracted data from each document. Edit values if needed, then click "Accept All" to confirm. Once accepted, you can still edit and click "Update" to save changes.</p>
-                            <div class="flex items-center justify-end gap-2 mb-4" *canAccess="'update'" canAccessSubject="'shipments'">
-                                <button
-                                    class="px-3 py-2 rounded border text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                                    (click)="revalidateAllDocuments()"
-                                    [disabled]="isRevalidatingAll"
-                                >
-                                    {{ isRevalidatingAll ? 'Re-validating...' : 'Re-validate All' }}
-                                </button>
-                            </div>
+                            <div class="flex items-center justify-end gap-2 mb-4" *canAccess="'update'" canAccessSubject="'shipments'"></div>
                             <div class="space-y-6">
                                 <div *ngFor="let d of getDocumentsForReview(); trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25">
                                     <div class="flex items-start justify-between mb-4 pb-3 border-b border-neutral-150">
@@ -1089,10 +1081,10 @@ interface ShipmentDetail {
                                         <div class="flex items-center gap-2" *canAccess="'update'" canAccessSubject="'shipments'">
                                            <button
                                                 class="px-3 py-2 rounded border text-sm hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed"
-                                                (click)="revalidateDocument(d.id)"
-                                                [disabled]="d.displayStatus === 'Archived' || d.isProcessing || isRevalidatingDoc[d.id]"
+                                                (click)="revalidateAllDocuments()"
+                                                [disabled]="d.displayStatus === 'Archived' || d.isProcessing || isRevalidatingAll"
                                             >
-                                                {{ isRevalidatingDoc[d.id] ? 'Re-validating...' : 'Re-validate' }}
+                                                {{ isRevalidatingAll ? 'Re-validating...' : 'Re-validate' }}
                                             </button>
                                             <button
                                                 class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -1376,7 +1368,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     documentValidationSummaries: Record<string, ValidationSummary> = {};
     private validationIssuesByFieldKey: Record<string, Record<string, ValidationIssue[]>> = {};
 
-    isRevalidatingDoc: Record<string, boolean> = {};
     isRevalidatingAll = false;
     validationBadgeRefreshTrigger: Record<string, number> = {};
     tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
@@ -1585,39 +1576,28 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         });
     }
 
-    async revalidateDocument(docId: string): Promise<void> {
-        if (!this.shipment || !docId) return;
-        if (this.isRevalidatingDoc[docId]) return;
-
-        this.isRevalidatingDoc[docId] = true;
-        try {
-            await firstValueFrom(this.validationService.validateDocument(this.shipment.id, docId));
-
-            // Clear caches and refresh both inline and suggestion components
-            this.validationService.clearDocumentCache(this.shipment.id, docId);
-            this.loadDocumentValidationSummary(docId);
-            this.reloadValidationForDocument(docId);
-
-            this.validationBadgeRefreshTrigger[docId] = Date.now();
-        } catch (err) {
-            console.error('Failed to revalidate document:', docId, err);
-        } finally {
-            this.isRevalidatingDoc[docId] = false;
-        }
-    }
-
     async revalidateAllDocuments(): Promise<void> {
         if (!this.shipment || !Array.isArray(this.shipment.documents)) return;
         if (this.isRevalidatingAll) return;
 
         this.isRevalidatingAll = true;
         try {
+            await firstValueFrom(this.validationService.validateShipment(this.shipment.id));
+
             const docs = this.getDocumentsForReview();
             for (const d of docs) {
                 if (!d?.id) continue;
                 if (d.displayStatus === 'Archived' || d.isProcessing) continue;
-                await this.revalidateDocument(d.id);
+
+                this.validationService.clearDocumentCache(this.shipment.id, d.id);
+                this.loadDocumentValidationSummary(d.id);
+                this.reloadValidationForDocument(d.id);
+                this.validationBadgeRefreshTrigger[d.id] = Date.now();
             }
+
+            this.validationService.clearShipmentCache(this.shipment.id);
+        } catch (err) {
+            console.error('Failed to revalidate shipment documents:', err);
         } finally {
             this.isRevalidatingAll = false;
         }

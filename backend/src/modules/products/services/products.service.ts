@@ -2632,4 +2632,69 @@ export class ProductService {
         const similarity = calculateSimilarity(normalizedExtracted, normalizedTarget);
         return similarity >= ProductService.PRODUCT_NAME_SIMILARITY_THRESHOLD;
     }
+
+    private selectBestTestingRequirement(
+        candidates: Array<{
+            id: string;
+            test_method: string;
+            test_description: string | null;
+            test_specifications: string | null;
+        }>,
+        testMethod: string,
+        testDescription: string,
+        productId: string,
+    ): string | null {
+        const normalizedMethod = normalizeString(testMethod);
+        const normalizedDesc = testDescription ? normalizeString(testDescription) : '';
+
+        const scored = candidates
+            .map((c) => {
+                const cm = normalizeString(c.test_method || '');
+                const cd = normalizeString((c.test_description || '') as string);
+
+                let methodScore = 0;
+                if (cm && normalizedMethod) {
+                    if (cm === normalizedMethod || cm.includes(normalizedMethod) || normalizedMethod.includes(cm)) {
+                        methodScore = 1;
+                    } else {
+                        methodScore = calculateSimilarity(cm, normalizedMethod);
+                    }
+                }
+
+                let descScore = 0;
+                if (normalizedDesc) {
+                    if (cd && (cd === normalizedDesc || cd.includes(normalizedDesc) || normalizedDesc.includes(cd))) {
+                        descScore = 1;
+                    } else if (cd) {
+                        descScore = calculateSimilarity(cd, normalizedDesc);
+                    }
+                }
+
+                const score = methodScore * 0.7 + descScore * 0.3;
+
+                return { id: c.id, score, methodScore, descScore, test_method: c.test_method, test_description: c.test_description };
+            })
+            .sort((a, b) => b.score - a.score);
+
+        const best = scored[0];
+
+        if (!best) {
+            this.logger.warn(
+                `No suitable match computed for product=${productId}, extracted test_method=${testMethod}`,
+            );
+            return null;
+        }
+
+        const descTooLow = normalizedDesc && best.descScore < 0.6;
+        const methodTooLow = best.methodScore < 0.65;
+
+        if (descTooLow || methodTooLow) {
+            this.logger.warn(
+                `Ambiguous/low-confidence requirement match for product=${productId}, extracted test_method="${testMethod}", parameter="${testDescription}". best=${best.test_method} (${best.test_description || ''}) score=${best.score.toFixed(2)} m=${best.methodScore.toFixed(2)} d=${best.descScore.toFixed(2)}. Skipping update.`,
+            );
+            return null;
+        }
+
+        return best.id;
+    }
 }

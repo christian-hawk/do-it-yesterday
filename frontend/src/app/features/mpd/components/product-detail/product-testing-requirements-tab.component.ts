@@ -17,6 +17,7 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
     standalone: true,
     imports: [CommonModule],
     template: `
+
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div *ngIf="isLoading()" class="flex justify-center py-8">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
@@ -57,10 +58,10 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
                                 <div class="text-gray-900">{{ requirement.testDescription }}</div>
                             </div>
 
-                            <div *ngIf="requirement.testSpecifications" class="md:col-span-2">
+                            <div *ngIf="getTestSpecifications(requirement)" class="md:col-span-2">
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Test Specifications</label>
                                 <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
-                                    {{ requirement.testSpecifications }}
+                                    {{ getTestSpecifications(requirement) }}
                                 </div>
                             </div>
                             <div>
@@ -138,6 +139,10 @@ export class ProductTestingRequirementsTabComponent implements OnInit {
 
     ngOnInit(): void {
         this.loadTestingRequirements();
+    }
+
+    getTestSpecifications(requirement: any): string {
+        return requirement?.testSpecifications || requirement?.test_specifications || '';
     }
 
     private loadTestingRequirements() {
