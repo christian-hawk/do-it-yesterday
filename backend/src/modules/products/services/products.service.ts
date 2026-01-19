@@ -875,7 +875,7 @@ export class ProductService {
                 `Sending ${existingTestMethods.length} expected test methods as context for document ${String(doc.id)}`,
             );
 
-            const callbackUrl = this.mlPipelineService.getCallbackUrl(productId, doc.id);
+            const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/products/finished-product-specifications/documents/${doc.id}/ml-callback`;
 
             // Load base schema and enrich it with expected test methods
             const schemaWithContext = await this.mlPipelineService.loadAndEnrichSchema('FinishedProductSpecification', {
@@ -986,6 +986,7 @@ export class ProductService {
                     await this.productRepository.manager.transaction(async (manager) => {
                         for (const spec of extractedSpecs) {
                             const matchedTestMethod = spec?.matched_test_method;
+                            const matchedTestDescription = spec?.matched_test_description;
                             const specification = spec?.specification;
                             const confidence = spec?.confidence || 1.0;
                             const notes = spec?.notes;
@@ -1009,20 +1010,21 @@ export class ProductService {
                                      updated_at = NOW()
                                  WHERE product_id = $5
                                    AND test_method = $6
+                                   AND test_description = $7
                                    AND deleted_at IS NULL
                                  RETURNING id`,
-                                [specification, confidence, notes, documentId, doc.productId, matchedTestMethod],
+                                [specification, confidence, notes, documentId, doc.productId, matchedTestMethod,matchedTestDescription],
                             );
 
                             if (result && result.length > 0) {
                                 updatedCount++;
                                 this.logger.log(
-                                    `Updated test_method="${matchedTestMethod}" with spec="${specification}" (confidence: ${confidence})`,
+                                    `Updated test_method="${matchedTestMethod}" test_description="${matchedTestDescription}" with spec="${specification}" (confidence: ${confidence})`,
                                 );
                             } else {
                                 skippedCount++;
                                 this.logger.warn(
-                                    `Could not find test_method="${matchedTestMethod}" for product=${doc.productId}. Extracted from: "${extractedMethodText}"`,
+                                    `Could not find test_method="${matchedTestMethod}" test_description="${matchedTestDescription}" for product=${doc.productId}. Extracted from: "${extractedMethodText}"`,
                                 );
                             }
                         }
@@ -1034,7 +1036,6 @@ export class ProductService {
                     this.logger.warn(
                         `Found ${unmatchedRows.length} test methods in PDF not in database: ${JSON.stringify(unmatchedRows)}`,
                     );
-                    // TODO: Optionally store unmatched rows in a separate table for review
                 }
 
                 this.logger.log(
@@ -2631,70 +2632,5 @@ export class ProductService {
 
         const similarity = calculateSimilarity(normalizedExtracted, normalizedTarget);
         return similarity >= ProductService.PRODUCT_NAME_SIMILARITY_THRESHOLD;
-    }
-
-    private selectBestTestingRequirement(
-        candidates: Array<{
-            id: string;
-            test_method: string;
-            test_description: string | null;
-            test_specifications: string | null;
-        }>,
-        testMethod: string,
-        testDescription: string,
-        productId: string,
-    ): string | null {
-        const normalizedMethod = normalizeString(testMethod);
-        const normalizedDesc = testDescription ? normalizeString(testDescription) : '';
-
-        const scored = candidates
-            .map((c) => {
-                const cm = normalizeString(c.test_method || '');
-                const cd = normalizeString((c.test_description || '') as string);
-
-                let methodScore = 0;
-                if (cm && normalizedMethod) {
-                    if (cm === normalizedMethod || cm.includes(normalizedMethod) || normalizedMethod.includes(cm)) {
-                        methodScore = 1;
-                    } else {
-                        methodScore = calculateSimilarity(cm, normalizedMethod);
-                    }
-                }
-
-                let descScore = 0;
-                if (normalizedDesc) {
-                    if (cd && (cd === normalizedDesc || cd.includes(normalizedDesc) || normalizedDesc.includes(cd))) {
-                        descScore = 1;
-                    } else if (cd) {
-                        descScore = calculateSimilarity(cd, normalizedDesc);
-                    }
-                }
-
-                const score = methodScore * 0.7 + descScore * 0.3;
-
-                return { id: c.id, score, methodScore, descScore, test_method: c.test_method, test_description: c.test_description };
-            })
-            .sort((a, b) => b.score - a.score);
-
-        const best = scored[0];
-
-        if (!best) {
-            this.logger.warn(
-                `No suitable match computed for product=${productId}, extracted test_method=${testMethod}`,
-            );
-            return null;
-        }
-
-        const descTooLow = normalizedDesc && best.descScore < 0.6;
-        const methodTooLow = best.methodScore < 0.65;
-
-        if (descTooLow || methodTooLow) {
-            this.logger.warn(
-                `Ambiguous/low-confidence requirement match for product=${productId}, extracted test_method="${testMethod}", parameter="${testDescription}". best=${best.test_method} (${best.test_description || ''}) score=${best.score.toFixed(2)} m=${best.methodScore.toFixed(2)} d=${best.descScore.toFixed(2)}. Skipping update.`,
-            );
-            return null;
-        }
-
-        return best.id;
     }
 }

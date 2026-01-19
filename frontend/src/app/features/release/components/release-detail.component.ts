@@ -1123,6 +1123,7 @@ interface ShipmentDetail {
                                     </div>
 
                                     <!-- Suggestions (keep qc-validation-display for suggestions only) -->
+                                    <!--
                                     <div class="mb-6" *ngIf="(parsedFields[d.id] || []).length > 0 && !d.isProcessing">
                                         <qc-validation-display
                                             [shipmentId]="s.id"
@@ -1133,19 +1134,27 @@ interface ShipmentDetail {
                                             [showRefreshButton]="false"
                                         ></qc-validation-display>
                                     </div>
-
+                                    -->
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
                                             <div>
                                                 <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
                                             </div>
-                                            <input
-                                                class="border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                [ngClass]="getFieldInputClass(d.id, f.fieldKey)"
-                                                   [(ngModel)]="f._edit"
-                                                   (ngModelChange)="onFieldChange(d.id)"
-                                                   [ngModelOptions]="{standalone: true}"
-                                                   placeholder="Enter value..." />
+                                            <div class="relative w-full">
+                                                <input
+                                                    class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                    [ngClass]="getFieldInputClass(d.id, f.fieldKey)"
+                                                    [(ngModel)]="f._edit"
+                                                    (ngModelChange)="onFieldChange(d.id)"
+                                                    [ngModelOptions]="{ standalone: true }"
+                                                    placeholder="Enter value..."
+                                                />
+
+                                                <i
+                                                    class="absolute right-2 top-1/2 -translate-y-1/2 text-sm pointer-events-none"
+                                                    [ngClass]="getFieldStatusIconClass(d.id, f.fieldKey)"
+                                                ></i>
+                                            </div>
 
                                             <div *ngIf="getFieldMessages(d.id, f.fieldKey).length" class="text-xs space-y-1 mt-1">
                                                 <div
@@ -1178,6 +1187,8 @@ interface ShipmentDetail {
                                                                 class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider border-r border-neutral-200 last:border-r-0">
                                                                 {{ formatColumnName(col) }}
                                                             </th>
+                                                            <th class="px-2 py-3 text-right text-xs font-medium text-neutral-700 uppercase tracking-wider">
+                                                            </th>
                                                         </tr>
                                                     </thead>
                                                     <tbody class="bg-white divide-y divide-neutral-200">
@@ -1189,18 +1200,24 @@ interface ShipmentDetail {
                                                                 <td *ngFor="let col of getTableColumns(table._editRows)"
                                                                     class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
                                                                     <input
-                                                                           class="w-full border rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                                           [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
-                                                                           [(ngModel)]="row[col]"
-                                                                           (blur)="onTableCellChange(d.id)"
-                                                                           [ngModelOptions]="{standalone: true}"
-                                                                           placeholder="Enter value..." />
+                                                                        class="w-full border border-neutral-250 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                        [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
+                                                                        [(ngModel)]="row[col]"
+                                                                        (blur)="onTableCellChange(d.id)"
+                                                                        [ngModelOptions]="{ standalone: true }"
+                                                                        placeholder="Enter value..." />
+                                                                </td>
+                                                                <td class="px-2 py-2 text-right align-middle">
+                                                                    <i
+                                                                        class="text-sm"
+                                                                        [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, rowIdx)"
+                                                                    ></i>
                                                                 </td>
                                                             </tr>
                                                             <tr *ngIf="getTableRowMessages(d.id, table.tableName, rowIdx).length">
                                                                 <td
                                                                     class="px-4 pb-3"
-                                                                    [attr.colspan]="getTableColumns(table._editRows).length"
+                                                                    [attr.colspan]="getTableColumns(table._editRows).length + 1"
                                                                 >
                                                                     <div class="text-xs space-y-1 mt-1">
                                                                         <div
@@ -1220,12 +1237,14 @@ interface ShipmentDetail {
                                             <!-- Display as List (Array of Strings) -->
                                             <div *ngIf="isTableDataArrayOfStrings(table._editRows)" class="border border-neutral-200 rounded-lg bg-white">
                                                 <ul class="divide-y divide-neutral-200">
-                                                    <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors">
-                                                        <input class="w-full border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                    <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors flex items-center gap-2">
+                                                        <input class="flex-1 w-full border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                               [ngClass]="getTableCellInputClass(d.id, table.tableName, itemIdx, 'value')"
                                                                [(ngModel)]="table._editRows[itemIdx]"
                                                                (blur)="onTableCellChange(d.id)"
-                                                               [ngModelOptions]="{standalone: true}"
+                                                               [ngModelOptions]="{ standalone: true }"
                                                                placeholder="Enter value..." />
+                                                        <i class="text-sm" [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, itemIdx)"></i>
                                                     </li>
                                                 </ul>
                                             </div>
@@ -1655,9 +1674,19 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const hasError = msgs.some((m) => m.severity === 'error');
         const hasWarning = msgs.some((m) => m.severity === 'warning');
 
-        if (hasError) return 'border-red-400 ring-1 ring-red-300';
-        if (hasWarning) return 'border-yellow-400 ring-1 ring-yellow-300';
-        return 'border-neutral-250';
+        if (hasError) return 'bg-red-50';
+        if (hasWarning) return 'bg-yellow-50';
+        return '';
+    }
+
+    getFieldStatusIconClass(documentId: string, fieldKey: string): string {
+        const msgs = this.getFieldMessages(documentId, fieldKey);
+        const hasError = msgs.some((m) => m.severity === 'error');
+        const hasWarning = msgs.some((m) => m.severity === 'warning');
+
+        if (hasError) return 'pi pi-times-circle text-red-600';
+        if (hasWarning) return 'pi pi-exclamation-triangle text-yellow-600';
+        return 'pi pi-check-circle text-green-600';
     }
 
     getFieldMessageClass(severity: string): string {
@@ -1694,6 +1723,16 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return this.getFieldMessages(documentId, rowKey);
     }
 
+    getTableRowStatusIconClass(documentId: string, tableName: string, rowIdx: number): string {
+        const msgs = this.getTableRowMessages(documentId, tableName, rowIdx);
+        const hasError = msgs.some((m) => m.severity === 'error');
+        const hasWarning = msgs.some((m) => m.severity === 'warning');
+
+        if (hasError) return 'pi pi-times-circle text-red-600';
+        if (hasWarning) return 'pi pi-exclamation-triangle text-yellow-600';
+        return 'pi pi-check-circle text-green-600';
+    }
+
     getTableCellMessages(documentId: string, tableName: string, rowIdx: number, col: string): ValidationIssue[] {
         const rowKey = this.getTableRowFieldKey(tableName, rowIdx);
         const cellKey = this.getTableCellFieldKey(tableName, rowIdx, col);
@@ -1708,9 +1747,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const hasError = msgs.some((m) => m.severity === 'error');
         const hasWarning = msgs.some((m) => m.severity === 'warning');
 
-        if (hasError) return 'border-red-400 ring-1 ring-red-300';
-        if (hasWarning) return 'border-yellow-400 ring-1 ring-yellow-300';
-        return 'border-neutral-250';
+        if (hasError) return 'bg-red-50';
+        if (hasWarning) return 'bg-yellow-50';
+        return '';
     }
 
     ngOnDestroy(): void {

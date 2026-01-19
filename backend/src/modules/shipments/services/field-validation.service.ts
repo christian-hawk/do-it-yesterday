@@ -447,6 +447,76 @@ export class FieldValidationService {
         result: string,
         units?: string,
     ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } {
+        const clauses = this.splitSpecificationClauses(specification);
+        if (clauses.length > 1) {
+            const clauseComparisons = clauses.map((clause) =>
+                this.compareTestResultToSingleSpecificationClause(clause, result, units),
+            );
+
+            const confidenceRank = (c: 'high' | 'medium' | 'low') => (c === 'high' ? 3 : c === 'medium' ? 2 : 1);
+            const best = clauseComparisons
+                .slice()
+                .sort(
+                    (a, b) =>
+                        Number(b.isValid) - Number(a.isValid) ||
+                        confidenceRank(b.confidence) - confidenceRank(a.confidence),
+                )[0];
+
+            if (!best) {
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'test_specifications',
+                            message: 'No specification provided for validation.',
+                            autoFixable: false,
+                        },
+                    ],
+                    suggestions: ['Populate product testing requirements specification'],
+                };
+            }
+
+            if (best.isValid) {
+                return {
+                    ...best,
+                    suggestions: best.suggestions.length
+                        ? best.suggestions
+                        : ['Specification contains multiple clauses; at least one clause matched the result'],
+                };
+            }
+
+            return {
+                isValid: false,
+                confidence: best.confidence,
+                issues: best.issues.length
+                    ? best.issues
+                    : [
+                        {
+                            severity: 'error',
+                            field: 'test_result',
+                            message: 'Test result does not match any of the specification clauses.',
+                            expected: clauses.join(' OR '),
+                            actual: result,
+                            autoFixable: false,
+                        },
+                    ],
+                suggestions: [
+                    'Review the result against each specification clause',
+                    `Clauses: ${clauses.join(' | ')}`,
+                ],
+            };
+        }
+
+        return this.compareTestResultToSingleSpecificationClause(specification, result, units);
+    }
+
+    private compareTestResultToSingleSpecificationClause(
+        specification: string,
+        result: string,
+        units?: string,
+    ): { isValid: boolean; confidence: 'high' | 'medium' | 'low'; issues: ValidationIssue[]; suggestions: string[] } {
         const spec = this.normalizeSpecText(specification);
         const res = this.normalizeSpecText(result);
 
@@ -612,18 +682,16 @@ export class FieldValidationService {
 
         return {
             isValid: false,
-            confidence: 'high',
+            confidence: 'low',
             issues: [
                 {
-                    severity: 'error',
-                    field: 'test_result',
-                    message: 'Result does not meet the specification.',
-                    expected: specification,
-                    actual: result,
+                    severity: 'warning',
+                    field: 'test_specifications',
+                    message: 'No specification provided for validation.',
                     autoFixable: false,
                 },
             ],
-            suggestions: ['Confirm the specification type (numeric/textual) and review the result'],
+            suggestions: ['Populate product testing requirements specification'],
         };
     }
 
@@ -642,7 +710,7 @@ export class FieldValidationService {
             return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
         }
 
-        if (specNorm.includes(resNorm)) {
+        if (specNorm.includes(resNorm) || resNorm.includes(specNorm)) {
             return { isValid: true, confidence: 'high', issues: [], suggestions: [] };
         }
 
@@ -676,6 +744,60 @@ export class FieldValidationService {
         }
 
         return null;
+    }
+
+    private splitSpecificationClauses(specification: string): string[] {
+        const raw = String(specification || '').trim();
+        if (!raw) {
+            return [];
+        }
+
+        const firstPass = raw
+            .split(/[\n;]+/)
+            .map((x) => x.trim())
+            .filter(Boolean);
+
+        // Some specs contain multiple numeric constraints in a single string (e.g. release + shelf-life)
+        const constraintToken = /(?:^|\s)(?:NMT|NLT|≤|≥|<|>)/g;
+
+        const splitByConstraintTokens = (s: string): string[] => {
+            const indices: number[] = [];
+            const re = new RegExp(constraintToken);
+            let m: RegExpExecArray | null;
+            while ((m = re.exec(s)) !== null) {
+                indices.push(m.index);
+            }
+
+            if (indices.length <= 1) {
+                return [s.trim()].filter(Boolean);
+            }
+
+            const chunks: string[] = [];
+            for (let i = 0; i < indices.length; i++) {
+                const start = indices[i];
+                const end = i + 1 < indices.length ? indices[i + 1] : s.length;
+                const chunk = s.slice(start, end).trim();
+                if (chunk) {
+                    chunks.push(chunk);
+                }
+            }
+            return chunks;
+        };
+
+        const clauses: string[] = [];
+        for (const clause of firstPass) {
+            const tokenMatches = clause.match(constraintToken);
+            if ((tokenMatches?.length || 0) > 1) {
+                const chunks = splitByConstraintTokens(clause);
+                if (chunks.length > 1) {
+                    clauses.push(...chunks);
+                    continue;
+                }
+            }
+            clauses.push(clause);
+        }
+
+        return clauses.map((x) => x.trim()).filter(Boolean);
     }
 
     private parseTextOptions(specification: string): string[] {

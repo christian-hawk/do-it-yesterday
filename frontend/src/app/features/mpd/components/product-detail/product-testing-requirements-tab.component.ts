@@ -17,108 +17,74 @@ interface TestingRequirementWithOrganizationName extends ProductTestingRequireme
     standalone: true,
     imports: [CommonModule],
     template: `
-
         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc">
             <div *ngIf="isLoading()" class="flex justify-center py-8">
                 <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-500"></div>
             </div>
             <div *ngIf="!isLoading()">
-                <div *ngIf="testingRequirements().length > 0; else noRequirements" class="divide-y divide-gray-200">
-                    <div *ngFor="let requirement of testingRequirements()" class="p-6">
-                        <div class="mb-4">
-                            <h4 class="text-lg font-semibold text-gray-900">{{ requirement.testMethod }}</h4>
-                            <div class="flex gap-4 mt-2">
-                                <span
-                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
-                                    [class]="
-                                        requirement.isRequired
-                                            ? 'bg-green-100 text-green-800'
-                                            : 'bg-gray-100 text-gray-800'
-                                    "
-                                >
-                                    {{ requirement.isRequired ? 'Required' : 'Optional' }}
-                                </span>
-                                <span
-                                    *ngIf="requirement.uicRequired"
-                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800"
-                                >
-                                    UIC Required
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Frequency</label>
-                                <div class="text-gray-900">{{ requirement.frequency || 'Not specified' }}</div>
-                            </div>
-
-                            <div *ngIf="requirement.testDescription">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Description</label>
-                                <div class="text-gray-900">{{ requirement.testDescription }}</div>
-                            </div>
-
-                            <div *ngIf="getTestSpecifications(requirement)" class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Specifications</label>
-                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
-                                    {{ getTestSpecifications(requirement) }}
-                                </div>
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Testing Organization</label>
-                                <div class="text-gray-900">
-                                    {{
-                                        requirement.organizationName ||
-                                            requirement.testingOrganizationId ||
-                                            'Not specified'
-                                    }}
-                                </div>
-                            </div>
-                            <div *ngIf="requirement.uiCertExpiryDate">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">UI Cert Expiry Date</label>
-                                <div class="text-gray-900">{{ requirement.uiCertExpiryDate | date: 'mediumDate' }}</div>
-                            </div>
-                            <div *ngIf="requirement.certificateValidationDate">
-                                <label class="block text-sm font-medium text-gray-700 mb-1"
-                                    >Certificate Validation Date</label
-                                >
-                                <div class="text-gray-900">
-                                    {{ requirement.certificateValidationDate | date: 'mediumDate' }}
-                                </div>
-                            </div>
-                            <div *ngIf="requirement.testRevision">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Revision</label>
-                                <div class="text-gray-900">{{ requirement.testRevision }}</div>
-                            </div>
-                            <div *ngIf="requirement.testValidation">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Validation</label>
-                                <div class="text-gray-900">{{ requirement.testValidation }}</div>
-                            </div>
-                            <div *ngIf="requirement.testValidationApprovalDate">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Test Validation Approval Date</label>
-                                <div class="text-gray-900">
-                                    {{ requirement.testValidationApprovalDate | date: 'mediumDate' }}
-                                </div>
-                            </div>
-                            <div *ngIf="requirement.uicExemptReason" class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">UIC Exempt Reason</label>
-                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
-                                    {{ requirement.uicExemptReason }}
-                                </div>
-                            </div>
-                            <div *ngIf="requirement.exemptionNotes" class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Exemption Notes</label>
-                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
-                                    {{ requirement.exemptionNotes }}
-                                </div>
-                            </div>
-                            <div *ngIf="requirement.comments" class="md:col-span-2">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Comments</label>
-                                <div class="bg-gray-50 p-3 rounded border border-gray-200 whitespace-pre-wrap">
-                                    {{ requirement.comments }}
-                                </div>
-                            </div>
-                        </div>
+                <div *ngIf="testingRequirements().length > 0; else noRequirements">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Method
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Parameter (Description)
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Specification
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Test Revision
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Test Validation
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Validation Approval Date
+                                    </th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        Comments
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr *ngFor="let requirement of testingRequirements()" class="hover:bg-gray-50">
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="text-sm font-medium text-gray-900">{{ requirement.testMethod }}</div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm text-gray-900">
+                                            {{ requirement.testDescription || '—' }}
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm text-gray-900 whitespace-pre-wrap" *ngIf="getTestSpecifications(requirement)">
+                                            {{ getTestSpecifications(requirement) }}
+                                        </div>
+                                        <div class="text-sm text-gray-400" *ngIf="!getTestSpecifications(requirement)">
+                                            —
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm text-gray-900">{{ requirement.testRevision || '—' }}</div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm text-gray-900">{{ requirement.testValidation || '—' }}</div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm text-gray-900">
+                                            {{ requirement.testValidationApprovalDate ? (requirement.testValidationApprovalDate | date: 'mediumDate') : '—' }}
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="text-sm text-gray-900 whitespace-pre-wrap">{{ requirement.comments || '—' }}</div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
                 <ng-template #noRequirements>

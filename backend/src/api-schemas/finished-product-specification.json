@@ -59,22 +59,44 @@
                 "properties": {
                     "matched_test_method": {
                         "type": "string",
-                        "description": "The exact test_method value from expected_test_methods that this extraction matches to. This is the primary key for updating the database.",
-                        "examples": ["WSM#4", "PF001_06_01", "ISO-12345"]
+                        "description": "The exact test_method value from expected_test_methods that this extraction matches to. This is the part of the primary key for updating the database.",
+                        "examples": [
+                            "WSM#4",
+                            "PF001_06_01",
+                            "ISO-12345"
+                        ]
+                    },
+                    "matched_test_description": {
+                        "type": "string",
+                        "description": "The exact test_description value from expected_test_methods that this extraction matches to. This is the part of theprimary key for updating the database.",
+                        "examples": [
+                            "Appearance",
+                            "pH",
+                            "% Iodine"
+                        ]
                     },
                     "extracted_test_method_text": {
                         "type": "string",
                         "description": "The actual text found in the PDF for the test method column (may differ slightly from matched_test_method due to formatting).",
-                        "examples": ["WSM #4", "WSM-004", "Method 4"]
+                        "examples": [
+                            "WSM #4",
+                            "WSM-004",
+                            "Method 4"
+                        ]
                     },
                     "extracted_parameter_text": {
                         "type": "string",
                         "description": "The actual text found in the PDF for the parameter/test description column.",
-                        "examples": ["Appearance", "pH", "% Iodine", "Iodine Content"]
+                        "examples": [
+                            "Appearance",
+                            "pH",
+                            "% Iodine",
+                            "Iodine Content"
+                        ]
                     },
                     "specification": {
                         "type": "string",
-                        "description": "The specification value extracted from the PDF (e.g., 'Viscous Liquid', '3.9 to 5.9', '0.8 - 1.2%'). This is the target value we want to store.",
+                        "description": "The specification value extracted from the PDF (e.g., 'Viscous Liquid', '3.9 to 5.9', '0.8 - 1.2%'). This is the target value we want to store. If the row contains multiple specification values (e.g., different conditions such as release and shelf-life), return ALL values in the order they appear, separated by a semicolon ';'. Do NOT summarize, merge, or normalize values. Preserve symbols, units, and parenthetical notes exactly as written.",
                         "aliases": [
                             "Specified Range",
                             "Min",
@@ -90,7 +112,11 @@
                         "description": "Confidence score for this match between 0.0 and 1.0. Use lower confidence if the match is ambiguous or if the text is unclear.",
                         "minimum": 0,
                         "maximum": 1,
-                        "examples": [0.95, 0.85, 0.60]
+                        "examples": [
+                            0.95,
+                            0.85,
+                            0.60
+                        ]
                     },
                     "notes": {
                         "type": "string",

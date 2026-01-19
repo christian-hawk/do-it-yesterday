@@ -11,7 +11,7 @@ import {
     signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -24,7 +24,6 @@ import {
     ProductTestingRequirementsResponseDto,
     ProductTestingRequirementsService,
 } from '@/app/core/services/product-testing-requirements.service';
-import { OrganizationResponseDto } from '@qc/shared/dto';
 import {
     AddTestingRequirementDialogComponent,
     TestingRequirementData,
@@ -63,9 +62,9 @@ import {
                         <th>Test Method</th>
                         <th>Test Description</th>
                         <th>Test Specifications</th>
-                        <th>Required</th>
-                        <th>Frequency</th>
-                        <th>UIC Required</th>
+                        <th>Test Revision</th>
+                        <th>Test Validation</th>
+                        <th>Comments</th>
                         <th class="w-30">Actions</th>
                     </tr>
                 </ng-template>
@@ -74,9 +73,9 @@ import {
                         <td>{{ item.testMethod || '-' }}</td>
                         <td>{{ item.testDescription || '-' }}</td>
                         <td>{{ getTestSpecifications(item) || '-' }}</td>
-                        <td>{{ item.isRequired ? 'Yes' : 'No' }}</td>
-                        <td>{{ item.frequency || '-' }}</td>
-                        <td>{{ item.uicRequired ? 'Yes' : 'No' }}</td>
+                        <td>{{ item.testRevision || '-' }}</td>
+                        <td>{{ item.testValidation || '-' }}</td>
+                        <td>{{ item.comments || '-' }}</td>
                         <td>
                             <p-button
                                 icon="pi pi-pencil"
@@ -95,7 +94,7 @@ import {
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="8" class="text-center p-4 text-gray-500">No testing requirements defined yet</td>
+                        <td colspan="7" class="text-center p-4 text-gray-500">No testing requirements defined yet</td>
                     </tr>
                 </ng-template>
             </p-table>
@@ -171,17 +170,11 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testMethod: data.testMethod,
                     testDescription: data.testDescription || undefined,
                     testSpecifications: data.testSpecifications || undefined,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || '',
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || '',
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
+                    isRequired: true,
+                    uicRequired: false,
                     testRevision: data.testRevision || undefined,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    exemptionNotes: data.exemptionNotes || '',
                     comments: data.comments || '',
                     createdAt: new Date(),
                     updatedAt: new Date(),
@@ -198,17 +191,11 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testMethod: data.testMethod,
                     testDescription: data.testDescription || undefined,
                     testSpecifications: data.testSpecifications || undefined,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || undefined,
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || undefined,
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
+                    isRequired: true,
+                    uicRequired: false,
                     testRevision: data.testRevision || undefined,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    exemptionNotes: data.exemptionNotes || undefined,
                     comments: data.comments || undefined,
                     createdAt: new Date(),
                     updatedAt: new Date(),
@@ -221,17 +208,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testMethod: data.testMethod,
                     testDescription: data.testDescription || undefined,
                     testSpecifications: data.testSpecifications || undefined,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || undefined,
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || undefined,
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
                     testRevision: data.testRevision || undefined,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    exemptionNotes: data.exemptionNotes || undefined,
                     comments: data.comments || undefined,
                 };
 
@@ -279,17 +258,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testMethod: data.testMethod,
                     testDescription: data.testDescription || undefined,
                     testSpecifications: data.testSpecifications || undefined,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || '',
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || '',
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
                     testRevision: data.testRevision || undefined,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    exemptionNotes: data.exemptionNotes || '',
                     comments: data.comments || '',
                     updatedAt: new Date(),
                 };
@@ -308,17 +279,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testMethod: data.testMethod,
                     testDescription: data.testDescription || undefined,
                     testSpecifications: data.testSpecifications || undefined,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || undefined,
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || undefined,
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
                     testRevision: data.testRevision || undefined,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    exemptionNotes: data.exemptionNotes || undefined,
                     comments: data.comments || undefined,
                     updatedAt: new Date(),
                 };
@@ -331,17 +294,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     testMethod: data.testMethod,
                     testDescription: data.testDescription || undefined,
                     testSpecifications: data.testSpecifications || undefined,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || undefined,
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || undefined,
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
                     testRevision: data.testRevision || undefined,
                     testValidation: data.testValidation || undefined,
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    exemptionNotes: data.exemptionNotes || undefined,
                     comments: data.comments || undefined,
                 };
 
