@@ -100,14 +100,34 @@ interface SystemMetric {
                 <div class="bg-white border border-neutral-150 rounded-xl p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-gray-800 mb-4">System Activity Trend</h3>
                     <div style="height: 280px">
-                        <p-chart type="line" [data]="activityChart()" [options]="lineChartOptions" />
+                        @if (activityChart()) {
+                            <p-chart type="line" [data]="activityChart()" [options]="lineChartOptions" />
+                        } @else {
+                            <div class="flex items-center justify-center h-full text-gray-400">
+                                <div class="text-center">
+                                    <i class="pi pi-chart-line text-4xl mb-3 block"></i>
+                                    <p class="text-sm">Activity data not available</p>
+                                    <p class="text-xs mt-1">Backend implementation required</p>
+                                </div>
+                            </div>
+                        }
                     </div>
                 </div>
 
                 <div class="bg-white border border-neutral-150 rounded-xl p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-gray-800 mb-4">Resource Distribution</h3>
                     <div style="height: 280px">
-                        <p-chart type="doughnut" [data]="resourceChart()" [options]="pieChartOptions" />
+                        @if (resourceChart()) {
+                            <p-chart type="doughnut" [data]="resourceChart()" [options]="pieChartOptions" />
+                        } @else {
+                            <div class="flex items-center justify-center h-full text-gray-400">
+                                <div class="text-center">
+                                    <i class="pi pi-chart-pie text-4xl mb-3 block"></i>
+                                    <p class="text-sm">Resource data not available</p>
+                                    <p class="text-xs mt-1">Backend implementation required</p>
+                                </div>
+                            </div>
+                        }
                     </div>
                 </div>
             </div>
@@ -156,7 +176,7 @@ interface SystemMetric {
                                 <div>
                                     <div class="flex items-center justify-between mb-2">
                                         <span class="text-sm font-medium text-gray-700">{{ health.name }}</span>
-                                        <span 
+                                        <span
                                             class="text-sm font-semibold"
                                             [ngClass]="{
                                                 'text-emerald-600': health.status === 'healthy',
@@ -167,8 +187,8 @@ interface SystemMetric {
                                             {{ health.value }}%
                                         </span>
                                     </div>
-                                    <p-progressBar 
-                                        [value]="health.value" 
+                                    <p-progressBar
+                                        [value]="health.value"
                                         [showValue]="false"
                                         styleClass="h-2"
                                         [ngClass]="{
@@ -177,6 +197,13 @@ interface SystemMetric {
                                             'health-critical': health.status === 'critical'
                                         }"
                                     />
+                                </div>
+                            }
+                            @if (systemHealth().length === 0) {
+                                <div class="text-center py-8 text-gray-400">
+                                    <i class="pi pi-heart text-3xl mb-2 block"></i>
+                                    <p class="text-sm">Health monitoring not available</p>
+                                    <p class="text-xs mt-1">Backend implementation required</p>
                                 </div>
                             }
                         </div>
@@ -255,27 +282,17 @@ export class SystemDashboardComponent implements OnInit {
     ]);
 
     recentActivity = signal<{ id: string; type: string; description: string; user: string; timestamp: string }[]>([]);
-    
-    systemHealth = signal<{ name: string; value: number; status: 'healthy' | 'warning' | 'critical' }[]>([
-        { name: 'Database Connection', value: 100, status: 'healthy' },
-        { name: 'API Response Time', value: 95, status: 'healthy' },
-        { name: 'Document Processing', value: 88, status: 'healthy' },
-        { name: 'Storage Capacity', value: 72, status: 'warning' },
-    ]);
 
-    // Chart data
-    activityChart = signal({
-        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-        datasets: [
-            { label: 'Shipments', data: [3, 5, 2, 4, 6, 2, 1], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', tension: 0.3, fill: true },
-            { label: 'Audit Events', data: [12, 18, 15, 22, 20, 8, 5], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.1)', tension: 0.3, fill: true }
-        ]
-    });
+    // System health monitoring - requires backend implementation
+    // TODO: Implement GET /api/v1/system/health endpoint
+    systemHealth = signal<{ name: string; value: number; status: 'healthy' | 'warning' | 'critical' }[]>([]);
 
-    resourceChart = signal({
-        labels: ['Products', 'Organizations', 'Shipments', 'Users'],
-        datasets: [{ data: [13, 48, 7, 11], backgroundColor: ['#22c55e', '#3b82f6', '#f59e0b', '#8b5cf6'], borderWidth: 0 }]
-    });
+    // Chart data - requires backend implementation
+    // TODO: Implement GET /api/v1/system/activity endpoint for activity trends
+    activityChart = signal<any>(null);
+
+    // Resource distribution - requires backend implementation
+    resourceChart = signal<any>(null);
 
     lineChartOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' as const } }, scales: { y: { beginAtZero: true, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } } };
     pieChartOptions = { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right' as const, labels: { usePointStyle: true, padding: 12 } } } };

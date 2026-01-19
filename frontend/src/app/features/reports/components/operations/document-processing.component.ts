@@ -172,35 +172,31 @@ interface ProcessingJob {
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
                 <div class="lg:col-span-2 bg-white border border-neutral-150 rounded-lg p-6 shadow-sm">
                     <h3 class="text-lg font-semibold text-gray-800 mb-4">Processing Performance</h3>
-                    <div class="flex items-center gap-8">
-                        <div class="text-center">
-                            <p class="text-4xl font-bold text-blue-600">{{ stats().avgProcessingTime }}s</p>
-                            <p class="text-sm text-gray-500 mt-1">Avg Processing Time</p>
-                        </div>
-                        <div class="flex-1 space-y-3">
-                            <div>
-                                <div class="flex justify-between text-sm mb-1">
-                                    <span class="text-gray-600">CoA Documents</span>
-                                    <span class="font-medium">3.2s avg</span>
-                                </div>
-                                <p-progressBar [value]="65" [showValue]="false" styleClass="h-2" />
+                    @if (stats().avgProcessingTime > 0) {
+                        <div class="flex items-center gap-8">
+                            <div class="text-center">
+                                <p class="text-4xl font-bold text-blue-600">{{ stats().avgProcessingTime }}s</p>
+                                <p class="text-sm text-gray-500 mt-1">Avg Processing Time</p>
                             </div>
-                            <div>
-                                <div class="flex justify-between text-sm mb-1">
-                                    <span class="text-gray-600">Batch Certificates</span>
-                                    <span class="font-medium">4.1s avg</span>
-                                </div>
-                                <p-progressBar [value]="82" [showValue]="false" styleClass="h-2" />
-                            </div>
-                            <div>
-                                <div class="flex justify-between text-sm mb-1">
-                                    <span class="text-gray-600">Health Group Letters</span>
-                                    <span class="font-medium">2.8s avg</span>
-                                </div>
-                                <p-progressBar [value]="56" [showValue]="false" styleClass="h-2" />
+                            <div class="flex-1 space-y-3">
+                                @for (docType of getDocTypePerformance(); track docType.type) {
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span class="text-gray-600">{{ docType.label }}</span>
+                                            <span class="font-medium">{{ docType.avgTime }}s avg</span>
+                                        </div>
+                                        <p-progressBar [value]="docType.percentage" [showValue]="false" styleClass="h-2" />
+                                    </div>
+                                }
                             </div>
                         </div>
-                    </div>
+                    } @else {
+                        <div class="text-center py-8 text-gray-400">
+                            <i class="pi pi-clock text-4xl mb-3 block"></i>
+                            <p class="text-sm">Processing time data not available</p>
+                            <p class="text-xs mt-1">Backend implementation required</p>
+                        </div>
+                    }
                 </div>
 
                 <div class="bg-white border border-neutral-150 rounded-lg p-6 shadow-sm">
@@ -489,9 +485,43 @@ export class DocumentProcessingComponent implements OnInit {
         this.jobs().filter((j) => j.confidence !== null && j.confidence >= 70 && j.confidence < 90).length
     );
 
-    lowConfidenceCount = computed(() => 
+    lowConfidenceCount = computed(() =>
         this.jobs().filter((j) => j.confidence !== null && j.confidence < 70).length
     );
+
+    getDocTypePerformance(): { type: string; label: string; avgTime: number; percentage: number }[] {
+        const jobs = this.jobs().filter((j) => j.processingTime !== null);
+        if (jobs.length === 0) return [];
+
+        const typeGroups: Record<string, { times: number[]; label: string }> = {};
+
+        jobs.forEach((j) => {
+            if (!typeGroups[j.documentType]) {
+                typeGroups[j.documentType] = { times: [], label: this.formatDocType(j.documentType) };
+            }
+            if (j.processingTime) {
+                typeGroups[j.documentType].times.push(j.processingTime);
+            }
+        });
+
+        const results = Object.entries(typeGroups).map(([type, data]) => {
+            const avgTime = data.times.reduce((sum, t) => sum + t, 0) / data.times.length;
+            return {
+                type,
+                label: data.label,
+                avgTime: Math.round(avgTime * 10) / 10,
+                percentage: 0
+            };
+        });
+
+        // Calculate percentage relative to max time
+        const maxTime = Math.max(...results.map((r) => r.avgTime));
+        results.forEach((r) => {
+            r.percentage = maxTime > 0 ? Math.round((r.avgTime / maxTime) * 100) : 0;
+        });
+
+        return results.slice(0, 5); // Top 5 document types
+    }
 
     constructor() {
         this.filterForm = this.fb.group({
@@ -534,8 +564,13 @@ export class DocumentProcessingComponent implements OnInit {
                                     documentType: docType.toUpperCase(),
                                     shipmentRef: shipment.shipmentRef || shipment.id,
                                     status: hasDoc ? 'completed' : 'pending',
-                                    confidence: hasDoc ? Math.floor(Math.random() * 20) + 80 : null, // Simulated
-                                    processingTime: hasDoc ? Math.floor(Math.random() * 5) + 2 : null, // Simulated
+                                    // TODO: Backend - Track ML confidence scores in shipment_documents table
+                                    // ALTER TABLE shipment_documents ADD COLUMN ml_confidence DECIMAL(5,4)
+                                    confidence: null,
+                                    // TODO: Backend - Track processing times in shipment_documents table
+                                    // ALTER TABLE shipment_documents ADD COLUMN ocr_processing_time_seconds DECIMAL(10,3)
+                                    // ALTER TABLE shipment_documents ADD COLUMN llm_processing_time_seconds DECIMAL(10,3)
+                                    processingTime: null,
                                     createdAt: shipment.createdAt,
                                     completedAt: hasDoc ? shipment.updatedAt : null,
                                     errorMessage: null,
