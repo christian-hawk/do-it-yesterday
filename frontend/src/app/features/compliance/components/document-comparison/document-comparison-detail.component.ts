@@ -49,9 +49,8 @@ import { HeaderComponent } from '@/app/shared/components';
                             <i class="pi pi-sparkles text-white text-xl"></i>
                         </div>
                         <div class="flex-1">
-                            <h3 class="text-lg font-semibold text-gray-900 mb-2 flex items-center gap-2">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-2">
                                 AI-Powered Analysis
-                                <span class="text-xs bg-lime-100 text-lime-700 px-2 py-1 rounded-full font-medium">Powered by Gemini 2.0 Flash</span>
                             </h3>
                             <p class="text-gray-700 leading-relaxed">{{ comparisonResult()!.aiSummary }}</p>
 
