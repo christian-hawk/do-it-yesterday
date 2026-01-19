@@ -10,6 +10,7 @@ import { ProgressBarModule } from 'primeng/progressbar';
 import { ChartModule } from 'primeng/chart';
 import { HeaderComponent } from '@/app/shared/components';
 import { ProductService, OrganizationService, ReportsService, AuditLogService } from '@/app/core/services';
+import { SystemMetricsService } from '@/app/core/services/system-metrics.service';
 
 interface SystemMetric {
     label: string;
@@ -270,6 +271,7 @@ export class SystemDashboardComponent implements OnInit {
     private organizationService = inject(OrganizationService);
     private reportsService = inject(ReportsService);
     private auditLogService = inject(AuditLogService);
+    private systemMetricsService = inject(SystemMetricsService);
     private messageService = inject(MessageService);
 
     loading = signal(false);
@@ -283,15 +285,13 @@ export class SystemDashboardComponent implements OnInit {
 
     recentActivity = signal<{ id: string; type: string; description: string; user: string; timestamp: string }[]>([]);
 
-    // System health monitoring - requires backend implementation
-    // TODO: Implement GET /api/v1/system/health endpoint
+    // System health monitoring
     systemHealth = signal<{ name: string; value: number; status: 'healthy' | 'warning' | 'critical' }[]>([]);
 
-    // Chart data - requires backend implementation
-    // TODO: Implement GET /api/v1/system/activity endpoint for activity trends
+    // Chart data
     activityChart = signal<any>(null);
 
-    // Resource distribution - requires backend implementation
+    // Resource distribution
     resourceChart = signal<any>(null);
 
     lineChartOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' as const } }, scales: { y: { beginAtZero: true, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } } };
@@ -308,13 +308,16 @@ export class SystemDashboardComponent implements OnInit {
             shipments: this.reportsService.getShipmentStatusDashboard(),
             products: this.productService.getAllProducts(),
             organizations: this.organizationService.getAllOrganizations(),
+            systemHealth: this.systemMetricsService.getSystemHealth(),
+            systemActivity: this.systemMetricsService.getSystemActivity(),
+            resourceDistribution: this.systemMetricsService.getResourceDistribution(),
         }).subscribe({
-            next: ({ shipments, products, organizations }) => {
+            next: ({ shipments, products, organizations, systemHealth, systemActivity, resourceDistribution }) => {
                 // Load audit logs separately since it returns a Promise
                 this.auditLogService.getAllAuditLogs(100, 0).then((auditLogs) => {
                     const oneDayAgo = new Date();
                     oneDayAgo.setDate(oneDayAgo.getDate() - 1);
-                    const recentAuditCount = auditLogs.filter((log) => 
+                    const recentAuditCount = auditLogs.filter((log) =>
                         new Date(log.createdAt) > oneDayAgo
                     ).length;
 
@@ -363,6 +366,54 @@ export class SystemDashboardComponent implements OnInit {
                             timestamp: log.createdAt,
                         }))
                     );
+
+                    // Set system health data
+                    const healthStatus = (status: string) => status === 'healthy' ? 'healthy' : status === 'degraded' ? 'warning' : 'critical';
+                    this.systemHealth.set([
+                        {
+                            name: 'Database Connection',
+                            value: systemHealth.database.percentage,
+                            status: healthStatus(systemHealth.database.status),
+                        },
+                        {
+                            name: 'API Response Time',
+                            value: systemHealth.api.percentage,
+                            status: healthStatus(systemHealth.api.status),
+                        },
+                        {
+                            name: 'Document Processing',
+                            value: systemHealth.documentProcessing.percentage,
+                            status: healthStatus(systemHealth.documentProcessing.status),
+                        },
+                        {
+                            name: 'Storage Capacity',
+                            value: systemHealth.storage.percentage,
+                            status: systemHealth.storage.percentage >= 90 ? 'critical' : systemHealth.storage.percentage >= 75 ? 'warning' : 'healthy',
+                        },
+                    ]);
+
+                    // Set activity chart data
+                    this.activityChart.set({
+                        labels: systemActivity.labels,
+                        datasets: systemActivity.datasets.map((ds, idx) => ({
+                            label: ds.label,
+                            data: ds.data,
+                            borderColor: idx === 0 ? '#3b82f6' : '#8b5cf6',
+                            backgroundColor: idx === 0 ? 'rgba(59, 130, 246, 0.1)' : 'rgba(139, 92, 246, 0.1)',
+                            tension: 0.3,
+                            fill: true,
+                        })),
+                    });
+
+                    // Set resource chart data
+                    this.resourceChart.set({
+                        labels: resourceDistribution.labels,
+                        datasets: [{
+                            data: resourceDistribution.datasets[0].data,
+                            backgroundColor: ['#10b981', '#6366f1', '#3b82f6'],
+                            borderWidth: 0,
+                        }],
+                    });
 
                     this.loading.set(false);
                 }).catch(() => {

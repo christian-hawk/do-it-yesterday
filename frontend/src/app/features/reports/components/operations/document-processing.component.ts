@@ -547,16 +547,39 @@ export class DocumentProcessingComponent implements OnInit {
             next: (shipments) => {
                 // Generate processing jobs from shipment documents
                 const processingJobs: ProcessingJob[] = [];
-                
+
                 shipments.forEach((shipment) => {
-                    if (shipment.documentProvisions) {
+                    // Use real document data from backend if available
+                    if (shipment.documents && shipment.documents.length > 0) {
+                        shipment.documents.forEach((doc: any) => {
+                            const status = doc.parseStatus === 'Parsed' ? 'completed' :
+                                         doc.parseStatus === 'Parsing' ? 'processing' :
+                                         doc.parseStatus === 'Failed' ? 'failed' : 'pending';
+
+                            // Convert confidence from 0-1 range to 0-100 percentage
+                            const confidencePercent = doc.confidence ? Math.round(doc.confidence * 100) : null;
+
+                            processingJobs.push({
+                                id: doc.id,
+                                documentType: doc.type.toUpperCase(),
+                                shipmentRef: shipment.shipmentRef || shipment.id,
+                                status,
+                                confidence: confidencePercent,
+                                processingTime: doc.processingTimeSeconds,
+                                createdAt: doc.uploadedAt || shipment.createdAt,
+                                completedAt: doc.parsedAt,
+                                errorMessage: null,
+                            });
+                        });
+                    } else if (shipment.documentProvisions) {
+                        // Fallback to document provisions if documents array not available
                         const provisions = shipment.documentProvisions;
                         const docTypes = ['fab_coa', 'fab_coc', 'fab_com', 'batch_certificate', 'executed_batch_record', 'hc_group2', 'hc_group3', 'hc_group4'];
-                        
+
                         docTypes.forEach((docType) => {
                             const statusKey = `${docType}_status` as keyof typeof provisions;
                             const docIdKey = `${docType}_document_id` as keyof typeof provisions;
-                            
+
                             if (provisions[statusKey] === 'Yes') {
                                 const hasDoc = !!provisions[docIdKey];
                                 processingJobs.push({
@@ -564,12 +587,7 @@ export class DocumentProcessingComponent implements OnInit {
                                     documentType: docType.toUpperCase(),
                                     shipmentRef: shipment.shipmentRef || shipment.id,
                                     status: hasDoc ? 'completed' : 'pending',
-                                    // TODO: Backend - Track ML confidence scores in shipment_documents table
-                                    // ALTER TABLE shipment_documents ADD COLUMN ml_confidence DECIMAL(5,4)
                                     confidence: null,
-                                    // TODO: Backend - Track processing times in shipment_documents table
-                                    // ALTER TABLE shipment_documents ADD COLUMN ocr_processing_time_seconds DECIMAL(10,3)
-                                    // ALTER TABLE shipment_documents ADD COLUMN llm_processing_time_seconds DECIMAL(10,3)
                                     processingTime: null,
                                     createdAt: shipment.createdAt,
                                     completedAt: hasDoc ? shipment.updatedAt : null,
