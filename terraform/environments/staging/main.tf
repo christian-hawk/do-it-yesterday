@@ -57,7 +57,7 @@ module "ecr" {
   source = "../../modules/ecr"
 
   scan_on_push = true
-  repositories = ["qc/api", "qc/frontend", "qc/docs"]
+  repositories = ["qc/api", "qc/frontend", "qc/docs", "qc/ai-tests"]
 
   additional_tags = var.additional_tags
 }
@@ -98,12 +98,12 @@ module "security_groups" {
           protocol    = "tcp"
           cidr_blocks = [var.vpc_cidr]
         },
-        # {
-        #   from_port   = 6379                # Redis Traffic
-        #   to_port     = 6379
-        #   protocol    = "tcp"
-        #   cidr_blocks = [var.vpc_cidr]
-        # },
+        {
+          from_port   = 9999                # ai monitor
+          to_port     = 9999
+          protocol    = "tcp"
+          cidr_blocks = [var.vpc_cidr]
+        },
       ]
       egress_rules = [
         {
@@ -159,6 +159,12 @@ module "security_groups" {
         {
           from_port   = 443
           to_port     = 443
+          protocol    = "tcp"
+          cidr_blocks = ["0.0.0.0/0"] # All HTTPS
+        },
+        {
+          from_port   = 1443
+          to_port     = 1443
           protocol    = "tcp"
           cidr_blocks = ["0.0.0.0/0"] # All HTTPS
         }
@@ -612,9 +618,44 @@ module "pdf_parser_monitoring" {
   environment = var.environment
   region      = var.region
 
-  state_machine_arn     = module.pdf_parser.state_machine_arn
+  state_machine_arn     = module.pdf_parser.ocr_llm_state_machine_arn
   dynamodb_table_name   = module.pdf_parser.jobs_table_name
   lambda_function_names = module.pdf_parser.lambda_function_names
 
   additional_tags = var.additional_tags
+}
+
+
+module "ai_monitor" {
+  source = "../../modules/ai-monitor"
+
+  ecs_cluster_arn = module.ecs.ecs_cluster_arn
+  alb_arn         = module.ecs.alb_arn
+  route53_zone_name = "onteammateai.com"
+  route53_zone_id   = "Z103878220CSPR27K8YKB"
+  host_name         = "ai-monitor"
+  certificate_arn = module.acm.certificate_arn
+  listener_port   = 1443
+  environment     = var.environment
+  name            = var.name
+  sns_emails      = ["injedm@gmail.com"]
+  ecr_image_url   = "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.region}.amazonaws.com/qc/ai-tests:latest"
+  schedule_cron   = "cron(0 12 * * ? *)" # daily at 12:00 UTC
+  vpc_id          = module.vpc.vpc_id
+  subnets         = module.vpc.subnet_ids_private
+  security_groups = [module.security_groups.security_group_info["ecs_security_group"].id]
+  container_port  = 9999
+  desired_count   = 1
+  alb_rule_priority = 1200
+  alb_security_group_id = module.security_groups.security_group_info["ecs_load_balancer_security_group"].id
+  env_vars = {
+    AWS_REGION = var.region,
+    USE_NGROK = "false",
+    WEBHOOK_URL = "ai-monitor-webhook-url-placeholder",
+    WEBHOOK_PUBLIC_URL = "https://${var.environment}-${var.name}-ai-monitor.onteammateai.com:1443/",
+    PYTEST_HTTPSERVER_PORT = "9999",
+    BUCKET_NAME = "${var.environment}-${var.name}-pdf-parser",
+    JOBS_TABLE_NAME = module.pdf_parser.jobs_table_name,
+    API_BASE_URL = module.pdf_parser.api_handler_function_url,
+  }
 }
