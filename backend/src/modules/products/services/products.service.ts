@@ -1,8 +1,16 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
-import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository } from '../repositories';
+import {
+    CreateApprovedCarrierRequestDto,
+    PaginationQueryDto,
+    UpdateApprovedCarrierRequestDto,
+} from '@qc/shared/dto/backend';
+import {
+    ProductRepository,
+    MpdDocumentsRepository,
+    FinishedProductSpecificationDocumentsRepository,
+} from '../repositories';
 import { ProductEntity, ProductOrganizationRoleEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
 import { OrganizationService } from '@qc/modules/organizations';
@@ -22,18 +30,18 @@ export class ProductService {
         type: OrganizationType;
         isPrimaryDefault?: boolean;
     }> = [
-            { field: 'api_sites', type: OrganizationType.API_SITE },
-            { field: 'fabricators', type: OrganizationType.FABRICATOR },
-            { field: 'primary_packagers', type: OrganizationType.PRIMARY_PACKAGER, isPrimaryDefault: true },
-            { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
-            { field: 'labellers', type: OrganizationType.LABELLER },
-            { field: 'finished_product_testers', type: OrganizationType.TESTER, isPrimaryDefault: true },
-            { field: 'identity_testers', type: OrganizationType.TESTER },
-            { field: 'microbial_testers', type: OrganizationType.TESTER },
-            { field: 'canadian_labs', type: OrganizationType.TESTER },
-            { field: 'confirmatory_testers', type: OrganizationType.TESTER },
-            { field: 'stability_testers', type: OrganizationType.TESTER },
-        ];
+        { field: 'api_sites', type: OrganizationType.API_SITE },
+        { field: 'fabricators', type: OrganizationType.FABRICATOR },
+        { field: 'primary_packagers', type: OrganizationType.PRIMARY_PACKAGER, isPrimaryDefault: true },
+        { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
+        { field: 'labellers', type: OrganizationType.LABELLER },
+        { field: 'finished_product_testers', type: OrganizationType.TESTER, isPrimaryDefault: true },
+        { field: 'identity_testers', type: OrganizationType.TESTER },
+        { field: 'microbial_testers', type: OrganizationType.TESTER },
+        { field: 'canadian_labs', type: OrganizationType.TESTER },
+        { field: 'confirmatory_testers', type: OrganizationType.TESTER },
+        { field: 'stability_testers', type: OrganizationType.TESTER },
+    ];
 
     constructor(
         private readonly productRepository: ProductRepository,
@@ -45,7 +53,7 @@ export class ProductService {
         private readonly mlPipelineService: MLPipelineService,
         @InjectRepository(ProductOrganizationRoleEntity)
         private readonly productOrganizationRoleRepository: Repository<ProductOrganizationRoleEntity>,
-    ) { }
+    ) {}
 
     /**
      * Creates a new product record.
@@ -242,10 +250,7 @@ export class ProductService {
         return Array.isArray(rows) ? rows : [];
     }
 
-    async createApprovedCarrier(
-        productId: string,
-        data: CreateApprovedCarrierRequestDto
-    ): Promise<any> {
+    async createApprovedCarrier(productId: string, data: CreateApprovedCarrierRequestDto): Promise<any> {
         await this.findOne(productId);
 
         const warehouseDetailId = data.warehouseDetailId;
@@ -395,7 +400,6 @@ export class ProductService {
                     throw new BadRequestException('Product is not linked to the warehouse client record');
                 }
             }
-
         }
 
         // If either warehouse or direction changes, enforce uniqueness (product_id, warehouse_detail_id, direction)
@@ -410,7 +414,13 @@ export class ProductService {
                    AND id <> $4
                    AND transportation_provider_name = $5
                  LIMIT 1`,
-                [productId, nextWarehouseDetailId, nextDirection, shippingProcessConfigId, data.transportationProviderName],
+                [
+                    productId,
+                    nextWarehouseDetailId,
+                    nextDirection,
+                    shippingProcessConfigId,
+                    data.transportationProviderName,
+                ],
             );
             if (dupe && dupe.length > 0) {
                 throw new ConflictException('Approved carrier already exists for this warehouse');
@@ -424,7 +434,9 @@ export class ProductService {
         const currentNotes = existingRows[0].notes;
 
         const nextTransportationProviderName =
-            data.transportationProviderName !== undefined ? data.transportationProviderName : currentTransportationProviderName;
+            data.transportationProviderName !== undefined
+                ? data.transportationProviderName
+                : currentTransportationProviderName;
         const nextTempDataLoggersUsed =
             data.tempDataLoggersUsed !== undefined ? data.tempDataLoggersUsed : currentTempDataLoggersUsed;
         const nextHeatedServiceRequired =
@@ -654,7 +666,9 @@ export class ProductService {
                 } as any,
             );
 
-            this.logger.error(`ML processing failed for MPD document ${documentId}: ${payload.errorMessage || payload.rejectionReason}`);
+            this.logger.error(
+                `ML processing failed for MPD document ${documentId}: ${payload.errorMessage || payload.rejectionReason}`,
+            );
             return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
         }
 
@@ -781,7 +795,10 @@ export class ProductService {
                 message: 'Document uploaded and sent to ML pipeline for processing',
             };
         } catch (error) {
-            await this.approvedCarrierDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
+            await this.approvedCarrierDocumentsRepository.update(
+                { id: doc.id } as any,
+                { parseStatus: 'Failed' } as any,
+            );
             this.logger.error(`Failed to process Approved Carrier document ${doc.id}: ${error.message}`, error.stack);
             throw error;
         }
@@ -827,14 +844,58 @@ export class ProductService {
                 } as any,
             );
 
-            const callbackUrl = `${this.mlPipelineService['backendUrl']}/api/v1/products/finished-product-specifications/documents/${doc.id}/ml-callback`;
+            // Fetch existing test methods for this product to provide as context
+            const existingTestMethods: Array<{
+                test_method: string;
+                test_description: string | null;
+                test_specifications: string | null;
+            }> = await this.productRepository.manager.query(
+                `SELECT
+                    test_method,
+                    test_description,
+                    test_specifications
+                 FROM product_testing_requirements
+                 WHERE product_id = $1
+                   AND deleted_at IS NULL
+                 ORDER BY test_method`,
+                [productId],
+            );
 
-            const mlResponse = await this.mlPipelineService.processDocument({
-                documentId: doc.id,
-                storageUri,
-                documentType: 'FinishedProductSpecification',
-                callbackUrl,
+            // Build extraction context for ML pipeline
+            const extractionContext = {
+                product_id: productId,
+                expected_test_methods: existingTestMethods.map((tm) => ({
+                    test_method: tm.test_method,
+                    test_description: tm.test_description || '',
+                    current_specification: tm.test_specifications || '',
+                })),
+            };
+
+            this.logger.log(
+                `Sending ${existingTestMethods.length} expected test methods as context for document ${String(doc.id)}`,
+            );
+
+            const callbackUrl = this.mlPipelineService.getCallbackUrl(productId, doc.id);
+
+            // Load base schema and enrich it with expected test methods
+            const schemaWithContext = await this.mlPipelineService.loadAndEnrichSchema('FinishedProductSpecification', {
+                expected_test_methods: extractionContext.expected_test_methods,
             });
+
+            this.logger.log(
+                `Injected ${extractionContext.expected_test_methods.length} test methods into extraction schema`,
+            );
+
+            // Send document to ML pipeline with custom schema
+            const mlResponse = await this.mlPipelineService.processDocumentWithCustomSchema(
+                {
+                    documentId: doc.id,
+                    storageUri,
+                    documentType: 'FinishedProductSpecification',
+                    callbackUrl,
+                },
+                schemaWithContext,
+            );
 
             await this.finishedProductSpecificationDocumentsRepository.update(
                 { id: doc.id } as any,
@@ -852,7 +913,8 @@ export class ProductService {
                 documentType: 'FinishedProductSpecification',
                 status: 'processing',
                 mlJobId: mlResponse.jobId,
-                message: 'Document uploaded and sent to ML pipeline for processing',
+                expectedTestMethodsCount: existingTestMethods.length,
+                message: 'Document uploaded and sent to ML pipeline for processing with test method context',
             };
         } catch (error) {
             await this.finishedProductSpecificationDocumentsRepository.update(
@@ -876,7 +938,9 @@ export class ProductService {
             `Received ML callback for Finished Product Specification document ${documentId}: ${JSON.stringify(payload)}`,
         );
 
-        const doc = await this.finishedProductSpecificationDocumentsRepository.findOne({ where: { id: documentId } as any });
+        const doc = await this.finishedProductSpecificationDocumentsRepository.findOne({
+            where: { id: documentId } as any,
+        });
         if (!doc) {
             throw new BadRequestException('Document not found');
         }
@@ -906,114 +970,76 @@ export class ProductService {
 
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
-                const extractedProductNameRaw = extractedData?.metadata?.product_name;
-                const product = await this.findOne(doc.productId);
-                // const matchesPrimary = this.isProductNameMatch(extractedProductNameRaw, product.productName);
-                // const matchesAlternate = this.isProductNameMatch(extractedProductNameRaw, product.alternateName);
+                // Use new context-aware extraction format
+                const extractedSpecs = extractedData?.extracted_specifications || [];
+                const unmatchedRows = extractedData?.unmatched_rows || [];
+                const extractionNotes = extractedData?.metadata?.extraction_notes;
 
-                // if (!matchesPrimary && !matchesAlternate) {
-                //     const msg = `Extracted product_name does not match target product. extracted=${extractedProductNameRaw}, product=${product.productName}`;
+                this.logger.log(
+                    `Processing ${extractedSpecs.length} matched specifications and ${unmatchedRows.length} unmatched rows`,
+                );
 
-                //     await this.finishedProductSpecificationDocumentsRepository.update(
-                //         { id: documentId } as any,
-                //         {
-                //             parsedAt: new Date(),
-                //             parseStatus: 'Failed',
-                //             mlJobStatus: 'COMPLETED',
-                //             mlProcessingCompletedAt: new Date(),
-                //             mlErrorMessage: msg,
-                //             mlValidationStatus: payload.validationResult?.validation_status || null,
-                //             confidence: payload.confidence ? payload.confidence / 100 : null,
-                //         } as any,
-                //     );
+                let updatedCount = 0;
+                let skippedCount = 0;
 
-                //     this.logger.warn(msg);
-                //     return { status: 'failed', message: msg };
-                // }
-
-                const rows = extractedData?.test_specifications;
-                if (Array.isArray(rows)) {
+                if (Array.isArray(extractedSpecs) && extractedSpecs.length > 0) {
                     await this.productRepository.manager.transaction(async (manager) => {
-                        for (const row of rows) {
-                            const testMethodRaw = row?.test_method;
-                            const specificationRaw = row?.specification;
-                            const testDescriptionRaw = row?.parameter;
+                        for (const spec of extractedSpecs) {
+                            const matchedTestMethod = spec?.matched_test_method;
+                            const specification = spec?.specification;
+                            const confidence = spec?.confidence || 1.0;
+                            const notes = spec?.notes;
+                            const extractedMethodText = spec?.extracted_test_method_text;
+                            const extractedParameterText = spec?.extracted_parameter_text;
 
-                            const testMethod = typeof testMethodRaw === 'string' ? testMethodRaw.trim() : '';
-                            const specification = typeof specificationRaw === 'string' ? specificationRaw.trim() : '';
-                            const testDescription =
-                                typeof testDescriptionRaw === 'string' ? testDescriptionRaw.trim() : '';
-
-                            if (!testMethod || !specification) {
+                            if (!matchedTestMethod || !specification) {
+                                this.logger.warn('Skipping spec with missing matched_test_method or specification');
+                                skippedCount++;
                                 continue;
                             }
 
-                            const candidates: Array<{
-                                id: string;
-                                test_method: string;
-                                test_description: string | null;
-                            }> = await manager.query(
-                                `SELECT id, test_method, test_description
-                                 FROM product_testing_requirements
-                                 WHERE product_id = $1
-                                   AND LOWER(test_method) = LOWER($2)
-                                   AND deleted_at IS NULL`,
-                                [doc.productId, testMethod],
-                            );
-
-                            if (!Array.isArray(candidates) || candidates.length === 0) {
-                                this.logger.warn(
-                                    `No product testing requirement found for product=${doc.productId}, test_method=${testMethod}`,
-                                );
-                                continue;
-                            }
-
-                            let selectedId: string | null = null;
-
-                            if (testDescription) {
-                                const exactDesc = candidates.find(
-                                    (c) => (c.test_description || '').trim().toLowerCase() === testDescription.toLowerCase(),
-                                );
-                                if (exactDesc) {
-                                    selectedId = exactDesc.id;
-                                } else {
-                                    const partial = candidates.find(
-                                        (c) =>
-                                            (c.test_description || '').trim().toLowerCase().includes(testDescription.toLowerCase()) ||
-                                            testDescription.toLowerCase().includes((c.test_description || '').trim().toLowerCase()),
-                                    );
-                                    if (partial) {
-                                        selectedId = partial.id;
-                                    }
-                                }
-
-                                if (!selectedId) {
-                                    this.logger.warn(
-                                        `Multiple requirements for product=${doc.productId}, test_method=${testMethod} but none match test_description="${testDescription}". Skipping update.`,
-                                    );
-                                    continue;
-                                }
-                            } else {
-                                if (candidates.length > 1) {
-                                    this.logger.warn(
-                                        `Multiple requirements exist for product=${doc.productId}, test_method=${testMethod} but extracted row has no parameter/description. Skipping update to avoid overwriting multiple rows.`,
-                                    );
-                                    continue;
-                                }
-                                selectedId = candidates[0].id;
-                            }
-
-                            await manager.query(
+                            // Direct update using the matched_test_method (LLM already did the matching)
+                            const result = await manager.query(
                                 `UPDATE product_testing_requirements
                                  SET test_specifications = $1,
+                                     extraction_confidence = $2,
+                                     extraction_notes = $3,
+                                     last_extracted_at = NOW(),
+                                     extracted_from_document_id = $4,
                                      updated_at = NOW()
-                                 WHERE id = $2
-                                   AND deleted_at IS NULL`,
-                                [specification, selectedId],
+                                 WHERE product_id = $5
+                                   AND test_method = $6
+                                   AND deleted_at IS NULL
+                                 RETURNING id`,
+                                [specification, confidence, notes, documentId, doc.productId, matchedTestMethod],
                             );
+
+                            if (result && result.length > 0) {
+                                updatedCount++;
+                                this.logger.log(
+                                    `Updated test_method="${matchedTestMethod}" with spec="${specification}" (confidence: ${confidence})`,
+                                );
+                            } else {
+                                skippedCount++;
+                                this.logger.warn(
+                                    `Could not find test_method="${matchedTestMethod}" for product=${doc.productId}. Extracted from: "${extractedMethodText}"`,
+                                );
+                            }
                         }
                     });
                 }
+
+                // Log unmatched rows for manual review
+                if (Array.isArray(unmatchedRows) && unmatchedRows.length > 0) {
+                    this.logger.warn(
+                        `Found ${unmatchedRows.length} test methods in PDF not in database: ${JSON.stringify(unmatchedRows)}`,
+                    );
+                    // TODO: Optionally store unmatched rows in a separate table for review
+                }
+
+                this.logger.log(
+                    `Extraction complete: ${updatedCount} updated, ${skippedCount} skipped, ${unmatchedRows.length} unmatched`,
+                );
 
                 await this.finishedProductSpecificationDocumentsRepository.update(
                     { id: documentId } as any,
@@ -1119,7 +1145,9 @@ export class ProductService {
     private async storeApprovedCarrierExtractedData(clientRecordId: string, extractedData: any): Promise<void> {
         const productGroups = extractedData?.product_shipping_data;
         if (!productGroups || !Array.isArray(productGroups) || productGroups.length === 0) {
-            this.logger.warn(`No product_shipping_data found in approved carrier extraction for client ${clientRecordId}`);
+            this.logger.warn(
+                `No product_shipping_data found in approved carrier extraction for client ${clientRecordId}`,
+            );
             return;
         }
 
@@ -1149,7 +1177,9 @@ export class ProductService {
                     );
                     productId = productRows?.[0]?.id || null;
                     if (!productId) {
-                        this.logger.warn(`Product not found for approved carrier row. client=${clientRecordId}, product=${productName}`);
+                        this.logger.warn(
+                            `Product not found for approved carrier row. client=${clientRecordId}, product=${productName}`,
+                        );
                         continue;
                     }
                 }
@@ -1593,7 +1623,10 @@ export class ProductService {
 
         const batchSizesCsv =
             variant.batch_sizes && Array.isArray(variant.batch_sizes)
-                ? variant.batch_sizes.map((x: any) => String(x).trim()).filter(Boolean).join(', ') || null
+                ? variant.batch_sizes
+                      .map((x: any) => String(x).trim())
+                      .filter(Boolean)
+                      .join(', ') || null
                 : null;
 
         const commentsParts: string[] = [];
@@ -1615,8 +1648,7 @@ export class ProductService {
                 ? variant.qc_regulatory_responsible_for_product_lifecycle
                 : null;
 
-
-        let existing = await manager.query(
+        const existing = await manager.query(
             `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
             [clientProductNumber],
         );
@@ -1677,7 +1709,7 @@ export class ProductService {
                     uicExpiry,
                     qcGvpResponsibleForPv,
                     qcRegulatoryResponsibleForProductLifecycle,
-                    productBrandName
+                    productBrandName,
                 ],
             );
             this.logger.log(`Updated existing product ${productId}: ${productBrandName}`);
@@ -2150,7 +2182,6 @@ export class ProductService {
         }
     }
 
-
     private normalizeDocNumberAndRevision(
         documentNumberRaw: string | null | undefined,
         revisionRaw: string | null | undefined,
@@ -2160,16 +2191,16 @@ export class ProductService {
                 ? this.extractLikelyDocumentNumber(documentNumberRaw)
                 : null;
         const revision =
-            typeof revisionRaw === 'string' && revisionRaw.trim()
-                ? this.extractLikelyRevision(revisionRaw)
-                : null;
+            typeof revisionRaw === 'string' && revisionRaw.trim() ? this.extractLikelyRevision(revisionRaw) : null;
         return { documentNumber, revision };
     }
 
     private extractLikelyDocumentNumber(value: string): string {
         const normalized = value.trim();
         const firstSegment = normalized.split(';')[0]?.trim() || normalized;
-        const withoutLabel = firstSegment.includes(':') ? firstSegment.split(':').slice(1).join(':').trim() : firstSegment;
+        const withoutLabel = firstSegment.includes(':')
+            ? firstSegment.split(':').slice(1).join(':').trim()
+            : firstSegment;
         const m = withoutLabel.match(/[A-Za-z0-9\-_/]+/);
         return (m?.[0] || withoutLabel || normalized).trim();
     }
@@ -2177,7 +2208,9 @@ export class ProductService {
     private extractLikelyRevision(value: string): string {
         const normalized = value.trim();
         const firstSegment = normalized.split(';')[0]?.trim() || normalized;
-        const withoutLabel = firstSegment.includes(':') ? firstSegment.split(':').slice(1).join(':').trim() : firstSegment;
+        const withoutLabel = firstSegment.includes(':')
+            ? firstSegment.split(':').slice(1).join(':').trim()
+            : firstSegment;
         const verMatch = withoutLabel.match(/\b(?:ver\.?|rev\.?)\s*([A-Za-z0-9._\-/ ]+)/i);
         if (verMatch?.[1]) {
             return verMatch[1].trim();
@@ -2219,7 +2252,11 @@ export class ProductService {
 
             let testSpecifications: string | null = null;
             const rawSpecs =
-                test.test_specifications || test.test_specification || test.specifications || test.specification || null;
+                test.test_specifications ||
+                test.test_specification ||
+                test.specifications ||
+                test.specification ||
+                null;
             if (typeof rawSpecs === 'string') {
                 testSpecifications = rawSpecs.trim() || null;
             } else if (rawSpecs && typeof rawSpecs === 'object') {
@@ -2234,7 +2271,10 @@ export class ProductService {
             const testValidation = test.test_validation || test.test_method_validation || null;
 
             const approvalDateRaw =
-                test.test_validation_approval_date || test.validation_approved_date || test.validationApprovalDate || null;
+                test.test_validation_approval_date ||
+                test.validation_approved_date ||
+                test.validationApprovalDate ||
+                null;
             let testValidationApprovalDate: Date | null = null;
             if (approvalDateRaw instanceof Date) {
                 testValidationApprovalDate = isNaN(approvalDateRaw.getTime()) ? null : approvalDateRaw;
@@ -2390,7 +2430,6 @@ export class ProductService {
         return 'OTHER';
     }
 
-
     private mapSizeUnitFromString(rawUnit: string | null | undefined): SizeUnit | null {
         if (!rawUnit || typeof rawUnit !== 'string') {
             return null;
@@ -2413,7 +2452,11 @@ export class ProductService {
         if (unitLower.includes('mg') || unitLower.includes('milligram')) {
             return SizeUnit.MG;
         }
-        if ((unitLower.includes('g') || unitLower.includes('gram')) && !unitLower.includes('kg') && !unitLower.includes('mg')) {
+        if (
+            (unitLower.includes('g') || unitLower.includes('gram')) &&
+            !unitLower.includes('kg') &&
+            !unitLower.includes('mg')
+        ) {
             return SizeUnit.G;
         }
 
@@ -2458,7 +2501,6 @@ export class ProductService {
         return SizeUnit.OTHER;
     }
 
-
     /**
      * Helper: Parse date string to Date object
      */
@@ -2477,8 +2519,6 @@ export class ProductService {
             return null;
         }
     }
-
-
 
     /**
      * Helper: Associate products with client information record
