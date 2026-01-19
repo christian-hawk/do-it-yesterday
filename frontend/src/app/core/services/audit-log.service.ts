@@ -65,11 +65,11 @@ export class AuditLogService {
             .set('offset', offset.toString());
 
         return this.http
-            .get<{ data: AuditLog[]; meta: any }>(`${this.apiUrl}${this.basePath}/by-subject`, {
+            .get<{ data: { data: AuditLog[]; meta: any }; meta: any }>(`${this.apiUrl}${this.basePath}/by-subject`, {
                 params,
                 withCredentials: true,
             })
-            .pipe(map((response) => response?.data || []));
+            .pipe(map((response) => response?.data?.data || []));
     }
 
     /**
@@ -85,12 +85,12 @@ export class AuditLogService {
 
         try {
             const response = await this.http
-                .get<{ data: AuditLog[]; meta: any }>(`${this.apiUrl}${this.basePath}`, {
+                .get<{ data: { data: AuditLog[]; meta: any }; meta: any }>(`${this.apiUrl}${this.basePath}`, {
                     params,
                     withCredentials: true,
                 })
                 .toPromise();
-            return response?.data || [];
+            return response?.data?.data || [];
         } catch (error) {
             console.error('Error fetching audit logs:', error);
             return [];
