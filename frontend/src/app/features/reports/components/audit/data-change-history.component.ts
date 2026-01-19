@@ -327,81 +327,28 @@ export class DataChangeHistoryComponent implements OnInit {
         this.auditLogService.getAllAuditLogs(500, 0).then(
             (data) => {
                 // Filter to only data change events
-                let dataChanges = data.filter((log) =>
+                const dataChanges = data.filter((log) =>
                     DATA_CHANGE_ACTIONS.some((action) => log.action.includes(action)),
                 );
-                
-                // If no data, use sample data for demonstration
-                if (dataChanges.length === 0) {
-                    dataChanges = this.getSampleData();
-                    this.messageService.add({
-                        severity: 'info',
-                        summary: 'Sample Data',
-                        detail: 'Showing sample change history for demonstration',
-                        life: 3000,
-                    });
-                }
-                
+
                 this.changes.set(dataChanges);
                 this.applyFilters();
                 this.loading.set(false);
             },
         ).catch((error: unknown) => {
             console.error('Error loading data changes:', error);
-            // Load sample data on error
-            this.changes.set(this.getSampleData());
+            this.changes.set([]);
             this.applyFilters();
             this.loading.set(false);
+            let errorMessage = 'Failed to load data changes';
+            if (error instanceof HttpErrorResponse) {
+                errorMessage = error.error?.message || error.message || errorMessage;
+            }
             this.messageService.add({
-                severity: 'info',
-                summary: 'Sample Data',
-                detail: 'Showing sample change history for demonstration',
-                life: 3000,
+                severity: 'error',
+                summary: 'Error',
+                detail: errorMessage,
             });
-        });
-    }
-
-    private getSampleData(): AuditLog[] {
-        const now = new Date();
-        const sampleUsers = [
-            { email: 'jason.cisarello@teammateai.com', role: 'System Administrator' },
-            { email: 'natnael@sonofacoder.com', role: 'Quality Control Officer' },
-            { email: 'samir@sonofacoder.com', role: 'Disposition Consultant' },
-        ];
-
-        const changes: { action: string; subjectType: string; changedFields?: string[] }[] = [
-            { action: 'SYSTEM_CONFIG_CHANGED', subjectType: 'shipment', changedFields: ['status', 'assignees'] },
-            { action: 'ACCOUNT_CREATED', subjectType: 'user', changedFields: ['email', 'role'] },
-            { action: 'SYSTEM_CONFIG_CHANGED', subjectType: 'product', changedFields: ['name', 'dosageForm'] },
-            { action: 'SYSTEM_CONFIG_CHANGED', subjectType: 'organization', changedFields: ['address', 'contactInfo'] },
-        ];
-
-        return Array.from({ length: 15 }, (_, i) => {
-            const user = sampleUsers[i % sampleUsers.length];
-            const change = changes[i % changes.length];
-            const daysAgo = Math.floor(i / 2);
-            const createdAt = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000 - i * 7200000);
-            
-            return {
-                id: `change-${i}`,
-                createdAt: createdAt.toISOString(),
-                actorUserId: `user-${i % 3}`,
-                actorType: 'USER' as const,
-                subjectType: change.subjectType,
-                subjectId: crypto.randomUUID(),
-                action: change.action,
-                outcome: 'SUCCESS' as const,
-                ipAddress: '195.166.217.183',
-                userAgentId: null,
-                requestId: null,
-                correlationId: null,
-                details: change.changedFields ? { 
-                    changedFields: change.changedFields,
-                    event: change.action === 'ACCOUNT_CREATED' ? 'USER_CREATED' : 'RECORD_UPDATED'
-                } : null,
-                actorUser: user as any,
-                userAgent: undefined,
-            } as AuditLog;
         });
     }
 

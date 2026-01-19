@@ -39,6 +39,17 @@ export interface CreateShipmentRequestDto {
     assignees?: Array<{ userId: string; role: string }>;
 }
 
+export interface DocumentStats {
+    id: string;
+    type: string;
+    filename: string;
+    parseStatus: string | null;
+    confidence: number | null; // ML confidence score (0-1 range)
+    uploadedAt: Date | null;
+    parsedAt: Date | null;
+    processingTimeSeconds: number | null; // Calculated from uploadedAt and parsedAt
+}
+
 export interface ShipmentResponseDto {
     id: string;
     customer?: string | null; // Organization UUID
@@ -67,6 +78,7 @@ export interface ShipmentResponseDto {
     validationWarningsCount?: number | null;
     lastValidatedAt?: Date | null;
     documentProvisions?: Record<string, any> | null;
+    documents?: DocumentStats[]; // Document processing stats including confidence scores
     assignees?: Array<{ id: string; userId: string; role: string; userName?: string; userEmail?: string }>;
 }
 
@@ -204,6 +216,33 @@ export class ShipmentsService {
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
             const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
+
+            // Fetch documents with confidence and processing time
+            const documents = await this.shipmentDocumentsRepository.find({
+                where: { shipmentId: s.id } as any,
+                select: ['id', 'type', 'filename', 'parseStatus', 'confidence', 'uploadedAt', 'parsedAt'],
+            });
+
+            // Map documents to DocumentStats with calculated processing time
+            const documentStats: DocumentStats[] = documents.map((doc) => {
+                let processingTimeSeconds: number | null = null;
+                if (doc.uploadedAt && doc.parsedAt) {
+                    const diffMs = new Date(doc.parsedAt).getTime() - new Date(doc.uploadedAt).getTime();
+                    processingTimeSeconds = Math.round(diffMs / 1000 * 10) / 10; // Round to 1 decimal
+                }
+
+                return {
+                    id: doc.id,
+                    type: doc.type,
+                    filename: doc.filename,
+                    parseStatus: doc.parseStatus,
+                    confidence: doc.confidence,
+                    uploadedAt: doc.uploadedAt,
+                    parsedAt: doc.parsedAt,
+                    processingTimeSeconds,
+                };
+            });
+
             results.push({
                 id: s.id,
                 customer: s.customer,
@@ -232,6 +271,7 @@ export class ShipmentsService {
                 validationWarningsCount: s.validationWarningsCount,
                 lastValidatedAt: s.lastValidatedAt,
                 documentProvisions: s.documentProvisions,
+                documents: documentStats, // Include document stats
                 assignees: [],
             });
         }

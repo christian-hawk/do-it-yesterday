@@ -31,6 +31,7 @@ import { NotificationsModule } from '@qc/modules/notifications';
 import { RbacModule } from './modules/rbac/rbac.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { ShipmentsModule } from './modules/shipments/shipments.module';
+import { SystemMetricsModule } from './modules/system-metrics/system-metrics.module';
 
 @Module({
     imports: [
@@ -107,6 +108,7 @@ import { ShipmentsModule } from './modules/shipments/shipments.module';
         RbacModule,
         AuditModule,
         ShipmentsModule,
+        SystemMetricsModule,
     ],
     controllers: [AppController],
     providers: [

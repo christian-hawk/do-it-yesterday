@@ -301,74 +301,26 @@ export class UserActivityReportComponent implements OnInit {
         this.loading.set(true);
         this.auditLogService.getAllAuditLogs(500, 0).then(
             (data) => {
-                // If no data, use sample data for demonstration
-                if (data.length === 0) {
-                    this.logs.set(this.getSampleData());
-                    this.messageService.add({
-                        severity: 'info',
-                        summary: 'Sample Data',
-                        detail: 'Showing sample user activity for demonstration',
-                        life: 3000,
-                    });
-                } else {
-                    this.logs.set(data);
-                }
+                this.logs.set(data);
                 this.buildUserSummaries();
                 this.applyFilters();
                 this.loading.set(false);
             },
         ).catch((error: unknown) => {
             console.error('Error loading audit logs:', error);
-            // Load sample data on error
-            this.logs.set(this.getSampleData());
+            this.logs.set([]);
             this.buildUserSummaries();
             this.applyFilters();
             this.loading.set(false);
+            let errorMessage = 'Failed to load audit logs';
+            if (error instanceof HttpErrorResponse) {
+                errorMessage = error.error?.message || error.message || errorMessage;
+            }
             this.messageService.add({
-                severity: 'info',
-                summary: 'Sample Data',
-                detail: 'Showing sample user activity for demonstration',
-                life: 3000,
+                severity: 'error',
+                summary: 'Error',
+                detail: errorMessage,
             });
-        });
-    }
-
-    private getSampleData(): AuditLog[] {
-        const now = new Date();
-        const sampleUsers = [
-            { id: 'user-1', email: 'jason.cisarello@teammateai.com', role: 'System Administrator' },
-            { id: 'user-2', email: 'natnael@sonofacoder.com', role: 'Quality Control Officer' },
-            { id: 'user-3', email: 'samir@sonofacoder.com', role: 'Disposition Consultant' },
-            { id: 'user-4', email: 'hamza@sonofacoder.com', role: 'Auditor' },
-        ];
-        const sampleActions = [
-            'LOGIN_FAILED', 'ACCOUNT_ACTIVATED', 'ADMIN_ROLE_ASSIGNED', 
-            'SYSTEM_CONFIG_CHANGED', 'ACCOUNT_CREATED',
-        ];
-
-        return Array.from({ length: 50 }, (_, i) => {
-            const user = sampleUsers[i % sampleUsers.length];
-            const action = sampleActions[i % sampleActions.length];
-            const hoursAgo = i * 2;
-            const createdAt = new Date(now.getTime() - hoursAgo * 3600000);
-            
-            return {
-                id: `sample-${i}`,
-                createdAt: createdAt.toISOString(),
-                actorUserId: user.id,
-                actorType: 'USER' as const,
-                subjectType: 'user',
-                subjectId: crypto.randomUUID(),
-                action: action,
-                outcome: action.includes('FAILED') ? 'FAILURE' as const : 'SUCCESS' as const,
-                ipAddress: '195.166.217.183',
-                userAgentId: null,
-                requestId: null,
-                correlationId: null,
-                details: null,
-                actorUser: { email: user.email, role: user.role } as any,
-                userAgent: undefined,
-            } as AuditLog;
         });
     }
 
