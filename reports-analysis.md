@@ -419,3 +419,15 @@ Base URL: `https://dev-qc-frontend.onteammateai.com/reports`
 - Progress bar thresholds
 - Form validation rules
 - Icon and color scheme mappings
+
+---
+
+## 🔧 Implementation Status
+
+See [REPORT_IMPROVEMENTS_TODO.md](./REPORT_IMPROVEMENTS_TODO.md) for:
+- ✅ Completed improvements (sample data removal, empty states)
+- 🔴 Features requiring backend implementation (forms, metrics, health monitoring)
+- 📋 Prioritized roadmap for full implementation
+
+**Current Branch:** `feat/implement-real-report-data`
+**Phase 1:** Removing sample data fallbacks and implementing proper empty states
