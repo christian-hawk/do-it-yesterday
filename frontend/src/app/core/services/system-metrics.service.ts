@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '@/environments/environment';
+import { APP_CONFIG } from '@/environments/environment';
 
 export interface SystemHealthMetric {
     status: 'healthy' | 'degraded' | 'critical';
@@ -43,7 +43,7 @@ export interface ResourceData {
 })
 export class SystemMetricsService {
     private http = inject(HttpClient);
-    private apiUrl = `${environment.apiUrl}/system`;
+    private apiUrl = `${APP_CONFIG.apiUrl}/system`;
 
     /**
      * Get system health metrics

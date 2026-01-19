@@ -6,6 +6,17 @@ import { ApiService } from './api.service';
 import { ResponsePaginatedWrapper, ResponseSingleWrapper } from '@/app/shared/dto';
 
 // Shipment Report DTOs
+export interface DocumentStats {
+    id: string;
+    type: string;
+    filename: string;
+    parseStatus: string | null;
+    confidence: number | null;
+    uploadedAt: string | null;
+    parsedAt: string | null;
+    processingTimeSeconds: number | null;
+}
+
 export interface ShipmentReportItem {
     id: string;
     shipmentRef: string | null;
@@ -29,6 +40,7 @@ export interface ShipmentReportItem {
     validationWarningsCount: number | null;
     lastValidatedAt: string | null;
     documentProvisions: DocumentProvisions | null;
+    documents?: DocumentStats[];
     assignees: ShipmentAssignee[];
     createdAt: string;
     updatedAt: string;
