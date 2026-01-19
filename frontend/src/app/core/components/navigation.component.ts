@@ -174,6 +174,26 @@ export class NavigationComponent {
                 hasPermission: true,
                 children: [
                     {
+                        title: 'Shipment Dashboard',
+                        link: ['reports/shipments/status-dashboard'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Document Completeness',
+                        link: ['reports/shipments/document-completeness'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Product Database',
+                        link: ['reports/products/master-database'],
+                        hasPermission: true,
+                    },
+                    {
+                        title: 'Audit Logs',
+                        link: ['reports/audit/system-logs'],
+                        hasPermission: this.user?.role === UserRole.SYSTEM_ADMIN || this.user?.role === UserRole.AUDITOR,
+                    },
+                    {
                         title: 'Confirmatory Testing',
                         link: ['reports/confirmatory-testing'],
                         hasPermission: true,

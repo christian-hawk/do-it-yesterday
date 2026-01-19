@@ -14,6 +14,8 @@ import { MLPipelineService } from './services/ml-pipeline.service';
 import { PdfGeneratorService } from './services/pdf-generator.service';
 import { DocumentParsedFieldEntity } from './entities/document-parsed-field.entity';
 import { DocumentTableEntity } from './entities/document-table.entity';
+import { QualityReviewEntity } from './entities/quality-review.entity';
+import { FinalDispositionEntity } from './entities/final-disposition.entity';
 import { S3Service } from '@qc/modules/common/services';
 import { FieldValidationService } from './services/field-validation.service';
 import { TestRequestPdfService } from './services/test-request-pdf.service';
@@ -46,6 +48,26 @@ export interface ShipmentResponseDto {
     lotNumbers?: string[];
     shipmentRef?: string | null;
     createdAt: Date;
+    updatedAt?: Date;
+    projectId?: string | null;
+    projectTitle?: string | null;
+    projectStatus?: string | null;
+    projectDueDate?: Date | null;
+    productId?: string | null;
+    productNameAndSize?: string | null;
+    fabricator?: string | null;
+    receivingDate?: Date | null;
+    receivingNumber?: string | null;
+    warehouse?: string | null;
+    isDirectShipment?: boolean | null;
+    regulatoryScope?: string | null;
+    isDraft?: boolean | null;
+    progressPercent?: number | null;
+    validationErrorsCount?: number | null;
+    validationWarningsCount?: number | null;
+    lastValidatedAt?: Date | null;
+    documentProvisions?: Record<string, any> | null;
+    assignees?: Array<{ id: string; userId: string; role: string; userName?: string; userEmail?: string }>;
 }
 
 @Injectable()
@@ -74,6 +96,10 @@ export class ShipmentsService {
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
         private readonly entityContactRepository: Repository<EntityContactEntity>,
+        @InjectRepository(QualityReviewEntity)
+        private readonly qualityReviewRepository: Repository<QualityReviewEntity>,
+        @InjectRepository(FinalDispositionEntity)
+        private readonly finalDispositionRepository: Repository<FinalDispositionEntity>,
     ) { }
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
@@ -186,11 +212,27 @@ export class ShipmentsService {
                 assigneeTitle: s.assigneeTitle,
                 lotNumbers: lots.map((l) => l.lotNumber),
                 shipmentRef: s.shipmentRef,
-                // @ts-ignore expose additional fields for frontend drafts
-                ...(s.progressPercent ? { progressPercent: s.progressPercent } : {}),
-                // @ts-ignore
-                ...(s.isDraft !== undefined ? { isDraft: s.isDraft } : {}),
                 createdAt: s.createdAt,
+                updatedAt: s.updatedAt,
+                projectId: s.projectId,
+                projectTitle: s.projectTitle,
+                projectStatus: s.projectStatus,
+                projectDueDate: s.projectDueDate,
+                productId: s.productId,
+                productNameAndSize: s.productNameAndSize,
+                fabricator: s.fabricator,
+                receivingDate: s.receivingDate,
+                receivingNumber: s.receivingNumber,
+                warehouse: s.warehouse,
+                isDirectShipment: s.isDirectShipment,
+                regulatoryScope: s.regulatoryScope,
+                isDraft: s.isDraft,
+                progressPercent: s.progressPercent,
+                validationErrorsCount: s.validationErrorsCount,
+                validationWarningsCount: s.validationWarningsCount,
+                lastValidatedAt: s.lastValidatedAt,
+                documentProvisions: s.documentProvisions,
+                assignees: [],
             });
         }
         return results;
@@ -1868,6 +1910,60 @@ export class ShipmentsService {
                 if (receivingNumber) dispositionRecord.receivingDetails.receivingNumber = receivingNumber;
                 if (warehouse) dispositionRecord.receivingDetails.warehouse = warehouse;
             }
+        }
+
+        // Fetch quality review data
+        const qualityReview = await this.qualityReviewRepository.find({
+            where: { shipmentId },
+        });
+
+        // Fetch final disposition data
+        const finalDisposition = await this.finalDispositionRepository.find({
+            where: { shipmentId },
+        });
+
+        // Add quality review data to disposition record
+        if (qualityReview && qualityReview.length > 0) {
+            const qr = qualityReview[0];
+            dispositionRecord.qualityReview = {
+                shipmentId: qr.shipmentId,
+                isPrevReviewed: qr.isPrevReviewed,
+                previousReviewReference: qr.previousReviewReference,
+                fabricatorDeviationNumber: qr.fabricatorDeviationNumber,
+                fabricatorReworkNumber: qr.fabricatorReworkNumber,
+                isFabCoaAcceptable: qr.isFabCoaAcceptable,
+                isFabCocAcceptable: qr.isFabCocAcceptable,
+                isBatchCertificateAcceptable: qr.isBatchCertificateAcceptable,
+                isExecutedBatchRecordAcceptable: qr.isExecutedBatchRecordAcceptable,
+                areWarehouseReportsAcceptable: qr.areWarehouseReportsAcceptable,
+                areTempDataLoggersAcceptable: qr.areTempDataLoggersAcceptable,
+                isExemptFromTesting: qr.isExemptFromTesting,
+                isFullTestingRequired: qr.isFullTestingRequired,
+                isAnnualConfirmatoryRequired: qr.isAnnualConfirmatoryRequired,
+                isIdentityTestingRequired: qr.isIdentityTestingRequired,
+                isPackagingInspectionAcceptable: qr.isPackagingInspectionAcceptable,
+                createdAt: qr.createdAt,
+                updatedAt: qr.updatedAt,
+            };
+        }
+
+        // Add final disposition data
+        if (finalDisposition && finalDisposition.length > 0) {
+            const fd = finalDisposition[0];
+            dispositionRecord.finalDisposition = {
+                shipmentId: fd.shipmentId,
+                status: fd.status,
+                qtyValue: fd.qtyValue,
+                qtyUnit: fd.qtyUnit,
+                internalDeviationNumber: fd.internalDeviationNumber,
+                testingLabDeviationNumber: fd.testingLabDeviationNumber,
+                commentsRaw: fd.commentsRaw,
+                totalUnitsReceived: fd.totalUnitsReceived,
+                unitsForInspection: fd.unitsForInspection,
+                unitsForRetains: fd.unitsForRetains,
+                createdAt: fd.createdAt,
+                updatedAt: fd.updatedAt,
+            };
         }
 
         return dispositionRecord; // Return directly
