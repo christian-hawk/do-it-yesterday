@@ -33,7 +33,7 @@ export class DocumentComparisonService {
         // Ensure documents are in the same order as requested IDs
         const orderedDocuments = documentIds
             .map((id) => documents.find((doc) => doc.id === id))
-            .filter(Boolean);
+            .filter((doc): doc is SpecificationsEntity => doc !== undefined);
 
         // Transform to a format suitable for comparison
         const documentData = orderedDocuments.map((doc) => ({

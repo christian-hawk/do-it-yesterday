@@ -91,7 +91,9 @@ export class DocumentComparisonService extends ApiService {
     }
 
     compareDocuments(documentIds: string[]): Observable<ComparisonResult> {
-        return this.post<ComparisonResult>('compare', { documentIds });
+        return this.post<ComparisonResult>('compare', { documentIds }).pipe(
+            map((response) => response.data)
+        );
     }
 }
 
