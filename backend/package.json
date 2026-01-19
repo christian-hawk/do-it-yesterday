@@ -38,6 +38,7 @@
         "@aws-sdk/client-sqs": "^3.908.0",
         "@aws-sdk/s3-request-presigner": "^3.908.0",
         "@casl/ability": "^6.7.3",
+        "@google/generative-ai": "^0.24.1",
         "@nestjs/axios": "^4.0.1",
         "@nestjs/common": "^11.0.1",
         "@nestjs/config": "^4.0.2",

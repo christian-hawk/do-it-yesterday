@@ -47,6 +47,21 @@ export interface PaginatedDocumentComparisonResponse {
     };
 }
 
+export interface FieldComparison {
+    field: string;
+    doc1Value: any;
+    doc2Value: any;
+    status: 'identical' | 'different' | 'missing_in_doc1' | 'missing_in_doc2';
+    difference?: string;
+}
+
+export interface ComparisonResult {
+    fieldComparisons: FieldComparison[];
+    aiSummary: string;
+    keyDifferences: string[];
+    recommendations: string[];
+}
+
 @Injectable({
     providedIn: 'root',
 })
@@ -73,6 +88,10 @@ export class DocumentComparisonService extends ApiService {
                 meta: response.meta,
             })),
         );
+    }
+
+    compareDocuments(documentIds: string[]): Observable<ComparisonResult> {
+        return this.post<ComparisonResult>('compare', { documentIds });
     }
 }
 
