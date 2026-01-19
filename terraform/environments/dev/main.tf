@@ -461,6 +461,7 @@ module "ecs" {
         { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser" },      # "dev-qc-pdf-parser"
         { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" },           # "dev-qc-exports"
         { name = "AWS_REGION", value = var.region },
+        { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] }
       ]
       port_mapping = [
         {
