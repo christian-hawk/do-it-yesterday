@@ -307,92 +307,29 @@ export class SecurityEventsReportComponent implements OnInit {
         this.auditLogService.getAllAuditLogs(500, 0).then(
             (data) => {
                 // Filter to only security-related events
-                let securityEvents = data.filter((log) =>
+                const securityEvents = data.filter((log) =>
                     SECURITY_ACTIONS.some((action) => log.action.includes(action)),
                 );
-                
-                // If no data, use sample data for demonstration
-                if (securityEvents.length === 0) {
-                    securityEvents = this.getSampleData();
-                    this.messageService.add({
-                        severity: 'info',
-                        summary: 'Sample Data',
-                        detail: 'Showing sample security events for demonstration',
-                        life: 3000,
-                    });
-                }
-                
+
                 this.events.set(securityEvents);
                 this.applyFilters();
                 this.loading.set(false);
             },
         ).catch((error: unknown) => {
             console.error('Error loading security events:', error);
-            // Load sample data on error
-            this.events.set(this.getSampleData());
+            this.events.set([]);
             this.applyFilters();
             this.loading.set(false);
+            let errorMessage = 'Failed to load security events';
+            if (error instanceof HttpErrorResponse) {
+                errorMessage = error.error?.message || error.message || errorMessage;
+            }
             this.messageService.add({
-                severity: 'info',
-                summary: 'Sample Data',
-                detail: 'Showing sample security events for demonstration',
-                life: 3000,
+                severity: 'error',
+                summary: 'Error',
+                detail: errorMessage,
             });
         });
-    }
-
-    private getSampleData(): AuditLog[] {
-        const now = new Date();
-        const sampleUsers = [
-            { email: 'jason.cisarello@teammateai.com', role: 'System Administrator' },
-            { email: 'unknown@example.com', role: 'Unknown' },
-        ];
-        const sampleIps = ['195.166.217.183', '119.73.101.218', '8.8.8.8', '192.168.1.1'];
-
-        const events: AuditLog[] = [];
-        
-        // Failed logins (most common security event)
-        for (let i = 0; i < 8; i++) {
-            const hoursAgo = i * 3;
-            events.push({
-                id: `sec-login-${i}`,
-                createdAt: new Date(now.getTime() - hoursAgo * 3600000).toISOString(),
-                actorUserId: 'user-1',
-                actorType: 'USER' as const,
-                subjectType: 'user',
-                subjectId: 'user-1',
-                action: 'LOGIN_FAILED',
-                outcome: 'FAILURE' as const,
-                ipAddress: sampleIps[i % sampleIps.length],
-                userAgentId: null,
-                requestId: null,
-                correlationId: null,
-                details: { email: sampleUsers[0].email, reason: 'Invalid password' },
-                actorUser: sampleUsers[0] as any,
-                userAgent: undefined,
-            } as AuditLog);
-        }
-
-        // Admin role assignment
-        events.push({
-            id: 'sec-admin-1',
-            createdAt: new Date(now.getTime() - 48 * 3600000).toISOString(),
-            actorUserId: 'admin-1',
-            actorType: 'USER' as const,
-            subjectType: 'user',
-            subjectId: 'user-2',
-            action: 'ADMIN_ROLE_ASSIGNED',
-            outcome: 'SUCCESS' as const,
-            ipAddress: '195.166.217.183',
-            userAgentId: null,
-            requestId: null,
-            correlationId: null,
-            details: { newRole: 'System Administrator' },
-            actorUser: sampleUsers[0] as any,
-            userAgent: undefined,
-        } as AuditLog);
-
-        return events;
     }
 
     applyFilters(): void {

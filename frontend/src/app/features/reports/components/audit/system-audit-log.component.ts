@@ -534,77 +534,24 @@ export class SystemAuditLogComponent implements OnInit {
         this.loading.set(true);
         this.auditLogService.getAllAuditLogs(500, 0).then(
             (data) => {
-                // If no data returned, use sample data for demonstration
-                if (data.length === 0) {
-                    this.logs.set(this.getSampleData());
-                    this.messageService.add({
-                        severity: 'info',
-                        summary: 'Sample Data',
-                        detail: 'Showing sample audit logs for demonstration',
-                        life: 3000,
-                    });
-                } else {
-                    this.logs.set(data);
-                }
+                this.logs.set(data);
                 this.applyFilters();
                 this.loading.set(false);
             },
         ).catch((error: unknown) => {
             console.error('Error loading audit logs:', error);
-            // Load sample data on error for demonstration
-            this.logs.set(this.getSampleData());
+            this.logs.set([]);
             this.applyFilters();
             this.loading.set(false);
+            let errorMessage = 'Failed to load audit logs';
+            if (error instanceof HttpErrorResponse) {
+                errorMessage = error.error?.message || error.message || errorMessage;
+            }
             this.messageService.add({
-                severity: 'info',
-                summary: 'Sample Data',
-                detail: 'Showing sample audit logs for demonstration',
-                life: 3000,
+                severity: 'error',
+                summary: 'Error',
+                detail: errorMessage,
             });
-        });
-    }
-
-    private getSampleData(): AuditLog[] {
-        const now = new Date();
-        const sampleUsers = [
-            { email: 'jason.cisarello@teammateai.com', role: 'System Administrator' },
-            { email: 'natnael@sonofacoder.com', role: 'Quality Control Officer' },
-            { email: 'samir@sonofacoder.com', role: 'Disposition Consultant' },
-        ];
-        const sampleActions = [
-            'LOGIN_FAILED', 'ACCOUNT_ACTIVATED', 'ADMIN_ROLE_ASSIGNED', 
-            'SYSTEM_CONFIG_CHANGED', 'ACCOUNT_CREATED',
-        ];
-        const sampleSubjects = ['user', 'shipment', 'product', 'organization'];
-        const sampleIps = ['195.166.217.183', '119.73.101.218', '79.47.235.116'];
-
-        return Array.from({ length: 28 }, (_, i) => {
-            const user = sampleUsers[i % sampleUsers.length];
-            const action = sampleActions[i % sampleActions.length];
-            const subject = sampleSubjects[i % sampleSubjects.length];
-            const daysAgo = Math.floor(i / 3);
-            const createdAt = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000 - i * 3600000);
-            
-            return {
-                id: `sample-${i}`,
-                createdAt: createdAt.toISOString(),
-                actorUserId: `user-${i % 3}`,
-                actorType: 'USER' as const,
-                subjectType: subject,
-                subjectId: `${subject}-${crypto.randomUUID()}`,
-                action: action,
-                outcome: action.includes('FAILED') ? 'FAILURE' as const : 'SUCCESS' as const,
-                ipAddress: sampleIps[i % sampleIps.length],
-                userAgentId: null,
-                requestId: null,
-                correlationId: null,
-                details: action === 'SYSTEM_CONFIG_CHANGED' ? {
-                    event: 'SHIPMENT_CREATED',
-                    payload: { shipmentRef: `SHP-${1000 + i}` }
-                } : null,
-                actorUser: user as any,
-                userAgent: undefined,
-            } as AuditLog;
         });
     }
 
