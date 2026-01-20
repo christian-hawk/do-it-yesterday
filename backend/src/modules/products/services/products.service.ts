@@ -67,8 +67,13 @@ export class ProductService {
      */
     async create(data: Partial<ProductEntity>): Promise<ProductEntity> {
         try {
-            const product = this.productRepository.create(data);
-            return await this.productRepository.save(product);
+            const { clientInformationRecordId, ...productData } = data as any;
+
+            const product = this.productRepository.create(productData as any) as unknown as ProductEntity;
+            const saved = (await this.productRepository.save(product as any)) as unknown as ProductEntity;
+
+            await this.setClientInformationRecordLink(saved.id, clientInformationRecordId);
+            return await this.findOne(saved.id);
         } catch (error) {
             // Handle unique constraint violation for product name
             if (error.code === '23505' && error.detail?.includes('product_name')) {
@@ -76,6 +81,75 @@ export class ProductService {
             }
             throw error;
         }
+    }
+
+    private async setClientInformationRecordLink(productId: string, clientInformationRecordId?: string): Promise<void> {
+        if (!clientInformationRecordId) {
+            return;
+        }
+
+        const clientRows = await this.productRepository.manager.query(
+            `SELECT id
+             FROM client_information_records
+             WHERE id = $1
+               AND deleted_at IS NULL
+             LIMIT 1`,
+            [clientInformationRecordId],
+        );
+        if (!clientRows?.[0]?.id) {
+            throw new BadRequestException('Client record not found');
+        }
+
+        const existingRows = await this.productRepository.manager.query(
+            `SELECT client_information_record_id AS "clientInformationRecordId"
+             FROM client_information_record_products
+             WHERE product_id = $1
+             LIMIT 1`,
+            [productId],
+        );
+
+        if (existingRows?.length > 0) {
+            await this.productRepository.manager.query(
+                `UPDATE client_information_record_products
+                 SET client_information_record_id = $1
+                 WHERE product_id = $2`,
+                [clientInformationRecordId, productId],
+            );
+            return;
+        }
+
+        await this.productRepository.manager.query(
+            `INSERT INTO client_information_record_products (client_information_record_id, product_id)
+             VALUES ($1, $2)`,
+            [clientInformationRecordId, productId],
+        );
+    }
+
+    private async attachClientInformationRecord(product: ProductEntity): Promise<ProductEntity> {
+        if (!product?.id) {
+            return product;
+        }
+
+        const rows = await this.productRepository.manager.query(
+            `SELECT
+                cir.id AS "clientInformationRecordId",
+                cir.client_name AS "clientName"
+             FROM client_information_record_products cirp
+             INNER JOIN client_information_records cir
+                ON cir.id = cirp.client_information_record_id
+                AND cir.deleted_at IS NULL
+             WHERE cirp.product_id = $1
+             LIMIT 1`,
+            [product.id],
+        );
+
+        const clientInformationRecordId = rows?.[0]?.clientInformationRecordId;
+        const clientName = rows?.[0]?.clientName;
+        return {
+            ...(product as any),
+            clientInformationRecordId: clientInformationRecordId || undefined,
+            clientName: clientName || undefined,
+        } as any;
     }
 
     private async processProcessValidations(validations: any[], productId: string, manager: any): Promise<void> {
@@ -209,7 +283,7 @@ export class ProductService {
             throw new NotFoundException(`Product with ID "${id}" not found`);
         }
 
-        return product;
+        return await this.attachClientInformationRecord(product);
     }
 
     async getApprovedCarriers(productId: string): Promise<any[]> {
@@ -532,9 +606,14 @@ export class ProductService {
      * @throws {NotFoundException} When product with the specified ID is not found
      */
     async update(id: string, data: Partial<ProductEntity>): Promise<ProductEntity> {
+        const { clientInformationRecordId, ...productData } = data as any;
+
         const product = await this.findOne(id);
-        Object.assign(product, data);
-        return await this.productRepository.save(product);
+        Object.assign(product, productData);
+        const saved = (await this.productRepository.save(product as any)) as unknown as ProductEntity;
+
+        await this.setClientInformationRecordLink(id, clientInformationRecordId);
+        return await this.findOne(saved.id);
     }
 
     /**
