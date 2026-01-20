@@ -264,7 +264,15 @@ export class JobLogsService {
      * Get execution ARN from job ID
      */
     private getExecutionArn(mlJobId: string): string {
-        const region = this.configService.get('AWS_REGION', 'eu-central-1');
-        return `arn:aws:states:${region}:000000000000:execution:ocr-llm-pipeline:${mlJobId}`;
+        // Get state machine ARN from config (e.g., arn:aws:states:eu-central-1:123456789:stateMachine:dev-qc-ocr-llm-sfn)
+        const stateMachineArn = this.configService.get<string>(
+            'EXTRACTION_STATE_MACHINE_ARN',
+            'arn:aws:states:eu-central-1:000000000000:stateMachine:ocr-llm-pipeline' // LocalStack default
+        );
+
+        // Replace 'stateMachine' with 'execution' and append job ID
+        const executionArn = stateMachineArn.replace(':stateMachine:', ':execution:') + `:${mlJobId}`;
+
+        return executionArn;
     }
 }
