@@ -6,6 +6,7 @@ import { CirDocumentEntity } from '@qc/modules/client-information-records/entiti
 import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities/approved-carrier-document.entity';
 import { MpdDocumentEntity } from '@qc/modules/products/entities/mpd-document.entity';
 import { FinishedProductSpecificationDocumentEntity } from '@qc/modules/products/entities/finished-product-specification-document.entity';
+import { NotificationsModule } from '@qc/modules/notifications';
 
 @Module({
     imports: [
@@ -16,6 +17,7 @@ import { FinishedProductSpecificationDocumentEntity } from '@qc/modules/products
             MpdDocumentEntity,
             FinishedProductSpecificationDocumentEntity,
         ]),
+        NotificationsModule,
     ],
     providers: [MLJobStatusService],
     exports: [MLJobStatusService],

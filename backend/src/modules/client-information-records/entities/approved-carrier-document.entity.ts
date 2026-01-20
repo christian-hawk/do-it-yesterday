@@ -17,6 +17,9 @@ export class ApprovedCarrierDocumentEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @Column({ type: 'uuid', name: 'client_information_record_id' })
     clientInformationRecordId: string;
 

@@ -8,6 +8,7 @@ import { SopsModule } from '../sops/sops.module';
 import { ContactsModule } from '../contacts/contacts.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { MLJobStatusModule } from '@qc/modules/ml-job-status';
+import { NotificationsModule } from '@qc/modules/notifications';
 import {
     ClientInformationRecordEntity,
     ClientInformationRecordLicensableActivityEntity,
@@ -128,6 +129,7 @@ import {
         ContactsModule,
         RbacModule,
         MLJobStatusModule,
+        NotificationsModule,
     ],
     controllers: [
         ClientInformationRecordsController,

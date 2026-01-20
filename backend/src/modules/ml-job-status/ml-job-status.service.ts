@@ -8,6 +8,8 @@ import { CirDocumentEntity } from '@qc/modules/client-information-records/entiti
 import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities/approved-carrier-document.entity';
 import { MpdDocumentEntity } from '@qc/modules/products/entities/mpd-document.entity';
 import { FinishedProductSpecificationDocumentEntity } from '@qc/modules/products/entities/finished-product-specification-document.entity';
+import { NotificationService } from '@qc/modules/notifications/services';
+import { NotificationCategory, NotificationPriority, NotificationType } from '@qc/modules/notifications/enums';
 
 export interface MLJobStatusResponse {
     jobId: string;
@@ -41,10 +43,13 @@ export class MLJobStatusService {
     private mlEndpoint: string;
     private statusCache = new Map<string, { data: MLJobStatusResponse; timestamp: number }>();
     private readonly CACHE_TTL = 10000; // 10 seconds
+    private stalledNotificationCache = new Map<string, number>();
+    private readonly STALLED_NOTIFICATION_TTL = 60 * 60 * 1000; // 1 hour
 
     constructor(
         private readonly configService: ConfigService,
         private readonly httpService: HttpService,
+        private readonly notificationService: NotificationService,
         @InjectRepository(CirDocumentEntity)
         private readonly cirDocumentsRepository: Repository<CirDocumentEntity>,
         @InjectRepository(ApprovedCarrierDocumentEntity)
@@ -74,7 +79,8 @@ export class MLJobStatusService {
 
         try {
             this.logger.log(`Fetching job status from ML pipeline: ${jobId}`);
-            const url = `${this.mlEndpoint}/jobs/${jobId}`;
+            const base = this.mlEndpoint.replace(/\/+$/, '');
+            const url = base.endsWith('/jobs') ? `${base}/${jobId}` : `${base}/jobs/${jobId}`;
 
             const response = await firstValueFrom(
                 this.httpService.get<MLJobStatusResponse>(url, {
@@ -113,6 +119,7 @@ export class MLJobStatusService {
     async syncJobStatus(
         documentId: string,
         entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        userId?: string,
     ): Promise<void> {
         const repository =
             entityType === 'CIR'
@@ -128,6 +135,11 @@ export class MLJobStatusService {
             this.logger.warn(`Document ${documentId} not found or has no ML job ID`);
             return;
         }
+
+        const previousStatus = doc.mlJobStatus;
+        const hadCompletedAt = Boolean((doc as any).mlProcessingCompletedAt);
+        const startedAt = (doc as any).mlProcessingStartedAt ? new Date((doc as any).mlProcessingStartedAt) : null;
+        const targetUserId: string | undefined = (doc as any).uploadedBy || userId;
 
         try {
             const jobStatus = await this.getJobStatus(doc.mlJobId);
@@ -159,8 +171,203 @@ export class MLJobStatusService {
             await repository.update({ id: documentId } as any, updateData);
 
             this.logger.log(`Updated document ${documentId} with job status: ${jobStatus.status}`);
+
+            if (
+                targetUserId &&
+                !hadCompletedAt &&
+                startedAt &&
+                (jobStatus.status === 'PENDING' || jobStatus.status === 'RUNNING') &&
+                Date.now() - startedAt.getTime() > 60 * 60 * 1000
+            ) {
+                const lastSentAt = this.stalledNotificationCache.get(documentId);
+                if (!lastSentAt || Date.now() - lastSentAt > this.STALLED_NOTIFICATION_TTL) {
+                    this.stalledNotificationCache.set(documentId, Date.now());
+                    await this.createStalledMlNotification(targetUserId, entityType, {
+                        documentId,
+                        filename: (doc as any).filename,
+                        entityId:
+                            entityType === 'CIR' || entityType === 'APPROVED_CARRIER'
+                                ? (doc as any).clientInformationRecordId
+                                : entityType === 'FINISHED_PRODUCT_SPECIFICATION'
+                                    ? (doc as any).productId
+                                    : null,
+                        mlJobId: doc.mlJobId,
+                        startedAt,
+                    });
+                }
+            }
+
+            if (
+                targetUserId &&
+                (jobStatus.status === 'COMPLETED' || jobStatus.status === 'FAILED' || jobStatus.status === 'REJECTED') &&
+                !hadCompletedAt
+            ) {
+                const terminalStatus: 'COMPLETED' | 'FAILED' | 'REJECTED' = jobStatus.status;
+                await this.createMlStatusNotification(targetUserId, entityType, {
+                    documentId,
+                    filename: (doc as any).filename,
+                    entityId:
+                        entityType === 'CIR' || entityType === 'APPROVED_CARRIER'
+                            ? (doc as any).clientInformationRecordId
+                            : entityType === 'FINISHED_PRODUCT_SPECIFICATION'
+                                ? (doc as any).productId
+                                : null,
+                    mlJobId: doc.mlJobId,
+                    previousStatus: previousStatus || null,
+                    newStatus: terminalStatus,
+                    confidence: jobStatus.confidence,
+                    errorMessage: jobStatus.errorMessage || jobStatus.rejectionReason,
+                });
+            }
         } catch (error) {
             this.logger.error(`Failed to sync job status for document ${documentId}: ${error.message}`, error.stack);
+        }
+    }
+
+    private async createStalledMlNotification(
+        userId: string,
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        data: {
+            documentId: string;
+            filename?: string;
+            entityId: string | null;
+            mlJobId: string;
+            startedAt: Date;
+        },
+    ): Promise<void> {
+        const label =
+            entityType === 'CIR'
+                ? 'CIR'
+                : entityType === 'MPD'
+                    ? 'MPD'
+                    : entityType === 'APPROVED_CARRIER'
+                        ? 'Approved Carrier'
+                        : 'Finished Product Specification';
+
+        const filename = data.filename || 'Document';
+        const minutes = Math.floor((Date.now() - data.startedAt.getTime()) / 60000);
+
+        const actionUrl: string | undefined =
+            entityType === 'CIR' && data.entityId
+                ? `/clients/records/${data.entityId}`
+                : entityType === 'FINISHED_PRODUCT_SPECIFICATION' && data.entityId
+                    ? `/mpd/products/${data.entityId}?tab=specifications`
+                    : entityType === 'MPD'
+                        ? '/mpd/products'
+                        : undefined;
+
+        try {
+            await this.notificationService.create({
+                userId,
+                type: NotificationType.DOCUMENT_PROCESSING_STALLED,
+                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                priority: NotificationPriority.HIGH,
+                title: `Document processing is taking longer than expected (${label})`,
+                message: `${filename} • Running for ~${minutes} minutes • Please retry sync or re-upload if needed.`,
+                metadata: {
+                    entityType,
+                    mlJobId: data.mlJobId,
+                    documentId: data.documentId,
+                    entityId: data.entityId,
+                    startedAt: data.startedAt.toISOString(),
+                },
+                actionUrl,
+                relatedEntityId: data.documentId,
+                relatedEntityType: 'ml_document',
+            });
+        } catch (error) {
+            this.logger.debug(
+                `Skipping ML stalled notification (userId=${userId}): ${error?.message || error}`,
+            );
+        }
+    }
+
+    private async createMlStatusNotification(
+        userId: string,
+        entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        data: {
+            documentId: string;
+            filename?: string;
+            entityId: string | null;
+            mlJobId: string;
+            previousStatus: string | null;
+            newStatus: 'COMPLETED' | 'FAILED' | 'REJECTED';
+            confidence?: number;
+            errorMessage?: string;
+        },
+    ): Promise<void> {
+        const label =
+            entityType === 'CIR'
+                ? 'CIR'
+                : entityType === 'MPD'
+                    ? 'MPD'
+                    : entityType === 'APPROVED_CARRIER'
+                        ? 'Approved Carrier'
+                        : 'Finished Product Specification';
+
+        const filename = data.filename || 'Document';
+
+        const type =
+            data.newStatus === 'COMPLETED'
+                ? NotificationType.DOCUMENT_PROCESSING_COMPLETED
+                : data.newStatus === 'FAILED'
+                    ? NotificationType.DOCUMENT_PROCESSING_FAILED
+                    : NotificationType.DOCUMENT_PROCESSING_REJECTED;
+
+        const priority = data.newStatus === 'COMPLETED' ? NotificationPriority.NORMAL : NotificationPriority.HIGH;
+
+        const title =
+            data.newStatus === 'COMPLETED'
+                ? `Document processing completed (${label})`
+                : data.newStatus === 'FAILED'
+                    ? `Document processing failed (${label})`
+                    : `Document processing rejected (${label})`;
+
+        const messageParts: string[] = [`${filename}`];
+        if (data.newStatus === 'COMPLETED' && typeof data.confidence === 'number') {
+            messageParts.push(`Confidence: ${Math.round(data.confidence)}%`);
+        }
+        if ((data.newStatus === 'FAILED' || data.newStatus === 'REJECTED') && data.errorMessage) {
+            messageParts.push(`Reason: ${data.errorMessage}`);
+        }
+
+        const actionUrl: string | undefined =
+            entityType === 'CIR' && data.entityId
+                ? `/clients/records/${data.entityId}`
+                : entityType === 'FINISHED_PRODUCT_SPECIFICATION' && data.entityId
+                    ? `/mpd/products/${data.entityId}?tab=specifications`
+                    : entityType === 'MPD'
+                        ? '/mpd/products'
+                        : undefined;
+
+        try {
+            await this.notificationService.create({
+                userId,
+                type,
+                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                priority,
+                title,
+                message: messageParts.join(' • '),
+                metadata: {
+                    entityType,
+                    mlJobId: data.mlJobId,
+                    previousStatus: data.previousStatus,
+                    newStatus: data.newStatus,
+                    confidence: data.confidence,
+                    errorMessage: data.errorMessage,
+                    documentId: data.documentId,
+                    entityId: data.entityId,
+                },
+                actionUrl,
+                relatedEntityId: data.documentId,
+                relatedEntityType: 'ml_document',
+            });
+        } catch (error) {
+            // NotificationService.create can throw if blocked by user preferences.
+            // We should not fail the sync endpoint in this case.
+            this.logger.debug(
+                `Skipping ML status notification (userId=${userId}, status=${data.newStatus}): ${error?.message || error}`,
+            );
         }
     }
 
@@ -225,11 +432,12 @@ export class MLJobStatusService {
      */
     async syncAllInProcessDocuments(
         entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION',
+        userId?: string,
     ): Promise<DocumentWithJobStatus[]> {
         const documents = await this.getInProcessDocuments(entityType);
 
         // Sync each document in parallel
-        await Promise.all(documents.map((doc) => this.syncJobStatus(doc.documentId, entityType)));
+        await Promise.all(documents.map((doc) => this.syncJobStatus(doc.documentId, entityType, userId)));
 
         // Return updated list
         return this.getInProcessDocuments(entityType);
