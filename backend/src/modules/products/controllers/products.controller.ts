@@ -196,7 +196,7 @@ export class ProductController {
     })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async getInProcessDocuments(@GetCurrentUser('id') userId: string): Promise<InProcessDocumentDto[]> {
-        return await this.mlJobStatusService.syncAllInProcessDocuments('MPD', userId);
+        return await this.mlJobStatusService.syncAllInProcessDocuments('MPD');
     }
 
     @Post('documents/:documentId/sync-status')
@@ -258,6 +258,8 @@ export class ProductController {
         documentId: string,
     ): Promise<any> {
         return await this.productService.cancelMLJob(documentId);
+    }
+
     @Post('finished-product-specifications/upload')
     @HttpCode(HttpStatus.OK)
     @UseInterceptors(FileInterceptor('file'))

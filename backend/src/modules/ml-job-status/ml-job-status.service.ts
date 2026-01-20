@@ -419,7 +419,7 @@ export class MLJobStatusService {
     /**
      * Sync status from Step Functions for in-process documents
      */
-    private async syncStatusFromStepFunctions(documentId: string, mlJobId: string, entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER'): Promise<void> {
+    private async syncStatusFromStepFunctions(documentId: string, mlJobId: string, entityType: 'CIR' | 'MPD' | 'APPROVED_CARRIER' | 'FINISHED_PRODUCT_SPECIFICATION'): Promise<void> {
         const sfnStatus = await this.getStepFunctionsStatus(mlJobId);
 
         if (!sfnStatus) {
@@ -431,7 +431,9 @@ export class MLJobStatusService {
                 ? this.cirDocumentsRepository
                 : entityType === 'APPROVED_CARRIER'
                     ? this.approvedCarrierDocumentsRepository
-                    : this.mpdDocumentsRepository;
+                    : entityType === 'FINISHED_PRODUCT_SPECIFICATION'
+                        ? this.finishedProductSpecificationDocumentsRepository
+                        : this.mpdDocumentsRepository;
 
         const updateData: any = {};
 
