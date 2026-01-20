@@ -10,43 +10,43 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         // Create all enums first
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "size_unit_enum" AS ENUM('mg', 'g', 'kg', 'mcg', 'mL', 'L', 'IU', 'mcg/mL', 'mg/mL', 'g/mL', 'units', '%', 'gal');
+                CREATE TYPE "size_unit_enum" AS ENUM('ML', 'L', 'GAL', 'G', 'KG', 'MG', 'CT', 'UNITS', 'PIECES', 'TABLETS', 'CAPSULES', 'BOTTLES', 'VIALS', 'AMPOULES', 'SACHETS', 'TUBES', 'BOXES', 'PACKS', 'OTHER');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "dosage_form_enum" AS ENUM('Tablet', 'Capsule', 'Liquid', 'Cream', 'Ointment', 'Injectable', 'Powder', 'Other');
+                CREATE TYPE "dosage_form_enum" AS ENUM('LIQUID', 'TABLET', 'CAPLETS', 'GEL', 'PILL', 'CAPSULE', 'CREAM', 'OINTMENT', 'LOTION', 'SOLUTION', 'SUSPENSION', 'POWDER', 'SPRAY', 'DROPS', 'PATCH', 'INHALER', 'INJECTION', 'SUPPOSITORY', 'OTHER');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "schedule_enum" AS ENUM('I', 'II', 'III', 'IV', 'V', 'VI', 'Unscheduled');
+                CREATE TYPE "schedule_enum" AS ENUM('OTC', 'PRESCRIPTION', 'CONTROLLED', 'NARCOTIC', 'SCHEDULE_I', 'SCHEDULE_II', 'SCHEDULE_III', 'SCHEDULE_IV', 'SCHEDULE_V', 'NA', 'OTHER');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "discontinuation_status_enum" AS ENUM('Active', 'Discontinued', 'Suspended');
+                CREATE TYPE "discontinuation_status_enum" AS ENUM('DISCONTINUED', 'DISCONTINUED_RECALL', 'ACTIVE', 'ON_HOLD', 'UNDER_REVIEW', 'PENDING_DISCONTINUATION', 'TEMPORARILY_UNAVAILABLE', 'OTHER');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "storage_type_enum" AS ENUM('Room Temperature', 'Refrigerated', 'Frozen', 'Controlled Room Temperature');
+                CREATE TYPE "storage_type_enum" AS ENUM('DIRECT_SHIP', 'THIRD_PARTY_WAREHOUSE', 'OWN_WAREHOUSE');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "activity_type_enum" AS ENUM('Manufacture', 'Package/Label', 'Import', 'Distribute', 'Test');
+                CREATE TYPE "activity_type_enum" AS ENUM('IMPORTER', 'DISTRIBUTOR', 'WHOLESALER', 'PACKAGER_LABELLER', 'NA_MARKETING_COMPANY_ONLY');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "disposition_process_contact_type_enum" AS ENUM('Primary', 'Secondary', 'CC');
+                CREATE TYPE "disposition_process_contact_type_enum" AS ENUM('QA_DOC_PACKAGE_PROVIDER', 'RECEIVING_DOCS_PROVIDER', 'TEMP_DATA_LOGGER');
             EXCEPTION WHEN duplicate_object THEN null; END $$;
         `);
 
@@ -150,7 +150,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         // Create entity_type enum
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "entity_type_enum" AS ENUM('CLIENT_RECORD', 'ORGANIZATION', 'PRODUCT_PROCESS');
+                CREATE TYPE "entity_type_enum" AS ENUM('CLIENT_RECORD', 'ORGANIZATION', 'PRODUCT_PROCESS', 'CLIENT_QUALITY_MANUAL', 'WAREHOUSE');
             EXCEPTION
                 WHEN duplicate_object THEN null;
             END $$;
@@ -404,7 +404,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
         // Create MFA enums
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "mfa_method_type_enum" AS ENUM('SMS', 'TOTP');
+                CREATE TYPE "mfa_method_type_enum" AS ENUM('TOTP', 'SMS');
             EXCEPTION
                 WHEN duplicate_object THEN null;
             END $$;
@@ -412,7 +412,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
 
         await queryRunner.query(`
             DO $$ BEGIN
-                CREATE TYPE "mfa_method_status_enum" AS ENUM('PENDING', 'ACTIVE', 'INACTIVE');
+                CREATE TYPE "mfa_method_status_enum" AS ENUM('Pending', 'Active', 'Locked');
             EXCEPTION
                 WHEN duplicate_object THEN null;
             END $$;
@@ -427,7 +427,7 @@ export class CompleteInitialSchema20240115120000 implements MigrationInterface {
                 "secret" varchar(255),
                 "identifier" varchar(255) NOT NULL,
                 "is_default" boolean NOT NULL DEFAULT false,
-                "status" mfa_method_status_enum DEFAULT 'PENDING',
+                "status" mfa_method_status_enum DEFAULT 'Pending',
                 "failed_attempts" integer DEFAULT 0,
                 "locked_until" timestamp,
                 "otp_generated_at" timestamp,
