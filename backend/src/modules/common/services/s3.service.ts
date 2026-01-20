@@ -86,6 +86,7 @@ export class S3Service {
             | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
             | { type: 'mpd'; file: Express.Multer.File; documentId: string }
             | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
+            | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
             | { type: 'signature'; file: Express.Multer.File; documentId: string },
     ): Promise<{ storageUri: string; sha256: string }>;
     async uploadDocument(
@@ -118,6 +119,7 @@ export class S3Service {
                 | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
                 | { type: 'mpd'; file: Express.Multer.File; documentId: string }
                 | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
+                | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
                 | { type: 'signature'; file: Express.Multer.File; documentId: string };
 
             const { file } = options as any;
@@ -151,6 +153,13 @@ export class S3Service {
                 key = `approved-carriers/${options.clientRecordId}/${options.documentId}/${file.originalname}`;
                 metadata = {
                     clientRecordId: options.clientRecordId,
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'finished-product-specification') {
+                key = `finished-product-specifications/${options.productId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    productId: options.productId,
                     documentId: options.documentId,
                     originalName: file.originalname,
                 };

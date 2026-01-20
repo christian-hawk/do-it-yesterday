@@ -21,6 +21,7 @@ import {
     DeviationsEntity,
     BatchRecordsEntity,
     MpdDocumentEntity,
+    FinishedProductSpecificationDocumentEntity,
 } from './entities';
 import {
     ProductRepository,
@@ -33,6 +34,7 @@ import {
     DeviationsRepository,
     BatchRecordsRepository,
     MpdDocumentsRepository,
+    FinishedProductSpecificationDocumentsRepository,
 } from './repositories';
 import { ProductPreservativesRepository } from './repositories/product-preservatives.repository';
 import {
@@ -74,6 +76,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             DeviationsEntity,
             BatchRecordsEntity,
             MpdDocumentEntity,
+            FinishedProductSpecificationDocumentEntity,
             ApprovedCarrierDocumentEntity,
         ]),
         HttpModule,
@@ -114,6 +117,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         BatchRecordsRepository,
         BatchRecordsService,
         MpdDocumentsRepository,
+        FinishedProductSpecificationDocumentsRepository,
         ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
