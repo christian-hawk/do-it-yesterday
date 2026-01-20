@@ -463,7 +463,7 @@ module "ecs" {
         { name = "AWS_REGION", value = var.region },
         { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] },
         { name = "LAMBDA_LOG_GROUP_NAMES", value = join(",", module.pdf_parser.lambda_log_group_names) },
-        { name = "EXTRACTION_STATE_MACHINE_ARN", value = module.pdf_parser.ocr_llm_pipeline_arn }
+        { name = "EXTRACTION_STATE_MACHINE_ARN", value = module.pdf_parser.ocr_llm_state_machine_arn }
       ]
       port_mapping = [
         {
