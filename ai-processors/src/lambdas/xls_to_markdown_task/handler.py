@@ -14,13 +14,14 @@ from .xls_markdown_utils import (
 )
 
 BUCKET_NAME = os.getenv('BUCKET_NAME')
+ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
 
 class Xls2MarkdownResponse(BaseModel):
     s3_markdown_key: str
 
 
 def lambda_handler(event, context):
-    s3_service = S3Service()
+    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
     job_id = event['jobId']
     input_file_url = event['fileUrl']
     bucket, key = input_file_url.removeprefix("s3://").split("/", 1)

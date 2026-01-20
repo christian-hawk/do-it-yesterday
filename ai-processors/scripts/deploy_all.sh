@@ -10,8 +10,15 @@ set -e
 # Accept .env file name as first parameter (default: .env)
 ENV_FILE="${1:-.env}"
 
+# Load .env file and export all variables (using set -a to export all variables)
+if [ -f "${ENV_FILE}" ]; then
+    set -a
+    source "${ENV_FILE}"
+    set +a
+fi
+
 ENDPOINT_URL="http://localhost:4566"
-REGION="us-east-1"
+REGION="${AWS_REGION:-eu-central-1}"
 ACCOUNT_ID="000000000000"
 
 GREEN='\033[0;32m'
@@ -48,12 +55,12 @@ echo ""
 echo -e "${BLUE}[4/6] Deploying Step Functions State Machines...${NC}"
 
 # Deploy Extraction Pipeline (OCR + LLM)
-EXTRACTION_STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" "ocr-llm-pipeline" | grep -oP 'arn:aws:states:[^ ]+' | head -1)
+EXTRACTION_STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" "ocr-llm-pipeline" | grep -o 'arn:aws:states:[^ ]*' | head -1)
 export EXTRACTION_STATE_MACHINE_ARN
 echo -e "${GREEN}✓ Extraction Pipeline ARN: ${EXTRACTION_STATE_MACHINE_ARN}${NC}"
 
 # Deploy Consolidation Pipeline
-CONSOLIDATION_STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" "consolidation-pipeline" | grep -oP 'arn:aws:states:[^ ]+' | head -1)
+CONSOLIDATION_STATE_MACHINE_ARN=$(./scripts/deploy_state_machine.sh "${ENV_FILE}" "consolidation-pipeline" | grep -o 'arn:aws:states:[^ ]*' | head -1)
 export CONSOLIDATION_STATE_MACHINE_ARN
 echo -e "${GREEN}✓ Consolidation Pipeline ARN: ${CONSOLIDATION_STATE_MACHINE_ARN}${NC}"
 echo ""

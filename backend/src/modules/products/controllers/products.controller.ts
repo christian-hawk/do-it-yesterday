@@ -171,6 +171,18 @@ export class ProductController {
         return await this.productService.handleMLCallback(documentId, payload);
     }
 
+    @Get('documents/all')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all MPD documents with their processing status' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of all MPD documents',
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getAllDocuments(): Promise<any[]> {
+        return await this.productService.getAllDocuments();
+    }
+
     @Get('documents/in-process')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get all MPD documents currently being processed by ML pipeline' })
@@ -217,6 +229,32 @@ export class ProductController {
             parseStatus: doc.parseStatus || 'Pending',
             mlErrorMessage: doc.mlErrorMessage || undefined,
         };
+    }
+
+    @Post('documents/:documentId/cancel')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Cancel ML processing job for an MPD document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'ML processing job cancelled successfully',
+        schema: {
+            type: 'object',
+            properties: {
+                message: { type: 'string' },
+                documentId: { type: 'string', format: 'uuid' },
+                mlJobStatus: { type: 'string' },
+            },
+        },
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request - Document not in cancellable state' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async cancelMLJob(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<any> {
+        return await this.productService.cancelMLJob(documentId);
     }
 
     @Post('approved-carriers/upload')

@@ -12,8 +12,8 @@ if [ -f "${ENV_FILE}" ]; then
 fi
 
 ENDPOINT_URL="http://localhost:4566"
-REGION="${AWS_REGION:-us-east-1}"
-BUCKET_NAME="doc-pipe-poc-bucket"
+REGION="${AWS_REGION:-eu-central-1}"
+BUCKET_NAME="${BUCKET_NAME:-doc-pipe-poc-bucket}"
 TABLE_NAME="JobsTable"
 
 GREEN='\033[0;32m'

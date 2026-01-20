@@ -461,7 +461,8 @@ module "ecs" {
         { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser" },      # "dev-qc-pdf-parser"
         { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" },           # "dev-qc-exports"
         { name = "AWS_REGION", value = var.region },
-        { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] }
+        { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] },
+        { name = "LAMBDA_LOG_GROUP_NAMES", value = join(",", module.pdf_parser.lambda_log_group_names) }
       ]
       port_mapping = [
         {

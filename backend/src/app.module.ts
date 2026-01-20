@@ -33,6 +33,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { ShipmentsModule } from './modules/shipments/shipments.module';
 import { SystemMetricsModule } from './modules/system-metrics/system-metrics.module';
 import { DocumentComparisonModule } from './modules/document-comparison/document-comparison.module';
+import { JobLogsModule } from './modules/job-logs/job-logs.module';
 
 @Module({
     imports: [
@@ -111,6 +112,7 @@ import { DocumentComparisonModule } from './modules/document-comparison/document
         ShipmentsModule,
         SystemMetricsModule,
         DocumentComparisonModule,
+        JobLogsModule,
     ],
     controllers: [AppController],
     providers: [
