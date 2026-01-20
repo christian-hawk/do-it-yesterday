@@ -1010,10 +1010,18 @@ export class ProductService {
                                      updated_at = NOW()
                                  WHERE product_id = $5
                                    AND test_method = $6
-                                   AND test_description = $7
+                                   AND (COALESCE(test_description, '') = COALESCE($7, ''))
                                    AND deleted_at IS NULL
                                  RETURNING id`,
-                                [specification, confidence, notes, documentId, doc.productId, matchedTestMethod,matchedTestDescription],
+                                [
+                                    specification,
+                                    confidence,
+                                    notes,
+                                    documentId,
+                                    doc.productId,
+                                    matchedTestMethod,
+                                    matchedTestDescription,
+                                ],
                             );
 
                             if (result && result.length > 0) {
