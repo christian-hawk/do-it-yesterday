@@ -12,6 +12,8 @@ from src.shared.services.dynamodb_service import DynamoDBService
 from src.shared.services.s3_service import S3Service
 from .file_type_utils import detect_file_type
 
+ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
+
 
 def lambda_handler(event, context):
     """Handle file type detection task.
@@ -35,7 +37,7 @@ def lambda_handler(event, context):
     bucket = parsed_file_url.netloc
     key = parsed_file_url.path.lstrip('/')
 
-    s3_service = S3Service()
+    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
     file_bytes = s3_service.download(bucket, key, as_bytes=True)
    
     filename = key.split('/')[-1]

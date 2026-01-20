@@ -22,6 +22,7 @@ import { InProcessDocument } from '@/app/shared/types';
 import { Subscription, forkJoin } from 'rxjs';
 import { Dialog } from '@angular/cdk/dialog';
 import { ImportApprovedCarriersDialogComponent } from '@/app/shared/components/dialogs/import-approved-carriers-dialog.component';
+import { STUCK_JOB_WARNING_MS } from '@/app/core/constants/app.constants';
 
 
 interface ProductWithOrganization extends ProductResponseDto {
@@ -92,12 +93,21 @@ interface ProductWithOrganization extends ProductResponseDto {
                         <div class="space-y-2">
                             <div
                                 *ngFor="let doc of inProcessDocuments()"
-                                class="flex items-center justify-between bg-white rounded p-3 border border-blue-100"
+                                class="flex items-center justify-between bg-white rounded p-3 border border-blue-100 transition-all"
+                                [class.opacity-50]="cancellingDocumentId() === doc.documentId"
+                                [class.blur-sm]="cancellingDocumentId() === doc.documentId"
                             >
                                 <div class="flex-1">
-                                    <div class="font-medium text-gray-900">{{ doc.filename }}</div>
+                                    <div class="font-medium text-gray-900">
+                                        {{ doc.filename }}
+                                        <span *ngIf="cancellingDocumentId() === doc.documentId" class="text-red-600 ml-2">(Cancelling...)</span>
+                                    </div>
                                     <div class="text-sm text-gray-500 mt-1">
                                         Processing for {{ mlJobStatusService.formatDuration(doc.processingDurationSeconds || 0) }}
+                                    </div>
+                                    <div *ngIf="isDocumentStuck(doc)" class="text-xs text-orange-700 bg-orange-100 px-2 py-1 rounded mt-1 flex items-center gap-1">
+                                        <i class="pi pi-exclamation-triangle"></i>
+                                        Job may be stuck - consider canceling
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-3">
@@ -105,6 +115,17 @@ interface ProductWithOrganization extends ProductResponseDto {
                                         [value]="mlJobStatusService.getStatusLabel(doc.mlJobStatus)"
                                         [severity]="getTagSeverity(doc.mlJobStatus)"
                                         [icon]="mlJobStatusService.getStatusIcon(doc.mlJobStatus)"
+                                    />
+                                    <p-button
+                                        *ngIf="canCancelDocument(doc)"
+                                        label="Cancel"
+                                        icon="pi pi-times"
+                                        severity="danger"
+                                        variant="text"
+                                        size="small"
+                                        [loading]="cancellingDocumentId() === doc.documentId"
+                                        (click)="cancelDocument(doc.documentId)"
+                                        pTooltip="Cancel Processing"
                                     />
                                     <p-button
                                         icon="pi pi-refresh"
@@ -251,6 +272,7 @@ export class ProductsListComponent implements OnInit, OnDestroy {
     products = signal<ProductWithOrganization[]>([]);
     inProcessDocuments = signal<InProcessDocument[]>([]);
     syncingDocumentId = signal<string | null>(null);
+    cancellingDocumentId = signal<string | null>(null);
     loading = signal(false);
     filterForm: FormGroup;
     contextMenuItems: MenuItem[] = [];
@@ -355,6 +377,49 @@ export class ProductsListComponent implements OnInit, OnDestroy {
                     life: 5000,
                 });
                 console.error('Error syncing document status:', error);
+            }
+        });
+    }
+
+    canCancelDocument(doc: InProcessDocument): boolean {
+        return doc.mlJobStatus === 'PENDING' || doc.mlJobStatus === 'RUNNING';
+    }
+
+    isDocumentStuck(doc: InProcessDocument): boolean {
+        if (!doc.mlProcessingStartedAt) return false;
+        const processingStartTime = new Date(doc.mlProcessingStartedAt).getTime();
+        const elapsedMs = Date.now() - processingStartTime;
+        return elapsedMs > STUCK_JOB_WARNING_MS;
+    }
+
+    cancelDocument(documentId: string): void {
+        this.cancellingDocumentId.set(documentId);
+        this.mlJobStatusService.cancelMLJob(documentId, 'MPD').subscribe({
+            next: () => {
+                this.cancellingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Cancelled',
+                    detail: 'Document processing cancelled successfully',
+                    life: 3000,
+                });
+
+                // Immediately remove the document from the in-process list
+                const currentDocs = this.inProcessDocuments();
+                this.inProcessDocuments.set(currentDocs.filter(d => d.documentId !== documentId));
+
+                // Refresh the products list to update the UI
+                this.loadProducts();
+            },
+            error: (error) => {
+                this.cancellingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Cancel Failed',
+                    detail: error?.error?.message || 'Failed to cancel document processing',
+                    life: 5000,
+                });
+                console.error('Error cancelling document:', error);
             }
         });
     }

@@ -101,12 +101,6 @@ export class NavigationComponent {
             },
             {
                 icon: 'archive',
-                title: 'Projects',
-                link: ['projects'],
-                hasPermission: true,
-            },
-            {
-                icon: 'archive',
                 title: 'Dispositions',
                 link: ['release'],
                 hasPermission: true,

@@ -12,15 +12,18 @@ import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
+import { ToastModule } from 'primeng/toast';
 import { DialogService as PrimeDialogService } from 'primeng/dynamicdialog';
 import { DialogService } from '@/app/core/services/dialog.service';
 import { ValidationDisplayComponent } from '@/app/shared/components/validation-display/validation-display.component';
 import { ValidationBadgeComponent } from '@/app/shared/components/validation-badge/validation-badge.component';
-import { PROCESSING_TIMEOUT_MS } from '@/app/core/constants/app.constants';
+import { PROCESSING_TIMEOUT_MS, STUCK_JOB_WARNING_MS } from '@/app/core/constants/app.constants';
 import { ValidationService } from '@/app/shared/services/validation.service';
 import { ValidationIssue, ValidationSummary } from '@/app/shared/interfaces/validation.interface';
 import { DynamicTestRequestDialogComponent } from '@/app/shared/components/dialogs/dynamic-test-request-dialog.component';
 import { PackagingInspectionDialogComponent } from '@/app/shared/components/dialogs/packaging-inspection-dialog.component';
+import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
+import { MessageService } from 'primeng/api';
 
 interface DocumentDetail {
     id: string;
@@ -73,9 +76,10 @@ interface ShipmentDetail {
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ValidationDisplayComponent, ValidationBadgeComponent],
-    providers: [PrimeDialogService],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    providers: [PrimeDialogService, MessageService],
     template: `
+        <p-toast></p-toast>
         <qc-header title="Disposition {{ shipment?.shipmentRef || shipment?.id?.slice(0,8) || '' }}"></qc-header>
         <div class="p-10">
             <ng-container *ngIf="shipment as s">
@@ -453,6 +457,22 @@ interface ShipmentDetail {
                                                         {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                     </span>
 
+                                                    <!-- Stuck job warning -->
+                                                    <span *ngIf="isProvisionDocumentStuck(field.fieldKey)"
+                                                          class="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex items-center gap-1">
+                                                        <i class="pi pi-exclamation-triangle"></i>
+                                                        Job may be stuck - consider canceling
+                                                    </span>
+
+                                                    <!-- Cancel button (show immediately for processing documents) -->
+                                                    <button *ngIf="canCancelDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+                                                            (click)="cancelDocument(field.fieldKey)"
+                                                            [disabled]="isCancellingDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isCancellingDocument(field.fieldKey)"></i>
+                                                        {{ isCancellingDocument(field.fieldKey) ? 'Cancelling...' : 'Cancel' }}
+                                                    </button>
+
                                                     <!-- View Parsed button (only for parsed documents) -->
                                                     <button *ngIf="canViewProvisionDocument(field.fieldKey)"
                                                             class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
@@ -647,6 +667,22 @@ interface ShipmentDetail {
                                                             {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                         </span>
 
+                                                        <!-- Stuck job warning -->
+                                                        <span *ngIf="isProvisionDocumentStuck(field.fieldKey)"
+                                                              class="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex items-center gap-1">
+                                                            <i class="pi pi-exclamation-triangle"></i>
+                                                            Job may be stuck - consider canceling
+                                                        </span>
+
+                                                        <!-- Cancel button (show immediately for processing documents) -->
+                                                        <button *ngIf="canCancelDocument(field.fieldKey)"
+                                                                class="text-xs px-3 py-1.5 rounded bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+                                                                (click)="cancelDocument(field.fieldKey)"
+                                                                [disabled]="isCancellingDocument(field.fieldKey)">
+                                                            <i class="pi pi-spin pi-spinner" *ngIf="isCancellingDocument(field.fieldKey)"></i>
+                                                            {{ isCancellingDocument(field.fieldKey) ? 'Cancelling...' : 'Cancel' }}
+                                                        </button>
+
                                                         <!-- View Parsed button (only for parsed documents) -->
                                                         <button *ngIf="canViewProvisionDocument(field.fieldKey)"
                                                                 class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
@@ -773,6 +809,22 @@ interface ShipmentDetail {
                                                           }">
                                                         {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                     </span>
+
+                                                    <!-- Stuck job warning -->
+                                                    <span *ngIf="isProvisionDocumentStuck(field.fieldKey)"
+                                                          class="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex items-center gap-1">
+                                                        <i class="pi pi-exclamation-triangle"></i>
+                                                        Job may be stuck - consider canceling
+                                                    </span>
+
+                                                    <!-- Cancel button (show immediately for processing documents) -->
+                                                    <button *ngIf="canCancelDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+                                                            (click)="cancelDocument(field.fieldKey)"
+                                                            [disabled]="isCancellingDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isCancellingDocument(field.fieldKey)"></i>
+                                                        {{ isCancellingDocument(field.fieldKey) ? 'Cancelling...' : 'Cancel' }}
+                                                    </button>
 
                                                     <!-- View Parsed button -->
                                                     <button *ngIf="canViewProvisionDocument(field.fieldKey)"
@@ -1362,6 +1414,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly dialogService = inject(DialogService);
     private readonly validationService = inject(ValidationService);
     private readonly primeDialogService = inject(PrimeDialogService);
+    private readonly mlJobStatusService = inject(MLJobStatusService);
+    private readonly messageService = inject(MessageService);
 
     @ViewChildren(ValidationDisplayComponent) validationDisplays!: QueryList<ValidationDisplayComponent>;
 
@@ -1382,6 +1436,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     parsedFields: Record<string, Array<{ fieldKey: string; _edit: any; _original: any; isAccepted: boolean; confidence?: number }>> = {};
     fieldsChanged: Record<string, boolean> = {};  // Track if document fields have been modified
     fieldsAccepted: Record<string, boolean> = {};  // Track if document fields have been accepted
+    cancellingDocuments = new Set<string>();  // Track documents being cancelled
     parsedTables: Record<string, Array<{ tableName: string; rows: any[]; _editRows: any[]; _originalRows: any[]; isAccepted: boolean }>> = {};
 
     documentValidationSummaries: Record<string, ValidationSummary> = {};
@@ -3630,6 +3685,87 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         const doc = this.shipment.documents.find(d => d.id === documentId);
         return doc?.filename || null;
+    }
+
+    // ==================== CANCEL & STUCK JOB METHODS ====================
+
+    // Check if document can be cancelled
+    canCancelDocument(fieldKey: string): boolean {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc) {
+            console.log(`[Cancel Debug] No document found for fieldKey: ${fieldKey}`);
+            return false;
+        }
+
+        // Check both parseStatus and mlJobStatus for cancellable states
+        const parseStatus = (doc as any).parseStatus;
+        const mlJobStatus = (doc as any).mlJobStatus;
+
+        console.log(`[Cancel Debug] fieldKey: ${fieldKey}, docId: ${doc.id}, parseStatus: ${parseStatus}, mlJobStatus: ${mlJobStatus}`);
+
+        // Can cancel if document is Pending (waiting to start) or Processing/Parsing (in progress)
+        const canCancel = parseStatus === 'Pending' || parseStatus === 'Parsing' ||
+               mlJobStatus === 'PENDING' || mlJobStatus === 'RUNNING';
+
+        console.log(`[Cancel Debug] canCancel: ${canCancel}`);
+        return canCancel;
+    }
+
+    // Check if document is currently being cancelled
+    isCancellingDocument(fieldKey: string): boolean {
+        const doc = this.getProvisionDocument(fieldKey);
+        return doc ? this.cancellingDocuments.has(doc.id) : false;
+    }
+
+    // Check if provision document processing is stuck (> 5 minutes)
+    isProvisionDocumentStuck(fieldKey: string): boolean {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc || this.getProvisionDocumentStatus(fieldKey) !== 'Processing') return false;
+
+        const processingStartTime = (doc as any).mlProcessingStartedAt;
+        if (!processingStartTime) return false;
+
+        const elapsedMs = Date.now() - new Date(processingStartTime).getTime();
+        return elapsedMs > STUCK_JOB_WARNING_MS; // 5 minutes
+    }
+
+    // Cancel document processing
+    async cancelDocument(fieldKey: string): Promise<void> {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc) return;
+
+        this.cancellingDocuments.add(doc.id);
+
+        try {
+            await firstValueFrom(this.mlJobStatusService.cancelMLJob(doc.id, 'CIR'));
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Cancelled',
+                detail: 'Document processing cancelled successfully'
+            });
+
+            // Immediately update the document status locally
+            if (this.shipment?.documents) {
+                const docToUpdate = this.shipment.documents.find(d => d.id === doc.id);
+                if (docToUpdate) {
+                    (docToUpdate as any).parseStatus = 'Failed';
+                    (docToUpdate as any).mlJobStatus = 'FAILED';
+                    docToUpdate.isProcessing = false;
+                }
+            }
+
+            // Then refresh shipment data from server
+            await this.loadShipmentAsync();
+        } catch (error: any) {
+            console.error('Failed to cancel document:', error);
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: error?.error?.message || 'Failed to cancel document processing'
+            });
+        } finally {
+            this.cancellingDocuments.delete(doc.id);
+        }
     }
 
     // ==================== MULTI-IMAGE UPLOAD METHODS ====================

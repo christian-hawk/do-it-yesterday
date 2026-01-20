@@ -18,6 +18,8 @@ import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import { OrganizationType, SizeUnit } from '@qc/shared/enums';
+import { ConfigService } from '@nestjs/config';
+import { SFNClient, StopExecutionCommand } from '@aws-sdk/client-sfn';
 import { calculateSimilarity, normalizeString } from '@qc/modules/shipments/utils/fuzzy-matching.util';
 import { NotificationService } from '@qc/modules/notifications/services';
 import { NotificationCategory, NotificationPriority, NotificationType } from '@qc/modules/notifications/enums';
@@ -53,6 +55,7 @@ export class ProductService {
         private readonly approvedCarrierDocumentsRepository: ApprovedCarrierDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
+        private readonly configService: ConfigService,
         private readonly notificationService: NotificationService,
         @InjectRepository(ProductOrganizationRoleEntity)
         private readonly productOrganizationRoleRepository: Repository<ProductOrganizationRoleEntity>,
@@ -955,6 +958,98 @@ export class ProductService {
      */
     async getDocumentById(documentId: string) {
         return await this.mpdDocumentsRepository.findOne({ where: { id: documentId } as any });
+    }
+
+    /**
+     * Cancel ML processing job for an MPD document
+     */
+    async cancelMLJob(documentId: string): Promise<any> {
+        const doc = await this.mpdDocumentsRepository.findOne({ where: { id: documentId } as any });
+
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
+
+        // Check if document is in a cancellable state
+        if (doc.mlJobStatus !== 'PENDING' && doc.mlJobStatus !== 'RUNNING') {
+            throw new BadRequestException(`Cannot cancel job with status: ${doc.mlJobStatus}. Only PENDING or RUNNING jobs can be cancelled.`);
+        }
+
+        if (!doc.mlJobId) {
+            throw new BadRequestException('Document has no ML job ID');
+        }
+
+        try {
+            // Stop the Step Functions execution
+            const sfnClient = new SFNClient({
+                region: this.configService.get('AWS_REGION', 'eu-central-1'),
+                endpoint: this.configService.get('AWS_ENDPOINT_URL'),
+                credentials: {
+                    accessKeyId: this.configService.get('AWS_ACCESS_KEY_ID', 'test'),
+                    secretAccessKey: this.configService.get('AWS_SECRET_ACCESS_KEY', 'test'),
+                },
+            });
+
+            const stateMachineArn = `arn:aws:states:${this.configService.get('AWS_REGION', 'eu-central-1')}:000000000000:stateMachine:ocr-llm-pipeline`;
+            const executionArn = `arn:aws:states:${this.configService.get('AWS_REGION', 'eu-central-1')}:000000000000:execution:ocr-llm-pipeline:${doc.mlJobId}`;
+
+            const command = new StopExecutionCommand({
+                executionArn,
+                error: 'CancelledByUser',
+                cause: 'User requested cancellation',
+            });
+
+            await sfnClient.send(command);
+
+            this.logger.log(`Cancelled Step Functions execution for document ${documentId}, job ${doc.mlJobId}`);
+
+            // Update document status
+            await this.mpdDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    mlJobStatus: 'CANCELLED',
+                    mlErrorMessage: 'Processing cancelled by user',
+                    mlProcessingCompletedAt: new Date(),
+                    parseStatus: 'Cancelled',
+                } as any,
+            );
+
+            return {
+                message: 'ML processing job cancelled successfully',
+                documentId,
+                mlJobStatus: 'CANCELLED',
+            };
+        } catch (error) {
+            this.logger.error(`Failed to cancel ML job for document ${documentId}: ${error.message}`, error.stack);
+            throw new BadRequestException(`Failed to cancel ML job: ${error.message}`);
+        }
+    }
+
+    /**
+     * Get all MPD documents with their processing status
+     */
+    async getAllDocuments(): Promise<any[]> {
+        const documents = await this.mpdDocumentsRepository.find({
+            order: { uploadedAt: 'DESC' } as any,
+        });
+
+        return documents.map((doc: any) => ({
+            id: doc.id,
+            documentId: doc.id,
+            filename: doc.filename,
+            mimeType: doc.mimeType,
+            parseStatus: doc.parseStatus,
+            mlJobStatus: doc.mlJobStatus,
+            mlJobId: doc.mlJobId,
+            mlErrorMessage: doc.mlErrorMessage,
+            confidence: doc.confidence,
+            uploadedAt: doc.uploadedAt,
+            parsedAt: doc.parsedAt,
+            mlProcessingStartedAt: doc.mlProcessingStartedAt,
+            mlProcessingCompletedAt: doc.mlProcessingCompletedAt,
+            createdAt: doc.createdAt,
+            updatedAt: doc.updatedAt,
+        }));
     }
 
     async processAndStoreApprovedCarrierDocument(

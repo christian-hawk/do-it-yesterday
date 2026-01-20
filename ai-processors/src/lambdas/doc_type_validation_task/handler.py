@@ -16,7 +16,6 @@ import boto3
 import pypdfium2
 from PIL import Image
 from pydantic import BaseModel, Field
-from textractor import Textractor
 
 from src.shared.utils.logger import get_logger
 from src.shared.utils.aws import temporary_aws_env
@@ -193,24 +192,56 @@ def find_title_in_text(title: str, text: str) -> bool:
 
 
 def _get_text_from_image_with_textractor(image: Image.Image, job_id: str) -> str:
-    """Extracts text from a PIL Image using the Textractor library.
+    """Extracts text from a PIL Image using AWS Textract directly.
 
     Args:
         image: A PIL Image object.
         job_id: Job ID for logging.
 
     Returns:
-        The extracted text.
+        The extracted text from the image.
     """
-    logger.info("Sending image to Textract for OCR", extra={"job_id": job_id})
+    import io
 
-    with temporary_aws_env(remove_endpoint=IS_LOCAL_DEV, remove_session_token=False):
-        extractor = Textractor()
-        document = extractor.detect_document_text(file_source=image)
-        text = document.text
+    logger.info("Sending image to AWS Textract for OCR", extra={"job_id": job_id})
+
+    # Convert PIL Image to bytes
+    img_byte_arr = io.BytesIO()
+    image.save(img_byte_arr, format='PNG')
+    img_bytes = img_byte_arr.getvalue()
+
+    # Use real AWS Textract (not LocalStack) when IS_LOCAL_DEV=true
+    if IS_LOCAL_DEV and 'REAL_AWS_ACCESS_KEY_ID' in os.environ:
+        # Temporarily remove AWS_ENDPOINT_URL to force boto3 to use real AWS
+        saved_endpoint = os.environ.pop('AWS_ENDPOINT_URL', None)
+        try:
+            textract_client = boto3.client(
+                'textract',
+                region_name=os.environ.get('AWS_REGION', 'eu-central-1'),
+                aws_access_key_id=os.environ['REAL_AWS_ACCESS_KEY_ID'],
+                aws_secret_access_key=os.environ['REAL_AWS_SECRET_ACCESS_KEY']
+            )
+        finally:
+            if saved_endpoint:
+                os.environ['AWS_ENDPOINT_URL'] = saved_endpoint
+    else:
+        # Use default credentials (LocalStack)
+        textract_client = boto3.client('textract', region_name=os.environ.get('AWS_REGION', 'eu-central-1'))
+
+    response = textract_client.detect_document_text(
+        Document={'Bytes': img_bytes}
+    )
+
+    # Extract text from response
+    text_lines = []
+    for block in response.get('Blocks', []):
+        if block['BlockType'] == 'LINE':
+            text_lines.append(block.get('Text', ''))
+
+    text = '\n'.join(text_lines)
 
     logger.info(
-        f"Extracted {len(text)} characters from image via Textractor",
+        f"Extracted {len(text)} characters from image via AWS Textract",
         extra={"job_id": job_id}
     )
     return text

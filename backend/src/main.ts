@@ -108,9 +108,12 @@ async function bootstrap() {
     });
 
     const port = process.env.PORT ?? 3000;
-    await app.listen(port);
-    console.log(`Application is running on: ${await app.getUrl()}`);
-    console.log(`Swagger documentation available at: ${await app.getUrl()}/api-docs`);
+    const host = process.env.HOST === 'localhost' ? '127.0.0.1' : (process.env.HOST ?? '0.0.0.0');
+    await app.listen(port, host);
+
+    const displayHost = process.env.HOST === 'localhost' ? 'localhost' : host;
+    console.log(`Application is running on: http://${displayHost}:${port}`);
+    console.log(`Swagger documentation available at: http://${displayHost}:${port}/api-docs`);
 }
 
 bootstrap().catch((error) => {

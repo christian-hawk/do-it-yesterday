@@ -242,7 +242,10 @@ resource "aws_iam_policy" "ecs_task_policy" {
           "s3:PutObject",
           "s3:DeleteObject",
           "textract:*",
-          "bedrock:InvokeModel"
+          "bedrock:InvokeModel",
+          "states:DescribeExecution",
+          "states:GetExecutionHistory",
+          "logs:FilterLogEvents"
         ],
         Resource = "*",
       }

@@ -513,7 +513,7 @@ export class ClientInformationRecordsController {
     })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async getInProcessDocuments(@GetCurrentUser('id') userId: string): Promise<InProcessDocumentDto[]> {
-        return await this.mlJobStatusService.syncAllInProcessDocuments('CIR', userId);
+        return await this.mlJobStatusService.syncAllInProcessDocuments('CIR');
     }
 
     @Post('documents/:documentId/sync-status')

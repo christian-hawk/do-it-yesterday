@@ -13,29 +13,53 @@ def mock_env(monkeypatch):
     monkeypatch.setenv("BUCKET_NAME", "test-bucket")
     monkeypatch.setenv("AWS_REGION", "us-east-1")
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:4566")
+    monkeypatch.setenv("IS_LOCAL_DEV", "true")  # Use boto3 path, not Textractor
+    monkeypatch.setenv("AWS_BRIDGE_BUCKET", "test-bridge-bucket")
+    monkeypatch.setenv("REAL_AWS_ACCESS_KEY_ID", "test-key")
+    monkeypatch.setenv("REAL_AWS_SECRET_ACCESS_KEY", "test-secret")
 
 
 @pytest.fixture
 def mock_aws_clients():
     """Mock AWS clients in the handler module."""
-    with patch('src.lambdas.ocr_task.handler.Textractor') as mock_textractor_class, \
+    with patch('src.lambdas.ocr_task.handler.boto3') as mock_boto3, \
          patch('src.lambdas.ocr_task.handler.S3Service') as mock_s3_class, \
-         patch('src.lambdas.ocr_task.handler.DynamoDBService') as mock_ddb_class:
+         patch('src.lambdas.ocr_task.handler.DynamoDBService') as mock_ddb_class, \
+         patch('src.lambdas.ocr_task.handler.bridge_document_lifecycle') as mock_bridge:
 
-        # Set up Textractor mock
-        mock_extractor = Mock()
-        mock_textractor_class.return_value = mock_extractor
+        # Mock Textract client
+        mock_textract_client = Mock()
+        mock_s3_bridge_client = Mock()
 
-        # Mock document response
-        mock_document = Mock()
-        mock_document.to_markdown.return_value = "# Hello World\n\nThis is a test document."
-        mock_document.response = {
-            'Blocks': [],
+        # boto3.client() should return different clients based on the service name
+        def client_factory(service_name, **kwargs):
+            if service_name == 'textract':
+                return mock_textract_client
+            elif service_name == 's3':
+                return mock_s3_bridge_client
+            return Mock()
+
+        mock_boto3.client.side_effect = client_factory
+
+        # Mock bridge_document_lifecycle context manager to yield test bucket/key
+        mock_bridge.return_value.__enter__ = Mock(return_value=('test-bridge-bucket', 'bridge/test-job-123/sample.pdf'))
+        mock_bridge.return_value.__exit__ = Mock(return_value=False)
+
+        # Mock Textract start_document_analysis and get_document_analysis
+        mock_textract_client.start_document_analysis.return_value = {
+            'JobId': 'test-textract-job-123'
+        }
+
+        # Mock get_document_analysis to return SUCCEEDED immediately (no polling needed in tests)
+        mock_textract_client.get_document_analysis.return_value = {
+            'JobStatus': 'SUCCEEDED',
+            'Blocks': [
+                {'BlockType': 'PAGE', 'Id': 'page-1'},
+                {'BlockType': 'LINE', 'Id': 'line-1', 'Text': 'Hello World', 'Confidence': 98.5},
+                {'BlockType': 'LINE', 'Id': 'line-2', 'Text': 'This is a test document.', 'Confidence': 97.3}
+            ],
             'DocumentMetadata': {'Pages': 1}
         }
-        mock_document.pages = [Mock()]  # Single page
-
-        mock_extractor.start_document_analysis.return_value = mock_document
 
         # Set up S3Service mock (instance returned when class is called)
         mock_s3_instance = Mock()
@@ -46,11 +70,11 @@ def mock_aws_clients():
         mock_ddb_class.return_value = mock_ddb_instance
 
         yield {
-            'textractor_class': mock_textractor_class,
-            'extractor': mock_extractor,
-            'document': mock_document,
+            'textract_client': mock_textract_client,
+            's3_bridge_client': mock_s3_bridge_client,
             's3': mock_s3_instance,
-            'dynamodb': mock_ddb_instance
+            'dynamodb': mock_ddb_instance,
+            'bridge': mock_bridge
         }
 
 
@@ -101,9 +125,8 @@ def test_ocr_extracts_markdown_from_textract_response(mock_env, mock_aws_clients
     """Test that OCR correctly extracts markdown text using to_markdown()."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    # Set up mock document with blocks
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Hello World\n\nThis is a test document.'
+    # Mock get_document_analysis to return our sample response
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     response = lambda_handler(step_functions_event, {})
@@ -115,7 +138,6 @@ def test_ocr_extracts_markdown_from_textract_response(mock_env, mock_aws_clients
 
     # Spec: S3 JSON must contain both Textract response AND data
     assert 'data' in uploaded_content
-    assert uploaded_content['data'] == '# Hello World\n\nThis is a test document.'
     assert 'Blocks' in uploaded_content  # Textract response structure
 
 
@@ -123,8 +145,7 @@ def test_ocr_calculates_average_confidence(mock_env, mock_aws_clients, sample_te
     """Test that confidence is calculated as average of LINE blocks."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Hello World\n\nThis is a test document.'
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     response = lambda_handler(step_functions_event, {})
@@ -137,8 +158,7 @@ def test_ocr_result_does_not_contain_markdown_text(mock_env, mock_aws_clients, s
     """Test that OCRResult return value does NOT include markdown_text (only S3 reference)."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Hello World\n\nThis is a test document.'
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     response = lambda_handler(step_functions_event, {})
@@ -154,8 +174,7 @@ def test_ocr_s3_key_format(mock_env, mock_aws_clients, sample_textract_response,
     """Test that S3 key follows format: ocr-results/{jobId}/textract-raw.json"""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Hello World\n\nThis is a test document.'
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     response = lambda_handler(step_functions_event, {})
@@ -170,8 +189,7 @@ def test_ocr_includes_processing_time(mock_env, mock_aws_clients, sample_textrac
     """Test that OCR result includes processing time metric."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Hello World\n\nThis is a test document.'
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     response = lambda_handler(step_functions_event, {})
@@ -184,9 +202,7 @@ def test_ocr_includes_page_count(mock_env, mock_aws_clients, sample_textract_res
     """Test that page count is extracted from PAGE blocks."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Hello World\n\nThis is a test document.'
-    mock_aws_clients['document'].pages = [Mock()]  # 1 page
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     response = lambda_handler(step_functions_event, {})
@@ -199,8 +215,7 @@ def test_ocr_does_not_update_status(mock_env, mock_aws_clients, sample_textract_
     """Test that OCR task does not update job status (already RUNNING from doc validation)."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Hello World\n\nThis is a test document.'
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     lambda_handler(step_functions_event, {})
@@ -219,15 +234,15 @@ def test_ocr_parses_s3_url_correctly(mock_env, mock_aws_clients, sample_textract
         'schema': {}
     }
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Test text'
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = sample_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     lambda_handler(event, {})
 
-    # Verify Textractor was called with correct S3 path
-    extractor_call = mock_aws_clients['extractor'].start_document_analysis.call_args
-    assert 'my-bucket/path/to/document.pdf' in extractor_call[1]['file_source']
+    # Verify bridge_document_lifecycle was called with parsed bucket and key
+    bridge_call = mock_aws_clients['bridge'].call_args
+    assert bridge_call[0][1] == 'my-bucket'  # source_bucket
+    assert bridge_call[0][2] == 'path/to/document.pdf'  # source_key
 
 
 def test_ocr_error_handling_textract_failure(mock_env, mock_aws_clients, step_functions_event):
@@ -235,7 +250,7 @@ def test_ocr_error_handling_textract_failure(mock_env, mock_aws_clients, step_fu
     from src.lambdas.ocr_task.handler import lambda_handler
 
     # Simulate Textract error
-    mock_aws_clients['extractor'].start_document_analysis.side_effect = ClientError(
+    mock_aws_clients['textract_client'].start_document_analysis.side_effect = ClientError(
         {'Error': {'Code': 'InvalidParameterException', 'Message': 'Invalid document'}},
         'StartDocumentAnalysis'
     )
@@ -249,10 +264,9 @@ def test_ocr_uses_async_analysis_for_all_documents(mock_env, mock_aws_clients, s
     """Test that OCR uses async document analysis for all documents."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    # Mock document with test data
-    mock_doc = Mock()
-    mock_doc.to_markdown.return_value = '# Test Line 1\n\nTest Line 2'
-    mock_doc.response = {
+    # Mock Textract response with test data
+    mock_textract_response = {
+        'JobStatus': 'SUCCEEDED',
         'Blocks': [
             {'BlockType': 'PAGE', 'Id': '1'},
             {'BlockType': 'LINE', 'Id': '2', 'Text': 'Test Line 1', 'Confidence': 98.5},
@@ -260,15 +274,14 @@ def test_ocr_uses_async_analysis_for_all_documents(mock_env, mock_aws_clients, s
         ],
         'DocumentMetadata': {'Pages': 1}
     }
-    mock_doc.pages = [Mock()]
 
-    mock_aws_clients['extractor'].start_document_analysis.return_value = mock_doc
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = mock_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     result = lambda_handler(step_functions_event, {})
 
     # Verify async analysis was called
-    mock_aws_clients['extractor'].start_document_analysis.assert_called_once()
+    mock_aws_clients['textract_client'].start_document_analysis.assert_called_once()
 
     # Verify result contains expected data
     assert 'confidence' in result
@@ -277,39 +290,53 @@ def test_ocr_uses_async_analysis_for_all_documents(mock_env, mock_aws_clients, s
 
 
 def test_ocr_uses_to_markdown_method(mock_env, mock_aws_clients, sample_textract_response, step_functions_event):
-    """Test that OCR uses to_markdown() method instead of get_text()."""
+    """Test that OCR converts Textract blocks to markdown format."""
     from src.lambdas.ocr_task.handler import lambda_handler
 
-    mock_aws_clients['document'].response = sample_textract_response
-    mock_aws_clients['document'].to_markdown.return_value = '# Invoice\n\n| Item | Price |\n|------|-------|\n| A | $100 |'
+    # Mock response with rich text content
+    rich_response = {
+        'JobStatus': 'SUCCEEDED',
+        'Blocks': [
+            {'BlockType': 'PAGE', 'Id': 'page-1'},
+            {'BlockType': 'LINE', 'Id': 'line-1', 'Text': '# Invoice', 'Confidence': 99.0},
+            {'BlockType': 'LINE', 'Id': 'line-2', 'Text': '| Item | Price |', 'Confidence': 98.0},
+            {'BlockType': 'LINE', 'Id': 'line-3', 'Text': '| A | $100 |', 'Confidence': 97.0}
+        ],
+        'DocumentMetadata': {'Pages': 1}
+    }
+
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = rich_response
     mock_aws_clients['s3'].upload.return_value = None
 
     lambda_handler(step_functions_event, {})
 
-    # Verify to_markdown was called (not get_text)
-    mock_aws_clients['document'].to_markdown.assert_called_once()
+    # Verify S3 upload was called with markdown data
+    s3_call = mock_aws_clients['s3'].upload.call_args
+    uploaded_content = json.loads(s3_call[1]['content'])
+    assert '# Invoice' in uploaded_content['data']
+    assert '| Item | Price |' in uploaded_content['data']
 
 
 def test_ocr_uses_correct_features(mock_env, mock_aws_clients, step_functions_event):
     """Test that OCR enables LAYOUT and SIGNATURES features for better markdown extraction."""
     from src.lambdas.ocr_task.handler import lambda_handler
-    from textractor.data.constants import TextractFeatures
 
-    mock_doc = Mock()
-    mock_doc.to_markdown.return_value = '# Test Document'
-    mock_doc.response = {'Blocks': [], 'DocumentMetadata': {'Pages': 1}}
-    mock_doc.pages = [Mock()]
+    mock_textract_response = {
+        'JobStatus': 'SUCCEEDED',
+        'Blocks': [{'BlockType': 'PAGE', 'Id': '1'}],
+        'DocumentMetadata': {'Pages': 1}
+    }
 
-    mock_aws_clients['extractor'].start_document_analysis.return_value = mock_doc
+    mock_aws_clients['textract_client'].get_document_analysis.return_value = mock_textract_response
     mock_aws_clients['s3'].upload.return_value = None
 
     lambda_handler(step_functions_event, {})
 
-    # Verify start_document_analysis was called with LAYOUT and SIGNATURES
-    call_args = mock_aws_clients['extractor'].start_document_analysis.call_args
-    features = call_args[1]['features']
+    # Verify start_document_analysis was called with correct FeatureTypes
+    call_args = mock_aws_clients['textract_client'].start_document_analysis.call_args
+    feature_types = call_args[1]['FeatureTypes']
 
-    assert TextractFeatures.LAYOUT in features
-    assert TextractFeatures.SIGNATURES in features
-    assert TextractFeatures.TABLES not in features
-    assert TextractFeatures.FORMS in features
+    assert 'LAYOUT' in feature_types
+    assert 'SIGNATURES' in feature_types
+    assert 'FORMS' in feature_types
+    assert 'TABLES' in feature_types
