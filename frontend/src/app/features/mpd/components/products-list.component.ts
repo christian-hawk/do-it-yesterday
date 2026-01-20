@@ -338,23 +338,9 @@ export class ProductsListComponent implements OnInit, OnDestroy {
     private subscribeToStatusChanges(): void {
         this.statusChangeSubscription = this.mlJobStatusService.onDocumentStatusChanged$.subscribe({
             next: ({ documentId, status }) => {
-                // Show toast notification based on status
                 if (status.mlJobStatus === 'COMPLETED') {
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Document Processed',
-                        detail: `MPD document processing completed successfully${status.confidence ? ` (${status.confidence.toFixed(1)}% confidence)` : ''}`,
-                        life: 5000,
-                    });
                     // Reload products to show the newly imported products
                     this.loadProducts();
-                } else if (status.mlJobStatus === 'FAILED' || status.mlJobStatus === 'REJECTED') {
-                    this.messageService.add({
-                        severity: 'error',
-                        summary: 'Processing Failed',
-                        detail: status.mlErrorMessage || 'Document processing failed. Please try again.',
-                        life: 7000,
-                    });
                 }
             }
         });

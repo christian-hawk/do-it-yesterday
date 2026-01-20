@@ -6,7 +6,9 @@ import { ApiService } from './api.service';
 export interface ProductTestingRequirementsResponseDto {
     id: string;
     productId: string;
-    testType: string;
+    testMethod: string;
+    testDescription?: string;
+    testSpecifications?: string;
     isRequired: boolean;
     frequency?: string;
     testingOrganizationId?: string;
@@ -25,7 +27,9 @@ export interface ProductTestingRequirementsResponseDto {
 
 export interface CreateProductTestingRequirementsRequestDto {
     productId: string;
-    testType: string; // REQUIRED field from backend entity
+    testMethod: string; // REQUIRED field from backend entity
+    testDescription?: string;
+    testSpecifications?: string;
     isRequired?: boolean;
     frequency?: string;
     testingOrganizationId?: string;
@@ -41,7 +45,9 @@ export interface CreateProductTestingRequirementsRequestDto {
 }
 
 export interface UpdateProductTestingRequirementsRequestDto {
-    testType?: string;
+    testMethod?: string;
+    testDescription?: string;
+    testSpecifications?: string;
     isRequired?: boolean;
     frequency?: string;
     testingOrganizationId?: string;

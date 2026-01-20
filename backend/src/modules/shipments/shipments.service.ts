@@ -2204,6 +2204,45 @@ export class ShipmentsService {
         };
     }
 
+    async validateShipment(shipmentId: string, user?: any) {
+        this.logger.log(`Manually triggering validation for all documents in shipment ${shipmentId}`);
+
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const docs: Array<{ id: string; parseStatus: string | null; mlJobId: string | null }> =
+            await this.shipmentsRepository.manager.query(
+                `SELECT id, parse_status as "parseStatus", ml_job_id as "mlJobId"
+                 FROM shipment_documents
+                 WHERE shipment_id = $1 AND deleted_at IS NULL`,
+                [shipmentId],
+            );
+
+        const eligible = (docs || []).filter((d) => {
+            if (!d?.id) return false;
+            if (d.parseStatus === 'Archived' || d.parseStatus === 'Failed') return false;
+            if (d.parseStatus === 'Pending' && d.mlJobId) return false;
+            if (d.parseStatus === 'Parsing') return false;
+            return true;
+        });
+
+        let validationsRun = 0;
+        for (const d of eligible) {
+            const result: any = await this.validateDocument(d.id, user);
+            validationsRun += Number(result?.validationsRun || 0);
+        }
+
+        return {
+            message: `Validation completed for shipment ${shipmentId}`,
+            documentsValidated: eligible.length,
+            validationsRun,
+        };
+    }
+
     /**
      * Check if document can be accepted (no blocking validation errors)
      */
@@ -2316,8 +2355,8 @@ export class ShipmentsService {
                 'metadata.expiry_date': ValidationType.EXPIRY_DATE_CALCULATION,
 
                 // Test Results validation (when implemented)
-                // 'test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
-                // 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                test_results: ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
             };
         }
 
@@ -3101,7 +3140,7 @@ export class ShipmentsService {
             } as any,
         });
 
-        
+
         const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group');
 
         this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
@@ -3223,7 +3262,7 @@ export class ShipmentsService {
 
                 result.push({
                     fieldKey,
-                    value: valuesArray.join(', '), 
+                    value: valuesArray.join(', '),
                     confidence: avgConfidence,
                     hasMultipleValues: valuesArray.length > 1,
                 });

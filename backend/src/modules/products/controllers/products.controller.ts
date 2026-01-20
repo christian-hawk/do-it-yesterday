@@ -20,7 +20,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
-import { JWTAuthGuard, Public } from '@qc/modules/auth';
+import { JWTAuthGuard, Public, GetCurrentUser } from '@qc/modules/auth';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
 import { InProcessDocumentDto, DocumentStatusDto } from '@qc/modules/common';
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
@@ -142,7 +142,10 @@ export class ProductController {
     })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<any> {
+    async uploadPdf(
+        @UploadedFile() file: Express.Multer.File,
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
@@ -153,7 +156,7 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Excel files are allowed');
         }
 
-        return await this.productService.processAndStoreDocument(file);
+        return await this.productService.processAndStoreDocument(userId, file);
     }
 
     @Public()
@@ -192,8 +195,8 @@ export class ProductController {
         type: [InProcessDocumentDto],
     })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async getInProcessDocuments(): Promise<InProcessDocumentDto[]> {
-        return await this.mlJobStatusService.getInProcessDocuments('MPD');
+    async getInProcessDocuments(@GetCurrentUser('id') userId: string): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.syncAllInProcessDocuments('MPD', userId);
     }
 
     @Post('documents/:documentId/sync-status')
@@ -255,6 +258,113 @@ export class ProductController {
         documentId: string,
     ): Promise<any> {
         return await this.productService.cancelMLJob(documentId);
+    @Post('finished-product-specifications/upload')
+    @HttpCode(HttpStatus.OK)
+    @UseInterceptors(FileInterceptor('file'))
+    @ApiOperation({ summary: 'Upload Finished Product Specification document (PDF) for AI processing and extraction' })
+    @ApiBody({
+        description:
+            'Finished Product Specification document upload. Use multipart/form-data with fields: file (file) and productId (string UUID).',
+        schema: {
+            type: 'object',
+            properties: {
+                file: {
+                    type: 'string',
+                    format: 'binary',
+                    description: 'The PDF file to upload',
+                },
+                productId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Product ID to associate this document with.',
+                },
+            },
+            required: ['file', 'productId'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'File uploaded successfully and sent to ML pipeline for processing' })
+    @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async uploadFinishedProductSpecifications(
+        @UploadedFile() file: Express.Multer.File,
+        @Body() body: { productId: string },
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
+        if (!file) {
+            throw new BadRequestException('File is required');
+        }
+
+        if (!body?.productId) {
+            throw new BadRequestException('productId is required');
+        }
+
+        const allowedMimeTypes = ['application/pdf'];
+        if (!allowedMimeTypes.includes(file.mimetype)) {
+            throw new BadRequestException('Only PDF files are allowed');
+        }
+
+        return await this.productService.processAndStoreFinishedProductSpecificationDocument(body.productId, userId, file);
+    }
+
+    @Public()
+    @Post('finished-product-specifications/documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for Finished Product Specification document processing' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleFinishedProductSpecificationsMLCallback(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleFinishedProductSpecificationMLCallback(documentId, payload);
+    }
+
+    @Get('finished-product-specifications/documents/in-process')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all Finished Product Specification documents currently being processed by ML pipeline' })
+    @ApiResponse({
+        status: 200,
+        description: 'List of documents being processed',
+        type: [InProcessDocumentDto],
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    async getFinishedProductSpecificationsInProcessDocuments(): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.getInProcessDocuments('FINISHED_PRODUCT_SPECIFICATION');
+    }
+
+    @Post('finished-product-specifications/documents/:documentId/sync-status')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually sync ML job status for a Finished Product Specification document' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({
+        status: 200,
+        description: 'Document status synced successfully',
+        type: DocumentStatusDto,
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    @ApiResponse({ status: 401, description: 'Unauthorized' })
+    @ApiResponse({ status: 404, description: 'Document not found' })
+    async syncFinishedProductSpecificationsDocumentStatus(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+    ): Promise<DocumentStatusDto> {
+        await this.mlJobStatusService.syncJobStatus(documentId, 'FINISHED_PRODUCT_SPECIFICATION');
+
+        const doc = await this.productService.getFinishedProductSpecificationDocumentById(documentId);
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
+
+        return {
+            documentId: doc.id,
+            mlJobStatus: doc.mlJobStatus!,
+            confidence: doc.confidence ? doc.confidence * 100 : undefined,
+            mlValidationStatus: doc.mlValidationStatus || undefined,
+            parseStatus: doc.parseStatus || 'Pending',
+            mlErrorMessage: doc.mlErrorMessage || undefined,
+        };
     }
 
     @Post('approved-carriers/upload')
@@ -287,6 +397,7 @@ export class ProductController {
     async uploadApprovedCarrier(
         @UploadedFile() file: Express.Multer.File,
         @Body() body: { clientRecordId: string },
+        @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -305,7 +416,7 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
         }
 
-        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, file);
+        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, userId, file);
     }
 
     @Public()

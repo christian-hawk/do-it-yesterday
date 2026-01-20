@@ -10,3 +10,4 @@ export * from './change-control-forms.repository';
 export * from './deviations.repository';
 export * from './batch-records.repository';
 export * from './mpd-documents.repository';
+export * from './finished-product-specification-documents.repository';

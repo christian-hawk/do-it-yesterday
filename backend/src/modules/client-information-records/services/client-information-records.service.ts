@@ -14,6 +14,8 @@ import { EntityContactService } from '@qc/modules/contacts';
 import { EntityType, GeneralOverviewType, ActivityType, StorageType, UserRole, OrganizationType, ServicesProvidedType } from '@qc/shared/enums';
 import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
+import { NotificationService } from '@qc/modules/notifications/services';
+import { NotificationCategory, NotificationPriority, NotificationType } from '@qc/modules/notifications/enums';
 import { v4 as uuid } from 'uuid';
 
 interface CreateClientInformationRecordData
@@ -53,6 +55,7 @@ export class ClientInformationRecordService {
         private readonly cirDocumentsRepository: CirDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
+        private readonly notificationService: NotificationService,
     ) { }
 
     /**
@@ -798,6 +801,7 @@ export class ClientInformationRecordService {
      */
     async processAndStoreDocument(
         clientRecordId: string | undefined,
+        uploadedBy: string,
         file: Express.Multer.File | undefined,
     ): Promise<any> {
         if (!file) {
@@ -808,6 +812,7 @@ export class ClientInformationRecordService {
         // Use document ID as the unique identifier until client record is created
         const doc = await this.cirDocumentsRepository.save({
             clientInformationRecordId: clientRecordId || null, // Only set if provided, otherwise null
+            uploadedBy,
             type: 'ClientInformationRecord',
             filename: file.originalname,
             mimeType: file.mimetype,
@@ -892,22 +897,67 @@ export class ClientInformationRecordService {
 
         // Handle FAILED status
         if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            const extractedErrorMessage =
+                this.extractMlErrorMessage(payload.errorMessage || payload.rejectionReason) ||
+                'Processing failed. Please try again.';
+
+            const alreadyFailedOnce =
+                ((doc as any).mlJobStatus === 'FAILED' || (doc as any).mlJobStatus === 'REJECTED') &&
+                !!(doc as any).mlProcessingCompletedAt;
+
+            if (alreadyFailedOnce) {
+                this.logger.warn(
+                    `Duplicate failure callback ignored for CIR document ${documentId} (status=${payload.status})`,
+                );
+                return {
+                    status: 'failed',
+                    message: (doc as any).mlErrorMessage || extractedErrorMessage,
+                };
+            }
+
             await this.cirDocumentsRepository.update(
                 { id: documentId } as any,
                 {
                     parseStatus: 'Failed',
                     mlJobStatus: payload.status,
                     mlProcessingCompletedAt: new Date(),
-                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                    mlErrorMessage: extractedErrorMessage,
                 } as any,
             );
 
-            this.logger.error(`ML processing failed for CIR document ${documentId}: ${payload.errorMessage || payload.rejectionReason}`);
-            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+            if ((doc as any).uploadedBy) {
+                await this.createNotification((doc as any).uploadedBy, {
+                    type:
+                        payload.status === 'REJECTED'
+                            ? NotificationType.DOCUMENT_PROCESSING_REJECTED
+                            : NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: `Document processing ${payload.status === 'REJECTED' ? 'rejected' : 'failed'} (CIR)`,
+                    message: `${doc.filename} • ${extractedErrorMessage}`,
+                    actionUrl: '/clients/records',
+                    metadata: { entityType: 'CIR', documentId, mlJobId: doc.mlJobId, status: payload.status },
+                });
+            }
+
+            this.logger.error(`ML processing failed for CIR document ${documentId}: ${extractedErrorMessage}`);
+            return { status: 'failed', message: extractedErrorMessage };
         }
 
         // Handle COMPLETED status
         if (payload.status === 'COMPLETED') {
+            const alreadyCompletedOnce =
+                (doc as any).mlJobStatus === 'COMPLETED' ||
+                (doc as any).parseStatus === 'Parsed' ||
+                !!(doc as any).parsedAt;
+
+            if (alreadyCompletedOnce) {
+                this.logger.warn(`Duplicate completed callback ignored for CIR document ${documentId}`);
+                return {
+                    status: 'success',
+                    clientRecordId: (doc as any).clientInformationRecordId,
+                    confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                };
+            }
+
             try {
                 // Download extracted data from S3
                 if (!payload.resultUrl) {
@@ -950,6 +1000,23 @@ export class ClientInformationRecordService {
 
                 this.logger.log(`Successfully processed ML callback for CIR document ${documentId}, linked to client record ${actualClientRecordId}`);
 
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                        title: 'Document processing completed (CIR)',
+                        message: `${doc.filename}`,
+                        actionUrl: `/clients/records/${actualClientRecordId}`,
+                        metadata: {
+                            entityType: 'CIR',
+                            documentId,
+                            mlJobId: doc.mlJobId,
+                            status: 'COMPLETED',
+                            confidence: payload.confidence,
+                            clientRecordId: actualClientRecordId,
+                        },
+                    });
+                }
+
                 return {
                     status: 'success',
                     clientRecordId: actualClientRecordId,
@@ -968,11 +1035,97 @@ export class ClientInformationRecordService {
                     } as any,
                 );
 
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                        title: 'Document processing failed (CIR)',
+                        message: `${doc.filename} • We couldn\'t save extracted data. Please retry import or contact support.`,
+                        actionUrl: '/clients/records',
+                        metadata: { entityType: 'CIR', documentId, mlJobId: doc.mlJobId, status: 'FAILED', errorMessage: error.message },
+                    });
+                }
+
                 throw error;
             }
         }
 
         return { status: 'unknown' };
+    }
+
+    private async createNotification(
+        userId: string,
+        data: {
+            type: NotificationType;
+            title: string;
+            message: string;
+            actionUrl?: string;
+            metadata?: Record<string, any>;
+        },
+    ): Promise<void> {
+        try {
+            await this.notificationService.create({
+                userId,
+                type: data.type,
+                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                priority:
+                    data.type === NotificationType.DOCUMENT_PROCESSING_COMPLETED
+                        ? NotificationPriority.NORMAL
+                        : NotificationPriority.HIGH,
+                title: data.title,
+                message: data.message,
+                metadata: data.metadata,
+                actionUrl: data.actionUrl,
+            });
+        } catch (error) {
+            this.logger.debug(`Skipping notification for userId=${userId}: ${error?.message || error}`);
+        }
+    }
+
+    private tryParseJson(value: string): any | null {
+        try {
+            return JSON.parse(value);
+        } catch {
+            return null;
+        }
+    }
+
+    private extractMlErrorMessage(raw: unknown): string | undefined {
+        if (!raw) {
+            return undefined;
+        }
+
+        if (typeof raw === 'string') {
+            const trimmed = raw.trim();
+
+            const asJson = this.tryParseJson(trimmed);
+            if (asJson && typeof asJson.errorMessage === 'string') {
+                return asJson.errorMessage;
+            }
+
+            const firstBrace = trimmed.indexOf('{');
+            const lastBrace = trimmed.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                const jsonSlice = trimmed.slice(firstBrace, lastBrace + 1);
+                const parsed = this.tryParseJson(jsonSlice);
+                if (parsed && typeof parsed.errorMessage === 'string') {
+                    return parsed.errorMessage;
+                }
+            }
+
+            return trimmed;
+        }
+
+        if (typeof raw === 'object') {
+            const obj = raw as Record<string, any>;
+            if (typeof obj.errorMessage === 'string') {
+                return obj.errorMessage;
+            }
+            if (typeof obj.message === 'string') {
+                return obj.message;
+            }
+        }
+
+        return undefined;
     }
 
     /**

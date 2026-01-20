@@ -28,6 +28,10 @@ import { ProductResponseDto } from '@qc/shared/dto';
                         <div class="">{{ product.productItemCode || 'Not specified' }}</div>
                     </div>
                     <div>
+                        <label class="block opacity-50 mb-1">Client</label>
+                        <div class="">{{ product.clientName || 'Not specified' }}</div>
+                    </div>
+                    <div>
                         <label class="block opacity-50 mb-1">Size</label>
                         <div class="">
                             <span *ngIf="product.size">{{ product.size }} {{ product.sizeUnit }}</span>

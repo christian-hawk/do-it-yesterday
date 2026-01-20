@@ -19,6 +19,7 @@ import { ValidationDisplayComponent } from '@/app/shared/components/validation-d
 import { ValidationBadgeComponent } from '@/app/shared/components/validation-badge/validation-badge.component';
 import { PROCESSING_TIMEOUT_MS, STUCK_JOB_WARNING_MS } from '@/app/core/constants/app.constants';
 import { ValidationService } from '@/app/shared/services/validation.service';
+import { ValidationIssue, ValidationSummary } from '@/app/shared/interfaces/validation.interface';
 import { DynamicTestRequestDialogComponent } from '@/app/shared/components/dialogs/dynamic-test-request-dialog.component';
 import { PackagingInspectionDialogComponent } from '@/app/shared/components/dialogs/packaging-inspection-dialog.component';
 import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
@@ -1085,6 +1086,7 @@ interface ShipmentDetail {
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="getDocumentsForReview().length">
                             <h3 class="text-lg font-semibold mb-4">Review & Accept Parsed Fields</h3>
                             <p class="text-sm text-neutral-600 mb-4">Review the AI-extracted data from each document. Edit values if needed, then click "Accept All" to confirm. Once accepted, you can still edit and click "Update" to save changes.</p>
+                            <div class="flex items-center justify-end gap-2 mb-4" *canAccess="'update'" canAccessSubject="'shipments'"></div>
                             <div class="space-y-6">
                                 <div *ngFor="let d of getDocumentsForReview(); trackBy: trackByDocumentId" class="border-1 border-neutral-150 rounded-lg p-6 bg-neutral-25">
                                     <div class="flex items-start justify-between mb-4 pb-3 border-b border-neutral-150">
@@ -1112,7 +1114,11 @@ interface ShipmentDetail {
                                                     ✓ Reviewed
                                                 </span>
                                                 <!-- Validation badge -->
-                                                <qc-validation-badge [shipmentId]="s.id" [documentId]="d.id"></qc-validation-badge>
+                                                <qc-validation-badge
+                                                    [shipmentId]="s.id"
+                                                    [documentId]="d.id"
+                                                    [refreshTrigger]="validationBadgeRefreshTrigger[d.id]"
+                                                ></qc-validation-badge>
                                             </div>
                                             <div class="flex items-center gap-2">
                                                 <a class="text-xs text-blue-600 hover:text-blue-800 underline cursor-pointer"
@@ -1124,13 +1130,23 @@ interface ShipmentDetail {
                                                 ● Unsaved changes
                                             </div>
                                         </div>
-                                        <button class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        <div class="flex items-center gap-2" *canAccess="'update'" canAccessSubject="'shipments'">
+                                           <button
+                                                class="px-3 py-2 rounded border text-sm hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                (click)="revalidateAllDocuments()"
+                                                [disabled]="d.displayStatus === 'Archived' || d.isProcessing || isRevalidatingAll"
+                                            >
+                                                {{ isRevalidatingAll ? 'Re-validating...' : 'Re-validate' }}
+                                            </button>
+                                            <button
+                                                class="px-4 py-2 rounded hover:bg-lime-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 [ngClass]="d.displayStatus === 'Archived' ? 'bg-green-600 text-white' : 'bg-lime-600 text-white'"
                                                 (click)="confirmAndAcceptDocument(d.id)"
                                                 [disabled]="d.displayStatus === 'Archived' || (!(parsedFields[d.id] || []).length && !(parsedTables[d.id] || []).length) || ((fieldsAccepted[d.id] || tablesAccepted[d.id]) && !fieldsChanged[d.id] && !tablesChanged[d.id])"
-                                                *canAccess="'update'" canAccessSubject="'shipments'">
-                                            {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
-                                        </button>
+                                            >
+                                                {{ d.displayStatus === 'Archived' ? 'Archived' : ((fieldsAccepted[d.id] || tablesAccepted[d.id]) ? 'Update' : 'Accept All') }}
+                                            </button>
+                                        </div>
                                     </div>
                                     <!-- Processing indicator - Stuck/Failed -->
                                     <div *ngIf="d.isProcessing && isDocumentStuck(d)" class="flex items-center gap-3 p-4 bg-red-50 border border-red-300 rounded-lg mb-4">
@@ -1158,21 +1174,48 @@ interface ShipmentDetail {
                                         No parsed fields or tables available for this document.
                                     </div>
 
-                                    <!-- Validation Results -->
+                                    <!-- Suggestions (keep qc-validation-display for suggestions only) -->
+                                    <!--
                                     <div class="mb-6" *ngIf="(parsedFields[d.id] || []).length > 0 && !d.isProcessing">
-                                        <qc-validation-display [shipmentId]="s.id" [documentId]="d.id"></qc-validation-display>
+                                        <qc-validation-display
+                                            [shipmentId]="s.id"
+                                            [documentId]="d.id"
+                                            [showHeader]="false"
+                                            [showIssues]="false"
+                                            [showSuggestions]="true"
+                                            [showRefreshButton]="false"
+                                        ></qc-validation-display>
                                     </div>
-
+                                    -->
                                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div *ngFor="let f of parsedFields[d.id]" class="flex flex-col gap-1">
                                             <div>
                                                 <label class="text-sm font-medium text-neutral-700">{{ formatFieldKey(f.fieldKey) }}</label>
                                             </div>
-                                            <input class="border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                   [(ngModel)]="f._edit"
-                                                   (ngModelChange)="onFieldChange(d.id)"
-                                                   [ngModelOptions]="{standalone: true}"
-                                                   placeholder="Enter value..." />
+                                            <div class="relative w-full">
+                                                <input
+                                                    class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                    [ngClass]="getFieldInputClass(d.id, f.fieldKey)"
+                                                    [(ngModel)]="f._edit"
+                                                    (ngModelChange)="onFieldChange(d.id)"
+                                                    [ngModelOptions]="{ standalone: true }"
+                                                    placeholder="Enter value..."
+                                                />
+
+                                                <i
+                                                    class="absolute right-2 top-1/2 -translate-y-1/2 text-sm pointer-events-none"
+                                                    [ngClass]="getFieldStatusIconClass(d.id, f.fieldKey)"
+                                                ></i>
+                                            </div>
+
+                                            <div *ngIf="getFieldMessages(d.id, f.fieldKey).length" class="text-xs space-y-1 mt-1">
+                                                <div
+                                                    *ngFor="let msg of getFieldMessages(d.id, f.fieldKey)"
+                                                    [ngClass]="getFieldMessageClass(msg.severity)"
+                                                >
+                                                    {{ msg.message }}
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -1196,19 +1239,49 @@ interface ShipmentDetail {
                                                                 class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider border-r border-neutral-200 last:border-r-0">
                                                                 {{ formatColumnName(col) }}
                                                             </th>
+                                                            <th class="px-2 py-3 text-right text-xs font-medium text-neutral-700 uppercase tracking-wider">
+                                                            </th>
                                                         </tr>
                                                     </thead>
                                                     <tbody class="bg-white divide-y divide-neutral-200">
-                                                        <tr *ngFor="let row of table._editRows; let rowIdx = index; trackBy: trackByTableIndex" class="hover:bg-neutral-25 transition-colors">
-                                                            <td *ngFor="let col of getTableColumns(table._editRows)"
-                                                                class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
-                                                                <input class="w-full border border-neutral-250 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                                       [(ngModel)]="row[col]"
-                                                                       (blur)="onTableCellChange(d.id)"
-                                                                       [ngModelOptions]="{standalone: true}"
-                                                                       placeholder="Enter value..." />
-                                                            </td>
-                                                        </tr>
+                                                        <ng-container *ngFor="let row of table._editRows; let rowIdx = index; trackBy: trackByTableIndex">
+                                                            <tr
+                                                                class="hover:bg-neutral-25 transition-colors"
+                                                                [ngClass]="getTableRowClass(d.id, table.tableName, rowIdx)"
+                                                            >
+                                                                <td *ngFor="let col of getTableColumns(table._editRows)"
+                                                                    class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
+                                                                    <input
+                                                                        class="w-full border border-neutral-250 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                        [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
+                                                                        [(ngModel)]="row[col]"
+                                                                        (blur)="onTableCellChange(d.id)"
+                                                                        [ngModelOptions]="{ standalone: true }"
+                                                                        placeholder="Enter value..." />
+                                                                </td>
+                                                                <td class="px-2 py-2 text-right align-middle">
+                                                                    <i
+                                                                        class="text-sm"
+                                                                        [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, rowIdx)"
+                                                                    ></i>
+                                                                </td>
+                                                            </tr>
+                                                            <tr *ngIf="getTableRowMessages(d.id, table.tableName, rowIdx).length">
+                                                                <td
+                                                                    class="px-4 pb-3"
+                                                                    [attr.colspan]="getTableColumns(table._editRows).length + 1"
+                                                                >
+                                                                    <div class="text-xs space-y-1 mt-1">
+                                                                        <div
+                                                                            *ngFor="let msg of getTableRowMessages(d.id, table.tableName, rowIdx)"
+                                                                            [ngClass]="getFieldMessageClass(msg.severity)"
+                                                                        >
+                                                                            {{ msg.message }}
+                                                                        </div>
+                                                                    </div>
+                                                                </td>
+                                                            </tr>
+                                                        </ng-container>
                                                     </tbody>
                                                 </table>
                                             </div>
@@ -1216,12 +1289,14 @@ interface ShipmentDetail {
                                             <!-- Display as List (Array of Strings) -->
                                             <div *ngIf="isTableDataArrayOfStrings(table._editRows)" class="border border-neutral-200 rounded-lg bg-white">
                                                 <ul class="divide-y divide-neutral-200">
-                                                    <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors">
-                                                        <input class="w-full border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                    <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors flex items-center gap-2">
+                                                        <input class="flex-1 w-full border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                               [ngClass]="getTableCellInputClass(d.id, table.tableName, itemIdx, 'value')"
                                                                [(ngModel)]="table._editRows[itemIdx]"
                                                                (blur)="onTableCellChange(d.id)"
-                                                               [ngModelOptions]="{standalone: true}"
+                                                               [ngModelOptions]="{ standalone: true }"
                                                                placeholder="Enter value..." />
+                                                        <i class="text-sm" [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, itemIdx)"></i>
                                                     </li>
                                                 </ul>
                                             </div>
@@ -1363,6 +1438,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     fieldsAccepted: Record<string, boolean> = {};  // Track if document fields have been accepted
     cancellingDocuments = new Set<string>();  // Track documents being cancelled
     parsedTables: Record<string, Array<{ tableName: string; rows: any[]; _editRows: any[]; _originalRows: any[]; isAccepted: boolean }>> = {};
+
+    documentValidationSummaries: Record<string, ValidationSummary> = {};
+    private validationIssuesByFieldKey: Record<string, Record<string, ValidationIssue[]>> = {};
+
+    isRevalidatingAll = false;
+    validationBadgeRefreshTrigger: Record<string, number> = {};
     tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
     tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     disposition: any = null;
@@ -1569,6 +1650,163 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         });
     }
 
+    async revalidateAllDocuments(): Promise<void> {
+        if (!this.shipment || !Array.isArray(this.shipment.documents)) return;
+        if (this.isRevalidatingAll) return;
+
+        this.isRevalidatingAll = true;
+        try {
+            await firstValueFrom(this.validationService.validateShipment(this.shipment.id));
+
+            const docs = this.getDocumentsForReview();
+            for (const d of docs) {
+                if (!d?.id) continue;
+                if (d.displayStatus === 'Archived' || d.isProcessing) continue;
+
+                this.validationService.clearDocumentCache(this.shipment.id, d.id);
+                this.loadDocumentValidationSummary(d.id);
+                this.reloadValidationForDocument(d.id);
+                this.validationBadgeRefreshTrigger[d.id] = Date.now();
+            }
+
+            this.validationService.clearShipmentCache(this.shipment.id);
+        } catch (err) {
+            console.error('Failed to revalidate shipment documents:', err);
+        } finally {
+            this.isRevalidatingAll = false;
+        }
+    }
+
+    private loadDocumentValidationSummary(documentId: string): void {
+        if (!this.id || !documentId) {
+            return;
+        }
+
+        this.validationService.getDocumentValidationSummary(this.id, documentId).subscribe({
+            next: (summary) => {
+                this.documentValidationSummaries[documentId] = summary;
+                this.validationIssuesByFieldKey[documentId] = this.buildIssuesByFieldKey(summary);
+            },
+            error: (err) => {
+                console.error('Failed to load validation summary for document:', documentId, err);
+            },
+        });
+    }
+
+    private buildIssuesByFieldKey(summary: ValidationSummary): Record<string, ValidationIssue[]> {
+        const map: Record<string, ValidationIssue[]> = {};
+        for (const result of summary.results || []) {
+            for (const issue of result.issues || []) {
+                const key = String(issue.field || '').trim();
+                if (!key) continue;
+                map[key] = map[key] || [];
+                map[key].push(issue);
+            }
+        }
+        return map;
+    }
+
+    getFieldMessages(documentId: string, fieldKey: string): ValidationIssue[] {
+        const msgs = this.validationIssuesByFieldKey?.[documentId]?.[fieldKey] || [];
+
+        // Only show actionable messages inline
+        const filtered = msgs.filter(m => m.severity === 'error' || m.severity === 'warning');
+
+        // De-dupe repeated messages (can happen for row/table validations)
+        const seen = new Set<string>();
+        const unique: ValidationIssue[] = [];
+        for (const m of filtered) {
+            const k = `${m.severity}::${(m.message || '').trim()}`;
+            if (!k.trim() || seen.has(k)) continue;
+            seen.add(k);
+            unique.push(m);
+        }
+        return unique;
+    }
+
+    getFieldInputClass(documentId: string, fieldKey: string): string {
+        const msgs = this.getFieldMessages(documentId, fieldKey);
+        const hasError = msgs.some((m) => m.severity === 'error');
+        const hasWarning = msgs.some((m) => m.severity === 'warning');
+
+        if (hasError) return 'bg-red-50';
+        if (hasWarning) return 'bg-yellow-50';
+        return '';
+    }
+
+    getFieldStatusIconClass(documentId: string, fieldKey: string): string {
+        const msgs = this.getFieldMessages(documentId, fieldKey);
+        const hasError = msgs.some((m) => m.severity === 'error');
+        const hasWarning = msgs.some((m) => m.severity === 'warning');
+
+        if (hasError) return 'pi pi-times-circle text-red-600';
+        if (hasWarning) return 'pi pi-exclamation-triangle text-yellow-600';
+        return 'pi pi-check-circle text-green-600';
+    }
+
+    getFieldMessageClass(severity: string): string {
+        switch (severity) {
+            case 'error':
+                return 'text-red-700';
+            case 'warning':
+                return 'text-yellow-700';
+            default:
+                return 'text-neutral-600';
+        }
+    }
+
+    private getTableRowFieldKey(tableName: string, rowIdx: number): string {
+        return `${tableName}[${rowIdx}]`;
+    }
+
+    private getTableCellFieldKey(tableName: string, rowIdx: number, col: string): string {
+        // NOTE: backend currently validates table rows as a whole using `${table.name}[${i}]`.
+        // We still attempt a cell key fallback if we ever start validating per-cell in the future.
+        return `${tableName}[${rowIdx}].${col}`;
+    }
+
+    getTableRowClass(documentId: string, tableName: string, rowIdx: number): string {
+        const rowKey = this.getTableRowFieldKey(tableName, rowIdx);
+        const msgs = this.getFieldMessages(documentId, rowKey);
+        if (msgs.some((m) => m.severity === 'error')) return 'bg-red-50';
+        if (msgs.some((m) => m.severity === 'warning')) return 'bg-yellow-50';
+        return '';
+    }
+
+    getTableRowMessages(documentId: string, tableName: string, rowIdx: number): ValidationIssue[] {
+        const rowKey = this.getTableRowFieldKey(tableName, rowIdx);
+        return this.getFieldMessages(documentId, rowKey);
+    }
+
+    getTableRowStatusIconClass(documentId: string, tableName: string, rowIdx: number): string {
+        const msgs = this.getTableRowMessages(documentId, tableName, rowIdx);
+        const hasError = msgs.some((m) => m.severity === 'error');
+        const hasWarning = msgs.some((m) => m.severity === 'warning');
+
+        if (hasError) return 'pi pi-times-circle text-red-600';
+        if (hasWarning) return 'pi pi-exclamation-triangle text-yellow-600';
+        return 'pi pi-check-circle text-green-600';
+    }
+
+    getTableCellMessages(documentId: string, tableName: string, rowIdx: number, col: string): ValidationIssue[] {
+        const rowKey = this.getTableRowFieldKey(tableName, rowIdx);
+        const cellKey = this.getTableCellFieldKey(tableName, rowIdx, col);
+        return this.getFieldMessages(documentId, cellKey).length
+            ? this.getFieldMessages(documentId, cellKey)
+            : this.getFieldMessages(documentId, rowKey);
+    }
+
+    getTableCellInputClass(documentId: string, tableName: string, rowIdx: number, col: string): string {
+        // Highlight the whole row's cells based on row-level severity
+        const msgs = this.getTableRowMessages(documentId, tableName, rowIdx);
+        const hasError = msgs.some((m) => m.severity === 'error');
+        const hasWarning = msgs.some((m) => m.severity === 'warning');
+
+        if (hasError) return 'bg-red-50';
+        if (hasWarning) return 'bg-yellow-50';
+        return '';
+    }
+
     ngOnDestroy(): void {
         this.stopPolling();
     }
@@ -1592,7 +1830,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     getDocumentsForReview(): DocumentDetail[] {
         if (!this.shipment?.documents) return [];
-        
+
         return this.shipment.documents.filter((d: any) => {
             if (d.type === 'PhysicalInspectionPhoto') {
                 // Only show if it's the grouped document (mimeType = 'image/group')
@@ -1682,6 +1920,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
                 // Check if ALL tables in this document have been accepted
                 this.tablesAccepted[d.id] = tables.length > 0 && tables.every((t: any) => t.isAccepted);
+
+                // Refresh validation summary (skip while processing)
+                if (!d.isProcessing) {
+                    this.loadDocumentValidationSummary(d.id);
+                }
             });
 
             // Steps are now included in the response
@@ -3340,7 +3583,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
             const parseStatus = (doc as any).parseStatus;
             const mlJobId = (doc as any).mlJobId;
-            
+
             // Determine status based on parseStatus and mlJobId
             let status = 'Pending';
             if (parseStatus === 'Failed') {

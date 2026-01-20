@@ -112,6 +112,10 @@ export class ClientRecordsService {
         return this.http.get<ResponsePaginatedWrapper<ClientRecord>>(this.apiUrl, { params });
     }
 
+    getAllClientRecords(): Observable<ClientRecord[]> {
+        return this.fetchAllPages<ClientRecord>(this.apiUrl);
+    }
+
     getClientRecord(id: string): Observable<any> {
         return this.http.get<any>(`${this.apiUrl}/${id}`).pipe(map((response) => response.data));
     }

@@ -4,6 +4,7 @@ import { HttpModule } from '@nestjs/axios';
 import { OrganizationsModule } from '@qc/modules/organizations';
 import { MLJobStatusModule } from '@qc/modules/ml-job-status';
 import { RbacModule } from '@qc/modules/rbac';
+import { NotificationsModule } from '@qc/modules/notifications';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
 import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities';
@@ -21,6 +22,7 @@ import {
     DeviationsEntity,
     BatchRecordsEntity,
     MpdDocumentEntity,
+    FinishedProductSpecificationDocumentEntity,
 } from './entities';
 import {
     ProductRepository,
@@ -33,6 +35,7 @@ import {
     DeviationsRepository,
     BatchRecordsRepository,
     MpdDocumentsRepository,
+    FinishedProductSpecificationDocumentsRepository,
 } from './repositories';
 import { ProductPreservativesRepository } from './repositories/product-preservatives.repository';
 import {
@@ -74,11 +77,13 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             DeviationsEntity,
             BatchRecordsEntity,
             MpdDocumentEntity,
+            FinishedProductSpecificationDocumentEntity,
             ApprovedCarrierDocumentEntity,
         ]),
         HttpModule,
         OrganizationsModule,
         MLJobStatusModule,
+        NotificationsModule,
         RbacModule,
     ],
     controllers: [
@@ -114,6 +119,7 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         BatchRecordsRepository,
         BatchRecordsService,
         MpdDocumentsRepository,
+        FinishedProductSpecificationDocumentsRepository,
         ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
