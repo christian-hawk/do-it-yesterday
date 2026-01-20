@@ -10,7 +10,11 @@ import { ValidationSummary, ValidationIssue } from '../../interfaces/validation.
     template: `
         <div class="validation-display" *ngIf="summary">
             <!-- Summary Header -->
-            <div class="flex items-center justify-between mb-4 p-4 rounded-lg" [ngClass]="getHeaderClass()">
+            <div
+                *ngIf="showHeader"
+                class="flex items-center justify-between mb-4 p-4 rounded-lg"
+                [ngClass]="getHeaderClass()"
+            >
                 <div class="flex items-center gap-3">
                     <span class="text-2xl">{{ getStatusIcon() }}</span>
                     <div>
@@ -31,7 +35,7 @@ import { ValidationSummary, ValidationIssue } from '../../interfaces/validation.
             </div>
 
             <!-- Issues List -->
-            <div class="space-y-3" *ngIf="hasIssues()">
+            <div class="space-y-3" *ngIf="showIssues && hasIssues()">
                 <div
                     *ngFor="let issue of getAllIssues()"
                     class="border rounded-lg p-4"
@@ -73,7 +77,10 @@ import { ValidationSummary, ValidationIssue } from '../../interfaces/validation.
             </div>
 
             <!-- Suggestions -->
-            <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg" *ngIf="hasSuggestions()">
+            <div
+                class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg"
+                *ngIf="showSuggestions && hasSuggestions()"
+            >
                 <h4 class="font-semibold text-sm mb-2 text-blue-900">💡 Suggestions</h4>
                 <ul class="text-sm space-y-1 text-blue-800">
                     <li *ngFor="let suggestion of getAllSuggestions()">• {{ suggestion }}</li>
@@ -109,6 +116,9 @@ export class ValidationDisplayComponent implements OnInit {
     @Input() documentId?: string; // If not provided, shows shipment-level summary
     @Input() showRefreshButton = true;
     @Input() autoLoad = true;
+    @Input() showHeader = true;
+    @Input() showIssues = true;
+    @Input() showSuggestions = true;
 
     private validationService = inject(ValidationService);
     private hasLoaded = false; // Track if we've already loaded to prevent re-loading on re-render
@@ -242,15 +252,22 @@ export class ValidationDisplayComponent implements OnInit {
 
     getAllSuggestions(): string[] {
         if (!this.summary || !this.summary.results) return [];
-        return this.summary.results.flatMap(r => r.suggestions || []).filter(s => s && s.trim());
+        const suggestions = this.summary.results
+            .flatMap(r => r.suggestions || [])
+            .map(s => (s || '').trim())
+            .filter(s => s);
+
+        const seen = new Set<string>();
+        const unique: string[] = [];
+        for (const s of suggestions) {
+            if (seen.has(s)) continue;
+            seen.add(s);
+            unique.push(s);
+        }
+        return unique;
     }
 
     reloadValidations() {
-        if (this.documentId) {
-            this.validationService.clearDocumentCache(this.shipmentId, this.documentId);
-        } else {
-            this.validationService.clearShipmentCache(this.shipmentId);
-        }
         this.summary = null;
         this.error = null;
         this.loadValidations();

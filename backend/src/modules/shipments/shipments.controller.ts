@@ -350,6 +350,18 @@ export class ShipmentsController {
         return this.shipmentsService.validateDocument(docId, (req as any)?.user);
     }
 
+    @Post(':id/validate')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Manually trigger validation for all documents in a shipment' })
+    @ApiResponse({ status: 200, description: 'Validation completed' })
+    @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
+    async validateShipment(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.validateShipment(id, (req as any)?.user);
+    }
+
     @Get(':id/documents/:docId/can-accept')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Check if document can be accepted (no blocking validation errors)' })

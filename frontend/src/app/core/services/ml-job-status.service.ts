@@ -74,6 +74,18 @@ export class MLJobStatusService {
             );
     }
 
+    getFinishedProductSpecificationInProcessDocuments(): Observable<InProcessDocument[]> {
+        const endpoint = `${this.apiUrl}/products/finished-product-specifications/documents/in-process`;
+        return this.http
+            .get<ResponseSingleWrapper<InProcessDocument[]>>(endpoint, { withCredentials: true })
+            .pipe(
+                map((response) => response.data || []),
+                map((docs) =>
+                    docs.map((d) => ({ ...d, entityType: 'FINISHED_PRODUCT_SPECIFICATION' } as InProcessDocument)),
+                ),
+            );
+    }
+
     /**
      * Manually sync ML job status for a document
      */
@@ -90,6 +102,13 @@ export class MLJobStatusService {
 
     syncApprovedCarrierDocumentStatus(documentId: string): Observable<DocumentStatus> {
         const endpoint = `${this.apiUrl}/products/approved-carriers/documents/${documentId}/sync-status`;
+        return this.http
+            .post<ResponseSingleWrapper<DocumentStatus>>(endpoint, {}, { withCredentials: true })
+            .pipe(map((response) => response.data));
+    }
+
+    syncFinishedProductSpecificationDocumentStatus(documentId: string): Observable<DocumentStatus> {
+        const endpoint = `${this.apiUrl}/products/finished-product-specifications/documents/${documentId}/sync-status`;
         return this.http
             .post<ResponseSingleWrapper<DocumentStatus>>(endpoint, {}, { withCredentials: true })
             .pipe(map((response) => response.data));

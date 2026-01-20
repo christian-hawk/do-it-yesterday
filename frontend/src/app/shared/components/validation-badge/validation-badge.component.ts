@@ -92,14 +92,6 @@ export class ValidationBadgeComponent implements OnInit, OnChanges {
      * Force reload validation summary (clears cache and reloads)
      */
     reload() {
-        // Clear cache before reloading
-        if (this.documentId) {
-            this.validationService.clearDocumentCache(this.shipmentId, this.documentId);
-        } else {
-            this.validationService.clearShipmentCache(this.shipmentId);
-        }
-        // Reset hasLoaded flag to allow reloading
-        this.hasLoaded = false;
         this.loadValidations();
     }
 }

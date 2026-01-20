@@ -441,6 +441,10 @@
                 "test_method_name": {
                     "type": "string"
                 },
+                "test_method_description": {
+                    "description": "Extract infromation from Test Method Description or Test Method Name value after space. (e.g WSM#4 Appearance WSM#4 is test method name and Appearance test method description) ",
+                    "type": "string"
+                },
                 "test_method_revision_number": {
                     "type": "string"
                 },

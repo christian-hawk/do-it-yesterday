@@ -420,8 +420,8 @@ export class TestRequestPdfService {
             const isRequired1 = req1.isRequired ? 'Y' : '';
             const isRequired2 = req2 ? (req2.isRequired ? 'Y' : '') : '';
 
-            const testType1 = req1.testType || '';
-            const testType2 = req2 ? (req2.testType || '') : '';
+            const testType1 = req1.testMethod || '';
+            const testType2 = req2 ? (req2.testMethod || '') : '';
 
             rows.push(`
                 <tr>

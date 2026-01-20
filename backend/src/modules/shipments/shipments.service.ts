@@ -14,6 +14,8 @@ import { MLPipelineService } from './services/ml-pipeline.service';
 import { PdfGeneratorService } from './services/pdf-generator.service';
 import { DocumentParsedFieldEntity } from './entities/document-parsed-field.entity';
 import { DocumentTableEntity } from './entities/document-table.entity';
+import { QualityReviewEntity } from './entities/quality-review.entity';
+import { FinalDispositionEntity } from './entities/final-disposition.entity';
 import { S3Service } from '@qc/modules/common/services';
 import { FieldValidationService } from './services/field-validation.service';
 import { TestRequestPdfService } from './services/test-request-pdf.service';
@@ -37,6 +39,17 @@ export interface CreateShipmentRequestDto {
     assignees?: Array<{ userId: string; role: string }>;
 }
 
+export interface DocumentStats {
+    id: string;
+    type: string;
+    filename: string;
+    parseStatus: string | null;
+    confidence: number | null; // ML confidence score (0-1 range)
+    uploadedAt: Date | null;
+    parsedAt: Date | null;
+    processingTimeSeconds: number | null; // Calculated from uploadedAt and parsedAt
+}
+
 export interface ShipmentResponseDto {
     id: string;
     customer?: string | null; // Organization UUID
@@ -46,6 +59,27 @@ export interface ShipmentResponseDto {
     lotNumbers?: string[];
     shipmentRef?: string | null;
     createdAt: Date;
+    updatedAt?: Date;
+    projectId?: string | null;
+    projectTitle?: string | null;
+    projectStatus?: string | null;
+    projectDueDate?: Date | null;
+    productId?: string | null;
+    productNameAndSize?: string | null;
+    fabricator?: string | null;
+    receivingDate?: Date | null;
+    receivingNumber?: string | null;
+    warehouse?: string | null;
+    isDirectShipment?: boolean | null;
+    regulatoryScope?: string | null;
+    isDraft?: boolean | null;
+    progressPercent?: number | null;
+    validationErrorsCount?: number | null;
+    validationWarningsCount?: number | null;
+    lastValidatedAt?: Date | null;
+    documentProvisions?: Record<string, any> | null;
+    documents?: DocumentStats[]; // Document processing stats including confidence scores
+    assignees?: Array<{ id: string; userId: string; role: string; userName?: string; userEmail?: string }>;
 }
 
 @Injectable()
@@ -74,6 +108,10 @@ export class ShipmentsService {
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
         private readonly entityContactRepository: Repository<EntityContactEntity>,
+        @InjectRepository(QualityReviewEntity)
+        private readonly qualityReviewRepository: Repository<QualityReviewEntity>,
+        @InjectRepository(FinalDispositionEntity)
+        private readonly finalDispositionRepository: Repository<FinalDispositionEntity>,
     ) { }
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
@@ -178,6 +216,33 @@ export class ShipmentsService {
         const results: ShipmentResponseDto[] = [];
         for (const s of list) {
             const lots = await this.lotsRepository.find({ where: { shipmentId: s.id } as any });
+
+            // Fetch documents with confidence and processing time
+            const documents = await this.shipmentDocumentsRepository.find({
+                where: { shipmentId: s.id } as any,
+                select: ['id', 'type', 'filename', 'parseStatus', 'confidence', 'uploadedAt', 'parsedAt'],
+            });
+
+            // Map documents to DocumentStats with calculated processing time
+            const documentStats: DocumentStats[] = documents.map((doc) => {
+                let processingTimeSeconds: number | null = null;
+                if (doc.uploadedAt && doc.parsedAt) {
+                    const diffMs = new Date(doc.parsedAt).getTime() - new Date(doc.uploadedAt).getTime();
+                    processingTimeSeconds = Math.round(diffMs / 1000 * 10) / 10; // Round to 1 decimal
+                }
+
+                return {
+                    id: doc.id,
+                    type: doc.type,
+                    filename: doc.filename,
+                    parseStatus: doc.parseStatus,
+                    confidence: doc.confidence,
+                    uploadedAt: doc.uploadedAt,
+                    parsedAt: doc.parsedAt,
+                    processingTimeSeconds,
+                };
+            });
+
             results.push({
                 id: s.id,
                 customer: s.customer,
@@ -186,11 +251,28 @@ export class ShipmentsService {
                 assigneeTitle: s.assigneeTitle,
                 lotNumbers: lots.map((l) => l.lotNumber),
                 shipmentRef: s.shipmentRef,
-                // @ts-ignore expose additional fields for frontend drafts
-                ...(s.progressPercent ? { progressPercent: s.progressPercent } : {}),
-                // @ts-ignore
-                ...(s.isDraft !== undefined ? { isDraft: s.isDraft } : {}),
                 createdAt: s.createdAt,
+                updatedAt: s.updatedAt,
+                projectId: s.projectId,
+                projectTitle: s.projectTitle,
+                projectStatus: s.projectStatus,
+                projectDueDate: s.projectDueDate,
+                productId: s.productId,
+                productNameAndSize: s.productNameAndSize,
+                fabricator: s.fabricator,
+                receivingDate: s.receivingDate,
+                receivingNumber: s.receivingNumber,
+                warehouse: s.warehouse,
+                isDirectShipment: s.isDirectShipment,
+                regulatoryScope: s.regulatoryScope,
+                isDraft: s.isDraft,
+                progressPercent: s.progressPercent,
+                validationErrorsCount: s.validationErrorsCount,
+                validationWarningsCount: s.validationWarningsCount,
+                lastValidatedAt: s.lastValidatedAt,
+                documentProvisions: s.documentProvisions,
+                documents: documentStats, // Include document stats
+                assignees: [],
             });
         }
         return results;
@@ -1870,6 +1952,60 @@ export class ShipmentsService {
             }
         }
 
+        // Fetch quality review data
+        const qualityReview = await this.qualityReviewRepository.find({
+            where: { shipmentId },
+        });
+
+        // Fetch final disposition data
+        const finalDisposition = await this.finalDispositionRepository.find({
+            where: { shipmentId },
+        });
+
+        // Add quality review data to disposition record
+        if (qualityReview && qualityReview.length > 0) {
+            const qr = qualityReview[0];
+            dispositionRecord.qualityReview = {
+                shipmentId: qr.shipmentId,
+                isPrevReviewed: qr.isPrevReviewed,
+                previousReviewReference: qr.previousReviewReference,
+                fabricatorDeviationNumber: qr.fabricatorDeviationNumber,
+                fabricatorReworkNumber: qr.fabricatorReworkNumber,
+                isFabCoaAcceptable: qr.isFabCoaAcceptable,
+                isFabCocAcceptable: qr.isFabCocAcceptable,
+                isBatchCertificateAcceptable: qr.isBatchCertificateAcceptable,
+                isExecutedBatchRecordAcceptable: qr.isExecutedBatchRecordAcceptable,
+                areWarehouseReportsAcceptable: qr.areWarehouseReportsAcceptable,
+                areTempDataLoggersAcceptable: qr.areTempDataLoggersAcceptable,
+                isExemptFromTesting: qr.isExemptFromTesting,
+                isFullTestingRequired: qr.isFullTestingRequired,
+                isAnnualConfirmatoryRequired: qr.isAnnualConfirmatoryRequired,
+                isIdentityTestingRequired: qr.isIdentityTestingRequired,
+                isPackagingInspectionAcceptable: qr.isPackagingInspectionAcceptable,
+                createdAt: qr.createdAt,
+                updatedAt: qr.updatedAt,
+            };
+        }
+
+        // Add final disposition data
+        if (finalDisposition && finalDisposition.length > 0) {
+            const fd = finalDisposition[0];
+            dispositionRecord.finalDisposition = {
+                shipmentId: fd.shipmentId,
+                status: fd.status,
+                qtyValue: fd.qtyValue,
+                qtyUnit: fd.qtyUnit,
+                internalDeviationNumber: fd.internalDeviationNumber,
+                testingLabDeviationNumber: fd.testingLabDeviationNumber,
+                commentsRaw: fd.commentsRaw,
+                totalUnitsReceived: fd.totalUnitsReceived,
+                unitsForInspection: fd.unitsForInspection,
+                unitsForRetains: fd.unitsForRetains,
+                createdAt: fd.createdAt,
+                updatedAt: fd.updatedAt,
+            };
+        }
+
         return dispositionRecord; // Return directly
     }
 
@@ -2068,6 +2204,45 @@ export class ShipmentsService {
         };
     }
 
+    async validateShipment(shipmentId: string, user?: any) {
+        this.logger.log(`Manually triggering validation for all documents in shipment ${shipmentId}`);
+
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const docs: Array<{ id: string; parseStatus: string | null; mlJobId: string | null }> =
+            await this.shipmentsRepository.manager.query(
+                `SELECT id, parse_status as "parseStatus", ml_job_id as "mlJobId"
+                 FROM shipment_documents
+                 WHERE shipment_id = $1 AND deleted_at IS NULL`,
+                [shipmentId],
+            );
+
+        const eligible = (docs || []).filter((d) => {
+            if (!d?.id) return false;
+            if (d.parseStatus === 'Archived' || d.parseStatus === 'Failed') return false;
+            if (d.parseStatus === 'Pending' && d.mlJobId) return false;
+            if (d.parseStatus === 'Parsing') return false;
+            return true;
+        });
+
+        let validationsRun = 0;
+        for (const d of eligible) {
+            const result: any = await this.validateDocument(d.id, user);
+            validationsRun += Number(result?.validationsRun || 0);
+        }
+
+        return {
+            message: `Validation completed for shipment ${shipmentId}`,
+            documentsValidated: eligible.length,
+            validationsRun,
+        };
+    }
+
     /**
      * Check if document can be accepted (no blocking validation errors)
      */
@@ -2180,8 +2355,8 @@ export class ShipmentsService {
                 'metadata.expiry_date': ValidationType.EXPIRY_DATE_CALCULATION,
 
                 // Test Results validation (when implemented)
-                // 'test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
-                // 'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                test_results: ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
+                'testing_information.test_results': ValidationType.TEST_RESULTS_SPECIFICATION_MATCH,
             };
         }
 
@@ -2965,7 +3140,7 @@ export class ShipmentsService {
             } as any,
         });
 
-        
+
         const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group');
 
         this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
@@ -3087,7 +3262,7 @@ export class ShipmentsService {
 
                 result.push({
                     fieldKey,
-                    value: valuesArray.join(', '), 
+                    value: valuesArray.join(', '),
                     confidence: avgConfidence,
                     hasMultipleValues: valuesArray.length > 1,
                 });

@@ -27,9 +27,21 @@ export class ProductTestingRequirementsEntity {
     @JoinColumn({ name: 'product_id' })
     product: ProductEntity;
 
-    @ApiProperty({ example: 'Heavy Metals', description: 'Type of test' })
-    @Column({ type: 'varchar', length: 100, name: 'test_type' })
-    testType: string;
+    @ApiProperty({ example: 'WSM#4', description: 'Test method identifier/name' })
+    @Column({ type: 'varchar', length: 100, name: 'test_method' })
+    testMethod: string;
+
+    @ApiProperty({ example: 'Appearance', description: 'Test method description', required: false })
+    @Column({ type: 'text', nullable: true, name: 'test_description' })
+    testDescription?: string;
+
+    @ApiProperty({
+        example: 'As per finished product specification',
+        description: 'Test specifications',
+        required: false,
+    })
+    @Column({ type: 'text', nullable: true, name: 'test_specifications' })
+    testSpecifications?: string;
 
     @ApiProperty({ example: 'Rev 2', description: 'Test method revision', required: false })
     @Column({ type: 'text', nullable: true, name: 'test_revision' })
@@ -86,6 +98,34 @@ export class ProductTestingRequirementsEntity {
     })
     @Column({ type: 'text', nullable: true, name: 'comments' })
     comments: string;
+
+    @ApiProperty({ example: 0.95, description: 'ML extraction confidence score (0.0 to 1.0)', required: false })
+    @Column({ type: 'decimal', precision: 5, scale: 4, nullable: true, name: 'extraction_confidence' })
+    extractionConfidence: number | null;
+
+    @ApiProperty({
+        example: 'Minor formatting variation in test method name',
+        description: 'Notes about extraction quality or ambiguity',
+        required: false,
+    })
+    @Column({ type: 'text', nullable: true, name: 'extraction_notes' })
+    extractionNotes: string | null;
+
+    @ApiProperty({
+        example: '2024-01-18T10:30:00Z',
+        description: 'Timestamp of last successful specification extraction',
+        required: false,
+    })
+    @Column({ type: 'timestamp', nullable: true, name: 'last_extracted_at' })
+    lastExtractedAt: Date | null;
+
+    @ApiProperty({
+        example: '550e8400-e29b-41d4-a716-446655440000',
+        description: 'Reference to the finished product specification document used for extraction',
+        required: false,
+    })
+    @Column({ type: 'uuid', nullable: true, name: 'extracted_from_document_id' })
+    extractedFromDocumentId: string | null;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
