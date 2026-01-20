@@ -45,6 +45,7 @@ import { ProductChangeControlFormsComponent } from '../sections/product-change-c
 import { ProductFormService } from '../shared/services/product-form.service';
 import { ProductValidationService } from '../shared/services/product-validation.service';
 import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfaces';
+import { ClientRecordsService } from '@/app/core/services/client-records.service';
 
 @Component({
     selector: 'qc-product-detail-form',
@@ -129,6 +130,18 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                 pInputText
                                 formControlName="productItemCode"
                                 placeholder="Product Item Code"
+                                class="w-full"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Client</label>
+                            <p-dropdown
+                                formControlName="clientInformationRecordId"
+                                [options]="clientOptions()"
+                                optionLabel="label"
+                                optionValue="value"
+                                [showClear]="true"
                                 class="w-full"
                             />
                         </div>
@@ -486,8 +499,11 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     protected formService = inject(ProductFormService);
     protected validationService = inject(ProductValidationService);
     private productService = inject(ProductService);
+    private clientRecordsService = inject(ClientRecordsService);
     private destroy$ = new Subject<void>();
     private cdr = inject(ChangeDetectorRef);
+
+    clientOptions = signal<Array<{ label: string; value: string }>>([]);
 
     form!: FormGroup;
     formData = signal<ProductFormData>(this.formService.initializeFormData());
@@ -499,8 +515,28 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         return this.initialProduct?.id || null;
     }
 
+    private loadClientOptions(): void {
+        this.clientRecordsService
+            .getAllClientRecords()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (clients) => {
+                    const options = (clients || [])
+                        .filter((c) => !!c?.id)
+                        .map((c) => ({ label: c.clientName || c.documentNumber || c.id, value: c.id }));
+                    this.clientOptions.set(options);
+                    this.cdr.detectChanges();
+                },
+                error: () => {
+                    this.clientOptions.set([]);
+                },
+            });
+    }
+
     ngOnInit() {
         this.initializeForm();
+
+        this.loadClientOptions();
 
         if (this.initialProduct) {
             this.form.patchValue(this.initialProduct);

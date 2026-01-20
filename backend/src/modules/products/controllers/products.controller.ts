@@ -20,7 +20,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
-import { JWTAuthGuard, Public } from '@qc/modules/auth';
+import { JWTAuthGuard, Public, GetCurrentUser } from '@qc/modules/auth';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
 import { InProcessDocumentDto, DocumentStatusDto } from '@qc/modules/common';
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
@@ -142,7 +142,10 @@ export class ProductController {
     })
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async uploadPdf(@UploadedFile() file: Express.Multer.File): Promise<any> {
+    async uploadPdf(
+        @UploadedFile() file: Express.Multer.File,
+        @GetCurrentUser('id') userId: string,
+    ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
@@ -153,7 +156,7 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Excel files are allowed');
         }
 
-        return await this.productService.processAndStoreDocument(file);
+        return await this.productService.processAndStoreDocument(userId, file);
     }
 
     @Public()
@@ -180,8 +183,8 @@ export class ProductController {
         type: [InProcessDocumentDto],
     })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async getInProcessDocuments(): Promise<InProcessDocumentDto[]> {
-        return await this.mlJobStatusService.getInProcessDocuments('MPD');
+    async getInProcessDocuments(@GetCurrentUser('id') userId: string): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.syncAllInProcessDocuments('MPD', userId);
     }
 
     @Post('documents/:documentId/sync-status')
@@ -249,6 +252,7 @@ export class ProductController {
     async uploadFinishedProductSpecifications(
         @UploadedFile() file: Express.Multer.File,
         @Body() body: { productId: string },
+        @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -263,7 +267,7 @@ export class ProductController {
             throw new BadRequestException('Only PDF files are allowed');
         }
 
-        return await this.productService.processAndStoreFinishedProductSpecificationDocument(body.productId, file);
+        return await this.productService.processAndStoreFinishedProductSpecificationDocument(body.productId, userId, file);
     }
 
     @Public()
@@ -357,6 +361,7 @@ export class ProductController {
     async uploadApprovedCarrier(
         @UploadedFile() file: Express.Multer.File,
         @Body() body: { clientRecordId: string },
+        @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -375,7 +380,7 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
         }
 
-        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, file);
+        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, userId, file);
     }
 
     @Public()

@@ -35,6 +35,10 @@ export class CreateProductRequestDto {
     productItemCode?: string;
 
     @IsOptional()
+    @IsUUID()
+    clientInformationRecordId?: string;
+
+    @IsOptional()
     @IsString()
     @MaxLength(256)
     mraStatus?: string;

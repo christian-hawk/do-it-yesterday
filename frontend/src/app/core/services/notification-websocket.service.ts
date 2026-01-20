@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, OnDestroy } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
-import { Observable, Subject, fromEvent } from 'rxjs';
+import { Observable, Subject, ReplaySubject, fromEvent } from 'rxjs';
 import { map, takeUntil } from 'rxjs/operators';
 import { APP_CONFIG } from '@/environments/environment';
 import { TokenStorageService } from './token-storage.service';
@@ -15,7 +15,7 @@ export class NotificationWebSocketService implements OnDestroy {
     private tokenStorage = inject(TokenStorageService);
     private socket: Socket | null = null;
     private destroy$ = new Subject<void>();
-    
+
     // Connection state
     private connectedSignal = signal<boolean>(false);
     readonly connected = this.connectedSignal.asReadonly();
@@ -42,7 +42,7 @@ export class NotificationWebSocketService implements OnDestroy {
         // Auto-connect when token is available
         this.tokenStorage.tokens$.pipe(takeUntil(this.destroy$)).subscribe(({ accessToken }: { accessToken: string | null }) => {
             console.log('[NotificationWebSocket] Token changed:', accessToken ? 'Token present' : 'No token');
-            
+
             if (accessToken && !this.socket) {
                 console.log('[NotificationWebSocket] Valid token found, initiating connection');
                 this.connect(accessToken);
@@ -69,7 +69,7 @@ export class NotificationWebSocketService implements OnDestroy {
 
         // Parse backend URL to get the correct WebSocket URL
         const backendUrl = APP_CONFIG.apiUrl.replace('/api/v1', '');
-        
+
         console.log('[NotificationWebSocket] Connecting to:', backendUrl, 'with path: /notifications/socket');
 
         this.socket = io(backendUrl, {
@@ -93,7 +93,7 @@ export class NotificationWebSocketService implements OnDestroy {
 
         // Setup listeners before connecting
         this.setupEventListeners();
-        
+
         // Connect the socket
         this.socket.connect();
     }

@@ -9,6 +9,10 @@ import { AsyncPipe } from '@angular/common';
 import { UserRole } from '@qc/shared';
 import { take, filter } from 'rxjs';
 import { TokenStorageService } from './core/services';
+import { ToastModule } from 'primeng/toast';
+import { MessageService } from 'primeng/api';
+import { NotificationWebSocketService } from '@/app/core/services/notification-websocket.service';
+import { Notification, NotificationType } from '@/app/shared/interfaces/notification.interface';
 
 @Component({
     selector: 'qc-root',
@@ -22,6 +26,7 @@ import { TokenStorageService } from './core/services';
         NgOptimizedImage,
         UserMenuComponent,
         NotificationBellComponent,
+        ToastModule,
     ],
     template: `
         <ng-container *ngIf="appInitialized$ | async; else loading">
@@ -84,11 +89,15 @@ import { TokenStorageService } from './core/services';
                 </div>
             </div>
         </ng-template>
+
+        <p-toast key="global" position="bottom-right" />
     `,
 })
 export class AppComponent implements OnInit {
     readonly #store = inject(Store);
     readonly #tokenStorage = inject(TokenStorageService);
+    readonly #messageService = inject(MessageService);
+    readonly #notificationWsService = inject(NotificationWebSocketService);
     readonly #destroyRef = inject(DestroyRef);
     user$ = this.#store.select(AuthSelectors.selectUser);
     appInitialized$ = this.#store.select(AuthSelectors.selectAuthInitialized);
@@ -96,6 +105,59 @@ export class AppComponent implements OnInit {
     isMobileMenuOpen = false;
 
     ngOnInit(): void {
+        this.#notificationWsService.onNotificationReceived
+            .pipe(takeUntilDestroyed(this.#destroyRef))
+            .subscribe((notification: Notification) => {
+                if (
+                    notification.type !== NotificationType.DOCUMENT_PROCESSING_COMPLETED &&
+                    notification.type !== NotificationType.DOCUMENT_PROCESSING_FAILED &&
+                    notification.type !== NotificationType.DOCUMENT_PROCESSING_REJECTED &&
+                    notification.type !== NotificationType.DOCUMENT_PROCESSING_STALLED
+                ) {
+                    return;
+                }
+
+                const entityType = notification.metadata?.entityType as string | undefined;
+                const label =
+                    entityType === 'APPROVED_CARRIER'
+                        ? 'Approved Carrier'
+                        : entityType === 'FINISHED_PRODUCT_SPECIFICATION'
+                            ? 'Finished Product Specification'
+                            : entityType === 'CIR'
+                                ? 'CIR'
+                                : 'MPD';
+
+                if (notification.type === NotificationType.DOCUMENT_PROCESSING_COMPLETED) {
+                    this.#messageService.add({
+                        key: 'global',
+                        severity: 'success',
+                        summary: 'Document Processed',
+                        detail: notification.message || `${label} processing completed successfully`,
+                        life: 5000,
+                    });
+                    return;
+                }
+
+                if (notification.type === NotificationType.DOCUMENT_PROCESSING_STALLED) {
+                    this.#messageService.add({
+                        key: 'global',
+                        severity: 'warn',
+                        summary: 'Processing Delayed',
+                        detail: notification.message || `${label} processing is taking longer than expected.`,
+                        life: 7000,
+                    });
+                    return;
+                }
+
+                this.#messageService.add({
+                    key: 'global',
+                    severity: 'error',
+                    summary: 'Processing Failed',
+                    detail: notification.message || `${label} processing failed. Please try again.`,
+                    life: 7000,
+                });
+            });
+
         const accessToken = this.#tokenStorage.getAccessToken();
         const refreshToken = this.#tokenStorage.getRefreshToken();
 

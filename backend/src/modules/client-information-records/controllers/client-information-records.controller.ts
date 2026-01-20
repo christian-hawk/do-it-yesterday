@@ -470,6 +470,7 @@ export class ClientInformationRecordsController {
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadPdf(
+        @GetCurrentUser('id') userId: string,
         @UploadedFile() file: Express.Multer.File,
         @Body() body: { clientRecordId?: string },
     ): Promise<any> {
@@ -483,7 +484,7 @@ export class ClientInformationRecordsController {
 
         // clientRecordId is optional - if not provided, a new one will be generated
         // and the client record will be created from the extracted PDF data
-        return await this.clientInformationRecordService.processAndStoreDocument(body?.clientRecordId, file);
+        return await this.clientInformationRecordService.processAndStoreDocument(body?.clientRecordId, userId, file);
     }
 
     @Public()
@@ -511,8 +512,8 @@ export class ClientInformationRecordsController {
         type: [InProcessDocumentDto],
     })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async getInProcessDocuments(): Promise<InProcessDocumentDto[]> {
-        return await this.mlJobStatusService.getInProcessDocuments('CIR');
+    async getInProcessDocuments(@GetCurrentUser('id') userId: string): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.syncAllInProcessDocuments('CIR', userId);
     }
 
     @Post('documents/:documentId/sync-status')
