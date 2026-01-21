@@ -63,6 +63,8 @@ export class JobLogsService {
 
         this.sfnClient = new SFNClient(awsConfig);
         this.logsClient = new CloudWatchLogsClient(awsConfig);
+
+        this.logger.log(`CloudWatch Logs client initialized: region=${region}, endpoint=${endpoint || 'default'}, usingExplicitCredentials=${!!endpoint}`);
     }
 
     /**
@@ -158,11 +160,12 @@ export class JobLogsService {
         // Query all log groups in parallel
         const logPromises = logGroupNames.map(async (logGroupName) => {
             try {
+                const startTime = Date.now() - 7 * 24 * 60 * 60 * 1000;
                 const command = new FilterLogEventsCommand({
                     logGroupName,
-                    filterPattern: mlJobId, // Search for job ID without quotes (works with JSON structured logs)
+                    filterPattern: `{ $.jobId = "${mlJobId}" }`, // JSON filter pattern for structured logs
                     limit: 1000,
-                    startTime: Date.now() - 7 * 24 * 60 * 60 * 1000, // Last 7 days
+                    startTime, // Last 7 days
                 });
 
                 const response = await this.logsClient.send(command);
