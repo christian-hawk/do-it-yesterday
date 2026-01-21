@@ -77,11 +77,14 @@ export class JobLogsService {
 
             this.logger.log(`Fetching logs for job ${mlJobId} (${entityType})`);
 
-            // Fetch Step Functions history and Lambda logs in parallel
-            const [stepFunctionsHistory, lambdaLogs] = await Promise.all([
-                this.getStepFunctionsHistory(executionArn),
-                this.getLambdaLogs(mlJobId),
-            ]);
+            // Fetch Step Functions history first to get execution start time
+            const stepFunctionsHistory = await this.getStepFunctionsHistory(executionArn);
+
+            // Extract execution start time to build log stream prefix
+            const executionStartTime = stepFunctionsHistory.find(e => e.type === 'ExecutionStarted')?.timestamp;
+
+            // Fetch Lambda logs using execution start time for log stream prefix filtering
+            const lambdaLogs = await this.getLambdaLogs(mlJobId, executionStartTime);
 
             // Calculate summary
             const summary = this.calculateSummary(stepFunctionsHistory, lambdaLogs);
@@ -147,7 +150,7 @@ export class JobLogsService {
     /**
      * Get Lambda CloudWatch logs from multiple log groups
      */
-    private async getLambdaLogs(mlJobId: string): Promise<LambdaLogEvent[]> {
+    private async getLambdaLogs(mlJobId: string, executionStartTime?: string): Promise<LambdaLogEvent[]> {
         // Get log group names from environment (comma-separated)
         const logGroupNamesString = this.configService.get<string>(
             'LAMBDA_LOG_GROUP_NAMES',
@@ -160,8 +163,28 @@ export class JobLogsService {
         // Query all log groups in parallel
         const logPromises = logGroupNames.map(async (logGroupName) => {
             try {
-                // Use 2 hours - most jobs are recent. Older jobs can be viewed via AWS Console
-                const startTime = Date.now() - 2 * 60 * 60 * 1000;
+                // Determine time range based on execution start time
+                let startTime: number;
+                let logStreamNamePrefix: string | undefined;
+
+                if (executionStartTime) {
+                    const execDate = new Date(executionStartTime);
+                    // Search from 5 minutes before execution to 1 hour after
+                    startTime = execDate.getTime() - 5 * 60 * 1000;
+
+                    // Construct log stream prefix: YYYY/MM/DD/
+                    const year = execDate.getUTCFullYear();
+                    const month = String(execDate.getUTCMonth() + 1).padStart(2, '0');
+                    const day = String(execDate.getUTCDate()).padStart(2, '0');
+                    logStreamNamePrefix = `${year}/${month}/${day}/`;
+                    this.logger.debug(`Using execution-based time range: start=${new Date(startTime).toISOString()}, prefix=${logStreamNamePrefix}`);
+                } else {
+                    // Fallback: search last 2 hours if no execution time
+                    startTime = Date.now() - 2 * 60 * 60 * 1000;
+                    this.logger.debug(`Using fallback time range: last 2 hours`);
+                }
+
+                // Use filter pattern WITH log stream prefix - this combination works!
                 const filterPattern = `{ $.jobId = "${mlJobId}" }`;
 
                 const command = new FilterLogEventsCommand({
@@ -169,18 +192,15 @@ export class JobLogsService {
                     filterPattern,
                     limit: 1000,
                     startTime,
+                    logStreamNamePrefix,
                 });
 
-                this.logger.debug(`Searching ${logGroupName} with filter: ${filterPattern}, startTime: ${new Date(startTime).toISOString()}`);
+                this.logger.debug(`Searching ${logGroupName} with filter: ${filterPattern}, startTime: ${new Date(startTime).toISOString()}${logStreamNamePrefix ? `, prefix: ${logStreamNamePrefix}` : ''}`);
 
                 const response: FilterLogEventsCommandOutput = await this.logsClient.send(command);
 
                 const eventCount = response.events?.length || 0;
                 this.logger.log(`Found ${eventCount} events in ${logGroupName}`);
-
-                if (eventCount === 0 && response.nextToken) {
-                    this.logger.debug(`${logGroupName} has more streams to search but stopping to avoid rate limits. Use AWS Console for comprehensive search.`);
-                }
 
                 return (response.events || [])
                     .filter((event) => {
