@@ -174,6 +174,32 @@ export class JobLogsService {
 
                 const response = await this.logsClient.send(command);
 
+                // Debug: Log raw response details
+                this.logger.debug(`CloudWatch response for ${logGroupName}: events=${response.events?.length || 0}, searchedLogStreams=${response.searchedLogStreams?.length || 0}, nextToken=${!!response.nextToken}`);
+                if ((response.events?.length || 0) === 0 && (response.searchedLogStreams?.length || 0) > 0) {
+                    this.logger.warn(`Log group ${logGroupName} has ${response.searchedLogStreams?.length} streams but 0 matching events`);
+                }
+
+                // Debug: If no events found with filter, try without filter to verify SDK can read logs
+                if ((response.events?.length || 0) === 0) {
+                    this.logger.debug(`Testing ${logGroupName} without filter to verify SDK access...`);
+                    const testCommand = new FilterLogEventsCommand({
+                        logGroupName,
+                        limit: 5,
+                        startTime,
+                    });
+                    const testResponse = await this.logsClient.send(testCommand);
+                    this.logger.debug(`Test query (no filter): found ${testResponse.events?.length || 0} events in ${logGroupName}`);
+                    if ((testResponse.events?.length || 0) > 0) {
+                        this.logger.warn(`Found logs without filter but not with filter - filter pattern may be incorrect or logs not in expected JSON format`);
+                        // Log a sample event to see the format
+                        const sampleEvent = testResponse.events?.[0];
+                        if (sampleEvent) {
+                            this.logger.debug(`Sample log event from ${logGroupName}: ${sampleEvent.message?.substring(0, 200)}`);
+                        }
+                    }
+                }
+
                 this.logger.log(`Found ${response.events?.length || 0} events in ${logGroupName}`);
 
                 return (response.events || [])
