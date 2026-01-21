@@ -31,6 +31,7 @@ import { PROCESSING_TIMEOUT_MS } from './constants';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { UserRole } from '@qc/shared';
 import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
+import { DocumentComparisonService } from './services/document-comparison.service';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -104,6 +105,7 @@ export class ShipmentsService {
         private readonly dynamicTestRequestPdfService: DynamicTestRequestPdfService,
         private readonly packagingInspectionPdfService: PackagingInspectionPdfService,
         private readonly userSignatureService: UserSignatureService,
+        private readonly documentComparisonService: DocumentComparisonService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
@@ -3301,6 +3303,56 @@ export class ShipmentsService {
         this.logger.log(`Document ${documentId} deleted successfully`);
 
         return { message: 'Document deleted successfully' };
+    }
+
+    /**
+     * Get documents from shipment that are available for comparison
+     */
+    async getDocumentsForComparison(shipmentId: string, user?: any) {
+        // Verify shipment access
+        const shipment = await this.getShipment(shipmentId, user);
+        if (!shipment) {
+            throw new NotFoundException(`Shipment ${shipmentId} not found`);
+        }
+
+        // Get all documents with parsed fields
+        const documents = await this.shipmentDocumentsRepository.find({
+            where: { shipmentId },
+            relations: ['fields'],
+            order: { createdAt: 'DESC' },
+        });
+
+        // Filter to only documents that have been parsed and have fields
+        const parsedDocuments = documents.filter(
+            (doc) => doc.parseStatus === 'Parsed' && doc.fields && doc.fields.length > 0,
+        );
+
+        return {
+            data: parsedDocuments.map((doc) => ({
+                id: doc.id,
+                type: doc.type,
+                filename: doc.filename,
+                confidence: doc.confidence,
+                parsedAt: doc.parsedAt,
+                fieldCount: doc.fields.length,
+            })),
+        };
+    }
+
+    /**
+     * Compare two disposition documents from a shipment
+     */
+    async compareDocuments(shipmentId: string, documentIds: string[], user?: any) {
+        // Verify shipment access
+        const shipment = await this.getShipment(shipmentId, user);
+        if (!shipment) {
+            throw new NotFoundException(`Shipment ${shipmentId} not found`);
+        }
+
+        // Delegate to comparison service
+        const result = await this.documentComparisonService.compareDocuments(shipmentId, documentIds);
+
+        return { data: result };
     }
 
 }

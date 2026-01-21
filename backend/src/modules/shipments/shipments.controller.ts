@@ -414,6 +414,47 @@ export class ShipmentsController {
         return this.shipmentsService.updateDocumentProvision(id, body, (req as any)?.user);
     }
 
+    // ==================== DOCUMENT COMPARISON ENDPOINTS ====================
+
+    @Get(':id/documents-for-comparison')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get documents from this shipment that are available for comparison' })
+    @ApiResponse({ status: 200, description: 'Returns list of documents with parsed fields' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getDocumentsForComparison(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getDocumentsForComparison(id, (req as any)?.user);
+    }
+
+    @Post(':id/compare-documents')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Compare two disposition documents from this shipment' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                documentIds: {
+                    type: 'array',
+                    items: { type: 'string', format: 'uuid' },
+                    minItems: 2,
+                    maxItems: 2,
+                },
+            },
+            required: ['documentIds'],
+        },
+    })
+    @ApiResponse({ status: 200, description: 'Returns comparison results with AI analysis' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async compareDocuments(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Body() body: { documentIds: string[] },
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.compareDocuments(id, body.documentIds, (req as any)?.user);
+    }
+
     // ==================== SAMPLE REQUEST FORM ENDPOINTS ====================
 
     @Get(':id/sample-request-form/data')
