@@ -160,8 +160,10 @@ export class JobLogsService {
         // Query all log groups in parallel
         const logPromises = logGroupNames.map(async (logGroupName) => {
             try {
-                const startTime = Date.now() - 7 * 24 * 60 * 60 * 1000;
-                const filterPattern = `{ $.jobId = "${mlJobId}" }`;
+                // Use 24 hours instead of 7 days to reduce log stream search scope
+                const startTime = Date.now() - 24 * 60 * 60 * 1000;
+                // Try filter pattern without spaces - SDK might be whitespace-sensitive
+                const filterPattern = `{$.jobId="${mlJobId}"}`;
 
                 const command = new FilterLogEventsCommand({
                     logGroupName,
