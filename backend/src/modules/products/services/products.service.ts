@@ -981,17 +981,32 @@ export class ProductService {
 
         try {
             // Stop the Step Functions execution
-            const sfnClient = new SFNClient({
-                region: this.configService.get('AWS_REGION', 'eu-central-1'),
-                endpoint: this.configService.get('AWS_ENDPOINT_URL'),
-                credentials: {
+            const region = this.configService.get('AWS_REGION', 'eu-central-1');
+            const endpoint = this.configService.get('AWS_ENDPOINT_URL');
+
+            const awsConfig: any = {
+                region,
+                endpoint,
+            };
+
+            // Only use explicit credentials for local development (LocalStack)
+            if (endpoint) {
+                awsConfig.credentials = {
                     accessKeyId: this.configService.get('AWS_ACCESS_KEY_ID', 'test'),
                     secretAccessKey: this.configService.get('AWS_SECRET_ACCESS_KEY', 'test'),
-                },
-            });
+                };
+            }
 
-            const stateMachineArn = `arn:aws:states:${this.configService.get('AWS_REGION', 'eu-central-1')}:000000000000:stateMachine:ocr-llm-pipeline`;
-            const executionArn = `arn:aws:states:${this.configService.get('AWS_REGION', 'eu-central-1')}:000000000000:execution:ocr-llm-pipeline:${doc.mlJobId}`;
+            const sfnClient = new SFNClient(awsConfig);
+
+            // Get state machine ARN from config and construct execution ARN
+            const stateMachineArn = this.configService.get<string>(
+                'EXTRACTION_STATE_MACHINE_ARN',
+                'arn:aws:states:eu-central-1:000000000000:stateMachine:ocr-llm-pipeline' // LocalStack default
+            );
+
+            // Replace 'stateMachine' with 'execution' and append job ID
+            const executionArn = stateMachineArn.replace(':stateMachine:', ':execution:') + `:${doc.mlJobId}`;
 
             const command = new StopExecutionCommand({
                 executionArn,
