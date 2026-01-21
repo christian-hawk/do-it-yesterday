@@ -13,6 +13,7 @@ import { CheckboxModule } from 'primeng/checkbox';
 
 import { Store } from '@ngrx/store';
 import { AuthSelectors, AuthActions } from '@/app/+state/auth';
+import { TokenStorageService } from '@/app/core/services';
 
 @Component({
     selector: 'qc-login',
@@ -139,6 +140,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     readonly #formBuilder = inject(FormBuilder);
     readonly #store = inject(Store);
     readonly #destroyRef = inject(DestroyRef);
+    readonly #tokenStorage = inject(TokenStorageService);
     #errorTimeoutId: ReturnType<typeof setTimeout> = setTimeout(() => {});
 
     public readonly loginForm: FormGroup = this.#formBuilder.group({
@@ -159,6 +161,15 @@ export class LoginComponent implements OnInit, OnDestroy {
             }, 4000);
         });
 
+        // Load remembered email if exists
+        const rememberedEmail = this.#tokenStorage.getRememberedEmail();
+        if (rememberedEmail) {
+            this.loginForm.patchValue({
+                email: rememberedEmail,
+                rememberMe: true,
+            });
+        }
+
         this.#store.dispatch(AuthActions.clearChallenge());
     }
 
@@ -168,6 +179,14 @@ export class LoginComponent implements OnInit, OnDestroy {
 
         if (this.loginForm.invalid) {
             return;
+        }
+
+        // Save or clear remembered email based on rememberMe checkbox
+        const { email, rememberMe } = this.loginForm.value;
+        if (rememberMe) {
+            this.#tokenStorage.saveRememberedEmail(email);
+        } else {
+            this.#tokenStorage.clearRememberedEmail();
         }
 
         this.loginForm.markAsPristine();
