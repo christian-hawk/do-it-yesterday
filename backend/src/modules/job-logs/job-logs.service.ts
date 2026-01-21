@@ -160,45 +160,29 @@ export class JobLogsService {
         // Query all log groups in parallel
         const logPromises = logGroupNames.map(async (logGroupName) => {
             try {
-                const startTime = Date.now() - 7 * 24 * 60 * 60 * 1000;
+                // Use 2 hours - most jobs are recent. Older jobs can be viewed via AWS Console
+                const startTime = Date.now() - 2 * 60 * 60 * 1000;
                 const filterPattern = `{ $.jobId = "${mlJobId}" }`;
+
+                const command = new FilterLogEventsCommand({
+                    logGroupName,
+                    filterPattern,
+                    limit: 1000,
+                    startTime,
+                });
 
                 this.logger.debug(`Searching ${logGroupName} with filter: ${filterPattern}, startTime: ${new Date(startTime).toISOString()}`);
 
-                // Paginate through all log streams
-                let allEvents: any[] = [];
-                let nextToken: string | undefined = undefined;
-                let pageCount = 0;
-                const maxPages = 50; // Safety limit to prevent infinite loops
+                const response: FilterLogEventsCommandOutput = await this.logsClient.send(command);
 
-                do {
-                    pageCount++;
-                    const command = new FilterLogEventsCommand({
-                        logGroupName,
-                        filterPattern,
-                        limit: 1000,
-                        startTime,
-                        nextToken,
-                    });
+                const eventCount = response.events?.length || 0;
+                this.logger.log(`Found ${eventCount} events in ${logGroupName}`);
 
-                    const response: FilterLogEventsCommandOutput = await this.logsClient.send(command);
-
-                    this.logger.debug(`CloudWatch page ${pageCount} for ${logGroupName}: events=${response.events?.length || 0}, searchedLogStreams=${response.searchedLogStreams?.length || 0}, nextToken=${!!response.nextToken}`);
-
-                    if (response.events && response.events.length > 0) {
-                        allEvents.push(...response.events);
-                    }
-
-                    nextToken = response.nextToken;
-                } while (nextToken && pageCount < maxPages);
-
-                if (pageCount >= maxPages && nextToken) {
-                    this.logger.warn(`Reached max pages (${maxPages}) for ${logGroupName}, may have more results`);
+                if (eventCount === 0 && response.nextToken) {
+                    this.logger.debug(`${logGroupName} has more streams to search but stopping to avoid rate limits. Use AWS Console for comprehensive search.`);
                 }
 
-                this.logger.log(`Found ${allEvents.length} events in ${logGroupName} after ${pageCount} pages`);
-
-                return allEvents
+                return (response.events || [])
                     .filter((event) => {
                         const message = event.message || '';
                         // Filter out Lambda runtime logs (START/END/REPORT/INIT)
