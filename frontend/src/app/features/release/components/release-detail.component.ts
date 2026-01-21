@@ -1,12 +1,12 @@
 import { Component, inject, OnInit, OnDestroy, ViewChildren, QueryList } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '@environments/environment';
 import { HeaderComponent } from '@/app/shared/components';
-import { CanAccessDirective } from '@/app/shared/directives/can-access.directive';
+import { CanAccessDirective, CannotAccessDirective } from '@/app/shared/directives/can-access.directive';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
@@ -76,7 +76,7 @@ interface ShipmentDetail {
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
     providers: [PrimeDialogService, MessageService],
     template: `
         <p-toast></p-toast>
@@ -425,7 +425,7 @@ interface ShipmentDetail {
                                                 <option value="N/A">N/A</option>
                                             </select>
                                             <!-- Read-only display for users without update permission -->
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
                                             
@@ -535,7 +535,7 @@ interface ShipmentDetail {
                                                       placeholder="N/A"></textarea>
                                         </ng-container>
                                         <!-- Read-only display for users without update permission -->
-                                        <ng-container *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                        <ng-container *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                             <span class="text-sm text-neutral-900 w-[25%]" [class.whitespace-pre-wrap]="field.inputType === 'textarea'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
@@ -570,7 +570,7 @@ interface ShipmentDetail {
                                                 <option value="N/A">N/A</option>
                                             </select>
                                             <!-- Read-only display for users without update permission -->
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
 
@@ -743,7 +743,7 @@ interface ShipmentDetail {
                                                       (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
                                                       placeholder="N/A"></textarea>
                                         </ng-container>
-                                        <span class="text-sm text-neutral-900 w-[25%]" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                        <span class="text-sm text-neutral-900 w-[25%]" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                             {{ documentProvision[field.fieldKey] || 'N/A' }}
                                         </span>
                                     </div>
@@ -779,7 +779,7 @@ interface ShipmentDetail {
                                                 <option value="No">No</option>
                                                 <option value="N/A">N/A</option>
                                             </select>
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
                                             
@@ -884,7 +884,7 @@ interface ShipmentDetail {
                                                       (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
                                                       placeholder="N/A"></textarea>
                                         </ng-container>
-                                        <ng-container *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                        <ng-container *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                             <span class="text-sm text-neutral-900 w-[25%] whitespace-pre-wrap">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
@@ -1471,8 +1471,101 @@ interface ShipmentDetail {
 
                             <!-- Comparison Results -->
                             <div *ngIf="comparisonResult" class="space-y-6">
-                                <!-- Field-by-Field Comparison -->
-                                <div class="border-1 border-neutral-150 rounded-lg p-6">
+                                <!-- Side-by-Side Documents -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <!-- Document 1 -->
+                                    <div class="border-1 border-neutral-150 rounded-lg p-6 bg-white">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <h3 class="text-lg font-semibold text-gray-900">Document 1</h3>
+                                            <span class="text-xs bg-blue-100 text-blue-700 px-3 py-1 rounded-full">
+                                                {{ comparisonResult.document1?.type || 'Unknown' }}
+                                            </span>
+                                        </div>
+                                        <div class="space-y-3">
+                                            <div>
+                                                <label class="text-xs text-gray-500 uppercase">Filename</label>
+                                                <p class="text-sm font-medium text-gray-900">{{ comparisonResult.document1?.filename }}</p>
+                                            </div>
+                                            <div *ngIf="comparisonResult.document1?.confidence">
+                                                <label class="text-xs text-gray-500 uppercase">Confidence</label>
+                                                <p class="text-sm text-gray-900">{{ (comparisonResult.document1.confidence * 100).toFixed(1) }}%</p>
+                                            </div>
+                                            <div class="flex gap-2 pt-3">
+                                                <button class="flex-1 px-3 py-2 bg-lime-600 text-white text-sm rounded hover:bg-lime-700 transition-colors"
+                                                        (click)="downloadDocument(comparisonResult.document1?.id, comparisonResult.document1?.filename)"
+                                                        [disabled]="!comparisonResult.document1?.id">
+                                                    <i class="pi pi-download mr-2"></i> Download
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Document 2 -->
+                                    <div class="border-1 border-neutral-150 rounded-lg p-6 bg-white">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <h3 class="text-lg font-semibold text-gray-900">Document 2</h3>
+                                            <span class="text-xs bg-purple-100 text-purple-700 px-3 py-1 rounded-full">
+                                                {{ comparisonResult.document2?.type || 'Unknown' }}
+                                            </span>
+                                        </div>
+                                        <div class="space-y-3">
+                                            <div>
+                                                <label class="text-xs text-gray-500 uppercase">Filename</label>
+                                                <p class="text-sm font-medium text-gray-900">{{ comparisonResult.document2?.filename }}</p>
+                                            </div>
+                                            <div *ngIf="comparisonResult.document2?.confidence">
+                                                <label class="text-xs text-gray-500 uppercase">Confidence</label>
+                                                <p class="text-sm text-gray-900">{{ (comparisonResult.document2.confidence * 100).toFixed(1) }}%</p>
+                                            </div>
+                                            <div class="flex gap-2 pt-3">
+                                                <button class="flex-1 px-3 py-2 bg-lime-600 text-white text-sm rounded hover:bg-lime-700 transition-colors"
+                                                        (click)="downloadDocument(comparisonResult.document2?.id, comparisonResult.document2?.filename)"
+                                                        [disabled]="!comparisonResult.document2?.id">
+                                                    <i class="pi pi-download mr-2"></i> Download
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- AI Summary (Moved to Top) -->
+                                <div class="border-1 border-neutral-150 rounded-lg p-6 bg-gradient-to-r from-lime-50 to-white shadow-sm">
+                                    <div class="flex items-start gap-4">
+                                        <div class="flex-shrink-0 w-12 h-12 bg-lime-500 rounded-full flex items-center justify-center">
+                                            <i class="pi pi-sparkles text-white text-xl"></i>
+                                        </div>
+                                        <div class="flex-1">
+                                            <h3 class="text-lg font-semibold text-gray-900 mb-2">
+                                                AI-Powered Analysis
+                                            </h3>
+                                            <p class="text-gray-700 leading-relaxed">{{ comparisonResult.aiSummary }}</p>
+
+                                            <div *ngIf="comparisonResult.keyDifferences && comparisonResult.keyDifferences.length > 0" class="mt-4">
+                                                <h4 class="text-sm font-semibold text-gray-800 mb-2">Key Differences:</h4>
+                                                <ul class="space-y-1">
+                                                    <li *ngFor="let diff of comparisonResult.keyDifferences" class="text-sm text-gray-700 flex items-start gap-2">
+                                                        <span class="text-red-500 flex-shrink-0 mt-1">•</span>
+                                                        <span>{{ diff }}</span>
+                                                    </li>
+                                                </ul>
+                                            </div>
+
+                                            <div *ngIf="comparisonResult.recommendations && comparisonResult.recommendations.length > 0" class="mt-4">
+                                                <h4 class="text-sm font-semibold text-gray-800 mb-2">Recommendations:</h4>
+                                                <ul class="space-y-1">
+                                                    <li *ngFor="let rec of comparisonResult.recommendations" class="text-sm text-gray-700 flex items-start gap-2">
+                                                        <span class="text-lime-600 flex-shrink-0 mt-1">✓</span>
+                                                        <span>{{ rec }}</span>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Field-by-Field Comparison (Only if fields exist) -->
+                                <div *ngIf="comparisonResult.fieldComparisons && comparisonResult.fieldComparisons.length > 0"
+                                     class="border-1 border-neutral-150 rounded-lg p-6">
                                     <h3 class="text-lg font-semibold mb-4">Field-by-Field Comparison</h3>
                                     <div class="space-y-2 max-h-[600px] overflow-y-auto">
                                         <div *ngFor="let comparison of comparisonResult.fieldComparisons"
@@ -1529,41 +1622,6 @@ interface ShipmentDetail {
                                         </div>
                                     </div>
                                 </div>
-
-                                <!-- AI Summary -->
-                                <div class="border-1 border-neutral-150 rounded-lg p-6 bg-gradient-to-r from-lime-50 to-white shadow-sm">
-                                    <div class="flex items-start gap-4">
-                                        <div class="flex-shrink-0 w-12 h-12 bg-lime-500 rounded-full flex items-center justify-center">
-                                            <i class="pi pi-sparkles text-white text-xl"></i>
-                                        </div>
-                                        <div class="flex-1">
-                                            <h3 class="text-lg font-semibold text-gray-900 mb-2">
-                                                AI-Powered Analysis
-                                            </h3>
-                                            <p class="text-gray-700 leading-relaxed">{{ comparisonResult.aiSummary }}</p>
-
-                                            <div *ngIf="comparisonResult.keyDifferences && comparisonResult.keyDifferences.length > 0" class="mt-4">
-                                                <h4 class="text-sm font-semibold text-gray-800 mb-2">Key Differences:</h4>
-                                                <ul class="space-y-1">
-                                                    <li *ngFor="let diff of comparisonResult.keyDifferences" class="text-sm text-gray-700 flex items-start gap-2">
-                                                        <span class="text-red-500 flex-shrink-0 mt-1">•</span>
-                                                        <span>{{ diff }}</span>
-                                                    </li>
-                                                </ul>
-                                            </div>
-
-                                            <div *ngIf="comparisonResult.recommendations && comparisonResult.recommendations.length > 0" class="mt-4">
-                                                <h4 class="text-sm font-semibold text-gray-800 mb-2">Recommendations:</h4>
-                                                <ul class="space-y-1">
-                                                    <li *ngFor="let rec of comparisonResult.recommendations" class="text-sm text-gray-700 flex items-start gap-2">
-                                                        <span class="text-lime-600 flex-shrink-0 mt-1">✓</span>
-                                                        <span>{{ rec }}</span>
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
 
                             <div *ngIf="loadingComparison" class="flex justify-center py-8">
@@ -1579,6 +1637,7 @@ interface ShipmentDetail {
 export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly http = inject(HttpClient);
     private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
     private readonly dialogService = inject(DialogService);
     private readonly validationService = inject(ValidationService);
     private readonly primeDialogService = inject(PrimeDialogService);
@@ -4113,16 +4172,30 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
      * Load documents available for comparison from this shipment
      */
     loadAvailableDocumentsForComparison(): void {
-        if (!this.id) return;
+        if (!this.id) {
+            console.log('[Document Comparison] No shipment ID available, skipping load');
+            return;
+        }
+
+        console.log('[Document Comparison] Loading documents for comparison for shipment:', this.id);
+        const url = `${APP_CONFIG.apiUrl}/shipments/${this.id}/documents-for-comparison`;
+        console.log('[Document Comparison] API URL:', url);
 
         this.http
-            .get<{ data: any[] }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents-for-comparison`)
+            .get<{ data: any[] }>(url)
             .subscribe({
                 next: (res) => {
-                    this.availableDocumentsForComparison = res.data;
+                    console.log('[Document Comparison] Received response:', res);
+                    // Handle nested response structure: { data: { data: [...] } }
+                    const documents = (res as any).data?.data || res.data || [];
+                    console.log('[Document Comparison] Document count:', documents.length);
+                    this.availableDocumentsForComparison = documents;
+                    console.log('[Document Comparison] Available documents set to:', this.availableDocumentsForComparison);
                 },
                 error: (err) => {
-                    console.error('Failed to load documents for comparison:', err);
+                    console.error('[Document Comparison] Failed to load documents:', err);
+                    console.error('[Document Comparison] Error status:', err.status);
+                    console.error('[Document Comparison] Error message:', err.message);
                     this.messageService.add({
                         severity: 'error',
                         summary: 'Error',
@@ -4169,33 +4242,14 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             return;
         }
 
-        this.loadingComparison = true;
-        this.comparisonResult = null;
-
-        this.http
-            .post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/compare-documents`, {
-                documentIds: this.selectedComparisonDocs,
-            })
-            .subscribe({
-                next: (res) => {
-                    this.comparisonResult = res.data;
-                    this.loadingComparison = false;
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Success',
-                        detail: 'Documents compared successfully',
-                    });
-                },
-                error: (err) => {
-                    console.error('Failed to compare documents:', err);
-                    this.loadingComparison = false;
-                    this.messageService.add({
-                        severity: 'error',
-                        summary: 'Error',
-                        detail: err.error?.message || 'Failed to compare documents',
-                    });
-                },
-            });
+        // Navigate to comparison view
+        this.router.navigate(['/release/compare'], {
+            queryParams: {
+                shipmentId: this.id,
+                doc1: this.selectedComparisonDocs[0],
+                doc2: this.selectedComparisonDocs[1],
+            },
+        });
     }
 
     /**

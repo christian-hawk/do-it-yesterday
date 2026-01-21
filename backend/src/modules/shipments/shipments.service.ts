@@ -3315,26 +3315,42 @@ export class ShipmentsService {
             throw new NotFoundException(`Shipment ${shipmentId} not found`);
         }
 
-        // Get all documents with parsed fields
-        const documents = await this.shipmentDocumentsRepository.find({
-            where: { shipmentId },
+        // Get all parsed documents (including those without extracted fields)
+        const allDocuments = await this.shipmentDocumentsRepository.find({
+            where: {
+                shipmentId,
+                parseStatus: 'Parsed',
+            },
             relations: ['fields'],
             order: { createdAt: 'DESC' },
         });
 
-        // Filter to only documents that have been parsed and have fields
-        const parsedDocuments = documents.filter(
-            (doc) => doc.parseStatus === 'Parsed' && doc.fields && doc.fields.length > 0,
-        );
+        // Filter out individual PhysicalInspectionPhoto images (keep only the grouped document)
+        // Individual photos have type='PhysicalInspectionPhoto' and mimeType='image/jpeg' or similar
+        // Grouped document has type='PhysicalInspectionPhoto' and mimeType='image/group'
+        const documents = allDocuments.filter((doc: any) => {
+            // If it's a PhysicalInspectionPhoto, only include if it's the grouped document
+            if (doc.type === 'PhysicalInspectionPhoto') {
+                return doc.mimeType === 'image/group';
+            }
+            // Include all other document types
+            return true;
+        });
+
+        this.logger.log(`Found ${documents.length} parsed documents for shipment ${shipmentId} for comparison (filtered from ${allDocuments.length} total)`);
+        documents.forEach(doc => {
+            this.logger.log(`  - Document: ${doc.filename} (${doc.type}) - parseStatus: ${doc.parseStatus}, fields: ${doc.fields?.length || 0}`);
+        });
 
         return {
-            data: parsedDocuments.map((doc) => ({
+            data: documents.map((doc) => ({
                 id: doc.id,
                 type: doc.type,
                 filename: doc.filename,
                 confidence: doc.confidence,
                 parsedAt: doc.parsedAt,
-                fieldCount: doc.fields.length,
+                fieldCount: doc.fields?.length || 0,
+                storageUri: doc.storageUri,
             })),
         };
     }

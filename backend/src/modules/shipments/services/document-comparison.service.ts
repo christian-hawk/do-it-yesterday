@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, Logger, BadRequestException } from '@nes
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
-import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { ShipmentDocumentEntity } from '../entities/shipment-document.entity';
 import { DocumentParsedFieldEntity } from '../entities/document-parsed-field.entity';
 
@@ -21,12 +21,27 @@ export interface DispositionComparisonResult {
     aiSummary: string;
     keyDifferences: string[];
     recommendations: string[];
+    document1?: {
+        id: string;
+        filename: string;
+        type: string;
+        storageUri: string | null;
+        confidence: number | null;
+    };
+    document2?: {
+        id: string;
+        filename: string;
+        type: string;
+        storageUri: string | null;
+        confidence: number | null;
+    };
 }
 
 @Injectable()
 export class DocumentComparisonService {
     private readonly logger = new Logger(DocumentComparisonService.name);
-    private bedrockClient: BedrockRuntimeClient;
+    private genAI: GoogleGenerativeAI;
+    private model: any;
 
     constructor(
         @InjectRepository(ShipmentDocumentEntity)
@@ -35,24 +50,13 @@ export class DocumentComparisonService {
         private readonly parsedFieldsRepository: Repository<DocumentParsedFieldEntity>,
         private readonly configService: ConfigService,
     ) {
-        const region = this.configService.get('AWS_REGION', 'eu-central-1');
-        const endpoint = this.configService.get('AWS_ENDPOINT_URL');
-
-        // Only use explicit credentials for local development (LocalStack)
-        const awsConfig: any = {
-            region,
-            endpoint,
-        };
-
-        if (endpoint) {
-            // LocalStack requires explicit credentials
-            awsConfig.credentials = {
-                accessKeyId: this.configService.get('AWS_ACCESS_KEY_ID', 'test'),
-                secretAccessKey: this.configService.get('AWS_SECRET_ACCESS_KEY', 'test'),
-            };
+        const apiKey = this.configService.get<string>('GEMINI_API_KEY');
+        if (apiKey) {
+            this.genAI = new GoogleGenerativeAI(apiKey);
+            this.model = this.genAI.getGenerativeModel({ model: 'gemini-2.0-flash-exp' });
+        } else {
+            this.logger.warn('GEMINI_API_KEY not configured - AI summaries will use fallback');
         }
-
-        this.bedrockClient = new BedrockRuntimeClient(awsConfig);
     }
 
     /**
@@ -81,10 +85,11 @@ export class DocumentComparisonService {
 
         const [doc1, doc2] = documents;
 
-        // Perform field-by-field comparison
-        const fieldComparisons = this.compareFields(doc1.fields, doc2.fields);
+        // For disposition documents, skip field-by-field comparison
+        // Focus on document-level metadata comparison instead
+        const fieldComparisons: DispositionFieldComparison[] = [];
 
-        // Generate AI summary
+        // Generate AI summary based on document metadata
         const aiSummary = await this.generateAISummary(doc1, doc2, fieldComparisons);
 
         return {
@@ -92,6 +97,20 @@ export class DocumentComparisonService {
             aiSummary: aiSummary.summary,
             keyDifferences: aiSummary.keyDifferences,
             recommendations: aiSummary.recommendations,
+            document1: {
+                id: doc1.id,
+                filename: doc1.filename,
+                type: doc1.type,
+                storageUri: doc1.storageUri,
+                confidence: doc1.confidence,
+            },
+            document2: {
+                id: doc2.id,
+                filename: doc2.filename,
+                type: doc2.type,
+                storageUri: doc2.storageUri,
+                confidence: doc2.confidence,
+            },
         };
     }
 
@@ -226,11 +245,15 @@ export class DocumentComparisonService {
         recommendations: string[];
     }> {
         try {
+            const hasFields = comparisons.length > 0;
             const differences = comparisons.filter(
                 (c) => c.status === 'different' || c.status === 'missing_in_doc1' || c.status === 'missing_in_doc2',
             );
 
-            const prompt = `You are analyzing two disposition documents from a quality control shipment.
+            let prompt = '';
+            if (hasFields) {
+                // Field-by-field comparison available
+                prompt = `You are analyzing two disposition documents from a quality control shipment.
 
 Document 1: ${doc1.filename} (Type: ${doc1.type})
 Document 2: ${doc2.filename} (Type: ${doc2.type})
@@ -249,36 +272,62 @@ Format your response as JSON:
   "keyDifferences": ["...", "..."],
   "recommendations": ["...", "..."]
 }`;
+            } else {
+                // No structured fields, analyze document metadata
+                prompt = `You are analyzing two disposition documents from a quality control shipment.
 
-            const command = new InvokeModelCommand({
-                modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0',
-                contentType: 'application/json',
-                accept: 'application/json',
-                body: JSON.stringify({
-                    anthropic_version: 'bedrock-2023-05-31',
-                    max_tokens: 2000,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: prompt,
-                        },
-                    ],
-                }),
-            });
+Document 1:
+- Filename: ${doc1.filename}
+- Type: ${doc1.type}
+- Confidence: ${doc1.confidence ? (doc1.confidence * 100).toFixed(1) + '%' : 'N/A'}
+- Parsed At: ${doc1.parsedAt || 'N/A'}
 
-            const response = await this.bedrockClient.send(command);
-            const responseBody = JSON.parse(new TextDecoder().decode(response.body));
+Document 2:
+- Filename: ${doc2.filename}
+- Type: ${doc2.type}
+- Confidence: ${doc2.confidence ? (doc2.confidence * 100).toFixed(1) + '%' : 'N/A'}
+- Parsed At: ${doc2.parsedAt || 'N/A'}
 
-            // Extract JSON from Claude's response
-            const contentText = responseBody.content[0].text;
-            const jsonMatch = contentText.match(/\{[\s\S]*\}/);
+Note: These documents do not have structured field data extracted. They may be images, scanned PDFs, or unstructured documents.
 
+Please provide:
+1. A brief summary (2-3 sentences) comparing these documents based on their metadata and types
+2. Key observations about the document types and what should be reviewed manually
+3. Recommendations for manual review or next steps
+
+Format your response as JSON:
+{
+  "summary": "...",
+  "keyDifferences": ["...", "..."],
+  "recommendations": ["...", "..."]
+}`;
+            }
+
+            // Check if Gemini is configured
+            if (!this.model) {
+                throw new Error('Gemini API not configured');
+            }
+
+            // Call Gemini API
+            const result = await this.model.generateContent(prompt);
+            const responseText = result.response.text();
+
+            // Parse JSON response (remove markdown code blocks if present)
+            let cleanedResponse = responseText.trim();
+            if (cleanedResponse.startsWith('```json')) {
+                cleanedResponse = cleanedResponse.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+            } else if (cleanedResponse.startsWith('```')) {
+                cleanedResponse = cleanedResponse.replace(/```\n?/g, '');
+            }
+
+            // Extract JSON from response
+            const jsonMatch = cleanedResponse.match(/\{[\s\S]*\}/);
             if (jsonMatch) {
-                const result = JSON.parse(jsonMatch[0]);
+                const parsed = JSON.parse(jsonMatch[0]);
                 return {
-                    summary: result.summary || 'No significant differences found between the documents.',
-                    keyDifferences: result.keyDifferences || [],
-                    recommendations: result.recommendations || [],
+                    summary: parsed.summary || 'No significant differences found between the documents.',
+                    keyDifferences: Array.isArray(parsed.keyDifferences) ? parsed.keyDifferences : [],
+                    recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
                 };
             }
 
