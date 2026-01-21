@@ -27,6 +27,7 @@ interface ActionWithStoragePayload extends Action {
     challenge?: ChallengeDto;
     otpAuthUri?: string | null;
     secretKey?: string | null;
+    rememberMe?: boolean;
 }
 
 @Injectable()
@@ -79,6 +80,7 @@ export class AuthEffects {
                             refreshToken,
                             authChallengeToken,
                             challenge,
+                            rememberMe: action.credentials.rememberMe,
                         }),
                     ),
                     catchError((error: HttpErrorResponse) =>
@@ -428,7 +430,10 @@ export class AuthEffects {
                 ofType(AuthActions.refreshTokenSuccess),
                 tap(({ accessToken, refreshToken }) => {
                     if (accessToken && refreshToken) {
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
+                        // Preserve rememberMe setting from original login
+                        const rememberMe = localStorage.getItem('rememberMe') === 'true' ||
+                                         sessionStorage.getItem('rememberMe') === 'true';
+                        this.#tokenStorage.saveTokens(accessToken, refreshToken, rememberMe);
                     }
                 }),
             ),
@@ -511,10 +516,10 @@ export class AuthEffects {
                     AuthActions.verifyMfaCodeSuccess,
                     AuthActions.verifyDeviceSuccess,
                 ),
-                tap(({ accessToken, refreshToken, authChallengeToken, challenge }) => {
+                tap(({ accessToken, refreshToken, authChallengeToken, challenge, rememberMe }) => {
                     if (accessToken && refreshToken) {
                         this.#challengeStorage.clearChallenge();
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken);
+                        this.#tokenStorage.saveTokens(accessToken, refreshToken, rememberMe || false);
                     } else if (authChallengeToken && challenge) {
                         this.#challengeStorage.saveChallenge({
                             authChallengeToken,
