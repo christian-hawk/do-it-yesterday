@@ -29,6 +29,7 @@ import { PdfTemplateService } from './services/pdf-template.service';
 import { TemplateLoaderService } from './services/template-loader.service';
 import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pdf.service';
 import { PackagingInspectionPdfService } from './services/packaging-inspection-pdf.service';
+import { DocumentComparisonService } from './services/document-comparison.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
@@ -93,6 +94,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
         TemplateLoaderService,
         DynamicTestRequestPdfService,
         PackagingInspectionPdfService,
+        DocumentComparisonService,
         // Validators
         ManufacturerValidator,
         ProductValidator,

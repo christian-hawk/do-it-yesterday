@@ -160,7 +160,7 @@ export class JobLogsService {
             try {
                 const command = new FilterLogEventsCommand({
                     logGroupName,
-                    filterPattern: `"${mlJobId}"`,
+                    filterPattern: mlJobId, // Search for job ID without quotes (works with JSON structured logs)
                     limit: 1000,
                     startTime: Date.now() - 7 * 24 * 60 * 60 * 1000, // Last 7 days
                 });
@@ -172,12 +172,13 @@ export class JobLogsService {
                 return (response.events || [])
                     .filter((event) => {
                         const message = event.message || '';
-                        // Filter out Lambda runtime logs (START/END/REPORT)
+                        // Filter out Lambda runtime logs (START/END/REPORT/INIT)
                         if (message.startsWith('START RequestId:')) return false;
                         if (message.startsWith('END RequestId:')) return false;
                         if (message.startsWith('REPORT RequestId:')) return false;
-                        // Only include logs that actually contain the job ID
-                        return message.includes(mlJobId);
+                        if (message.startsWith('INIT_START')) return false;
+                        // CloudWatch filter pattern already filtered by job ID, so we don't need to check again
+                        return true;
                     })
                     .map((event) => ({
                         timestamp: event.timestamp ? new Date(event.timestamp).toISOString() : new Date().toISOString(),
