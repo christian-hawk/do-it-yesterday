@@ -161,12 +161,16 @@ export class JobLogsService {
         const logPromises = logGroupNames.map(async (logGroupName) => {
             try {
                 const startTime = Date.now() - 7 * 24 * 60 * 60 * 1000;
+                const filterPattern = `{ $.jobId = "${mlJobId}" }`;
+
                 const command = new FilterLogEventsCommand({
                     logGroupName,
-                    filterPattern: `{ $.jobId = "${mlJobId}" }`, // JSON filter pattern for structured logs
+                    filterPattern, // JSON filter pattern for structured logs
                     limit: 1000,
                     startTime, // Last 7 days
                 });
+
+                this.logger.debug(`Searching ${logGroupName} with filter: ${filterPattern}, startTime: ${new Date(startTime).toISOString()}`);
 
                 const response = await this.logsClient.send(command);
 
