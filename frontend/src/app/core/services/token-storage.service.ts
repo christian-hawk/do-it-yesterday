@@ -13,6 +13,7 @@ export class TokenStorageService {
     private readonly ACCESS_TOKEN_KEY = 'accessToken';
     private readonly REFRESH_TOKEN_KEY = 'refreshToken';
     private readonly REMEMBER_ME_KEY = 'rememberMe';
+    private readonly REMEMBERED_EMAIL_KEY = 'rememberedEmail';
 
     private tokensSubject = new BehaviorSubject<AuthTokens>({
         accessToken: this.getAccessToken(),
@@ -73,11 +74,24 @@ export class TokenStorageService {
         sessionStorage.removeItem(this.ACCESS_TOKEN_KEY);
         sessionStorage.removeItem(this.REFRESH_TOKEN_KEY);
         sessionStorage.removeItem(this.REMEMBER_ME_KEY);
+        // Don't clear remembered email - it should persist for auto-fill
 
         this.tokensSubject.next({
             accessToken: null,
             refreshToken: null,
         });
+    }
+
+    saveRememberedEmail(email: string): void {
+        localStorage.setItem(this.REMEMBERED_EMAIL_KEY, email);
+    }
+
+    getRememberedEmail(): string | null {
+        return localStorage.getItem(this.REMEMBERED_EMAIL_KEY);
+    }
+
+    clearRememberedEmail(): void {
+        localStorage.removeItem(this.REMEMBERED_EMAIL_KEY);
     }
 
     private loadTokensFromStorage(): void {
