@@ -42,87 +42,11 @@ import { HeaderComponent } from '@/app/shared/components';
             </div>
 
             <div *ngIf="!loading() && documents().length > 0" class="space-y-6">
-                <!-- AI Summary Section -->
-                <div *ngIf="comparisonResult()" class="border-1 border-neutral-150 rounded-lg p-6 bg-gradient-to-r from-lime-50 to-white shadow-sm">
-                    <div class="flex items-start gap-4">
-                        <div class="flex-shrink-0 w-12 h-12 bg-lime-500 rounded-full flex items-center justify-center">
-                            <i class="pi pi-sparkles text-white text-xl"></i>
-                        </div>
-                        <div class="flex-1">
-                            <h3 class="text-lg font-semibold text-gray-900 mb-2">
-                                AI-Powered Analysis
-                            </h3>
-                            <p class="text-gray-700 leading-relaxed">{{ comparisonResult()!.aiSummary }}</p>
-
-                            <div *ngIf="comparisonResult()!.keyDifferences.length > 0" class="mt-4">
-                                <h4 class="text-sm font-semibold text-gray-800 mb-2">🔍 Key Differences:</h4>
-                                <ul class="space-y-1">
-                                    <li *ngFor="let diff of comparisonResult()!.keyDifferences" class="text-sm text-gray-700 flex items-start gap-2">
-                                        <span class="text-red-500 flex-shrink-0 mt-1">•</span>
-                                        <span>{{ diff }}</span>
-                                    </li>
-                                </ul>
-                            </div>
-
-                            <div *ngIf="comparisonResult()!.recommendations.length > 0" class="mt-4">
-                                <h4 class="text-sm font-semibold text-gray-800 mb-2">💡 Recommendations:</h4>
-                                <ul class="space-y-1">
-                                    <li *ngFor="let rec of comparisonResult()!.recommendations" class="text-sm text-gray-700 flex items-start gap-2">
-                                        <span class="text-lime-600 flex-shrink-0 mt-1">✓</span>
-                                        <span>{{ rec }}</span>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Tabs for different views -->
                 <p-tabView>
-                    <!-- Field-by-Field Comparison Tab -->
-                    <p-tabPanel header="Field-by-Field Comparison" leftIcon="pi pi-list">
-                        <div *ngIf="comparisonResult()" class="space-y-2">
-                            <div *ngFor="let comparison of comparisonResult()!.fieldComparisons"
-                                 class="border-1 rounded-lg p-4"
-                                 [ngClass]="{
-                                     'border-gray-200 bg-white': comparison.status === 'identical',
-                                     'border-amber-200 bg-amber-50': comparison.status === 'different'
-                                 }">
-                                <div class="flex items-start justify-between">
-                                    <div class="flex-1">
-                                        <div class="flex items-center gap-2 mb-2">
-                                            <span class="font-semibold text-gray-900">{{ comparison.field }}</span>
-                                            <span *ngIf="comparison.status === 'identical'" class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
-                                                <i class="pi pi-check"></i> Identical
-                                            </span>
-                                            <span *ngIf="comparison.status === 'different'" class="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full">
-                                                <i class="pi pi-exclamation-triangle"></i> Different
-                                            </span>
-                                        </div>
-
-                                        <div class="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label class="text-xs text-gray-500 uppercase">Document 1</label>
-                                                <div class="text-sm text-gray-900 mt-1">{{ formatValue(comparison.doc1Value) }}</div>
-                                            </div>
-                                            <div>
-                                                <label class="text-xs text-gray-500 uppercase">Document 2</label>
-                                                <div class="text-sm text-gray-900 mt-1">{{ formatValue(comparison.doc2Value) }}</div>
-                                            </div>
-                                        </div>
-
-                                        <div *ngIf="comparison.difference" class="mt-2 text-sm text-amber-700 bg-amber-100 p-2 rounded">
-                                            <i class="pi pi-info-circle"></i> {{ comparison.difference }}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </p-tabPanel>
-
-                    <!-- Document Details Tab -->
+                    <!-- Document Details Tab (Now First) -->
                     <p-tabPanel header="Document Details" leftIcon="pi pi-file">
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 max-h-[600px] overflow-y-auto pr-2">
                             <div *ngFor="let doc of documents(); let i = index" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-sm">
                                 <div class="bg-lime-50 border-b border-lime-200 p-4">
                                     <h3 class="text-lg font-semibold text-gray-900">Document {{ i + 1 }}</h3>
@@ -197,7 +121,83 @@ import { HeaderComponent } from '@/app/shared/components';
                             </div>
                         </div>
                     </p-tabPanel>
+
+                    <!-- Field-by-Field Comparison Tab (Now Second) -->
+                    <p-tabPanel header="Field-by-Field Comparison" leftIcon="pi pi-list">
+                        <div *ngIf="comparisonResult()" class="space-y-2">
+                            <div *ngFor="let comparison of comparisonResult()!.fieldComparisons"
+                                 class="border-1 rounded-lg p-4"
+                                 [ngClass]="{
+                                     'border-gray-200 bg-white': comparison.status === 'identical',
+                                     'border-amber-200 bg-amber-50': comparison.status === 'different'
+                                 }">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex-1">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <span class="font-semibold text-gray-900">{{ comparison.field }}</span>
+                                            <span *ngIf="comparison.status === 'identical'" class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                                                <i class="pi pi-check"></i> Identical
+                                            </span>
+                                            <span *ngIf="comparison.status === 'different'" class="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full">
+                                                <i class="pi pi-exclamation-triangle"></i> Different
+                                            </span>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-4">
+                                            <div>
+                                                <label class="text-xs text-gray-500 uppercase">Document 1</label>
+                                                <div class="text-sm text-gray-900 mt-1">{{ formatValue(comparison.doc1Value) }}</div>
+                                            </div>
+                                            <div>
+                                                <label class="text-xs text-gray-500 uppercase">Document 2</label>
+                                                <div class="text-sm text-gray-900 mt-1">{{ formatValue(comparison.doc2Value) }}</div>
+                                            </div>
+                                        </div>
+
+                                        <div *ngIf="comparison.difference" class="mt-2 text-sm text-amber-700 bg-amber-100 p-2 rounded">
+                                            <i class="pi pi-info-circle"></i> {{ comparison.difference }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </p-tabPanel>
                 </p-tabView>
+
+                <!-- AI Summary Section (Now at Bottom) -->
+                <div *ngIf="comparisonResult()" class="border-1 border-neutral-150 rounded-lg p-6 bg-gradient-to-r from-lime-50 to-white shadow-sm">
+                    <div class="flex items-start gap-4">
+                        <div class="flex-shrink-0 w-12 h-12 bg-lime-500 rounded-full flex items-center justify-center">
+                            <i class="pi pi-sparkles text-white text-xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-2">
+                                AI-Powered Analysis
+                            </h3>
+                            <p class="text-gray-700 leading-relaxed">{{ comparisonResult()!.aiSummary }}</p>
+
+                            <div *ngIf="comparisonResult()!.keyDifferences.length > 0" class="mt-4">
+                                <h4 class="text-sm font-semibold text-gray-800 mb-2">🔍 Key Differences:</h4>
+                                <ul class="space-y-1">
+                                    <li *ngFor="let diff of comparisonResult()!.keyDifferences" class="text-sm text-gray-700 flex items-start gap-2">
+                                        <span class="text-red-500 flex-shrink-0 mt-1">•</span>
+                                        <span>{{ diff }}</span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <div *ngIf="comparisonResult()!.recommendations.length > 0" class="mt-4">
+                                <h4 class="text-sm font-semibold text-gray-800 mb-2">💡 Recommendations:</h4>
+                                <ul class="space-y-1">
+                                    <li *ngFor="let rec of comparisonResult()!.recommendations" class="text-sm text-gray-700 flex items-start gap-2">
+                                        <span class="text-lime-600 flex-shrink-0 mt-1">✓</span>
+                                        <span>{{ rec }}</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
