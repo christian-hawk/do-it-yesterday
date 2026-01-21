@@ -399,8 +399,14 @@ export class MLJobStatusService {
      */
     private async getStepFunctionsStatus(mlJobId: string): Promise<'PENDING' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'ABORTED' | null> {
         try {
-            const region = this.configService.get('AWS_REGION', 'eu-central-1');
-            const executionArn = `arn:aws:states:${region}:000000000000:execution:ocr-llm-pipeline:${mlJobId}`;
+            // Get state machine ARN from config and construct execution ARN
+            const stateMachineArn = this.configService.get<string>(
+                'EXTRACTION_STATE_MACHINE_ARN',
+                'arn:aws:states:eu-central-1:000000000000:stateMachine:ocr-llm-pipeline' // LocalStack default
+            );
+
+            // Replace 'stateMachine' with 'execution' and append job ID
+            const executionArn = stateMachineArn.replace(':stateMachine:', ':execution:') + `:${mlJobId}`;
 
             const command = new DescribeExecutionCommand({
                 executionArn,
