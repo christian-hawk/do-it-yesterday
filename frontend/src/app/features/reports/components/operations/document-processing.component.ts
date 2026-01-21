@@ -861,22 +861,77 @@ export class DocumentProcessingComponent implements OnInit {
 
     timelineChart = computed(() => {
         const jobs = this.filteredJobs();
-        const hourCounts: Record<string, number> = {};
-        const hours: string[] = [];
-        for (let i = 23; i >= 0; i -= 4) {
-            const h = i.toString().padStart(2, '0') + ':00';
-            hours.unshift(h);
-            hourCounts[h] = 0;
+        const dateRange = this.filterForm.value.dateRange as Date[] | null;
+
+        // Determine date range for chart
+        let startDate: Date;
+        let endDate: Date;
+
+        if (dateRange && dateRange.length === 2 && dateRange[0] && dateRange[1]) {
+            startDate = new Date(dateRange[0]);
+            endDate = new Date(dateRange[1]);
+        } else {
+            // Default: last 7 days
+            endDate = new Date();
+            startDate = new Date();
+            startDate.setDate(startDate.getDate() - 7);
         }
-        jobs.forEach(j => {
-            const date = new Date(j.createdAt);
-            const h = (Math.floor(date.getHours() / 4) * 4).toString().padStart(2, '0') + ':00';
-            if (hourCounts[h] !== undefined) hourCounts[h]++;
-        });
-        return {
-            labels: hours,
-            datasets: [{ label: 'Documents', data: hours.map(h => hourCounts[h]), borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', tension: 0.3, fill: true }]
-        };
+
+        // Calculate day span
+        const daySpan = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+
+        // If span > 2 days, group by day. Otherwise, group by 4-hour intervals
+        if (daySpan > 2) {
+            // Group by day
+            const dayCounts: Record<string, number> = {};
+            const labels: string[] = [];
+
+            // Generate all days in range
+            const current = new Date(startDate);
+            while (current <= endDate) {
+                const label = current.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                labels.push(label);
+                dayCounts[label] = 0;
+                current.setDate(current.getDate() + 1);
+            }
+
+            // Count jobs per day
+            jobs.forEach(j => {
+                const date = new Date(j.createdAt);
+                const label = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                if (dayCounts[label] !== undefined) {
+                    dayCounts[label]++;
+                }
+            });
+
+            return {
+                labels,
+                datasets: [{ label: 'Documents', data: labels.map(l => dayCounts[l]), borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', tension: 0.3, fill: true }]
+            };
+        } else {
+            // Group by 4-hour intervals
+            const hourCounts: Record<string, number> = {};
+            const hours: string[] = [];
+
+            for (let i = 0; i <= 20; i += 4) {
+                const h = i.toString().padStart(2, '0') + ':00';
+                hours.push(h);
+                hourCounts[h] = 0;
+            }
+
+            jobs.forEach(j => {
+                const date = new Date(j.createdAt);
+                const h = (Math.floor(date.getHours() / 4) * 4).toString().padStart(2, '0') + ':00';
+                if (hourCounts[h] !== undefined) {
+                    hourCounts[h]++;
+                }
+            });
+
+            return {
+                labels: hours,
+                datasets: [{ label: 'Documents', data: hours.map(h => hourCounts[h]), borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', tension: 0.3, fill: true }]
+            };
+        }
     });
 
     pieChartOptions = { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right' as const, labels: { usePointStyle: true, padding: 16 } } } };

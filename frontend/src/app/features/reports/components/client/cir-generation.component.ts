@@ -253,13 +253,6 @@ interface CIRRecord {
                                             pTooltip="Generate PDF"
                                             (click)="generatePdf(record)"
                                         />
-                                        <p-button
-                                            icon="pi pi-pencil"
-                                            severity="secondary"
-                                            variant="text"
-                                            size="small"
-                                            pTooltip="Edit"
-                                        />
                                     </div>
                                 </td>
                             </tr>
