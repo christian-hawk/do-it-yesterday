@@ -43,14 +43,23 @@ export class JobLogsService {
     private logsClient: CloudWatchLogsClient;
 
     constructor(private readonly configService: ConfigService) {
-        const awsConfig = {
-            region: this.configService.get('AWS_REGION', 'eu-central-1'),
-            endpoint: this.configService.get('AWS_ENDPOINT_URL'),
-            credentials: {
+        const region = this.configService.get('AWS_REGION', 'eu-central-1');
+        const endpoint = this.configService.get('AWS_ENDPOINT_URL');
+
+        // Only use explicit credentials for local development (LocalStack)
+        // In production/dev, use ECS task role credentials automatically
+        const awsConfig: any = {
+            region,
+            endpoint,
+        };
+
+        if (endpoint) {
+            // LocalStack requires explicit credentials
+            awsConfig.credentials = {
                 accessKeyId: this.configService.get('AWS_ACCESS_KEY_ID', 'test'),
                 secretAccessKey: this.configService.get('AWS_SECRET_ACCESS_KEY', 'test'),
-            },
-        };
+            };
+        }
 
         this.sfnClient = new SFNClient(awsConfig);
         this.logsClient = new CloudWatchLogsClient(awsConfig);
