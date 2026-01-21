@@ -154,7 +154,7 @@ export class ShipmentsService {
 
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: shipment.id,
@@ -573,7 +573,7 @@ export class ShipmentsService {
 
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: user?.id || (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: id,
@@ -596,7 +596,7 @@ export class ShipmentsService {
         await this.shipmentsRepository.addAssignees(id, assignees);
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: id,
@@ -616,7 +616,7 @@ export class ShipmentsService {
         await this.shipmentsRepository.removeAssignee(id, userId, role);
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: id,
