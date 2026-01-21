@@ -46,12 +46,12 @@ import { HeaderComponent } from '@/app/shared/components';
                 <p-tabView>
                     <!-- Document Details Tab (Now First) -->
                     <p-tabPanel header="Document Details" leftIcon="pi pi-file">
-                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 max-h-[600px] overflow-y-auto pr-2">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             <div *ngFor="let doc of documents(); let i = index" class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-sm">
                                 <div class="bg-lime-50 border-b border-lime-200 p-4">
                                     <h3 class="text-lg font-semibold text-gray-900">Document {{ i + 1 }}</h3>
                                 </div>
-                                <div class="p-6 space-y-4">
+                                <div class="p-6 space-y-4 max-h-[600px] overflow-y-auto">
                                     <div>
                                         <label class="text-xs font-medium text-gray-500 uppercase">Document Number</label>
                                         <div class="text-base font-semibold text-gray-900 mt-1">{{ doc.documentNumber }}</div>
