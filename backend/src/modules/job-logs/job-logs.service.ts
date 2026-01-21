@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CloudWatchLogsClient, FilterLogEventsCommand } from '@aws-sdk/client-cloudwatch-logs';
+import { CloudWatchLogsClient, FilterLogEventsCommand, FilterLogEventsCommandOutput } from '@aws-sdk/client-cloudwatch-logs';
 import { SFNClient, DescribeExecutionCommand, GetExecutionHistoryCommand } from '@aws-sdk/client-sfn';
 
 export interface JobLogs {
@@ -160,10 +160,8 @@ export class JobLogsService {
         // Query all log groups in parallel
         const logPromises = logGroupNames.map(async (logGroupName) => {
             try {
-                // Use 24 hours instead of 7 days to reduce log stream search scope
-                const startTime = Date.now() - 24 * 60 * 60 * 1000;
-                // Try filter pattern without spaces - SDK might be whitespace-sensitive
-                const filterPattern = `{$.jobId="${mlJobId}"}`;
+                const startTime = Date.now() - 7 * 24 * 60 * 60 * 1000;
+                const filterPattern = `{ $.jobId = "${mlJobId}" }`;
 
                 this.logger.debug(`Searching ${logGroupName} with filter: ${filterPattern}, startTime: ${new Date(startTime).toISOString()}`);
 
@@ -183,7 +181,7 @@ export class JobLogsService {
                         nextToken,
                     });
 
-                    const response = await this.logsClient.send(command);
+                    const response: FilterLogEventsCommandOutput = await this.logsClient.send(command);
 
                     this.logger.debug(`CloudWatch page ${pageCount} for ${logGroupName}: events=${response.events?.length || 0}, searchedLogStreams=${response.searchedLogStreams?.length || 0}, nextToken=${!!response.nextToken}`);
 
