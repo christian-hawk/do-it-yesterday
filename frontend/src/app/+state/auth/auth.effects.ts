@@ -519,7 +519,10 @@ export class AuthEffects {
                 tap(({ accessToken, refreshToken, authChallengeToken, challenge, rememberMe }) => {
                     if (accessToken && refreshToken) {
                         this.#challengeStorage.clearChallenge();
-                        this.#tokenStorage.saveTokens(accessToken, refreshToken, rememberMe || false);
+                        // Check if rememberMe was set during login (for subsequent auth steps)
+                        const savedRememberMe = localStorage.getItem('rememberMe') === 'true' ||
+                                               sessionStorage.getItem('rememberMe') === 'true';
+                        this.#tokenStorage.saveTokens(accessToken, refreshToken, rememberMe ?? savedRememberMe);
                     } else if (authChallengeToken && challenge) {
                         this.#challengeStorage.saveChallenge({
                             authChallengeToken,
