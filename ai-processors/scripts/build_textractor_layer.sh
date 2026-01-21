@@ -41,10 +41,14 @@ echo ""
 DOCKER_UID="$(id -u)"
 DOCKER_GID="$(id -g)"
 
+# Use /tmp for Docker builds (Docker Desktop file sharing issue with /Volumes)
+TMP_LAYERS="/tmp/textractor-layer-$$"
+mkdir -p "$TMP_LAYERS"
+
 # Use SAM build image for Linux compatibility
 docker run --rm --platform linux/amd64 \
     -u "${DOCKER_UID}:${DOCKER_GID}" \
-    -v "$(pwd)/dist/layers":/tmp/layers \
+    -v "$TMP_LAYERS":/tmp/layers \
     public.ecr.aws/sam/build-python${PYTHON_VERSION}:latest \
     bash -c "
         set -e
@@ -75,6 +79,12 @@ docker run --rm --platform linux/amd64 \
 
         echo 'Layer build complete!'
     "
+
+# Copy from /tmp back to dist/layers
+echo "Copying layer to dist/layers..."
+mkdir -p "dist/layers"
+cp "$TMP_LAYERS/${LAYER_NAME}.zip" "${LAYER_ZIP}"
+rm -rf "$TMP_LAYERS"
 
 if [ ! -f "${LAYER_ZIP}" ]; then
     echo "Error: Layer zip file not created"

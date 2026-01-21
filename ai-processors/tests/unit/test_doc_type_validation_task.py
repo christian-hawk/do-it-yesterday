@@ -18,19 +18,27 @@ def mock_env(monkeypatch):
 def mock_aws_clients():
     """Mock AWS clients and other libraries in the handler module."""
     with patch('src.lambdas.doc_type_validation_task.handler.boto3') as mock_boto3, \
-         patch('src.lambdas.doc_type_validation_task.handler.Textractor') as mock_textractor_class, \
          patch('src.lambdas.doc_type_validation_task.handler.pypdfium2') as mock_pypdfium2:
 
         # Mock S3 client
         mock_s3_client = Mock()
-        mock_boto3.client.return_value = mock_s3_client
+        # Mock Textract client
+        mock_textract_client = Mock()
+
+        # boto3.client() should return different clients based on the service name
+        def client_factory(service_name, **kwargs):
+            if service_name == 's3':
+                return mock_s3_client
+            elif service_name == 'textract':
+                return mock_textract_client
+            return Mock()
+
+        mock_boto3.client.side_effect = client_factory
+
+        # Mock S3 get_object response
         mock_response = {'Body': Mock()}
         mock_response['Body'].read = Mock(return_value=b'fake-pdf-content')
         mock_s3_client.get_object.return_value = mock_response
-
-        # Set up Textractor mock (configured per-test)
-        mock_textractor_instance = Mock()
-        mock_textractor_class.return_value = mock_textractor_instance
 
         # Set up pypdfium2 mocks
         mock_pdf_doc = MagicMock()
@@ -48,7 +56,7 @@ def mock_aws_clients():
 
         yield {
             's3_client': mock_s3_client,
-            'textractor': mock_textractor_instance,
+            'textract_client': mock_textract_client,
             'pypdfium2': mock_pypdfium2
         }
 
@@ -77,9 +85,14 @@ def test_validation_passes_when_title_found(mock_env, mock_aws_clients, step_fun
     """Test that validation passes when expected title is found on first page."""
     from src.lambdas.doc_type_validation_task.handler import lambda_handler
 
-    mock_doc = MagicMock()
-    mock_doc.text = "INVOICE\nDate: 2024-01-01"
-    mock_aws_clients['textractor'].detect_document_text.return_value = mock_doc
+    # Mock Textract detect_document_text response
+    mock_textract_response = {
+        'Blocks': [
+            {'BlockType': 'LINE', 'Text': 'INVOICE'},
+            {'BlockType': 'LINE', 'Text': 'Date: 2024-01-01'}
+        ]
+    }
+    mock_aws_clients['textract_client'].detect_document_text.return_value = mock_textract_response
 
     result = lambda_handler(step_functions_event, None)
 
@@ -92,9 +105,14 @@ def test_validation_fails_when_title_not_found(mock_env, mock_aws_clients, step_
     """Test that validation fails when expected title is NOT found on first page."""
     from src.lambdas.doc_type_validation_task.handler import lambda_handler
 
-    mock_doc = MagicMock()
-    mock_doc.text = "RECEIPT\nDate: 2024-01-01"
-    mock_aws_clients['textractor'].detect_document_text.return_value = mock_doc
+    # Mock Textract detect_document_text response with wrong title
+    mock_textract_response = {
+        'Blocks': [
+            {'BlockType': 'LINE', 'Text': 'RECEIPT'},
+            {'BlockType': 'LINE', 'Text': 'Date: 2024-01-01'}
+        ]
+    }
+    mock_aws_clients['textract_client'].detect_document_text.return_value = mock_textract_response
 
     result = lambda_handler(step_functions_event, None)
 
@@ -108,9 +126,14 @@ def test_validation_passes_when_title_case_insensitive_match(mock_env, mock_aws_
     """Test that validation is case-insensitive."""
     from src.lambdas.doc_type_validation_task.handler import lambda_handler
 
-    mock_doc = MagicMock()
-    mock_doc.text = "invoice\nDate: 2024-01-01"
-    mock_aws_clients['textractor'].detect_document_text.return_value = mock_doc
+    # Mock Textract detect_document_text response with lowercase title
+    mock_textract_response = {
+        'Blocks': [
+            {'BlockType': 'LINE', 'Text': 'invoice'},
+            {'BlockType': 'LINE', 'Text': 'Date: 2024-01-01'}
+        ]
+    }
+    mock_aws_clients['textract_client'].detect_document_text.return_value = mock_textract_response
 
     result = lambda_handler(step_functions_event, None)
 
@@ -146,10 +169,10 @@ def test_validation_handles_empty_pdf(mock_env, mock_aws_clients, step_functions
 
 
 def test_validation_raises_exception_on_textract_error(mock_env, mock_aws_clients, step_functions_event):
-    """Test that validation raises exception when Textractor fails."""
+    """Test that validation raises exception when Textract fails."""
     from src.lambdas.doc_type_validation_task.handler import lambda_handler
 
-    mock_aws_clients['textractor'].detect_document_text.side_effect = Exception("Textract API error")
+    mock_aws_clients['textract_client'].detect_document_text.side_effect = Exception("Textract API error")
 
     with pytest.raises(Exception, match="Textract API error"):
         lambda_handler(step_functions_event, None)

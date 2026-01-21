@@ -5,7 +5,7 @@
 # Note: Don't use 'set -e' - we want to run all validations even if some fail
 
 ENDPOINT_URL="http://localhost:4566"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-eu-central-1}"
 BUCKET_NAME="doc-pipe-poc-bucket"
 TABLE_NAME="JobsTable"
 STATE_MACHINE_NAME="ocr-llm-pipeline"

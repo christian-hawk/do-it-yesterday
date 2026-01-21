@@ -28,6 +28,9 @@ export class S3Service {
             timeout: 60000, // Socket timeout
         });
 
+        // Check if we're using LocalStack (endpoint URL set)
+        const endpointUrl = this.configService.get<string>('AWS_ENDPOINT_URL');
+
         this.s3Client = new S3Client({
             region: this.region,
             maxAttempts: 5, // Increase retry attempts from default 3 to 5
@@ -35,6 +38,11 @@ export class S3Service {
                 httpsAgent,
                 connectionTimeout: 30000, // 30 seconds connection timeout
                 socketTimeout: 60000, // 60 seconds socket timeout
+            }),
+            // Use path-style URLs for LocalStack compatibility
+            ...(endpointUrl && {
+                endpoint: endpointUrl,
+                forcePathStyle: true
             }),
         });
 
@@ -144,7 +152,7 @@ export class S3Service {
                     originalName: file.originalname,
                 };
             } else if (options.type === 'mpd') {
-                key = `master-product-database/${options.documentId}/${file.originalname}`;
+                key = `${options.documentId}/${file.originalname}`;
                 metadata = {
                     documentId: options.documentId,
                     originalName: file.originalname,

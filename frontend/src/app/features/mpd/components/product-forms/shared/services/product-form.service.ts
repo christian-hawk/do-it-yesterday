@@ -72,6 +72,7 @@ export class ProductFormService {
             alternateName: ['', [Validators.maxLength(255)]],
             clientProductNumber: ['', [Validators.maxLength(100)]],
             productItemCode: ['', [Validators.maxLength(256)]],
+            clientInformationRecordId: [null],
             mraStatus: ['', [Validators.maxLength(256)]],
             picsStatus: ['', [Validators.maxLength(256)]],
             uicDescription: [''],

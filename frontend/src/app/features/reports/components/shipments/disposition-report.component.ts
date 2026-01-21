@@ -181,14 +181,25 @@ interface ShipmentWithDisposition extends ShipmentReportItem {
                                     />
                                 </td>
                                 <td>
-                                    <p-button
-                                        icon="pi pi-eye"
-                                        variant="text"
-                                        severity="secondary"
-                                        size="small"
-                                        (click)="viewDispositionDetails(shipment)"
-                                        [pTooltip]="'View full details'"
-                                    />
+                                    <div class="flex gap-1">
+                                        <p-button
+                                            icon="pi pi-eye"
+                                            variant="text"
+                                            severity="secondary"
+                                            size="small"
+                                            (click)="viewDispositionDetails(shipment)"
+                                            [pTooltip]="'View full details'"
+                                        />
+                                        <p-button
+                                            icon="pi pi-history"
+                                            variant="text"
+                                            severity="secondary"
+                                            size="small"
+                                            [routerLink]="['/reports/shipments/timeline']"
+                                            [queryParams]="{ shipmentId: shipment.id }"
+                                            [pTooltip]="'View Timeline & Audit'"
+                                        />
+                                    </div>
                                 </td>
                             </tr>
                         </ng-template>

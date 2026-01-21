@@ -31,6 +31,7 @@ import { PROCESSING_TIMEOUT_MS } from './constants';
 import { CaslAction } from '@qc/modules/casl/enums';
 import { UserRole } from '@qc/shared';
 import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
+import { DocumentComparisonService } from './services/document-comparison.service';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -104,6 +105,7 @@ export class ShipmentsService {
         private readonly dynamicTestRequestPdfService: DynamicTestRequestPdfService,
         private readonly packagingInspectionPdfService: PackagingInspectionPdfService,
         private readonly userSignatureService: UserSignatureService,
+        private readonly documentComparisonService: DocumentComparisonService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
@@ -152,7 +154,7 @@ export class ShipmentsService {
 
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: shipment.id,
@@ -571,7 +573,7 @@ export class ShipmentsService {
 
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: user?.id || (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: id,
@@ -594,7 +596,7 @@ export class ShipmentsService {
         await this.shipmentsRepository.addAssignees(id, assignees);
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: id,
@@ -614,7 +616,7 @@ export class ShipmentsService {
         await this.shipmentsRepository.removeAssignee(id, userId, role);
         await this.auditLogService.createAuditLog(
             {
-                actorUserId: null,
+                actorUserId: (req as any)?.user?.id || null,
                 actorType: AuditActorType.USER,
                 subjectType: 'shipment',
                 subjectId: id,
@@ -3301,6 +3303,72 @@ export class ShipmentsService {
         this.logger.log(`Document ${documentId} deleted successfully`);
 
         return { message: 'Document deleted successfully' };
+    }
+
+    /**
+     * Get documents from shipment that are available for comparison
+     */
+    async getDocumentsForComparison(shipmentId: string, user?: any) {
+        // Verify shipment access
+        const shipment = await this.getShipment(shipmentId, user);
+        if (!shipment) {
+            throw new NotFoundException(`Shipment ${shipmentId} not found`);
+        }
+
+        // Get all parsed documents (including those without extracted fields)
+        const allDocuments = await this.shipmentDocumentsRepository.find({
+            where: {
+                shipmentId,
+                parseStatus: 'Parsed',
+            },
+            relations: ['fields'],
+            order: { createdAt: 'DESC' },
+        });
+
+        // Filter out individual PhysicalInspectionPhoto images (keep only the grouped document)
+        // Individual photos have type='PhysicalInspectionPhoto' and mimeType='image/jpeg' or similar
+        // Grouped document has type='PhysicalInspectionPhoto' and mimeType='image/group'
+        const documents = allDocuments.filter((doc: any) => {
+            // If it's a PhysicalInspectionPhoto, only include if it's the grouped document
+            if (doc.type === 'PhysicalInspectionPhoto') {
+                return doc.mimeType === 'image/group';
+            }
+            // Include all other document types
+            return true;
+        });
+
+        this.logger.log(`Found ${documents.length} parsed documents for shipment ${shipmentId} for comparison (filtered from ${allDocuments.length} total)`);
+        documents.forEach(doc => {
+            this.logger.log(`  - Document: ${doc.filename} (${doc.type}) - parseStatus: ${doc.parseStatus}, fields: ${doc.fields?.length || 0}`);
+        });
+
+        return {
+            data: documents.map((doc) => ({
+                id: doc.id,
+                type: doc.type,
+                filename: doc.filename,
+                confidence: doc.confidence,
+                parsedAt: doc.parsedAt,
+                fieldCount: doc.fields?.length || 0,
+                storageUri: doc.storageUri,
+            })),
+        };
+    }
+
+    /**
+     * Compare two disposition documents from a shipment
+     */
+    async compareDocuments(shipmentId: string, documentIds: string[], user?: any) {
+        // Verify shipment access
+        const shipment = await this.getShipment(shipmentId, user);
+        if (!shipment) {
+            throw new NotFoundException(`Shipment ${shipmentId} not found`);
+        }
+
+        // Delegate to comparison service
+        const result = await this.documentComparisonService.compareDocuments(shipmentId, documentIds);
+
+        return { data: result };
     }
 
 }

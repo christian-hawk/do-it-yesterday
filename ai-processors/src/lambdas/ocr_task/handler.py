@@ -15,8 +15,6 @@ from typing import Any
 import boto3
 from urllib.parse import urlparse
 from botocore.exceptions import ClientError
-from textractor import Textractor
-from textractor.data.constants import TextractFeatures
 from contextlib import contextmanager
 from pydantic import BaseModel, Field
 
@@ -38,11 +36,11 @@ logger = get_logger("ocr_task")
 BUCKET_NAME = os.environ['BUCKET_NAME']
 JOBS_TABLE_NAME = os.environ['JOBS_TABLE_NAME']
 ENV_ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
-AWS_REGION = os.environ.get('AWS_REGION', 'us-east-1')
+AWS_REGION = os.environ.get('AWS_REGION', 'eu-central-1')
 
 IS_LOCAL_DEV = os.environ.get('IS_LOCAL_DEV', 'false').lower() == 'true'
 AWS_BRIDGE_BUCKET = os.environ.get('AWS_BRIDGE_BUCKET')
-logger.info(f"IS_LOCAL_DEV={IS_LOCAL_DEV}, AWS_BRIDGE_BUCKET={AWS_BRIDGE_BUCKET}")
+logger.info(f"IS_LOCAL_DEV={IS_LOCAL_DEV}, AWS_BRIDGE_BUCKET={AWS_BRIDGE_BUCKET}, AWS_REGION={AWS_REGION}")
 
 
 @contextmanager
@@ -94,25 +92,30 @@ def get_bridge_s3_client():
     """
     Create real AWS S3 client on demand, mirroring staged environment state:
     - Remove AWS_ENDPOINT_URL and AWS_SESSION_TOKEN at creation time
-    - Use explicit environment credentials
+    - Use explicit real AWS credentials
     """
     if not IS_LOCAL_DEV:
         raise RuntimeError("Bridge S3 must only be used in local environment (IS_LOCAL_DEV=true).")
     if not AWS_BRIDGE_BUCKET:
         raise ValueError("AWS_BRIDGE_BUCKET must be set when IS_LOCAL_DEV=true")
 
-    aws_access_key = os.environ.get('AWS_ACCESS_KEY_ID')
-    aws_secret_access_key = os.environ.get('AWS_SECRET_ACCESS_KEY')
-    aws_session_token = os.environ.get('AWS_SESSION_TOKEN')
-
-    with temporary_aws_env(remove_endpoint=IS_LOCAL_DEV, remove_session_token=False):
-        return boto3.client(
-            's3',
-            region_name=AWS_REGION,
-            aws_access_key_id=aws_access_key,
-            aws_secret_access_key=aws_secret_access_key,
-            aws_session_token=aws_session_token
-        )
+    # Use real AWS credentials to access bridge bucket
+    if 'REAL_AWS_ACCESS_KEY_ID' in os.environ:
+        # Temporarily remove AWS_ENDPOINT_URL to force boto3 to use real AWS
+        saved_endpoint = os.environ.pop('AWS_ENDPOINT_URL', None)
+        try:
+            s3_client = boto3.client(
+                's3',
+                region_name=AWS_REGION,
+                aws_access_key_id=os.environ['REAL_AWS_ACCESS_KEY_ID'],
+                aws_secret_access_key=os.environ['REAL_AWS_SECRET_ACCESS_KEY']
+            )
+        finally:
+            if saved_endpoint:
+                os.environ['AWS_ENDPOINT_URL'] = saved_endpoint
+        return s3_client
+    else:
+        raise ValueError("REAL_AWS_ACCESS_KEY_ID not found in environment")
 
 
 
@@ -129,7 +132,7 @@ def lambda_handler(event, context) -> dict[str, Any]:
     job_id = event['jobId']
     file_url = event['fileUrl']
 
-    s3_service = S3Service()
+    s3_service = S3Service(endpoint_url=ENV_ENDPOINT_URL)
 
     logger.info("Starting OCR task", extra={"job_id": job_id})
 
@@ -217,6 +220,22 @@ def lambda_handler(event, context) -> dict[str, Any]:
         raise
 
 
+def _convert_textract_to_markdown(blocks: list[dict]) -> str:
+    """Convert Textract blocks to simple markdown format.
+
+    Args:
+        blocks: Textract response blocks.
+
+    Returns:
+        Markdown formatted text.
+    """
+    lines = []
+    for block in blocks:
+        if block['BlockType'] == 'LINE':
+            lines.append(block.get('Text', ''))
+    return '\n'.join(lines)
+
+
 def _process_document_with_textract(
     region: str,
     source_bucket: str,
@@ -228,7 +247,7 @@ def _process_document_with_textract(
     Extracts all data BEFORE cleanup to avoid race condition.
 
     Args:
-        region: AWS region for Textractor.
+        region: AWS region for Textract.
         source_bucket: S3 bucket of source document.
         source_key: S3 key of source document.
         job_id: Job ID for logging.
@@ -236,49 +255,149 @@ def _process_document_with_textract(
     Returns:
         TextractAnalysisResult: Structured OCR data (eagerly loaded).
     """
-    with bridge_document_lifecycle(job_id, source_bucket, source_key) as (bucket, key):
-        context = temporary_aws_env(
-            remove_endpoint=bool(AWS_BRIDGE_BUCKET),
-            remove_session_token=False
-        )
+    # Use boto3 directly when IS_LOCAL_DEV=true (no textractor layer needed)
+    if IS_LOCAL_DEV:
+        logger.info("Using boto3 Textract client (IS_LOCAL_DEV=true)", extra={"job_id": job_id})
 
-        with context:
-            extractor = Textractor(region_name=region)
+        with bridge_document_lifecycle(job_id, source_bucket, source_key) as (bucket, key):
+            # Create Textract client with real AWS credentials
+            if 'REAL_AWS_ACCESS_KEY_ID' in os.environ:
+                # Temporarily remove AWS_ENDPOINT_URL to force boto3 to use real AWS
+                saved_endpoint = os.environ.pop('AWS_ENDPOINT_URL', None)
+                try:
+                    textract_client = boto3.client(
+                        'textract',
+                        region_name=region,
+                        aws_access_key_id=os.environ['REAL_AWS_ACCESS_KEY_ID'],
+                        aws_secret_access_key=os.environ['REAL_AWS_SECRET_ACCESS_KEY']
+                    )
+                finally:
+                    if saved_endpoint:
+                        os.environ['AWS_ENDPOINT_URL'] = saved_endpoint
+            else:
+                textract_client = boto3.client('textract', region_name=region)
+
             logger.info(
                 f"Starting Textract analysis on s3://{bucket}/{key}",
                 extra={"job_id": job_id}
             )
 
-            document = extractor.start_document_analysis(
-                file_source=f"s3://{bucket}/{key}",
-                save_image=False,
-                features=[
-                    TextractFeatures.FORMS,
-                    TextractFeatures.LAYOUT,      # Better document structure for markdown
-                    TextractFeatures.SIGNATURES    # Signature detection
-                ]
+            # Start document analysis with async job
+            response = textract_client.start_document_analysis(
+                DocumentLocation={
+                    'S3Object': {
+                        'Bucket': bucket,
+                        'Name': key
+                    }
+                },
+                FeatureTypes=['FORMS', 'TABLES', 'LAYOUT', 'SIGNATURES']
             )
 
-        # Extract all data BEFORE cleanup (inside context manager)
-        logger.debug("Extracting Textract data", extra={"job_id": job_id})
-        data = document.to_markdown()
-        blocks = document.response.get('Blocks', [])
-        metadata = document.response.get('DocumentMetadata', {})
-        page_count = len(document.pages)
+            job_id_textract = response['JobId']
+            logger.info(f"Textract job started: {job_id_textract}", extra={"job_id": job_id})
 
-        logger.info(
-            f"Textract completed: {page_count} pages, {len(blocks)} blocks",
-            extra={"job_id": job_id}
+            # Poll for completion
+            max_attempts = 60
+            attempt = 0
+            while attempt < max_attempts:
+                time.sleep(5)
+                result = textract_client.get_document_analysis(JobId=job_id_textract)
+                status = result['JobStatus']
+
+                logger.debug(f"Textract job status: {status}", extra={"job_id": job_id})
+
+                if status == 'SUCCEEDED':
+                    break
+                elif status == 'FAILED':
+                    raise RuntimeError(f"Textract job failed: {result.get('StatusMessage')}")
+
+                attempt += 1
+
+            if status != 'SUCCEEDED':
+                raise TimeoutError(f"Textract job timed out after {max_attempts * 5} seconds")
+
+            # Collect all blocks (handle pagination)
+            all_blocks = result.get('Blocks', [])
+            next_token = result.get('NextToken')
+
+            while next_token:
+                result = textract_client.get_document_analysis(
+                    JobId=job_id_textract,
+                    NextToken=next_token
+                )
+                all_blocks.extend(result.get('Blocks', []))
+                next_token = result.get('NextToken')
+
+            # Count pages
+            page_count = len([b for b in all_blocks if b['BlockType'] == 'PAGE'])
+
+            logger.info(
+                f"Textract completed: {page_count} pages, {len(all_blocks)} blocks",
+                extra={"job_id": job_id}
+            )
+
+            # Convert to markdown
+            data = _convert_textract_to_markdown(all_blocks)
+            metadata = result.get('DocumentMetadata', {})
+
+        # Cleanup happens here (exiting context manager)
+
+        return TextractAnalysisResult(
+            data=data,
+            blocks=all_blocks,
+            document_metadata=metadata,
+            page_count=page_count
         )
 
-    # Cleanup happens here (exiting context manager)
+    else:
+        # Production: Use textractor library (requires Lambda layer)
+        logger.info("Using Textractor library (IS_LOCAL_DEV=false)", extra={"job_id": job_id})
+        from textractor import Textractor
+        from textractor.data.constants import TextractFeatures
 
-    return TextractAnalysisResult(
-        data=data,
-        blocks=blocks,
-        document_metadata=metadata,
-        page_count=page_count
-    )
+        with bridge_document_lifecycle(job_id, source_bucket, source_key) as (bucket, key):
+            context = temporary_aws_env(
+                remove_endpoint=bool(AWS_BRIDGE_BUCKET),
+                remove_session_token=False
+            )
+
+            with context:
+                extractor = Textractor(region_name=region)
+                logger.info(
+                    f"Starting Textract analysis on s3://{bucket}/{key}",
+                    extra={"job_id": job_id}
+                )
+
+                document = extractor.start_document_analysis(
+                    file_source=f"s3://{bucket}/{key}",
+                    save_image=False,
+                    features=[
+                        TextractFeatures.FORMS,
+                        TextractFeatures.LAYOUT,      # Better document structure for markdown
+                        TextractFeatures.SIGNATURES    # Signature detection
+                    ]
+                )
+
+            # Extract all data BEFORE cleanup (inside context manager)
+            logger.debug("Extracting Textract data", extra={"job_id": job_id})
+            data = document.to_markdown()
+            blocks = document.response.get('Blocks', [])
+            metadata = document.response.get('DocumentMetadata', {})
+            page_count = len(document.pages)
+
+            logger.info(
+                f"Textract completed: {page_count} pages, {len(blocks)} blocks",
+                extra={"job_id": job_id}
+            )
+
+        # Cleanup happens here (exiting context manager)
+
+        return TextractAnalysisResult(
+            data=data,
+            blocks=blocks,
+            document_metadata=metadata,
+            page_count=page_count
+        )
 
 
 def _bridge_document_to_aws(
@@ -339,7 +458,7 @@ def _bridge_document_to_aws(
             f"Bridge bucket is not accessible: {error_code}",
             extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name, "error": str(e)}
         )
-        raise ValueError("AWS bridge bucket '{bridge_bucket_name}' is not accessible: {error_code}") from e
+        raise ValueError(f"AWS bridge bucket '{bridge_bucket_name}' is not accessible: {error_code}") from e
 
     logger.debug(f"Uploading to real AWS S3 bridge bucket {bridge_bucket_name} with key {bridge_key}", extra={"job_id": job_id, "bridge_bucket": bridge_bucket_name, "bridge_key": bridge_key})
     bridge_s3_client.put_object(

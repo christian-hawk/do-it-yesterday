@@ -204,6 +204,19 @@ export class ProductService extends ApiService {
     }
 
     /**
+     * Get all MPD documents with their processing status
+     */
+    getAllDocuments(): Observable<any[]> {
+        const url = `${this.productsApiUrl}/documents/all`;
+        return this.http.get<any>(url, { withCredentials: true }).pipe(
+            map((response) => {
+                // Handle both array response and { data: [...] } response formats
+                return Array.isArray(response) ? response : (response as any).data || [];
+            })
+        );
+    }
+
+    /**
      * Get all TESTER organizations for a specific product
      */
     async getTesterOrganizationsForProduct(productId: string): Promise<any[]> {

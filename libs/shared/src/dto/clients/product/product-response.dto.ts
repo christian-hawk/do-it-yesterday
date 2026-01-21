@@ -35,6 +35,12 @@ export class ProductResponseDto {
     productItemCode: string;
 
     @Expose()
+    clientInformationRecordId?: string;
+
+    @Expose()
+    clientName?: string;
+
+    @Expose()
     mraStatus: string;
 
     @Expose()

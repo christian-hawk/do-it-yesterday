@@ -81,8 +81,8 @@ def test_get_first_page_returns_first_page_only():
     assert len(pdf_doc) == 3
 
 
-@patch('src.lambdas.doc_type_validation_task.handler.Textractor')
-def test_get_text_from_pdf_bytes_with_textractor_integration(mock_textractor_class):
+@patch('src.lambdas.doc_type_validation_task.handler.boto3')
+def test_get_text_from_pdf_bytes_with_textractor_integration(mock_boto3):
     """
     Tests the integration of text extraction from image
     with mocked AWS Textract service (response captured from real service).
@@ -90,13 +90,24 @@ def test_get_text_from_pdf_bytes_with_textractor_integration(mock_textractor_cla
     Simulates a scanned PDF by creating an image with text, embedding it in PDF,
     then extracting via the handler function.
     """
-    # Mock Textractor response (captured from real AWS Textract)
-    mock_doc = MagicMock()
-    mock_doc.text = 'FOCUSED_INTEGRATION_TITLE\n\n\nThis is a focused integration test.\n\n\nTesting Textract OCR capabilities.\n\n\nDocument type validation workflow.\n\n\nEnsuring proper text extraction.\n'
+    # Mock boto3 Textract client response (AWS Textract format)
+    mock_textract_client = MagicMock()
+    mock_boto3.client.return_value = mock_textract_client
 
-    mock_textractor_instance = MagicMock()
-    mock_textractor_instance.detect_document_text.return_value = mock_doc
-    mock_textractor_class.return_value = mock_textractor_instance
+    # Mock detect_document_text response with Blocks
+    mock_textract_client.detect_document_text.return_value = {
+        'Blocks': [
+            {'BlockType': 'LINE', 'Text': 'FOCUSED_INTEGRATION_TITLE'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'This is a focused integration test.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Testing Textract OCR capabilities.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Document type validation workflow.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Ensuring proper text extraction.'}
+        ]
+    }
 
     expected_title = "FOCUSED_INTEGRATION_TITLE"
 
@@ -112,11 +123,11 @@ def test_get_text_from_pdf_bytes_with_textractor_integration(mock_textractor_cla
 
     # 4. Assert that the text was extracted
     assert expected_title in extracted_text
-    mock_textractor_instance.detect_document_text.assert_called_once()
+    mock_textract_client.detect_document_text.assert_called_once()
 
 
-@patch('src.lambdas.doc_type_validation_task.handler.Textractor')
-def test_get_text_from_image_with_textractor_returns_with_spaces(mock_textractor_class):
+@patch('src.lambdas.doc_type_validation_task.handler.boto3')
+def test_get_text_from_image_with_textractor_returns_with_spaces(mock_boto3):
     """
     Tests the integration of text extraction from image
     with mocked AWS Textract service (response captured from real service).
@@ -124,13 +135,24 @@ def test_get_text_from_image_with_textractor_returns_with_spaces(mock_textractor
     Simulates a scanned PDF by creating an image with text, embedding it in PDF,
     then extracting via the handler function.
     """
-    # Mock Textractor response (captured from real AWS Textract)
-    mock_doc = MagicMock()
-    mock_doc.text = 'FOCUSED INTEGRATION TITLE\n\n\nThis is a focused integration test.\n\n\nTesting Textract OCR capabilities.\n\n\nDocument type validation workflow.\n\n\nEnsuring proper text extraction.\n'
+    # Mock boto3 Textract client response (AWS Textract format)
+    mock_textract_client = MagicMock()
+    mock_boto3.client.return_value = mock_textract_client
 
-    mock_textractor_instance = MagicMock()
-    mock_textractor_instance.detect_document_text.return_value = mock_doc
-    mock_textractor_class.return_value = mock_textractor_instance
+    # Mock detect_document_text response with Blocks
+    mock_textract_client.detect_document_text.return_value = {
+        'Blocks': [
+            {'BlockType': 'LINE', 'Text': 'FOCUSED INTEGRATION TITLE'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'This is a focused integration test.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Testing Textract OCR capabilities.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Document type validation workflow.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Ensuring proper text extraction.'}
+        ]
+    }
 
     expected_title = "FOCUSED INTEGRATION TITLE"
 
@@ -146,11 +168,11 @@ def test_get_text_from_image_with_textractor_returns_with_spaces(mock_textractor
 
     # 4. Assert that the text was extracted
     assert expected_title in extracted_text
-    mock_textractor_instance.detect_document_text.assert_called_once()
+    mock_textract_client.detect_document_text.assert_called_once()
 
 
-@patch('src.lambdas.doc_type_validation_task.handler.Textractor')
-def test_get_text_from_image_with_textractor_and_find_title(mock_textractor_class):
+@patch('src.lambdas.doc_type_validation_task.handler.boto3')
+def test_get_text_from_image_with_textractor_and_find_title(mock_boto3):
     """
     Tests the integration of text extraction from image
     with mocked AWS Textract service (response captured from real service).
@@ -158,13 +180,26 @@ def test_get_text_from_image_with_textractor_and_find_title(mock_textractor_clas
     Simulates a scanned PDF by creating an image with text, embedding it in PDF,
     then extracting via the handler function with whitespace normalization.
     """
-    # Mock Textractor response (captured from real AWS Textract with extra spaces in input)
-    mock_doc = MagicMock()
-    mock_doc.text = 'FOCUSED INTEGRATION\n\n\nTITLE\n\n\nThis is a focused integration test.\n\n\nTesting Textract OCR capabilities.\n\n\nDocument type validation workflow.\n\n\nEnsuring proper text extraction.\n'
+    # Mock boto3 Textract client response (AWS Textract format with split title)
+    mock_textract_client = MagicMock()
+    mock_boto3.client.return_value = mock_textract_client
 
-    mock_textractor_instance = MagicMock()
-    mock_textractor_instance.detect_document_text.return_value = mock_doc
-    mock_textractor_class.return_value = mock_textractor_instance
+    # Mock detect_document_text response with Blocks (title split across lines)
+    mock_textract_client.detect_document_text.return_value = {
+        'Blocks': [
+            {'BlockType': 'LINE', 'Text': 'FOCUSED INTEGRATION'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'TITLE'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'This is a focused integration test.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Testing Textract OCR capabilities.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Document type validation workflow.'},
+            {'BlockType': 'LINE', 'Text': ''},
+            {'BlockType': 'LINE', 'Text': 'Ensuring proper text extraction.'}
+        ]
+    }
 
     expected_title = "FOCUSED INTEGRATION TITLE"
     title_with_spaces = "   FOCUSED   INTEGRATION        TITLE     "
@@ -181,4 +216,4 @@ def test_get_text_from_image_with_textractor_and_find_title(mock_textractor_clas
 
     # 4. Assert that the text was extracted (with whitespace normalization)
     assert find_title_in_text(expected_title, extracted_text)
-    mock_textractor_instance.detect_document_text.assert_called_once()
+    mock_textract_client.detect_document_text.assert_called_once()

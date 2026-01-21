@@ -7,29 +7,19 @@ import { AuditLogEntity } from '../audit/entities/audit-log.entity';
 import { ProductEntity } from '../products/entities/product.entity';
 import { OrganizationEntity } from '../organizations/entities/organization.entity';
 
+export interface EndpointHealth {
+    status: 'healthy' | 'degraded' | 'critical';
+    responseTimeMs: number;
+}
+
 export interface SystemHealth {
-    database: {
-        status: 'healthy' | 'degraded' | 'critical';
-        responseTime: number;
-        percentage: number;
-    };
-    api: {
-        status: 'healthy' | 'degraded' | 'critical';
-        responseTime: number;
-        percentage: number;
-    };
-    documentProcessing: {
-        status: 'healthy' | 'degraded' | 'critical';
-        activeJobs: number;
-        failedJobs: number;
-        percentage: number;
-    };
-    storage: {
-        used: number;
-        total: number;
-        percentage: number;
-        unit: string;
-    };
+    database: EndpointHealth;
+    shipmentsApi: EndpointHealth;
+    productsApi: EndpointHealth;
+    organizationsApi: EndpointHealth;
+    reportsApi: EndpointHealth;
+    auditLogsApi: EndpointHealth;
+    documentsApi: EndpointHealth;
 }
 
 export interface ActivityData {
@@ -57,77 +47,104 @@ export class SystemMetricsService {
     ) {}
 
     /**
-     * Get comprehensive system health metrics
+     * Get comprehensive system health metrics - API endpoints health
      */
     async getSystemHealth(): Promise<SystemHealth> {
-        const startTime = Date.now();
+        const getStatus = (responseTime: number): 'healthy' | 'degraded' | 'critical' => {
+            return responseTime < 100 ? 'healthy' : responseTime < 500 ? 'degraded' : 'critical';
+        };
 
-        // Test database health with a simple query
-        const dbStartTime = Date.now();
+        // 1. Database health check
+        const dbStart = Date.now();
         try {
             await this.dataSource.query('SELECT 1');
         } catch (error) {
             return this.getCriticalHealthState(error);
         }
-        const dbResponseTime = Date.now() - dbStartTime;
+        const dbResponseTime = Date.now() - dbStart;
 
-        // Get document processing metrics
-        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const [activeJobs, failedJobs] = await Promise.all([
-            this.shipmentDocumentsRepo.count({
-                where: {
-                    parseStatus: 'Parsing',
-                },
-            }),
-            this.shipmentDocumentsRepo.count({
-                where: {
-                    parseStatus: 'Failed',
-                },
-            }),
-        ]);
+        // 2. Shipments API health check
+        const shipmentsStart = Date.now();
+        try {
+            await this.shipmentsRepo.find({ take: 1 });
+        } catch (error) {
+            return this.getCriticalHealthState(error);
+        }
+        const shipmentsResponseTime = Date.now() - shipmentsStart;
 
-        const totalJobs = activeJobs + failedJobs;
-        const processingPercentage = totalJobs > 0
-            ? Math.round(((totalJobs - failedJobs) / totalJobs) * 100)
-            : 100;
+        // 3. Products API health check
+        const productsStart = Date.now();
+        try {
+            await this.productsRepo.find({ take: 1 });
+        } catch (error) {
+            return this.getCriticalHealthState(error);
+        }
+        const productsResponseTime = Date.now() - productsStart;
 
-        // Calculate API response time (time taken for this method so far)
-        const apiResponseTime = Date.now() - startTime;
+        // 4. Organizations API health check
+        const organizationsStart = Date.now();
+        try {
+            await this.organizationsRepo.find({ take: 1 });
+        } catch (error) {
+            return this.getCriticalHealthState(error);
+        }
+        const organizationsResponseTime = Date.now() - organizationsStart;
 
-        // Storage metrics (simplified - would need AWS SDK for real S3 usage)
-        // For now, return estimated based on document count
-        const documentCount = await this.shipmentDocumentsRepo.count();
-        const estimatedStorageGB = documentCount * 0.5; // Assume ~500KB per document
-        const totalStorageGB = 1000; // Assume 1TB total
-        const storagePercentage = Math.round((estimatedStorageGB / totalStorageGB) * 100);
+        // 5. Reports API health check (via shipments - reports aggregate shipment data)
+        const reportsStart = Date.now();
+        try {
+            await this.shipmentsRepo.count();
+        } catch (error) {
+            return this.getCriticalHealthState(error);
+        }
+        const reportsResponseTime = Date.now() - reportsStart;
 
-        // Determine statuses based on metrics
-        const dbStatus = dbResponseTime < 50 ? 'healthy' : dbResponseTime < 200 ? 'degraded' : 'critical';
-        const apiStatus = apiResponseTime < 100 ? 'healthy' : apiResponseTime < 500 ? 'degraded' : 'critical';
-        const processingStatus = processingPercentage >= 90 ? 'healthy' : processingPercentage >= 70 ? 'degraded' : 'critical';
+        // 6. Audit Logs API health check
+        const auditLogsStart = Date.now();
+        try {
+            await this.auditLogsRepo.find({ take: 1 });
+        } catch (error) {
+            return this.getCriticalHealthState(error);
+        }
+        const auditLogsResponseTime = Date.now() - auditLogsStart;
+
+        // 7. Documents API health check
+        const documentsStart = Date.now();
+        try {
+            await this.shipmentDocumentsRepo.find({ take: 1 });
+        } catch (error) {
+            return this.getCriticalHealthState(error);
+        }
+        const documentsResponseTime = Date.now() - documentsStart;
 
         return {
             database: {
-                status: dbStatus,
-                responseTime: dbResponseTime,
-                percentage: dbStatus === 'healthy' ? 100 : dbStatus === 'degraded' ? 85 : 50,
+                status: dbResponseTime < 50 ? 'healthy' : dbResponseTime < 200 ? 'degraded' : 'critical',
+                responseTimeMs: dbResponseTime,
             },
-            api: {
-                status: apiStatus,
-                responseTime: apiResponseTime,
-                percentage: apiStatus === 'healthy' ? 100 : apiStatus === 'degraded' ? 85 : 50,
+            shipmentsApi: {
+                status: getStatus(shipmentsResponseTime),
+                responseTimeMs: shipmentsResponseTime,
             },
-            documentProcessing: {
-                status: processingStatus,
-                activeJobs,
-                failedJobs,
-                percentage: processingPercentage,
+            productsApi: {
+                status: getStatus(productsResponseTime),
+                responseTimeMs: productsResponseTime,
             },
-            storage: {
-                used: Math.round(estimatedStorageGB),
-                total: totalStorageGB,
-                percentage: storagePercentage,
-                unit: 'GB',
+            organizationsApi: {
+                status: getStatus(organizationsResponseTime),
+                responseTimeMs: organizationsResponseTime,
+            },
+            reportsApi: {
+                status: getStatus(reportsResponseTime),
+                responseTimeMs: reportsResponseTime,
+            },
+            auditLogsApi: {
+                status: getStatus(auditLogsResponseTime),
+                responseTimeMs: auditLogsResponseTime,
+            },
+            documentsApi: {
+                status: getStatus(documentsResponseTime),
+                responseTimeMs: documentsResponseTime,
             },
         };
     }
@@ -207,29 +224,15 @@ export class SystemMetricsService {
      * Return critical health state when database is down
      */
     private getCriticalHealthState(error: any): SystemHealth {
+        const criticalEndpoint: EndpointHealth = { status: 'critical', responseTimeMs: 0 };
         return {
-            database: {
-                status: 'critical',
-                responseTime: 0,
-                percentage: 0,
-            },
-            api: {
-                status: 'critical',
-                responseTime: 0,
-                percentage: 0,
-            },
-            documentProcessing: {
-                status: 'critical',
-                activeJobs: 0,
-                failedJobs: 0,
-                percentage: 0,
-            },
-            storage: {
-                used: 0,
-                total: 0,
-                percentage: 0,
-                unit: 'GB',
-            },
+            database: criticalEndpoint,
+            shipmentsApi: criticalEndpoint,
+            productsApi: criticalEndpoint,
+            organizationsApi: criticalEndpoint,
+            reportsApi: criticalEndpoint,
+            auditLogsApi: criticalEndpoint,
+            documentsApi: criticalEndpoint,
         };
     }
 }

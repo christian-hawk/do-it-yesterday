@@ -1,26 +1,29 @@
 import { Component, inject, OnInit, OnDestroy, ViewChildren, QueryList } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { APP_CONFIG } from '@environments/environment';
 import { HeaderComponent } from '@/app/shared/components';
-import { CanAccessDirective } from '@/app/shared/directives/can-access.directive';
+import { CanAccessDirective, CannotAccessDirective } from '@/app/shared/directives/can-access.directive';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
 import { ButtonModule } from 'primeng/button';
+import { ToastModule } from 'primeng/toast';
 import { DialogService as PrimeDialogService } from 'primeng/dynamicdialog';
 import { DialogService } from '@/app/core/services/dialog.service';
 import { ValidationDisplayComponent } from '@/app/shared/components/validation-display/validation-display.component';
 import { ValidationBadgeComponent } from '@/app/shared/components/validation-badge/validation-badge.component';
-import { PROCESSING_TIMEOUT_MS } from '@/app/core/constants/app.constants';
+import { PROCESSING_TIMEOUT_MS, STUCK_JOB_WARNING_MS } from '@/app/core/constants/app.constants';
 import { ValidationService } from '@/app/shared/services/validation.service';
 import { ValidationIssue, ValidationSummary } from '@/app/shared/interfaces/validation.interface';
 import { DynamicTestRequestDialogComponent } from '@/app/shared/components/dialogs/dynamic-test-request-dialog.component';
 import { PackagingInspectionDialogComponent } from '@/app/shared/components/dialogs/packaging-inspection-dialog.component';
+import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
+import { MessageService } from 'primeng/api';
 
 interface DocumentDetail {
     id: string;
@@ -73,9 +76,10 @@ interface ShipmentDetail {
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ValidationDisplayComponent, ValidationBadgeComponent],
-    providers: [PrimeDialogService],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    providers: [PrimeDialogService, MessageService],
     template: `
+        <p-toast></p-toast>
         <qc-header title="Disposition {{ shipment?.shipmentRef || shipment?.id?.slice(0,8) || '' }}"></qc-header>
         <div class="p-10">
             <ng-container *ngIf="shipment as s">
@@ -421,7 +425,7 @@ interface ShipmentDetail {
                                                 <option value="N/A">N/A</option>
                                             </select>
                                             <!-- Read-only display for users without update permission -->
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
                                             
@@ -452,6 +456,22 @@ interface ShipmentDetail {
                                                           }">
                                                         {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                     </span>
+
+                                                    <!-- Stuck job warning -->
+                                                    <span *ngIf="isProvisionDocumentStuck(field.fieldKey)"
+                                                          class="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex items-center gap-1">
+                                                        <i class="pi pi-exclamation-triangle"></i>
+                                                        Job may be stuck - consider canceling
+                                                    </span>
+
+                                                    <!-- Cancel button (show immediately for processing documents) -->
+                                                    <button *ngIf="canCancelDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+                                                            (click)="cancelDocument(field.fieldKey)"
+                                                            [disabled]="isCancellingDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isCancellingDocument(field.fieldKey)"></i>
+                                                        {{ isCancellingDocument(field.fieldKey) ? 'Cancelling...' : 'Cancel' }}
+                                                    </button>
 
                                                     <!-- View Parsed button (only for parsed documents) -->
                                                     <button *ngIf="canViewProvisionDocument(field.fieldKey)"
@@ -515,7 +535,7 @@ interface ShipmentDetail {
                                                       placeholder="N/A"></textarea>
                                         </ng-container>
                                         <!-- Read-only display for users without update permission -->
-                                        <ng-container *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                        <ng-container *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                             <span class="text-sm text-neutral-900 w-[25%]" [class.whitespace-pre-wrap]="field.inputType === 'textarea'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
@@ -550,7 +570,7 @@ interface ShipmentDetail {
                                                 <option value="N/A">N/A</option>
                                             </select>
                                             <!-- Read-only display for users without update permission -->
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
 
@@ -647,6 +667,22 @@ interface ShipmentDetail {
                                                             {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                         </span>
 
+                                                        <!-- Stuck job warning -->
+                                                        <span *ngIf="isProvisionDocumentStuck(field.fieldKey)"
+                                                              class="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex items-center gap-1">
+                                                            <i class="pi pi-exclamation-triangle"></i>
+                                                            Job may be stuck - consider canceling
+                                                        </span>
+
+                                                        <!-- Cancel button (show immediately for processing documents) -->
+                                                        <button *ngIf="canCancelDocument(field.fieldKey)"
+                                                                class="text-xs px-3 py-1.5 rounded bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+                                                                (click)="cancelDocument(field.fieldKey)"
+                                                                [disabled]="isCancellingDocument(field.fieldKey)">
+                                                            <i class="pi pi-spin pi-spinner" *ngIf="isCancellingDocument(field.fieldKey)"></i>
+                                                            {{ isCancellingDocument(field.fieldKey) ? 'Cancelling...' : 'Cancel' }}
+                                                        </button>
+
                                                         <!-- View Parsed button (only for parsed documents) -->
                                                         <button *ngIf="canViewProvisionDocument(field.fieldKey)"
                                                                 class="text-xs px-3 py-1.5 rounded bg-lime-600 text-white hover:bg-lime-700 transition-colors"
@@ -707,7 +743,7 @@ interface ShipmentDetail {
                                                       (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
                                                       placeholder="N/A"></textarea>
                                         </ng-container>
-                                        <span class="text-sm text-neutral-900 w-[25%]" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                        <span class="text-sm text-neutral-900 w-[25%]" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                             {{ documentProvision[field.fieldKey] || 'N/A' }}
                                         </span>
                                     </div>
@@ -743,7 +779,7 @@ interface ShipmentDetail {
                                                 <option value="No">No</option>
                                                 <option value="N/A">N/A</option>
                                             </select>
-                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                            <span class="text-sm text-neutral-900" *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
                                             
@@ -773,6 +809,22 @@ interface ShipmentDetail {
                                                           }">
                                                         {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                     </span>
+
+                                                    <!-- Stuck job warning -->
+                                                    <span *ngIf="isProvisionDocumentStuck(field.fieldKey)"
+                                                          class="text-xs px-2 py-0.5 rounded bg-orange-100 text-orange-700 flex items-center gap-1">
+                                                        <i class="pi pi-exclamation-triangle"></i>
+                                                        Job may be stuck - consider canceling
+                                                    </span>
+
+                                                    <!-- Cancel button (show immediately for processing documents) -->
+                                                    <button *ngIf="canCancelDocument(field.fieldKey)"
+                                                            class="text-xs px-3 py-1.5 rounded bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50"
+                                                            (click)="cancelDocument(field.fieldKey)"
+                                                            [disabled]="isCancellingDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isCancellingDocument(field.fieldKey)"></i>
+                                                        {{ isCancellingDocument(field.fieldKey) ? 'Cancelling...' : 'Cancel' }}
+                                                    </button>
 
                                                     <!-- View Parsed button -->
                                                     <button *ngIf="canViewProvisionDocument(field.fieldKey)"
@@ -832,7 +884,7 @@ interface ShipmentDetail {
                                                       (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
                                                       placeholder="N/A"></textarea>
                                         </ng-container>
-                                        <ng-container *cannotAccess="'update'" canAccessSubject="'shipments'">
+                                        <ng-container *cannotAccess="'update'" cannotAccessSubject="'shipments'">
                                             <span class="text-sm text-neutral-900 w-[25%] whitespace-pre-wrap">
                                                 {{ documentProvision[field.fieldKey] || 'N/A' }}
                                             </span>
@@ -1351,6 +1403,232 @@ interface ShipmentDetail {
                         </div>
                         </div>
                     </p-tabPanel>
+
+                    <!-- Tab 6: Document Comparison -->
+                    <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h">
+                        <div class="space-y-6">
+                            <!-- Document Selection -->
+                            <div class="border-1 border-neutral-150 rounded-lg p-6">
+                                <h3 class="text-lg font-semibold mb-4">Select Documents to Compare</h3>
+                                <p class="text-sm text-gray-600 mb-4">Choose exactly 2 disposition documents to compare their parsed fields and extracted data.</p>
+
+                                <div *ngIf="availableDocumentsForComparison.length === 0" class="text-center py-8 text-gray-500">
+                                    <i class="pi pi-info-circle text-4xl mb-2"></i>
+                                    <p>No parsed documents available for comparison.</p>
+                                    <p class="text-sm">Documents must be successfully processed before they can be compared.</p>
+                                </div>
+
+                                <div *ngIf="availableDocumentsForComparison.length > 0" class="space-y-4">
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div *ngFor="let doc of availableDocumentsForComparison"
+                                             class="border-2 rounded-lg p-4 cursor-pointer transition-all"
+                                             [ngClass]="{
+                                                 'border-lime-500 bg-lime-50': selectedComparisonDocs.includes(doc.id),
+                                                 'border-gray-200 hover:border-gray-300': !selectedComparisonDocs.includes(doc.id)
+                                             }"
+                                             (click)="toggleDocumentSelection(doc.id)">
+                                            <div class="flex items-start justify-between">
+                                                <div class="flex-1">
+                                                    <div class="flex items-center gap-2 mb-1">
+                                                        <i class="pi pi-file text-lime-600"></i>
+                                                        <span class="font-semibold text-sm">{{ doc.filename }}</span>
+                                                    </div>
+                                                    <div class="text-xs text-gray-600 space-y-1">
+                                                        <div>Type: {{ doc.type }}</div>
+                                                        <div>Fields: {{ doc.fieldCount }}</div>
+                                                        <div *ngIf="doc.confidence">Confidence: {{ (doc.confidence * 100).toFixed(1) }}%</div>
+                                                    </div>
+                                                </div>
+                                                <div *ngIf="selectedComparisonDocs.includes(doc.id)"
+                                                     class="flex-shrink-0 w-6 h-6 bg-lime-500 rounded-full flex items-center justify-center">
+                                                    <i class="pi pi-check text-white text-xs"></i>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center justify-between pt-4 border-t border-gray-200">
+                                        <span class="text-sm text-gray-600">{{ selectedComparisonDocs.length }} of 2 documents selected</span>
+                                        <div class="flex gap-2">
+                                            <p-button
+                                                label="Clear Selection"
+                                                icon="pi pi-times"
+                                                severity="secondary"
+                                                variant="outlined"
+                                                (click)="selectedComparisonDocs = []"
+                                                [disabled]="selectedComparisonDocs.length === 0">
+                                            </p-button>
+                                            <p-button
+                                                label="Compare Documents"
+                                                icon="pi pi-arrows-h"
+                                                (click)="compareSelectedDocuments()"
+                                                [disabled]="selectedComparisonDocs.length !== 2">
+                                            </p-button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Comparison Results -->
+                            <div *ngIf="comparisonResult" class="space-y-6">
+                                <!-- Side-by-Side Documents -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <!-- Document 1 -->
+                                    <div class="border-1 border-neutral-150 rounded-lg p-6 bg-white">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <h3 class="text-lg font-semibold text-gray-900">Document 1</h3>
+                                            <span class="text-xs bg-blue-100 text-blue-700 px-3 py-1 rounded-full">
+                                                {{ comparisonResult.document1?.type || 'Unknown' }}
+                                            </span>
+                                        </div>
+                                        <div class="space-y-3">
+                                            <div>
+                                                <label class="text-xs text-gray-500 uppercase">Filename</label>
+                                                <p class="text-sm font-medium text-gray-900">{{ comparisonResult.document1?.filename }}</p>
+                                            </div>
+                                            <div *ngIf="comparisonResult.document1?.confidence">
+                                                <label class="text-xs text-gray-500 uppercase">Confidence</label>
+                                                <p class="text-sm text-gray-900">{{ (comparisonResult.document1.confidence * 100).toFixed(1) }}%</p>
+                                            </div>
+                                            <div class="flex gap-2 pt-3">
+                                                <button class="flex-1 px-3 py-2 bg-lime-600 text-white text-sm rounded hover:bg-lime-700 transition-colors"
+                                                        (click)="downloadDocument(comparisonResult.document1?.id, comparisonResult.document1?.filename)"
+                                                        [disabled]="!comparisonResult.document1?.id">
+                                                    <i class="pi pi-download mr-2"></i> Download
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Document 2 -->
+                                    <div class="border-1 border-neutral-150 rounded-lg p-6 bg-white">
+                                        <div class="flex items-center justify-between mb-4">
+                                            <h3 class="text-lg font-semibold text-gray-900">Document 2</h3>
+                                            <span class="text-xs bg-purple-100 text-purple-700 px-3 py-1 rounded-full">
+                                                {{ comparisonResult.document2?.type || 'Unknown' }}
+                                            </span>
+                                        </div>
+                                        <div class="space-y-3">
+                                            <div>
+                                                <label class="text-xs text-gray-500 uppercase">Filename</label>
+                                                <p class="text-sm font-medium text-gray-900">{{ comparisonResult.document2?.filename }}</p>
+                                            </div>
+                                            <div *ngIf="comparisonResult.document2?.confidence">
+                                                <label class="text-xs text-gray-500 uppercase">Confidence</label>
+                                                <p class="text-sm text-gray-900">{{ (comparisonResult.document2.confidence * 100).toFixed(1) }}%</p>
+                                            </div>
+                                            <div class="flex gap-2 pt-3">
+                                                <button class="flex-1 px-3 py-2 bg-lime-600 text-white text-sm rounded hover:bg-lime-700 transition-colors"
+                                                        (click)="downloadDocument(comparisonResult.document2?.id, comparisonResult.document2?.filename)"
+                                                        [disabled]="!comparisonResult.document2?.id">
+                                                    <i class="pi pi-download mr-2"></i> Download
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- AI Summary (Moved to Top) -->
+                                <div class="border-1 border-neutral-150 rounded-lg p-6 bg-gradient-to-r from-lime-50 to-white shadow-sm">
+                                    <div class="flex items-start gap-4">
+                                        <div class="flex-shrink-0 w-12 h-12 bg-lime-500 rounded-full flex items-center justify-center">
+                                            <i class="pi pi-sparkles text-white text-xl"></i>
+                                        </div>
+                                        <div class="flex-1">
+                                            <h3 class="text-lg font-semibold text-gray-900 mb-2">
+                                                AI-Powered Analysis
+                                            </h3>
+                                            <p class="text-gray-700 leading-relaxed">{{ comparisonResult.aiSummary }}</p>
+
+                                            <div *ngIf="comparisonResult.keyDifferences && comparisonResult.keyDifferences.length > 0" class="mt-4">
+                                                <h4 class="text-sm font-semibold text-gray-800 mb-2">Key Differences:</h4>
+                                                <ul class="space-y-1">
+                                                    <li *ngFor="let diff of comparisonResult.keyDifferences" class="text-sm text-gray-700 flex items-start gap-2">
+                                                        <span class="text-red-500 flex-shrink-0 mt-1">•</span>
+                                                        <span>{{ diff }}</span>
+                                                    </li>
+                                                </ul>
+                                            </div>
+
+                                            <div *ngIf="comparisonResult.recommendations && comparisonResult.recommendations.length > 0" class="mt-4">
+                                                <h4 class="text-sm font-semibold text-gray-800 mb-2">Recommendations:</h4>
+                                                <ul class="space-y-1">
+                                                    <li *ngFor="let rec of comparisonResult.recommendations" class="text-sm text-gray-700 flex items-start gap-2">
+                                                        <span class="text-lime-600 flex-shrink-0 mt-1">✓</span>
+                                                        <span>{{ rec }}</span>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Field-by-Field Comparison (Only if fields exist) -->
+                                <div *ngIf="comparisonResult.fieldComparisons && comparisonResult.fieldComparisons.length > 0"
+                                     class="border-1 border-neutral-150 rounded-lg p-6">
+                                    <h3 class="text-lg font-semibold mb-4">Field-by-Field Comparison</h3>
+                                    <div class="space-y-2 max-h-[600px] overflow-y-auto">
+                                        <div *ngFor="let comparison of comparisonResult.fieldComparisons"
+                                             class="border-1 rounded-lg p-4"
+                                             [ngClass]="{
+                                                 'border-gray-200 bg-white': comparison.status === 'identical',
+                                                 'border-amber-200 bg-amber-50': comparison.status === 'different',
+                                                 'border-red-200 bg-red-50': comparison.status === 'missing_in_doc1' || comparison.status === 'missing_in_doc2'
+                                             }">
+                                            <div class="flex items-start justify-between">
+                                                <div class="flex-1">
+                                                    <div class="flex items-center gap-2 mb-2">
+                                                        <span class="font-semibold text-gray-900">{{ comparison.field }}</span>
+                                                        <span *ngIf="comparison.status === 'identical'" class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                                                            <i class="pi pi-check"></i> Identical
+                                                        </span>
+                                                        <span *ngIf="comparison.status === 'different'" class="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full">
+                                                            <i class="pi pi-exclamation-triangle"></i> Different
+                                                        </span>
+                                                        <span *ngIf="comparison.status === 'missing_in_doc1'" class="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">
+                                                            <i class="pi pi-times"></i> Missing in Doc 1
+                                                        </span>
+                                                        <span *ngIf="comparison.status === 'missing_in_doc2'" class="text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full">
+                                                            <i class="pi pi-times"></i> Missing in Doc 2
+                                                        </span>
+                                                    </div>
+
+                                                    <div class="grid grid-cols-2 gap-4">
+                                                        <div>
+                                                            <label class="text-xs text-gray-500 uppercase">Document 1</label>
+                                                            <div class="text-sm text-gray-900 mt-1">
+                                                                {{ formatComparisonValue(comparison.doc1Value) }}
+                                                                <span *ngIf="comparison.doc1Confidence" class="text-xs text-gray-500 ml-2">
+                                                                    ({{ (comparison.doc1Confidence * 100).toFixed(1) }}%)
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                        <div>
+                                                            <label class="text-xs text-gray-500 uppercase">Document 2</label>
+                                                            <div class="text-sm text-gray-900 mt-1">
+                                                                {{ formatComparisonValue(comparison.doc2Value) }}
+                                                                <span *ngIf="comparison.doc2Confidence" class="text-xs text-gray-500 ml-2">
+                                                                    ({{ (comparison.doc2Confidence * 100).toFixed(1) }}%)
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div *ngIf="comparison.difference" class="mt-2 text-sm text-amber-700 bg-amber-100 p-2 rounded">
+                                                        <i class="pi pi-info-circle"></i> {{ comparison.difference }}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div *ngIf="loadingComparison" class="flex justify-center py-8">
+                                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-lime-600"></div>
+                            </div>
+                        </div>
+                    </p-tabPanel>
                 </p-tabView>
             </ng-container>
         </div>
@@ -1359,9 +1637,12 @@ interface ShipmentDetail {
 export class ReleaseDetailComponent implements OnInit, OnDestroy {
     private readonly http = inject(HttpClient);
     private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
     private readonly dialogService = inject(DialogService);
     private readonly validationService = inject(ValidationService);
     private readonly primeDialogService = inject(PrimeDialogService);
+    private readonly mlJobStatusService = inject(MLJobStatusService);
+    private readonly messageService = inject(MessageService);
 
     @ViewChildren(ValidationDisplayComponent) validationDisplays!: QueryList<ValidationDisplayComponent>;
 
@@ -1382,6 +1663,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     parsedFields: Record<string, Array<{ fieldKey: string; _edit: any; _original: any; isAccepted: boolean; confidence?: number }>> = {};
     fieldsChanged: Record<string, boolean> = {};  // Track if document fields have been modified
     fieldsAccepted: Record<string, boolean> = {};  // Track if document fields have been accepted
+    cancellingDocuments = new Set<string>();  // Track documents being cancelled
     parsedTables: Record<string, Array<{ tableName: string; rows: any[]; _editRows: any[]; _originalRows: any[]; isAccepted: boolean }>> = {};
 
     documentValidationSummaries: Record<string, ValidationSummary> = {};
@@ -1415,6 +1697,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Tab management
     activeTabIndex: number = 0;
+
+    // Document Comparison
+    availableDocumentsForComparison: any[] = [];
+    selectedComparisonDocs: string[] = [];
+    comparisonResult: any = null;
+    loadingComparison = false;
 
     // Document Provision Data
     documentProvision: any = {
@@ -1583,6 +1871,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.id = this.route.snapshot.paramMap.get('id') || '';
         this.load();
         this.loadDocumentProvision();
+        this.loadAvailableDocumentsForComparison();
         this.startPolling();
 
         // Load dropdown options like Create Release
@@ -3632,6 +3921,87 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return doc?.filename || null;
     }
 
+    // ==================== CANCEL & STUCK JOB METHODS ====================
+
+    // Check if document can be cancelled
+    canCancelDocument(fieldKey: string): boolean {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc) {
+            console.log(`[Cancel Debug] No document found for fieldKey: ${fieldKey}`);
+            return false;
+        }
+
+        // Check both parseStatus and mlJobStatus for cancellable states
+        const parseStatus = (doc as any).parseStatus;
+        const mlJobStatus = (doc as any).mlJobStatus;
+
+        console.log(`[Cancel Debug] fieldKey: ${fieldKey}, docId: ${doc.id}, parseStatus: ${parseStatus}, mlJobStatus: ${mlJobStatus}`);
+
+        // Can cancel if document is Pending (waiting to start) or Processing/Parsing (in progress)
+        const canCancel = parseStatus === 'Pending' || parseStatus === 'Parsing' ||
+               mlJobStatus === 'PENDING' || mlJobStatus === 'RUNNING';
+
+        console.log(`[Cancel Debug] canCancel: ${canCancel}`);
+        return canCancel;
+    }
+
+    // Check if document is currently being cancelled
+    isCancellingDocument(fieldKey: string): boolean {
+        const doc = this.getProvisionDocument(fieldKey);
+        return doc ? this.cancellingDocuments.has(doc.id) : false;
+    }
+
+    // Check if provision document processing is stuck (> 5 minutes)
+    isProvisionDocumentStuck(fieldKey: string): boolean {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc || this.getProvisionDocumentStatus(fieldKey) !== 'Processing') return false;
+
+        const processingStartTime = (doc as any).mlProcessingStartedAt;
+        if (!processingStartTime) return false;
+
+        const elapsedMs = Date.now() - new Date(processingStartTime).getTime();
+        return elapsedMs > STUCK_JOB_WARNING_MS; // 5 minutes
+    }
+
+    // Cancel document processing
+    async cancelDocument(fieldKey: string): Promise<void> {
+        const doc = this.getProvisionDocument(fieldKey);
+        if (!doc) return;
+
+        this.cancellingDocuments.add(doc.id);
+
+        try {
+            await firstValueFrom(this.mlJobStatusService.cancelMLJob(doc.id, 'CIR'));
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Cancelled',
+                detail: 'Document processing cancelled successfully'
+            });
+
+            // Immediately update the document status locally
+            if (this.shipment?.documents) {
+                const docToUpdate = this.shipment.documents.find(d => d.id === doc.id);
+                if (docToUpdate) {
+                    (docToUpdate as any).parseStatus = 'Failed';
+                    (docToUpdate as any).mlJobStatus = 'FAILED';
+                    docToUpdate.isProcessing = false;
+                }
+            }
+
+            // Then refresh shipment data from server
+            await this.loadShipmentAsync();
+        } catch (error: any) {
+            console.error('Failed to cancel document:', error);
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: error?.error?.message || 'Failed to cancel document processing'
+            });
+        } finally {
+            this.cancellingDocuments.delete(doc.id);
+        }
+    }
+
     // ==================== MULTI-IMAGE UPLOAD METHODS ====================
 
     async onMultipleImagesSelected(event: Event, fieldKey: string): Promise<void> {
@@ -3794,5 +4164,101 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (!this.shipment?.documents) return 'Unknown';
         const doc = this.shipment.documents.find(d => d.id === documentId);
         return doc?.filename || doc?.type || 'Document';
+    }
+
+    // ==================== DOCUMENT COMPARISON METHODS ====================
+
+    /**
+     * Load documents available for comparison from this shipment
+     */
+    loadAvailableDocumentsForComparison(): void {
+        if (!this.id) {
+            console.log('[Document Comparison] No shipment ID available, skipping load');
+            return;
+        }
+
+        console.log('[Document Comparison] Loading documents for comparison for shipment:', this.id);
+        const url = `${APP_CONFIG.apiUrl}/shipments/${this.id}/documents-for-comparison`;
+        console.log('[Document Comparison] API URL:', url);
+
+        this.http
+            .get<{ data: any[] }>(url)
+            .subscribe({
+                next: (res) => {
+                    console.log('[Document Comparison] Received response:', res);
+                    // Handle nested response structure: { data: { data: [...] } }
+                    const documents = (res as any).data?.data || res.data || [];
+                    console.log('[Document Comparison] Document count:', documents.length);
+                    this.availableDocumentsForComparison = documents;
+                    console.log('[Document Comparison] Available documents set to:', this.availableDocumentsForComparison);
+                },
+                error: (err) => {
+                    console.error('[Document Comparison] Failed to load documents:', err);
+                    console.error('[Document Comparison] Error status:', err.status);
+                    console.error('[Document Comparison] Error message:', err.message);
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: 'Failed to load documents for comparison',
+                    });
+                },
+            });
+    }
+
+    /**
+     * Toggle document selection for comparison
+     */
+    toggleDocumentSelection(docId: string): void {
+        const index = this.selectedComparisonDocs.indexOf(docId);
+        if (index > -1) {
+            // Deselect
+            this.selectedComparisonDocs.splice(index, 1);
+        } else {
+            // Select (max 2)
+            if (this.selectedComparisonDocs.length < 2) {
+                this.selectedComparisonDocs.push(docId);
+            } else {
+                // Replace the first one
+                this.selectedComparisonDocs[0] = docId;
+                this.messageService.add({
+                    severity: 'info',
+                    summary: 'Selection Updated',
+                    detail: 'Maximum 2 documents can be selected. First selection was replaced.',
+                });
+            }
+        }
+    }
+
+    /**
+     * Compare the selected documents
+     */
+    compareSelectedDocuments(): void {
+        if (this.selectedComparisonDocs.length !== 2) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Warning',
+                detail: 'Please select exactly 2 documents to compare',
+            });
+            return;
+        }
+
+        // Navigate to comparison view
+        this.router.navigate(['/release/compare'], {
+            queryParams: {
+                shipmentId: this.id,
+                doc1: this.selectedComparisonDocs[0],
+                doc2: this.selectedComparisonDocs[1],
+            },
+        });
+    }
+
+    /**
+     * Format comparison value for display
+     */
+    formatComparisonValue(value: any): string {
+        if (value === null || value === undefined) return 'Not specified';
+        if (value instanceof Date) return new Date(value).toLocaleDateString();
+        if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+        return String(value);
     }
 }

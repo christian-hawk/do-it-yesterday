@@ -14,6 +14,9 @@ export class FinishedProductSpecificationDocumentEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @Column({ type: 'uuid', name: 'product_id' })
     productId: string;
 

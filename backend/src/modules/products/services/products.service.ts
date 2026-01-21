@@ -18,7 +18,11 @@ import { S3Service } from '@qc/modules/common/services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import { OrganizationType, SizeUnit } from '@qc/shared/enums';
+import { ConfigService } from '@nestjs/config';
+import { SFNClient, StopExecutionCommand } from '@aws-sdk/client-sfn';
 import { calculateSimilarity, normalizeString } from '@qc/modules/shipments/utils/fuzzy-matching.util';
+import { NotificationService } from '@qc/modules/notifications/services';
+import { NotificationCategory, NotificationPriority, NotificationType } from '@qc/modules/notifications/enums';
 
 @Injectable()
 export class ProductService {
@@ -30,18 +34,18 @@ export class ProductService {
         type: OrganizationType;
         isPrimaryDefault?: boolean;
     }> = [
-        { field: 'api_sites', type: OrganizationType.API_SITE },
-        { field: 'fabricators', type: OrganizationType.FABRICATOR },
-        { field: 'primary_packagers', type: OrganizationType.PRIMARY_PACKAGER, isPrimaryDefault: true },
-        { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
-        { field: 'labellers', type: OrganizationType.LABELLER },
-        { field: 'finished_product_testers', type: OrganizationType.TESTER, isPrimaryDefault: true },
-        { field: 'identity_testers', type: OrganizationType.TESTER },
-        { field: 'microbial_testers', type: OrganizationType.TESTER },
-        { field: 'canadian_labs', type: OrganizationType.TESTER },
-        { field: 'confirmatory_testers', type: OrganizationType.TESTER },
-        { field: 'stability_testers', type: OrganizationType.TESTER },
-    ];
+            { field: 'api_sites', type: OrganizationType.API_SITE },
+            { field: 'fabricators', type: OrganizationType.FABRICATOR },
+            { field: 'primary_packagers', type: OrganizationType.PRIMARY_PACKAGER, isPrimaryDefault: true },
+            { field: 'secondary_packagers', type: OrganizationType.SECONDARY_PACKAGER },
+            { field: 'labellers', type: OrganizationType.LABELLER },
+            { field: 'finished_product_testers', type: OrganizationType.TESTER, isPrimaryDefault: true },
+            { field: 'identity_testers', type: OrganizationType.TESTER },
+            { field: 'microbial_testers', type: OrganizationType.TESTER },
+            { field: 'canadian_labs', type: OrganizationType.TESTER },
+            { field: 'confirmatory_testers', type: OrganizationType.TESTER },
+            { field: 'stability_testers', type: OrganizationType.TESTER },
+        ];
 
     constructor(
         private readonly productRepository: ProductRepository,
@@ -51,9 +55,11 @@ export class ProductService {
         private readonly approvedCarrierDocumentsRepository: ApprovedCarrierDocumentsRepository,
         private readonly s3Service: S3Service,
         private readonly mlPipelineService: MLPipelineService,
+        private readonly configService: ConfigService,
+        private readonly notificationService: NotificationService,
         @InjectRepository(ProductOrganizationRoleEntity)
         private readonly productOrganizationRoleRepository: Repository<ProductOrganizationRoleEntity>,
-    ) {}
+    ) { }
 
     /**
      * Creates a new product record.
@@ -64,8 +70,13 @@ export class ProductService {
      */
     async create(data: Partial<ProductEntity>): Promise<ProductEntity> {
         try {
-            const product = this.productRepository.create(data);
-            return await this.productRepository.save(product);
+            const { clientInformationRecordId, ...productData } = data as any;
+
+            const product = this.productRepository.create(productData as any) as unknown as ProductEntity;
+            const saved = (await this.productRepository.save(product as any)) as unknown as ProductEntity;
+
+            await this.setClientInformationRecordLink(saved.id, clientInformationRecordId);
+            return await this.findOne(saved.id);
         } catch (error) {
             // Handle unique constraint violation for product name
             if (error.code === '23505' && error.detail?.includes('product_name')) {
@@ -73,6 +84,75 @@ export class ProductService {
             }
             throw error;
         }
+    }
+
+    private async setClientInformationRecordLink(productId: string, clientInformationRecordId?: string): Promise<void> {
+        if (!clientInformationRecordId) {
+            return;
+        }
+
+        const clientRows = await this.productRepository.manager.query(
+            `SELECT id
+             FROM client_information_records
+             WHERE id = $1
+               AND deleted_at IS NULL
+             LIMIT 1`,
+            [clientInformationRecordId],
+        );
+        if (!clientRows?.[0]?.id) {
+            throw new BadRequestException('Client record not found');
+        }
+
+        const existingRows = await this.productRepository.manager.query(
+            `SELECT client_information_record_id AS "clientInformationRecordId"
+             FROM client_information_record_products
+             WHERE product_id = $1
+             LIMIT 1`,
+            [productId],
+        );
+
+        if (existingRows?.length > 0) {
+            await this.productRepository.manager.query(
+                `UPDATE client_information_record_products
+                 SET client_information_record_id = $1
+                 WHERE product_id = $2`,
+                [clientInformationRecordId, productId],
+            );
+            return;
+        }
+
+        await this.productRepository.manager.query(
+            `INSERT INTO client_information_record_products (client_information_record_id, product_id)
+             VALUES ($1, $2)`,
+            [clientInformationRecordId, productId],
+        );
+    }
+
+    private async attachClientInformationRecord(product: ProductEntity): Promise<ProductEntity> {
+        if (!product?.id) {
+            return product;
+        }
+
+        const rows = await this.productRepository.manager.query(
+            `SELECT
+                cir.id AS "clientInformationRecordId",
+                cir.client_name AS "clientName"
+             FROM client_information_record_products cirp
+             INNER JOIN client_information_records cir
+                ON cir.id = cirp.client_information_record_id
+                AND cir.deleted_at IS NULL
+             WHERE cirp.product_id = $1
+             LIMIT 1`,
+            [product.id],
+        );
+
+        const clientInformationRecordId = rows?.[0]?.clientInformationRecordId;
+        const clientName = rows?.[0]?.clientName;
+        return {
+            ...(product as any),
+            clientInformationRecordId: clientInformationRecordId || undefined,
+            clientName: clientName || undefined,
+        } as any;
     }
 
     private async processProcessValidations(validations: any[], productId: string, manager: any): Promise<void> {
@@ -206,7 +286,7 @@ export class ProductService {
             throw new NotFoundException(`Product with ID "${id}" not found`);
         }
 
-        return product;
+        return await this.attachClientInformationRecord(product);
     }
 
     async getApprovedCarriers(productId: string): Promise<any[]> {
@@ -529,9 +609,14 @@ export class ProductService {
      * @throws {NotFoundException} When product with the specified ID is not found
      */
     async update(id: string, data: Partial<ProductEntity>): Promise<ProductEntity> {
+        const { clientInformationRecordId, ...productData } = data as any;
+
         const product = await this.findOne(id);
-        Object.assign(product, data);
-        return await this.productRepository.save(product);
+        Object.assign(product, productData);
+        const saved = (await this.productRepository.save(product as any)) as unknown as ProductEntity;
+
+        await this.setClientInformationRecordLink(id, clientInformationRecordId);
+        return await this.findOne(saved.id);
     }
 
     /**
@@ -565,13 +650,14 @@ export class ProductService {
     /**
      * Process and store MPD document - upload to S3 and send to ML pipeline
      */
-    async processAndStoreDocument(file: Express.Multer.File | undefined): Promise<any> {
+    async processAndStoreDocument(uploadedBy: string, file: Express.Multer.File | undefined): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
 
         // Create document record first
         const doc = await this.mpdDocumentsRepository.save({
+            uploadedBy,
             type: 'MasterProductDatabase',
             filename: file.originalname,
             mimeType: file.mimetype,
@@ -656,24 +742,69 @@ export class ProductService {
 
         // Handle FAILED status
         if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            const extractedErrorMessage =
+                this.extractMlErrorMessage(payload.errorMessage || payload.rejectionReason) ||
+                'Processing failed. Please try again.';
+
+            const alreadyFailedOnce =
+                ((doc as any).mlJobStatus === 'FAILED' || (doc as any).mlJobStatus === 'REJECTED') &&
+                !!(doc as any).mlProcessingCompletedAt;
+
+            if (alreadyFailedOnce) {
+                this.logger.warn(
+                    `Duplicate failure callback ignored for MPD document ${documentId} (status=${payload.status})`,
+                );
+                return {
+                    status: 'failed',
+                    message: (doc as any).mlErrorMessage || extractedErrorMessage,
+                };
+            }
+
             await this.mpdDocumentsRepository.update(
                 { id: documentId } as any,
                 {
                     parseStatus: 'Failed',
                     mlJobStatus: payload.status,
                     mlProcessingCompletedAt: new Date(),
-                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                    mlErrorMessage: extractedErrorMessage,
                 } as any,
             );
 
+            if ((doc as any).uploadedBy) {
+                await this.createNotification((doc as any).uploadedBy, {
+                    type:
+                        payload.status === 'REJECTED'
+                            ? NotificationType.DOCUMENT_PROCESSING_REJECTED
+                            : NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: `Document processing ${payload.status === 'REJECTED' ? 'rejected' : 'failed'} (MPD)`,
+                    message: `${doc.filename} • ${extractedErrorMessage}`,
+                    actionUrl: '/mpd/products',
+                    metadata: { entityType: 'MPD', documentId, mlJobId: doc.mlJobId, status: payload.status },
+                });
+                console.log(`Notification created for MPD document ${documentId}: ${extractedErrorMessage}`);
+            }
+
             this.logger.error(
-                `ML processing failed for MPD document ${documentId}: ${payload.errorMessage || payload.rejectionReason}`,
+                `ML processing failed for MPD document ${documentId}: ${extractedErrorMessage}`,
             );
-            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+            return { status: 'failed', message: extractedErrorMessage };
         }
 
         // Handle COMPLETED status
         if (payload.status === 'COMPLETED') {
+            const alreadyCompletedOnce =
+                (doc as any).mlJobStatus === 'COMPLETED' ||
+                (doc as any).parseStatus === 'Parsed' ||
+                !!(doc as any).parsedAt;
+
+            if (alreadyCompletedOnce) {
+                this.logger.warn(`Duplicate completed callback ignored for MPD document ${documentId}`);
+                return {
+                    status: 'success',
+                    confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                };
+            }
+
             try {
                 // Download extracted data from S3
                 if (!payload.resultUrl) {
@@ -700,6 +831,16 @@ export class ProductService {
                     } as any,
                 );
 
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                        title: 'Document processing completed (MPD)',
+                        message: `${doc.filename}`,
+                        actionUrl: '/mpd/products',
+                        metadata: { entityType: 'MPD', documentId, mlJobId: doc.mlJobId, status: 'COMPLETED', confidence: payload.confidence },
+                    });
+                }
+
                 this.logger.log(`Successfully processed ML callback for MPD document ${documentId}`);
 
                 return {
@@ -719,11 +860,97 @@ export class ProductService {
                     } as any,
                 );
 
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                        title: 'Document processing failed (MPD)',
+                        message: `${doc.filename} • We couldn\'t save extracted data. Please retry import or contact support.`,
+                        actionUrl: '/mpd/products',
+                        metadata: { entityType: 'MPD', documentId, mlJobId: doc.mlJobId, status: 'FAILED', errorMessage: error.message },
+                    });
+                }
+
                 throw error;
             }
         }
 
         return { status: 'unknown' };
+    }
+
+    private tryParseJson(value: string): any | null {
+        try {
+            return JSON.parse(value);
+        } catch {
+            return null;
+        }
+    }
+
+    private extractMlErrorMessage(raw: unknown): string | undefined {
+        if (!raw) {
+            return undefined;
+        }
+
+        if (typeof raw === 'string') {
+            const trimmed = raw.trim();
+
+            const asJson = this.tryParseJson(trimmed);
+            if (asJson && typeof asJson.errorMessage === 'string') {
+                return asJson.errorMessage;
+            }
+
+            const firstBrace = trimmed.indexOf('{');
+            const lastBrace = trimmed.lastIndexOf('}');
+            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+                const jsonSlice = trimmed.slice(firstBrace, lastBrace + 1);
+                const parsed = this.tryParseJson(jsonSlice);
+                if (parsed && typeof parsed.errorMessage === 'string') {
+                    return parsed.errorMessage;
+                }
+            }
+
+            return trimmed;
+        }
+
+        if (typeof raw === 'object') {
+            const obj = raw as Record<string, any>;
+            if (typeof obj.errorMessage === 'string') {
+                return obj.errorMessage;
+            }
+            if (typeof obj.message === 'string') {
+                return obj.message;
+            }
+        }
+
+        return undefined;
+    }
+
+    private async createNotification(
+        userId: string,
+        data: {
+            type: NotificationType;
+            title: string;
+            message: string;
+            actionUrl?: string;
+            metadata?: Record<string, any>;
+        },
+    ): Promise<void> {
+        try {
+            await this.notificationService.create({
+                userId,
+                type: data.type,
+                category: NotificationCategory.DOCUMENT_WORKFLOW,
+                priority:
+                    data.type === NotificationType.DOCUMENT_PROCESSING_COMPLETED
+                        ? NotificationPriority.NORMAL
+                        : NotificationPriority.HIGH,
+                title: data.title,
+                message: data.message,
+                metadata: data.metadata,
+                actionUrl: data.actionUrl,
+            });
+        } catch (error) {
+            this.logger.debug(`Skipping notification for userId=${userId}: ${error?.message || error}`);
+        }
     }
 
     /**
@@ -733,8 +960,116 @@ export class ProductService {
         return await this.mpdDocumentsRepository.findOne({ where: { id: documentId } as any });
     }
 
+    /**
+     * Cancel ML processing job for an MPD document
+     */
+    async cancelMLJob(documentId: string): Promise<any> {
+        const doc = await this.mpdDocumentsRepository.findOne({ where: { id: documentId } as any });
+
+        if (!doc) {
+            throw new NotFoundException('Document not found');
+        }
+
+        // Check if document is in a cancellable state
+        if (doc.mlJobStatus !== 'PENDING' && doc.mlJobStatus !== 'RUNNING') {
+            throw new BadRequestException(`Cannot cancel job with status: ${doc.mlJobStatus}. Only PENDING or RUNNING jobs can be cancelled.`);
+        }
+
+        if (!doc.mlJobId) {
+            throw new BadRequestException('Document has no ML job ID');
+        }
+
+        try {
+            // Stop the Step Functions execution
+            const region = this.configService.get('AWS_REGION', 'eu-central-1');
+            const endpoint = this.configService.get('AWS_ENDPOINT_URL');
+
+            const awsConfig: any = {
+                region,
+                endpoint,
+            };
+
+            // Only use explicit credentials for local development (LocalStack)
+            if (endpoint) {
+                awsConfig.credentials = {
+                    accessKeyId: this.configService.get('AWS_ACCESS_KEY_ID', 'test'),
+                    secretAccessKey: this.configService.get('AWS_SECRET_ACCESS_KEY', 'test'),
+                };
+            }
+
+            const sfnClient = new SFNClient(awsConfig);
+
+            // Get state machine ARN from config and construct execution ARN
+            const stateMachineArn = this.configService.get<string>(
+                'EXTRACTION_STATE_MACHINE_ARN',
+                'arn:aws:states:eu-central-1:000000000000:stateMachine:ocr-llm-pipeline' // LocalStack default
+            );
+
+            // Replace 'stateMachine' with 'execution' and append job ID
+            const executionArn = stateMachineArn.replace(':stateMachine:', ':execution:') + `:${doc.mlJobId}`;
+
+            const command = new StopExecutionCommand({
+                executionArn,
+                error: 'CancelledByUser',
+                cause: 'User requested cancellation',
+            });
+
+            await sfnClient.send(command);
+
+            this.logger.log(`Cancelled Step Functions execution for document ${documentId}, job ${doc.mlJobId}`);
+
+            // Update document status
+            await this.mpdDocumentsRepository.update(
+                { id: documentId } as any,
+                {
+                    mlJobStatus: 'CANCELLED',
+                    mlErrorMessage: 'Processing cancelled by user',
+                    mlProcessingCompletedAt: new Date(),
+                    parseStatus: 'Cancelled',
+                } as any,
+            );
+
+            return {
+                message: 'ML processing job cancelled successfully',
+                documentId,
+                mlJobStatus: 'CANCELLED',
+            };
+        } catch (error) {
+            this.logger.error(`Failed to cancel ML job for document ${documentId}: ${error.message}`, error.stack);
+            throw new BadRequestException(`Failed to cancel ML job: ${error.message}`);
+        }
+    }
+
+    /**
+     * Get all MPD documents with their processing status
+     */
+    async getAllDocuments(): Promise<any[]> {
+        const documents = await this.mpdDocumentsRepository.find({
+            order: { uploadedAt: 'DESC' } as any,
+        });
+
+        return documents.map((doc: any) => ({
+            id: doc.id,
+            documentId: doc.id,
+            filename: doc.filename,
+            mimeType: doc.mimeType,
+            parseStatus: doc.parseStatus,
+            mlJobStatus: doc.mlJobStatus,
+            mlJobId: doc.mlJobId,
+            mlErrorMessage: doc.mlErrorMessage,
+            confidence: doc.confidence,
+            uploadedAt: doc.uploadedAt,
+            parsedAt: doc.parsedAt,
+            mlProcessingStartedAt: doc.mlProcessingStartedAt,
+            mlProcessingCompletedAt: doc.mlProcessingCompletedAt,
+            createdAt: doc.createdAt,
+            updatedAt: doc.updatedAt,
+        }));
+    }
+
     async processAndStoreApprovedCarrierDocument(
         clientRecordId: string,
+        uploadedBy: string,
         file: Express.Multer.File | undefined,
     ): Promise<any> {
         if (!file) {
@@ -742,6 +1077,7 @@ export class ProductService {
         }
 
         const doc = await this.approvedCarrierDocumentsRepository.save({
+            uploadedBy,
             clientInformationRecordId: clientRecordId,
             type: 'ApprovedCarrier',
             filename: file.originalname,
@@ -810,6 +1146,7 @@ export class ProductService {
 
     async processAndStoreFinishedProductSpecificationDocument(
         productId: string,
+        uploadedBy: string,
         file: Express.Multer.File | undefined,
     ): Promise<any> {
         if (!file) {
@@ -820,6 +1157,7 @@ export class ProductService {
 
         const doc = await this.finishedProductSpecificationDocumentsRepository.save({
             productId,
+            uploadedBy,
             type: 'FinishedProductSpecification',
             filename: file.originalname,
             mimeType: file.mimetype,
@@ -950,16 +1288,47 @@ export class ProductService {
         }
 
         if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            const extractedErrorMessage =
+                this.extractMlErrorMessage(payload.errorMessage || payload.rejectionReason) ||
+                'Processing failed. Please try again.';
+
+            const alreadyFailedOnce =
+                ((doc as any).mlJobStatus === 'FAILED' || (doc as any).mlJobStatus === 'REJECTED') &&
+                !!(doc as any).mlProcessingCompletedAt;
+
+            if (alreadyFailedOnce) {
+                this.logger.warn(
+                    `Duplicate failure callback ignored for Finished Product Specification document ${documentId} (status=${payload.status})`,
+                );
+                return {
+                    status: 'failed',
+                    message: (doc as any).mlErrorMessage || extractedErrorMessage,
+                };
+            }
+
             await this.finishedProductSpecificationDocumentsRepository.update(
                 { id: documentId } as any,
                 {
                     parseStatus: 'Failed',
                     mlJobStatus: payload.status,
                     mlProcessingCompletedAt: new Date(),
-                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                    mlErrorMessage: extractedErrorMessage,
                 } as any,
             );
-            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+
+            if ((doc as any).uploadedBy) {
+                await this.createNotification((doc as any).uploadedBy, {
+                    type:
+                        payload.status === 'REJECTED'
+                            ? NotificationType.DOCUMENT_PROCESSING_REJECTED
+                            : NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: `Document processing ${payload.status === 'REJECTED' ? 'rejected' : 'failed'} (Finished Product Specification)`,
+                    message: `${doc.filename} • ${extractedErrorMessage}`,
+                    actionUrl: `/mpd/products/${doc.productId}?tab=specifications`,
+                    metadata: { entityType: 'FINISHED_PRODUCT_SPECIFICATION', documentId, mlJobId: doc.mlJobId, status: payload.status, productId: doc.productId },
+                });
+            }
+            return { status: 'failed', message: extractedErrorMessage };
         }
 
         if (payload.status === 'COMPLETED') {
@@ -1062,6 +1431,16 @@ export class ProductService {
                     } as any,
                 );
 
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                        title: 'Document processing completed (Finished Product Specification)',
+                        message: `${doc.filename}`,
+                        actionUrl: `/mpd/products/${doc.productId}?tab=specifications`,
+                        metadata: { entityType: 'FINISHED_PRODUCT_SPECIFICATION', documentId, mlJobId: doc.mlJobId, status: 'COMPLETED', confidence: payload.confidence, productId: doc.productId },
+                    });
+                }
+
                 return {
                     status: 'success',
                     confidence: payload.confidence,
@@ -1076,6 +1455,16 @@ export class ProductService {
                         mlErrorMessage: `Failed to process extracted data: ${error.message}`,
                     } as any,
                 );
+
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                        title: 'Document processing failed (Finished Product Specification)',
+                        message: `${doc.filename} • We couldn\'t save extracted data. Please retry import or contact support.`,
+                        actionUrl: `/mpd/products/${doc.productId}?tab=specifications`,
+                        metadata: { entityType: 'FINISHED_PRODUCT_SPECIFICATION', documentId, mlJobId: doc.mlJobId, status: 'FAILED', errorMessage: error.message, productId: doc.productId },
+                    });
+                }
                 throw error;
             }
         }
@@ -1096,16 +1485,47 @@ export class ProductService {
         }
 
         if (payload.status === 'FAILED' || payload.status === 'REJECTED') {
+            const extractedErrorMessage =
+                this.extractMlErrorMessage(payload.errorMessage || payload.rejectionReason) ||
+                'Processing failed. Please try again.';
+
+            const alreadyFailedOnce =
+                ((doc as any).mlJobStatus === 'FAILED' || (doc as any).mlJobStatus === 'REJECTED') &&
+                !!(doc as any).mlProcessingCompletedAt;
+
+            if (alreadyFailedOnce) {
+                this.logger.warn(
+                    `Duplicate failure callback ignored for Approved Carrier document ${documentId} (status=${payload.status})`,
+                );
+                return {
+                    status: 'failed',
+                    message: (doc as any).mlErrorMessage || extractedErrorMessage,
+                };
+            }
+
             await this.approvedCarrierDocumentsRepository.update(
                 { id: documentId } as any,
                 {
                     parseStatus: 'Failed',
                     mlJobStatus: payload.status,
                     mlProcessingCompletedAt: new Date(),
-                    mlErrorMessage: payload.errorMessage || payload.rejectionReason || 'ML processing failed',
+                    mlErrorMessage: extractedErrorMessage,
                 } as any,
             );
-            return { status: 'failed', message: payload.errorMessage || payload.rejectionReason };
+
+            if ((doc as any).uploadedBy) {
+                await this.createNotification((doc as any).uploadedBy, {
+                    type:
+                        payload.status === 'REJECTED'
+                            ? NotificationType.DOCUMENT_PROCESSING_REJECTED
+                            : NotificationType.DOCUMENT_PROCESSING_FAILED,
+                    title: `Document processing ${payload.status === 'REJECTED' ? 'rejected' : 'failed'} (Approved Carrier)`,
+                    message: `${doc.filename} • ${extractedErrorMessage}`,
+                    actionUrl: `/clients/records/${doc.clientInformationRecordId}`,
+                    metadata: { entityType: 'APPROVED_CARRIER', documentId, mlJobId: doc.mlJobId, status: payload.status, clientInformationRecordId: doc.clientInformationRecordId },
+                });
+            }
+            return { status: 'failed', message: extractedErrorMessage };
         }
 
         if (payload.status === 'COMPLETED') {
@@ -1130,6 +1550,16 @@ export class ProductService {
                     } as any,
                 );
 
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
+                        title: 'Document processing completed (Approved Carrier)',
+                        message: `${doc.filename}`,
+                        actionUrl: `/clients/records/${doc.clientInformationRecordId}`,
+                        metadata: { entityType: 'APPROVED_CARRIER', documentId, mlJobId: doc.mlJobId, status: 'COMPLETED', confidence: payload.confidence, clientInformationRecordId: doc.clientInformationRecordId },
+                    });
+                }
+
                 return {
                     status: 'success',
                     confidence: payload.confidence,
@@ -1144,6 +1574,16 @@ export class ProductService {
                         mlErrorMessage: `Failed to process extracted data: ${error.message}`,
                     } as any,
                 );
+
+                if ((doc as any).uploadedBy) {
+                    await this.createNotification((doc as any).uploadedBy, {
+                        type: NotificationType.DOCUMENT_PROCESSING_FAILED,
+                        title: 'Document processing failed (Approved Carrier)',
+                        message: `${doc.filename} • We couldn\'t save extracted data. Please retry import or contact support.`,
+                        actionUrl: `/clients/records/${doc.clientInformationRecordId}`,
+                        metadata: { entityType: 'APPROVED_CARRIER', documentId, mlJobId: doc.mlJobId, status: 'FAILED', errorMessage: error.message, clientInformationRecordId: doc.clientInformationRecordId },
+                    });
+                }
                 throw error;
             }
         }
@@ -1633,9 +2073,9 @@ export class ProductService {
         const batchSizesCsv =
             variant.batch_sizes && Array.isArray(variant.batch_sizes)
                 ? variant.batch_sizes
-                      .map((x: any) => String(x).trim())
-                      .filter(Boolean)
-                      .join(', ') || null
+                    .map((x: any) => String(x).trim())
+                    .filter(Boolean)
+                    .join(', ') || null
                 : null;
 
         const commentsParts: string[] = [];

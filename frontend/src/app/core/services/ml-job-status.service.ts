@@ -115,6 +115,20 @@ export class MLJobStatusService {
     }
 
     /**
+     * Cancel ML processing job for a document
+     */
+    cancelMLJob(documentId: string, entityType: EntityType): Observable<any> {
+        const endpoint =
+            entityType === 'CIR'
+                ? `${this.apiUrl}/client-information-records/documents/${documentId}/cancel`
+                : `${this.apiUrl}/products/documents/${documentId}/cancel`;
+
+        return this.http
+            .post<ResponseSingleWrapper<any>>(endpoint, {}, { withCredentials: true })
+            .pipe(map((response) => response.data));
+    }
+
+    /**
      * Start polling for in-process documents
      * Returns an observable that emits the list of in-process documents every POLL_INTERVAL
      */

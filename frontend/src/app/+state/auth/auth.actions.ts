@@ -10,6 +10,7 @@ export const loginSuccess = createAction(
         refreshToken?: string | null;
         authChallengeToken?: string | null;
         challenge?: ChallengeDto;
+        rememberMe?: boolean;
     }>(),
 );
 export const loginFailure = createAction('[Auth] Login Failure', props<{ error: string }>());

@@ -259,7 +259,7 @@ def lambda_handler(event, context):
 def download_documents_from_s3(file_url: str) -> str:
     """Download documents from S3."""
     logger.info("Downloading documents from S3", extra={"documents_key": file_url})
-    s3_service = S3Service()
+    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
     documents = s3_service.download(BUCKET_NAME, file_url)
     return documents
 
@@ -267,7 +267,7 @@ def save_documents_to_s3(documents: list[dict], key: str):
     consolidation_data = {
             'data': documents
         }
-    s3_service = S3Service()
+    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
     s3_service.upload(BUCKET_NAME, key, json.dumps(consolidation_data))
 
 def make_new_job_record(job_id: str, file_url: str, callback_url: str, schema_checksum: str, input_type: DocumentInputType):

@@ -8,6 +8,7 @@ logger = get_logger("llm_validation_task")
 
 MAX_RETRIES = 2
 BUCKET_NAME = os.environ["BUCKET_NAME"]
+ENDPOINT_URL = os.environ.get('AWS_ENDPOINT_URL')
 
 
 def format_validation_errors(errors: list[dict[str, str]]) -> str:
@@ -60,7 +61,7 @@ def lambda_handler(event: dict, context) -> dict:
     )
 
     try:
-        s3_service = S3Service()
+        s3_service = S3Service(endpoint_url=ENDPOINT_URL)
 
         logger.info(
             "Downloading LLM result from S3: %s",

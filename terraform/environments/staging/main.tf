@@ -462,7 +462,8 @@ module "ecs" {
         { name = "AWS_S3_DOCUMENTS_BUCKET", value = "${var.environment}-${var.name}-pdf-parser" },      # "dev-qc-pdf-parser"
         { name = "AWS_S3_EXPORTS_BUCKET", value = "${var.environment}-${var.name}-exports" },           # "dev-qc-exports"
         { name = "AWS_REGION", value = var.region },
-        { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] }
+        { name = "GEMINI_API_KEY", value = local.secrets["GEMINI_API_KEY"] },
+        { name = "LAMBDA_LOG_GROUP_NAMES", value = join(",", module.pdf_parser.lambda_log_group_names) }
       ]
       port_mapping = [
         {
@@ -549,13 +550,13 @@ module "shutdown_lambda" {
 
   environment_variables = {
     ENVIRONMENT_NAME = var.environment
-    SHUTDOWN_ECS  = "true"
-    SHUTDOWN_RDS  = "true"
-    SHUTDOWN_EC2  = "true"
-    SHUTDOWN_EIPS = "true"
-    SHUTDOWN_NAT  = "true"
+    SHUTDOWN_ECS  = "false"
+    SHUTDOWN_RDS  = "false"
+    SHUTDOWN_EC2  = "false"
+    SHUTDOWN_EIPS = "false"
+    SHUTDOWN_NAT  = "false"
     SHUTDOWN_VPN  = "false"
-    SHUTDOWN_ALB  = "true"
+    SHUTDOWN_ALB  = "false"
 
     R53_ZONE_ID        = "Z103878220CSPR27K8YKB"
     ECS_CLUSTER        = module.ecs.ecs_cluster_arn
