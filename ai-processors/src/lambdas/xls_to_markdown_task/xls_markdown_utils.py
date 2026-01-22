@@ -1,5 +1,6 @@
 """XLS to Markdown utility functions."""
 
+import io
 from typing import Optional
 
 import pandas as pd
@@ -14,7 +15,7 @@ def read_excel_file(file_bytes: bytes) -> pd.ExcelFile:
     Returns:
         pd.ExcelFile: ExcelFile object
     """
-    return pd.ExcelFile(file_bytes)
+    return pd.ExcelFile(io.BytesIO(file_bytes))
 
 
 def get_first_sheet_dataframe(excel_file: pd.ExcelFile) -> pd.DataFrame:
@@ -103,7 +104,7 @@ def read_dataframe_with_header(excel_file, sheet_name, header_row_index):
 
 def extract_pre_header(df: pd.DataFrame, header_row: int) -> pd.DataFrame:
     df_preheader = df.iloc[:header_row, :]
-    df_preheader = df_preheader.applymap(lambda x: x.strip() if isinstance(x, str) else x)
+    df_preheader = df_preheader.map(lambda x: x.strip() if isinstance(x, str) else x)
     df_preheader = df_preheader.replace(r'^\s*$', pd.NA, regex=True)
     df_preheader = df_preheader.dropna(axis=1, how='all')
     df_preheader = df_preheader.dropna(axis=0, how='all')
