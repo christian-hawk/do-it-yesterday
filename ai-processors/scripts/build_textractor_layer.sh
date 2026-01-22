@@ -55,8 +55,23 @@ docker run --rm --platform linux/amd64 \
         echo 'Creating layer directory structure...'
         mkdir -p /tmp/layer/python/lib/python${PYTHON_VERSION}/site-packages
 
-        echo 'Installing amazon-textract-textractor[pandas]==1.9.2...'
-        pip install -q amazon-textract-textractor[pandas]==1.9.2 \
+        echo 'Installing amazon-textract-textractor[pandas] with pinned dependencies...'
+        pip install -q \
+            amazon-textract-textractor==1.9.2 \
+            amazon-textract-caller==0.2.4 \
+            amazon-textract-response-parser==1.0.3 \
+            editdistance==0.8.1 \
+            jmespath==1.0.1 \
+            marshmallow==3.26.2 \
+            numpy==2.4.1 \
+            packaging==26.0 \
+            pandas==3.0.0 \
+            pillow==12.1.0 \
+            python-dateutil==2.9.0.post0 \
+            six==1.17.0 \
+            tabulate==0.9.0 \
+            urllib3==2.6.3 \
+            xlsxwriter==3.2.9 \
             -t /tmp/layer/python/lib/python${PYTHON_VERSION}/site-packages \
             --upgrade
 
