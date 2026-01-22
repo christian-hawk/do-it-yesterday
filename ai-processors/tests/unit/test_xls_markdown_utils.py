@@ -34,16 +34,18 @@ from src.lambdas.xls_to_markdown_task.xls_markdown_utils import (
 class TestReadExcelFile:
     """Tests for read_excel_file function."""
 
-    def test_read_excel_file_calls_pd_excelfile(self):
-        """read_excel_file must call pd.ExcelFile with bytes."""
+    def test_read_excel_file_calls_pd_excelfile_with_bytesio(self):
+        """read_excel_file must call pd.ExcelFile with BytesIO wrapper."""
         file_bytes = b'file-content'
-    
+
         with patch('src.lambdas.xls_to_markdown_task.xls_markdown_utils.pd.ExcelFile') as mock_pd_excel_file:
             mock_pd_excel_file.return_value = Mock()
-            
+
             read_excel_file(file_bytes)
-           
-            mock_pd_excel_file.assert_called_once_with(file_bytes)
+
+            mock_pd_excel_file.assert_called_once()
+            call_arg = mock_pd_excel_file.call_args[0][0]
+            assert call_arg.read() == file_bytes
 
     def test_read_excel_file_returns_excelfile_object(self):
         """read_excel_file must return ExcelFile object."""

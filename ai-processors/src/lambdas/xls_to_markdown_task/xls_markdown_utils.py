@@ -1,5 +1,6 @@
 """XLS to Markdown utility functions."""
 
+import io
 from typing import Optional
 
 import pandas as pd
@@ -14,7 +15,7 @@ def read_excel_file(file_bytes: bytes) -> pd.ExcelFile:
     Returns:
         pd.ExcelFile: ExcelFile object
     """
-    return pd.ExcelFile(file_bytes)
+    return pd.ExcelFile(io.BytesIO(file_bytes))
 
 
 def get_first_sheet_dataframe(excel_file: pd.ExcelFile) -> pd.DataFrame:
