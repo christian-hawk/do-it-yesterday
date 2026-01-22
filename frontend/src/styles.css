@@ -118,3 +118,22 @@ body {
     max-width: 90vw !important;
     max-height: 90vh !important;
 }
+
+.thin-gray-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(156, 163, 175, 0.8) transparent;
+
+    &::-webkit-scrollbar {
+        height: 6px;
+        width: 1px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background-color: rgba(156, 163, 175, 0.8);
+        border-radius: 9999px;
+    }
+}

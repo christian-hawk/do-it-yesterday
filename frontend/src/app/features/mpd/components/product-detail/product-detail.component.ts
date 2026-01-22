@@ -147,8 +147,10 @@ import { Subscription } from 'rxjs';
             </div>
 
             <div class="mt-8">
-                <qc-tab-navigation [tabs]="tabs" [activeTab]="activeTab()" (tabChange)="onTabChange($event)">
-                </qc-tab-navigation>
+                <div class="overflow-x-auto thin-gray-scrollbar">
+                    <qc-tab-navigation [tabs]="tabs" [activeTab]="activeTab()" (tabChange)="onTabChange($event)">
+                    </qc-tab-navigation>
+                </div>
 
                 <div class="mt-6">
                     <qc-product-organizations-tab *ngIf="activeTab() === 'organizations'" [productId]="productId()">
