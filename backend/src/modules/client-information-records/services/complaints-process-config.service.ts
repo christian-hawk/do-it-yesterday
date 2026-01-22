@@ -10,7 +10,7 @@ interface SopRelationshipDto {
     sopId?: string;
     relationshipId?: string;
     _isNew?: boolean;
-    [key: string]: any; 
+    [key: string]: any;
 }
 
 interface CreateComplaintsConfigData extends Partial<ComplaintsProcessConfigEntity> {
@@ -184,11 +184,28 @@ export class ComplaintsProcessConfigService {
 
         // Create new relationships
         for (const sopRel of sops) {
-            const relationship = queryRunner.manager.create(ComplaintsProcessConfigSopEntity, {
-                complaintsProcessConfigId: configId,
-                sopId: sopRel.sopId,
-            });
-            await queryRunner.manager.save(relationship);
+            let sopId = sopRel.sopId || sopRel?.sop?.id;
+
+            if (sopRel._isNew || (typeof (sopRel as any).id === 'string' && (sopRel as any).id.startsWith('temp-'))) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+
+                const newSop = queryRunner.manager.create(SopEntity, sopData);
+                const savedSop = await queryRunner.manager.save(newSop);
+                sopId = savedSop.id;
+            } else if (sopId) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+                if (Object.keys(sopData).length > 0) {
+                    await queryRunner.manager.update(SopEntity, sopId, sopData);
+                }
+            }
+
+            if (sopId) {
+                const relationship = queryRunner.manager.create(ComplaintsProcessConfigSopEntity, {
+                    complaintsProcessConfigId: configId,
+                    sopId,
+                });
+                await queryRunner.manager.save(relationship);
+            }
         }
     }
 
@@ -203,41 +220,65 @@ export class ComplaintsProcessConfigService {
             where: { complaintsProcessConfigId: configId },
         });
 
-        const currentSopIds = new Set(currentRelationships.map(rel => rel.sopId));
+        const deletedSet = new Set(
+            (deletedSopIds || []).filter((x) => typeof x === 'string' && x.trim().length > 0),
+        );
 
-        if (deletedSopIds && deletedSopIds.length > 0) {
-            const relationshipsToDelete = currentRelationships.filter(rel =>
-                deletedSopIds.includes(rel.sopId)
-            );
+        if (sops === undefined) {
+            if (deletedSet.size > 0) {
+                const relationshipIdsToDelete = currentRelationships
+                    .filter((rel) => deletedSet.has(rel.sopId))
+                    .map((rel) => rel.id);
+                if (relationshipIdsToDelete.length > 0) {
+                    await queryRunner.manager.delete(ComplaintsProcessConfigSopEntity, relationshipIdsToDelete);
+                }
+            }
+            return;
+        }
 
-            if (relationshipsToDelete.length > 0) {
-                const idsToDelete = relationshipsToDelete.map(rel => rel.id);
-                await queryRunner.manager.delete(ComplaintsProcessConfigSopEntity, idsToDelete);
+        const desiredSopIds = new Set<string>();
+        for (const sopRel of sops) {
+            let sopId = sopRel.sopId || sopRel?.sop?.id;
 
-                relationshipsToDelete.forEach(rel => currentSopIds.delete(rel.sopId));
+            if (sopRel._isNew || (typeof (sopRel as any).id === 'string' && (sopRel as any).id.startsWith('temp-'))) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+                const newSop = queryRunner.manager.create(SopEntity, sopData);
+                const savedSop = await queryRunner.manager.save(newSop);
+                sopId = savedSop.id;
+            } else if (sopId) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+                if (Object.keys(sopData).length > 0) {
+                    await queryRunner.manager.update(SopEntity, sopId, sopData);
+                }
+            }
+
+            if (sopId && !deletedSet.has(sopId)) {
+                desiredSopIds.add(sopId);
             }
         }
 
-        if (sops && sops.length > 0) {
-            for (const sopRel of sops) {
-                let sopId = sopRel.sopId;
+        const relationshipIdsToDelete = currentRelationships
+            .filter((rel) => deletedSet.has(rel.sopId) || !desiredSopIds.has(rel.sopId))
+            .map((rel) => rel.id);
+        const relationshipIdsToDeleteSet = new Set(relationshipIdsToDelete);
+        if (relationshipIdsToDelete.length > 0) {
+            await queryRunner.manager.delete(ComplaintsProcessConfigSopEntity, relationshipIdsToDelete);
+        }
 
-                if (sopRel._isNew) {
-                    const { _isNew, relationshipId, id, ...sopData } = sopRel;
+        const remainingSopIds = new Set(
+            currentRelationships
+                .filter((rel) => !relationshipIdsToDeleteSet.has(rel.id))
+                .map((rel) => rel.sopId),
+        );
 
-                    const newSop = queryRunner.manager.create(SopEntity, sopData);
-                    const savedSop = await queryRunner.manager.save(newSop);
-                    sopId = savedSop.id;
-                }
-
-                if (sopId && !currentSopIds.has(sopId)) {
-                    const relationship = queryRunner.manager.create(ComplaintsProcessConfigSopEntity, {
-                        complaintsProcessConfigId: configId,
-                        sopId: sopId,
-                    });
-                    await queryRunner.manager.save(relationship);
-                    currentSopIds.add(sopId);
-                }
+        for (const sopId of desiredSopIds) {
+            if (!remainingSopIds.has(sopId)) {
+                const relationship = queryRunner.manager.create(ComplaintsProcessConfigSopEntity, {
+                    complaintsProcessConfigId: configId,
+                    sopId,
+                });
+                await queryRunner.manager.save(relationship);
+                remainingSopIds.add(sopId);
             }
         }
     }

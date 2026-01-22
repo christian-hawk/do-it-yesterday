@@ -494,11 +494,7 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
 
         this.warehouseContacts = this.buildInitialWarehouseContacts();
         this.form.patchValue({
-            contacts: this.warehouseContacts.map((c) => ({
-                contactId: c.id,
-                roleDescription: c.roleDescription,
-                context: c.context,
-            })),
+            contacts: this.buildWarehouseContactsPayload(),
         });
 
         this.emitFormChange();
@@ -609,11 +605,36 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         }
 
         this.form.patchValue({
-            contacts: this.warehouseContacts.map((c) => ({
-                contactId: c.id,
-                roleDescription: c.roleDescription,
-                context: c.context,
-            })),
+            contacts: this.buildWarehouseContactsPayload(),
+        });
+
+        this.formChange.emit(this.form.value);
+        this.validationChange.emit(this.isValid);
+    }
+    onWarehouseContactCreated(contact: any): void {
+
+        const contactData = {
+            ...contact,
+            id: '',
+            _isNew: true,
+        };
+
+        this.form.patchValue({
+            warehouseContactId: '',
+        });
+
+
+        const formData = this.form.value;
+        formData.newContact = contactData;
+        formData._isNew = !formData.id;
+
+        this.formChange.emit(formData);
+        this.validationChange.emit(this.isValid);
+    }
+
+    onWarehouseContactCleared(): void {
+        this.form.patchValue({
+            contacts: this.buildWarehouseContactsPayload(),
         });
         this.emitFormChange();
     }
@@ -621,13 +642,42 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
     onWarehouseContactRemoved(contactId: string): void {
         this.warehouseContacts = this.warehouseContacts.filter((c) => c.id !== contactId);
         this.form.patchValue({
-            contacts: this.warehouseContacts.map((c) => ({
-                contactId: c.id,
-                roleDescription: c.roleDescription,
-                context: c.context,
-            })),
+            contacts: this.buildWarehouseContactsPayload(),
         });
         this.emitFormChange();
+    }
+
+    private buildWarehouseContactsPayload(): any[] {
+        return (this.warehouseContacts || [])
+            .filter((c: any) => c?.id)
+            .map((c: any) => {
+                const isTemp = typeof c.id === 'string' && c.id.startsWith('temp-');
+                const isNew = !!c._isNew || isTemp;
+
+                if (isNew) {
+                    return {
+                        id: c.id,
+                        _isNew: true,
+                        fullName: c.fullName,
+                        positionTitle: c.positionTitle,
+                        email: c.email,
+                        phone: c.phone,
+                        roleDescription: c.roleDescription,
+                        context: c.context,
+                    };
+                }
+
+                return {
+                    contactId: c.id,
+                    _isUpdated: !!c._isUpdated,
+                    fullName: c.fullName,
+                    positionTitle: c.positionTitle,
+                    email: c.email,
+                    phone: c.phone,
+                    roleDescription: c.roleDescription,
+                    context: c.context,
+                };
+            });
     }
 
     private emitFormChange(): void {
@@ -636,10 +686,6 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
         this.validationChange.emit(isValid);
     }
 
-    /**
-     * Validates the form before submission
-     * @returns boolean indicating if the form is valid
-     */
     validateFormBeforeSubmission(): boolean {
         Object.keys(this.form.controls).forEach((key) => {
             const control = this.form.get(key);
@@ -653,7 +699,8 @@ export class WarehouseDetailsFormComponent extends BaseFormComponent implements 
             this.form.get('warehouseName')?.value ||
             this.form.get('warehouseAddress')?.value ||
             this.form.get('warehouseWebsite')?.value ||
-            (Array.isArray(this.form.get('contacts')?.value) && this.form.get('contacts')?.value.length > 0);
+            this.form.get('warehouseContactId')?.value;
+        (Array.isArray(this.form.get('contacts')?.value) && this.form.get('contacts')?.value.length > 0);
 
         if (hasData) {
             const requiredFields = ['organizationId', 'warehouseName', 'storageType'];

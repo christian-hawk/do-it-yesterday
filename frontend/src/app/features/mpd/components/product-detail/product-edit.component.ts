@@ -269,12 +269,16 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
             batchRecords: draftData?.localBatchRecords || [],
             deviations: draftData?.localDeviations || [],
             changeControlForms: draftData?.localChangeControlForms || [],
+            preservatives: draftData?.localPreservatives || [],
+            processValidations: draftData?.localProcessValidations || [],
+            approvedCarriers: draftData?.localApprovedCarriers || [],
         };
 
         if (versionConfig.targetVersion) {
             updateData.targetVersionMajor = versionConfig.targetVersion.major;
             updateData.targetVersionMinor = versionConfig.targetVersion.minor;
         }
+
 
         this.productService.bulkUpdateProduct(this.productId(), updateData).subscribe({
             next: (product) => {

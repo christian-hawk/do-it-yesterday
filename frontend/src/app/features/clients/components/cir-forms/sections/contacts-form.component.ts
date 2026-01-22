@@ -300,7 +300,7 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.populateFormFromContact(contactWithRole);
         this.validationChange.emit(this.isFormValid());
 
-        this.contactCreated.emit(contact);
+        this.contactCreated.emit(contactWithRole);
     }
 
     onContactCreated(contact: ContactWithRole): void {
@@ -314,7 +314,7 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.validationChange.emit(this.isFormValid());
 
         // Emit for deferred save in bulk update
-        this.contactCreated.emit(contact);
+        this.contactCreated.emit(contactWithRole);
     }
 
     onContactUpdated(contact: ContactWithRole): void {
@@ -326,9 +326,8 @@ export class ContactsFormComponent extends BaseFormComponent implements OnInit {
         this.populateFormFromContact(contactWithRole);
         this.mode.set(ContactMode.DISPLAY);
         this.validationChange.emit(this.isFormValid());
-
         // Emit for deferred save in bulk update
-        this.contactUpdated.emit(contact);
+        this.contactUpdated.emit(contactWithRole);
     }
 
     onFormValidityChange(isValid: boolean): void {

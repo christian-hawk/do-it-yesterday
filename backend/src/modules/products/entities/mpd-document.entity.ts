@@ -14,9 +14,6 @@ export class MpdDocumentEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
-    uploadedBy: string | null;
-
     @Column({ type: 'varchar', name: 'type' })
     type: string;
 

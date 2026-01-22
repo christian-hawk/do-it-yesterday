@@ -51,7 +51,7 @@ import { RegulatoryDetailsFormComponent } from '../sections/regulatory-details-f
 @Component({
     selector: 'qc-create-cir-container',
     standalone: true,
-    providers: [MessageService, DialogService, ConfirmationService],
+    providers: [MessageService, ConfirmationService, DialogService],
     styles: [
         `
             @keyframes highlight {
@@ -771,25 +771,33 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             ...(organization.id ? { _isUpdated: true } : { _isNew: true }),
         };
         this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
-        const recordId = this.editingRecordId();
-        if (recordId) {
-            this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
-                next: () => { },
-                error: (error) => { },
-            });
-        }
+        // const recordId = this.editingRecordId();
+        // if (recordId) {
+        //     this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
+        //         next: () => { },
+        //         error: (error) => { },
+        //     });
+        // }
 
-        this.triggerAutoSave();
+        // this.triggerAutoSave();
     }
 
     onOrganizationUpdated(sectionId: string, organization: any): void {
-        this.formManagerService.updateSectionData(sectionId, organization);
-
-        this.triggerAutoSave();
+        const organizationWithContacts = {
+            ...organization,
+            _isUpdated: true,
+            _justAssociated: false,
+        };
+        console.log('organizationWithContacts', organizationWithContacts);
+        this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
     }
 
     onProductSelected(sectionId: string, product: any): void {
-        this.formManagerService.updateSectionData(sectionId, product);
+        const productWithFlag = {
+            ...product,
+            _justAssociated: true
+        };
+        this.formManagerService.updateSectionData(sectionId, productWithFlag);
     }
 
     onProductCreated(sectionId: string, product: any): void {
@@ -987,90 +995,16 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     }
 
     async removeSection(index: number): Promise<void> {
-        this.confirmationService.confirm({
-            message: 'Are you sure you want to remove this section?',
-            header: 'Confirm',
-            icon: 'pi pi-exclamation-triangle',
-            accept: async () => {
-                const sectionToRemove = this.dynamicSections()[index];
-                const sectionData = this.formManagerService.getSectionData(sectionToRemove.id);
-                const clientRecordId = this.editingRecordId();
+        this.sectionOperationsService.removeSection(index);
 
-                if (sectionData?.id && clientRecordId) {
-                    try {
-                        await this.deleteSectionFromDatabase(sectionToRemove.id, sectionData.id, clientRecordId);
-                    } catch (error) {
-                        this.messageService.add({
-                            severity: 'error',
-                            summary: 'Error',
-                            detail: 'Failed to delete section. Please try again.',
-                            life: 5000,
-                        });
-                        return;
-                    }
-                }
-
-                this.sectionOperationsService.removeSection(index);
-
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Success',
-                    detail: 'Section removed successfully.',
-                    life: 3000,
-                });
-            },
+        this.messageService.add({
+            severity: 'success',
+            summary: 'Success',
+            detail: 'Section removed successfully.',
+            life: 3000,
         });
     }
 
-    private async deleteSectionFromDatabase(
-        sectionId: string,
-        configId: string,
-        clientRecordId: string,
-    ): Promise<void> {
-        if (sectionId.startsWith('contacts')) {
-            const entityContacts = await this.clientRecordsService
-                .getEntityContacts(clientRecordId, 'CLIENT_RECORD')
-                .toPromise();
-            if (entityContacts) {
-                const entityContactToRemove = entityContacts.find((ec) => ec.contactId === configId);
-                if (entityContactToRemove) {
-                    await this.clientRecordsService.deleteEntityContact(entityContactToRemove.id).toPromise();
-                }
-            }
-        } else if (sectionId.startsWith('complaints-process')) {
-            await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('recall-process')) {
-            await this.clientRecordsService.deleteRecallProcessConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('disposition-process')) {
-            await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('pv-process')) {
-            await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('regulatory-details')) {
-            await this.clientRecordsService.deleteRegulatoryDetails(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('temp-excursion-post-release')) {
-            await this.clientRecordsService.deleteTempExcursionPostReleaseConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('returns-process')) {
-            await this.clientRecordsService.deleteReturnsProcessConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('destruction-process')) {
-            await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('hc-lot-release')) {
-            await this.clientRecordsService.deleteHCLotReleaseConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('medical-device-release')) {
-            await this.clientRecordsService.deleteMedicalDeviceReleaseConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('mandatory-problem-reporting')) {
-            await this.clientRecordsService.deleteMandatoryProblemReportingConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('shipping-process')) {
-            await this.clientRecordsService.deleteShippingProcessConfig(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('document-approvals')) {
-            await this.clientRecordsService.deleteDocumentApproval(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('warehouse-details')) {
-            await this.clientRecordsService.deleteWarehouseDetails(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('organizations')) {
-            await this.clientRecordsService.disassociateOrganization(clientRecordId, configId).toPromise();
-        } else if (sectionId.startsWith('products')) {
-            await this.clientRecordsService.disassociateProduct(clientRecordId, configId).toPromise();
-        }
-    }
 
     isSupportedSection(type: string): boolean {
         return this.sectionOperationsService.isSupportedSection(type);
@@ -1204,18 +1138,4 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         return !this.formManagerService.hasAnyChanges();
     }
 
-    private async createOrganizationContactsInDatabase(
-        organizationId: string,
-        organizationContacts: ContactWithRole[],
-    ): Promise<void> {
-        if (organizationContacts && Array.isArray(organizationContacts) && organizationContacts.length > 0) {
-            for (const contact of organizationContacts) {
-                try {
-                    await this.clientRecordsService
-                        .addContactToOrganization(organizationId, contact.id, contact.roleDescription, contact.context)
-                        .toPromise();
-                } catch (error) { }
-            }
-        }
-    }
 }

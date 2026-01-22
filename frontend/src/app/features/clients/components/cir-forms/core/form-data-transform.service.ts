@@ -196,6 +196,7 @@ export class FormDataTransformService {
                     followUpToHcContactId: configs.recall.followUpToHcContactId,
                     reportingToHcContactId: configs.recall.reportingToHcContactId,
                     notes: configs.recall.notes || '',
+                    sops: configs.recall.sops || '',
                 };
             }
 
@@ -273,6 +274,8 @@ export class FormDataTransformService {
                     reconciliationRequired: configs.complaints.reconciliationRequired || false,
                     reconciliationFrequency: configs.complaints.reconciliationFrequency || '',
                     investigationReportFrom: configs.complaints.investigationReportFrom || '',
+                    investigationReportDueDays: configs.complaints.investigationReportDueDays || 0,
+                    zenProjectDueDays: configs.complaints.zenProjectDueDays || 0,
                     notes: configs.complaints.notes || '',
                     sops: configs.complaints.sops || [],
                 };

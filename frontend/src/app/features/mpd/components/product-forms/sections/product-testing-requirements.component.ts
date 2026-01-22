@@ -110,7 +110,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     @Input() localRequirements: ProductTestingRequirementsResponseDto[] = [];
     @Input() serverRequirements: ProductTestingRequirementsResponseDto[] = [];
     @Input() loading: boolean = false;
-
+    @Input() deferSave: boolean = false;
     @Output() localRequirementAdded = new EventEmitter<ProductTestingRequirementsResponseDto>();
     @Output() localRequirementRemoved = new EventEmitter<string>();
     @Output() serverRequirementAdded = new EventEmitter<ProductTestingRequirementsResponseDto>();
@@ -132,6 +132,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     ngOnChanges(changes: SimpleChanges): void {
         if (
             changes['isCreateMode'] ||
+            changes['deferSave'] ||
             changes['localRequirements'] ||
             changes['serverRequirements']
         ) {
@@ -145,7 +146,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     }
 
     private syncDisplayedRequirements(): void {
-        const next = this.isCreateMode ? this.localRequirements : this.serverRequirements;
+        const next = this.isCreateMode || this.deferSave ? this.localRequirements : this.serverRequirements;
         this.displayedRequirements.set([...(Array.isArray(next) ? next : [])]);
     }
 
@@ -163,7 +164,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
         const componentInstance = dialogRef.componentInstance! as AddTestingRequirementDialogComponent;
 
         componentInstance.testingRequirementAdded.subscribe((data: TestingRequirementData) => {
-            if (this.isCreateMode || !this.productId) {
+            if (this.isCreateMode || this.deferSave || !this.productId) {
                 const newTestingRequirement: ProductTestingRequirementsResponseDto = {
                     id: 'temp-' + Date.now(),
                     productId: this.productId || '',
@@ -272,6 +273,26 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     current.map((r) => (r.id === updatedRequirement.id ? updatedRequirement : r)),
                 );
                 dialogRef.close();
+            } else if (this.deferSave) {
+                const updatedRequirement: ProductTestingRequirementsResponseDto = {
+                    ...item,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
+                    testRevision: data.testRevision || undefined,
+                    testValidation: data.testValidation || undefined,
+                    testValidationApprovalDate: data.testValidationApprovalDate || undefined,
+                    comments: data.comments || '',
+                    testingOrganizationDraft: (data as any).testingOrganizationDraft,
+                    updatedAt: new Date(),
+                };
+
+                this.localRequirementRemoved.emit(item.id);
+                this.localRequirementAdded.emit(updatedRequirement);
+                this.displayedRequirements.update((current) =>
+                    current.map((r) => (r.id === updatedRequirement.id ? updatedRequirement : r)),
+                );
+                dialogRef.close();
             } else if (this.productId && data.id) {
                 // In edit mode, update on server
                 const optimisticUpdated: ProductTestingRequirementsResponseDto = {
@@ -346,7 +367,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
             icon: 'pi pi-exclamation-triangle',
             acceptButtonStyleClass: 'p-button-danger',
             accept: () => {
-                if (this.isCreateMode) {
+                if (this.isCreateMode || this.deferSave) {
                     this.localRequirementRemoved.emit(id);
                     this.displayedRequirements.update((current) => current.filter((r) => r.id !== id));
                 } else if (this.productId) {

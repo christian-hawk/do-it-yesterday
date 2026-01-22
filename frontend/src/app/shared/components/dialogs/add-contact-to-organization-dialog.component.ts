@@ -93,6 +93,7 @@ export interface ContactToOrganizationData {
                     <qc-contact-form
                         [config]="{ showRoleFields: false, showContextField: false }"
                         [contact]="contactForEdit"
+                        [deferSave]="deferSave"
                         (save)="onContactCreated($event)"
                         (cancel)="cancelCreateContact()"
                     />
@@ -112,6 +113,7 @@ export interface ContactToOrganizationData {
     `,
 })
 export class AddContactToOrganizationDialogComponent extends DialogBaseComponent {
+    @Input() deferSave = false;
     @Output() contactAdded = new EventEmitter<ContactToOrganizationData>();
 
     headerTitle = 'Add Contact to Organization';

@@ -558,7 +558,6 @@ export class ClientInformationRecordsController {
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadPdf(
-        @GetCurrentUser('id') userId: string,
         @UploadedFile() file: Express.Multer.File,
         @Body() body: {
             clientRecordId?: string;

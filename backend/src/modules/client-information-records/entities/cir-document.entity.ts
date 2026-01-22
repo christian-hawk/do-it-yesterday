@@ -17,9 +17,6 @@ export class CirDocumentEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
-    uploadedBy: string | null;
-
     @Column({ type: 'uuid', nullable: true, name: 'client_information_record_id' })
     clientInformationRecordId: string | null;
 

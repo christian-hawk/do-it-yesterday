@@ -5,6 +5,7 @@ import { expand, map, reduce, catchError, switchMap, shareReplay } from 'rxjs/op
 import { APP_CONFIG } from '@environments/environment';
 import { ProductService } from './product.service';
 import { OrganizationService } from './organization.service';
+import { ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 
 import { ResponsePaginatedWrapper } from '@/app/shared/dto';
 import {
@@ -363,24 +364,36 @@ export class ClientRecordsService {
         return this.fetchAllPages<DocumentApproval>(`${this.apiUrl}/${clientRecordId}/document-approvals`);
     }
 
-    getProductOrganizationRoles(productId: string): Observable<any[]> {
+    getProductOrganizationRoles(productId: string): Observable<ProductOrganizationRoleResponseDto[]> {
         return this.http
-            .get<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`)
+            .get<{ data: ProductOrganizationRoleResponseDto[]; meta: any }>(
+                `${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`,
+            )
             .pipe(map((response) => response.data || []));
     }
 
-    getProductOrganizationRolesBatch(productIds: string[]): Observable<any[]> {
+    getProductOrganizationRolesBatch(productIds: string[]): Observable<ProductOrganizationRoleResponseDto[]> {
         return this.http
-            .post<{ data: any[]; meta: any }>(`${APP_CONFIG.apiUrl}/products/organization-roles/batch`, { productIds })
+            .post<{ data: ProductOrganizationRoleResponseDto[]; meta: any }>(
+                `${APP_CONFIG.apiUrl}/products/organization-roles/batch`,
+                { productIds },
+            )
             .pipe(map((response) => response.data || []));
     }
 
-    addProductOrganizationRole(productId: string, roleData: any): Observable<any> {
-        return this.http.post<any>(`${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`, roleData);
+    addProductOrganizationRole(productId: string, roleData: any): Observable<ProductOrganizationRoleResponseDto> {
+        return this.http.post<ProductOrganizationRoleResponseDto>(
+            `${APP_CONFIG.apiUrl}/products/${productId}/organization-roles`,
+            roleData,
+        );
     }
 
-    updateProductOrganizationRole(productId: string, roleId: string, roleData: any): Observable<any> {
-        return this.http.patch<any>(
+    updateProductOrganizationRole(
+        productId: string,
+        roleId: string,
+        roleData: any,
+    ): Observable<ProductOrganizationRoleResponseDto> {
+        return this.http.patch<ProductOrganizationRoleResponseDto>(
             `${APP_CONFIG.apiUrl}/products/${productId}/organization-roles/${roleId}`,
             roleData,
         );

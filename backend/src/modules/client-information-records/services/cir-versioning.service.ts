@@ -236,6 +236,16 @@ export class CirVersioningService {
             userId,
         );
 
+        await this.trackRegulatoryDetailsChanges(
+            changes,
+            oldData.regulatoryDetails,
+            newData.regulatoryDetails,
+            newRecordId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
         await this.trackDocumentChanges(
             changes,
             oldData.document,
@@ -331,6 +341,10 @@ export class CirVersioningService {
             { key: 'sopTrainingDeliveryElectronically', label: 'SOP Training Delivery Electronically' },
             { key: 'sopTrainingDeliveryOnsite', label: 'SOP Training Delivery Onsite' },
             { key: 'sopTrainingArrangeBy', label: 'SOP Training Arranged By' },
+            { key: 'gmpTrainingDeliveryOnsite', label: 'GMP Training Delivery Onsite' },
+            { key: 'gmpTrainingDeliveryElectronically', label: 'GMP Training Delivery Electronically' },
+            { key: 'gmpTrainingArrangeBy', label: 'GMP Training Arranged By' },
+            { key: 'clientQualityManualReferenceNumber', label: 'Client Quality Manual Reference' }
         ];
 
         for (const field of fieldsToTrack) {
@@ -461,16 +475,48 @@ export class CirVersioningService {
         for (const newOrg of newOrganizations) {
             const oldOrg = oldOrgMap.get(newOrg.id);
             if (oldOrg) {
-                if (oldOrg.name !== newOrg.name || oldOrg.type !== newOrg.type) {
+                const fieldsToTrack: Array<{ key: string; label: string }> = [
+                    { key: 'name', label: 'Name' },
+                    { key: 'type', label: 'Type' },
+                    { key: 'address', label: 'Address' },
+                    { key: 'del_number', label: 'DEL Number' },
+                    { key: 'has_del', label: 'Has DEL' },
+                    { key: 'nhp_site_licence', label: 'NHP Site Licence' },
+                    { key: 'has_nhp_site_licence', label: 'Has NHP Site Licence' },
+                    { key: 'mdel_number', label: 'MDEL Number' },
+                    { key: 'has_mdel', label: 'Has MDEL' },
+                    { key: 'dealers_licence', label: "Dealer's Licence" },
+                    { key: 'has_dealers_licence', label: "Has Dealer's Licence" },
+                    { key: 'is_license_available', label: 'Is License Available' },
+                    { key: 'testing_service_api', label: 'Testing Service API' },
+                    { key: 'testing_service_id', label: 'Testing Service ID' },
+                    { key: 'testing_service_confirmatory', label: 'Testing Service Confirmatory' },
+                    { key: 'special_lab_notes', label: 'Special Lab Notes' },
+                    { key: 'lot_release_blocked_until_confirmatory', label: 'Lot Release Blocked Until Confirmatory' },
+                    { key: 'lot_release_comments', label: 'Lot Release Comments' },
+                    { key: 'is_mra', label: 'Is MRA' },
+                    { key: 'sample_retention_annex', label: 'Sample Retention Annex' },
+                    { key: 'sample_retention_comments', label: 'Sample Retention Comments' },
+                    { key: 'notes', label: 'Notes' },
+                ];
+
+                for (const field of fieldsToTrack) {
+                    const oldValue = oldOrg?.[field.key];
+                    const newValue = newOrg?.[field.key];
+
+                    if (!this.hasChanged(oldValue, newValue)) {
+                        continue;
+                    }
+
                     changes.push({
                         clientInformationRecordId: recordId,
                         versionMajor,
                         versionMinor,
                         changeType: ChangeType.UPDATED,
-                        fieldName: `organization_${newOrg.id}`,
-                        fieldLabel: `Organization: ${oldOrg.name}`,
-                        oldValue: `${oldOrg.name} (${oldOrg.type})`,
-                        newValue: `${newOrg.name} (${newOrg.type})`,
+                        fieldName: `organizations.${newOrg.id}.${field.key}`,
+                        fieldLabel: `Organization: ${oldOrg.name} - ${field.label}`,
+                        oldValue: this.serializeValue(oldValue) || undefined,
+                        newValue: this.serializeValue(newValue) || undefined,
                         changeCategory: ChangeCategory.ORGANIZATIONS,
                         createdBy: userId,
                     } as Partial<CirVersionChangeEntity>);
@@ -623,11 +669,15 @@ export class CirVersioningService {
         for (const newContact of newContacts) {
             const oldContact = oldContactMap.get(newContact.id);
             if (oldContact) {
-                if (oldContact.fullName !== newContact.fullName ||
+                if (
+                    oldContact.fullName !== newContact.fullName ||
                     oldContact.positionTitle !== newContact.positionTitle ||
                     oldContact.email !== newContact.email ||
                     oldContact.phone !== newContact.phone ||
-                    oldContact.roleDescription !== newContact.roleDescription) {
+                    oldContact.roleDescription !== newContact.roleDescription ||
+                    oldContact.organizationId !== newContact.organizationId ||
+                    oldContact.organizationName !== newContact.organizationName
+                ) {
 
                     const oldDisplayValue = oldContact.roleDescription
                         ? `${oldContact.fullName} (${oldContact.roleDescription}) - ${oldContact.email || 'N/A'}`
@@ -771,6 +821,8 @@ export class CirVersioningService {
                 { key: 'reconciliation_required', label: 'Reconciliation Required' },
                 { key: 'reconciliation_frequency', label: 'Reconciliation Frequency' },
                 { key: 'investigation_report_from', label: 'Investigation Report From' },
+                { key: 'investigation_report_due_days', label: 'Investigation Report Due Days' },
+                { key: 'zen_project_due_days', label: 'Zen Project Due Days' },
                 { key: 'notes', label: 'Notes' },
             ],
             pv: [
@@ -779,6 +831,8 @@ export class CirVersioningService {
                 { key: 'pms_organization_id', label: 'PMS Organization' },
                 { key: 'pms_email', label: 'PMS Email' },
                 { key: 'literature_search_organization_id', label: 'Literature Search Organization' },
+                { key: 'qnc_conducting_gvp_self_inspection', label: 'Q&C Conducting GVP Self Inspection' },
+                {key: 'gvp_self_inspection_frequency', label: 'GVP Self Inspection Frequency'},
                 { key: 'notes', label: 'Notes' },
             ],
             hcLotRelease: [
@@ -971,6 +1025,79 @@ export class CirVersioningService {
 
         const parts = [fullName, positionTitle, email].filter(Boolean);
         return parts.join(' | ');
+    }
+
+
+    private async trackRegulatoryDetailsChanges(
+        changes: Partial<CirVersionChangeEntity>[],
+        oldRegulatoryDetails: any,
+        newRegulatoryDetails: any,
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        const fields = [
+            { key: 'qc_manages_product_life_cycle', label: 'QC Manages Product Life Cycle' },
+            { key: 'qc_reviews_master_documents', label: 'QC Reviews Master Documents' },
+            { key: 'qc_manages_del', label: 'QC Manages DEL' },
+            { key: 'comments', label: 'Comments' },
+            { key: 'notes', label: 'Notes' },
+        ];
+
+        if (!oldRegulatoryDetails && newRegulatoryDetails) {
+            changes.push({
+                clientInformationRecordId: recordId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.ADDED,
+                fieldName: 'regulatoryDetails',
+                fieldLabel: 'Regulatory Details',
+                oldValue: undefined,
+                newValue: 'Regulatory details added',
+                changeCategory: ChangeCategory.OTHER,
+                createdBy: userId,
+            } as Partial<CirVersionChangeEntity>);
+            return;
+        }
+
+        if (oldRegulatoryDetails && !newRegulatoryDetails) {
+            changes.push({
+                clientInformationRecordId: recordId,
+                versionMajor,
+                versionMinor,
+                changeType: ChangeType.REMOVED,
+                fieldName: 'regulatoryDetails',
+                fieldLabel: 'Regulatory Details',
+                oldValue: 'Regulatory details existed',
+                newValue: undefined,
+                changeCategory: ChangeCategory.OTHER,
+                createdBy: userId,
+            } as Partial<CirVersionChangeEntity>);
+            return;
+        }
+
+        if (!oldRegulatoryDetails || !newRegulatoryDetails) return;
+
+        for (const field of fields) {
+            const oldValue = oldRegulatoryDetails[field.key];
+            const newValue = newRegulatoryDetails[field.key];
+
+            if (this.hasChanged(oldValue, newValue)) {
+                changes.push({
+                    clientInformationRecordId: recordId,
+                    versionMajor,
+                    versionMinor,
+                    changeType: ChangeType.UPDATED,
+                    fieldName: `regulatoryDetails_${field.key}`,
+                    fieldLabel: `Regulatory Details - ${field.label}`,
+                    oldValue: this.serializeValue(oldValue) || undefined,
+                    newValue: this.serializeValue(newValue) || undefined,
+                    changeCategory: ChangeCategory.OTHER,
+                    createdBy: userId,
+                } as Partial<CirVersionChangeEntity>);
+            }
+        }
     }
 
 

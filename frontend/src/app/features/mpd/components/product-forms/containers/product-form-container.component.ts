@@ -9,6 +9,7 @@ import {
     signal,
     computed,
     ViewChild,
+    SimpleChanges,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subject, takeUntil, firstValueFrom } from 'rxjs';
@@ -160,6 +161,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             [isCreateMode]="isCreateMode"
             [basicMode]="false"
             [clientRecordId]="clientRecordId"
+            [deferSave]="deferSave"
             [loading]="loading"
             (formSubmit)="onFormSubmit($event)"
             (validationChange)="onValidationChange($event)"
@@ -189,7 +191,7 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
-
+    @Output() productCreated = new EventEmitter<ProductResponseDto>();
     @ViewChild('basicForm') basicFormComponent?: ProductDetailFormComponent;
     @ViewChild('detailForm') detailFormComponent?: ProductDetailFormComponent;
 
@@ -229,8 +231,24 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
                 this.currentMode.set('search');
             }
         }
+        this.validationChange.emit(this.isValid());
     }
 
+    ngAfterViewInit(): void {
+
+        setTimeout(() => {
+            this.validationChange.emit(this.isValid());
+        });
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['initialProduct'] || changes['mode'] || changes['isCreateMode']) {
+            // initialProduct typically arrives async in edit mode; re-emit validity once it lands
+            setTimeout(() => {
+                this.validationChange.emit(this.isValid());
+            });
+        }
+    }
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
@@ -265,6 +283,12 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
         this.validationDetailsChange.emit(details);
     }
 
+    onProductCreatedWithData(productData: any): void {
+        this.productCreated.emit(productData);
+        this.selectedProduct.set(productData);
+        this.currentMode.set('display');
+        this.validationChange.emit(this.isValid());
+    }
     onProductSelectedBasic(product: ProductResponseDto): void {
         this.selectedProduct.set(product);
         this.currentMode.set('display');

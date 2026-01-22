@@ -205,6 +205,45 @@ export class ProductVersioningService {
             userId,
         );
 
+        await this.trackArrayChanges(
+            changes,
+            oldData.preservatives || [],
+            newData.preservatives || [],
+            'preservatives',
+            'Preservatives',
+            ChangeCategory.OTHER,
+            newProductId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
+        await this.trackArrayChanges(
+            changes,
+            oldData.processValidations || [],
+            newData.processValidations || [],
+            'processValidations',
+            'Process Validations',
+            ChangeCategory.OTHER,
+            newProductId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
+        await this.trackArrayChanges(
+            changes,
+            oldData.approvedCarriers || [],
+            newData.approvedCarriers || [],
+            'approvedCarriers',
+            'Approved Carriers',
+            ChangeCategory.OTHER,
+            newProductId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
         await this.trackDocumentChanges(
             changes,
             oldData.document,
@@ -330,6 +369,15 @@ export class ProductVersioningService {
             { key: 'labelled_storage_conditions', label: 'Storage Conditions' },
             { key: 'batch_sizes', label: 'Batch Sizes' },
             { key: 'general_comments', label: 'General Comments' },
+            { key: 'discontinuation_notes', label: 'Discontinuation Notes' },
+            { key: 'discontinuation_status', label: 'Discontinuation Status' },
+            { key: 'mra_status', label: 'MRA Status' },
+            { key: 'pics_status', label: 'PICS Status' },
+            { key: 'qc_gvp_responsible_for_pv', label: 'QC GVP Responsible for PV' },
+            { key: 'qc_regulatory_responsible_for_product_lifecycle', label: 'QC Regulatory Responsible for Product Lifecycle' },
+            { key: 'uic_description', label: 'UIC Description' },
+            { key: 'uic_expiry', label: 'UIC Expiry' }
+           
         ];
 
 
@@ -730,6 +778,12 @@ export class ProductVersioningService {
                 return item?.deviation_number || fallbackKey;
             case 'changeControlForms':
                 return item?.ccf_number || fallbackKey;
+            case 'preservatives':
+                return item?.name || fallbackKey;
+            case 'processValidations':
+                return item?.protocol_number || item?.report_number || fallbackKey;
+            case 'approvedCarriers':
+                return item?.transportation_provider_name || item?.warehouse_detail_id || fallbackKey;
             default:
                 return fallbackKey;
         }

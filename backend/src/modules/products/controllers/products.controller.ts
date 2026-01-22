@@ -587,7 +587,13 @@ export class ProductController {
         await this.productService.findOne(id);
 
         const roles = await this.productOrganizationRoleService.findByProductId(id);
-        return plainToInstance(ProductOrganizationRoleResponseDto, roles);
+        return plainToInstance(
+            ProductOrganizationRoleResponseDto,
+            roles.map((role: any) => ({
+                ...role,
+                organizationName: role?.organization?.organizationName,
+            })),
+        );
     }
 
     @Post(':id/organization-roles')
@@ -618,7 +624,10 @@ export class ProductController {
             isPrimaryForRole: body.isPrimaryForRole || false,
             notes: body.notes,
         });
-        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+        return plainToInstance(ProductOrganizationRoleResponseDto, {
+            ...(role as any),
+            organizationName: (role as any)?.organization?.organizationName,
+        });
     }
 
     @Patch(':id/organization-roles/:roleId')
@@ -642,7 +651,10 @@ export class ProductController {
         @Body() body: { roleType?: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.update(roleId, body);
-        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+        return plainToInstance(ProductOrganizationRoleResponseDto, {
+            ...(role as any),
+            organizationName: (role as any)?.organization?.organizationName,
+        });
     }
 
     @Delete(':id/organization-roles/:roleId')
@@ -1286,19 +1298,15 @@ export class ProductController {
     async update(
         @Param('id', ParseUUIDPipe) id: string,
         @Body() updateProductDto: UpdateProductRequestDto,
-        @GetCurrentUser() user: UserBasicInfo,
         @Req() req: Request,
     ): Promise<ProductResponseDto> {
-        const requestUser = (req as any)?.user;
-        updateProductDto.lastUpdatedBy = requestUser?.email || updateProductDto.lastUpdatedBy;
+        const user = (req as any)?.user;
+        updateProductDto.lastUpdatedBy = user?.email || updateProductDto.lastUpdatedBy;
 
-        // Add userId from current user if not provided
-        const updateData = {
+        const product = await this.productService.update(id, {
             ...updateProductDto,
-            userId: (updateProductDto as any).userId || user?.id,
             uicExpiry: this.parseDate(updateProductDto.uicExpiry),
-        };
-        const product = await this.productService.update(id, updateData);
+        } as any);
         return plainToInstance(ProductResponseDto, product);
     }
 

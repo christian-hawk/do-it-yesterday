@@ -1,21 +1,15 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import {
-    CreateApprovedCarrierRequestDto,
-    PaginationQueryDto,
-    UpdateApprovedCarrierRequestDto,
-} from '@qc/shared/dto/backend';
-import {
-    ProductRepository,
-    MpdDocumentsRepository,
-    FinishedProductSpecificationDocumentsRepository,
-} from '../repositories';
+import { CreateApprovedCarrierRequestDto, PaginationQueryDto, UpdateApprovedCarrierRequestDto } from '@qc/shared/dto/backend';
+import { ProductRepository, MpdDocumentsRepository, FinishedProductSpecificationDocumentsRepository, } from '../repositories';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
+    ProductPreservativeEntity,
+    ProductProcessValidationEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     BatchRecordsEntity,
@@ -719,6 +713,9 @@ export class ProductService {
             batchRecords?: any[];
             deviations?: any[];
             changeControlForms?: any[];
+            preservatives?: any[];
+            processValidations?: any[];
+            approvedCarriers?: any[];
         },
     ): Promise<ProductEntity> {
         const {
@@ -733,6 +730,9 @@ export class ProductService {
             batchRecords = [],
             deviations = [],
             changeControlForms = [],
+            preservatives = [],
+            processValidations = [],
+            approvedCarriers = [],
             ...productData
         } = data as any;
 
@@ -762,6 +762,9 @@ export class ProductService {
             await this.syncBatchRecords(manager, id, batchRecords || []);
             await this.syncDeviations(manager, id, deviations || []);
             await this.syncChangeControlForms(manager, id, changeControlForms || []);
+            await this.syncPreservatives(manager, id, preservatives || []);
+            await this.syncProcessValidations(manager, id, processValidations || []);
+            await this.syncApprovedCarriers(manager, id, approvedCarriers || []);
 
             const updatedProduct = await manager.findOne(ProductEntity, { where: { id } });
             if (!updatedProduct) {
@@ -783,6 +786,211 @@ export class ProductService {
 
             return updatedProduct;
         });
+    }
+
+    private async syncPreservatives(manager: any, productId: string, preservatives: any[]): Promise<void> {
+        const repo = manager.getRepository(ProductPreservativeEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(preservatives.map((p) => p?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const p of preservatives) {
+            const payload: any = {
+                productId,
+                name: p.name,
+                concentration: p.concentration ?? null,
+            };
+
+            if (this.isUuid(p.id)) {
+                const match = existing.find((ex) => ex.id === p.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncProcessValidations(manager: any, productId: string, validations: any[]): Promise<void> {
+        const repo = manager.getRepository(ProductProcessValidationEntity);
+        const existing = await repo.find({ where: { productId } });
+        const incomingIds = new Set(validations.map((v) => v?.id).filter((id) => this.isUuid(id)));
+
+        for (const ex of existing) {
+            if (!incomingIds.has(ex.id)) {
+                await repo.remove(ex);
+            }
+        }
+
+        for (const v of validations) {
+            const payload: any = {
+                productId,
+                protocolNumber: v.protocolNumber ?? null,
+                reportNumber: v.reportNumber ?? null,
+            };
+
+            if (this.isUuid(v.id)) {
+                const match = existing.find((ex) => ex.id === v.id);
+                if (match) {
+                    Object.assign(match, payload);
+                    await repo.save(match);
+                    continue;
+                }
+            }
+
+            await repo.save(repo.create(payload));
+        }
+    }
+
+    private async syncApprovedCarriers(manager: any, productId: string, carriers: any[]): Promise<void> {
+        const existing: any[] = await manager.query(
+            `SELECT id, warehouse_detail_id AS "warehouseDetailId", direction, transportation_provider_name AS "transportationProviderName"
+             FROM shipping_process_configs
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        const normalizeDirection = (d: any) => {
+            const up = String(d || 'OUTBOUND').toUpperCase();
+            return up === 'INBOUND' ? 'INBOUND' : 'OUTBOUND';
+        };
+
+        const keyOf = (warehouseDetailId: any, direction: any, transportationProviderName: any) => {
+            const wd = String(warehouseDetailId || '').trim();
+            const dir = normalizeDirection(direction);
+            const tp =
+                transportationProviderName === null || transportationProviderName === undefined
+                    ? '__NULL__'
+                    : String(transportationProviderName).trim();
+            return `${wd}__${dir}__${tp}`;
+        };
+
+        const incomingUuidIds = new Set(carriers.map((c) => c?.id).filter((id) => this.isUuid(id)));
+        const incomingKeys = new Set(carriers.map((c) => keyOf(c?.warehouseDetailId, c?.direction, c?.transportationProviderName)));
+
+        // Soft delete removed configs (based on id or business key)
+        for (const ex of existing) {
+            const exKey = keyOf(ex.warehouseDetailId, ex.direction, ex.transportationProviderName);
+            if (!incomingUuidIds.has(ex.id) && !incomingKeys.has(exKey)) {
+                await manager.query(
+                    `UPDATE shipping_process_configs
+                     SET deleted_at = NOW()
+                     WHERE id = $1
+                       AND product_id = $2
+                       AND deleted_at IS NULL`,
+                    [ex.id, productId],
+                );
+            }
+        }
+
+        for (const c of carriers) {
+            const warehouseDetailId = c?.warehouseDetailId;
+            if (!warehouseDetailId) {
+                continue;
+            }
+
+            const direction = normalizeDirection(c?.direction);
+            const transportationProviderName = c?.transportationProviderName ?? null;
+            const tempDataLoggersUsed = c?.tempDataLoggersUsed ?? false;
+            const heatedServiceRequired = c?.heatedServiceRequired ?? false;
+            const loggerType = c?.loggerType ?? null;
+            const notes = c?.notes ?? null;
+
+            const payload = [
+                warehouseDetailId,
+                direction,
+                tempDataLoggersUsed,
+                heatedServiceRequired,
+                transportationProviderName,
+                loggerType,
+                notes,
+            ];
+
+            if (this.isUuid(c?.id)) {
+                const match = existing.find((ex) => ex.id === c.id);
+                if (match) {
+                    await manager.query(
+                        `UPDATE shipping_process_configs
+                         SET deleted_at = NULL,
+                             warehouse_detail_id = $1,
+                             direction = $2,
+                             temp_data_loggers_used = $3,
+                             heated_service_required = $4,
+                             transportation_provider_name = $5,
+                             logger_type = $6,
+                             notes = $7,
+                             updated_at = NOW()
+                         WHERE id = $8
+                           AND product_id = $9`,
+                        [...payload, c.id, productId],
+                    );
+                    continue;
+                }
+            }
+
+            const existingByKey = existing.find(
+                (ex) =>
+                    String(ex.warehouseDetailId) === String(warehouseDetailId) &&
+                    normalizeDirection(ex.direction) === direction &&
+                    (ex.transportationProviderName === null || ex.transportationProviderName === undefined
+                        ? '__NULL__'
+                        : String(ex.transportationProviderName)) ===
+                    (transportationProviderName === null || transportationProviderName === undefined
+                        ? '__NULL__'
+                        : String(transportationProviderName)),
+            );
+            if (existingByKey?.id) {
+                await manager.query(
+                    `UPDATE shipping_process_configs
+                     SET deleted_at = NULL,
+                         warehouse_detail_id = $1,
+                         direction = $2,
+                         temp_data_loggers_used = $3,
+                         heated_service_required = $4,
+                         transportation_provider_name = $5,
+                         logger_type = $6,
+                         notes = $7,
+                         updated_at = NOW()
+                     WHERE id = $8
+                       AND product_id = $9`,
+                    [...payload, existingByKey.id, productId],
+                );
+                continue;
+            }
+
+            await manager.query(
+                `INSERT INTO shipping_process_configs (
+                    warehouse_detail_id,
+                    product_id,
+                    direction,
+                    controlled_temp_shipping_used,
+                    temp_data_loggers_used,
+                    heated_service_required,
+                    transportation_provider_name,
+                    logger_type,
+                    notes
+                )
+                VALUES ($1, $2, $3, false, $4, $5, $6, $7, $8)`,
+                [
+                    warehouseDetailId,
+                    productId,
+                    direction,
+                    tempDataLoggersUsed,
+                    heatedServiceRequired,
+                    transportationProviderName,
+                    loggerType,
+                    notes,
+                ],
+            );
+        }
     }
 
     private isUuid(value: string | undefined | null): boolean {
@@ -925,22 +1133,15 @@ export class ProductService {
         }
 
         for (const r of reqs) {
-            let testingOrgId: string | undefined = this.isUuid(r.testingOrganizationId) ? r.testingOrganizationId : undefined;
-            if (!testingOrgId && r.testingOrganizationDraft?.organization?.organizationName) {
-                testingOrgId = await this.createOrganizationFromDraft(manager, r.testingOrganizationDraft);
-            }
 
             const payload: any = {
                 productId,
-                testType: r.testType,
-                isRequired: r.isRequired,
-                frequency: r.frequency,
-                testingOrganizationId: testingOrgId,
-                uicRequired: r.uicRequired,
-                uicExemptReason: r.uicExemptReason,
-                uiCertExpiryDate: this.toDate(r.uiCertExpiryDate),
-                certificateValidationDate: this.toDate(r.certificateValidationDate),
-                exemptionNotes: r.exemptionNotes,
+                testMethod: r.testMethod,
+                testDescription: r.testDescription,
+                testSpecifications: r.testSpecifications,
+                testRevision: r.testRevision,
+                testValidation: r.testValidation,
+                testValidationApprovalDate: this.toDate(r.testValidationApprovalDate),
                 comments: r.comments,
             };
 
@@ -1233,7 +1434,6 @@ export class ProductService {
 
         // Create document record first
         const doc = await this.mpdDocumentsRepository.save({
-            uploadedBy: userId,
             type: 'MasterProductDatabase',
             filename: file.originalname,
             mimeType: file.mimetype,
@@ -1423,16 +1623,6 @@ export class ProductService {
                     } as any,
                 );
 
-                if ((doc as any).uploadedBy) {
-                    await this.createNotification((doc as any).uploadedBy, {
-                        type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
-                        title: 'Document processing completed (MPD)',
-                        message: `${doc.filename}`,
-                        actionUrl: '/mpd/products',
-                        metadata: { entityType: 'MPD', documentId, mlJobId: doc.mlJobId, status: 'COMPLETED', confidence: payload.confidence },
-                    });
-                }
-
                 this.logger.log(`Successfully processed ML callback for MPD document ${documentId}`);
 
                 // Send success notification to the user who uploaded the document
@@ -1443,7 +1633,7 @@ export class ProductService {
 
                         await this.notificationService.create({
                             userId: (doc as any).uploadedBy,
-                            type: isNewVersion ? NotificationType.MPD_VERSION_UPGRADE_SUCCESS : NotificationType.MPD_IMPORT_SUCCESS,
+                            type: NotificationType.DOCUMENT_PROCESSING_COMPLETED,
                             category: NotificationCategory.DOCUMENT_WORKFLOW,
                             priority: NotificationPriority.NORMAL,
                             title: isNewVersion ? 'MPD Version Upgrade Successful' : 'MPD Import Successful',
@@ -2412,8 +2602,7 @@ export class ProductService {
                                 variant,
                                 organizationMap,
                                 processedProductIds,
-                                manager,
-                                versionConfig,
+                                manager
                             );
                         }
                         continue;
@@ -2426,7 +2615,6 @@ export class ProductService {
                         organizationMap,
                         processedProductIds,
                         manager,
-                        versionConfig,
                     );
                 }
             }
@@ -2726,14 +2914,52 @@ export class ProductService {
             sizeUnit = this.mapSizeUnitFromString(variant.package_quantity.unit);
         }
 
-        // Check if product with same name and client_product_number exists
-        let existing = await manager.query(
-            `SELECT id, version_major, version_minor, product_name, client_product_number, mah_organization_id 
-             FROM products 
-             WHERE LOWER(product_name) = LOWER($1) 
-             AND deleted_at IS NULL 
-             LIMIT 1`,
-            [productBrandName],
+
+        const activeIngredientValues: string[] = [];
+        const dosageStrengthValues: string[] = [];
+        if (variant.active_ingredients && Array.isArray(variant.active_ingredients)) {
+            for (const item of variant.active_ingredients) {
+                if (item?.active_ingredient) {
+                    activeIngredientValues.push(String(item.active_ingredient).trim());
+                }
+                if (item?.dosage_strength) {
+                    dosageStrengthValues.push(String(item.dosage_strength).trim());
+                }
+            }
+        }
+        const activeIngredientsCsv = activeIngredientValues.filter(Boolean).join(', ') || null;
+        const dosageStrengthCsv = dosageStrengthValues.filter(Boolean).join(', ') || null;
+
+        const batchSizesCsv =
+            variant.batch_sizes && Array.isArray(variant.batch_sizes)
+                ? variant.batch_sizes
+                    .map((x: any) => String(x).trim())
+                    .filter(Boolean)
+                    .join(', ') || null
+                : null;
+
+        const commentsParts: string[] = [];
+        if (variant.comments) commentsParts.push(String(variant.comments).trim());
+        if (variant.notes) commentsParts.push(String(variant.notes).trim());
+        const generalComments = commentsParts.filter(Boolean).join('\n') || null;
+
+        const productItemCode = variant.product_item_code || null;
+        const mraStatus = variant.mra_status || null;
+        const picsStatus = variant.pics_status || null;
+
+        const uicDescription = variant.unique_identifier_certificate?.description || null;
+        const uicExpiry = this.parseDate(variant.unique_identifier_certificate?.expiry_date) || null;
+
+        const qcGvpResponsibleForPv =
+            typeof variant.qc_gvp_responsible_for_pv === 'boolean' ? variant.qc_gvp_responsible_for_pv : null;
+        const qcRegulatoryResponsibleForProductLifecycle =
+            typeof variant.qc_regulatory_responsible_for_product_lifecycle === 'boolean'
+                ? variant.qc_regulatory_responsible_for_product_lifecycle
+                : null;
+
+        const existing = await manager.query(
+            `SELECT id FROM products WHERE client_product_number = $1 AND deleted_at IS NULL LIMIT 1`,
+            [clientProductNumber],
         );
 
         let productId: string;
@@ -3969,12 +4195,8 @@ export class ProductService {
         );
 
         const testingRequirements = await manager.query(
-            `SELECT ptr.id, ptr.test_type, ptr.is_required, ptr.frequency, ptr.testing_organization_id, ptr.uic_required, 
-                    ptr.uic_exempt_reason, ptr.ui_cert_expiry_date, ptr.certificate_validation_date,
-                    ptr.exemption_notes, ptr.comments,
-                    o.organization_name as testing_organization_name
+            `SELECT ptr.id, ptr.test_method, ptr.test_description,ptr.test_specifications, ptr.test_revision, ptr.test_validation, ptr.test_validation_approval_date
              FROM product_testing_requirements ptr
-             LEFT JOIN organizations o ON ptr.testing_organization_id = o.id
              WHERE ptr.product_id = $1`,
             [productId],
         );
@@ -4028,6 +4250,36 @@ export class ProductService {
             [productId],
         );
 
+        const preservatives = await manager.query(
+            `SELECT id, name, concentration
+             FROM product_preservatives
+             WHERE product_id = $1`,
+            [productId],
+        );
+
+        const processValidations = await manager.query(
+            `SELECT id, protocol_number, report_number
+             FROM product_process_validations
+             WHERE product_id = $1
+               AND deleted_at IS NULL`,
+            [productId],
+        );
+
+        const approvedCarriers = await manager.query(
+            `SELECT id,
+                    warehouse_detail_id,
+                    direction,
+                    temp_data_loggers_used,
+                    heated_service_required,
+                    transportation_provider_name,
+                    logger_type,
+                    notes
+             FROM shipping_process_configs
+             WHERE product_id = $1
+               AND deleted_at IS NULL`,
+            [productId],
+        );
+
         return {
             ...product,
             productOrganizationRoles: orgRoles || [],
@@ -4038,6 +4290,9 @@ export class ProductService {
             batchRecords: batchRecords || [],
             deviations: deviations || [],
             changeControlForms: changeControlForms || [],
+            preservatives: preservatives || [],
+            processValidations: processValidations || [],
+            approvedCarriers: approvedCarriers || [],
         };
     }
 

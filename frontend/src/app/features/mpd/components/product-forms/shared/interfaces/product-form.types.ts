@@ -4,6 +4,11 @@ import { ProductSampleRequirementsResponseDto } from '@/app/core/services/produc
 import { ProductPreservativesResponseDto } from '@/app/core/services/product-preservatives.service';
 import { ProductProcessValidationsResponseDto } from '@/app/core/services/product-process-validations.service';
 import { ApprovedCarrierConfig } from '@/app/core/services/product.service';
+import { ProductSpecification } from '@/app/core/services/product-specifications.service';
+import { ProductPackagingComponent } from '@/app/core/services/product-packaging-components.service';
+import { BatchRecordsResponseDto } from '@/app/core/services/batch-records.service';
+import { DeviationsResponseDto } from '@/app/core/services/deviations.service';
+import { ChangeControlFormsResponseDto } from '@/app/core/services/change-control-forms.service';
 
 export enum ProductFormMode {
     SELECTOR = 'selector',
@@ -44,11 +49,16 @@ export interface ProductFormData {
     localProcessValidations: ProductProcessValidationsResponseDto[];
     localApprovedCarriers: ApprovedCarrierConfig[];
     localOrganizationRoles: LocalProductOrganizationRole[];
-    localSpecifications?: any[];
-    localPackagingComponents?: any[];
-    localBatchRecords?: any[];
-    localDeviations?: any[];
-    localChangeControlForms?: any[];
+    localSpecifications: ProductSpecification[];
+    localPackagingComponents: ProductPackagingComponent[];
+    localBatchRecords: BatchRecordsResponseDto[];
+    localDeviations: DeviationsResponseDto[];
+    localChangeControlForms: ChangeControlFormsResponseDto[];
+    serverSpecifications: ProductSpecification[];
+    serverPackagingComponents: ProductPackagingComponent[];
+    serverBatchRecords: BatchRecordsResponseDto[];
+    serverDeviations: DeviationsResponseDto[];
+    serverChangeControlForms: ChangeControlFormsResponseDto[];
     serverTestingRequirements: ProductTestingRequirementsResponseDto[];
     serverSampleRequirements: ProductSampleRequirementsResponseDto[];
     serverPreservatives: ProductPreservativesResponseDto[];

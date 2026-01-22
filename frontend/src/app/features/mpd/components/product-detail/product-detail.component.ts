@@ -232,8 +232,8 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
         { id: 'deviations', label: 'Deviations' },
         { id: 'specifications', label: 'Specifications' },
         { id: 'changes', label: 'Change Control' },
-        { id: 'history', label: 'Version History' },
         { id: 'approvedCarriers', label: 'Approved Carriers' },
+        { id: 'history', label: 'Version History' },
     ];
 
     private route = inject(ActivatedRoute);

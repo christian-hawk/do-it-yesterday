@@ -371,7 +371,7 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     organizationId = input<string | null>(null);
     showContactsManager = input<boolean>(true);
     showButtons = input<boolean>(true);
-    deferSave = input<boolean>(false); 
+    deferSave = input<boolean>(false);
     save = output<OrganizationResponseDto>();
     cancel = output<void>();
     organizationDataWithContacts = output<{ organization: OrganizationResponseDto; contacts: ContactWithRole[] }>();
@@ -381,8 +381,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
 
     organizationContacts = signal<ContactWithRole[]>([]);
     private readonly initialContactIds = new Set<string>();
-    private readonly initialContactsMap = new Map<string, ContactWithRole>(); 
-    private readonly deletedContactIds = new Set<string>(); 
+    private readonly initialContactsMap = new Map<string, ContactWithRole>();
+    private readonly deletedContactIds = new Set<string>();
     organizationTypes = [
         { label: 'Client', value: OrganizationType.CLIENT },
         { label: 'Importer', value: OrganizationType.IMPORTER },
@@ -543,20 +543,57 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     }
 
     private loadData() {
-        if (this.mode() === 'edit') {
+        if (this.mode() === 'edit' && this.organizationId()) {
             const org = this.organization();
             const orgContacts =
                 (org as any)?.organizationContacts || (org as any)?.contacts || (this.organizationContacts() ?? []);
 
             if (Array.isArray(orgContacts) && orgContacts.length > 0) {
                 this.organizationContacts.set(orgContacts as ContactWithRole[]);
+                this.initializeContactTracking(orgContacts as ContactWithRole[]);
                 return;
             }
 
-            if (this.organizationId()) {
-                this.loadOrganizationContacts(this.organizationId());
-            }
+            this.loadOrganizationContacts(this.organizationId());
         }
+    }
+
+    private initializeContactTracking(contacts: ContactWithRole[]): void {
+        const contactList = (contacts as ContactWithRole[]) || [];
+        this.initialContactIds.clear();
+        this.initialContactsMap.clear();
+        this.deletedContactIds.clear();
+
+        contactList.forEach((contact) => {
+            if (!contact?.id) {
+                return;
+            }
+            this.initialContactIds.add(contact.id);
+            this.initialContactsMap.set(contact.id, { ...contact });
+        });
+    }
+
+    private emitDeferredContactsChange(): void {
+        if (!this.deferSave() || this.mode() !== 'edit') {
+            return;
+        }
+
+        const organizationId = this.organizationId();
+        if (!organizationId) {
+            return;
+        }
+
+        const baseOrganization = this.organization() || ({ id: organizationId } as any);
+        const { contacts: contactsWithFlags, deletedContactIds } = this.buildContactsWithOperationFlags();
+
+        const organizationWithContacts = {
+            ...baseOrganization,
+            id: organizationId,
+            organizationContacts: contactsWithFlags,
+            deletedContactIds: deletedContactIds,
+        };
+
+        this.save.emit(organizationWithContacts as any);
     }
 
     private loadOrganizationContacts(organizationId: string | null) {
@@ -590,6 +627,10 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
     onContactsUpdated() { }
 
     onContactAdded(contact: ContactWithRole) {
+        if (contact?.id) {
+            this.deletedContactIds.delete(contact.id);
+        }
+
         this.organizationContacts.update((contacts) => {
             const existingIndex = contacts.findIndex((c) => c.id === contact.id);
             if (existingIndex >= 0) {
@@ -605,6 +646,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
         if (organizationId) {
             this.entityCacheService.invalidateOrganizationContacts(organizationId);
         }
+
+        this.emitDeferredContactsChange();
     }
 
     onContactRemoved(contactId: string) {
@@ -618,6 +661,8 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
         if (organizationId) {
             this.entityCacheService.invalidateOrganizationContacts(organizationId);
         }
+        console.log('onContactRemoved', this.deletedContactIds);
+        this.emitDeferredContactsChange();
     }
 
 
@@ -783,6 +828,13 @@ export class OrganizationFormComponent implements OnInit, OnDestroy, OnChanges {
                 lotReleaseBlockedUntilConfirmatory: this.organization()!.lotReleaseBlockedUntilConfirmatory || false,
                 lotReleaseComments: this.organization()!.lotReleaseComments || '',
             });
+
+            const orgContacts =
+                (this.organization() as any)?.organizationContacts || (this.organization() as any)?.contacts || null;
+            if (Array.isArray(orgContacts)) {
+                this.organizationContacts.set(orgContacts as ContactWithRole[]);
+                this.initializeContactTracking(orgContacts as ContactWithRole[]);
+            }
         }
     }
 

@@ -73,6 +73,20 @@ export class CirSaveService {
             };
         }
 
+        const regulatoryDetails = formData[FormSectionType.REGULATORY_DETAILS];
+        if (regulatoryDetails && this.formManagerService.isSectionChanged(FormSectionType.REGULATORY_DETAILS)) {
+            const cleanedData = { ...regulatoryDetails };
+
+            if (cleanedData.comments === '') {
+                cleanedData.comments = null;
+            }
+            if (cleanedData.notes === '') {
+                cleanedData.notes = null;
+            }
+
+            payload.regulatoryDetails = cleanedData;
+        }
+
         if (versionUpgrade) {
             payload.versionUpgrade = {
                 upgradeMajor: versionUpgrade.upgradeMajor,
@@ -119,6 +133,7 @@ export class CirSaveService {
             const data: any = sectionData;
             if (!data) continue;
 
+
             if (data._isNew && !data.id) {
                 const createData = { ...data };
                 delete createData._isNew;
@@ -126,7 +141,7 @@ export class CirSaveService {
                 delete createData._isUpdated;
                 operations.create.push(createData);
                 hasOperations = true;
-            } else if (data.id && (data._isUpdated || this.formManagerService.isSectionChanged(sectionId))) {
+            } else if (data.id && (data._isUpdated || this.formManagerService.isSectionChanged(sectionId)) && !data._justAssociated) {
                 const updateData = { ...data };
                 delete updateData._isNew;
                 delete updateData._justAssociated;
@@ -243,7 +258,7 @@ export class CirSaveService {
         for (const [sectionId, sectionData] of Object.entries(formData)) {
             if (!sectionId.startsWith(prefix)) continue;
 
-           
+
             const data: any = sectionData;
             if (!data) continue;
 
@@ -253,7 +268,6 @@ export class CirSaveService {
 
 
                 if (prefix === 'disposition-process') {
-                     console.log(sectionData)
                     if (createData.contacts && Array.isArray(createData.contacts)) {
                         createData.contacts = this.deduplicateContacts(createData.contacts);
                     }
@@ -346,11 +360,25 @@ export class CirSaveService {
             if (data._isNew || !data.id) {
                 const createData = { ...data };
                 delete createData._isNew;
+
+                // Warehouse contacts are handled via createData.contacts array in bulkUpdate.
+                // Remove any legacy/direct-save helper fields if present.
+                delete createData.warehouseContacts;
+                delete createData.warehouseContactId;
+                delete createData.newContact;
+
                 operations.create.push(createData);
                 hasOperations = true;
             } else if (data.id && this.formManagerService.isSectionChanged(sectionId)) {
                 const updateData = { ...data };
                 delete updateData._isNew;
+
+                // Warehouse contacts are handled via updateData.contacts array in bulkUpdate.
+                // Remove any legacy/direct-save helper fields if present.
+                delete updateData.warehouseContacts;
+                delete updateData.warehouseContactId;
+                delete updateData.newContact;
+
                 operations.update.push({ id: data.id, data: updateData });
                 hasOperations = true;
             }
@@ -508,8 +536,6 @@ export class CirSaveService {
                 return this.saveComplaintsProcessConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('pv-process')) {
                 return this.savePVProcessConfig(clientRecordId, sectionId, sectionData);
-            } else if (sectionId.startsWith('regulatory-details')) {
-                return this.saveRegulatoryDetails(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('temp-excursion-post-release')) {
                 return this.saveTempExcursionConfig(clientRecordId, sectionId, sectionData);
             } else if (sectionId.startsWith('returns-process')) {
@@ -901,30 +927,6 @@ export class CirSaveService {
         }
 
         await this.enrichPVConfigWithOrganizations(sectionId, savedConfig);
-    }
-
-    private async saveRegulatoryDetails(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
-        const cleanedData = { ...sectionData };
-        if (cleanedData.comments === '') {
-            cleanedData.comments = null;
-        }
-        if (cleanedData.notes === '') {
-            cleanedData.notes = null;
-        }
-
-        let saved: any;
-        if (cleanedData.id) {
-            const { id, ...dataWithoutId } = cleanedData;
-            saved = await this.clientRecordsService.updateRegulatoryDetails(clientRecordId, cleanedData.id, dataWithoutId).toPromise();
-        } else {
-            const { id, ...dataWithoutId } = cleanedData;
-            saved = await this.clientRecordsService.createRegulatoryDetails(clientRecordId, dataWithoutId).toPromise();
-        }
-
-        if (saved) {
-            const updatedData = { ...sectionData, id: saved?.data?.id || saved?.id };
-            this.formManagerService.updateSectionData(sectionId, updatedData);
-        }
     }
 
     private async saveTempExcursionConfig(clientRecordId: string, sectionId: string, sectionData: any): Promise<void> {
