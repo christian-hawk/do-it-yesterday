@@ -159,6 +159,10 @@ export class ValidationService {
         return this.http.post(`${this.apiUrl}/${shipmentId}/documents/${documentId}/validate`, {});
     }
 
+    validateShipment(shipmentId: string): Observable<any> {
+        return this.http.post(`${this.apiUrl}/${shipmentId}/validate`, {});
+    }
+
     /**
      * Check if document can be accepted (no blocking validation errors)
      */

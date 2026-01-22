@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Dialog } from '@angular/cdk/dialog';
 import { ButtonModule } from 'primeng/button';
@@ -115,17 +115,36 @@ export class SopManagerComponent implements OnInit, OnDestroy {
     sopRemoved = output<string>();
 
     ngOnInit() {
-        if (this.initialSops() && this.initialSops().length > 0) {
-            const validSops = this.initialSops().filter(sopWithRel =>
-                sopWithRel && sopWithRel.sop && typeof sopWithRel.sop === 'object'
-            );
-            this.sops.set([...validSops]);
+        this.syncFromInitialSops();
+    }
+
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes['initialSops']) {
+            this.syncFromInitialSops();
         }
     }
 
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
+    }
+
+    private syncFromInitialSops(): void {
+        const initial = this.initialSops();
+        if (initial && initial.length > 0) {
+            const validSops = initial.filter(
+                (sopWithRel) => sopWithRel && sopWithRel.sop && typeof sopWithRel.sop === 'object',
+            );
+            this.sops.set([...validSops]);
+            return;
+        }
+
+       
+        if (this.sops().length > 0) {
+            return;
+        }
+
+        this.sops.set([]);
     }
 
     showAddSopDialog() {
@@ -234,3 +253,4 @@ export class SopManagerComponent implements OnInit, OnDestroy {
         });
     }
 }
+

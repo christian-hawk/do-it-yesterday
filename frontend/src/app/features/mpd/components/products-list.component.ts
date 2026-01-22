@@ -19,7 +19,15 @@ import { HeaderComponent } from '@/app/shared/components';
 import { PermissionsService, CaslAction, RbacSubjects } from '@/app/shared/services';
 import { CanAccessDirective } from '@/app/shared/directives';
 import { InProcessDocument } from '@/app/shared/types';
-import { Subscription } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
+import { Dialog } from '@angular/cdk/dialog';
+import { ImportApprovedCarriersDialogComponent } from '@/app/shared/components/dialogs/import-approved-carriers-dialog.component';
+import { STUCK_JOB_WARNING_MS } from '@/app/core/constants/app.constants';
+
+
+interface ProductWithOrganization extends ProductResponseDto {
+    mahOrganizationName?: string;
+}
 
 @Component({
     selector: 'qc-products-list',
@@ -54,6 +62,15 @@ import { Subscription } from 'rxjs';
                         variant="outlined"
                     />
                 </div>
+                <div *canAccess="'update'" canAccessSubject="'clients'">
+                    <p-button
+                        label="Import Carriers"
+                        icon="pi pi-upload"
+                        (click)="importCarriers()"
+                        severity="secondary"
+                        variant="outlined"
+                    />
+                </div>
                 <div *canAccess="'create'" canAccessSubject="'products'">
                     <p-button
                         label="Create New Product"
@@ -76,12 +93,21 @@ import { Subscription } from 'rxjs';
                         <div class="space-y-2">
                             <div
                                 *ngFor="let doc of inProcessDocuments()"
-                                class="flex items-center justify-between bg-white rounded p-3 border border-blue-100"
+                                class="flex items-center justify-between bg-white rounded p-3 border border-blue-100 transition-all"
+                                [class.opacity-50]="cancellingDocumentId() === doc.documentId"
+                                [class.blur-sm]="cancellingDocumentId() === doc.documentId"
                             >
                                 <div class="flex-1">
-                                    <div class="font-medium text-gray-900">{{ doc.filename }}</div>
+                                    <div class="font-medium text-gray-900">
+                                        {{ doc.filename }}
+                                        <span *ngIf="cancellingDocumentId() === doc.documentId" class="text-red-600 ml-2">(Cancelling...)</span>
+                                    </div>
                                     <div class="text-sm text-gray-500 mt-1">
                                         Processing for {{ mlJobStatusService.formatDuration(doc.processingDurationSeconds || 0) }}
+                                    </div>
+                                    <div *ngIf="isDocumentStuck(doc)" class="text-xs text-orange-700 bg-orange-100 px-2 py-1 rounded mt-1 flex items-center gap-1">
+                                        <i class="pi pi-exclamation-triangle"></i>
+                                        Job may be stuck - consider canceling
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-3">
@@ -89,6 +115,17 @@ import { Subscription } from 'rxjs';
                                         [value]="mlJobStatusService.getStatusLabel(doc.mlJobStatus)"
                                         [severity]="getTagSeverity(doc.mlJobStatus)"
                                         [icon]="mlJobStatusService.getStatusIcon(doc.mlJobStatus)"
+                                    />
+                                    <p-button
+                                        *ngIf="canCancelDocument(doc)"
+                                        label="Cancel"
+                                        icon="pi pi-times"
+                                        severity="danger"
+                                        variant="text"
+                                        size="small"
+                                        [loading]="cancellingDocumentId() === doc.documentId"
+                                        (click)="cancelDocument(doc.documentId)"
+                                        pTooltip="Cancel Processing"
                                     />
                                     <p-button
                                         icon="pi pi-refresh"
@@ -111,23 +148,30 @@ import { Subscription } from 'rxjs';
                 <div class="p-6">
                     <form [formGroup]="filterForm">
                         <div class="mb-6 flex flex-col md:flex-row gap-4">
-                            <div class="flex-1">
+                            <div class="flex-1 relative">
                                 <input
                                     type="text"
                                     pInputText
-                                    placeholder="Search by product name, brand name, or product number..."
+                                    placeholder="Search by product name, brand name, product number, or organization..."
                                     class="w-full"
                                     formControlName="searchTerm"
                                     pSize="large"
                                 />
+                                <i
+                                    *ngIf="loading()"
+                                    class="pi pi-spin pi-spinner absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                                ></i>
                             </div>
                         </div>
                     </form>
 
                     <p-table
-                        [value]="filteredProducts()"
+                        [value]="products()"
                         [paginator]="true"
-                        [rows]="10"
+                        [rows]="rowsPerPage"
+                        [totalRecords]="totalRecords()"
+                        [lazy]="true"
+                        (onLazyLoad)="onLazyLoad($event)"
                         [showCurrentPageReport]="true"
                         currentPageReportTemplate="Showing {first} to {last} of {totalRecords} products"
                         styleClass="p-datatable-sm"
@@ -135,13 +179,31 @@ import { Subscription } from 'rxjs';
                     >
                         <ng-template pTemplate="header">
                             <tr>
-                                <th>Product</th>
-                                <th>Version</th>
-                                <th>Type</th>
-                                <th>DIN/NPN</th>
-                                <th>Status</th>
-                                <th>Last Updated</th>
-                                <th></th>
+                                <th pSortableColumn="productName" style="width: 25%">
+                                    Product
+                                    <p-sortIcon field="productName" />
+                                </th>
+                                <th pSortableColumn="mahOrganizationName" style="width: 20%">
+                                    Organization (MAH)
+                                    <p-sortIcon field="mahOrganizationName" />
+                                </th>
+                                <th pSortableColumn="dosageForm" style="width: 12%">
+                                    Type
+                                    <p-sortIcon field="dosageForm" />
+                                </th>
+                                <th pSortableColumn="din" style="width: 12%">
+                                    DIN/NPN
+                                    <p-sortIcon field="din" />
+                                </th>
+                                <th pSortableColumn="discontinuationStatus" style="width: 10%">
+                                    Status
+                                    <p-sortIcon field="discontinuationStatus" />
+                                </th>
+                                <th pSortableColumn="updatedAt" style="width: 13%">
+                                    Last Updated
+                                    <p-sortIcon field="updatedAt" />
+                                </th>
+                                <th style="width: 8%"></th>
                             </tr>
                         </ng-template>
                         <ng-template pTemplate="body" let-product>
@@ -157,11 +219,8 @@ import { Subscription } from 'rxjs';
                                         {{ product.alternateName }}
                                     </div>
                                 </td>
-                                <td>
-                                    <span class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-700 rounded font-mono text-sm">
-                                        
-                                        v{{ product.versionString || '1.0' }}
-                                    </span>
+                                <td [class.text-gray-300]="!product.mahOrganizationName">
+                                    {{ product.mahOrganizationName || '-' }}
                                 </td>
                                 <td [class.text-gray-300]="!product.dosageForm">{{ product.dosageForm || '-' }}</td>
                                 <td [class.text-gray-300]="!product.din && !product.npn">
@@ -208,17 +267,24 @@ export class ProductsListComponent implements OnInit, OnDestroy {
     private router = inject(Router);
     private fb = inject(FormBuilder);
     private permissionsService = inject(PermissionsService);
+    private dialog = inject(Dialog);
 
-    products = signal<ProductResponseDto[]>([]);
-    filteredProducts = signal<ProductResponseDto[]>([]);
+    products = signal<ProductWithOrganization[]>([]);
     inProcessDocuments = signal<InProcessDocument[]>([]);
     syncingDocumentId = signal<string | null>(null);
+    cancellingDocumentId = signal<string | null>(null);
     loading = signal(false);
     filterForm: FormGroup;
     contextMenuItems: MenuItem[] = [];
+    totalRecords = signal(0);
+    currentPage = signal(1);
+    rowsPerPage = 10;
+    currentSortField: string = 'productName';
+    currentSortOrder: 'ASC' | 'DESC' = 'ASC';
 
     private pollingSubscription?: Subscription;
     private statusChangeSubscription?: Subscription;
+    private searchDebounceTimer?: any;
 
     constructor() {
         this.filterForm = this.fb.group({
@@ -226,7 +292,14 @@ export class ProductsListComponent implements OnInit, OnDestroy {
         });
 
         this.filterForm.valueChanges.subscribe(() => {
-            this.filterProducts();
+            // Debounce search to avoid too many API calls
+            if (this.searchDebounceTimer) {
+                clearTimeout(this.searchDebounceTimer);
+            }
+            this.searchDebounceTimer = setTimeout(() => {
+                this.currentPage.set(1);
+                this.loadProducts();
+            }, 300);
         });
     }
 
@@ -243,7 +316,10 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     private startPollingForInProcessDocuments(): void {
         this.pollingSubscription = this.mlJobStatusService
-            .startPolling('MPD')
+            .startPollingMany([
+                () => this.mlJobStatusService.getInProcessDocuments('MPD'),
+                () => this.mlJobStatusService.getApprovedCarrierInProcessDocuments(),
+            ])
             .subscribe({
                 next: (documents) => {
                     this.inProcessDocuments.set(documents);
@@ -262,23 +338,9 @@ export class ProductsListComponent implements OnInit, OnDestroy {
     private subscribeToStatusChanges(): void {
         this.statusChangeSubscription = this.mlJobStatusService.onDocumentStatusChanged$.subscribe({
             next: ({ documentId, status }) => {
-                // Show toast notification based on status
                 if (status.mlJobStatus === 'COMPLETED') {
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Document Processed',
-                        detail: `MPD document processing completed successfully${status.confidence ? ` (${status.confidence.toFixed(1)}% confidence)` : ''}`,
-                        life: 5000,
-                    });
                     // Reload products to show the newly imported products
                     this.loadProducts();
-                } else if (status.mlJobStatus === 'FAILED' || status.mlJobStatus === 'REJECTED') {
-                    this.messageService.add({
-                        severity: 'error',
-                        summary: 'Processing Failed',
-                        detail: status.mlErrorMessage || 'Document processing failed. Please try again.',
-                        life: 7000,
-                    });
                 }
             }
         });
@@ -286,7 +348,12 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     syncDocumentStatus(documentId: string): void {
         this.syncingDocumentId.set(documentId);
-        this.mlJobStatusService.syncDocumentStatus(documentId, 'MPD').subscribe({
+        const doc = this.inProcessDocuments().find((d) => d.documentId === documentId);
+        const sync$ = doc?.entityType === 'APPROVED_CARRIER'
+            ? this.mlJobStatusService.syncApprovedCarrierDocumentStatus(documentId)
+            : this.mlJobStatusService.syncDocumentStatus(documentId, 'MPD');
+
+        sync$.subscribe({
             next: (status) => {
                 this.syncingDocumentId.set(null);
                 this.messageService.add({
@@ -314,6 +381,49 @@ export class ProductsListComponent implements OnInit, OnDestroy {
         });
     }
 
+    canCancelDocument(doc: InProcessDocument): boolean {
+        return doc.mlJobStatus === 'PENDING' || doc.mlJobStatus === 'RUNNING';
+    }
+
+    isDocumentStuck(doc: InProcessDocument): boolean {
+        if (!doc.mlProcessingStartedAt) return false;
+        const processingStartTime = new Date(doc.mlProcessingStartedAt).getTime();
+        const elapsedMs = Date.now() - processingStartTime;
+        return elapsedMs > STUCK_JOB_WARNING_MS;
+    }
+
+    cancelDocument(documentId: string): void {
+        this.cancellingDocumentId.set(documentId);
+        this.mlJobStatusService.cancelMLJob(documentId, 'MPD').subscribe({
+            next: () => {
+                this.cancellingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Cancelled',
+                    detail: 'Document processing cancelled successfully',
+                    life: 3000,
+                });
+
+                // Immediately remove the document from the in-process list
+                const currentDocs = this.inProcessDocuments();
+                this.inProcessDocuments.set(currentDocs.filter(d => d.documentId !== documentId));
+
+                // Refresh the products list to update the UI
+                this.loadProducts();
+            },
+            error: (error) => {
+                this.cancellingDocumentId.set(null);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Cancel Failed',
+                    detail: error?.error?.message || 'Failed to cancel document processing',
+                    life: 5000,
+                });
+                console.error('Error cancelling document:', error);
+            }
+        });
+    }
+
     getTagSeverity(status: string): 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | undefined {
         switch (status) {
             case 'PENDING':
@@ -332,40 +442,58 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     loadProducts() {
         this.loading.set(true);
-        this.productService.getAllProducts().subscribe({
-            next: (products: ProductResponseDto[]) => {
-                this.products.set(products);
-                this.filteredProducts.set(products);
-                this.loading.set(false);
-            },
-            error: (error: any) => {
-                this.messageService.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: 'Failed to load products',
-                });
-                this.loading.set(false);
-            },
-        });
+        const searchTerm = this.filterForm.get('searchTerm')?.value || '';
+
+        this.productService
+            .searchProducts(
+                searchTerm,
+                this.currentPage(),
+                this.rowsPerPage,
+                this.currentSortField,
+                this.currentSortOrder
+            )
+            .subscribe({
+                next: (response) => {
+                    const products = response.items;
+                    this.totalRecords.set(response.meta.totalCount || 0);
+
+                    // Map products to include organization name from the mahOrganization relation
+                    // The backend now returns this data via LEFT JOIN, so no additional API calls needed
+                    const productsWithOrg: ProductWithOrganization[] = products.map(product => ({
+                        ...product,
+                        mahOrganizationName: product.mahOrganization?.organizationName
+                    }));
+
+                    this.products.set(productsWithOrg);
+                    this.loading.set(false);
+                },
+                error: (error: any) => {
+                    console.error('Error loading products:', error);
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: 'Failed to load products',
+                    });
+                    this.loading.set(false);
+                },
+            });
     }
 
-    filterProducts() {
-        const searchTerm = this.filterForm.get('searchTerm')?.value?.toLowerCase() || '';
-
-        if (!searchTerm) {
-            this.filteredProducts.set(this.products());
-            return;
+    onLazyLoad(event: any): void {
+        // Handle pagination
+        if (event.first !== undefined && event.rows !== undefined) {
+            const newPage = Math.floor(event.first / event.rows) + 1;
+            this.currentPage.set(newPage);
+            this.rowsPerPage = event.rows;
         }
 
-        const filtered = this.products().filter(
-            (product) =>
-                product.productName.toLowerCase().includes(searchTerm) ||
-                (product.alternateName && product.alternateName.toLowerCase().includes(searchTerm)) ||
-                (product.clientProductNumber && product.clientProductNumber.toLowerCase().includes(searchTerm)) ||
-                (product.din && product.din.toLowerCase().includes(searchTerm)) ||
-                (product.npn && product.npn.toLowerCase().includes(searchTerm)),
-        );
-        this.filteredProducts.set(filtered);
+        // Handle sorting
+        if (event.sortField) {
+            this.currentSortField = event.sortField;
+            this.currentSortOrder = event.sortOrder === 1 ? 'ASC' : 'DESC';
+        }
+
+        this.loadProducts();
     }
 
     createNewProduct(): void {
@@ -374,6 +502,46 @@ export class ProductsListComponent implements OnInit, OnDestroy {
 
     importMpd(): void {
         this.router.navigate(['/mpd/import']);
+    }
+
+    importCarriers(): void {
+        const ref = this.dialog.open(ImportApprovedCarriersDialogComponent, {
+            panelClass: ['custom-dialog-panel'],
+            backdropClass: ['custom-dialog-backdrop', 'cdk-overlay-dark-backdrop'],
+            disableClose: false,
+            width: 'auto',
+            maxWidth: '90vw',
+        });
+
+        ref.closed.subscribe({
+            next: (result) => {
+                if (result) {
+                    this.messageService.add({
+                        severity: 'info',
+                        summary: 'Processing Started',
+                        detail: 'Carrier document is being processed. You can track progress in the banner above.',
+                        life: 5000,
+                    });
+
+                    // Force an immediate refresh so the banner appears without waiting for the next poll tick.
+                    forkJoin([
+                        this.mlJobStatusService.getInProcessDocuments('MPD'),
+                        this.mlJobStatusService.getApprovedCarrierInProcessDocuments(),
+                    ]).subscribe({
+                        next: ([mpdDocs, carrierDocs]) => {
+                            const byId = new Map<string, InProcessDocument>();
+                            for (const d of [...mpdDocs, ...carrierDocs]) {
+                                byId.set(d.documentId, d);
+                            }
+                            this.inProcessDocuments.set(Array.from(byId.values()));
+                        },
+                        error: (error) => {
+                            console.error('Error refreshing in-process documents:', error);
+                        },
+                    });
+                }
+            },
+        });
     }
 
     deleteProduct(product: ProductResponseDto): void {

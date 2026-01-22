@@ -9,38 +9,43 @@ import {
     EventEmitter,
     signal,
     inject,
+    computed,
     ChangeDetectorRef,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup } from '@angular/forms';
+import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { DropdownModule } from 'primeng/dropdown';
 import { TextareaModule } from 'primeng/textarea';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
+import { CheckboxModule } from 'primeng/checkbox';
+import { CalendarModule } from 'primeng/calendar';
 import { Subject, takeUntil } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
-import { ProductService } from '@/app/core/services/product.service';
+import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
-import { ProductSpecification } from '@/app/core/services/product-specifications.service';
-import { ProductPackagingComponent } from '@/app/core/services/product-packaging-components.service';
-import { BatchRecordsResponseDto } from '@/app/core/services/batch-records.service';
-import { DeviationsResponseDto } from '@/app/core/services/deviations.service';
-import { ChangeControlFormsResponseDto } from '@/app/core/services/change-control-forms.service';
+import { ProductPreservativesResponseDto } from '@/app/core/services/product-preservatives.service';
+import { ProductProcessValidationsResponseDto } from '@/app/core/services/product-process-validations.service';
 import { ProductOrganizationRolesComponent } from '../sections/product-organization-roles.component';
 import { ProductTestingRequirementsComponent } from '../sections/product-testing-requirements.component';
 import { ProductSampleRequirementsComponent } from '../sections/product-sample-requirements.component';
+import { ProductPreservativesComponent } from '../sections/product-preservatives.component';
+import { ProductProcessValidationsComponent } from '../sections/product-process-validations.component';
+import { ProductApprovedCarriersComponent } from '../sections/product-approved-carriers.component';
 import { ProductSpecificationsComponent } from '../sections/product-specifications.component';
 import { ProductPackagingComponentsComponent } from '../sections/product-packaging-components.component';
 import { ProductBatchRecordsComponent } from '../sections/product-batch-records.component';
+import { FormFieldError, FormValidationDetails } from '@/app/features/clients/components/cir-forms/core/form-section.interface';
 import { ProductDeviationsComponent } from '../sections/product-deviations.component';
 import { ProductChangeControlFormsComponent } from '../sections/product-change-control-forms.component';
 import { ProductFormService } from '../shared/services/product-form.service';
 import { ProductValidationService } from '../shared/services/product-validation.service';
 import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfaces';
+import { ClientRecordsService } from '@/app/core/services/client-records.service';
 
 @Component({
     selector: 'qc-product-detail-form',
@@ -54,9 +59,14 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
         TextareaModule,
         ButtonModule,
         MessageModule,
+        CheckboxModule,
+        CalendarModule,
         ProductOrganizationRolesComponent,
         ProductTestingRequirementsComponent,
         ProductSampleRequirementsComponent,
+        ProductPreservativesComponent,
+        ProductProcessValidationsComponent,
+        ProductApprovedCarriersComponent,
         ProductSpecificationsComponent,
         ProductPackagingComponentsComponent,
         ProductBatchRecordsComponent,
@@ -112,6 +122,75 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                             <div *ngIf="hasServerFieldError('alternateName')" class="text-rose-500 text-sm mt-1">
                                 {{ getServerFieldError('alternateName') }}
                             </div>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Product Item Code</label>
+                            <input
+                                pInputText
+                                formControlName="productItemCode"
+                                placeholder="Product Item Code"
+                                class="w-full"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">Client</label>
+                            <p-dropdown
+                                formControlName="clientInformationRecordId"
+                                [options]="clientOptions()"
+                                optionLabel="label"
+                                optionValue="value"
+                                [showClear]="true"
+                                class="w-full"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">MRA Status</label>
+                            <input pInputText formControlName="mraStatus" placeholder="MRA status" class="w-full" />
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">PICS Status</label>
+                            <input pInputText formControlName="picsStatus" placeholder="PICS status" class="w-full" />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="flex items-center gap-2">
+                                    <p-checkbox formControlName="qcGvpResponsibleForPv" [binary]="true" />
+                                    <label>QC GVP Responsible for PV</label>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <p-checkbox
+                                        formControlName="qcRegulatoryResponsibleForProductLifecycle"
+                                        [binary]="true"
+                                    />
+                                    <label>QC Regulatory Responsible for Product Lifecycle</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">UIC Description</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="uicDescription"
+                                placeholder="UIC description"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block mb-2">UIC Expiry</label>
+                            <p-calendar
+                                formControlName="uicExpiry"
+                                dateFormat="yy-mm-dd"
+                                [showIcon]="true"
+                                styleClass="w-full"
+                            />
                         </div>
                         <ng-container *ngIf="!basicMode">
                             <div>
@@ -268,6 +347,17 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                                 class="w-full"
                             ></textarea>
                         </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block mb-2">General Comments</label>
+                            <textarea
+                                pInputTextarea
+                                formControlName="generalComments"
+                                placeholder="General comments"
+                                rows="2"
+                                class="w-full"
+                            ></textarea>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -290,7 +380,6 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         <qc-product-organization-roles
                             [productId]="productId"
                             [isCreateMode]="isCreateMode"
-                            [deferSave]="deferSave"
                             [localRoles]="formData().localOrganizationRoles"
                             [serverRoles]="formData().serverOrganizationRoles"
                             [loading]="loading"
@@ -306,7 +395,6 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         <qc-product-testing-requirements
                             [productId]="productId"
                             [isCreateMode]="isCreateMode"
-                            [deferSave]="deferSave"
                             [localRequirements]="formData().localTestingRequirements"
                             [serverRequirements]="formData().serverTestingRequirements"
                             [loading]="loading"
@@ -321,7 +409,6 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         <qc-product-sample-requirements
                             [productId]="productId"
                             [isCreateMode]="isCreateMode"
-                            [deferSave]="deferSave"
                             [localRequirements]="formData().localSampleRequirements"
                             [serverRequirements]="formData().serverSampleRequirements"
                             [loading]="loading"
@@ -333,80 +420,62 @@ import { LocalProductOrganizationRole, ProductFormData } from '../shared/interfa
                         />
                     </div>
                     <div>
-                        <qc-product-specifications
+                        <qc-product-preservatives
                             [productId]="productId"
-                            [readonly]="false"
                             [isCreateMode]="isCreateMode"
-                            [deferSave]="deferSave"
-                            [localSpecifications]="formData().localSpecifications"
-                            [serverSpecifications]="formData().serverSpecifications"
-                            (localSpecificationAdded)="onLocalSpecificationAdded($event)"
-                            (localSpecificationUpdated)="onLocalSpecificationUpdated($event)"
-                            (localSpecificationRemoved)="onLocalSpecificationRemoved($event)"
-                            (serverSpecificationAdded)="onServerSpecificationAdded($event)"
-                            (serverSpecificationUpdated)="onServerSpecificationUpdated($event)"
-                            (serverSpecificationRemoved)="onServerSpecificationRemoved($event)"
+                            [localPreservatives]="formData().localPreservatives"
+                            [serverPreservatives]="formData().serverPreservatives"
+                            [loading]="loading"
+                            (localPreservativeAdded)="onLocalPreservativeAdded($event)"
+                            (localPreservativeRemoved)="onLocalPreservativeRemoved($event)"
+                            (serverPreservativeAdded)="onServerPreservativeAdded($event)"
+                            (serverPreservativeUpdated)="onServerPreservativeUpdated($event)"
+                            (serverPreservativeRemoved)="onServerPreservativeRemoved($event)"
                         />
                     </div>
                     <div>
-                        <qc-product-packaging-components
-                            [productId]="productId!"
-                            [readonly]="false"
-                            [deferSave]="deferSave"
-                            [localComponents]="formData().localPackagingComponents"
-                            [serverComponents]="formData().serverPackagingComponents"
-                            (localComponentAdded)="onLocalPackagingComponentAdded($event)"
-                            (localComponentUpdated)="onLocalPackagingComponentUpdated($event)"
-                            (localComponentRemoved)="onLocalPackagingComponentRemoved($event)"
-                            (serverComponentAdded)="onServerPackagingComponentAdded($event)"
-                            (serverComponentUpdated)="onServerPackagingComponentUpdated($event)"
-                            (serverComponentRemoved)="onServerPackagingComponentRemoved($event)"
+                        <qc-product-process-validations
+                            [productId]="productId"
+                            [isCreateMode]="isCreateMode"
+                            [localValidations]="formData().localProcessValidations"
+                            [serverValidations]="formData().serverProcessValidations"
+                            [loading]="loading"
+                            (localValidationAdded)="onLocalProcessValidationAdded($event)"
+                            (localValidationRemoved)="onLocalProcessValidationRemoved($event)"
+                            (serverValidationAdded)="onServerProcessValidationAdded($event)"
+                            (serverValidationUpdated)="onServerProcessValidationUpdated($event)"
+                            (serverValidationRemoved)="onServerProcessValidationRemoved($event)"
                         />
                     </div>
                     <div>
-                        <qc-product-batch-records
-                            [productId]="productId!"
-                            [readonly]="false"
-                            [deferSave]="deferSave"
-                            [localBatchRecords]="formData().localBatchRecords"
-                            [serverBatchRecords]="formData().serverBatchRecords"
-                            (localBatchRecordAdded)="onLocalBatchRecordAdded($event)"
-                            (localBatchRecordUpdated)="onLocalBatchRecordUpdated($event)"
-                            (localBatchRecordRemoved)="onLocalBatchRecordRemoved($event)"
-                            (serverBatchRecordAdded)="onServerBatchRecordAdded($event)"
-                            (serverBatchRecordUpdated)="onServerBatchRecordUpdated($event)"
-                            (serverBatchRecordRemoved)="onServerBatchRecordRemoved($event)"
+                        <qc-product-approved-carriers
+                            [productId]="productId"
+                            [clientRecordId]="clientRecordId"
+                            [isCreateMode]="isCreateMode"
+                            [localCarriers]="formData().localApprovedCarriers"
+                            [serverCarriers]="formData().serverApprovedCarriers"
+                            [loading]="loading"
+                            (localCarrierAdded)="onLocalApprovedCarrierAdded($event)"
+                            (localCarrierRemoved)="onLocalApprovedCarrierRemoved($event)"
+                            (serverCarrierAdded)="onServerApprovedCarrierAdded($event)"
+                            (serverCarrierUpdated)="onServerApprovedCarrierUpdated($event)"
+                            (serverCarrierRemoved)="onServerApprovedCarrierRemoved($event)"
                         />
                     </div>
                     <div>
-                        <qc-product-deviations
-                            [productId]="productId!"
-                            [readonly]="false"
-                            [deferSave]="deferSave"
-                            [localDeviations]="formData().localDeviations"
-                            [serverDeviations]="formData().serverDeviations"
-                            (localDeviationAdded)="onLocalDeviationAdded($event)"
-                            (localDeviationUpdated)="onLocalDeviationUpdated($event)"
-                            (localDeviationRemoved)="onLocalDeviationRemoved($event)"
-                            (serverDeviationAdded)="onServerDeviationAdded($event)"
-                            (serverDeviationUpdated)="onServerDeviationUpdated($event)"
-                            (serverDeviationRemoved)="onServerDeviationRemoved($event)"
-                        />
+                        <qc-product-specifications [productId]="productId!" [readonly]="false" />
                     </div>
                     <div>
-                        <qc-product-change-control-forms
-                            [productId]="productId!"
-                            [readonly]="false"
-                            [deferSave]="deferSave"
-                            [localChangeControlForms]="formData().localChangeControlForms"
-                            [serverChangeControlForms]="formData().serverChangeControlForms"
-                            (localChangeControlFormAdded)="onLocalChangeControlFormAdded($event)"
-                            (localChangeControlFormUpdated)="onLocalChangeControlFormUpdated($event)"
-                            (localChangeControlFormRemoved)="onLocalChangeControlFormRemoved($event)"
-                            (serverChangeControlFormAdded)="onServerChangeControlFormAdded($event)"
-                            (serverChangeControlFormUpdated)="onServerChangeControlFormUpdated($event)"
-                            (serverChangeControlFormRemoved)="onServerChangeControlFormRemoved($event)"
-                        />
+                        <qc-product-packaging-components [productId]="productId!" [readonly]="false" />
+                    </div>
+                    <div>
+                        <qc-product-batch-records [productId]="productId!" [readonly]="false" />
+                    </div>
+                    <div>
+                        <qc-product-deviations [productId]="productId!" [readonly]="false" />
+                    </div>
+                    <div>
+                        <qc-product-change-control-forms [productId]="productId!" [readonly]="false" />
                     </div>
                 </div>
             </ng-container>
@@ -418,10 +487,11 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     @Input() isCreateMode: boolean = false;
     @Input() basicMode: boolean = false;
     @Input() loading: boolean = false;
-    @Input() deferSave: boolean = false;
+    @Input() clientRecordId: string | null = null;
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
     @Output() productCreated = new EventEmitter<ProductResponseDto>();
     @Output() cancelled = new EventEmitter<void>();
@@ -429,8 +499,11 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     protected formService = inject(ProductFormService);
     protected validationService = inject(ProductValidationService);
     private productService = inject(ProductService);
+    private clientRecordsService = inject(ClientRecordsService);
     private destroy$ = new Subject<void>();
     private cdr = inject(ChangeDetectorRef);
+
+    clientOptions = signal<Array<{ label: string; value: string }>>([]);
 
     form!: FormGroup;
     formData = signal<ProductFormData>(this.formService.initializeFormData());
@@ -442,27 +515,49 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         return this.initialProduct?.id || null;
     }
 
+    private loadClientOptions(): void {
+        this.clientRecordsService
+            .getAllClientRecords()
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (clients) => {
+                    const options = (clients || [])
+                        .filter((c) => !!c?.id)
+                        .map((c) => ({ label: c.clientName || c.documentNumber || c.id, value: c.id }));
+                    this.clientOptions.set(options);
+                    this.cdr.detectChanges();
+                },
+                error: () => {
+                    this.clientOptions.set([]);
+                },
+            });
+    }
+
     ngOnInit() {
         this.initializeForm();
 
+        this.loadClientOptions();
+
         if (this.initialProduct) {
             this.form.patchValue(this.initialProduct);
-
-            this.form.updateValueAndValidity({ emitEvent: false });
-            this.validationChange.emit(this.form.valid);
 
             if (!this.isCreateMode && this.initialProduct.id) {
                 this.loadProductData();
             }
         }
 
-        if (!this.initialProduct) {
-            this.form.updateValueAndValidity({ emitEvent: false });
-            this.validationChange.emit(this.form.valid);
-        }
-
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe(() => {
             this.validationChange.emit(this.form.valid);
+            this.emitValidationDetails();
+        });
+
+        const validateAllHandler = () => {
+            this.markAsTouched();
+            this.emitValidationDetails();
+        };
+        document.addEventListener('validateAllForms', validateAllHandler as EventListener);
+        this.destroy$.subscribe(() => {
+            document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
         });
 
         this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((currentValue) => {
@@ -486,9 +581,6 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     ngOnChanges(changes: SimpleChanges) {
         if (changes['initialProduct'] && this.initialProduct) {
             this.form.patchValue(this.initialProduct);
-
-            this.form.updateValueAndValidity({ emitEvent: false });
-            this.validationChange.emit(this.form.valid);
 
             if (!this.isCreateMode && this.initialProduct.id) {
                 this.loadProductData();
@@ -518,211 +610,15 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
                         serverOrganizationRoles: data.organizationRoles,
                         serverTestingRequirements: data.testingRequirements,
                         serverSampleRequirements: data.sampleRequirements,
-                        serverSpecifications: data.specifications,
-                        serverPackagingComponents: data.packagingComponents,
-                        serverBatchRecords: data.batchRecords,
-                        serverDeviations: data.deviations,
-                        serverChangeControlForms: data.changeControlForms,
+                        serverPreservatives: data.preservatives,
+                        serverProcessValidations: data.processValidations,
+                        serverApprovedCarriers: data.approvedCarriers,
                     }));
-
-                    if (this.deferSave) {
-                        this.formData.update((current) => ({
-                            ...current,
-                            localOrganizationRoles: [...data.organizationRoles],
-                            localTestingRequirements: [...data.testingRequirements],
-                            localSampleRequirements: [...data.sampleRequirements],
-                            localSpecifications: [...data.specifications],
-                            localPackagingComponents: [...data.packagingComponents],
-                            localBatchRecords: [...data.batchRecords],
-                            localDeviations: [...data.deviations],
-                            localChangeControlForms: [...data.changeControlForms],
-                        }));
-                    }
                 },
                 error: (error: HttpErrorResponse) => {
                     this.handleServerError(error);
                 },
             });
-    }
-
-    onLocalChangeControlFormAdded(ccf: ChangeControlFormsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            localChangeControlForms: [...current.localChangeControlForms, ccf],
-        }));
-    }
-
-    onLocalChangeControlFormUpdated(updatedCcf: ChangeControlFormsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            localChangeControlForms: current.localChangeControlForms.map((c) => (c.id === updatedCcf.id ? updatedCcf : c)),
-        }));
-    }
-
-    onLocalChangeControlFormRemoved(ccfId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            localChangeControlForms: current.localChangeControlForms.filter((c) => c.id !== ccfId),
-        }));
-    }
-
-    onServerChangeControlFormAdded(ccf: ChangeControlFormsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverChangeControlForms: [...current.serverChangeControlForms, ccf],
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerChangeControlFormUpdated(updatedCcf: ChangeControlFormsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverChangeControlForms: current.serverChangeControlForms.map((c) => (c.id === updatedCcf.id ? updatedCcf : c)),
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerChangeControlFormRemoved(ccfId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverChangeControlForms: current.serverChangeControlForms.filter((c) => c.id !== ccfId),
-        }));
-    }
-
-    onLocalDeviationAdded(deviation: DeviationsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            localDeviations: [...current.localDeviations, deviation],
-        }));
-    }
-
-    onLocalDeviationUpdated(updatedDeviation: DeviationsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            localDeviations: current.localDeviations.map((d) => (d.id === updatedDeviation.id ? updatedDeviation : d)),
-        }));
-    }
-
-    onLocalDeviationRemoved(deviationId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            localDeviations: current.localDeviations.filter((d) => d.id !== deviationId),
-        }));
-    }
-
-    onServerDeviationAdded(deviation: DeviationsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverDeviations: [...current.serverDeviations, deviation],
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerDeviationUpdated(updatedDeviation: DeviationsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverDeviations: current.serverDeviations.map((d) => (d.id === updatedDeviation.id ? updatedDeviation : d)),
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerDeviationRemoved(deviationId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverDeviations: current.serverDeviations.filter((d) => d.id !== deviationId),
-        }));
-    }
-
-    onLocalBatchRecordAdded(record: BatchRecordsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            localBatchRecords: [...current.localBatchRecords, record],
-        }));
-    }
-
-    onLocalBatchRecordUpdated(updatedRecord: BatchRecordsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            localBatchRecords: current.localBatchRecords.map((r) => (r.id === updatedRecord.id ? updatedRecord : r)),
-        }));
-    }
-
-    onLocalBatchRecordRemoved(recordId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            localBatchRecords: current.localBatchRecords.filter((r) => r.id !== recordId),
-        }));
-    }
-
-    onServerBatchRecordAdded(record: BatchRecordsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverBatchRecords: [...current.serverBatchRecords, record],
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerBatchRecordUpdated(updatedRecord: BatchRecordsResponseDto): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverBatchRecords: current.serverBatchRecords.map((r) => (r.id === updatedRecord.id ? updatedRecord : r)),
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerBatchRecordRemoved(recordId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverBatchRecords: current.serverBatchRecords.filter((r) => r.id !== recordId),
-        }));
-    }
-
-    onLocalPackagingComponentAdded(component: ProductPackagingComponent): void {
-        this.formData.update((current) => ({
-            ...current,
-            localPackagingComponents: [...current.localPackagingComponents, component],
-        }));
-    }
-
-    onLocalPackagingComponentUpdated(updatedComponent: ProductPackagingComponent): void {
-        this.formData.update((current) => ({
-            ...current,
-            localPackagingComponents: current.localPackagingComponents.map((c) =>
-                c.id === updatedComponent.id ? updatedComponent : c,
-            ),
-        }));
-    }
-
-    onLocalPackagingComponentRemoved(componentId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            localPackagingComponents: current.localPackagingComponents.filter((c) => c.id !== componentId),
-        }));
-    }
-
-    onServerPackagingComponentAdded(component: ProductPackagingComponent): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverPackagingComponents: [...current.serverPackagingComponents, component],
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerPackagingComponentUpdated(updatedComponent: ProductPackagingComponent): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverPackagingComponents: current.serverPackagingComponents.map((c) =>
-                c.id === updatedComponent.id ? updatedComponent : c,
-            ),
-        }));
-        this.cdr.detectChanges();
-    }
-
-    onServerPackagingComponentRemoved(componentId: string): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverPackagingComponents: current.serverPackagingComponents.filter((c) => c.id !== componentId),
-        }));
     }
 
     onLocalRoleAdded(role: LocalProductOrganizationRole): void {
@@ -740,30 +636,12 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
     }
 
     onLocalRoleUpdated(updatedRole: LocalProductOrganizationRole): void {
-        this.formData.update((current) => {
-            let updatedRoles = current.localOrganizationRoles.map((role) =>
+        this.formData.update((current) => ({
+            ...current,
+            localOrganizationRoles: current.localOrganizationRoles.map((role) =>
                 role.id === updatedRole.id ? updatedRole : role,
-            );
-
-            // If the updated role is now primary, unset primary for others of the same type
-            if (updatedRole.isPrimaryForRole && updatedRole.roleType) {
-                updatedRoles = updatedRoles.map((role) => {
-                    if (
-                        role.id !== updatedRole.id &&
-                        role.roleType === updatedRole.roleType &&
-                        role.isPrimaryForRole
-                    ) {
-                        return { ...role, isPrimaryForRole: false };
-                    }
-                    return role;
-                });
-            }
-
-            return {
-                ...current,
-                localOrganizationRoles: updatedRoles,
-            };
-        });
+            ),
+        }));
     }
 
     onServerRoleAdded(role: LocalProductOrganizationRole): void {
@@ -779,27 +657,11 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
 
     onServerRoleUpdated(updatedRole: LocalProductOrganizationRole): void {
         this.formData.update((current) => {
-            let updatedRoles = current.serverOrganizationRoles.map((role) =>
-                role.id === updatedRole.id ? updatedRole : role,
-            );
-
-            // If the updated role is now primary, unset primary for others of the same type
-            if (updatedRole.isPrimaryForRole && updatedRole.roleType) {
-                updatedRoles = updatedRoles.map((role) => {
-                    if (
-                        role.id !== updatedRole.id &&
-                        role.roleType === updatedRole.roleType &&
-                        role.isPrimaryForRole
-                    ) {
-                        return { ...role, isPrimaryForRole: false };
-                    }
-                    return role;
-                });
-            }
-
             const updated = {
                 ...current,
-                serverOrganizationRoles: updatedRoles,
+                serverOrganizationRoles: current.serverOrganizationRoles.map((role) =>
+                    role.id === updatedRole.id ? updatedRole : role,
+                ),
             };
             return updated;
         });
@@ -892,48 +754,121 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         }));
     }
 
-    // Specifications handlers
-    onLocalSpecificationAdded(spec: ProductSpecification): void {
+    // Preservatives handlers
+    onLocalPreservativeAdded(preservative: ProductPreservativesResponseDto): void {
         this.formData.update((current) => ({
             ...current,
-            localSpecifications: [...current.localSpecifications, spec],
+            localPreservatives: [...current.localPreservatives, preservative],
         }));
     }
 
-    onLocalSpecificationUpdated(updatedSpec: ProductSpecification): void {
+    onLocalPreservativeRemoved(preservativeId: string): void {
         this.formData.update((current) => ({
             ...current,
-            localSpecifications: current.localSpecifications.map((s) => (s.id === updatedSpec.id ? updatedSpec : s)),
+            localPreservatives: current.localPreservatives.filter((p) => p.id !== preservativeId),
         }));
     }
 
-    onLocalSpecificationRemoved(specId: string): void {
+    onServerPreservativeAdded(preservative: ProductPreservativesResponseDto): void {
         this.formData.update((current) => ({
             ...current,
-            localSpecifications: current.localSpecifications.filter((s) => s.id !== specId),
-        }));
-    }
-
-    onServerSpecificationAdded(spec: ProductSpecification): void {
-        this.formData.update((current) => ({
-            ...current,
-            serverSpecifications: [...current.serverSpecifications, spec],
+            serverPreservatives: [...current.serverPreservatives, preservative],
         }));
         this.cdr.detectChanges();
     }
 
-    onServerSpecificationUpdated(updatedSpec: ProductSpecification): void {
+    onServerPreservativeUpdated(updatedPreservative: ProductPreservativesResponseDto): void {
         this.formData.update((current) => ({
             ...current,
-            serverSpecifications: current.serverSpecifications.map((s) => (s.id === updatedSpec.id ? updatedSpec : s)),
+            serverPreservatives: current.serverPreservatives.map((p) =>
+                p.id === updatedPreservative.id ? updatedPreservative : p,
+            ),
         }));
         this.cdr.detectChanges();
     }
 
-    onServerSpecificationRemoved(specId: string): void {
+    onServerPreservativeRemoved(preservativeId: string): void {
         this.formData.update((current) => ({
             ...current,
-            serverSpecifications: current.serverSpecifications.filter((s) => s.id !== specId),
+            serverPreservatives: current.serverPreservatives.filter((p) => p.id !== preservativeId),
+        }));
+    }
+
+    // Process Validations handlers
+    onLocalProcessValidationAdded(item: ProductProcessValidationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            localProcessValidations: [...current.localProcessValidations, item],
+        }));
+    }
+
+    onLocalProcessValidationRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localProcessValidations: current.localProcessValidations.filter((x) => x.id !== id),
+        }));
+    }
+
+    onServerProcessValidationAdded(item: ProductProcessValidationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverProcessValidations: [...current.serverProcessValidations, item],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerProcessValidationUpdated(updated: ProductProcessValidationsResponseDto): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverProcessValidations: current.serverProcessValidations.map((x) => (x.id === updated.id ? updated : x)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerProcessValidationRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverProcessValidations: current.serverProcessValidations.filter((x) => x.id !== id),
+        }));
+    }
+
+    onServerApprovedCarrierAdded(item: ApprovedCarrierConfig): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverApprovedCarriers: [...current.serverApprovedCarriers, item],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerApprovedCarrierUpdated(updated: ApprovedCarrierConfig): void {
+        console.log(updated);
+        console.log(this.formData());
+        this.formData.update((current) => ({
+            ...current,
+            serverApprovedCarriers: current.serverApprovedCarriers.map((x) => (x.id === updated.id ? updated : x)),
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onServerApprovedCarrierRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            serverApprovedCarriers: current.serverApprovedCarriers.filter((x) => x.id !== id),
+        }));
+    }
+
+    onLocalApprovedCarrierAdded(item: ApprovedCarrierConfig): void {
+        this.formData.update((current) => ({
+            ...current,
+            localApprovedCarriers: [...current.localApprovedCarriers, item],
+        }));
+        this.cdr.detectChanges();
+    }
+
+    onLocalApprovedCarrierRemoved(id: string): void {
+        this.formData.update((current) => ({
+            ...current,
+            localApprovedCarriers: current.localApprovedCarriers.filter((x) => x.id !== id),
         }));
     }
 
@@ -953,27 +888,65 @@ export class ProductDetailFormComponent implements OnInit, OnDestroy, OnChanges 
         this.validationService.markAllFieldsAsTouched(this.form);
     }
 
+    private emitValidationDetails(): void {
+        const details: FormValidationDetails = {
+            isValid: this.form.valid,
+            errors: [...this.collectControlErrors(this.form), ...this.collectServerFieldErrors()],
+        };
+
+        // De-dupe by field+message
+        const seen = new Set<string>();
+        details.errors = details.errors.filter((e) => {
+            const key = `${e.field}::${e.message}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+
+        this.validationDetailsChange.emit(details);
+    }
+
+    private collectControlErrors(control: AbstractControl, path: string = ''): FormFieldError[] {
+        if (control instanceof FormGroup) {
+            const results: FormFieldError[] = [];
+            for (const key of Object.keys(control.controls)) {
+                const child = control.controls[key];
+                const childPath = path ? `${path}.${key}` : key;
+                results.push(...this.collectControlErrors(child, childPath));
+            }
+            return results;
+        }
+
+        if (control instanceof FormArray) {
+            return control.controls.flatMap((child, index) => {
+                const childPath = path ? `${path}[${index}]` : `[${index}]`;
+                return this.collectControlErrors(child, childPath);
+            });
+        }
+
+        if (control instanceof FormControl) {
+            if (!control.touched || !control.errors) return [];
+            const message = this.validationService.getFieldError(control) || 'This field has an error';
+            return [{ field: path, message }];
+        }
+
+        return [];
+    }
+
+    private collectServerFieldErrors(): FormFieldError[] {
+        const errors = this.serverFieldErrors();
+        return Object.entries(errors)
+            .filter(([, msg]) => typeof msg === 'string' && msg.trim().length > 0)
+            .map(([field, message]) => ({ field, message }));
+    }
+
     onSave(): void {
         this.clearAllServerErrors();
 
         if (this.form.valid) {
             if (this.basicMode) {
-                const formData = this.form.value as CreateProductRequestDto;
-
-                if (this.deferSave) {
-                    if (this.isCreateMode) {
-                        this.productCreated.emit(formData as any);
-                    } else {
-                        const productWithId = {
-                            ...formData,
-                            id: this.initialProduct?.id
-                        };
-                        this.productUpdated.emit(productWithId as any);
-                    }
-                    return;
-                }
-
                 this.saving.set(true);
+                const formData = this.form.value as CreateProductRequestDto;
 
                 if (this.isCreateMode) {
                     this.productService

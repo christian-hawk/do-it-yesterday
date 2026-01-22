@@ -1,6 +1,7 @@
 import { Expose, Type } from 'class-transformer';
 import { OrganizationType } from '../../../enums/clients';
 import { SampleRetentionAnnex } from '../../../enums/sample-retention-annex.enum';
+import { ContactWithRoleResponseDto } from '../contact/contact-with-role.response.dto';
 
 export class OrganizationResponseDto {
     @Expose()
@@ -52,6 +53,9 @@ export class OrganizationResponseDto {
     testingServiceConfirmatory: boolean;
 
     @Expose()
+    testingServiceStability: boolean;
+
+    @Expose()
     specialLabNotes: string;
 
     @Expose()
@@ -68,6 +72,13 @@ export class OrganizationResponseDto {
 
     @Expose()
     sampleRetentionComments?: string;
+
+    @Expose()
+    additionalLicensableActivities?: string;
+
+    @Expose()
+    @Type(() => ContactWithRoleResponseDto)
+    contacts?: ContactWithRoleResponseDto[];
 
     @Expose()
     clientRecordId: string;

@@ -1,11 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { RecallProcessConfigRepository } from '../repositories/recall-process-config.repository';
-import { RecallProcessConfigEntity } from '../entities/recall-process-config.entity';
+import { RecallProcessConfigEntity, RecallProcessConfigSopEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
+
+interface SopRelationshipDto {
+    sopId: string;
+    relationshipId?: string;
+}
 
 @Injectable()
 export class RecallProcessConfigService {
-    constructor(private readonly recallProcessConfigRepository: RecallProcessConfigRepository) {}
+    constructor(
+        private readonly recallProcessConfigRepository: RecallProcessConfigRepository,
+        private readonly dataSource: DataSource,
+    ) { }
 
     /**
      * Creates a new recall process configuration
@@ -13,9 +22,30 @@ export class RecallProcessConfigService {
      * @returns Promise<RecallProcessConfigEntity> - The created recall process configuration
      * @throws BadRequestException - When validation fails
      */
-    async create(createData: Partial<RecallProcessConfigEntity>): Promise<RecallProcessConfigEntity> {
-        const recallConfig = this.recallProcessConfigRepository.create(createData);
-        return await this.recallProcessConfigRepository.save(recallConfig);
+    async create(
+        data: Partial<RecallProcessConfigEntity> & { sops?: SopRelationshipDto[] },
+    ): Promise<RecallProcessConfigEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            const { sops, ...recallProcessConfigData } = data;
+            const recallConfig = this.recallProcessConfigRepository.create(recallProcessConfigData);
+            const savedConfig = await queryRunner.manager.save(recallConfig);
+
+            if (sops && sops.length > 0) {
+                await this.manageSopRelationships(queryRunner, savedConfig.id, sops);
+            }
+
+            await queryRunner.commitTransaction();
+            return this.findOne(savedConfig.id);
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
     }
 
     /**
@@ -54,8 +84,9 @@ export class RecallProcessConfigService {
      * @throws NotFoundException - When recall process configuration is not found
      */
     async findOne(id: string): Promise<RecallProcessConfigEntity> {
-        const recallConfig = await this.recallProcessConfigRepository.findOne({
+        const recallConfig = await this.recallProcessConfigRepository.findOneExtended({
             where: { id },
+            relations: ['clientInformationRecord', 'recallProcessConfigSops', 'recallProcessConfigSops.sop'],
         });
 
         if (!recallConfig) {
@@ -72,10 +103,49 @@ export class RecallProcessConfigService {
      * @returns Promise<RecallProcessConfigEntity> - The updated recall process configuration
      * @throws NotFoundException - When recall process configuration is not found
      */
-    async update(id: string, updateData: Partial<RecallProcessConfigEntity>): Promise<RecallProcessConfigEntity> {
-        const recallConfig = await this.findOne(id);
-        Object.assign(recallConfig, updateData);
-        return await this.recallProcessConfigRepository.save(recallConfig);
+    async update(
+        id: string,
+        data: Partial<RecallProcessConfigEntity> & { sops?: SopRelationshipDto[] },
+    ): Promise<RecallProcessConfigEntity> {
+        const queryRunner = this.dataSource.createQueryRunner();
+        await queryRunner.connect();
+        await queryRunner.startTransaction();
+
+        try {
+            const { sops, ...updateData } = data;
+            const recallConfig = await this.findOne(id);
+            Object.assign(recallConfig, updateData);
+            await queryRunner.manager.save(recallConfig);
+
+            if (sops !== undefined) {
+                await this.manageSopRelationships(queryRunner, id, sops);
+            }
+
+            await queryRunner.commitTransaction();
+            return this.findOne(id);
+        } catch (error) {
+            await queryRunner.rollbackTransaction();
+            throw error;
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    private async manageSopRelationships(
+        queryRunner: any,
+        configId: string,
+        sops: SopRelationshipDto[],
+    ): Promise<void> {
+        await queryRunner.manager.delete(RecallProcessConfigSopEntity, { recallProcessConfigId: configId });
+
+        if (sops && sops.length > 0) {
+            const sopRelationships = sops.map((sop) => ({
+                recallProcessConfigId: configId,
+                sopId: sop.sopId,
+            }));
+
+            await queryRunner.manager.save(RecallProcessConfigSopEntity, sopRelationships);
+        }
     }
 
     /**
@@ -87,5 +157,23 @@ export class RecallProcessConfigService {
     async remove(id: string): Promise<void> {
         const recallConfig = await this.findOne(id);
         await this.recallProcessConfigRepository.delete(id);
+    }
+
+    /**
+     * Transforms a recall process config entity to DTO format
+     * Converts recallProcessConfigSops array to sops array
+     * @param entity - The recall process config entity
+     * @returns The transformed object ready for DTO serialization
+     */
+    transformEntityToDto(entity: any): any {
+        const transformed = { ...entity };
+        if (entity.recallProcessConfigSops) {
+            transformed.sops = entity.recallProcessConfigSops.map((configSop: any) => ({
+                sop: configSop.sop,
+                relationshipId: configSop.id,
+            }));
+            delete transformed.recallProcessConfigSops;
+        }
+        return transformed;
     }
 }

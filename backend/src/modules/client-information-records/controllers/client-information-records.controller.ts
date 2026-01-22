@@ -40,6 +40,7 @@ import {
 } from '@qc/modules/common';
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
 import { UserBasicInfo } from '@qc/modules/users/interfaces';
+import { ProductService } from '@qc/modules/products/services';
 
 @ApiTags('Client Information Records')
 @Controller('client-information-records')
@@ -50,7 +51,23 @@ export class ClientInformationRecordsController {
         private readonly clientInformationRecordService: ClientInformationRecordService,
         private readonly mlJobStatusService: MLJobStatusService,
         private readonly cirVersioningService: CirVersioningService,
+        private readonly productService: ProductService,
     ) { }
+
+    @Public()
+    @Post('approved-carriers/documents/:documentId/ml-callback')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'ML pipeline callback endpoint for Approved Carrier document processing (legacy route)' })
+    @ApiParam({ name: 'documentId', description: 'Document ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'Callback processed successfully' })
+    @ApiResponse({ status: 400, description: 'Bad Request' })
+    async handleApprovedCarrierMLCallbackLegacy(
+        @Param('documentId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        documentId: string,
+        @Body() payload: any,
+    ): Promise<any> {
+        return await this.productService.handleApprovedCarrierMLCallback(documentId, payload);
+    }
 
     @Post()
     @RequireOperation('create', 'clients')
@@ -156,6 +173,22 @@ export class ClientInformationRecordsController {
     async getAccessControlList(): Promise<any[]> {
         const accessList = await this.clientInformationRecordService.getAccessControlList();
         return accessList;
+    }
+
+    @Get('by-product/:productId')
+    @RequireOperation('read', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get client records associated with a product' })
+    @ApiParam({ name: 'productId', description: 'Product ID', type: 'string', format: 'uuid' })
+    @ApiResponse({ status: 200, description: 'List of associated client records.' })
+    async getClientRecordsByProductId(
+        @Param('productId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        productId: string,
+    ): Promise<ClientInformationRecordResponseDto[]> {
+        const rows = await this.clientInformationRecordService.getClientRecordsByProductId(productId);
+        return rows.map((clientRecord) =>
+            plainToInstance(ClientInformationRecordResponseDto, clientRecord, { excludeExtraneousValues: true }),
+        );
     }
 
     @Get(':id')
@@ -525,6 +558,7 @@ export class ClientInformationRecordsController {
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadPdf(
+        @GetCurrentUser('id') userId: string,
         @UploadedFile() file: Express.Multer.File,
         @Body() body: {
             clientRecordId?: string;
@@ -586,8 +620,8 @@ export class ClientInformationRecordsController {
         type: [InProcessDocumentDto],
     })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
-    async getInProcessDocuments(): Promise<InProcessDocumentDto[]> {
-        return await this.mlJobStatusService.getInProcessDocuments('CIR');
+    async getInProcessDocuments(@GetCurrentUser('id') userId: string): Promise<InProcessDocumentDto[]> {
+        return await this.mlJobStatusService.syncAllInProcessDocuments('CIR');
     }
 
     @Post('documents/:documentId/sync-status')

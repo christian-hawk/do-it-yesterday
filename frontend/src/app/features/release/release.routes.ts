@@ -10,6 +10,10 @@ export const RELEASE_ROUTES: Routes = [
         loadComponent: () => import('./components/release-create.component').then((m) => m.ReleaseCreateComponent),
     },
     {
+        path: 'compare',
+        loadComponent: () => import('./components/disposition-document-comparison.component').then((m) => m.DispositionDocumentComparisonComponent),
+    },
+    {
         path: ':id',
         loadComponent: () => import('./components/release-detail.component').then((m) => m.ReleaseDetailComponent),
     },

@@ -25,8 +25,10 @@ export class AdminUsersService {
         // Add search conditions if search term is provided
         if (search && search.trim()) {
             const searchTerm = search.trim();
+            // Escape SQL wildcards to prevent wildcard injection
+            const escapedTerm = searchTerm.replace(/[%_]/g, '\\$&');
             queryBuilder.where('(user.email ILIKE :searchTerm OR CAST(user.role AS text) ILIKE :searchTerm)', {
-                searchTerm: `%${searchTerm}%`,
+                searchTerm: `%${escapedTerm}%`,
             });
         }
 

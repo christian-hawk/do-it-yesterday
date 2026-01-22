@@ -1,5 +1,22 @@
-import { IsNotEmpty, IsString, IsOptional, IsBoolean, IsEnum, MaxLength, IsUUID } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsBoolean, IsEnum, MaxLength, IsUUID, ValidateNested } from 'class-validator';
 import { StorageType } from '../../../../enums/clients/storage-type.enum';
+import { Type } from 'class-transformer';
+
+export class WarehouseContactRequestDto {
+    @IsNotEmpty()
+    @IsUUID()
+    contactId: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(255)
+    roleDescription?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(255)
+    context?: string;
+}
 
 export class CreateWarehouseDetailsRequestDto {
     /**
@@ -44,6 +61,11 @@ export class CreateWarehouseDetailsRequestDto {
     @IsOptional()
     @IsUUID()
     warehouseContactId?: string;
+
+    @IsOptional()
+    @ValidateNested({ each: true })
+    @Type(() => WarehouseContactRequestDto)
+    contacts?: WarehouseContactRequestDto[];
 
     /**
      * Type of storage arrangement (own warehouse, 3PL, etc.)

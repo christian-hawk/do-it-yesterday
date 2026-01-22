@@ -1,6 +1,7 @@
 import { Expose, Type } from 'class-transformer';
 import { GeneralOverviewResponseDto } from './general-overview.response.dto';
 import { LicensableActivityResponseDto } from './licensable-activity.response.dto';
+import { RegulatoryDetailsResponseDto } from './regulatory-details/regulatory-details.response.dto';
 import { ServicesProvidedType, StorageType, DocumentControlType } from '../../../enums';
 
 export class ProductStorageResponseDto {
@@ -144,6 +145,13 @@ export class ClientInformationRecordResponseDto {
     brandManager: string;
 
     /**
+     * Reference number for the Client Quality Manual
+     * @example 'QM32'
+     */
+    @Expose()
+    clientQualityManualReferenceNumber: string;
+
+    /**
      * Method of document delivery to client
      * @example 'Hard Copy'
      */
@@ -179,6 +187,41 @@ export class ClientInformationRecordResponseDto {
     sopTrainingArrangedBy: string;
 
     /**
+     * SOP training provided to client
+     * @example true
+     */
+    @Expose()
+    sopTrainingProvided: boolean;
+
+    /**
+     * GMP training provided to client
+     * @example false
+     */
+    @Expose()
+    gmpTrainingProvided: boolean;
+
+    /**
+     * GMP training delivered electronically
+     * @example false
+     */
+    @Expose()
+    gmpTrainingDeliveryElectronically: boolean;
+
+    /**
+     * GMP training delivered onsite
+     * @example false
+     */
+    @Expose()
+    gmpTrainingDeliveryOnsite: boolean;
+
+    /**
+     * Who sends/arranges the GMP training
+     * @example 'QCO'
+     */
+    @Expose()
+    gmpTrainingArrangedBy: string;
+
+    /**
      * Timestamp when the record was created
      * @example '2024-01-15T10:30:00.000Z'
      */
@@ -207,6 +250,10 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     @Type(() => LicensableActivityResponseDto)
     licensableActivities?: LicensableActivityResponseDto[];
+
+    @Expose()
+    @Type(() => RegulatoryDetailsResponseDto)
+    regulatoryDetails?: RegulatoryDetailsResponseDto[];
 
     /**
      * Major version number

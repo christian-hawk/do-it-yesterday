@@ -24,7 +24,9 @@ import {
     PvProcessConfigEntity,
     PvProcessConfigSopEntity,
     RecallProcessConfigEntity,
+    RecallProcessConfigSopEntity,
     TempExcursionPostReleaseConfigEntity,
+    RegulatoryDetailsEntity,
     ShippingProcessConfigEntity,
     ReturnsProcessConfigEntity,
     DestructionProcessConfigEntity,
@@ -32,6 +34,7 @@ import {
     MandatoryProblemReportingConfigEntity,
     CirDocumentEntity,
     CirVersionChangeEntity,
+    ApprovedCarrierDocumentEntity,
 } from './entities';
 import { ContactEntity } from '../contacts/entities/contact.entity';
 import { SopEntity } from '../sops/entities/sop.entity';
@@ -52,8 +55,10 @@ import {
     MedicalDeviceReleaseConfigRepository,
     MandatoryProblemReportingConfigRepository,
     DispositionProcessContactRepository,
+    RegulatoryDetailsRepository,
     CirDocumentsRepository,
     CirVersionChangeRepository,
+    ApprovedCarrierDocumentsRepository,
 } from './repositories';
 import {
     ClientInformationRecordService,
@@ -70,6 +75,7 @@ import {
     MedicalDeviceReleaseConfigService,
     MandatoryProblemReportingConfigService,
     CirVersioningService,
+    RegulatoryDetailsService,
 } from './services';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
@@ -87,6 +93,7 @@ import {
     HcLotReleaseConfigController,
     MedicalDeviceReleaseConfigController,
     MandatoryProblemReportingConfigController,
+    RegulatoryDetailsController,
 } from './controllers';
 
 @Module({
@@ -105,7 +112,9 @@ import {
             PvProcessConfigEntity,
             PvProcessConfigSopEntity,
             RecallProcessConfigEntity,
+            RecallProcessConfigSopEntity,
             TempExcursionPostReleaseConfigEntity,
+            RegulatoryDetailsEntity,
             ShippingProcessConfigEntity,
             ReturnsProcessConfigEntity,
             DestructionProcessConfigEntity,
@@ -113,6 +122,7 @@ import {
             MandatoryProblemReportingConfigEntity,
             CirDocumentEntity,
             CirVersionChangeEntity,
+            ApprovedCarrierDocumentEntity,
             ContactEntity,
             SopEntity,
         ]),
@@ -141,6 +151,7 @@ import {
         HcLotReleaseConfigController,
         MedicalDeviceReleaseConfigController,
         MandatoryProblemReportingConfigController,
+        RegulatoryDetailsController,
     ],
     providers: [
         ClientInformationRecordRepository,
@@ -172,9 +183,12 @@ import {
         MedicalDeviceReleaseConfigService,
         MandatoryProblemReportingConfigRepository,
         MandatoryProblemReportingConfigService,
+        RegulatoryDetailsRepository,
+        RegulatoryDetailsService,
         CirDocumentsRepository,
         CirVersionChangeRepository,
         CirVersioningService,
+        ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
     ],

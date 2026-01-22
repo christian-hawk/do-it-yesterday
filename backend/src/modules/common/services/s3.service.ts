@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
+import * as https from 'https';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -17,8 +19,31 @@ export class S3Service {
         this.documentsBucket = this.configService.get<string>('AWS_S3_DOCUMENTS_BUCKET') || 'dev-qc-pdf-parser';
         this.exportsBucket = this.configService.get<string>('AWS_S3_EXPORTS_BUCKET') || 'dev-qc-exports';
 
+        // Create HTTPS agent with proper keep-alive settings to prevent stale connections
+        const httpsAgent = new https.Agent({
+            keepAlive: true,
+            keepAliveMsecs: 1000, // Send keep-alive probe every 1 second
+            maxSockets: 50,
+            maxFreeSockets: 10,
+            timeout: 60000, // Socket timeout
+        });
+
+        // Check if we're using LocalStack (endpoint URL set)
+        const endpointUrl = this.configService.get<string>('AWS_ENDPOINT_URL');
+
         this.s3Client = new S3Client({
             region: this.region,
+            maxAttempts: 5, // Increase retry attempts from default 3 to 5
+            requestHandler: new NodeHttpHandler({
+                httpsAgent,
+                connectionTimeout: 30000, // 30 seconds connection timeout
+                socketTimeout: 60000, // 60 seconds socket timeout
+            }),
+            // Use path-style URLs for LocalStack compatibility
+            ...(endpointUrl && {
+                endpoint: endpointUrl,
+                forcePathStyle: true
+            }),
         });
 
         this.logger.log(`S3Service initialized with region: ${this.region}, documents bucket: ${this.documentsBucket}`);
@@ -68,6 +93,8 @@ export class S3Service {
             | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
             | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
             | { type: 'mpd'; file: Express.Multer.File; documentId: string }
+            | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
+            | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
             | { type: 'signature'; file: Express.Multer.File; documentId: string },
     ): Promise<{ storageUri: string; sha256: string }>;
     async uploadDocument(
@@ -99,6 +126,8 @@ export class S3Service {
                 | { type: 'shipment'; file: Express.Multer.File; shipmentId: string; documentId: string }
                 | { type: 'cir'; file: Express.Multer.File; clientRecordId: string | null; documentId: string }
                 | { type: 'mpd'; file: Express.Multer.File; documentId: string }
+                | { type: 'approved-carrier'; file: Express.Multer.File; clientRecordId: string; documentId: string }
+                | { type: 'finished-product-specification'; file: Express.Multer.File; productId: string; documentId: string }
                 | { type: 'signature'; file: Express.Multer.File; documentId: string };
 
             const { file } = options as any;
@@ -123,8 +152,22 @@ export class S3Service {
                     originalName: file.originalname,
                 };
             } else if (options.type === 'mpd') {
-                key = `master-product-database/${options.documentId}/${file.originalname}`;
+                key = `${options.documentId}/${file.originalname}`;
                 metadata = {
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'approved-carrier') {
+                key = `approved-carriers/${options.clientRecordId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    clientRecordId: options.clientRecordId,
+                    documentId: options.documentId,
+                    originalName: file.originalname,
+                };
+            } else if (options.type === 'finished-product-specification') {
+                key = `finished-product-specifications/${options.productId}/${options.documentId}/${file.originalname}`;
+                metadata = {
+                    productId: options.productId,
                     documentId: options.documentId,
                     originalName: file.originalname,
                 };
@@ -147,7 +190,22 @@ export class S3Service {
             this.logger.log(`Uploaded document to S3: ${storageUri}`);
             return { storageUri, sha256 };
         } catch (error) {
-            this.logger.error(`Failed to upload document to S3: ${error.message}`, error.stack);
+            const isNetworkError = error.code === 'ECONNRESET' || error.code === 'ETIMEDOUT' || error.code === 'ENOTFOUND';
+            const errorContext = {
+                message: error.message,
+                code: error.code,
+                attempts: error.$metadata?.attempts,
+                totalRetryDelay: error.$metadata?.totalRetryDelay,
+            };
+
+            if (isNetworkError) {
+                this.logger.error(
+                    `Network error uploading to S3 (${error.code}). This is usually transient - retry may succeed.`,
+                    JSON.stringify(errorContext),
+                );
+            } else {
+                this.logger.error(`Failed to upload document to S3: ${error.message}`, error.stack);
+            }
             throw error;
         }
     }
@@ -193,7 +251,22 @@ export class S3Service {
 
             return storageUri;
         } catch (error) {
-            this.logger.error(`Failed to upload CSV export to S3: ${error.message}`, error.stack);
+            const isNetworkError = error.code === 'ECONNRESET' || error.code === 'ETIMEDOUT' || error.code === 'ENOTFOUND';
+            const errorContext = {
+                message: error.message,
+                code: error.code,
+                attempts: error.$metadata?.attempts,
+                totalRetryDelay: error.$metadata?.totalRetryDelay,
+            };
+
+            if (isNetworkError) {
+                this.logger.error(
+                    `Network error uploading CSV to S3 (${error.code}). This is usually transient - retry may succeed.`,
+                    JSON.stringify(errorContext),
+                );
+            } else {
+                this.logger.error(`Failed to upload CSV export to S3: ${error.message}`, error.stack);
+            }
             throw error;
         }
     }

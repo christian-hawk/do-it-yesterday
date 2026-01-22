@@ -47,6 +47,14 @@ export class PvProcessConfigEntity {
     @Column({ type: 'uuid', nullable: true, name: 'literature_search_organization_id' })
     literatureSearchOrganizationId: string;
 
+    @ApiProperty({ description: 'Is Q&C conducting the GVP Self-Inspection?' })
+    @Column({ type: 'boolean', default: false, name: 'qnc_conducting_gvp_self_inspection' })
+    qncConductingGvpSelfInspection: boolean;
+
+    @ApiProperty({ description: 'If Q&C is conducting self-inspection, what is the frequency?' })
+    @Column({ type: 'varchar', length: 255, nullable: true, name: 'gvp_self_inspection_frequency' })
+    gvpSelfInspectionFrequency: string;
+
     @ApiProperty({ example: 'Q&C not involved for AE assessment', description: 'Notes on PV process' })
     @Column({ type: 'text', nullable: true })
     notes: string;

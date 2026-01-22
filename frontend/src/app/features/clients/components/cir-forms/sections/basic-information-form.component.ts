@@ -7,22 +7,21 @@ import { TextareaModule } from 'primeng/textarea';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { AutoCompleteModule } from 'primeng/autocomplete';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { ButtonModule } from 'primeng/button';
-import { Subject } from 'rxjs';
-import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
+import { EntityCacheService } from '../../../../../core/services/entity-cache.service';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
 import { ClientRecordsService } from '../../../../../core/services/client-records.service';
-import { ContactSelectorComponent } from '../../../../../shared/components/entity-selection/contact-selector.component';
-import { ContactResponseDto, CreateContactRequestDto, CreateEntityContactRequestDto } from '@qc/shared';
-import { EntityType } from '@qc/shared/enums';
 import {
-    ActivityType,
     GeneralOverviewType,
+    ActivityType,
     ServicesProvidedType,
     StorageType,
-    DocumentControlType,
+    DocumentControlType
 } from '@qc/shared/enums';
+import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
 
 @Component({
     selector: 'qc-basic-information-form',
@@ -39,6 +38,7 @@ import {
         AutoCompleteModule,
         ButtonModule,
         ContactSelectorComponent,
+        MultiSelectModule,
     ],
     template: `
         <div class="space-y-6">
@@ -269,14 +269,28 @@ import {
                         </div>
 
                         <div class="border-t border-t-gray-200 pt-8 mt-10">
-                            <h4 class="text-lg font-semibold mb-1">Document Control</h4>
+                            <h4 class="text-lg font-semibold mb-1">Client Quality Manual</h4>
                             <p class="opacity-50 mb-6 font-light text-sm">
-                                Configure document control settings for this client
+                                Configure Client Quality Manual settings for this client
                             </p>
 
                             <div class="form-field">
+                                <label class="block text-sm mb-1" for="clientQualityManualReferenceNumber">
+                                    Reference Number (As per QR-004)
+                                </label>
+                                <input
+                                    pInputText
+                                    id="clientQualityManualReferenceNumber"
+                                    formControlName="clientQualityManualReferenceNumber"
+                                    placeholder="e.g., QM32"
+                                    class="w-full"
+                                    [readonly]="isReadOnly"
+                                />
+                            </div>
+
+                            <div class="form-field mt-4">
                                 <label class="block text-sm mb-1" for="documentControlType">
-                                    Document Control Type
+                                    Document Control to send to Client?
                                 </label>
                                 <p-select
                                     id="documentControlType"
@@ -284,7 +298,7 @@ import {
                                     [options]="documentControlOptions"
                                     optionValue="value"
                                     optionLabel="label"
-                                    placeholder="Select document control type"
+                                    placeholder="Select option"
                                     class="w-full"
                                     [disabled]="isReadOnly"
                                 >
@@ -293,7 +307,7 @@ import {
 
                             <div *ngIf="shouldShowDocumentControlContact()" class="mt-4">
                                 <qc-contact-selector
-                                    label="Document Control Contact"
+                                    label="Contact"
                                     [showCreateButton]="true"
                                     [disabled]="isReadOnly"
                                     [initialValue]="initialDocumentControlContact"
@@ -357,6 +371,58 @@ import {
                             </div>
                         </div>
 
+                        <div class="border-t border-t-gray-200 pt-8 mt-10">
+                            <h4 class="text-lg font-semibold mb-1">Client/3PL GMP Training</h4>
+                            <p class="opacity-50 mb-6 font-light text-sm">
+                                Specify how GMP training is delivered and who arranges it
+                            </p>
+
+                            <div class="space-y-6">
+                                <div>
+                                    <div class="flex gap-6">
+                                        <div class="flex items-center space-x-3">
+                                            <p-checkbox
+                                                formControlName="gmpTrainingDeliveryElectronically"
+                                                [binary]="true"
+                                                inputId="gmpTrainingDeliveryElectronically"
+                                                class="flex items-center"
+                                                [disabled]="isReadOnly"
+                                            />
+                                            <label for="gmpTrainingDeliveryElectronically" class="block cursor-pointer">
+                                                Electronically
+                                            </label>
+                                        </div>
+                                        <div class="flex items-center space-x-3">
+                                            <p-checkbox
+                                                formControlName="gmpTrainingDeliveryOnsite"
+                                                [binary]="true"
+                                                inputId="gmpTrainingDeliveryOnsite"
+                                                class="flex items-center"
+                                                [disabled]="isReadOnly"
+                                            />
+                                            <label for="gmpTrainingDeliveryOnsite" class="block cursor-pointer">
+                                                Onsite
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-field">
+                                    <label class="block text-sm mb-1" for="gmpTrainingArrangedBy">
+                                        Who sends/arranges the training?
+                                    </label>
+                                    <input
+                                        pInputText
+                                        id="gmpTrainingArrangedBy"
+                                        formControlName="gmpTrainingArrangedBy"
+                                        placeholder="e.g., QCO"
+                                        class="w-full"
+                                        [readonly]="isReadOnly"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="border-t border-t-gray-200 pt-4 mt-10">
                             <div class="form-field mt-6">
                                 <label class="block text-sm mb-1" for="generalOverviewNotes"> Notes </label>
@@ -406,6 +472,11 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             value: GeneralOverviewType.ETHICAL_DRUG,
             label: 'Ethical Drug',
             description: 'Ethical pharmaceutical products',
+        },
+        {
+            value: GeneralOverviewType.VETERINARY_DRUG,
+            label: 'Veterinary Drug',
+            description: 'Veterinary pharmaceutical products',
         },
         {
             value: GeneralOverviewType.SCHEDULE_C_RADIOPHARMACEUTICAL,
@@ -474,6 +545,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             value: ServicesProvidedType.FULL_REGULATORY_COMPLIANCE,
         },
         { label: 'Custom services', value: ServicesProvidedType.CUSTOM_SERVICES },
+        { label: 'Importing Quality Services', value: ServicesProvidedType.IMPORTING_QUALITY_SERVICES },
     ];
 
     productStorageTypes = [
@@ -508,11 +580,15 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             asOfDate: ['', [Validators.required]],
             servicesProvidedByQc: ['', [Validators.required]],
             generalOverviewNotes: [''],
+            clientQualityManualReferenceNumber: ['', [Validators.maxLength(50)]],
             documentControlType: [''],
             documentControlContact: [''],
             sopTrainingDeliveryElectronically: [false],
             sopTrainingDeliveryOnsite: [false],
             sopTrainingArrangedBy: ['', [Validators.maxLength(255)]],
+            gmpTrainingDeliveryElectronically: [false],
+            gmpTrainingDeliveryOnsite: [false],
+            gmpTrainingArrangedBy: ['', [Validators.maxLength(255)]],
         };
 
         // Initialize arrays if they don't exist
@@ -548,6 +624,11 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
                     value: GeneralOverviewType.SCHEDULE_D_BIOLOGIC_VACCINE,
                     label: 'Schedule D Biologic/Vaccine',
                     description: 'Biological products and vaccines',
+                },
+                {
+                    value: GeneralOverviewType.VETERINARY_DRUG,
+                    label: 'Veterinary Drug',
+                    description: 'Veterinary pharmaceutical products',
                 },
                 {
                     value: GeneralOverviewType.SPECIAL_ACCESS_PROGRAM,
@@ -682,12 +763,12 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         this.form
             .get('documentControlContact')
             ?.valueChanges.pipe(takeUntil(this.destroy$))
-            .subscribe((selectedContactId: string) => {});
+            .subscribe((selectedContactId: string) => { });
 
         this.form
             .get('documentControlType')
             ?.valueChanges.pipe(takeUntil(this.destroy$))
-            .subscribe((documentControlType: string) => {});
+            .subscribe((documentControlType: string) => { });
     }
 
     private setupDocumentNumberValidation(): void {

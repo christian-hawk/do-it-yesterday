@@ -1,8 +1,8 @@
 import { Component, Input, Output, EventEmitter, OnInit, OnDestroy, OnChanges, SimpleChanges } from '@angular/core';
-import { FormGroup, FormBuilder } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormControl, FormGroup, ValidationErrors } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
-import { FormSectionComponent } from './form-section.interface';
+import { FormFieldError, FormSectionComponent, FormValidationDetails } from './form-section.interface';
 
 @Component({
     template: '',
@@ -12,6 +12,7 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
     @Input() isReadOnly: boolean = false;
     @Output() formChange = new EventEmitter<any>();
     @Output() validationChange = new EventEmitter<boolean>();
+    @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
 
     abstract sectionId: string;
     form: FormGroup;
@@ -54,6 +55,7 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
 
     validate(): boolean {
         this.form.markAllAsTouched();
+        this.emitValidation();
         return this.form.valid;
     }
 
@@ -80,7 +82,7 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
         });
 
         this.form.statusChanges.pipe(takeUntil(this.destroy$)).subscribe((status) => {
-            this.validationChange.emit(status === 'VALID');
+            this.emitValidation();
         });
     }
 
@@ -103,6 +105,95 @@ export abstract class BaseFormComponent implements FormSectionComponent, OnInit,
                 console.warn('Error initializing form data:', error);
             }
         }
+
+        this.emitValidation();
+    }
+
+    private emitValidation(): void {
+        const details = this.buildValidationDetails();
+        this.validationChange.emit(details.isValid);
+        this.validationDetailsChange.emit(details);
+    }
+
+    private buildValidationDetails(): FormValidationDetails {
+        return {
+            isValid: this.form.valid,
+            errors: this.collectControlErrors(this.form),
+        };
+    }
+
+    private collectControlErrors(control: AbstractControl, path: string = ''): FormFieldError[] {
+        if (control instanceof FormGroup) {
+            const results: FormFieldError[] = [];
+            for (const key of Object.keys(control.controls)) {
+                const child = control.controls[key];
+                const childPath = path ? `${path}.${key}` : key;
+                results.push(...this.collectControlErrors(child, childPath));
+            }
+            return results;
+        }
+
+        if (control instanceof FormArray) {
+            return control.controls.flatMap((child, index) => {
+                const childPath = path ? `${path}[${index}]` : `[${index}]`;
+                return this.collectControlErrors(child, childPath);
+            });
+        }
+
+        if (control instanceof FormControl) {
+            if (!control.touched || !control.errors) return [];
+            return this.mapErrors(path, control.errors);
+        }
+
+        return [];
+    }
+
+    private mapErrors(fieldPath: string, errors: ValidationErrors): FormFieldError[] {
+        const messages: string[] = [];
+
+        if (errors['required']) messages.push('This field is required');
+        if (errors['email']) messages.push('Must be a valid email');
+        if (errors['minlength']) messages.push(`Must be at least ${errors['minlength']?.requiredLength} characters`);
+        if (errors['maxlength']) messages.push(`Must be at most ${errors['maxlength']?.requiredLength} characters`);
+        if (errors['min']) messages.push(`Must be at least ${errors['min']?.min}`);
+        if (errors['max']) messages.push(`Must be at most ${errors['max']?.max}`);
+        if (errors['pattern']) messages.push('Invalid format');
+        if (errors['invalidEmail']) {
+            const invalidValue = (errors['invalidEmail'] as any)?.value;
+            messages.push(
+                typeof invalidValue === 'string' && invalidValue.trim().length > 0
+                    ? `Contains an invalid email: ${invalidValue}`
+                    : 'Contains an invalid email',
+            );
+        }
+
+        for (const [key, value] of Object.entries(errors)) {
+            if (
+                key === 'required' ||
+                key === 'email' ||
+                key === 'minlength' ||
+                key === 'maxlength' ||
+                key === 'min' ||
+                key === 'max' ||
+                key === 'pattern' ||
+                key === 'invalidEmail'
+            ) {
+                continue;
+            }
+
+            if (typeof value === 'string') {
+                messages.push(value);
+            } else if (value && typeof value === 'object' && 'message' in (value as any)) {
+                const maybeMessage = (value as any).message;
+                if (typeof maybeMessage === 'string' && maybeMessage.trim().length > 0) {
+                    messages.push(maybeMessage);
+                }
+            }
+        }
+
+        return Array.from(new Set(messages))
+            .filter((m) => m.trim().length > 0)
+            .map((message) => ({ field: fieldPath, message }));
     }
 
     getFieldError(fieldName: string): string | null {

@@ -8,11 +8,30 @@ from src.lambdas.api_handler.handler import create_job
 from src.lambdas.api_handler.prompts import EXTRACTION_SYSTEM_PROMPT_TEMPLATE
 
 
+def create_post_jobs_event(
+    schema: dict = None,
+    callback_url: str = "https://example.com/webhook",
+    file_url: str = "s3://bucket/document.pdf"
+) -> dict:
+    """Create Lambda URL event for POST /jobs."""
+    body = {"fileUrl": file_url}
+    if callback_url is not None:
+        body["callbackUrl"] = callback_url
+    if schema is not None:
+        body["schema"] = schema
+    return {
+        "requestContext": {"http": {"method": "POST", "path": "/jobs"}},
+        "body": json.dumps(body)
+    }
+
+
 @pytest.fixture
 def mock_env(monkeypatch):
     """Set up environment variables for tests."""
     monkeypatch.setenv("JOBS_TABLE_NAME", "test-jobs-table")
-    monkeypatch.setenv("STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:test-machine")
+    monkeypatch.setenv("EXTRACTION_STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:test-extraction")
+    monkeypatch.setenv("CONSOLIDATION_STATE_MACHINE_ARN", "arn:aws:states:us-east-1:000000000000:stateMachine:test-consolidation")
+    monkeypatch.setenv("BUCKET_NAME", "test-bucket")
     monkeypatch.setenv("AWS_REGION", "us-east-1")
     monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localhost:4566")
 
@@ -29,191 +48,341 @@ def mock_aws_clients():
         yield {'dynamodb': mock_ddb, 'stepfunctions': mock_sfn}
 
 
-def test_create_job_success(mock_env, mock_aws_clients):
-    """Test POST /jobs creates DynamoDB record and starts Step Functions execution."""
-    from src.lambdas.api_handler.handler import lambda_handler
+class TestCreateJob:
+    """Tests for POST /jobs endpoint."""
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {"name": {"type": "string"}, "age": {"type": "number"}}
+    def test_success(self, mock_env, mock_aws_clients):
+        """POST /jobs creates DynamoDB record and starts Step Functions execution."""
+        from src.lambdas.api_handler.handler import lambda_handler
+
+        event = create_post_jobs_event(schema={"name": {"type": "string"}, "age": {"type": "number"}})
+
+        mock_aws_clients['dynamodb'].put_item.return_value = {}
+        mock_aws_clients['stepfunctions'].start_execution.return_value = {
+            'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
+        }
+
+        response = lambda_handler(event, {})
+
+        assert response['statusCode'] == 202
+        body = json.loads(response['body'])
+        assert 'jobId' in body
+        assert body['status'] == 'PENDING'
+
+        # Verify DynamoDB put_item was called
+        assert mock_aws_clients['dynamodb'].put_item.called
+        put_call = mock_aws_clients['dynamodb'].put_item.call_args
+        assert put_call[1]['TableName'] == 'test-jobs-table'
+        assert 'Item' in put_call[1]
+        item = put_call[1]['Item']
+        assert item['status']['S'] == 'PENDING'
+        assert 'jobId' in item
+        assert item['callbackUrl']['S'] == 'https://example.com/webhook'
+        assert item['webhookDelivered']['BOOL'] is False
+
+        # Verify Step Functions start_execution was called
+        assert mock_aws_clients['stepfunctions'].start_execution.called
+        sf_call = mock_aws_clients['stepfunctions'].start_execution.call_args
+        assert sf_call[1]['stateMachineArn'] == 'arn:aws:states:us-east-1:000000000000:stateMachine:test-extraction'
+        execution_input = json.loads(sf_call[1]['input'])
+        assert 'jobId' in execution_input
+        assert execution_input['fileUrl'] == 's3://bucket/document.pdf'
+        assert execution_input['callbackUrl'] == 'https://example.com/webhook'
+        assert 'schema' in execution_input
+
+    def test_validation_error(self, mock_env, mock_aws_clients):
+        """POST /jobs returns 400 for invalid request body."""
+        from src.lambdas.api_handler.handler import lambda_handler
+
+        event = create_post_jobs_event()  # Missing schema
+
+        response = lambda_handler(event, {})
+
+        assert response['statusCode'] == 400
+        body = json.loads(response['body'])
+        assert body['errorCode'] == 'INVALID_REQUEST'
+        assert 'message' in body
+
+    def test_missing_callback_url(self, mock_env, mock_aws_clients):
+        """POST /jobs returns 400 when callbackUrl is missing."""
+        from src.lambdas.api_handler.handler import lambda_handler
+
+        event = create_post_jobs_event(schema={"name": {"type": "string"}}, callback_url=None)
+
+        response = lambda_handler(event, {})
+
+        assert response['statusCode'] == 400
+        body = json.loads(response['body'])
+        assert body['errorCode'] == 'INVALID_REQUEST'
+        assert 'message' in body
+
+    def test_empty_schema(self, mock_env, mock_aws_clients):
+        """POST /jobs returns 400 for empty schema."""
+        from src.lambdas.api_handler.handler import lambda_handler
+
+        event = create_post_jobs_event(schema={})  # Empty schema
+
+        response = lambda_handler(event, {})
+
+        assert response['statusCode'] == 400
+        body = json.loads(response['body'])
+        assert body['errorCode'] == 'INVALID_REQUEST'
+
+    def test_invalid_json_schema_draft7(self, mock_env, mock_aws_clients):
+        """POST /jobs returns 400 for invalid JSON Schema Draft 7."""
+        from src.lambdas.api_handler.handler import lambda_handler
+
+        event = create_post_jobs_event(schema={
+            "type": "invalid_type",  # Invalid JSON Schema type
+            "properties": {"name": {"type": "string"}}
         })
-    }
 
-    mock_aws_clients['dynamodb'].put_item.return_value = {}
-    mock_aws_clients['stepfunctions'].start_execution.return_value = {
-        'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
-    }
+        response = lambda_handler(event, {})
 
-    response = lambda_handler(event, {})
+        assert response['statusCode'] == 400
+        body = json.loads(response['body'])
+        assert body['errorCode'] == 'INVALID_SCHEMA'
+        assert 'Invalid JSON Schema' in body['message']
 
-    assert response['statusCode'] == 202
-    body = json.loads(response['body'])
-    assert 'jobId' in body
-    assert body['status'] == 'PENDING'
+    def test_includes_system_prompt_template(self, mock_env, mock_aws_clients):
+        """create_job includes systemPromptTemplate in Step Functions input."""
+        event = {
+            "body": json.dumps({
+                "fileUrl": "s3://bucket/document.pdf",
+                "callbackUrl": "https://example.com/webhook",
+                "schema": {"name": {"type": "string"}, "age": {"type": "number"}}
+            })
+        }
 
-    # Verify DynamoDB put_item was called
-    assert mock_aws_clients['dynamodb'].put_item.called
-    put_call = mock_aws_clients['dynamodb'].put_item.call_args
-    assert put_call[1]['TableName'] == 'test-jobs-table'
-    assert 'Item' in put_call[1]
-    item = put_call[1]['Item']
-    assert item['status']['S'] == 'PENDING'
-    assert 'jobId' in item
-    assert item['callbackUrl']['S'] == 'https://example.com/webhook'
-    assert item['webhookDelivered']['BOOL'] is False
+        mock_aws_clients['dynamodb'].put_item.return_value = {}
+        mock_aws_clients['stepfunctions'].start_execution.return_value = {
+            'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
+        }
 
-    # Verify Step Functions start_execution was called
-    assert mock_aws_clients['stepfunctions'].start_execution.called
-    sf_call = mock_aws_clients['stepfunctions'].start_execution.call_args
-    assert sf_call[1]['stateMachineArn'] == 'arn:aws:states:us-east-1:000000000000:stateMachine:test-extraction'
-    execution_input = json.loads(sf_call[1]['input'])
-    assert 'jobId' in execution_input
-    assert execution_input['fileUrl'] == 's3://bucket/document.pdf'
-    assert execution_input['callbackUrl'] == 'https://example.com/webhook'
-    assert 'schema' in execution_input
+        response = create_job(event)
+
+        assert response['statusCode'] == 202
+
+        # Verify Step Functions was called with the correct systemPromptTemplate
+        sf_call = mock_aws_clients['stepfunctions'].start_execution.call_args
+        execution_input = json.loads(sf_call[1]['input'])
+
+        assert execution_input['systemPromptTemplate'] == EXTRACTION_SYSTEM_PROMPT_TEMPLATE
 
 
-def test_create_job_validation_error(mock_env, mock_aws_clients):
-    """Test POST /jobs returns 400 for invalid request body."""
-    from src.lambdas.api_handler.handler import lambda_handler
+class TestGetJob:
+    """Tests for GET /jobs/{jobId} endpoint."""
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
+    def test_success(self, mock_env, mock_aws_clients):  # pyright: ignore[reportUnusedParameter]
+        """GET /jobs/{jobId} retrieves correct data."""
+        from src.lambdas.api_handler.handler import lambda_handler
+
+        event = {
+            "requestContext": {
+                "http": {
+                    "method": "GET",
+                    "path": "/jobs/abc123"
+                }
+            },
+            "pathParameters": {"jobId": "abc123"}
+        }
+
+        mock_aws_clients['dynamodb'].get_item.return_value = {
+            'Item': {
+                'jobId': {'S': 'abc123'},
+                'status': {'S': 'COMPLETED'},
+                'fileUrl': {'S': 's3://bucket/doc.pdf'},
+                'schemaChecksum': {'S': 'sha256:abcdef'},
+                'confidence': {'N': '95.5'},
+                'resultUrl': {'S': 's3://bucket/results/abc123.json'},
+                'callbackUrl': {'S': 'https://example.com/webhook'},
+                'webhookDelivered': {'BOOL': True},
+                'webhookDeliveredAt': {'S': '2025-09-30T10:05:30Z'},
+                'ocrProcessingTimeSeconds': {'N': '2.5'},
+                'llmProcessingTimeSeconds': {'N': '5.3'},
+                'llmTokenUsage': {
+                    'M': {
+                        'prompt_tokens': {'N': '150'},
+                        'completion_tokens': {'N': '20'}
+                    }
+                },
+                'validationResult': {
+                    'M': {
+                        'validation_status': {'S': 'VALID'}
+                    }
+                },
+                'docTypeValidation': {
+                    'M': {
+                        'valid': {'BOOL': True},
+                        'title_found': {'BOOL': True}
+                    }
+                },
+                'inputType': {'S': 'PDF'},
+                'createdAt': {'S': '2025-09-30T10:00:00Z'},
+                'updatedAt': {'S': '2025-09-30T10:05:00Z'}
             }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook"
-            # Missing required "schema" field
-        })
-    }
+        }
 
-    response = lambda_handler(event, {})
+        response = lambda_handler(event, {})
 
-    assert response['statusCode'] == 400
-    body = json.loads(response['body'])
-    assert body['errorCode'] == 'INVALID_REQUEST'
-    assert 'message' in body
+        assert response['statusCode'] == 200
+        body = json.loads(response['body'])
+        assert body['jobId'] == 'abc123'
+        assert body['status'] == 'COMPLETED'
+        assert body['confidence'] == 95.5
+        assert body['resultUrl'] == 's3://bucket/results/abc123.json'
+        assert body['callbackUrl'] == 'https://example.com/webhook'
+        assert body['webhookDelivered'] is True
+        assert body['webhookDeliveredAt'] == '2025-09-30T10:05:30Z'
 
+    def test_includes_metrics(self, mock_env, mock_aws_clients):
+        """GET /jobs/{jobId} includes processing metrics."""
+        from src.lambdas.api_handler.handler import lambda_handler
 
-def test_create_job_missing_callback_url(mock_env, mock_aws_clients):
-    """Test POST /jobs returns 400 when callbackUrl is missing."""
-    from src.lambdas.api_handler.handler import lambda_handler
+        event = {
+            "requestContext": {
+                "http": {
+                    "method": "GET",
+                    "path": "/jobs/abc123"
+                }
+            },
+            "pathParameters": {"jobId": "abc123"}
+        }
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
+        mock_aws_clients['dynamodb'].get_item.return_value = {
+            'Item': {
+                'jobId': {'S': 'abc123'},
+                'status': {'S': 'COMPLETED'},
+                'fileUrl': {'S': 's3://bucket/doc.pdf'},
+                'schemaChecksum': {'S': 'sha256:abcdef'},
+                'confidence': {'N': '95.5'},
+                'resultUrl': {'S': 's3://bucket/results/abc123.json'},
+                'callbackUrl': {'S': 'https://example.com/webhook'},
+                'webhookDelivered': {'BOOL': False},
+                'ocrProcessingTimeSeconds': {'N': '2.5'},
+                'llmProcessingTimeSeconds': {'N': '5.3'},
+                'llmTokenUsage': {
+                    'M': {
+                        'prompt_tokens': {'N': '150'},
+                        'completion_tokens': {'N': '20'}
+                    }
+                },
+                'validationResult': {
+                    'M': {
+                        'validation_status': {'S': 'VALID'}
+                    }
+                },
+                'docTypeValidation': {
+                    'M': {
+                        'valid': {'BOOL': True},
+                        'title_found': {'BOOL': True}
+                    }
+                },
+                'inputType': {'S': 'PDF'},
+                'createdAt': {'S': '2025-09-30T10:00:00Z'},
+                'updatedAt': {'S': '2025-09-30T10:05:00Z'}
             }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "schema": {"name": {"type": "string"}}
-            # Missing required "callbackUrl" field
-        })
-    }
+        }
 
-    response = lambda_handler(event, {})
+        response = lambda_handler(event, {})
 
-    assert response['statusCode'] == 400
-    body = json.loads(response['body'])
-    assert body['errorCode'] == 'INVALID_REQUEST'
-    assert 'message' in body
+        assert response['statusCode'] == 200
+        body = json.loads(response['body'])
+        assert body['jobId'] == 'abc123'
+        assert body['status'] == 'COMPLETED'
+        assert body['confidence'] == 95.5
+        assert body['resultUrl'] == 's3://bucket/results/abc123.json'
+        assert body['callbackUrl'] == 'https://example.com/webhook'
+        assert body['webhookDelivered'] is False
+
+        # Check metrics are included
+        assert body['ocrProcessingTimeSeconds'] == 2.5
+        assert body['llmProcessingTimeSeconds'] == 5.3
+        assert 'llmTokenUsage' in body
+        assert body['llmTokenUsage']['prompt_tokens'] == 150
+        assert body['llmTokenUsage']['completion_tokens'] == 20
+
+    def test_not_found(self, mock_env, mock_aws_clients):
+        """GET /jobs/{jobId} returns 404 for missing job."""
+        from src.lambdas.api_handler.handler import lambda_handler
+
+        event = {
+            "requestContext": {
+                "http": {
+                    "method": "GET",
+                    "path": "/jobs/nonexistent"
+                }
+            },
+            "pathParameters": {"jobId": "nonexistent"}
+        }
+
+        mock_aws_clients['dynamodb'].get_item.return_value = {}  # No Item
+
+        response = lambda_handler(event, {})
+
+        assert response['statusCode'] == 404
+        body = json.loads(response['body'])
+        assert body['errorCode'] == 'JOB_NOT_FOUND'
+        assert 'message' in body
 
 
-def test_create_job_empty_schema(mock_env, mock_aws_clients):
-    """Test POST /jobs returns 400 for empty schema."""
-    from src.lambdas.api_handler.handler import lambda_handler
+class TestErrorHandling:
+    """Tests for error handling and invalid routes."""
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {}  # Empty schema should fail validation
-        })
-    }
+    def test_unsupported_route(self, mock_env, mock_aws_clients):
+        """Unsupported routes return 404."""
+        from src.lambdas.api_handler.handler import lambda_handler
 
-    response = lambda_handler(event, {})
-
-    assert response['statusCode'] == 400
-    body = json.loads(response['body'])
-    assert body['errorCode'] == 'INVALID_REQUEST'
-
-
-def test_create_job_invalid_json_schema_draft7(mock_env, mock_aws_clients):
-    """Test POST /jobs returns 400 for invalid JSON Schema Draft 7."""
-    from src.lambdas.api_handler.handler import lambda_handler
-
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
-            }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {
-                "type": "invalid_type",  # Invalid JSON Schema type
-                "properties": {
-                    "name": {"type": "string"}
+        event = {
+            "requestContext": {
+                "http": {
+                    "method": "DELETE",
+                    "path": "/jobs/abc123"
                 }
             }
-        })
-    }
+        }
 
-    response = lambda_handler(event, {})
+        response = lambda_handler(event, {})
 
-    assert response['statusCode'] == 400
-    body = json.loads(response['body'])
-    assert body['errorCode'] == 'INVALID_SCHEMA'
-    assert 'Invalid JSON Schema' in body['message']
+        assert response['statusCode'] == 404
+        body = json.loads(response['body'])
+        assert body['errorCode'] == 'NOT_FOUND'
+
+    def test_dynamodb_error(self, mock_env, mock_aws_clients):
+        """boto3 ClientError returns 500."""
+        from src.lambdas.api_handler.handler import lambda_handler
+        from botocore.exceptions import ClientError
+
+        event = create_post_jobs_event(schema={"name": {"type": "string"}})
+
+        # Simulate DynamoDB error
+        mock_aws_clients['dynamodb'].put_item.side_effect = ClientError(
+            {'Error': {'Code': 'InternalError', 'Message': 'Internal error'}},
+            'PutItem'
+        )
+
+        response = lambda_handler(event, {})
+
+        assert response['statusCode'] == 500
+        body = json.loads(response['body'])
+        assert body['errorCode'] == 'INTERNAL_ERROR'
 
 
-def test_get_job_success(mock_env, mock_aws_clients):  # pyright: ignore[reportUnusedParameter]
-    """Test GET /jobs/{jobId} retrieves correct data."""
-    from src.lambdas.api_handler.handler import lambda_handler
+class TestDynamoDBMapping:
+    """Tests for DynamoDB to API model mapping."""
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "GET",
-                "path": "/jobs/abc123"
-            }
-        },
-        "pathParameters": {"jobId": "abc123"}
-    }
+    def test_with_doc_type_validation(self, mock_env):
+        """_map_dynamodb_item maps docTypeValidation field correctly."""
+        from src.lambdas.api_handler.handler import _map_dynamodb_to_api_model
 
-    mock_aws_clients['dynamodb'].get_item.return_value = {
-        'Item': {
-            'jobId': {'S': 'abc123'},
+        dynamodb_item = {
+            'jobId': {'S': 'test123'},
             'status': {'S': 'COMPLETED'},
             'fileUrl': {'S': 's3://bucket/doc.pdf'},
             'schemaChecksum': {'S': 'sha256:abcdef'},
-            'confidence': {'N': '95.5'},
-            'resultUrl': {'S': 's3://bucket/results/abc123.json'},
             'callbackUrl': {'S': 'https://example.com/webhook'},
-            'webhookDelivered': {'BOOL': True},
-            'webhookDeliveredAt': {'S': '2025-09-30T10:05:30Z'},
+            'confidence': {'N': '99.25'},
+            'resultUrl': {'S': 's3://bucket/results/test123.json'},
             'ocrProcessingTimeSeconds': {'N': '2.5'},
             'llmProcessingTimeSeconds': {'N': '5.3'},
             'llmTokenUsage': {
@@ -222,68 +391,7 @@ def test_get_job_success(mock_env, mock_aws_clients):  # pyright: ignore[reportU
                     'completion_tokens': {'N': '20'}
                 }
             },
-            'validationResult': {
-                'M': {
-                    'validation_status': {'S': 'VALID'}
-                }
-            },
-            'docTypeValidation': {
-                'M': {
-                    'valid': {'BOOL': True},
-                    'title_found': {'BOOL': True}
-                }
-            },
-            'inputType': {'S': 'PDF'},
-            'createdAt': {'S': '2025-09-30T10:00:00Z'},
-            'updatedAt': {'S': '2025-09-30T10:05:00Z'}
-        }
-    }
-
-    response = lambda_handler(event, {})
-
-    assert response['statusCode'] == 200
-    body = json.loads(response['body'])
-    assert body['jobId'] == 'abc123'
-    assert body['status'] == 'COMPLETED'
-    assert body['confidence'] == 95.5
-    assert body['resultUrl'] == 's3://bucket/results/abc123.json'
-    assert body['callbackUrl'] == 'https://example.com/webhook'
-    assert body['webhookDelivered'] is True
-    assert body['webhookDeliveredAt'] == '2025-09-30T10:05:30Z'
-
-
-def test_get_job_includes_metrics(mock_env, mock_aws_clients):
-    """Test GET /jobs/{jobId} includes processing metrics."""
-    from src.lambdas.api_handler.handler import lambda_handler
-
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "GET",
-                "path": "/jobs/abc123"
-            }
-        },
-        "pathParameters": {"jobId": "abc123"}
-    }
-
-    mock_aws_clients['dynamodb'].get_item.return_value = {
-        'Item': {
-            'jobId': {'S': 'abc123'},
-            'status': {'S': 'COMPLETED'},
-            'fileUrl': {'S': 's3://bucket/doc.pdf'},
-            'schemaChecksum': {'S': 'sha256:abcdef'},
-            'confidence': {'N': '95.5'},
-            'resultUrl': {'S': 's3://bucket/results/abc123.json'},
-            'callbackUrl': {'S': 'https://example.com/webhook'},
             'webhookDelivered': {'BOOL': False},
-            'ocrProcessingTimeSeconds': {'N': '2.5'},
-            'llmProcessingTimeSeconds': {'N': '5.3'},
-            'llmTokenUsage': {
-                'M': {
-                    'prompt_tokens': {'N': '150'},
-                    'completion_tokens': {'N': '20'}
-                }
-            },
             'validationResult': {
                 'M': {
                     'validation_status': {'S': 'VALID'}
@@ -291,404 +399,307 @@ def test_get_job_includes_metrics(mock_env, mock_aws_clients):
             },
             'docTypeValidation': {
                 'M': {
-                    'valid': {'BOOL': True},
-                    'title_found': {'BOOL': True}
+                    'valid': {'BOOL': False},
+                    'reason': {'S': 'Document type: Expected title \'Invoice\' not found in document'},
+                    'title_found': {'BOOL': False},
+                    'page_text_preview': {'S': 'QUALITY RECORD\\n\\nClient Information Record'}
                 }
             },
             'inputType': {'S': 'PDF'},
             'createdAt': {'S': '2025-09-30T10:00:00Z'},
             'updatedAt': {'S': '2025-09-30T10:05:00Z'}
         }
-    }
 
-    response = lambda_handler(event, {})
+        result = _map_dynamodb_to_api_model(dynamodb_item)
 
-    assert response['statusCode'] == 200
-    body = json.loads(response['body'])
-    assert body['jobId'] == 'abc123'
-    assert body['status'] == 'COMPLETED'
-    assert body['confidence'] == 95.5
-    assert body['resultUrl'] == 's3://bucket/results/abc123.json'
-    assert body['callbackUrl'] == 'https://example.com/webhook'
-    assert body['webhookDelivered'] is False
-
-    # Check metrics are included
-    assert body['ocrProcessingTimeSeconds'] == 2.5
-    assert body['llmProcessingTimeSeconds'] == 5.3
-    assert 'llmTokenUsage' in body
-    assert body['llmTokenUsage']['prompt_tokens'] == 150
-    assert body['llmTokenUsage']['completion_tokens'] == 20
+        assert result.job_id == 'test123'
+        assert result.status == 'COMPLETED'
+        assert result.confidence == 99.25
+        assert 'docTypeValidation' in result.model_dump(by_alias=True)
+        doc_type = result.model_dump(by_alias=True)['docTypeValidation']
+        assert doc_type['valid'] is False
+        assert doc_type['title_found'] is False
+        assert 'Invoice' in doc_type['reason']
+        assert 'page_text_preview' in doc_type
 
 
-def test_get_job_not_found(mock_env, mock_aws_clients):
-    """Test GET /jobs/{jobId} returns 404 for missing job."""
-    from src.lambdas.api_handler.handler import lambda_handler
+class TestDynamoDBHelpers:
+    """Tests for DynamoDB helper extraction functions."""
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "GET",
-                "path": "/jobs/nonexistent"
-            }
-        },
-        "pathParameters": {"jobId": "nonexistent"}
-    }
+    def test_string_success(self):
+        """_extract_dynamodb_string extracts string correctly."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_string
 
-    mock_aws_clients['dynamodb'].get_item.return_value = {}  # No Item
+        result = _extract_dynamodb_string({"S": "test_value"})
+        assert result == "test_value"
 
-    response = lambda_handler(event, {})
+    def test_string_fail_invalid_dict(self):
+        """_extract_dynamodb_string raises error for invalid dict."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_string
 
-    assert response['statusCode'] == 404
-    body = json.loads(response['body'])
-    assert body['errorCode'] == 'JOB_NOT_FOUND'
-    assert 'message' in body
+        with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+            _extract_dynamodb_string({"S": "value", "N": "123"})
 
+        with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+            _extract_dynamodb_string({})
 
-def test_unsupported_route(mock_env, mock_aws_clients):
-    """Test unsupported routes return 404."""
-    from src.lambdas.api_handler.handler import lambda_handler
+    def test_string_fail_missing_s_key(self):
+        """_extract_dynamodb_string raises error when 'S' key is missing."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_string
 
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "DELETE",
-                "path": "/jobs/abc123"
+        with pytest.raises(ValueError, match="Expected DynamoDB string attribute with 'S' key"):
+            _extract_dynamodb_string({"N": "123"})
+
+    def test_number_success(self):
+        """_extract_dynamodb_number extracts number correctly."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_number
+
+        result = _extract_dynamodb_number({"N": "123.45"})
+        assert result == 123.45
+
+    def test_number_fail_invalid_dict(self):
+        """_extract_dynamodb_number raises error for invalid dict."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_number
+
+        with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+            _extract_dynamodb_number({"N": "123", "S": "value"})
+
+    def test_number_fail_missing_n_key(self):
+        """_extract_dynamodb_number raises error when 'N' key is missing."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_number
+
+        with pytest.raises(ValueError, match="Expected DynamoDB number attribute with 'N' key"):
+            _extract_dynamodb_number({"S": "value"})
+
+    def test_boolean_success(self):
+        """_extract_dynamodb_boolean extracts boolean correctly."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
+
+        result = _extract_dynamodb_boolean({"BOOL": True})
+        assert result is True
+
+        result = _extract_dynamodb_boolean({"BOOL": False})
+        assert result is False
+
+    def test_boolean_fail_invalid_dict(self):
+        """_extract_dynamodb_boolean raises error for invalid dict."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
+
+        with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
+            _extract_dynamodb_boolean({"BOOL": True, "S": "value"})
+
+    def test_boolean_fail_missing_bool_key(self):
+        """_extract_dynamodb_boolean raises error when 'BOOL' key is missing."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
+
+        with pytest.raises(ValueError, match="Expected DynamoDB boolean attribute with 'BOOL' key"):
+            _extract_dynamodb_boolean({"S": "value"})
+
+    def test_map_success(self):
+        """_extract_dynamodb_map extracts Map correctly."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_map
+
+        result = _extract_dynamodb_map({"M": {"key": {"S": "value"}}})
+        assert result == {"key": {"S": "value"}}
+
+    def test_map_fail_missing_m_key(self):
+        """_extract_dynamodb_map raises error when 'M' key is missing."""
+        from src.lambdas.api_handler.handler import _extract_dynamodb_map
+
+        with pytest.raises(ValueError, match="Expected DynamoDB Map attribute with 'M' key"):
+            _extract_dynamodb_map({"S": "value"})
+
+    def test_validation_result_success(self):
+        """_extract_validation_result_from_dynamodb extracts validation result correctly."""
+        from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
+
+        validation_item = {
+            "M": {
+                "validation_status": {"S": "VALID"}
             }
         }
-    }
 
-    response = lambda_handler(event, {})
+        result = _extract_validation_result_from_dynamodb(validation_item)
+        assert result is not None
+        assert result["validation_status"] == "VALID"
+        assert "validation_error" not in result
 
-    assert response['statusCode'] == 404
-    body = json.loads(response['body'])
-    assert body['errorCode'] == 'NOT_FOUND'
+    def test_validation_result_with_low_confidence(self):
+        """_extract_validation_result_from_dynamodb with LOW_CONFIDENCE status."""
+        from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
 
-
-def test_dynamodb_error_handling(mock_env, mock_aws_clients):
-    """Test boto3 ClientError returns 500."""
-    from src.lambdas.api_handler.handler import lambda_handler
-    from botocore.exceptions import ClientError
-
-    event = {
-        "requestContext": {
-            "http": {
-                "method": "POST",
-                "path": "/jobs"
+        validation_item = {
+            "M": {
+                "validation_status": {"S": "LOW_CONFIDENCE"},
+                "validation_error": {"S": "Missing required field"}
             }
-        },
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {"name": {"type": "string"}}
-        })
-    }
+        }
 
-    # Simulate DynamoDB error
-    mock_aws_clients['dynamodb'].put_item.side_effect = ClientError(
-        {'Error': {'Code': 'InternalError', 'Message': 'Internal error'}},
-        'PutItem'
-    )
+        result = _extract_validation_result_from_dynamodb(validation_item)
+        assert result is not None
+        assert result["validation_status"] == "LOW_CONFIDENCE"
+        assert result["validation_error"] == "Missing required field"
 
-    response = lambda_handler(event, {})
+    def test_validation_result_empty(self):
+        """_extract_validation_result_from_dynamodb returns None for empty result."""
+        from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
 
-    assert response['statusCode'] == 500
-    body = json.loads(response['body'])
-    assert body['errorCode'] == 'INTERNAL_ERROR'
+        validation_item = {
+            "M": {}
+        }
 
+        result = _extract_validation_result_from_dynamodb(validation_item)
+        assert result is None
 
-def test_map_dynamodb_item_with_doc_type_validation(mock_env):
-    """Test _map_dynamodb_item maps docTypeValidation field correctly."""
-    from src.lambdas.api_handler.handler import _map_dynamodb_to_api_model
+    def test_llm_token_usage_success(self):
+        """_extract_llm_token_usage_from_dynamodb_map extracts token usage correctly."""
+        from src.lambdas.api_handler.handler import _extract_llm_token_usage_from_dynamodb_map
 
-    dynamodb_item = {
-        'jobId': {'S': 'test123'},
-        'status': {'S': 'COMPLETED'},
-        'fileUrl': {'S': 's3://bucket/doc.pdf'},
-        'schemaChecksum': {'S': 'sha256:abcdef'},
-        'callbackUrl': {'S': 'https://example.com/webhook'},
-        'confidence': {'N': '99.25'},
-        'resultUrl': {'S': 's3://bucket/results/test123.json'},
-        'ocrProcessingTimeSeconds': {'N': '2.5'},
-        'llmProcessingTimeSeconds': {'N': '5.3'},
-        'llmTokenUsage': {
-            'M': {
-                'prompt_tokens': {'N': '150'},
-                'completion_tokens': {'N': '20'}
+        token_usage_map = {
+            "prompt_tokens": {"N": "150"},
+            "completion_tokens": {"N": "20"}
+        }
+
+        result = _extract_llm_token_usage_from_dynamodb_map(token_usage_map)
+        assert result["prompt_tokens"] == 150
+        assert result["completion_tokens"] == 20
+
+    def test_doc_type_validation_success(self):
+        """_extract_doc_type_validation_from_dynamodb extracts doc type validation correctly."""
+        from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+
+        doc_type_item = {
+            "M": {
+                "valid": {"BOOL": False},
+                "title_found": {"BOOL": False},
+                "reason": {"S": "Title not found"},
+                "page_text_preview": {"S": "Preview text"}
             }
-        },
-        'webhookDelivered': {'BOOL': False},
-        'validationResult': {
-            'M': {
-                'validation_status': {'S': 'VALID'}
+        }
+
+        result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
+        assert result["valid"] is False
+        assert result["title_found"] is False
+        assert result["reason"] == "Title not found"
+        assert result["page_text_preview"] == "Preview text"
+
+    def test_doc_type_validation_without_optional(self):
+        """_extract_doc_type_validation_from_dynamodb with only required fields."""
+        from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+
+        doc_type_item = {
+            "M": {
+                "valid": {"BOOL": True},
+                "title_found": {"BOOL": True}
             }
-        },
-        'docTypeValidation': {
-            'M': {
-                'valid': {'BOOL': False},
-                'reason': {'S': 'Document type: Expected title \'Invoice\' not found in document'},
-                'title_found': {'BOOL': False},
-                'page_text_preview': {'S': 'QUALITY RECORD\\n\\nClient Information Record'}
+        }
+
+        result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
+        assert result["valid"] is True
+        assert result["title_found"] is True
+        assert "reason" not in result
+        assert "page_text_preview" not in result
+
+    def test_doc_type_validation_with_null_fields(self):
+        """_extract_doc_type_validation_from_dynamodb handles NULL optional fields correctly.
+
+        When validation succeeds (valid=true), optional fields like 'reason' may be stored
+        as {"NULL": true} in DynamoDB. This test ensures we skip NULL fields instead of
+        attempting to extract them as strings, which would cause a 500 error.
+        """
+        from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+
+        doc_type_item = {
+            "M": {
+                "valid": {"BOOL": True},
+                "title_found": {"BOOL": True},
+                "reason": {"NULL": True},  # NULL value - should be skipped
+                "page_text_preview": {"S": "Some preview text"}  # Mixed: NULL and actual string
             }
-        },
-        'inputType': {'S': 'PDF'},
-        'createdAt': {'S': '2025-09-30T10:00:00Z'},
-        'updatedAt': {'S': '2025-09-30T10:05:00Z'}
-    }
-
-    result = _map_dynamodb_to_api_model(dynamodb_item)
-
-    assert result.job_id == 'test123'
-    assert result.status == 'COMPLETED'
-    assert result.confidence == 99.25
-    assert 'docTypeValidation' in result.model_dump(by_alias=True)
-    doc_type = result.model_dump(by_alias=True)['docTypeValidation']
-    assert doc_type['valid'] is False
-    assert doc_type['title_found'] is False
-    assert 'Invoice' in doc_type['reason']
-    assert 'page_text_preview' in doc_type
-
-
-# ============================================================================
-# Helper Functions Tests
-# ============================================================================
-
-def test_extract_dynamodb_string_success():
-    """Test _extract_dynamodb_string extracts string correctly."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_string
-
-    result = _extract_dynamodb_string({"S": "test_value"})
-    assert result == "test_value"
-
-
-def test_extract_dynamodb_string_fail_invalid_dict():
-    """Test _extract_dynamodb_string raises error for invalid dict."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_string
-
-    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
-        _extract_dynamodb_string({"S": "value", "N": "123"})
-
-    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
-        _extract_dynamodb_string({})
-
-
-def test_extract_dynamodb_string_fail_missing_s_key():
-    """Test _extract_dynamodb_string raises error when 'S' key is missing."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_string
-
-    with pytest.raises(ValueError, match="Expected DynamoDB string attribute with 'S' key"):
-        _extract_dynamodb_string({"N": "123"})
-
-
-def test_extract_dynamodb_number_success():
-    """Test _extract_dynamodb_number extracts number correctly."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_number
-
-    result = _extract_dynamodb_number({"N": "123.45"})
-    assert result == 123.45
-
-
-def test_extract_dynamodb_number_fail_invalid_dict():
-    """Test _extract_dynamodb_number raises error for invalid dict."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_number
-
-    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
-        _extract_dynamodb_number({"N": "123", "S": "value"})
-
-
-def test_extract_dynamodb_number_fail_missing_n_key():
-    """Test _extract_dynamodb_number raises error when 'N' key is missing."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_number
-
-    with pytest.raises(ValueError, match="Expected DynamoDB number attribute with 'N' key"):
-        _extract_dynamodb_number({"S": "value"})
-
-
-def test_extract_dynamodb_boolean_success():
-    """Test _extract_dynamodb_boolean extracts boolean correctly."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
-
-    result = _extract_dynamodb_boolean({"BOOL": True})
-    assert result is True
-
-    result = _extract_dynamodb_boolean({"BOOL": False})
-    assert result is False
-
-
-def test_extract_dynamodb_boolean_fail_invalid_dict():
-    """Test _extract_dynamodb_boolean raises error for invalid dict."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
-
-    with pytest.raises(ValueError, match="Expected a dict with exactly one key/value pair"):
-        _extract_dynamodb_boolean({"BOOL": True, "S": "value"})
-
-
-def test_extract_dynamodb_boolean_fail_missing_bool_key():
-    """Test _extract_dynamodb_boolean raises error when 'BOOL' key is missing."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_boolean
-
-    with pytest.raises(ValueError, match="Expected DynamoDB boolean attribute with 'BOOL' key"):
-        _extract_dynamodb_boolean({"S": "value"})
-
-
-def test_extract_dynamodb_map_success():
-    """Test _extract_dynamodb_map extracts Map correctly."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_map
-
-    result = _extract_dynamodb_map({"M": {"key": {"S": "value"}}})
-    assert result == {"key": {"S": "value"}}
-
-
-def test_extract_dynamodb_map_fail_missing_m_key():
-    """Test _extract_dynamodb_map raises error when 'M' key is missing."""
-    from src.lambdas.api_handler.handler import _extract_dynamodb_map
-
-    with pytest.raises(ValueError, match="Expected DynamoDB Map attribute with 'M' key"):
-        _extract_dynamodb_map({"S": "value"})
-
-
-def test_extract_validation_result_from_dynamodb_success():
-    """Test _extract_validation_result_from_dynamodb extracts validation result correctly."""
-    from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
-
-    validation_item = {
-        "M": {
-            "validation_status": {"S": "VALID"}
         }
-    }
 
-    result = _extract_validation_result_from_dynamodb(validation_item)
-    assert result is not None
-    assert result["validation_status"] == "VALID"
-    assert "validation_error" not in result
-
-
-def test_extract_validation_result_from_dynamodb_with_low_confidence():
-    """Test _extract_validation_result_from_dynamodb with LOW_CONFIDENCE status."""
-    from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
-
-    validation_item = {
-        "M": {
-            "validation_status": {"S": "LOW_CONFIDENCE"},
-            "validation_error": {"S": "Missing required field"}
-        }
-    }
-
-    result = _extract_validation_result_from_dynamodb(validation_item)
-    assert result is not None
-    assert result["validation_status"] == "LOW_CONFIDENCE"
-    assert result["validation_error"] == "Missing required field"
+        result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
+        assert result["valid"] is True
+        assert result["title_found"] is True
+        assert "reason" not in result  # NULL should be skipped, not included
+        assert result["page_text_preview"] == "Some preview text"  # Actual string should be included
 
 
-def test_extract_validation_result_from_dynamodb_empty():
-    """Test _extract_validation_result_from_dynamodb returns None for empty result."""
-    from src.lambdas.api_handler.handler import _extract_validation_result_from_dynamodb
+class TestHttpsCallbackValidation:
+    """Tests for HTTPS callback URL validation."""
 
-    validation_item = {
-        "M": {}
-    }
+    def test_rejects_http_callback_when_https_required(self, mock_env, mock_aws_clients):
+        """HTTP callback rejected when REQUIRE_HTTPS_CALLBACK=true."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import lambda_handler
 
-    result = _extract_validation_result_from_dynamodb(validation_item)
-    assert result is None
+            event = create_post_jobs_event(
+                schema={"type": "object"},
+                callback_url="http://example.com/webhook"
+            )
 
+            response = lambda_handler(event, None)
 
-def test_extract_llm_token_usage_from_dynamodb_map_success():
-    """Test _extract_llm_token_usage_from_dynamodb_map extracts token usage correctly."""
-    from src.lambdas.api_handler.handler import _extract_llm_token_usage_from_dynamodb_map
+            assert response["statusCode"] == 400
+            body = json.loads(response["body"])
+            assert body["errorCode"] == "INVALID_REQUEST"
+            assert "HTTPS" in body["message"]
 
-    token_usage_map = {
-        "prompt_tokens": {"N": "150"},
-        "completion_tokens": {"N": "20"}
-    }
+    def test_accepts_http_callback_when_https_not_required(self, mock_env, mock_aws_clients):
+        """HTTP callback accepted when REQUIRE_HTTPS_CALLBACK=false."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', False):
+            from src.lambdas.api_handler.handler import lambda_handler
 
-    result = _extract_llm_token_usage_from_dynamodb_map(token_usage_map)
-    assert result["prompt_tokens"] == 150
-    assert result["completion_tokens"] == 20
+            mock_aws_clients['dynamodb'].put_item.return_value = {}
+            mock_aws_clients['stepfunctions'].start_execution.return_value = {
+                'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
+            }
 
+            event = create_post_jobs_event(
+                schema={"type": "object"},
+                callback_url="http://example.com/webhook"
+            )
 
-def test_extract_doc_type_validation_from_dynamodb_success():
-    """Test _extract_doc_type_validation_from_dynamodb extracts doc type validation correctly."""
-    from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+            response = lambda_handler(event, None)
 
-    doc_type_item = {
-        "M": {
-            "valid": {"BOOL": False},
-            "title_found": {"BOOL": False},
-            "reason": {"S": "Title not found"},
-            "page_text_preview": {"S": "Preview text"}
-        }
-    }
+            assert response["statusCode"] == 202
 
-    result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
-    assert result["valid"] is False
-    assert result["title_found"] is False
-    assert result["reason"] == "Title not found"
-    assert result["page_text_preview"] == "Preview text"
+    def test_always_accepts_https_callback(self, mock_env, mock_aws_clients):
+        """HTTPS callback always accepted regardless of setting."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import lambda_handler
 
+            mock_aws_clients['dynamodb'].put_item.return_value = {}
+            mock_aws_clients['stepfunctions'].start_execution.return_value = {
+                'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
+            }
 
-def test_extract_doc_type_validation_from_dynamodb_without_optional_fields():
-    """Test _extract_doc_type_validation_from_dynamodb with only required fields."""
-    from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+            event = create_post_jobs_event(schema={"type": "object"})
 
-    doc_type_item = {
-        "M": {
-            "valid": {"BOOL": True},
-            "title_found": {"BOOL": True}
-        }
-    }
+            response = lambda_handler(event, None)
 
-    result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
-    assert result["valid"] is True
-    assert result["title_found"] is True
-    assert "reason" not in result
-    assert "page_text_preview" not in result
+            assert response["statusCode"] == 202
 
+    def test_validate_https_callback_function_raises_for_http(self):
+        """Test validate_https_callback raises ValueError for HTTP URLs."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import validate_https_callback
 
-def test_extract_doc_type_validation_from_dynamodb_with_null_fields():
-    """Test _extract_doc_type_validation_from_dynamodb handles NULL optional fields correctly.
+            with pytest.raises(ValueError, match="HTTPS"):
+                validate_https_callback("http://example.com/webhook")
 
-    When validation succeeds (valid=true), optional fields like 'reason' may be stored
-    as {"NULL": true} in DynamoDB. This test ensures we skip NULL fields instead of
-    attempting to extract them as strings, which would cause a 500 error.
-    """
-    from src.lambdas.api_handler.handler import _extract_doc_type_validation_from_dynamodb
+    def test_validate_https_callback_function_allows_https(self):
+        """Test validate_https_callback allows HTTPS URLs."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', True):
+            from src.lambdas.api_handler.handler import validate_https_callback
 
-    doc_type_item = {
-        "M": {
-            "valid": {"BOOL": True},
-            "title_found": {"BOOL": True},
-            "reason": {"NULL": True},  # NULL value - should be skipped
-            "page_text_preview": {"S": "Some preview text"}  # Mixed: NULL and actual string
-        }
-    }
+            # Should not raise
+            validate_https_callback("https://example.com/webhook")
 
-    result = _extract_doc_type_validation_from_dynamodb(doc_type_item)
-    assert result["valid"] is True
-    assert result["title_found"] is True
-    assert "reason" not in result  # NULL should be skipped, not included
-    assert result["page_text_preview"] == "Some preview text"  # Actual string should be included
+    def test_validate_https_callback_function_allows_http_when_disabled(self):
+        """Test validate_https_callback allows HTTP when REQUIRE_HTTPS_CALLBACK=false."""
+        with patch('src.lambdas.api_handler.handler.REQUIRE_HTTPS_CALLBACK', False):
+            from src.lambdas.api_handler.handler import validate_https_callback
 
-
-def test_create_job_includes_system_prompt_template_in_step_input(mock_env, mock_aws_clients):
-    """Test create_job includes systemPromptTemplate in Step Functions input."""
-    event = {
-        "body": json.dumps({
-            "fileUrl": "s3://bucket/document.pdf",
-            "callbackUrl": "https://example.com/webhook",
-            "schema": {"name": {"type": "string"}, "age": {"type": "number"}}
-        })
-    }
-
-    mock_aws_clients['dynamodb'].put_item.return_value = {}
-    mock_aws_clients['stepfunctions'].start_execution.return_value = {
-        'executionArn': 'arn:aws:states:us-east-1:000000000000:execution:test:abc123'
-    }
-
-    response = create_job(event)
-
-    assert response['statusCode'] == 202
-
-    # Verify Step Functions was called with the correct systemPromptTemplate
-    sf_call = mock_aws_clients['stepfunctions'].start_execution.call_args
-    execution_input = json.loads(sf_call[1]['input'])
-
-    assert execution_input['systemPromptTemplate'] == EXTRACTION_SYSTEM_PROMPT_TEMPLATE
+            # Should not raise
+            validate_https_callback("http://example.com/webhook")

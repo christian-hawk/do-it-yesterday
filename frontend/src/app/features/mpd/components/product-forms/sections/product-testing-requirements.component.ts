@@ -1,11 +1,23 @@
-import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject } from '@angular/core';
+import {
+    Component,
+    OnInit,
+    OnDestroy,
+    OnChanges,
+    SimpleChanges,
+    Input,
+    Output,
+    EventEmitter,
+    inject,
+    signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { Dialog } from '@angular/cdk/dialog';
 import { Subject, takeUntil } from 'rxjs';
 import {
@@ -38,26 +50,32 @@ import {
             </div>
 
             <p-table
-                [value]="displayedRequirements"
+                [value]="displayedRequirements()"
                 [loading]="loading"
+                dataKey="id"
+                [rowTrackBy]="trackById"
                 responsiveLayout="scroll"
                 styleClass="p-datatable-sm"
             >
                 <ng-template pTemplate="header">
                     <tr>
-                        <th>Test Type</th>
-                        <th>Required</th>
-                        <th>Frequency</th>
-                        <th>UIC Required</th>
+                        <th>Test Method</th>
+                        <th>Test Description</th>
+                        <th>Test Specifications</th>
+                        <th>Test Revision</th>
+                        <th>Test Validation</th>
+                        <th>Comments</th>
                         <th class="w-30">Actions</th>
                     </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-item>
                     <tr>
-                        <td>{{ item.testType || '-' }}</td>
-                        <td>{{ item.isRequired ? 'Yes' : 'No' }}</td>
-                        <td>{{ item.frequency || '-' }}</td>
-                        <td>{{ item.uicRequired ? 'Yes' : 'No' }}</td>
+                        <td>{{ item.testMethod || '-' }}</td>
+                        <td>{{ item.testDescription || '-' }}</td>
+                        <td>{{ getTestSpecifications(item) || '-' }}</td>
+                        <td>{{ item.testRevision || '-' }}</td>
+                        <td>{{ item.testValidation || '-' }}</td>
+                        <td>{{ item.comments || '-' }}</td>
                         <td>
                             <p-button
                                 icon="pi pi-pencil"
@@ -76,7 +94,7 @@ import {
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="5" class="text-center p-4 text-gray-500">No testing requirements defined yet</td>
+                        <td colspan="7" class="text-center p-4 text-gray-500">No testing requirements defined yet</td>
                     </tr>
                 </ng-template>
             </p-table>
@@ -89,7 +107,6 @@ import {
 export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
-    @Input() deferSave: boolean = false;
     @Input() localRequirements: ProductTestingRequirementsResponseDto[] = [];
     @Input() serverRequirements: ProductTestingRequirementsResponseDto[] = [];
     @Input() loading: boolean = false;
@@ -106,12 +123,20 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     private messageService = inject(MessageService);
     private destroy$ = new Subject<void>();
 
-    get displayedRequirements(): ProductTestingRequirementsResponseDto[] {
-        return this.isCreateMode || this.deferSave ? this.localRequirements : this.serverRequirements;
-    }
+    displayedRequirements = signal<ProductTestingRequirementsResponseDto[]>([]);
 
     ngOnInit() {
-        // No longer needed - form is handled in dialog
+        this.syncDisplayedRequirements();
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        if (
+            changes['isCreateMode'] ||
+            changes['localRequirements'] ||
+            changes['serverRequirements']
+        ) {
+            this.syncDisplayedRequirements();
+        }
     }
 
     ngOnDestroy() {
@@ -119,45 +144,73 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
         this.destroy$.complete();
     }
 
+    private syncDisplayedRequirements(): void {
+        const next = this.isCreateMode ? this.localRequirements : this.serverRequirements;
+        this.displayedRequirements.set([...(Array.isArray(next) ? next : [])]);
+    }
+
+    getTestSpecifications(item: any): string {
+        const value = item?.testSpecifications ?? item?.test_specifications ?? '';
+        return typeof value === 'string' ? value : '';
+    }
+
+    trackById(_index: number, item: ProductTestingRequirementsResponseDto): string {
+        return item.id;
+    }
+
     openTestingRequirementDialog(): void {
         const dialogRef = this.dialog.open(AddTestingRequirementDialogComponent);
         const componentInstance = dialogRef.componentInstance! as AddTestingRequirementDialogComponent;
-        (componentInstance as any).deferSave = this.deferSave;
 
         componentInstance.testingRequirementAdded.subscribe((data: TestingRequirementData) => {
-            if (this.isCreateMode || this.deferSave || !this.productId) {
+            if (this.isCreateMode || !this.productId) {
                 const newTestingRequirement: ProductTestingRequirementsResponseDto = {
                     id: 'temp-' + Date.now(),
                     productId: this.productId || '',
-                    testType: data.testType,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || '',
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || '',
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
-                    exemptionNotes: data.exemptionNotes || '',
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
+                    isRequired: true,
+                    uicRequired: false,
+                    testRevision: data.testRevision || undefined,
+                    testValidation: data.testValidation || undefined,
+                    testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
-                    testingOrganizationDraft: (data as any).testingOrganizationDraft,
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 };
 
                 this.localRequirementAdded.emit(newTestingRequirement);
+                this.displayedRequirements.update((current) => [...current, newTestingRequirement]);
                 dialogRef.close();
             } else if (this.productId) {
+                const tempId = 'temp-' + Date.now();
+                const optimisticNew: ProductTestingRequirementsResponseDto = {
+                    id: tempId,
+                    productId: this.productId,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
+                    isRequired: true,
+                    uicRequired: false,
+                    testRevision: data.testRevision || undefined,
+                    testValidation: data.testValidation || undefined,
+                    testValidationApprovalDate: data.testValidationApprovalDate || undefined,
+                    comments: data.comments || undefined,
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                };
+
+                this.displayedRequirements.update((current) => [...current, optimisticNew]);
+
                 const processedData = {
                     productId: this.productId,
-                    testType: data.testType,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || undefined,
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || undefined,
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
-                    exemptionNotes: data.exemptionNotes || undefined,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
+                    testRevision: data.testRevision || undefined,
+                    testValidation: data.testValidation || undefined,
+                    testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || undefined,
                 };
 
@@ -166,10 +219,18 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
                         next: (created) => {
-                            this.serverRequirementAdded.emit(created);
+                            const mergedCreated: ProductTestingRequirementsResponseDto = {
+                                ...optimisticNew,
+                                ...created,
+                            };
+                            this.serverRequirementAdded.emit(mergedCreated);
+                            this.displayedRequirements.update((current) =>
+                                current.map((r) => (r.id === tempId ? { ...mergedCreated } : r)),
+                            );
                             dialogRef.close();
                         },
                         error: (error) => {
+                            this.displayedRequirements.update((current) => current.filter((r) => r.id !== tempId));
                             console.error('Error creating testing requirement:', error);
                             this.messageService.add({
                                 severity: 'error',
@@ -194,55 +255,48 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                 // In create mode, update local array
                 const updatedRequirement: ProductTestingRequirementsResponseDto = {
                     ...item,
-                    testType: data.testType,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || '',
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || '',
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
-                    exemptionNotes: data.exemptionNotes || '',
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
+                    testRevision: data.testRevision || undefined,
+                    testValidation: data.testValidation || undefined,
+                    testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
-                    testingOrganizationDraft: (data as any).testingOrganizationDraft,
                     updatedAt: new Date(),
                 };
 
                 // Remove old and add updated
                 this.localRequirementRemoved.emit(item.id);
                 this.localRequirementAdded.emit(updatedRequirement);
-                dialogRef.close();
-            } else if (this.deferSave) {
-                const updatedRequirement: ProductTestingRequirementsResponseDto = {
-                    ...item,
-                    testType: data.testType,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || '',
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || '',
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
-                    exemptionNotes: data.exemptionNotes || '',
-                    comments: data.comments || '',
-                    updatedAt: new Date(),
-                };
-
-                this.localRequirementRemoved.emit(item.id);
-                this.localRequirementAdded.emit(updatedRequirement);
+                this.displayedRequirements.update((current) =>
+                    current.map((r) => (r.id === updatedRequirement.id ? updatedRequirement : r)),
+                );
                 dialogRef.close();
             } else if (this.productId && data.id) {
                 // In edit mode, update on server
+                const optimisticUpdated: ProductTestingRequirementsResponseDto = {
+                    ...item,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
+                    testRevision: data.testRevision || undefined,
+                    testValidation: data.testValidation || undefined,
+                    testValidationApprovalDate: data.testValidationApprovalDate || undefined,
+                    comments: data.comments || undefined,
+                    updatedAt: new Date(),
+                };
+
+                this.displayedRequirements.update((current) =>
+                    current.map((r) => (r.id === optimisticUpdated.id ? optimisticUpdated : r)),
+                );
+
                 const processedData = {
-                    testType: data.testType,
-                    isRequired: data.isRequired,
-                    frequency: data.frequency,
-                    testingOrganizationId: data.testingOrganizationId || undefined,
-                    uicRequired: data.uicRequired,
-                    uicExemptReason: data.uicExemptReason || undefined,
-                    uiCertExpiryDate: data.uiCertExpiryDate || undefined,
-                    certificateValidationDate: data.certificateValidationDate || undefined,
-                    exemptionNotes: data.exemptionNotes || undefined,
+                    testMethod: data.testMethod,
+                    testDescription: data.testDescription || undefined,
+                    testSpecifications: data.testSpecifications || undefined,
+                    testRevision: data.testRevision || undefined,
+                    testValidation: data.testValidation || undefined,
+                    testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || undefined,
                 };
 
@@ -251,7 +305,14 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
                         next: (updated) => {
-                            this.serverRequirementUpdated.emit(updated);
+                            const mergedUpdated: ProductTestingRequirementsResponseDto = {
+                                ...optimisticUpdated,
+                                ...updated,
+                            };
+                            this.serverRequirementUpdated.emit(mergedUpdated);
+                            this.displayedRequirements.update((current) =>
+                                current.map((r) => (r.id === mergedUpdated.id ? { ...mergedUpdated } : r)),
+                            );
                             dialogRef.close();
                             this.messageService.add({
                                 severity: 'success',
@@ -260,6 +321,9 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                             });
                         },
                         error: (error) => {
+                            this.displayedRequirements.update((current) =>
+                                current.map((r) => (r.id === item.id ? item : r)),
+                            );
                             console.error('Error updating testing requirement:', error);
                             this.messageService.add({
                                 severity: 'error',
@@ -273,8 +337,8 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
     }
 
     removeTestingRequirement(id: string): void {
-        const requirement = this.displayedRequirements.find((r) => r.id === id);
-        const testType = requirement?.testType || 'this testing requirement';
+        const requirement = this.displayedRequirements().find((r) => r.id === id);
+        const testType = requirement?.testMethod || 'this testing requirement';
 
         this.confirmationService.confirm({
             message: `Are you sure you want to remove "${testType}"?`,
@@ -284,8 +348,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
             accept: () => {
                 if (this.isCreateMode) {
                     this.localRequirementRemoved.emit(id);
-                } else if (this.deferSave) {
-                    this.localRequirementRemoved.emit(id);
+                    this.displayedRequirements.update((current) => current.filter((r) => r.id !== id));
                 } else if (this.productId) {
                     this.testingRequirementsService
                         .deleteById(this.productId, id)
@@ -293,6 +356,7 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                         .subscribe({
                             next: () => {
                                 this.serverRequirementRemoved.emit(id);
+                                this.displayedRequirements.update((current) => current.filter((r) => r.id !== id));
                                 this.messageService.add({
                                     severity: 'success',
                                     summary: 'Success',

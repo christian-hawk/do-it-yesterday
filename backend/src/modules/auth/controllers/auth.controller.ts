@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { ApiResourceResponse } from '@qc/modules/common';
 import { UserBasicInfo } from '@qc/modules/users';
 import {
@@ -28,6 +29,7 @@ export class AuthController {
 
     @Public()
     @UseGuards(LocalAuthGuard)
+    @Throttle({ default: { limit: 5, ttl: 60000 } }) // 5 requests per minute for brute force protection
     @Post('login')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Log in a user' })
@@ -86,6 +88,7 @@ export class AuthController {
     }
 
     @Public()
+    @Throttle({ default: { limit: 3, ttl: 3600000 } }) // 3 requests per hour to prevent abuse
     @Post('password/request')
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiOperation({ summary: 'Request a password reset' })

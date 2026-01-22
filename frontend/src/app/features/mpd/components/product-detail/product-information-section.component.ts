@@ -24,6 +24,14 @@ import { ProductResponseDto } from '@qc/shared/dto';
                         <div class="">{{ product.clientProductNumber || 'Not specified' }}</div>
                     </div>
                     <div>
+                        <label class="block opacity-50 mb-1">Product Item Code</label>
+                        <div class="">{{ product.productItemCode || 'Not specified' }}</div>
+                    </div>
+                    <div>
+                        <label class="block opacity-50 mb-1">Client</label>
+                        <div class="">{{ product.clientName || 'Not specified' }}</div>
+                    </div>
+                    <div>
                         <label class="block opacity-50 mb-1">Size</label>
                         <div class="">
                             <span *ngIf="product.size">{{ product.size }} {{ product.sizeUnit }}</span>
@@ -57,6 +65,50 @@ import { ProductResponseDto } from '@qc/shared/dto';
                     <div>
                         <label class="block opacity-50 mb-1">UPC/GTIN</label>
                         <div class="">{{ product.upcGtin || 'Not specified' }}</div>
+                    </div>
+                    <div>
+                        <label class="block opacity-50 mb-1">PICS Status</label>
+                        <div class="">{{ product.picsStatus || 'N/A' }}</div>
+                    </div>
+                    <div>
+                        <label class="block opacity-50 mb-1">MRA Status</label>
+                        <div class="">{{ product.mraStatus || 'N/A' }}</div>
+                    </div>
+
+                    <div *ngIf="product.uicDescription" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">UIC Description</label>
+                        <div class="">{{ product.uicDescription }}</div>
+                    </div>
+                    <div *ngIf="product.uicExpiry">
+                        <label class="block opacity-50 mb-1">UIC Expiry</label>
+                        <div class="">{{ product.uicExpiry | date: 'mediumDate' }}</div>
+                    </div>
+
+                    <div *ngIf="product.qcGvpResponsibleForPv !== undefined && product.qcGvpResponsibleForPv !== null">
+                        <label class="block opacity-50 mb-1">QC GVP Responsible for PV</label>
+                        <div class="">{{ product.qcGvpResponsibleForPv ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div
+                        *ngIf="
+                            product.qcRegulatoryResponsibleForProductLifecycle !== undefined &&
+                            product.qcRegulatoryResponsibleForProductLifecycle !== null
+                        "
+                    >
+                        <label class="block opacity-50 mb-1">QC Regulatory Responsible for Product Lifecycle</label>
+                        <div class="">{{ product.qcRegulatoryResponsibleForProductLifecycle ? 'Yes' : 'No' }}</div>
+                    </div>
+
+                    <div *ngIf="product.approvalLaunchNotes" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">Approval/Launch Notes</label>
+                        <div class="">{{ product.approvalLaunchNotes }}</div>
+                    </div>
+                    <div *ngIf="product.discontinuationNotes" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">Discontinuation Notes</label>
+                        <div class="">{{ product.discontinuationNotes }}</div>
+                    </div>
+                    <div *ngIf="product.generalComments" class="md:col-span-2">
+                        <label class="block opacity-50 mb-1">General Comments</label>
+                        <div class="">{{ product.generalComments }}</div>
                     </div>
                 </div>
             </div>

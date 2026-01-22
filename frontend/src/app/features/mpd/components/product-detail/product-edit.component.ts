@@ -42,6 +42,7 @@ import {
                 #productForm
                 [mode]="ProductFormMode.FULL_FORM"
                 [initialProduct]="product()"
+                [clientRecordId]="clientRecordId()"
                 [isCreateMode]="isCreateMode()"
                 [deferSave]="!isCreateMode()"
                 (formSubmit)="onFormSubmit($event)"
@@ -66,6 +67,7 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
 
     product = signal<ProductResponseDto | null>(null);
     productId = signal<string>('');
+    clientRecordId = signal<string | null>(null);
     isCreateMode = signal<boolean>(false);
     isSaving = signal<boolean>(false);
     isFormValid = signal<boolean>(false);
@@ -79,6 +81,7 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
             const id = params.get('id');
             if (id && id !== 'new') {
                 this.productId.set(id);
+                this.loadClientRecordId(id);
                 this.isCreateMode.set(false);
                 this.loadProduct(id);
                 this.loadOrganizationRoles(id);
@@ -86,6 +89,19 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
             } else {
                 this.isCreateMode.set(true);
             }
+        });
+    }
+
+    private loadClientRecordId(productId: string): void {
+        this.clientRecordsService.getClientRecordsByProductId(productId).subscribe({
+            next: (records) => {
+                const first = Array.isArray(records) && records.length > 0 ? records[0] : null;
+                this.clientRecordId.set(first?.id || null);
+            },
+            error: (error) => {
+                console.error('Error loading client record for product:', error);
+                this.clientRecordId.set(null);
+            },
         });
     }
 

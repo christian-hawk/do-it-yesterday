@@ -1,5 +1,6 @@
 import { Expose, Type } from 'class-transformer';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '../../../enums';
+import { OrganizationResponseDto } from '../organization/organization-response.dto';
 
 export class ProductResponseDto {
     /**
@@ -29,6 +30,21 @@ export class ProductResponseDto {
      */
     @Expose()
     clientProductNumber: string;
+
+    @Expose()
+    productItemCode: string;
+
+    @Expose()
+    clientInformationRecordId?: string;
+
+    @Expose()
+    clientName?: string;
+
+    @Expose()
+    mraStatus: string;
+
+    @Expose()
+    picsStatus: string;
 
     /**
      * Product size value
@@ -101,11 +117,31 @@ export class ProductResponseDto {
     mahOrganizationId: string;
 
     /**
+     * Marketing Authorization Holder organization (populated via LEFT JOIN)
+     */
+    @Expose()
+    @Type(() => OrganizationResponseDto)
+    mahOrganization?: OrganizationResponseDto;
+
+    /**
      * Notes on current status
      * @example 'DO NOT RELEASE CCF-73'
      */
     @Expose()
     currentStatusNotes: string;
+
+    @Expose()
+    uicDescription: string;
+
+    @Expose()
+    @Type(() => Date)
+    uicExpiry: Date;
+
+    @Expose()
+    qcGvpResponsibleForPv: boolean;
+
+    @Expose()
+    qcRegulatoryResponsibleForProductLifecycle: boolean;
 
     /**
      * Discontinuation status

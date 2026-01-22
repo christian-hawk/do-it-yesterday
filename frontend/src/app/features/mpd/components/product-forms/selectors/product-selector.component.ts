@@ -9,6 +9,7 @@ import { ProductResponseDto } from '@qc/shared/dto';
 import { EntityCacheService } from '@/app/core/services/entity-cache.service';
 import { ProductService } from '@/app/core/services/product.service';
 import { ProductDetailFormComponent } from '../forms/product-detail-form.component';
+import { FormValidationDetails } from '@/app/features/clients/components/cir-forms/core/form-section.interface';
 
 @Component({
     selector: 'qc-product-selector',
@@ -98,7 +99,6 @@ import { ProductDetailFormComponent } from '../forms/product-detail-form.compone
             <qc-product-detail-form
                 [basicMode]="true"
                 [isCreateMode]="true"
-                [deferSave]="deferSave"
                 (productCreated)="onProductCreated($event)"
                 (cancelled)="onCreateCancelled()"
             />
@@ -111,12 +111,11 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
     @Input() disabled: boolean = false;
     @Input() showCreateButton: boolean = true;
     @Input() initialProduct: ProductResponseDto | null = null;
-    @Input() deferSave: boolean = false; 
+
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() validationChange = new EventEmitter<boolean>();
-    @Output() productCreatedWithData = new EventEmitter<any>(); 
-
+    @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
 
     private entityCacheService = inject(EntityCacheService);
     private productService = inject(ProductService);
@@ -142,6 +141,16 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
         if (this.initialProduct) {
             this.selectedProduct.set(this.initialProduct);
         }
+
+        const validateAllHandler = () => {
+            this.markAsTouched();
+        };
+        document.addEventListener('validateAllForms', validateAllHandler as EventListener);
+        this.destroy$.subscribe(() => {
+            document.removeEventListener('validateAllForms', validateAllHandler as EventListener);
+        });
+
+        this.emitValidation();
     }
 
     ngOnDestroy() {
@@ -185,27 +194,22 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
         this.selectedProduct.set(product);
         this.searchControl.setValue('');
         this.productSelected.emit(product);
-        this.validationChange.emit(this.isValid());
+        this.emitValidation();
     }
 
     clearSelection(): void {
         this.selectedProduct.set(null);
         this.searchControl.setValue('');
         this.productCleared.emit();
-        this.validationChange.emit(this.isValid());
+        this.emitValidation();
     }
 
     onProductCreated(product: ProductResponseDto): void {
-        if (this.deferSave) {
-            this.productCreatedWithData.emit(product);
-            this.showCreateModal = false;
-        } else {
-            this.selectedProduct.set(product);
-            this.showCreateModal = false;
-            this.allProducts.update((products) => [...products, product]);
-            this.productSelected.emit(product);
-            this.validationChange.emit(this.isValid());
-        }
+        this.selectedProduct.set(product);
+        this.showCreateModal = false;
+        this.allProducts.update((products) => [...products, product]);
+        this.productSelected.emit(product);
+        this.emitValidation();
     }
 
     onCreateCancelled(): void {
@@ -227,6 +231,36 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
 
     markAsTouched(): void {
         this.touched.set(true);
-        this.validationChange.emit(this.isValid());
+        this.emitValidation();
+    }
+
+    private emitValidation(): void {
+        const details = this.buildValidationDetails();
+        this.validationChange.emit(details.isValid);
+        this.validationDetailsChange.emit(details);
+    }
+
+    private buildValidationDetails(): FormValidationDetails {
+        if (!this.required) {
+            return { isValid: true, errors: [] };
+        }
+
+        if (this.selectedProduct()) {
+            return { isValid: true, errors: [] };
+        }
+
+        if (!this.touched()) {
+            return { isValid: false, errors: [] };
+        }
+
+        return {
+            isValid: false,
+            errors: [
+                {
+                    field: 'product',
+                    message: this.getValidationError(),
+                },
+            ],
+        };
     }
 }

@@ -84,6 +84,32 @@ export class CreateClientInformationRecordRequestDto {
     documentControlToClientContactId?: string;
 
     /**
+     * Reference number for the Client Quality Manual
+     * @example 'QM32'
+     */
+    @IsOptional()
+    @IsString()
+    @MaxLength(50)
+    clientQualityManualReferenceNumber?: string;
+
+    /**
+     * List of contact IDs for the Client Quality Manual
+     * @example ['uuid-1', 'uuid-2']
+     */
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    clientQualityManualContactIds?: string[];
+
+    /**
+     * SOP training provided to client
+     * @example true
+     */
+    @IsOptional()
+    @IsBoolean()
+    sopTrainingProvided?: boolean;
+
+    /**
      * SOP training delivered electronically
      * @example true
      */
@@ -107,6 +133,39 @@ export class CreateClientInformationRecordRequestDto {
     @IsString()
     @MaxLength(255)
     sopTrainingArrangedBy?: string;
+
+    /**
+     * GMP training provided to client
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    gmpTrainingProvided?: boolean;
+
+    /**
+     * GMP training delivered electronically
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    gmpTrainingDeliveryElectronically?: boolean;
+
+    /**
+     * GMP training delivered onsite
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    gmpTrainingDeliveryOnsite?: boolean;
+
+    /**
+     * Who sends/arranges the GMP training
+     * @example 'QCO'
+     */
+    @IsOptional()
+    @IsString()
+    @MaxLength(255)
+    gmpTrainingArrangedBy?: string;
 
     /**
      * Selected product storage types for this client

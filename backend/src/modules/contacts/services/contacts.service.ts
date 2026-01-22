@@ -33,9 +33,11 @@ export class ContactService {
 
         if (search && search.trim()) {
             const searchTerm = search.trim();
+            // Escape SQL wildcards to prevent wildcard injection
+            const escapedTerm = searchTerm.replace(/[%_]/g, '\\$&');
             queryBuilder.where(
                 '(contact.fullName ILIKE :searchTerm OR contact.email ILIKE :searchTerm OR contact.positionTitle ILIKE :searchTerm)',
-                { searchTerm: `%${searchTerm}%` },
+                { searchTerm: `%${escapedTerm}%` },
             );
         }
 
@@ -122,10 +124,12 @@ export class ContactService {
             .take(limit);
 
         if (searchQuery && searchQuery.trim().length > 0) {
+            // Escape SQL wildcards to prevent wildcard injection
+            const escapedQuery = searchQuery.replace(/[%_]/g, '\\$&');
             query
-                .where('contact.fullName ILIKE :searchQuery', { searchQuery: `%${searchQuery}%` })
-                .orWhere('contact.email ILIKE :searchQuery', { searchQuery: `%${searchQuery}%` })
-                .orWhere('contact.positionTitle ILIKE :searchQuery', { searchQuery: `%${searchQuery}%` });
+                .where('contact.fullName ILIKE :searchQuery', { searchQuery: `%${escapedQuery}%` })
+                .orWhere('contact.email ILIKE :searchQuery', { searchQuery: `%${escapedQuery}%` })
+                .orWhere('contact.positionTitle ILIKE :searchQuery', { searchQuery: `%${escapedQuery}%` });
         }
 
         const [items, totalCount] = await query.getManyAndCount();

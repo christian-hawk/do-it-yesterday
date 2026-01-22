@@ -19,14 +19,14 @@ else
 fi
 
 ENDPOINT_URL="http://localhost:4566"
-REGION="us-east-1"
+REGION="${AWS_REGION:-eu-central-1}"
 ACCOUNT_ID="000000000000"
 RUNTIME="python3.13"
 HANDLER="src.lambdas.LAMBDA_NAME.handler.lambda_handler"
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/lambda-execution-role"
 
-TABLE_NAME="JobsTable"
-BUCKET_NAME="doc-pipe-poc-bucket"
+TABLE_NAME="${JOBS_TABLE_NAME:-JobsTable}"
+BUCKET_NAME="${BUCKET_NAME:-master-product-database}"
 # Note: Don't set AWS_ENDPOINT_URL - LocalStack will automatically configure it for Lambda execution
 BASE_ENV="JOBS_TABLE_NAME=${TABLE_NAME},BUCKET_NAME=${BUCKET_NAME},AWS_REGION=${REGION},LOG_LEVEL=DEBUG,IS_LOCAL_DEV=${IS_LOCAL_DEV:-false}"
 
@@ -126,7 +126,9 @@ echo "=========================================="
 echo "Deploying Lambda functions to LocalStack"
 echo "Endpoint: ${ENDPOINT_URL}"
 echo "=========================================="
-deploy_lambda "api-handler" "api_handler" 60 128 "EXTRACTION_STATE_MACHINE_ARN=${EXTRACTION_STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:ocr-llm-pipeline},CONSOLIDATION_STATE_MACHINE_ARN=${CONSOLIDATION_STATE_MACHINE_ARN:-arn:aws:states:us-east-1:000000000000:stateMachine:consolidation-pipeline}"
+API_HANDLER_EXTRA_ENV="EXTRACTION_STATE_MACHINE_ARN=${EXTRACTION_STATE_MACHINE_ARN:-arn:aws:states:${REGION}:000000000000:stateMachine:ocr-llm-pipeline},CONSOLIDATION_STATE_MACHINE_ARN=${CONSOLIDATION_STATE_MACHINE_ARN:-arn:aws:states:${REGION}:000000000000:stateMachine:consolidation-pipeline}"
+[ -n "${REQUIRE_HTTPS_CALLBACK}" ] && API_HANDLER_EXTRA_ENV="${API_HANDLER_EXTRA_ENV},REQUIRE_HTTPS_CALLBACK=${REQUIRE_HTTPS_CALLBACK}"
+deploy_lambda "api-handler" "api_handler" 60 128 "${API_HANDLER_EXTRA_ENV}"
 
 # Create Lambda Function URL for api-handler
 echo "Creating Lambda Function URL for api-handler..."
@@ -154,16 +156,23 @@ fi
 # Helper function to setup Textract environment variables
 setup_textract_env() {
     local task_name="$1"
-    local extra_env="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-us-east-1}"
+    local extra_env="IS_LOCAL_DEV=${IS_LOCAL_DEV:-true},AWS_REGION=${AWS_REGION:-eu-central-1}"
 
     if [ "${IS_LOCAL_DEV}" = "true" ]; then
         extra_env="${extra_env},AWS_BRIDGE_BUCKET=${AWS_BRIDGE_BUCKET:-qc-ocr-poc}"
-        extra_env="${extra_env},AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}"
-        extra_env="${extra_env},AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
-        if [ -n "${AWS_SESSION_TOKEN}" ]; then
-            extra_env="${extra_env},AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}"
+
+        # Use real AWS credentials from host environment (not LocalStack test credentials)
+        # Store them as REAL_AWS_* because LocalStack will overwrite AWS_ACCESS_KEY_ID at runtime
+        REAL_AWS_ACCESS_KEY_ID=$(aws configure get aws_access_key_id --profile default 2>/dev/null || echo "")
+        REAL_AWS_SECRET_ACCESS_KEY=$(aws configure get aws_secret_access_key --profile default 2>/dev/null || echo "")
+
+        if [ -n "${REAL_AWS_ACCESS_KEY_ID}" ]; then
+            extra_env="${extra_env},REAL_AWS_ACCESS_KEY_ID=${REAL_AWS_ACCESS_KEY_ID}"
+            extra_env="${extra_env},REAL_AWS_SECRET_ACCESS_KEY=${REAL_AWS_SECRET_ACCESS_KEY}"
+            echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc} in region ${AWS_REGION}${NC}" >&2
+        else
+            echo -e "${YELLOW}Warning: No AWS credentials found in default profile. Textract calls may fail.${NC}" >&2
         fi
-        echo -e "${YELLOW}${task_name} using real AWS Textract with bridge bucket: ${AWS_BRIDGE_BUCKET:-qc-ocr-poc}${NC}" >&2
     else
         echo "${task_name} using LocalStack Textract" >&2
     fi
@@ -188,7 +197,7 @@ OCR_EXTRA_ENV=$(setup_textract_env "OCR Task")
 deploy_lambda "ocr-task" "ocr_task" 300 512 "${OCR_EXTRA_ENV}" "${TEXTRACTOR_LAYER_ARN}"
 
 # Build LLM task env vars with optional overrides
-LLM_EXTRA_ENV="GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-us-east-1}"
+LLM_EXTRA_ENV="GEMINI_API_KEY=${GEMINI_API_KEY:-your-api-key-here},AWS_REGION=${AWS_REGION:-eu-central-1}"
 [ -n "${GEMINI_API_URL}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_API_URL=${GEMINI_API_URL}"
 [ -n "${GEMINI_SSL_VERIFY}" ] && LLM_EXTRA_ENV="${LLM_EXTRA_ENV},GEMINI_SSL_VERIFY=${GEMINI_SSL_VERIFY}"
 deploy_lambda "llm-task" "llm_task" 720 512 "${LLM_EXTRA_ENV}"

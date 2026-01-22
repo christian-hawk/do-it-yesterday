@@ -36,6 +36,7 @@ JOBS_TABLE_NAME = os.environ["JOBS_TABLE_NAME"]
 EXTRACTION_STATE_MACHINE_ARN = os.environ["EXTRACTION_STATE_MACHINE_ARN"]
 CONSOLIDATION_STATE_MACHINE_ARN = os.environ["CONSOLIDATION_STATE_MACHINE_ARN"]
 BUCKET_NAME = os.environ["BUCKET_NAME"]
+REQUIRE_HTTPS_CALLBACK = os.environ.get('REQUIRE_HTTPS_CALLBACK', 'true').lower() != 'false'
 
 def _json_response(status_code: int, body: dict) -> dict:  # noqa: D401
     """Return a JSON API Gateway-compatible response."""
@@ -52,6 +53,16 @@ def _error_response(error_code: str, message: str, status_code: int) -> dict:  #
         status_code,
         ErrorResponse(errorCode=error_code, message=message).model_dump(by_alias=True),
     )
+
+
+def validate_https_callback(callback_url: str) -> None:
+    """Validate callback URL uses HTTPS when required.
+
+    Raises:
+        ValueError: If HTTPS is required and URL uses HTTP.
+    """
+    if REQUIRE_HTTPS_CALLBACK and str(callback_url).startswith('http://'):
+        raise ValueError("callback_url must use HTTPS in this environment")
 
 
 def _extract_job_id(event) -> str | None:  # noqa: D401
@@ -248,7 +259,7 @@ def lambda_handler(event, context):
 def download_documents_from_s3(file_url: str) -> str:
     """Download documents from S3."""
     logger.info("Downloading documents from S3", extra={"documents_key": file_url})
-    s3_service = S3Service()
+    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
     documents = s3_service.download(BUCKET_NAME, file_url)
     return documents
 
@@ -256,7 +267,7 @@ def save_documents_to_s3(documents: list[dict], key: str):
     consolidation_data = {
             'data': documents
         }
-    s3_service = S3Service()
+    s3_service = S3Service(endpoint_url=ENDPOINT_URL)
     s3_service.upload(BUCKET_NAME, key, json.dumps(consolidation_data))
 
 def make_new_job_record(job_id: str, file_url: str, callback_url: str, schema_checksum: str, input_type: DocumentInputType):
@@ -303,6 +314,8 @@ def create_consolidation_job(event: dict):
             }
 
         request = CreateJobRequest.model_validate(body)
+
+        validate_https_callback(str(request.callback_url))
 
         # Validate JSON Schema Draft 7
         try:
@@ -372,30 +385,16 @@ def create_consolidation_job(event: dict):
 
     except ValidationError as e:
         logger.warning(f"Validation error: {str(e)}")
-        return {
-            "statusCode": 400,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INVALID_REQUEST",
-                    message=str(e)
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INVALID_REQUEST", str(e), 400)
+
+    except ValueError as e:
+        logger.warning(f"Value error: {str(e)}")
+        return _error_response("INVALID_REQUEST", str(e), 400)
 
     except ClientError as e:
         error_code = e.response['Error']['Code']
         logger.error(f"AWS ClientError: {error_code} - {str(e)}")
-        return {
-            "statusCode": 500,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INTERNAL_ERROR",
-                    message=f"AWS service error: {error_code}"
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INTERNAL_ERROR", f"AWS service error: {error_code}", 500)
 
 
 def create_job(event):
@@ -426,6 +425,8 @@ def create_job(event):
             }
 
         request = CreateJobRequest.model_validate(body)
+
+        validate_https_callback(str(request.callback_url))
 
         # Validate JSON Schema Draft 7
         try:
@@ -489,30 +490,16 @@ def create_job(event):
 
     except ValidationError as e:
         logger.warning(f"Validation error: {str(e)}")
-        return {
-            "statusCode": 400,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INVALID_REQUEST",
-                    message=str(e)
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INVALID_REQUEST", str(e), 400)
+
+    except ValueError as e:
+        logger.warning(f"Value error: {str(e)}")
+        return _error_response("INVALID_REQUEST", str(e), 400)
 
     except ClientError as e:
         error_code = e.response['Error']['Code']
         logger.error(f"AWS ClientError: {error_code} - {str(e)}")
-        return {
-            "statusCode": 500,
-            "headers": {"Content-Type": "application/json"},
-            "body": json.dumps(
-                ErrorResponse(
-                    errorCode="INTERNAL_ERROR",
-                    message=f"AWS service error: {error_code}"
-                ).model_dump(by_alias=True)
-            )
-        }
+        return _error_response("INTERNAL_ERROR", f"AWS service error: {error_code}", 500)
 
 
 def get_job(event):

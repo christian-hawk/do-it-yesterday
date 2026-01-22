@@ -13,19 +13,19 @@ export class ProductsDeviations20251031110328 implements MigrationInterface {
         // Create product_deviations table
         await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "product_deviations" (
-                "id" uuid NOT NULL DEFAULT gen_random_uuid(),
-                "deviation_number" varchar(50) NOT NULL,
+                "id" uuid NOT NULL DEFAULT uuid_generate_v4(),
                 "product_id" uuid NOT NULL,
-                "description" text,
+                "deviation_number" varchar(50) UNIQUE,
+                "description" text NOT NULL,
                 "reference_note" text,
                 "date_opened" date,
                 "date_closed" date,
-                "status" varchar(50),
                 "impact" text,
                 "resolution" text,
-                "created_at" timestamp NOT NULL DEFAULT now(),
-                "updated_at" timestamp NOT NULL DEFAULT now(),
-                "deleted_at" timestamp,
+                "status" varchar(50),
+                "created_at" TIMESTAMP NOT NULL DEFAULT now(),
+                "updated_at" TIMESTAMP NOT NULL DEFAULT now(),
+                "deleted_at" TIMESTAMP,
                 CONSTRAINT "PK_product_deviations" PRIMARY KEY ("id")
             )
         `);

@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { BehaviorSubject, Observable, combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { FormSection, FormConfiguration, NavigationItem, FormSectionType } from './form-section.interface';
+import { FormSection, FormConfiguration, NavigationItem, FormSectionType, FormValidationDetails } from './form-section.interface';
 import { FormSectionConfigService } from './form-section-config.service';
 import { FormDataService } from './form-data.service';
 import { FormValidationService } from './form-validation.service';
@@ -136,6 +136,12 @@ export class FormManagerService {
         this.sectionManagerService.updateSectionCompletion(sectionId, data, isValid);
     }
 
+    updateSectionValidationDetails(sectionId: string, details: FormValidationDetails): void {
+        this.validationService.updateSectionValidationDetails(sectionId, details);
+        const data = this.dataService.getSectionData(sectionId);
+        this.sectionManagerService.updateSectionCompletion(sectionId, data, details.isValid);
+    }
+
     getFormData(): any {
         return this.dataService.getFormData();
     }
@@ -185,10 +191,16 @@ export class FormManagerService {
                 const existing = sectionsByType.get(FormSectionType.HC_LOT_RELEASE) || [];
                 existing.push(sectionId);
                 sectionsByType.set(FormSectionType.HC_LOT_RELEASE, existing);
+            } else if (sectionId === 'regulatory-details') {
+                sectionsByType.set(FormSectionType.REGULATORY_DETAILS, [sectionId]);
             } else if (sectionId.startsWith('shipping-process')) {
                 const existing = sectionsByType.get(FormSectionType.SHIPPING_PROCESS) || [];
                 existing.push(sectionId);
                 sectionsByType.set(FormSectionType.SHIPPING_PROCESS, existing);
+            } else if (sectionId.startsWith('medical-device-release')) {
+                const existing = sectionsByType.get(FormSectionType.MEDICAL_DEVICE_RELEASE) || [];
+                existing.push(sectionId);
+                sectionsByType.set(FormSectionType.MEDICAL_DEVICE_RELEASE, existing);
             } else if (sectionId.startsWith('warehouse-details')) {
                 const existing = sectionsByType.get(FormSectionType.WAREHOUSE_DETAILS) || [];
                 existing.push(sectionId);

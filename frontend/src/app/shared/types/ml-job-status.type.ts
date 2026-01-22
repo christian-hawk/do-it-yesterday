@@ -6,6 +6,7 @@ export interface InProcessDocument {
     documentId: string;
     entityId: string;
     entityName: string;
+    entityType?: string;
     filename: string;
     mlJobId: string;
     mlJobStatus: MLJobStatus;

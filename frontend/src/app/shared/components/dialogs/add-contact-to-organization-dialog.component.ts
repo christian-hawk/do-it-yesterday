@@ -32,7 +32,7 @@ export interface ContactToOrganizationData {
         <div class="w-[500px] max-w-[90vw] bg-white rounded-lg shadow-2xl overflow-visible">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
                 <h2 class="text-xl font-semibold text-gray-900">
-                    {{ isEditMode ? 'Edit Contact' : 'Add Contact to Organization' }}
+                    {{ isEditMode ? 'Edit Contact' : headerTitle }}
                 </h2>
                 <button type="button" class="p-2 hover:bg-gray-100 rounded-lg" (click)="close()">
                     <i class="pi pi-times text-gray-400"></i>
@@ -102,7 +102,7 @@ export interface ContactToOrganizationData {
             <div *ngIf="!showCreateForm" class="flex justify-end gap-2 p-6 border-t border-gray-200">
                 <p-button label="Cancel" severity="secondary" variant="outlined" (onClick)="close()" />
                 <p-button
-                    [label]="isEditMode ? 'Update Contact' : 'Add Contact'"
+                    [label]="isEditMode ? 'Update Contact' : primaryButtonLabel"
                     severity="primary"
                     (onClick)="addContact()"
                     [disabled]="!selectedContact"
@@ -113,6 +113,9 @@ export interface ContactToOrganizationData {
 })
 export class AddContactToOrganizationDialogComponent extends DialogBaseComponent {
     @Output() contactAdded = new EventEmitter<ContactToOrganizationData>();
+
+    headerTitle = 'Add Contact to Organization';
+    primaryButtonLabel = 'Add Contact';
 
     selectedContact: ContactResponseDto | null = null;
     roleDescription = '';
@@ -125,11 +128,22 @@ export class AddContactToOrganizationDialogComponent extends DialogBaseComponent
         super();
     }
 
+    setDialogLabels(labels: { headerTitle?: string; primaryButtonLabel?: string }): void {
+        if (labels.headerTitle) {
+            this.headerTitle = labels.headerTitle;
+        }
+        if (labels.primaryButtonLabel) {
+            this.primaryButtonLabel = labels.primaryButtonLabel;
+        }
+    }
+
     setEditMode(contact: ContactWithRole): void {
         this.selectedContact = contact;
         this.roleDescription = contact.roleDescription || '';
         this.context = contact.context || '';
         this.isEditMode = true;
+
+        this.primaryButtonLabel = 'Update Contact';
     }
 
     onContactSelected(contact: ContactResponseDto): void {

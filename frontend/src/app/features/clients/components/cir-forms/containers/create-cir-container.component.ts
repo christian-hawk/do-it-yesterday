@@ -5,13 +5,14 @@ import { HeaderComponent } from '@/app/shared/components';
 import { Dialog } from '@angular/cdk/dialog';
 import { Button } from 'primeng/button';
 import { Toast } from 'primeng/toast';
-import { MessageService } from 'primeng/api';
+import { MessageService, ConfirmationService } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { Tooltip } from 'primeng/tooltip';
 import { Subject, firstValueFrom } from 'rxjs';
 import { takeUntil, map, take } from 'rxjs/operators';
 
 import { FormManagerService } from '../core/form-manager.service';
-import { FormSectionType, NavigationItem } from '../core/form-section.interface';
+import { FormSectionType, NavigationItem, FormValidationDetails } from '../core/form-section.interface';
 import { FormValidationService } from '../core/form-validation.service';
 import { CirCreationModeService, CreationMode } from '../core/cir-creation-mode.service';
 import { FormNavigationService, DynamicFormSection } from '../core/form-navigation.service';
@@ -45,11 +46,12 @@ import { DocumentApprovalsFormComponent } from '../sections/document-approvals-f
 import { WarehouseDetailsFormComponent } from '../sections/warehouse-details-form.component';
 import { CirVersionUpgradeDialogComponent, CirVersionUpgradeDialogResult } from '../../cir-version-upgrade-dialog.component';
 import { DialogService } from 'primeng/dynamicdialog';
+import { RegulatoryDetailsFormComponent } from '../sections/regulatory-details-form.component';
 
 @Component({
     selector: 'qc-create-cir-container',
     standalone: true,
-    providers: [MessageService, DialogService],
+    providers: [MessageService, DialogService, ConfirmationService],
     styles: [
         `
             @keyframes highlight {
@@ -92,7 +94,9 @@ import { DialogService } from 'primeng/dynamicdialog';
         ComplaintsProcessFormComponent,
         DocumentApprovalsFormComponent,
         WarehouseDetailsFormComponent,
+        RegulatoryDetailsFormComponent,
         Tooltip,
+        ConfirmDialogModule,
     ],
     template: `
         <qc-header
@@ -122,6 +126,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                             [initialData]="basicInformationData()"
                             (formChange)="onFormDataChange({ sectionId: 'basic-information', data: $event })"
                             (validationChange)="onValidationChange({ sectionId: 'basic-information', isValid: $event })"
+                            (validationDetailsChange)="
+                                onValidationDetailsChange({ sectionId: 'basic-information', details: $event })
+                            "
                         >
                         </qc-basic-information-form>
                     </div>
@@ -191,6 +198,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-organization-selector>
 
@@ -206,6 +216,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     ></qc-product-form>
 
                                     <qc-contacts-form
@@ -215,11 +228,27 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                         (contactSelected)="onContactSelected(section.id, $event)"
                                         (contactCreated)="onContactCreated(section.id, $event)"
                                         (contactUpdated)="onContactUpdated(section.id, $event)"
                                     >
                                     </qc-contacts-form>
+
+                                    <qc-regulatory-details-form
+                                        *ngIf="section.type === 'regulatory-details'"
+                                        [initialData]="getSectionData(section.id)"
+                                        (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
+                                        (validationChange)="
+                                            onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
+                                    >
+                                    </qc-regulatory-details-form>
 
                                     <qc-recall-process-form
                                         *ngIf="section.type === 'recall-process'"
@@ -227,6 +256,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-recall-process-form>
@@ -238,6 +270,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-pv-process-form>
 
@@ -247,6 +282,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-disposition-process-form>
@@ -258,6 +296,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-hc-lot-release-form>
 
@@ -267,6 +308,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-temp-excursion-post-release-form>
@@ -278,6 +322,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-returns-process-form>
 
@@ -287,6 +334,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-destruction-process-form>
@@ -298,6 +348,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-medical-device-release-form>
 
@@ -307,6 +360,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-mandatory-problem-reporting-form>
@@ -319,6 +375,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-shipping-process-form>
 
@@ -329,6 +388,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
                                         "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     >
                                     </qc-complaints-process-form>
 
@@ -338,6 +400,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         (formChange)="onFormDataChange({ sectionId: section.id, data: $event })"
                                         (validationChange)="
                                             onValidationChange({ sectionId: section.id, isValid: $event })
+                                        "
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
                                         "
                                     >
                                     </qc-document-approvals-form>
@@ -352,6 +417,9 @@ import { DialogService } from 'primeng/dynamicdialog';
                                         "
                                         (warehouseCreated)="onWarehouseCreated(section.id, $event)"
                                         (warehouseUpdated)="onWarehouseUpdated(section.id, $event)"
+                                        (validationDetailsChange)="
+                                            onValidationDetailsChange({ sectionId: section.id, details: $event })
+                                        "
                                     ></qc-warehouse-details-form>
 
                                     <div *ngIf="!isSupportedSection(section.type)">
@@ -413,6 +481,7 @@ import { DialogService } from 'primeng/dynamicdialog';
         </div>
 
         <p-toast position="bottom-right"></p-toast>
+        <p-confirmDialog/>
     `,
 })
 export class CreateCirContainerComponent implements OnInit, OnDestroy, CanComponentDeactivate {
@@ -430,9 +499,12 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
     private router = inject(Router);
     private route = inject(ActivatedRoute);
     private messageService = inject(MessageService);
+    private confirmationService = inject(ConfirmationService);
     private destroy$ = new Subject<void>();
 
     private readonly dispositionProcessDeletedContactIdsBySectionId = new Map<string, string[]>();
+    private autoSaveTimeout: any = null;
+    private autoSaveDelay = 2000;
 
     readonly ProductFormMode = ProductFormMode;
 
@@ -672,6 +744,10 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.formManagerService.updateSectionValidation(validation.sectionId, validation.isValid);
     }
 
+    onValidationDetailsChange(validation: { sectionId: string; details: FormValidationDetails }): void {
+        this.formManagerService.updateSectionValidationDetails(validation.sectionId, validation.details);
+    }
+
     onOrganizationSelected(sectionId: string, organization: any): void {
         const organizationData = {
             ...organization,
@@ -695,14 +771,21 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
             ...(organization.id ? { _isUpdated: true } : { _isNew: true }),
         };
         this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
+        const recordId = this.editingRecordId();
+        if (recordId) {
+            this.clientRecordsService.associateOrganization(recordId, data.organization.id).subscribe({
+                next: () => { },
+                error: (error) => { },
+            });
+        }
+
+        this.triggerAutoSave();
     }
 
     onOrganizationUpdated(sectionId: string, organization: any): void {
-        const organizationWithContacts = {
-            ...organization,
-            _isUpdated: true,
-        };
-        this.formManagerService.updateSectionData(sectionId, organizationWithContacts);
+        this.formManagerService.updateSectionData(sectionId, organization);
+
+        this.triggerAutoSave();
     }
 
     onProductSelected(sectionId: string, product: any): void {
@@ -769,15 +852,33 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.triggerGlobalValidation();
         await new Promise((resolve) => setTimeout(resolve, 200));
 
-        const hasDataValidationErrors = this.checkSectionsWithDataForErrors();
-        if (hasDataValidationErrors) {
-            this.isShowingVersionDialog.set(false);
+        const validationIssues = this.checkSectionsWithDataForErrors();
+        if (validationIssues.hasErrors) {
+            const sectionNames = validationIssues.invalidSections.map((s) => s.title).join(', ');
+            const details = validationIssues.invalidSections
+                .slice(0, 3)
+                .map((s) =>
+                    s.errors.length > 0
+                        ? `${s.title}: ${s.errors
+                            .slice(0, 2)
+                            .map((e) => `${e.field} - ${e.message}`)
+                            .join(' | ')}`
+                        : s.title,
+                )
+                .join('  •  ');
+
             this.messageService.add({
                 severity: 'error',
                 summary: 'Validation Error',
-                detail: 'Please correct the errors in all sections with data before saving.',
+                detail:
+                    `Please correct errors in: ${sectionNames}.` + (details ? ` (${details})` : ''),
                 life: 5000,
             });
+
+            const firstInvalidSectionId = validationIssues.invalidSections[0]?.sectionId;
+            if (firstInvalidSectionId) {
+                this.focusSection(firstInvalidSectionId);
+            }
 
             return;
         }
@@ -885,16 +986,90 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.sectionOperationsService.toggleSection(index);
     }
 
-    removeSection(index: number): void {
+    async removeSection(index: number): Promise<void> {
+        this.confirmationService.confirm({
+            message: 'Are you sure you want to remove this section?',
+            header: 'Confirm',
+            icon: 'pi pi-exclamation-triangle',
+            accept: async () => {
+                const sectionToRemove = this.dynamicSections()[index];
+                const sectionData = this.formManagerService.getSectionData(sectionToRemove.id);
+                const clientRecordId = this.editingRecordId();
 
-        this.sectionOperationsService.removeSection(index);
+                if (sectionData?.id && clientRecordId) {
+                    try {
+                        await this.deleteSectionFromDatabase(sectionToRemove.id, sectionData.id, clientRecordId);
+                    } catch (error) {
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Error',
+                            detail: 'Failed to delete section. Please try again.',
+                            life: 5000,
+                        });
+                        return;
+                    }
+                }
 
-        this.messageService.add({
-            severity: 'info',
-            summary: 'Section Removed',
-            detail: 'Section will be deleted when you save changes.',
-            life: 3000,
+                this.sectionOperationsService.removeSection(index);
+
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Success',
+                    detail: 'Section removed successfully.',
+                    life: 3000,
+                });
+            },
         });
+    }
+
+    private async deleteSectionFromDatabase(
+        sectionId: string,
+        configId: string,
+        clientRecordId: string,
+    ): Promise<void> {
+        if (sectionId.startsWith('contacts')) {
+            const entityContacts = await this.clientRecordsService
+                .getEntityContacts(clientRecordId, 'CLIENT_RECORD')
+                .toPromise();
+            if (entityContacts) {
+                const entityContactToRemove = entityContacts.find((ec) => ec.contactId === configId);
+                if (entityContactToRemove) {
+                    await this.clientRecordsService.deleteEntityContact(entityContactToRemove.id).toPromise();
+                }
+            }
+        } else if (sectionId.startsWith('complaints-process')) {
+            await this.clientRecordsService.deleteComplaintsProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('recall-process')) {
+            await this.clientRecordsService.deleteRecallProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('disposition-process')) {
+            await this.clientRecordsService.deleteDispositionProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('pv-process')) {
+            await this.clientRecordsService.deletePVProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('regulatory-details')) {
+            await this.clientRecordsService.deleteRegulatoryDetails(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('temp-excursion-post-release')) {
+            await this.clientRecordsService.deleteTempExcursionPostReleaseConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('returns-process')) {
+            await this.clientRecordsService.deleteReturnsProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('destruction-process')) {
+            await this.clientRecordsService.deleteDestructionProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('hc-lot-release')) {
+            await this.clientRecordsService.deleteHCLotReleaseConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('medical-device-release')) {
+            await this.clientRecordsService.deleteMedicalDeviceReleaseConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('mandatory-problem-reporting')) {
+            await this.clientRecordsService.deleteMandatoryProblemReportingConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('shipping-process')) {
+            await this.clientRecordsService.deleteShippingProcessConfig(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('document-approvals')) {
+            await this.clientRecordsService.deleteDocumentApproval(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('warehouse-details')) {
+            await this.clientRecordsService.deleteWarehouseDetails(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('organizations')) {
+            await this.clientRecordsService.disassociateOrganization(clientRecordId, configId).toPromise();
+        } else if (sectionId.startsWith('products')) {
+            await this.clientRecordsService.disassociateProduct(clientRecordId, configId).toPromise();
+        }
     }
 
     isSupportedSection(type: string): boolean {
@@ -906,9 +1081,42 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
         this.formManagerService.setActiveSection(FormSectionType.BASIC_INFORMATION);
     }
 
-    checkSectionsWithDataForErrors(): boolean {
+    private async triggerAutoSave(): Promise<void> {
+        if (this.autoSaveTimeout) {
+            clearTimeout(this.autoSaveTimeout);
+        }
+
+        this.autoSaveTimeout = setTimeout(async () => {
+            if (!this.isEditMode()) {
+                return;
+            }
+
+            const recordId = this.editingRecordId();
+            if (!recordId) {
+                return;
+            }
+
+            try {
+                await this.saveRecord();
+            } catch (error) {
+                console.error('Auto-save failed:', error);
+            }
+        }, this.autoSaveDelay);
+    }
+
+    checkSectionsWithDataForErrors(): {
+        hasErrors: boolean;
+        invalidSections: Array<{ sectionId: string; title: string; errors: Array<{ field: string; message: string }> }>;
+    } {
         const formData = this.formManagerService.getFormData();
         const validationState = this.validationService.getValidationMap();
+        const validationDetails = this.validationService.getValidationDetailsMap();
+
+        const invalidSections: Array<{
+            sectionId: string;
+            title: string;
+            errors: Array<{ field: string; message: string }>;
+        }> = [];
 
         for (const [sectionId, data] of Object.entries(formData)) {
             const hasMeaningfulData = this.sectionHasMeaningfulData(sectionId, data);
@@ -917,20 +1125,36 @@ export class CreateCirContainerComponent implements OnInit, OnDestroy, CanCompon
 
             if (sectionId === 'basic-information') {
                 if (isValid === false) {
-
-                    return true;
+                    const errors = validationDetails.get(sectionId)?.errors || [];
+                    invalidSections.push({
+                        sectionId,
+                        title: 'Basic Information',
+                        errors
+                    });
                 }
                 continue;
             }
 
             if (hasMeaningfulData) {
                 if (isValid === false) {
-                    return true;
+                    const section = this.dynamicSections().find((s) => s.id === sectionId);
+                    const title = section ? this.getSectionTitle(section) : sectionId;
+                    const errors = validationDetails.get(sectionId)?.errors || [];
+                    invalidSections.push({ sectionId, title, errors });
                 }
             }
         }
 
-        return false;
+        return { hasErrors: invalidSections.length > 0, invalidSections };
+    }
+
+    private focusSection(sectionId: string): void {
+        const el = document.getElementById(`section-${sectionId}`);
+        if (!el) return;
+
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('highlight-section');
+        setTimeout(() => el.classList.remove('highlight-section'), 2000);
     }
 
     private sectionHasMeaningfulData(sectionId: string, data: any): boolean {

@@ -85,6 +85,13 @@ export class HcLotReleaseConfigResponseDto {
     @Expose()
     notes?: string;
 
+
+    @Expose()
+    submissionEmailTo?: string;
+
+    @Expose()
+    submittedBy?: string;
+
     /**
      * Creation timestamp
      * @example '2024-01-15T10:30:00Z'
@@ -98,10 +105,4 @@ export class HcLotReleaseConfigResponseDto {
      */
     @Expose()
     updatedAt: Date;
-
-    @Expose()
-    submissionEmailTo?: string;
-
-    @Expose()
-    submittedBy?: string;
 }

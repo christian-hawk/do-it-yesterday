@@ -1,4 +1,6 @@
-import { IsString, IsOptional, IsUUID, ValidateIf } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsOptional, IsString, IsUUID, ValidateIf, ValidateNested } from 'class-validator';
+import { SopRelationshipDto } from '../complaints-process-config/sop-relationship.dto';
 
 export class CreateRecallProcessConfigRequestDto {
     /**
@@ -44,4 +46,8 @@ export class CreateRecallProcessConfigRequestDto {
     @IsOptional()
     @IsString()
     notes?: string;
+
+    @IsOptional()
+    @IsArray()
+    sops?: SopRelationshipDto[];
 }

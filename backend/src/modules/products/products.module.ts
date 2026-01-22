@@ -9,11 +9,15 @@ import { NotificationsModule } from '@qc/modules/notifications';
 import { AuditModule } from '@qc/modules/audit';
 import { MLPipelineService } from '@qc/modules/shipments/services/ml-pipeline.service';
 import { SchemaConverterService } from '@qc/modules/shipments/services/schema-converter.service';
+import { ApprovedCarrierDocumentEntity } from '@qc/modules/client-information-records/entities';
+import { ApprovedCarrierDocumentsRepository } from '@qc/modules/client-information-records/repositories';
 import {
     ProductEntity,
     ProductOrganizationRoleEntity,
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
+    ProductPreservativeEntity,
+    ProductProcessValidationEntity,
     SpecificationsEntity,
     PackagingComponentsEntity,
     ChangeControlFormsEntity,
@@ -21,6 +25,7 @@ import {
     BatchRecordsEntity,
     MpdDocumentEntity,
     ProductVersionChangeEntity,
+    FinishedProductSpecificationDocumentEntity,
 } from './entities';
 import {
     ProductRepository,
@@ -34,7 +39,9 @@ import {
     BatchRecordsRepository,
     MpdDocumentsRepository,
     ProductVersionChangeRepository,
+    FinishedProductSpecificationDocumentsRepository,
 } from './repositories';
+import { ProductPreservativesRepository } from './repositories/product-preservatives.repository';
 import {
     ProductService,
     ProductOrganizationRoleService,
@@ -47,6 +54,9 @@ import {
     BatchRecordsService,
 } from './services';
 import { ProductVersioningService } from './services/product-versioning.service';
+import { ProductPreservativesService } from './services/product-preservatives.service';
+import { ProductProcessValidationsRepository } from './repositories/product-process-validations.repository';
+import { ProductProcessValidationsService } from './services/product-process-validations.service';
 import {
     ProductController,
     SpecificationsController,
@@ -64,6 +74,8 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             ProductOrganizationRoleEntity,
             ProductTestingRequirementsEntity,
             ProductSampleRequirementsEntity,
+            ProductPreservativeEntity,
+            ProductProcessValidationEntity,
             SpecificationsEntity,
             PackagingComponentsEntity,
             ChangeControlFormsEntity,
@@ -71,11 +83,14 @@ import { DocumentComparisonController } from './controllers/document-comparison.
             BatchRecordsEntity,
             MpdDocumentEntity,
             ProductVersionChangeEntity,
+            FinishedProductSpecificationDocumentEntity,
+            ApprovedCarrierDocumentEntity,
         ]),
         HttpModule,
         OrganizationsModule,
         ContactsModule,
         MLJobStatusModule,
+        NotificationsModule,
         RbacModule,
         NotificationsModule,
         AuditModule,
@@ -98,6 +113,10 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         ProductTestingRequirementsService,
         ProductSampleRequirementsRepository,
         ProductSampleRequirementsService,
+        ProductPreservativesRepository,
+        ProductPreservativesService,
+        ProductProcessValidationsRepository,
+        ProductProcessValidationsService,
         SpecificationsRepository,
         SpecificationsService,
         PackagingComponentsRepository,
@@ -111,6 +130,8 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         MpdDocumentsRepository,
         ProductVersionChangeRepository,
         ProductVersioningService,
+        FinishedProductSpecificationDocumentsRepository,
+        ApprovedCarrierDocumentsRepository,
         MLPipelineService,
         SchemaConverterService,
     ],
@@ -119,6 +140,8 @@ import { DocumentComparisonController } from './controllers/document-comparison.
         ProductOrganizationRoleService,
         ProductTestingRequirementsService,
         ProductSampleRequirementsService,
+        ProductPreservativesService,
+        ProductProcessValidationsService,
         SpecificationsService,
         PackagingComponentsService,
         ChangeControlFormsService,

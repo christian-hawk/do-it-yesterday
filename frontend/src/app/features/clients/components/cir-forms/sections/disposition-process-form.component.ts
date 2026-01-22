@@ -514,7 +514,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
                     const key = this.getContactKey(initialContact);
                     const currentCount = currentContactMap.get(key) || 0;
 
-                    
+
                     if (currentCount === 0) {
                         currentDeletedIds.push(initialContact.contactId);
                         this.accumulatedDeletedContactIds.add(initialContact.contactId);
@@ -554,7 +554,7 @@ export class DispositionProcessFormComponent extends BaseFormComponent implement
             const currentContacts = this.getAllContacts();
             const deletedContactIds = this.getDeletedContactIds();
 
-           
+
             if (currentContacts.length > 0 || deletedContactIds.length > 0) {
                 formValue.contacts = currentContacts;
                 formValue.deletedContactIds = deletedContactIds;

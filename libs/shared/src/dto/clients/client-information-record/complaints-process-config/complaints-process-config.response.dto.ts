@@ -78,6 +78,10 @@ export class ComplaintsProcessConfigResponseDto {
      */
     @Expose()
     investigationReportFrom: string;
+    @Expose()
+    investigationReportDueDays?: number;
+    @Expose()
+    zenProjectDueDays?: number;
 
     /**
      * Additional notes about complaints process configuration

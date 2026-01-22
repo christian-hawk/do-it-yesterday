@@ -41,7 +41,7 @@ case "$STATE_MACHINE_NAME" in
 esac
 
 ENDPOINT_URL="http://localhost:4566"
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-eu-central-1}"
 ROLE_ARN="arn:aws:iam::000000000000:role/step-functions-role"
 
 echo "================================================"

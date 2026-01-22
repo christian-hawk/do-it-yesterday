@@ -5,7 +5,9 @@ import { ApiService } from './api.service';
 export interface ProductTestingRequirementsResponseDto {
     id: string;
     productId: string;
-    testType: string;
+    testMethod: string;
+    testDescription?: string;
+    testSpecifications?: string;
     isRequired: boolean;
     frequency?: string;
     testingOrganizationId?: string;
@@ -14,6 +16,9 @@ export interface ProductTestingRequirementsResponseDto {
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
+    testRevision?: string;
+    testValidation?: string;
+    testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
     createdAt: Date;
@@ -22,7 +27,9 @@ export interface ProductTestingRequirementsResponseDto {
 
 export interface CreateProductTestingRequirementsRequestDto {
     productId: string;
-    testType: string; // REQUIRED field from backend entity
+    testMethod: string; // REQUIRED field from backend entity
+    testDescription?: string;
+    testSpecifications?: string;
     isRequired?: boolean;
     frequency?: string;
     testingOrganizationId?: string;
@@ -30,12 +37,17 @@ export interface CreateProductTestingRequirementsRequestDto {
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
+    testRevision?: string;
+    testValidation?: string;
+    testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
 }
 
 export interface UpdateProductTestingRequirementsRequestDto {
-    testType?: string;
+    testMethod?: string;
+    testDescription?: string;
+    testSpecifications?: string;
     isRequired?: boolean;
     frequency?: string;
     testingOrganizationId?: string;
@@ -43,6 +55,9 @@ export interface UpdateProductTestingRequirementsRequestDto {
     uicExemptReason?: string;
     uiCertExpiryDate?: Date;
     certificateValidationDate?: Date;
+    testRevision?: string;
+    testValidation?: string;
+    testValidationApprovalDate?: Date;
     exemptionNotes?: string;
     comments?: string;
 }

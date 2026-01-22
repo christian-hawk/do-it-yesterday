@@ -76,6 +76,10 @@ export class ProductOrganizationRoleService {
         });
     }
 
+    async findByProductIds(productIds: string[]): Promise<ProductOrganizationRoleEntity[]> {
+        return await this.productOrganizationRoleRepository.findByProductIds(productIds);
+    }
+
     async findByOrganizationId(organizationId: string): Promise<ProductOrganizationRoleEntity[]> {
         return await this.productOrganizationRoleRepository.findByOrganizationId(organizationId);
     }

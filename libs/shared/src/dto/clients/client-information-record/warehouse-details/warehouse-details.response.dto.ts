@@ -1,4 +1,7 @@
 import { Expose, Type } from 'class-transformer';
+import { ContactWithRoleResponseDto } from '../../contact/contact-with-role.response.dto';
+import { SopResponseDto } from '../../sop/sop.response.dto';
+import { ShippingProcessConfigResponseDto } from '../shipping-process-config/shipping-process-config.response.dto';
 
 export class WarehouseDetailsResponseDto {
     /**
@@ -196,6 +199,26 @@ export class WarehouseDetailsResponseDto {
      */
     @Expose()
     notes: string;
+
+    @Expose()
+    @Type(() => ContactWithRoleResponseDto)
+    contacts?: ContactWithRoleResponseDto[];
+
+    /**
+     * SOPs associated with this warehouse
+     * @example [{ sopNumber: 'W2-01', sopTitle: 'Receipt of Product' }]
+     */
+    @Expose()
+    @Type(() => SopResponseDto)
+    sops?: SopResponseDto[];
+
+    /**
+     * Shipping process configurations for this warehouse
+     * @example [{ direction: 'INBOUND', containerOrVehicleType: 'Topa Thermal' }]
+     */
+    @Expose()
+    @Type(() => ShippingProcessConfigResponseDto)
+    shippingProcessConfigs?: ShippingProcessConfigResponseDto[];
 
     /**
      * Timestamp when the record was created

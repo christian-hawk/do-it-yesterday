@@ -1,4 +1,5 @@
-import { Expose } from 'class-transformer';
+import { Expose, Type } from 'class-transformer';
+import { SopWithRelationshipResponseDto } from '../complaints-process-config/sop-relationship.dto';
 
 export class RecallProcessConfigResponseDto {
     /**
@@ -63,4 +64,8 @@ export class RecallProcessConfigResponseDto {
      */
     @Expose()
     updatedAt: Date;
+
+    @Expose()
+    @Type(() => SopWithRelationshipResponseDto)
+    sops?: SopWithRelationshipResponseDto[];
 }

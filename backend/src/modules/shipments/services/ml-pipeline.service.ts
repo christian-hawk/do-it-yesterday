@@ -28,10 +28,17 @@ export class MLPipelineService {
         private httpService: HttpService,
         private schemaConverter: SchemaConverterService,
     ) {
-        this.mlEndpoint =
-            this.configService.get<string>('ML_PIPELINE_ENDPOINT') ||
-            'https://zxfxpjdbnn7hpbd3vgydsirjm40dbtbe.lambda-url.eu-central-1.on.aws/jobs';
-        this.backendUrl = this.configService.get<string>('BACKEND_URL') || 'http://localhost:3000';
+        const mlEndpoint = this.configService.get<string>('ML_PIPELINE_ENDPOINT');
+        if (!mlEndpoint) {
+            throw new Error('ML_PIPELINE_ENDPOINT environment variable is required');
+        }
+        this.mlEndpoint = mlEndpoint;
+
+        const backendUrl = this.configService.get<string>('BACKEND_URL');
+        if (!backendUrl) {
+            throw new Error('BACKEND_URL environment variable is required');
+        }
+        this.backendUrl = backendUrl;
 
         this.logger.log(`MLPipelineService initialized with endpoint: ${this.mlEndpoint}`);
     }
@@ -82,6 +89,64 @@ export class MLPipelineService {
             this.logger.warn('Falling back to mock response due to ML pipeline error');
             return this.getMockResponse(request);
         }
+    }
+
+    /**
+     * Send document to ML pipeline with a custom schema (e.g., schema enriched with dynamic context)
+     * Use this when you need to inject runtime data into the schema before sending to ML
+     */
+    async processDocumentWithCustomSchema(
+        request: MLProcessingRequest,
+        customSchema: object,
+    ): Promise<MLProcessingResponse> {
+        try {
+            // For now, return mock response if ML endpoint is not configured
+            if (this.mlEndpoint.includes('localhost:5000')) {
+                this.logger.warn('ML endpoint not configured, returning mock response');
+                return this.getMockResponse(request);
+            }
+
+            const payload = {
+                file_url: request.storageUri,
+                extraction_schema: customSchema, // Use provided custom schema
+                callback_url: request.callbackUrl,
+            };
+
+            this.logger.log(`Sending request to ML endpoint with custom schema: ${this.mlEndpoint}`);
+            this.logger.log(`Payload summary: file_url="${payload.file_url}", callback_url="${payload.callback_url}"`);
+            this.logger.log(
+                `Schema structure: ${JSON.stringify(payload.extraction_schema, null, 2).substring(0, 500)}...`,
+            );
+
+            const response = await firstValueFrom(
+                this.httpService.post<MLProcessingResponse>(this.mlEndpoint, payload),
+            );
+
+            this.logger.log(`Document sent to ML pipeline: ${request.documentId}, Job ID: ${response.data.jobId}`);
+            return response.data;
+        } catch (error) {
+            this.logger.error(`Failed to send document to ML pipeline: ${error.message}`, error.stack);
+
+            if (error.response) {
+                this.logger.error(`Response status: ${error.response.status}`);
+                this.logger.error(`Response data: ${JSON.stringify(error.response.data)}`);
+            }
+
+            this.logger.warn('Falling back to mock response due to ML pipeline error');
+            return this.getMockResponse(request);
+        }
+    }
+
+    /**
+     * Load base schema for a document type and allow caller to enrich it
+     * Useful for adding dynamic context data to schemas
+     */
+    async loadAndEnrichSchema(documentType: string, enrichmentData: object): Promise<object> {
+        const baseSchema = await this.schemaConverter.loadSchema(documentType);
+        return {
+            ...baseSchema,
+            ...enrichmentData,
+        };
     }
 
     /**

@@ -318,9 +318,9 @@ export class DynamicTestRequestPdfService {
 
                 rows.push(`
                 <tr>
-                    <td>${test1.testType || 'N/A'}</td>
+                    <td>${test1.testMethod || 'N/A'}</td>
                     <td class="text-center">${test1.isRequired ? 'Y' : 'N'}</td>
-                    <td>${test2 ? test2.testType || '' : ''}</td>
+                    <td>${test2 ? test2.testMethod || '' : ''}</td>
                     <td class="text-center">${test2 ? (test2.isRequired ? 'Y' : 'N') : ''}</td>
                 </tr>
                 `);
@@ -334,7 +334,7 @@ export class DynamicTestRequestPdfService {
                     return `
                     <tr>
                         <td class="row-number">${rowNumber}</td>
-                        <td class="test-name">${req.testType || 'N/A'}</td>
+                        <td class="test-name">${req.testMethod || 'N/A'}</td>
                         <td class="method">${req.frequency || 'N/A'}</td>
                         <td class="spec">${req.comments || 'N/A'}</td>
                     </tr>

@@ -48,6 +48,7 @@ export class GeneralOverviewSectionComponent {
             [GeneralOverviewType.NON_PRESCRIPTION_DRUGS_NOT_SUBJECT_TO_TESTING]:
                 'Non-Prescription Drugs Not Subject to Testing',
             [GeneralOverviewType.ETHICAL_DRUG]: 'Ethical Drug',
+            [GeneralOverviewType.VETERINARY_DRUG]: 'Veterinary Drug',
             [GeneralOverviewType.SCHEDULE_C_RADIOPHARMACEUTICAL]: 'Schedule C Radiopharmaceutical',
             [GeneralOverviewType.DISINFECTANT_DRUG]: 'Disinfectant Drug',
             [GeneralOverviewType.PRECURSOR]: 'Precursor',

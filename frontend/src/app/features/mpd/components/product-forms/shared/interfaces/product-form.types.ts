@@ -1,11 +1,9 @@
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { ProductTestingRequirementsResponseDto } from '@/app/core/services/product-testing-requirements.service';
 import { ProductSampleRequirementsResponseDto } from '@/app/core/services/product-sample-requirements.service';
-import { ProductSpecification } from '@/app/core/services/product-specifications.service';
-import { ProductPackagingComponent } from '@/app/core/services/product-packaging-components.service';
-import { BatchRecordsResponseDto } from '@/app/core/services/batch-records.service';
-import { DeviationsResponseDto } from '@/app/core/services/deviations.service';
-import { ChangeControlFormsResponseDto } from '@/app/core/services/change-control-forms.service';
+import { ProductPreservativesResponseDto } from '@/app/core/services/product-preservatives.service';
+import { ProductProcessValidationsResponseDto } from '@/app/core/services/product-process-validations.service';
+import { ApprovedCarrierConfig } from '@/app/core/services/product.service';
 
 export enum ProductFormMode {
     SELECTOR = 'selector',
@@ -42,19 +40,20 @@ export type ProductCurrentMode = 'search' | 'create' | 'display' | 'edit';
 export interface ProductFormData {
     localTestingRequirements: ProductTestingRequirementsResponseDto[];
     localSampleRequirements: ProductSampleRequirementsResponseDto[];
-    localSpecifications: ProductSpecification[];
-    localPackagingComponents: ProductPackagingComponent[];
-    localBatchRecords: BatchRecordsResponseDto[];
-    localDeviations: DeviationsResponseDto[];
-    localChangeControlForms: ChangeControlFormsResponseDto[];
+    localPreservatives: ProductPreservativesResponseDto[];
+    localProcessValidations: ProductProcessValidationsResponseDto[];
+    localApprovedCarriers: ApprovedCarrierConfig[];
     localOrganizationRoles: LocalProductOrganizationRole[];
+    localSpecifications?: any[];
+    localPackagingComponents?: any[];
+    localBatchRecords?: any[];
+    localDeviations?: any[];
+    localChangeControlForms?: any[];
     serverTestingRequirements: ProductTestingRequirementsResponseDto[];
     serverSampleRequirements: ProductSampleRequirementsResponseDto[];
-    serverSpecifications: ProductSpecification[];
-    serverPackagingComponents: ProductPackagingComponent[];
-    serverBatchRecords: BatchRecordsResponseDto[];
-    serverDeviations: DeviationsResponseDto[];
-    serverChangeControlForms: ChangeControlFormsResponseDto[];
+    serverPreservatives: ProductPreservativesResponseDto[];
+    serverProcessValidations: ProductProcessValidationsResponseDto[];
+    serverApprovedCarriers: ApprovedCarrierConfig[];
     serverOrganizationRoles: LocalProductOrganizationRole[];
 }
 

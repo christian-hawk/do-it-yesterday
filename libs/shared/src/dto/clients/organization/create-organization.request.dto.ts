@@ -1,6 +1,8 @@
-import { IsNotEmpty, IsString, IsOptional, IsEnum, MaxLength, IsBoolean } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsNotEmpty, IsString, IsOptional, IsEnum, MaxLength, IsBoolean, IsArray, ValidateNested } from 'class-validator';
 import { OrganizationType } from '../../../enums/clients';
 import { SampleRetentionAnnex } from '../../../enums/sample-retention-annex.enum';
+import { OrganizationContactRequestDto } from './organization-contact.request.dto';
 
 export class CreateOrganizationRequestDto {
     /**
@@ -130,6 +132,14 @@ export class CreateOrganizationRequestDto {
     testingServiceConfirmatory?: boolean;
 
     /**
+     * Testing Service - Stability (TESTER type only)
+     * @example false
+     */
+    @IsOptional()
+    @IsBoolean()
+    testingServiceStability?: boolean;
+
+    /**
      * Special Laboratory Notes (TESTER type only)
      * @example 'QCO to also follow Jazz Ireland Guidance...'
      */
@@ -169,4 +179,18 @@ export class CreateOrganizationRequestDto {
     @IsString()
     @MaxLength(1000)
     sampleRetentionComments?: string;
+
+    /**
+     * Additional Licensable Activities (free text)
+     * @example 'Importer, Distributor'
+     */
+    @IsOptional()
+    @IsString()
+    additionalLicensableActivities?: string;
+
+    @IsOptional()
+    @IsArray()
+    @ValidateNested({ each: true })
+    @Type(() => OrganizationContactRequestDto)
+    contacts?: OrganizationContactRequestDto[];
 }

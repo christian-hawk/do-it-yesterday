@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, Subject, interval, merge, of } from 'rxjs';
+import { Observable, Subject, interval, merge, of, forkJoin } from 'rxjs';
 import { switchMap, filter, distinctUntilChanged, takeUntil, tap, catchError, map } from 'rxjs/operators';
 import { APP_CONFIG } from '@environments/environment';
 import { InProcessDocument, DocumentStatus } from '@/app/shared/types';
@@ -26,6 +26,30 @@ export class MLJobStatusService {
         return this.documentStatusChanged$.asObservable();
     }
 
+    startPollingMany(loaders: Array<() => Observable<InProcessDocument[]>>): Observable<InProcessDocument[]> {
+        this.stopPolling();
+
+        return merge(of(null), interval(this.POLL_INTERVAL)).pipe(
+            switchMap(() => {
+                return loaders.length ? forkJoin(loaders.map((fn) => fn())) : of([] as InProcessDocument[][]);
+            }),
+            map((docLists: InProcessDocument[][]) => {
+                const all = docLists.flat();
+                const byId = new Map<string, InProcessDocument>();
+                for (const d of all) {
+                    byId.set(d.documentId, d);
+                }
+                return Array.from(byId.values());
+            }),
+            catchError((error) => {
+                console.error('Error polling for in-process documents:', error);
+                return of([] as InProcessDocument[]);
+            }),
+            distinctUntilChanged((prev, curr) => JSON.stringify(prev) === JSON.stringify(curr)),
+            takeUntil(this.stopPolling$),
+        );
+    }
+
     /**
      * Get all documents currently being processed by ML pipeline
      */
@@ -40,6 +64,28 @@ export class MLJobStatusService {
             .pipe(map((response) => response.data || []));
     }
 
+    getApprovedCarrierInProcessDocuments(): Observable<InProcessDocument[]> {
+        const endpoint = `${this.apiUrl}/products/approved-carriers/documents/in-process`;
+        return this.http
+            .get<ResponseSingleWrapper<InProcessDocument[]>>(endpoint, { withCredentials: true })
+            .pipe(
+                map((response) => response.data || []),
+                map((docs) => docs.map((d) => ({ ...d, entityType: 'APPROVED_CARRIER' } as InProcessDocument))),
+            );
+    }
+
+    getFinishedProductSpecificationInProcessDocuments(): Observable<InProcessDocument[]> {
+        const endpoint = `${this.apiUrl}/products/finished-product-specifications/documents/in-process`;
+        return this.http
+            .get<ResponseSingleWrapper<InProcessDocument[]>>(endpoint, { withCredentials: true })
+            .pipe(
+                map((response) => response.data || []),
+                map((docs) =>
+                    docs.map((d) => ({ ...d, entityType: 'FINISHED_PRODUCT_SPECIFICATION' } as InProcessDocument)),
+                ),
+            );
+    }
+
     /**
      * Manually sync ML job status for a document
      */
@@ -51,6 +97,34 @@ export class MLJobStatusService {
 
         return this.http
             .post<ResponseSingleWrapper<DocumentStatus>>(endpoint, {}, { withCredentials: true })
+            .pipe(map((response) => response.data));
+    }
+
+    syncApprovedCarrierDocumentStatus(documentId: string): Observable<DocumentStatus> {
+        const endpoint = `${this.apiUrl}/products/approved-carriers/documents/${documentId}/sync-status`;
+        return this.http
+            .post<ResponseSingleWrapper<DocumentStatus>>(endpoint, {}, { withCredentials: true })
+            .pipe(map((response) => response.data));
+    }
+
+    syncFinishedProductSpecificationDocumentStatus(documentId: string): Observable<DocumentStatus> {
+        const endpoint = `${this.apiUrl}/products/finished-product-specifications/documents/${documentId}/sync-status`;
+        return this.http
+            .post<ResponseSingleWrapper<DocumentStatus>>(endpoint, {}, { withCredentials: true })
+            .pipe(map((response) => response.data));
+    }
+
+    /**
+     * Cancel ML processing job for a document
+     */
+    cancelMLJob(documentId: string, entityType: EntityType): Observable<any> {
+        const endpoint =
+            entityType === 'CIR'
+                ? `${this.apiUrl}/client-information-records/documents/${documentId}/cancel`
+                : `${this.apiUrl}/products/documents/${documentId}/cancel`;
+
+        return this.http
+            .post<ResponseSingleWrapper<any>>(endpoint, {}, { withCredentials: true })
             .pipe(map((response) => response.data));
     }
 

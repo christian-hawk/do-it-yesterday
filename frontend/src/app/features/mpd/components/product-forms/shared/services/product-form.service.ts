@@ -1,10 +1,10 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Observable, forkJoin, of } from 'rxjs';
 import { map, switchMap, catchError } from 'rxjs/operators';
-import { ProductResponseDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
+import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
-import { ProductService } from '@/app/core/services/product.service';
+import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
 import {
     ProductTestingRequirementsService,
     ProductTestingRequirementsResponseDto,
@@ -13,17 +13,17 @@ import {
     ProductSampleRequirementsService,
     ProductSampleRequirementsResponseDto,
 } from '@/app/core/services/product-sample-requirements.service';
-import { ProductSpecificationsService, ProductSpecification } from '@/app/core/services/product-specifications.service';
 import {
-    ProductPackagingComponentsService,
-    ProductPackagingComponent,
-} from '@/app/core/services/product-packaging-components.service';
-import { BatchRecordsService, BatchRecordsResponseDto } from '@/app/core/services/batch-records.service';
-import { DeviationsService, DeviationsResponseDto } from '@/app/core/services/deviations.service';
-import { ChangeControlFormsService, ChangeControlFormsResponseDto } from '@/app/core/services/change-control-forms.service';
+    ProductPreservativesService,
+    ProductPreservativesResponseDto,
+} from '@/app/core/services/product-preservatives.service';
+import {
+    ProductProcessValidationsService,
+    ProductProcessValidationsResponseDto,
+} from '@/app/core/services/product-process-validations.service';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { OrganizationService } from '@/app/core/services/organization.service';
-import { ProductFormData } from '../interfaces';
+import { LocalProductOrganizationRole, ProductFormData } from '../interfaces';
 
 @Injectable()
 export class ProductFormService {
@@ -31,11 +31,8 @@ export class ProductFormService {
     private productService = inject(ProductService);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private sampleRequirementsService = inject(ProductSampleRequirementsService);
-    private specificationsService = inject(ProductSpecificationsService);
-    private packagingComponentsService = inject(ProductPackagingComponentsService);
-    private batchRecordsService = inject(BatchRecordsService);
-    private deviationsService = inject(DeviationsService);
-    private changeControlFormsService = inject(ChangeControlFormsService);
+    private preservativesService = inject(ProductPreservativesService);
+    private processValidationsService = inject(ProductProcessValidationsService);
     private clientRecordsService = inject(ClientRecordsService);
     private organizationService = inject(OrganizationService);
 
@@ -61,8 +58,11 @@ export class ProductFormService {
         return this.fb.group({
             productName: ['', [Validators.required, Validators.maxLength(255)]],
             alternateName: ['', [Validators.maxLength(255)]],
+            uicDescription: [''],
+            uicExpiry: [null],
             approvalLaunchNotes: [''],
             discontinuationNotes: [''],
+            generalComments: [''],
         });
     }
 
@@ -71,6 +71,14 @@ export class ProductFormService {
             productName: ['', [Validators.required, Validators.maxLength(255)]],
             alternateName: ['', [Validators.maxLength(255)]],
             clientProductNumber: ['', [Validators.maxLength(100)]],
+            productItemCode: ['', [Validators.maxLength(256)]],
+            clientInformationRecordId: [null],
+            mraStatus: ['', [Validators.maxLength(256)]],
+            picsStatus: ['', [Validators.maxLength(256)]],
+            uicDescription: [''],
+            uicExpiry: [null],
+            qcGvpResponsibleForPv: [false],
+            qcRegulatoryResponsibleForProductLifecycle: [false],
             size: [null, [Validators.min(0)]],
             sizeUnit: [null],
             dosageForm: [null],
@@ -84,6 +92,7 @@ export class ProductFormService {
             discontinuationStatus: [null],
             approvalLaunchNotes: [''],
             discontinuationNotes: [''],
+            generalComments: [''],
         });
     }
 
@@ -124,6 +133,28 @@ export class ProductFormService {
             });
         }
 
+        if (formData.localPreservatives.length > 0) {
+            const preservativesToSave = formData.localPreservatives.map((item) => ({
+                name: item.name,
+                concentration: item.concentration,
+            }));
+
+            preservativesToSave.forEach((item) => {
+                saveOperations.push(this.preservativesService.create(productId, item));
+            });
+        }
+
+        if (formData.localProcessValidations.length > 0) {
+            const validationsToSave = formData.localProcessValidations.map((item) => ({
+                protocolNumber: item.protocolNumber,
+                reportNumber: item.reportNumber,
+            }));
+
+            validationsToSave.forEach((item) => {
+                saveOperations.push(this.processValidationsService.create(productId, item));
+            });
+        }
+
         if (saveOperations.length > 0) {
             return forkJoin(saveOperations);
         }
@@ -135,11 +166,9 @@ export class ProductFormService {
         organizationRoles: ProductOrganizationRoleResponseDto[];
         testingRequirements: ProductTestingRequirementsResponseDto[];
         sampleRequirements: ProductSampleRequirementsResponseDto[];
-        specifications: ProductSpecification[];
-        packagingComponents: ProductPackagingComponent[];
-        batchRecords: BatchRecordsResponseDto[];
-        deviations: DeviationsResponseDto[];
-        changeControlForms: ChangeControlFormsResponseDto[];
+        preservatives: ProductPreservativesResponseDto[];
+        processValidations: ProductProcessValidationsResponseDto[];
+        approvedCarriers: ApprovedCarrierConfig[];
     }> {
         return forkJoin({
             organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId).pipe(
@@ -167,11 +196,9 @@ export class ProductFormService {
             ),
             testingRequirements: this.testingRequirementsService.getByProductId(productId),
             sampleRequirements: this.sampleRequirementsService.getByProductId(productId),
-            specifications: this.specificationsService.getByProductId(productId),
-            packagingComponents: this.packagingComponentsService.getByProductId(productId),
-            batchRecords: this.batchRecordsService.getByProductId(productId),
-            deviations: this.deviationsService.getByProductId(productId),
-            changeControlForms: this.changeControlFormsService.getByProductId(productId),
+            preservatives: this.preservativesService.getByProductId(productId),
+            processValidations: this.processValidationsService.getByProductId(productId),
+            approvedCarriers: this.productService.getApprovedCarriers(productId),
         });
     }
 
@@ -179,19 +206,15 @@ export class ProductFormService {
         return {
             localTestingRequirements: [],
             localSampleRequirements: [],
-            localSpecifications: [],
-            localPackagingComponents: [],
-            localBatchRecords: [],
-            localDeviations: [],
-            localChangeControlForms: [],
+            localPreservatives: [],
+            localProcessValidations: [],
+            localApprovedCarriers: [],
             localOrganizationRoles: [],
             serverTestingRequirements: [],
             serverSampleRequirements: [],
-            serverSpecifications: [],
-            serverPackagingComponents: [],
-            serverBatchRecords: [],
-            serverDeviations: [],
-            serverChangeControlForms: [],
+            serverPreservatives: [],
+            serverProcessValidations: [],
+            serverApprovedCarriers: [],
             serverOrganizationRoles: [],
         };
     }
