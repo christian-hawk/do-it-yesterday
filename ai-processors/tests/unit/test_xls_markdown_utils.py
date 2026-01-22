@@ -596,15 +596,15 @@ class TestExtractPreHeader:
         header_row = 2
 
         df_after_iloc = MagicMock(spec=pd.DataFrame)
-        df_after_applymap = MagicMock(spec=pd.DataFrame)
+        df_after_map = MagicMock(spec=pd.DataFrame)
         df_after_replace = MagicMock(spec=pd.DataFrame)
         df_after_dropna_cols = MagicMock(spec=pd.DataFrame)
         df_after_dropna_rows = MagicMock(spec=pd.DataFrame)
         df_final = MagicMock(spec=pd.DataFrame)
 
         df_raw.iloc.__getitem__.return_value = df_after_iloc
-        df_after_iloc.applymap.return_value = df_after_applymap
-        df_after_applymap.replace.return_value = df_after_replace
+        df_after_iloc.map.return_value = df_after_map
+        df_after_map.replace.return_value = df_after_replace
         df_after_replace.dropna.return_value = df_after_dropna_cols
         df_after_dropna_cols.dropna.return_value = df_after_dropna_rows
         df_after_dropna_rows.fillna.return_value = df_final
@@ -612,8 +612,8 @@ class TestExtractPreHeader:
         result = extract_pre_header(df_raw, header_row)
 
         df_raw.iloc.__getitem__.assert_called_once_with((slice(None, header_row), slice(None)))
-        df_after_iloc.applymap.assert_called_once()
-        df_after_applymap.replace.assert_called_once_with(r'^\s*$', pd.NA, regex=True)
+        df_after_iloc.map.assert_called_once()
+        df_after_map.replace.assert_called_once_with(r'^\s*$', pd.NA, regex=True)
         df_after_replace.dropna.assert_called_once_with(axis=1, how='all')
         df_after_dropna_cols.dropna.assert_called_once_with(axis=0, how='all')
         df_after_dropna_rows.fillna.assert_called_once_with("")

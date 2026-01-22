@@ -104,7 +104,7 @@ def read_dataframe_with_header(excel_file, sheet_name, header_row_index):
 
 def extract_pre_header(df: pd.DataFrame, header_row: int) -> pd.DataFrame:
     df_preheader = df.iloc[:header_row, :]
-    df_preheader = df_preheader.applymap(lambda x: x.strip() if isinstance(x, str) else x)
+    df_preheader = df_preheader.map(lambda x: x.strip() if isinstance(x, str) else x)
     df_preheader = df_preheader.replace(r'^\s*$', pd.NA, regex=True)
     df_preheader = df_preheader.dropna(axis=1, how='all')
     df_preheader = df_preheader.dropna(axis=0, how='all')
