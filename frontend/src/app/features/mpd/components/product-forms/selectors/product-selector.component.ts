@@ -111,11 +111,12 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
     @Input() disabled: boolean = false;
     @Input() showCreateButton: boolean = true;
     @Input() initialProduct: ProductResponseDto | null = null;
-
+    @Input() deferSave: boolean = false; 
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() validationChange = new EventEmitter<boolean>();
     @Output() validationDetailsChange = new EventEmitter<FormValidationDetails>();
+    @Output() productCreatedWithData = new EventEmitter<any>();
 
     private entityCacheService = inject(EntityCacheService);
     private productService = inject(ProductService);
@@ -205,11 +206,16 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
     }
 
     onProductCreated(product: ProductResponseDto): void {
-        this.selectedProduct.set(product);
-        this.showCreateModal = false;
-        this.allProducts.update((products) => [...products, product]);
-        this.productSelected.emit(product);
-        this.emitValidation();
+        if (this.deferSave) {
+            this.productCreatedWithData.emit(product);
+            this.showCreateModal = false;
+        } else {
+            this.selectedProduct.set(product);
+            this.showCreateModal = false;
+            this.allProducts.update((products) => [...products, product]);
+            this.productSelected.emit(product);
+            this.validationChange.emit(this.isValid());
+        }
     }
 
     onCreateCancelled(): void {

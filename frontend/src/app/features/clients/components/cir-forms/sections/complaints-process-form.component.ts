@@ -215,6 +215,7 @@ import {
                         label="Related SOPs"
                         [required]="false"
                         [disabled]="isReadOnly"
+                        [deferredSave]="true"
                         [initialSops]="initialSopsValue"
                         (sopsUpdated)="onSopsUpdated($event)"
                         (sopAdded)="onSopAdded($event)"
@@ -343,26 +344,54 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((value) => {
             const formData = { ...value } as any;
 
-            if (formData.sops && Array.isArray(formData.sops) && formData.sops.length > 0) {
-                const transformedSops = formData.sops
+            if (formData.sops && Array.isArray(formData.sops)) {
+                formData.sops = formData.sops
                     .map((sopWithRel: any) => {
-                        const sopData = sopWithRel.sop?.data || sopWithRel.sop;
-                        if (sopData?.id) {
-                            return {
-                                sopId: sopData.id,
-                                relationshipId: sopWithRel.relationshipId || undefined,
-                            };
+                        if (sopWithRel.sopId) {
+                            return sopWithRel;
                         }
-                        if (sopWithRel.sopId && !sopWithRel.sop) {
+
+                        const sop = sopWithRel.sop?.data || sopWithRel.sop;
+                        if (sop?.id) {
+                            const sopFields: any = {
+                                zenqmsId: sop.zenqmsId,
+                                sopNumber: sop.sopNumber,
+                                sopTitle: sop.sopTitle,
+                                sopRevision: sop.sopRevision,
+                                revisionDate: sop.revisionDate,
+                                nextReviewDate: sop.nextReviewDate,
+                                documentUrl: sop.documentUrl,
+                                managedBy: sop.managedBy,
+                                context: sop.context,
+                                lastSyncedAt: sop.lastSyncedAt,
+                                syncStatus: sop.syncStatus,
+                                warehouseDetailId: sop.warehouseDetailId,
+                            };
+
+                            Object.keys(sopFields).forEach((key) => {
+                                if (sopFields[key] === undefined) {
+                                    delete sopFields[key];
+                                }
+                            });
+
+                            if (sop._isNew || (typeof sop.id === 'string' && sop.id.startsWith('temp-'))) {
+                                return {
+                                    id: sop.id,
+                                    _isNew: true,
+                                    relationshipId: sopWithRel.relationshipId,
+                                    ...sopFields,
+                                };
+                            }
+
                             return {
-                                sopId: sopWithRel.sopId,
-                                relationshipId: sopWithRel.relationshipId || undefined,
+                                sopId: sop.id,
+                                relationshipId: sopWithRel.relationshipId,
+                                ...sopFields,
                             };
                         }
                         return null;
                     })
                     .filter(Boolean);
-                formData.sops = transformedSops;
             }
             this.formChange.emit(formData);
         });
@@ -433,36 +462,13 @@ export class ComplaintsProcessFormComponent extends BaseFormComponent implements
         this.form.patchValue({
             sops: updatedSops,
         });
-
-        const formData = { ...this.form.value } as any;
-        if (formData.sops && Array.isArray(formData.sops) && formData.sops.length > 0) {
-            const transformedSops = formData.sops
-                .map((sopWithRel: any) => {
-                    const sopData = sopWithRel.sop?.data || sopWithRel.sop;
-                    if (sopData?.id) {
-                        return {
-                            sopId: sopData.id,
-                            relationshipId: sopWithRel.relationshipId || undefined,
-                        };
-                    }
-                    if (sopWithRel.sopId && !sopWithRel.sop) {
-                        return {
-                            sopId: sopWithRel.sopId,
-                            relationshipId: sopWithRel.relationshipId || undefined,
-                        };
-                    }
-                    return null;
-                })
-                .filter(Boolean);
-            formData.sops = transformedSops;
-        }
-        this.formChange.emit(formData);
     }
 
     onSopRemoved(sopId: string): void {
         const currentSops = this.form.get('sops')?.value || [];
         const updatedSops = currentSops.filter((sopWithRel: SopWithRelationship) => {
-            return sopWithRel?.sop?.id && sopWithRel.sop.id !== sopId;
+            const id = (sopWithRel as any)?.sop?.id ?? (sopWithRel as any)?.sopId;
+            return id !== sopId;
         });
         this.form.patchValue({
             sops: updatedSops,
