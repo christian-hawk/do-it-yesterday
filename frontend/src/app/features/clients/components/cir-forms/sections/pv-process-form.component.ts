@@ -148,6 +148,7 @@ interface PvProcessConfig {
                         [label]="'PV Process SOPs'"
                         [required]="false"
                         [disabled]="isReadOnly"
+                        [deferredSave]="true"
                         [initialSops]="initialSopsValue"
                         (sopsUpdated)="onSopsUpdated($event)"
                         (sopAdded)="onSopAdded($event)"
@@ -244,11 +245,12 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
 
         if (idChanged && sopsArray.length === 0) {
             this.initialSopsValue = [];
+            this.form.patchValue({ sops: [] }, { emitEvent: false });
             return;
         }
 
         if (sopsHaveSopObjects) {
-            this.initialSopsValue = sopsArray.filter(
+            const validSops = sopsArray.filter(
                 (sopWithRel: any) =>
                     sopWithRel &&
                     typeof sopWithRel === 'object' &&
@@ -256,6 +258,26 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
                     typeof sopWithRel.sop === 'object' &&
                     sopWithRel.sop.id,
             );
+
+            this.initialSopsValue = validSops;
+
+            const currentFormSops = this.form.get('sops')?.value;
+            const currentFormSopsArray = Array.isArray(currentFormSops) ? currentFormSops : [];
+            const formHasSopObjects = currentFormSopsArray.some((x: any) => x?.sop?.id);
+            if (!formHasSopObjects) {
+                this.form.patchValue({ sops: validSops }, { emitEvent: false });
+            }
+            return;
+        }
+
+        // If initialData is in API-payload shape (e.g. [{sopId, relationshipId}]), keep showing the last known SOP objects.
+        if (this.initialSopsValue.length > 0) {
+            const currentFormSops = this.form.get('sops')?.value;
+            const currentFormSopsArray = Array.isArray(currentFormSops) ? currentFormSops : [];
+            const formHasSopObjects = currentFormSopsArray.some((x: any) => x?.sop?.id);
+            if (!formHasSopObjects) {
+                this.form.patchValue({ sops: this.initialSopsValue }, { emitEvent: false });
+            }
         }
     }
 
@@ -371,7 +393,8 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
     onSopRemoved(sopId: string): void {
         const currentSops = this.form.get('sops')?.value || [];
         const updatedSops = currentSops.filter((sopWithRel: SopWithRelationship) => {
-            return sopWithRel?.sop?.id && sopWithRel.sop.id !== sopId;
+            const id = (sopWithRel as any)?.sop?.id ?? (sopWithRel as any)?.sopId;
+            return id !== sopId;
         });
         this.form.patchValue({
             sops: updatedSops,
@@ -386,17 +409,45 @@ export class PvProcessFormComponent extends BaseFormComponent implements OnInit 
             if (transformedData.sops && Array.isArray(transformedData.sops)) {
                 transformedData.sops = transformedData.sops
                     .map((sopWithRel: any) => {
-                        // Check if already in backend DTO format (has sopId)
                         if (sopWithRel.sopId) {
                             return sopWithRel;
                         }
-
-                        // Transform from frontend format to backend format
                         const sop = sopWithRel.sop?.data || sopWithRel.sop;
                         if (sop?.id) {
+                            const sopFields: any = {
+                                zenqmsId: sop.zenqmsId,
+                                sopNumber: sop.sopNumber,
+                                sopTitle: sop.sopTitle,
+                                sopRevision: sop.sopRevision,
+                                revisionDate: sop.revisionDate,
+                                nextReviewDate: sop.nextReviewDate,
+                                documentUrl: sop.documentUrl,
+                                managedBy: sop.managedBy,
+                                context: sop.context,
+                                lastSyncedAt: sop.lastSyncedAt,
+                                syncStatus: sop.syncStatus,
+                                warehouseDetailId: sop.warehouseDetailId,
+                            };
+
+                            Object.keys(sopFields).forEach((key) => {
+                                if (sopFields[key] === undefined) {
+                                    delete sopFields[key];
+                                }
+                            });
+
+                            if (sop._isNew || (typeof sop.id === 'string' && sop.id.startsWith('temp-'))) {
+                                return {
+                                    id: sop.id,
+                                    _isNew: true,
+                                    relationshipId: sopWithRel.relationshipId,
+                                    ...sopFields,
+                                };
+                            }
+
                             return {
                                 sopId: sop.id,
                                 relationshipId: sopWithRel.relationshipId,
+                                ...sopFields,
                             };
                         }
                         return null;

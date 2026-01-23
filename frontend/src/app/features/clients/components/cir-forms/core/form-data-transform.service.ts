@@ -82,6 +82,10 @@ export class FormDataTransformService {
             sopTrainingDeliveryElectronically: record.sopTrainingDeliveryElectronically || false,
             sopTrainingDeliveryOnsite: record.sopTrainingDeliveryOnsite || false,
             sopTrainingArrangedBy: record.sopTrainingArrangedBy || '',
+            gmpTrainingDeliveryElectronically: record.gmpTrainingDeliveryElectronically || false,
+            gmpTrainingDeliveryOnsite: record.gmpTrainingDeliveryOnsite || false,
+            gmpTrainingArrangedBy: record.gmpTrainingArrangedBy || '',
+            clientQualityManualReferenceNumber: record.clientQualityManualReferenceNumber || '',
         };
 
         if (record.generalOverview && Array.isArray(record.generalOverview)) {
@@ -401,6 +405,7 @@ export class FormDataTransformService {
                     gdpCertificationNumber: warehouse.gdpCertificationNumber || '',
                     specialHandlingRequirements: warehouse.specialHandlingRequirements || '',
                     notes: warehouse.notes || '',
+                    contacts: warehouse.contacts || [],
                 };
             });
         }

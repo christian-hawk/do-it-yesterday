@@ -33,8 +33,10 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             [disabled]="disabled"
             [showCreateButton]="showCreateButton"
             [initialProduct]="initialProduct"
+            [deferSave]="deferSave"
             (productSelected)="onProductSelected($event)"
             (productCleared)="onProductCleared()"
+            (productCreatedWithData)="onProductCreatedWithData($event)"
             (validationChange)="onValidationChange($event)"
             (validationDetailsChange)="onValidationDetailsChange($any($event))"
         />
@@ -46,8 +48,10 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                     [disabled]="disabled"
                     [showCreateButton]="showCreateButton"
                     [initialProduct]="null"
+                    [deferSave]="deferSave"
                     (productSelected)="onProductSelectedBasic($event)"
                     (productCleared)="onProductCleared()"
+                    (productCreatedWithData)="onProductCreatedWithData($event)"
                     (validationChange)="onValidationChange($event)"
                     (validationDetailsChange)="onValidationDetailsChange($any($event))"
                 />
@@ -142,9 +146,10 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
 
                 <qc-product-detail-form
                     #basicForm
-                    [initialProduct]="currentMode() === 'edit' ? selectedProduct() : null"
+                    [initialProduct]="selectedProduct()"
                     [isCreateMode]="currentMode() === 'create'"
                     [basicMode]="true"
+                    [deferSave]="deferSave"
                     [clientRecordId]="clientRecordId"
                     (productCreated)="onProductCreatedBasic($event)"
                     (validationChange)="onValidationChange($event)"
@@ -326,7 +331,7 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
 
     viewFullDetails(): void {
         if (this.selectedProduct()?.id && this.clientRecordId) {
-            window.open(`/clients/${this.clientRecordId}/products/${this.selectedProduct()?.id}`, '_blank');
+            window.open(`/mpd/products/${this.selectedProduct()?.id}`, '_blank');
         }
     }
 
