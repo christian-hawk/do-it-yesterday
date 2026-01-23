@@ -48,7 +48,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                     [disabled]="disabled"
                     [showCreateButton]="showCreateButton"
                     [initialProduct]="null"
-                    deferSave]="deferSave"
+                    [deferSave]="deferSave"
                     (productSelected)="onProductSelectedBasic($event)"
                     (productCleared)="onProductCleared()"
                     (productCreatedWithData)="onProductCreatedWithData($event)"

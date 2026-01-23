@@ -214,7 +214,7 @@ export class ProductSelectorComponent implements OnInit, OnDestroy {
             this.showCreateModal = false;
             this.allProducts.update((products) => [...products, product]);
             this.productSelected.emit(product);
-            this.validationChange.emit(this.isValid());
+            this.emitValidation();
         }
     }
 
