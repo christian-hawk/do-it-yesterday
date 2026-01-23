@@ -1,21 +1,26 @@
-import { Component, OnInit, AfterViewInit, OnDestroy, ViewChild, signal, inject } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ViewChild, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
+import { DialogService } from 'primeng/dynamicdialog';
 import { ProductService } from '@/app/core/services/product.service';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { ProductTestingRequirementsService } from '@/app/core/services/product-testing-requirements.service';
 import { ProductResponseDto, CreateProductRequestDto } from '@qc/shared/dto';
 import { HeaderComponent } from '@/app/shared/components';
 import { ProductFormComponent, ProductFormMode } from '../product-forms';
+import {
+    ProductVersionUpgradeDialogComponent,
+    ProductVersionUpgradeDialogResult,
+} from '../product-version-upgrade-dialog.component';
 
 @Component({
     selector: 'qc-product-edit',
     standalone: true,
     imports: [CommonModule, RouterLink, ButtonModule, ToastModule, HeaderComponent, ProductFormComponent],
-    providers: [MessageService],
+    providers: [MessageService, DialogService],
     template: `
         <qc-header [title]="getHeaderTitle()" [fixed]="true">
             <div class="flex gap-4">
@@ -39,6 +44,7 @@ import { ProductFormComponent, ProductFormMode } from '../product-forms';
                 [initialProduct]="product()"
                 [clientRecordId]="clientRecordId()"
                 [isCreateMode]="isCreateMode()"
+                [deferSave]="!isCreateMode()"
                 (formSubmit)="onFormSubmit($event)"
                 (validationChange)="onValidationChange($event)"
                 (productUpdated)="onProductUpdated($event)"
@@ -55,6 +61,7 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
     private clientRecordsService = inject(ClientRecordsService);
     private testingRequirementsService = inject(ProductTestingRequirementsService);
     private messageService = inject(MessageService);
+    private dialogService = inject(DialogService);
     private route = inject(ActivatedRoute);
     private router = inject(Router);
 
@@ -213,12 +220,75 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
     }
 
     private updateProduct(formData: CreateProductRequestDto): void {
-        this.productService.updateProduct(this.productId(), formData).subscribe({
+        const currentProduct = this.product();
+        if (!currentProduct) {
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: 'Product not found',
+            });
+            this.isSaving.set(false);
+            return;
+        }
+
+        // Show version upgrade dialog
+        const ref = this.dialogService.open(ProductVersionUpgradeDialogComponent, {
+            header: 'Version Upgrade',
+            width: '700px',
+            data: {
+                productName: currentProduct.productName,
+                currentVersion: `${currentProduct.versionMajor}.${currentProduct.versionMinor}`,
+                versionMajor: currentProduct.versionMajor,
+                versionMinor: currentProduct.versionMinor,
+            },
+        });
+
+        ref.onClose.subscribe((result: ProductVersionUpgradeDialogResult) => {
+            if (result && !result.cancelled) {
+                this.performProductUpdate(formData, result);
+            } else {
+                this.isSaving.set(false);
+            }
+        });
+    }
+
+    private performProductUpdate(
+        formData: CreateProductRequestDto,
+        versionConfig: ProductVersionUpgradeDialogResult,
+    ): void {
+        const detailForm = this.productFormComponent?.detailFormComponent;
+        const draftData = detailForm?.getFormData();
+
+        const updateData: any = {
+            ...formData,
+            organizationRoles: draftData?.localOrganizationRoles || [],
+            testingRequirements: draftData?.localTestingRequirements || [],
+            sampleRequirements: draftData?.localSampleRequirements || [],
+            specifications: draftData?.localSpecifications || [],
+            packagingComponents: draftData?.localPackagingComponents || [],
+            batchRecords: draftData?.localBatchRecords || [],
+            deviations: draftData?.localDeviations || [],
+            changeControlForms: draftData?.localChangeControlForms || [],
+            preservatives: draftData?.localPreservatives || [],
+            processValidations: draftData?.localProcessValidations || [],
+            approvedCarriers: draftData?.localApprovedCarriers || [],
+        };
+
+        if (versionConfig.targetVersion) {
+            updateData.targetVersionMajor = versionConfig.targetVersion.major;
+            updateData.targetVersionMinor = versionConfig.targetVersion.minor;
+        }
+
+
+        this.productService.bulkUpdateProduct(this.productId(), updateData).subscribe({
             next: (product) => {
+                const versionMessage = versionConfig.targetVersion
+                    ? ` Version upgraded to ${versionConfig.targetVersion.major}.${versionConfig.targetVersion.minor}`
+                    : '';
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Success',
-                    detail: 'Product updated successfully',
+                    detail: `Product updated successfully.${versionMessage}`
                 });
                 this.router.navigate(['/mpd/products', this.productId()]);
             },
@@ -264,7 +334,9 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
     }
 
     canSave(): boolean {
-        return this.isFormValid() && !this.isSaving();
+        const liveValid = this.productFormComponent?.detailFormComponent?.isValid?.();
+        const isValid = liveValid ?? this.isFormValid();
+        return isValid && !this.isSaving();
     }
 
     getHeaderTitle(): string {

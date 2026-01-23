@@ -97,6 +97,7 @@ import {
 export class ProductProcessValidationsComponent implements OnInit, OnDestroy {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() deferSave: boolean = false;
     @Input() localValidations: ProductProcessValidationsResponseDto[] = [];
     @Input() serverValidations: ProductProcessValidationsResponseDto[] = [];
     @Input() loading: boolean = false;
@@ -118,7 +119,7 @@ export class ProductProcessValidationsComponent implements OnInit, OnDestroy {
     currentValidationId: string | null = null;
 
     get displayedValidations(): ProductProcessValidationsResponseDto[] {
-        return this.isCreateMode ? this.localValidations : this.serverValidations;
+        return this.isCreateMode || this.deferSave ? this.localValidations : this.serverValidations;
     }
 
     ngOnInit() { }
@@ -144,7 +145,7 @@ export class ProductProcessValidationsComponent implements OnInit, OnDestroy {
 
     onSubmitted(data: ProcessValidationData): void {
         if (this.isEditMode && this.currentValidationId) {
-            if (this.productId && !this.isCreateMode) {
+            if (this.productId && !this.isCreateMode && !this.deferSave) {
                 this.processValidationsService
                     .update(this.productId, this.currentValidationId, data)
                     .pipe(takeUntil(this.destroy$))
@@ -168,10 +169,25 @@ export class ProductProcessValidationsComponent implements OnInit, OnDestroy {
                         },
                     });
             }
+
+            if (this.isCreateMode || this.deferSave || !this.productId) {
+                const existing = this.displayedValidations.find((v) => v.id === this.currentValidationId);
+                const updatedValidation: ProductProcessValidationsResponseDto = {
+                    ...(existing as any),
+                    id: this.currentValidationId,
+                    productId: this.productId || '',
+                    protocolNumber: data.protocolNumber,
+                    reportNumber: data.reportNumber,
+                    updatedAt: new Date(),
+                };
+                this.localValidationRemoved.emit(this.currentValidationId);
+                this.localValidationAdded.emit(updatedValidation);
+                this.closeDialog();
+            }
             return;
         }
 
-        if (this.isCreateMode || !this.productId) {
+        if (this.isCreateMode || this.deferSave || !this.productId) {
             const newValidation: ProductProcessValidationsResponseDto = {
                 id: 'temp-' + Date.now(),
                 productId: this.productId || '',
@@ -225,7 +241,7 @@ export class ProductProcessValidationsComponent implements OnInit, OnDestroy {
             header: 'Confirm Deletion',
             icon: 'pi pi-exclamation-triangle',
             accept: () => {
-                if (this.isCreateMode || validationId.startsWith('temp-')) {
+                if (this.isCreateMode || this.deferSave || validationId.startsWith('temp-')) {
                     this.localValidationRemoved.emit(validationId);
                     return;
                 }

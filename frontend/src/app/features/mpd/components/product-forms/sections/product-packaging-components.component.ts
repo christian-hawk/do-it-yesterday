@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -210,6 +210,16 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, OnChanges {
     @Input() productId: string | null = null;
     @Input() readonly: boolean = false;
+    @Input() deferSave: boolean = false;
+    @Input() localComponents: ProductPackagingComponent[] = [];
+    @Input() serverComponents: ProductPackagingComponent[] = [];
+
+    @Output() localComponentAdded = new EventEmitter<ProductPackagingComponent>();
+    @Output() localComponentUpdated = new EventEmitter<ProductPackagingComponent>();
+    @Output() localComponentRemoved = new EventEmitter<string>();
+    @Output() serverComponentAdded = new EventEmitter<ProductPackagingComponent>();
+    @Output() serverComponentUpdated = new EventEmitter<ProductPackagingComponent>();
+    @Output() serverComponentRemoved = new EventEmitter<string>();
 
     private packagingComponentsService = inject(ProductPackagingComponentsService);
     private fb = inject(FormBuilder);
@@ -252,6 +262,13 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
     }
 
     ngOnChanges(changes: SimpleChanges) {
+        if (this.deferSave) {
+            if (changes['localComponents']) {
+                this.components.set(Array.isArray(this.localComponents) ? this.localComponents : []);
+            }
+            return;
+        }
+
         if (changes['productId'] && this.productId) {
             this.loadComponents();
         }
@@ -271,6 +288,11 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
     }
 
     private loadComponents() {
+        if (this.deferSave) {
+            this.components.set(Array.isArray(this.localComponents) ? this.localComponents : []);
+            return;
+        }
+
         if (this.productId) {
             this.packagingComponentsService
                 .getByProductId(this.productId!)
@@ -284,6 +306,10 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
                     },
                 });
         }
+    }
+
+    private createTempId(): string {
+        return `temp_pack_${Date.now()}_${Math.random().toString(16).slice(2)}`;
     }
 
     openCreateDialog() {
@@ -318,6 +344,34 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
                 qaReviewDate: formValue.qaReviewDate ? formValue.qaReviewDate.toISOString().split('T')[0] : undefined,
             };
 
+            if (this.deferSave) {
+                const localComponent: ProductPackagingComponent = {
+                    id: this.isEditing ? (this.editingId as string) : this.createTempId(),
+                    productId: this.productId as any,
+                    componentType: componentData.componentType,
+                    componentNumberCode: componentData.componentNumberCode,
+                    revision: componentData.revision,
+                    revisionDate: componentData.revisionDate ? new Date(componentData.revisionDate) : (undefined as any),
+                    qaReviewDate: componentData.qaReviewDate ? new Date(componentData.qaReviewDate) : (undefined as any),
+                    description: componentData.description,
+                    upcGtin: componentData.upcGtin,
+                    specificationId: componentData.specificationId,
+                    isCurrentVersion: componentData.isCurrentVersion ?? true,
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                };
+
+                if (this.isEditing) {
+                    this.localComponentUpdated.emit(localComponent);
+                } else {
+                    this.localComponentAdded.emit(localComponent);
+                }
+
+                this.loading.set(false);
+                this.closeDialog();
+                return;
+            }
+
             const operation = this.isEditing
                 ? this.packagingComponentsService.update(this.editingId!, componentData)
                 : this.packagingComponentsService.create(componentData);
@@ -327,6 +381,12 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
                     this.loading.set(false);
                     this.closeDialog();
                     this.loadComponents();
+
+                    if (this.isEditing) {
+                        this.serverComponentUpdated.emit(result);
+                    } else {
+                        this.serverComponentAdded.emit(result);
+                    }
                 },
                 error: (error: any) => {
                     console.error('Error saving packaging component:', error);
@@ -337,6 +397,19 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
     }
 
     deleteComponent(component: ProductPackagingComponent) {
+        if (this.deferSave) {
+            this.confirmationService.confirm({
+                message: `Are you sure you want to delete component "${component.componentType}"?`,
+                header: 'Confirm Delete',
+                icon: 'pi pi-exclamation-triangle',
+                acceptButtonStyleClass: 'p-button-danger',
+                accept: () => {
+                    this.localComponentRemoved.emit(component.id);
+                },
+            });
+            return;
+        }
+
         this.confirmationService.confirm({
             message: `Are you sure you want to delete component "${component.componentType}"?`,
             header: 'Confirm Delete',
@@ -354,6 +427,7 @@ export class ProductPackagingComponentsComponent implements OnInit, OnDestroy, O
                                 detail: 'Component deleted successfully',
                             });
                             this.loadComponents();
+                            this.serverComponentRemoved.emit(component.id);
                         },
                         error: (error: any) => {
                             this.messageService.add({

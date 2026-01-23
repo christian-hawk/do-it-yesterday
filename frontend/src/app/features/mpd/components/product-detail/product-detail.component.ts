@@ -32,8 +32,11 @@ import { ProductBatchRecordsTabComponent } from './product-batch-records-tab.com
 import { ProductDeviationsTabComponent } from './product-deviations-tab.component';
 import { ProductSpecificationsTabComponent } from './product-specifications-tab.component';
 import { ProductChangeControlTabComponent } from './product-change-control-tab.component';
+import { ProductVersionHistoryComponent } from '../product-version-history.component';
 import { ProductApprovedCarriersTabComponent } from './product-approved-carriers-tab.component';
 import { ProductResponseDto } from '@qc/shared/dto';
+import { HttpClient } from '@angular/common/http';
+import { APP_CONFIG } from '@environments/environment';
 import { Dialog } from '@angular/cdk/dialog';
 import { ImportFinishedProductSpecificationsDialogComponent } from '@/app/shared/components/dialogs/import-finished-product-specifications-dialog.component';
 import { TagModule } from 'primeng/tag';
@@ -64,6 +67,7 @@ import { Subscription } from 'rxjs';
         ProductDeviationsTabComponent,
         ProductSpecificationsTabComponent,
         ProductChangeControlTabComponent,
+        ProductVersionHistoryComponent,
         ProductApprovedCarriersTabComponent,
         CanAccessDirective,
     ],
@@ -143,8 +147,10 @@ import { Subscription } from 'rxjs';
             </div>
 
             <div class="mt-8">
-                <qc-tab-navigation [tabs]="tabs" [activeTab]="activeTab()" (tabChange)="onTabChange($event)">
-                </qc-tab-navigation>
+                <div class="overflow-x-auto thin-gray-scrollbar">
+                    <qc-tab-navigation [tabs]="tabs" [activeTab]="activeTab()" (tabChange)="onTabChange($event)">
+                    </qc-tab-navigation>
+                </div>
 
                 <div class="mt-6">
                     <qc-product-organizations-tab *ngIf="activeTab() === 'organizations'" [productId]="productId()">
@@ -170,6 +176,14 @@ import { Subscription } from 'rxjs';
 
                     <qc-product-change-control-tab *ngIf="activeTab() === 'changes'" [productId]="productId()">
                     </qc-product-change-control-tab>
+
+                    <qc-product-version-history
+                        *ngIf="activeTab() === 'history'"
+                        [productId]="productId()"
+                        [versionHistory]="versionHistory()"
+                        [loadingVersionHistory]="loadingVersionHistory()"
+                    >
+                    </qc-product-version-history>
 
                     <qc-product-approved-carriers-tab *ngIf="activeTab() === 'approvedCarriers'" [productId]="productId()">
                     </qc-product-approved-carriers-tab>
@@ -205,6 +219,9 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     });
     loadingStatistics = signal<boolean>(false);
 
+    versionHistory = signal<any[]>([]);
+    loadingVersionHistory = signal<boolean>(false);
+
     productId = signal<string>('');
     activeTab = signal<string>('organizations');
 
@@ -218,6 +235,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
         { id: 'specifications', label: 'Specifications' },
         { id: 'changes', label: 'Change Control' },
         { id: 'approvedCarriers', label: 'Approved Carriers' },
+        { id: 'history', label: 'Version History' },
     ];
 
     private route = inject(ActivatedRoute);
@@ -232,6 +250,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     private deviationsService = inject(DeviationsService);
     private changeControlFormsService = inject(ChangeControlFormsService);
     private clientRecordsService = inject(ClientRecordsService);
+    private http = inject(HttpClient);
     private dialog = inject(Dialog);
 
     private pollingSubscription?: Subscription;
@@ -344,6 +363,7 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
 
     private loadStatistics(id: string): void {
         this.loadingStatistics.set(true);
+        this.loadingVersionHistory.set(true);
 
         forkJoin({
             organizations: this.clientRecordsService.getProductOrganizationRoles(id).pipe(
@@ -378,14 +398,33 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
                 map((forms) => (Array.isArray(forms) ? forms.length : 0)),
                 catchError(() => of(0)),
             ),
+            versionHistory: this.http.get<any>(`${APP_CONFIG.apiUrl}/products/${id}/versions`).pipe(
+                map((response) => {
+                    const versionsData = response?.data || response;
+                    return Array.isArray(versionsData) ? versionsData : [];
+                }),
+                catchError(() => of([])),
+            ),
         }).subscribe({
             next: (results) => {
-                this.statistics.set(results);
+                this.statistics.set({
+                    organizations: results.organizations,
+                    testingRequirements: results.testingRequirements,
+                    sampleRequirements: results.sampleRequirements,
+                    packagingComponents: results.packagingComponents,
+                    batchRecords: results.batchRecords,
+                    deviations: results.deviations,
+                    specifications: results.specifications,
+                    changeControlForms: results.changeControlForms,
+                });
+                this.versionHistory.set(results.versionHistory);
                 this.loadingStatistics.set(false);
+                this.loadingVersionHistory.set(false);
             },
             error: (error) => {
                 console.error('Error loading statistics:', error);
                 this.loadingStatistics.set(false);
+                this.loadingVersionHistory.set(false);
             },
         });
     }

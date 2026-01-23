@@ -116,6 +116,7 @@ export class ProductApprovedCarriersComponent implements OnInit, OnChanges, OnDe
     @Input() productId: string | null = null;
     @Input() clientRecordId: string | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() deferSave: boolean = false;
     @Input() localCarriers: ApprovedCarrierConfig[] = [];
     @Input() serverCarriers: ApprovedCarrierConfig[] = [];
     @Input() loading: boolean = false;
@@ -140,7 +141,7 @@ export class ProductApprovedCarriersComponent implements OnInit, OnChanges, OnDe
     warehouseOptions: Array<{ label: string; value: string }> = [];
 
     get carriers(): ApprovedCarrierConfig[] {
-        return this.isCreateMode ? this.localCarriers : this.serverCarriers || [];
+        return this.isCreateMode || this.deferSave ? this.localCarriers : this.serverCarriers || [];
     }
 
     ngOnInit(): void {
@@ -212,7 +213,7 @@ export class ProductApprovedCarriersComponent implements OnInit, OnChanges, OnDe
     onSubmitted(data: ApprovedCarrierFormData): void {
         if (this.isEditMode && this.editingCarrierId) {
             // Handle update
-            if (this.productId && !this.isCreateMode) {
+            if (this.productId && !this.isCreateMode && !this.deferSave) {
                 this.productService
                     .updateApprovedCarrier(this.productId, this.editingCarrierId, {
                         warehouseDetailId: data.warehouseDetailId,
@@ -243,11 +244,35 @@ export class ProductApprovedCarriersComponent implements OnInit, OnChanges, OnDe
                         },
                     });
             }
+
+            if (this.isCreateMode || this.deferSave || !this.productId) {
+                const existing = this.carriers.find((c) => c.id === this.editingCarrierId);
+                const warehouseOption = this.warehouseOptions.find((w) => w.value === data.warehouseDetailId);
+
+                const updatedCarrier: ApprovedCarrierConfig = {
+                    ...(existing as any),
+                    id: this.editingCarrierId,
+                    productId: this.productId || '',
+                    warehouseDetailId: data.warehouseDetailId,
+                    warehouseName: warehouseOption?.label || existing?.warehouseName || `Warehouse ${data.warehouseDetailId}`,
+                    direction: data.direction,
+                    transportationProviderName: data.transportationProviderName,
+                    heatedServiceRequired: data.heatedServiceRequired,
+                    tempDataLoggersUsed: data.tempDataLoggersUsed,
+                    loggerType: data.loggerType,
+                    notes: data.notes,
+                    updatedAt: new Date(),
+                };
+
+                this.localCarrierRemoved.emit(this.editingCarrierId);
+                this.localCarrierAdded.emit(updatedCarrier);
+                this.closeDialog();
+            }
             return;
         }
 
         // Handle create
-        if (this.isCreateMode || !this.productId) {
+        if (this.isCreateMode || this.deferSave || !this.productId) {
             const warehouseOption = this.warehouseOptions.find((w) => w.value === data.warehouseDetailId);
             const newCarrier: ApprovedCarrierConfig = {
                 id: 'temp-' + Date.now(),
@@ -308,7 +333,7 @@ export class ProductApprovedCarriersComponent implements OnInit, OnChanges, OnDe
             header: 'Confirm Deletion',
             icon: 'pi pi-exclamation-triangle',
             accept: () => {
-                if (this.isCreateMode) {
+                if (this.isCreateMode || this.deferSave || id.startsWith('temp-')) {
                     this.localCarrierRemoved.emit(id);
                     this.messageService.add({
                         severity: 'success',

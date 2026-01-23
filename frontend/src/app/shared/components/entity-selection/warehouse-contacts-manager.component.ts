@@ -96,6 +96,8 @@ export class WarehouseContactsManagerComponent {
         const dialogRef = this.dialog.open(AddContactToOrganizationDialogComponent);
         const componentInstance = dialogRef.componentInstance! as AddContactToOrganizationDialogComponent;
 
+        componentInstance.deferSave = true;
+
         componentInstance.setDialogLabels({
             headerTitle: 'Add Contact to Warehouse',
             primaryButtonLabel: 'Add Contact',

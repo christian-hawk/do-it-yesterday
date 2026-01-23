@@ -21,7 +21,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JWTAuthGuard, GetCurrentUser, Public } from '@qc/modules/auth';
 import { RbacGuard, RequireOperation } from '@qc/modules/rbac';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
-import { ClientInformationRecordService } from '../services';
+import { ClientInformationRecordService, CirVersioningService } from '../services';
 
 import {
     CreateClientInformationRecordRequestDto,
@@ -50,6 +50,7 @@ export class ClientInformationRecordsController {
     constructor(
         private readonly clientInformationRecordService: ClientInformationRecordService,
         private readonly mlJobStatusService: MLJobStatusService,
+        private readonly cirVersioningService: CirVersioningService,
         private readonly productService: ProductService,
     ) { }
 
@@ -264,12 +265,99 @@ export class ClientInformationRecordsController {
         )
         id: string,
         @Body() updateDto: UpdateClientInformationRecordRequestDto,
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<ClientInformationRecordResponseDto> {
         const updateData: Record<string, any> = { ...updateDto };
         if (updateDto.asOfDate) {
             updateData.asOfDate = new Date(updateDto.asOfDate);
         }
-        const clientRecord = await this.clientInformationRecordService.update(id, updateData);
+
+        // Extract version upgrade information if provided
+        const versionUpgrade = updateData.versionUpgrade;
+        delete updateData.versionUpgrade;
+
+        const clientRecord = await this.clientInformationRecordService.update(id, updateData, user.id, versionUpgrade);
+        return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
+            excludeExtraneousValues: true,
+        });
+    }
+
+    @Patch(':id/bulk-update')
+    @RequireOperation('update', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary: 'Bulk update a client record with all sections',
+        description: 'Update a client information record with all sections (basic info, organizations, products, contacts, process configs) in a single atomic transaction.'
+    })
+    @ApiParam({
+        name: 'id',
+        description: 'Client Record ID',
+        type: 'string',
+        format: 'uuid',
+    })
+    @ApiBody({
+        description: 'Bulk update data containing all sections to update',
+        schema: {
+            type: 'object',
+            properties: {
+                basicInformation: { type: 'object' },
+                organizations: {
+                    type: 'object',
+                    properties: {
+                        associate: { type: 'array', items: { type: 'string' } },
+                        create: { type: 'array' },
+                        update: { type: 'array' },
+                        disassociate: { type: 'array', items: { type: 'string' } },
+                    }
+                },
+                products: {
+                    type: 'object',
+                    properties: {
+                        associate: { type: 'array', items: { type: 'string' } },
+                        create: { type: 'array' },
+                        update: { type: 'array' },
+                        disassociate: { type: 'array', items: { type: 'string' } },
+                    }
+                },
+                contacts: {
+                    type: 'object',
+                    properties: {
+                        create: { type: 'array' },
+                        associate: { type: 'array' },
+                        update: { type: 'array' },
+                        delete: { type: 'array', items: { type: 'string' } },
+                    }
+                },
+                versionUpgrade: {
+                    type: 'object',
+                    properties: {
+                        upgradeMajor: { type: 'boolean' },
+                        targetVersion: { type: 'object' },
+                    }
+                },
+            }
+        }
+    })
+    @ApiResourceResponse(ClientInformationRecordResponseDto, {
+        description: 'Client record bulk updated successfully.',
+    })
+    @ApiResponse({ status: 400, description: 'Bad Request (validation failed or invalid UUID).' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 404, description: 'Client record not found.' })
+    @ApiResponse({ status: 409, description: 'Conflict (e.g., duplicate document number).' })
+    async bulkUpdate(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        id: string,
+        @Body() bulkUpdateDto: any,
+        @GetCurrentUser() user: UserBasicInfo,
+    ): Promise<ClientInformationRecordResponseDto> {
+        const clientRecord = await this.clientInformationRecordService.bulkUpdate(id, bulkUpdateDto, user.id);
         return plainToInstance(ClientInformationRecordResponseDto, clientRecord, {
             excludeExtraneousValues: true,
         });
@@ -470,9 +558,15 @@ export class ClientInformationRecordsController {
     @ApiResponse({ status: 400, description: 'Bad Request (invalid file or validation failed)' })
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadPdf(
-        @GetCurrentUser('id') userId: string,
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { clientRecordId?: string },
+        @Body() body: {
+            clientRecordId?: string;
+            targetVersionMajor?: string;
+            targetVersionMinor?: string;
+            upgradeMajor?: string;
+            isCreateNew?: string;
+        },
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -482,9 +576,22 @@ export class ClientInformationRecordsController {
             throw new BadRequestException('Only PDF files are allowed');
         }
 
+        // Parse version parameters
+        const versionConfig = {
+            targetVersionMajor: body?.targetVersionMajor ? parseInt(body.targetVersionMajor, 10) : undefined,
+            targetVersionMinor: body?.targetVersionMinor ? parseInt(body.targetVersionMinor, 10) : undefined,
+            upgradeMajor: body?.upgradeMajor === 'true',
+            isCreateNew: body?.isCreateNew === 'true',
+        };
+
         // clientRecordId is optional - if not provided, a new one will be generated
         // and the client record will be created from the extracted PDF data
-        return await this.clientInformationRecordService.processAndStoreDocument(body?.clientRecordId, userId, file);
+        return await this.clientInformationRecordService.processAndStoreDocument(
+            body?.clientRecordId,
+            file,
+            user.id,
+            versionConfig,
+        );
     }
 
     @Public()
@@ -648,5 +755,157 @@ export class ClientInformationRecordsController {
             }
             throw new NotFoundException('Client record not found');
         }
+    }
+
+    // ============================================
+    // VERSIONING ENDPOINTS
+    // ============================================
+
+    @Get('check-document-number/:documentNumber')
+    @RequireOperation('read', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Check if document number exists and get latest version info' })
+    @ApiParam({ name: 'documentNumber', description: 'Document number to check', example: 'QR-043-5' })
+    @ApiResponse({
+        status: 200,
+        description: 'Document number check result',
+        schema: {
+            type: 'object',
+            properties: {
+                exists: { type: 'boolean' },
+                latestVersion: {
+                    type: 'object',
+                    properties: {
+                        versionMajor: { type: 'number' },
+                        versionMinor: { type: 'number' },
+                        versionString: { type: 'string' },
+                    },
+                },
+                clientRecordId: { type: 'string', format: 'uuid' },
+            },
+        },
+    })
+    async checkDocumentNumber(@Param('documentNumber') documentNumber: string): Promise<any> {
+        return await this.cirVersioningService.checkDocumentNumberExists(documentNumber);
+    }
+
+    @Get(':id/versions')
+    @RequireOperation('read', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get version history for a client record' })
+    @ApiParam({ name: 'id', description: 'Client record ID' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version history retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    versionMajor: { type: 'number' },
+                    versionMinor: { type: 'number' },
+                    versionString: { type: 'string' },
+                    versionCreatedAt: { type: 'string', format: 'date-time' },
+                    versionCreatedBy: { type: 'string', format: 'uuid' },
+                    creatorEmail: { type: 'string' },
+                },
+            },
+        },
+    })
+    async getVersionHistory(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        id: string,
+    ): Promise<any[]> {
+        const record = await this.clientInformationRecordService.findOne(id);
+        if (!record) {
+            throw new NotFoundException('Client record not found');
+        }
+        return await this.cirVersioningService.getVersionHistory(record.documentNumber);
+    }
+
+    @Get(':id/versions/:versionMajor/:versionMinor/changes')
+    @RequireOperation('read', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get changes for a specific version' })
+    @ApiParam({ name: 'id', description: 'Client record ID' })
+    @ApiParam({ name: 'versionMajor', description: 'Major version number' })
+    @ApiParam({ name: 'versionMinor', description: 'Minor version number' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version changes retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    changeType: { type: 'string' },
+                    fieldName: { type: 'string' },
+                    fieldLabel: { type: 'string' },
+                    oldValue: { type: 'string' },
+                    newValue: { type: 'string' },
+                    changeCategory: { type: 'string' },
+                    createdAt: { type: 'string', format: 'date-time' },
+                },
+            },
+        },
+    })
+    async getVersionChanges(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        id: string,
+        @Param('versionMajor') versionMajor: string,
+        @Param('versionMinor') versionMinor: string,
+    ): Promise<any[]> {
+        const major = parseInt(versionMajor, 10);
+        const minor = parseInt(versionMinor, 10);
+
+        if (isNaN(major) || isNaN(minor)) {
+            throw new BadRequestException('Invalid version numbers');
+        }
+
+        return await this.cirVersioningService.getVersionChanges(id, major, minor);
+    }
+
+    @Get('document/:documentNumber/changes')
+    @RequireOperation('read', 'clients')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get all changes grouped by version for a document number' })
+    @ApiParam({ name: 'documentNumber', description: 'Document number', example: 'QR-043-5' })
+    @ApiResponse({
+        status: 200,
+        description: 'All changes grouped by version',
+        schema: {
+            type: 'object',
+            additionalProperties: {
+                type: 'array',
+                items: {
+                    type: 'object',
+                    properties: {
+                        changeType: { type: 'string' },
+                        fieldName: { type: 'string' },
+                        fieldLabel: { type: 'string' },
+                        oldValue: { type: 'string' },
+                        newValue: { type: 'string' },
+                        changeCategory: { type: 'string' },
+                        createdAt: { type: 'string', format: 'date-time' },
+                    },
+                },
+            },
+        },
+    })
+    async getChangesByDocumentNumber(@Param('documentNumber') documentNumber: string): Promise<any> {
+        return await this.cirVersioningService.getChangesByDocumentNumber(documentNumber);
     }
 }

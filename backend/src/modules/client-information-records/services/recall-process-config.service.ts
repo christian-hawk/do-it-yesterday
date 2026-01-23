@@ -3,10 +3,13 @@ import { DataSource } from 'typeorm';
 import { RecallProcessConfigRepository } from '../repositories/recall-process-config.repository';
 import { RecallProcessConfigEntity, RecallProcessConfigSopEntity } from '../entities';
 import { PaginatedResult } from '@qc/modules/common';
+import { SopEntity } from '@qc/modules/sops/entities';
 
 interface SopRelationshipDto {
-    sopId: string;
+    sopId?: string;
     relationshipId?: string;
+    _isNew?: boolean;
+    [key: string]: any;
 }
 
 @Injectable()
@@ -136,15 +139,54 @@ export class RecallProcessConfigService {
         configId: string,
         sops: SopRelationshipDto[],
     ): Promise<void> {
-        await queryRunner.manager.delete(RecallProcessConfigSopEntity, { recallProcessConfigId: configId });
+        const currentRelationships = await queryRunner.manager.find(RecallProcessConfigSopEntity, {
+            where: { recallProcessConfigId: configId },
+        });
 
-        if (sops && sops.length > 0) {
-            const sopRelationships = sops.map((sop) => ({
-                recallProcessConfigId: configId,
-                sopId: sop.sopId,
-            }));
+        const desiredSopIds = new Set<string>();
+        for (const sopRel of sops || []) {
+            let sopId = sopRel.sopId || sopRel?.sop?.id;
 
-            await queryRunner.manager.save(RecallProcessConfigSopEntity, sopRelationships);
+            if (sopRel._isNew || (typeof (sopRel as any).id === 'string' && (sopRel as any).id.startsWith('temp-'))) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+                const newSop = queryRunner.manager.create(SopEntity, sopData);
+                const savedSop = await queryRunner.manager.save(newSop);
+                sopId = savedSop.id;
+            } else if (sopId) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+                if (Object.keys(sopData).length > 0) {
+                    await queryRunner.manager.update(SopEntity, sopId, sopData);
+                }
+            }
+
+            if (sopId) {
+                desiredSopIds.add(sopId);
+            }
+        }
+
+        const relationshipIdsToDelete = currentRelationships
+            .filter((rel) => !desiredSopIds.has(rel.sopId))
+            .map((rel) => rel.id);
+        const relationshipIdsToDeleteSet = new Set(relationshipIdsToDelete);
+        if (relationshipIdsToDelete.length > 0) {
+            await queryRunner.manager.delete(RecallProcessConfigSopEntity, relationshipIdsToDelete);
+        }
+
+        const remainingSopIds = new Set(
+            currentRelationships
+                .filter((rel) => !relationshipIdsToDeleteSet.has(rel.id))
+                .map((rel) => rel.sopId),
+        );
+
+        for (const sopId of desiredSopIds) {
+            if (!remainingSopIds.has(sopId)) {
+                const relationship = queryRunner.manager.create(RecallProcessConfigSopEntity, {
+                    recallProcessConfigId: configId,
+                    sopId,
+                });
+                await queryRunner.manager.save(relationship);
+                remainingSopIds.add(sopId);
+            }
         }
     }
 

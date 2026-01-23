@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
@@ -11,8 +11,7 @@ import {
     DeviationsResponseDto,
     CreateDeviationsRequestDto,
 } from '../../../../../core/services/deviations.service';
-import { ConfirmationService } from 'primeng/api';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import {
     AddDeviationDialogComponent,
     DeviationData,
@@ -94,6 +93,16 @@ import {
 export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges {
     @Input() productId: string | null = null;
     @Input() readonly: boolean = false;
+    @Input() deferSave: boolean = false;
+    @Input() localDeviations: DeviationsResponseDto[] = [];
+    @Input() serverDeviations: DeviationsResponseDto[] = [];
+
+    @Output() localDeviationAdded = new EventEmitter<DeviationsResponseDto>();
+    @Output() localDeviationUpdated = new EventEmitter<DeviationsResponseDto>();
+    @Output() localDeviationRemoved = new EventEmitter<string>();
+    @Output() serverDeviationAdded = new EventEmitter<DeviationsResponseDto>();
+    @Output() serverDeviationUpdated = new EventEmitter<DeviationsResponseDto>();
+    @Output() serverDeviationRemoved = new EventEmitter<string>();
 
     private deviationsService = inject(DeviationsService);
     private dialog = inject(Dialog);
@@ -109,18 +118,34 @@ export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges 
         }
     }
 
+    private createTempId(): string {
+        return `temp_dev_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    }
+
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
     }
 
     ngOnChanges(changes: SimpleChanges) {
+        if (this.deferSave) {
+            if (changes['localDeviations']) {
+                this.deviations.set(Array.isArray(this.localDeviations) ? this.localDeviations : []);
+            }
+            return;
+        }
+
         if (changes['productId'] && this.productId) {
             this.loadDeviations();
         }
     }
 
     private loadDeviations() {
+        if (this.deferSave) {
+            this.deviations.set(Array.isArray(this.localDeviations) ? this.localDeviations : []);
+            return;
+        }
+
         if (this.productId) {
             this.deviationsService
                 .getByProductId(this.productId!)
@@ -164,18 +189,46 @@ export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges 
             dateClosed: data.dateClosed ? (data.dateClosed.toISOString().split('T')[0] as any) : undefined,
         };
 
+        if (this.deferSave) {
+            const localDeviation: DeviationsResponseDto = {
+                id: data.id || this.createTempId(),
+                productId: this.productId as any,
+                deviationNumber: (data.deviationNumber as any) || '',
+                description: data.description as any,
+                referenceNote: data.referenceNote as any,
+                dateOpened: data.dateOpened as any,
+                dateClosed: data.dateClosed as any,
+                status: data.status as any,
+                impact: data.impact as any,
+                resolution: data.resolution as any,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+
+            if (data.id) {
+                this.localDeviationUpdated.emit(localDeviation);
+            } else {
+                this.localDeviationAdded.emit(localDeviation);
+            }
+
+            return;
+        }
+
         if (data.id) {
             this.deviationsService
                 .update(this.productId!, data.id, requestData)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
-                    next: () => {
+                    next: (updated: any) => {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
                             detail: 'Deviation updated successfully',
                         });
                         this.loadDeviations();
+                        if (updated) {
+                            this.serverDeviationUpdated.emit(updated);
+                        }
                     },
                     error: (error) => {
                         this.messageService.add({
@@ -190,13 +243,16 @@ export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges 
                 .create(requestData)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
-                    next: () => {
+                    next: (created: any) => {
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
                             detail: 'Deviation created successfully',
                         });
                         this.loadDeviations();
+                        if (created) {
+                            this.serverDeviationAdded.emit(created);
+                        }
                     },
                     error: (error) => {
                         this.messageService.add({
@@ -210,6 +266,19 @@ export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges 
     }
 
     deleteDeviation(deviation: DeviationsResponseDto) {
+        if (this.deferSave) {
+            this.confirmationService.confirm({
+                message: `Are you sure you want to delete deviation "${deviation.deviationNumber || deviation.id}"?`,
+                header: 'Confirm Delete',
+                icon: 'pi pi-exclamation-triangle',
+                acceptButtonStyleClass: 'p-button-danger',
+                accept: () => {
+                    this.localDeviationRemoved.emit(deviation.id);
+                },
+            });
+            return;
+        }
+
         this.confirmationService.confirm({
             message: `Are you sure you want to delete deviation "${deviation.deviationNumber || deviation.id}"?`,
             header: 'Confirm Delete',
@@ -224,6 +293,7 @@ export class ProductDeviationsComponent implements OnInit, OnDestroy, OnChanges 
                             detail: 'Deviation deleted successfully',
                         });
                         this.loadDeviations();
+                        this.serverDeviationRemoved.emit(deviation.id);
                     },
                     error: (error: any) => {
                         this.messageService.add({

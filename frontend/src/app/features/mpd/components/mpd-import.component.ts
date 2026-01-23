@@ -9,12 +9,14 @@ import { HttpClient, HttpEventType } from '@angular/common/http';
 import { APP_CONFIG } from '@environments/environment';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { DialogService } from 'primeng/dynamicdialog';
+import { MpdImportTypeDialogComponent, MpdImportDialogResult } from './mpd-import-type-dialog.component';
 
 @Component({
     selector: 'qc-mpd-import',
     standalone: true,
     imports: [CommonModule, RouterLink, ButtonModule, ToastModule, HeaderComponent],
-    providers: [MessageService],
+    providers: [MessageService, DialogService],
     template: `
         <qc-header [title]="'Import Master Product Database'" [fixed]="true">
             <div class="flex gap-4">
@@ -100,14 +102,14 @@ import { takeUntil } from 'rxjs/operators';
                 <div class="flex gap-4 justify-center">
                     <button
                         type="button"
-                        (click)="uploadFile()"
+                        (click)="openImportDialog()"
                         [disabled]="!selectedFile || isUploading"
                         class="bg-lime-500 hover:bg-lime-600 text-white px-8 py-3 rounded-lg font-medium transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center gap-2"
                     >
                         <span *ngIf="isUploading" class="material-symbols-outlined animate-spin">progress_activity</span>
                         <span *ngIf="isUploading">Uploading...</span>
                         <span *ngIf="!isUploading" class="material-symbols-outlined">cloud_upload</span>
-                        <span *ngIf="!isUploading">Upload and Process</span>
+                        <span *ngIf="!isUploading">Import MPD</span>
                     </button>
                     <button
                         type="button"
@@ -140,10 +142,11 @@ import { takeUntil } from 'rxjs/operators';
     `,
 })
 export class MpdImportComponent implements OnDestroy {
-    private messageService = inject(MessageService);
-    private router = inject(Router);
-    private http = inject(HttpClient);
-    private destroy$ = new Subject<void>();
+    private readonly messageService = inject(MessageService);
+    private readonly router = inject(Router);
+    private readonly http = inject(HttpClient);
+    private readonly dialogService = inject(DialogService);
+    private readonly destroy$ = new Subject<void>();
 
     selectedFile: File | null = null;
     isUploading = false;
@@ -200,7 +203,25 @@ export class MpdImportComponent implements OnDestroy {
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
     }
 
-    uploadFile(): void {
+    openImportDialog(): void {
+        if (!this.selectedFile) return;
+
+        const ref = this.dialogService.open(MpdImportTypeDialogComponent, {
+            header: 'Import Master Product Database',
+            width: '700px',
+            data: {
+                file: this.selectedFile,
+            },
+        });
+
+        ref.onClose.subscribe((result: MpdImportDialogResult) => {
+            if (result && !result.cancelled) {
+                this.uploadFile(result);
+            }
+        });
+    }
+
+    uploadFile(importConfig: MpdImportDialogResult): void {
         if (!this.selectedFile) return;
 
         this.isUploading = true;
@@ -209,6 +230,25 @@ export class MpdImportComponent implements OnDestroy {
         try {
             const formData = new FormData();
             formData.append('pdfFile', this.selectedFile);
+
+            // Add import configuration to form data
+            if (importConfig.selectedClientId) {
+                formData.append('clientRecordId', importConfig.selectedClientId);
+            }
+
+            if (importConfig.targetVersion) {
+                formData.append('targetVersionMajor', importConfig.targetVersion.major.toString());
+                formData.append('targetVersionMinor', importConfig.targetVersion.minor.toString());
+            }
+
+            if (importConfig.upgradeMajor !== undefined) {
+                formData.append('upgradeMajor', importConfig.upgradeMajor.toString());
+            }
+
+            // Add isCreateNew flag when user selected "Create New"
+            if (!importConfig.isUpdate) {
+                formData.append('isCreateNew', 'true');
+            }
 
             this.http
                 .post(`${APP_CONFIG.apiUrl}/products/upload-pdf`, formData, {
@@ -222,12 +262,14 @@ export class MpdImportComponent implements OnDestroy {
                             this.uploadProgress = Math.round((100 * event.loaded) / (event.total || 1));
                         } else if (event.type === HttpEventType.Response) {
                             const result = event.body as any;
+                            const message = importConfig.isUpdate
+                                ? 'MPD document uploaded successfully. Products are being updated with new versions.'
+                                : 'MPD document uploaded successfully. Products are being extracted and will appear in the list shortly.';
+
                             this.messageService.add({
                                 severity: 'success',
                                 summary: 'Upload Successful',
-                                detail:
-                                    result.message ||
-                                    'MPD document uploaded successfully. Products are being extracted and will appear in the list shortly.',
+                                detail: result.message || message,
                                 life: 5000,
                             });
 

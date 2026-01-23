@@ -10,4 +10,5 @@ export * from './change-control-forms.entity';
 export * from './deviations.entity';
 export * from './batch-records.entity';
 export * from './mpd-document.entity';
+export * from './product-version-change.entity';
 export * from './finished-product-specification-document.entity';

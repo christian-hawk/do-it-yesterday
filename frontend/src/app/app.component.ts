@@ -31,14 +31,14 @@ import { Notification, NotificationType } from '@/app/shared/interfaces/notifica
     template: `
         <ng-container *ngIf="appInitialized$ | async; else loading">
             <ng-container *ngIf="user$ | async as user; else unauthenticated">
-                <div class="flex h-screen w-full">
+                <div class="flex min-h-screen w-full overflow-x-hidden">
                     <div
                         *ngIf="isMobileMenuOpen"
                         class="fixed inset-0 bg-black/20 z-40 lg:hidden"
                         (click)="closeMobileMenu()"
                     ></div>
                     <aside
-                        class="w-64 bg-lime-500 py-6 flex-shrink-0 flex flex-col transition-transform duration-300 ease-in-out z-50 fixed bottom-0 top-0"
+                        class="w-64 bg-lime-500 py-6 flex-shrink-0 flex flex-col transition-transform duration-300 ease-in-out z-50 fixed inset-y-0 left-0"
                     >
                         <a routerLink="/">
                             <img
@@ -54,7 +54,7 @@ import { Notification, NotificationType } from '@/app/shared/interfaces/notifica
                         <qc-user-menu class="mx-6" />
                     </aside>
 
-                    <main class="flex-grow pl-64">
+                    <main class="flex-grow w-full min-h-screen overflow-x-hidden ml-64">
                         <header class="bg-white border-b px-4 py-3 flex items-center justify-between">
                             <button (click)="toggleMobileMenu()" class="p-2 text-gray-600 lg:hidden" aria-label="Open menu">
                                 <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">

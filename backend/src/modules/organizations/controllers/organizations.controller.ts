@@ -30,6 +30,22 @@ export class OrganizationsController {
         return plainToInstance(OrganizationResponseDto, organization, { excludeExtraneousValues: true });
     }
 
+    @Post('batch')
+    @ApiOperation({ summary: 'Get organizations by IDs' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                ids: { type: 'array', items: { type: 'string', format: 'uuid' } },
+            },
+            required: ['ids'],
+        },
+    })
+    async findManyByIds(@Body() body: { ids: string[] }): Promise<OrganizationResponseDto[]> {
+        const organizations = await this.organizationService.findByIds(body?.ids);
+        return plainToInstance(OrganizationResponseDto, organizations, { excludeExtraneousValues: true });
+    }
+
     @Get()
     @ApiOperation({ summary: 'Get all organizations with pagination' })
     @ApiPaginatedResponse(OrganizationResponseDto)

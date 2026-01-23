@@ -1,6 +1,6 @@
-import { Component, OnInit, ViewChild, SimpleChanges } from '@angular/core';
+import { Component, OnInit, ViewChild, SimpleChanges,ChangeDetectionStrategy, ChangeDetectorRef,  } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
+import { ReactiveFormsModule, FormGroup, Validators, FormBuilder  } from '@angular/forms';
 import { takeUntil } from 'rxjs/operators';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
@@ -14,6 +14,7 @@ import { SopWithRelationship } from '../../../../../shared/components/sop-manage
     selector: 'qc-recall-process-form',
     standalone: true,
     imports: [CommonModule, ReactiveFormsModule, InputTextModule, TextareaModule, ContactSelectorComponent, SopManagerComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
@@ -82,6 +83,7 @@ import { SopWithRelationship } from '../../../../../shared/components/sop-manage
                         [label]="'Recall Process SOPs'"
                         [required]="false"
                         [disabled]="isReadOnly"
+                        [deferredSave]="true"
                         [initialSops]="initialSopsValue"
                         (sopsUpdated)="onSopsUpdated($event)"
                         (sopAdded)="onSopAdded($event)"
@@ -121,6 +123,9 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
     @ViewChild('reportingToHcContactSelector') reportingToHcContactSelector!: ContactSelectorComponent;
     @ViewChild('followUpToHcContactSelector') followUpToHcContactSelector!: ContactSelectorComponent;
 
+    constructor(protected override fb: FormBuilder, private cdr: ChangeDetectorRef) {
+        super(fb);
+    }
     createForm(): FormGroup {
         return this.fb.group({
             id: [null],
@@ -135,7 +140,18 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
 
     override ngOnInit(): void {
         super.ngOnInit();
-        this.refreshInitialContactInputs();
+        if (this.initialData) {
+            this.form.patchValue({
+                id: this.initialData.id,
+                emergencyContact1Id: this.initialData.emergencyContact1Id,
+                emergencyContact2Id: this.initialData.emergencyContact2Id,
+                reportingToHcContactId: this.initialData.reportingToHcContactId,
+                followUpToHcContactId: this.initialData.followUpToHcContactId,
+                notes: this.initialData.notes,
+            });
+
+            this.cdr.markForCheck();
+        }
     }
 
     override ngOnChanges(changes: SimpleChanges): void {
@@ -216,10 +232,42 @@ export class RecallProcessFormComponent extends BaseFormComponent implements OnI
                         }
 
                         const sop = sopWithRel.sop?.data || sopWithRel.sop;
+
                         if (sop?.id) {
+                            const sopFields: any = {
+                                zenqmsId: sop.zenqmsId,
+                                sopNumber: sop.sopNumber,
+                                sopTitle: sop.sopTitle,
+                                sopRevision: sop.sopRevision,
+                                revisionDate: sop.revisionDate,
+                                nextReviewDate: sop.nextReviewDate,
+                                documentUrl: sop.documentUrl,
+                                managedBy: sop.managedBy,
+                                context: sop.context,
+                                lastSyncedAt: sop.lastSyncedAt,
+                                syncStatus: sop.syncStatus,
+                                warehouseDetailId: sop.warehouseDetailId,
+                            };
+
+                            Object.keys(sopFields).forEach((key) => {
+                                if (sopFields[key] === undefined) {
+                                    delete sopFields[key];
+                                }
+                            });
+
+                            if (sop._isNew || (typeof sop.id === 'string' && sop.id.startsWith('temp-'))) {
+                                return {
+                                    id: sop.id,
+                                    _isNew: true,
+                                    relationshipId: sopWithRel.relationshipId,
+                                    ...sopFields,
+                                };
+                            }
+
                             return {
                                 sopId: sop.id,
                                 relationshipId: sopWithRel.relationshipId,
+                                ...sopFields,
                             };
                         }
                         return null;

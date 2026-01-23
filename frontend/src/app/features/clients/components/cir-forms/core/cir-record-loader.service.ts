@@ -116,6 +116,7 @@ export class CirRecordLoaderService {
                 const enrichedPvConfig = await this.enrichPvWithOrganizations(pvConfig);
                 const enrichedTempExcursionConfig = await this.enrichTempExcursionWithOrganization(tempExcursionConfig);
 
+                
                 const fullRecord = {
                     ...record,
                     organizations: organizations || [],

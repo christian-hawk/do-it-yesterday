@@ -2,6 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, OnInit, Output, Input, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DialogBaseComponent } from '@/app/core/components';
+import { OrganizationSelectorComponent } from '../entity-selection/organization-selector.component';
+import { OrganizationResponseDto } from '@qc/shared/dto';
+import { ContactWithRole } from '../../interfaces/contact.interface';
 import { Button } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
@@ -16,6 +19,11 @@ export interface TestingRequirementData {
     testRevision?: string;
     testValidation?: string;
     testValidationApprovalDate?: Date;
+    testingOrganizationId?: string;
+    testingOrganizationDraft?: {
+        organization: Partial<OrganizationResponseDto>;
+        contacts: ContactWithRole[];
+    };
     comments?: string;
 }
 
@@ -29,6 +37,7 @@ export interface TestingRequirementData {
         InputTextModule,
         TextareaModule,
         CalendarModule,
+        OrganizationSelectorComponent,
     ],
     template: `
         <div class="w-[600px] max-w-[90vw] bg-white rounded-lg shadow-2xl" style="overflow: visible;">
@@ -107,6 +116,20 @@ export interface TestingRequirementData {
                     </div>
 
                     <div>
+                        <label class="block mb-2">Testing Organization</label>
+                        <qc-organization-selector
+                            label=""
+                            [required]="false"
+                            [useTaggedDisplay]="true"
+                            [deferSave]="deferSave"
+                            [initialValue]="selectedTestingOrganization || null"
+                            (organizationSelected)="onTestingOrganizationSelected($event)"
+                            (organizationCleared)="onTestingOrganizationCleared()"
+                            (organizationCreatedWithContacts)="onTestingOrganizationCreatedWithContacts($event)"
+                        />
+                    </div>
+
+                    <div>
                         <label class="block mb-2">Comments</label>
                         <textarea
                             pTextarea
@@ -155,11 +178,14 @@ export interface TestingRequirementData {
 })
 export class AddTestingRequirementDialogComponent extends DialogBaseComponent implements OnInit {
     @Input() initialData: ProductTestingRequirementsResponseDto | null = null;
+    @Input() deferSave: boolean = false;
     @Output() testingRequirementAdded = new EventEmitter<TestingRequirementData>();
 
     private fb = inject(FormBuilder);
 
     testingRequirementForm!: FormGroup;
+    selectedTestingOrganization: OrganizationResponseDto | null = null;
+    testingOrganizationDraft: { organization: Partial<OrganizationResponseDto>; contacts: ContactWithRole[] } | null = null;
 
     get isEditMode(): boolean {
         return !!this.initialData;
@@ -184,8 +210,41 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
             testRevision: [''],
             testValidation: [''],
             testValidationApprovalDate: [''],
+            testingOrganizationId: [''],
             comments: [''],
         });
+    }
+
+    onTestingOrganizationSelected(organization: OrganizationResponseDto): void {
+        this.selectedTestingOrganization = organization;
+        this.testingOrganizationDraft = null;
+        this.testingRequirementForm.get('testingOrganizationId')?.setValue(organization.id);
+    }
+
+    onTestingOrganizationCreatedWithContacts(data: { organization: OrganizationResponseDto; contacts: ContactWithRole[] }): void {
+        if (!this.deferSave) {
+            this.onTestingOrganizationSelected(data.organization);
+            return;
+        }
+
+        const tempOrgId = 'temp-org-' + Date.now();
+        this.selectedTestingOrganization = {
+            ...data.organization,
+            id: (data.organization as any).id || tempOrgId,
+        } as OrganizationResponseDto;
+
+        this.testingOrganizationDraft = {
+            organization: data.organization,
+            contacts: data.contacts || [],
+        };
+
+        this.testingRequirementForm.get('testingOrganizationId')?.setValue(this.selectedTestingOrganization.id);
+    }
+
+    onTestingOrganizationCleared(): void {
+        this.selectedTestingOrganization = null;
+        this.testingOrganizationDraft = null;
+        this.testingRequirementForm.get('testingOrganizationId')?.setValue(null);
     }
 
     private loadInitialData(): void {
@@ -197,6 +256,7 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 testRevision: this.initialData.testRevision,
                 testValidation: this.initialData.testValidation,
                 testValidationApprovalDate: this.initialData.testValidationApprovalDate,
+                testingOrganizationId: this.initialData.testingOrganizationId,
                 comments: this.initialData.comments,
             });
         }
@@ -213,6 +273,8 @@ export class AddTestingRequirementDialogComponent extends DialogBaseComponent im
                 testRevision: formValue.testRevision,
                 testValidation: formValue.testValidation,
                 testValidationApprovalDate: formValue.testValidationApprovalDate,
+                testingOrganizationId: formValue.testingOrganizationId,
+                testingOrganizationDraft: this.testingOrganizationDraft || undefined,
                 comments: formValue.comments,
             };
 

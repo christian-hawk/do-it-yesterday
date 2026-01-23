@@ -9,6 +9,7 @@ import {
     signal,
     computed,
     ViewChild,
+    SimpleChanges,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Subject, takeUntil, firstValueFrom } from 'rxjs';
@@ -16,7 +17,7 @@ import { ProductResponseDto, CreateProductRequestDto } from '@qc/shared/dto';
 import { ProductSelectorComponent } from '../selectors/product-selector.component';
 import { ProductDetailFormComponent } from '../forms/product-detail-form.component';
 import { ProductFormService } from '../shared/services/product-form.service';
-import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutputs } from '../shared/interfaces';
+import { ProductFormMode, ProductCurrentMode, ProductFormInputs, ProductFormOutputs, ProductFormData } from '../shared/interfaces';
 import { FormValidationDetails } from '@/app/features/clients/components/cir-forms/core/form-section.interface';
 
 @Component({
@@ -118,21 +119,24 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                 </div>
 
                 <div *ngIf="selectedProduct()?.id && clientRecordId" class="mt-6">
-                    <ng-content select="[slot=organization-role-manager]"></ng-content>
-                </div>
-            </div>
-
-            <div *ngIf="currentMode() === 'create' || currentMode() === 'edit'" class="space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-lg font-medium">
-                        {{ currentMode() === 'create' ? 'Create Product' : 'Edit Product' }}
-                    </h3>
                     <button
                         type="button"
-                        class="p-2 text-gray-400 hover:text-gray-600"
+                        class="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
+                        (click)="viewFullDetails()"
+                    >
+                        View Full Details
+                    </button>
+                </div>
+            </div>
+            <div *ngIf="currentMode() === 'create' || currentMode() === 'edit'">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-semibold">{{ currentMode() === 'create' ? 'Create Product' : 'Edit Product' }}</h3>
+                    <button
+                        type="button"
+                        class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50"
                         (click)="currentMode() === 'create' ? cancelCreate() : cancelEdit()"
                     >
-                        <i class="pi pi-times"></i>
+                        Cancel
                     </button>
                 </div>
 
@@ -150,7 +154,6 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
                 />
             </div>
         </div>
-
         <qc-product-detail-form
             *ngIf="mode === ProductFormMode.FULL_FORM"
             #detailForm
@@ -158,6 +161,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             [isCreateMode]="isCreateMode"
             [basicMode]="false"
             [clientRecordId]="clientRecordId"
+            [deferSave]="deferSave"
             [loading]="loading"
             (formSubmit)="onFormSubmit($event)"
             (validationChange)="onValidationChange($event)"
@@ -166,15 +170,20 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
     `,
 })
 export class ProductFormContainerComponent implements OnInit, OnDestroy {
-    @Input() initialProduct: ProductResponseDto | null = null;
-    @Input() isCreateMode: boolean = false;
-    @Input() mode: ProductFormMode = ProductFormMode.FULL_FORM;
+    private formService = inject(ProductFormService);
+    private destroy$ = new Subject<void>();
+
+    @Input() mode: ProductFormMode = ProductFormMode.SELECTOR;
     @Input() label: string = 'Product';
     @Input() required: boolean = false;
     @Input() disabled: boolean = false;
+    @Input() isCreateMode: boolean = false;
+    @Input() initialProduct: ProductResponseDto | null = null;
     @Input() showCreateButton: boolean = true;
     @Input() clientRecordId: string | null = null;
     @Input() loading: boolean = false;
+    @Input() deferSave: boolean = false;
+
 
     @Output() formSubmit = new EventEmitter<CreateProductRequestDto>();
     @Output() validationChange = new EventEmitter<boolean>();
@@ -182,14 +191,12 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
     @Output() productSelected = new EventEmitter<ProductResponseDto>();
     @Output() productCleared = new EventEmitter<void>();
     @Output() productUpdated = new EventEmitter<ProductResponseDto>();
-
+    @Output() productCreated = new EventEmitter<ProductResponseDto>();
     @ViewChild('basicForm') basicFormComponent?: ProductDetailFormComponent;
     @ViewChild('detailForm') detailFormComponent?: ProductDetailFormComponent;
 
-    private formService = inject(ProductFormService);
-    private destroy$ = new Subject<void>();
-
     selectedProduct = signal<ProductResponseDto | null>(null);
+
     currentMode = signal<ProductCurrentMode>('search');
     touched = signal<boolean>(false);
 
@@ -199,42 +206,49 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
 
     isValid = computed(() => {
         if (this.mode === ProductFormMode.SELECTOR) {
-            if (!this.required) return true;
-            return !!this.selectedProduct();
-        }
-
-        if (this.mode === ProductFormMode.BASIC_FORM) {
-            if (this.currentMode() === 'display' || this.currentMode() === 'search') {
-                return true;
+            return this.required ? !!this.selectedProduct() : true;
+        } else if (this.mode === ProductFormMode.BASIC_FORM) {
+            if (this.currentMode() === 'search') {
+                return this.required ? !!this.selectedProduct() : true;
+            } else if (this.currentMode() === 'display') {
+                return !!this.selectedProduct();
             }
-            return this.basicFormComponent?.form?.valid || false;
+            return false;
         }
-
-        if (this.mode === ProductFormMode.FULL_FORM) {
-            return this.detailFormComponent?.isValid() || false;
-        }
-
         return false;
     });
 
-    hasValidationError = computed(() => {
-        return this.mode === ProductFormMode.SELECTOR && this.required && this.touched() && !this.selectedProduct();
-    });
+    constructor() { }
 
     ngOnInit() {
-        // Initialize based on mode and initial values
-        if (this.mode === ProductFormMode.SELECTOR && this.initialProduct) {
+        if (this.initialProduct) {
             this.selectedProduct.set(this.initialProduct);
-        } else if (this.mode === ProductFormMode.BASIC_FORM) {
-            if (this.initialProduct) {
-                this.selectedProduct.set(this.initialProduct);
+            if (this.mode === ProductFormMode.BASIC_FORM) {
                 this.currentMode.set('display');
-            } else {
+            }
+        } else {
+            if (this.mode === ProductFormMode.BASIC_FORM) {
                 this.currentMode.set('search');
             }
         }
+        this.validationChange.emit(this.isValid());
     }
 
+    ngAfterViewInit(): void {
+
+        setTimeout(() => {
+            this.validationChange.emit(this.isValid());
+        });
+    }
+
+    ngOnChanges(changes: SimpleChanges): void {
+        if (changes['initialProduct'] || changes['mode'] || changes['isCreateMode']) {
+            // initialProduct typically arrives async in edit mode; re-emit validity once it lands
+            setTimeout(() => {
+                this.validationChange.emit(this.isValid());
+            });
+        }
+    }
     ngOnDestroy() {
         this.destroy$.next();
         this.destroy$.complete();
@@ -269,6 +283,12 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
         this.validationDetailsChange.emit(details);
     }
 
+    onProductCreatedWithData(productData: any): void {
+        this.productCreated.emit(productData);
+        this.selectedProduct.set(productData);
+        this.currentMode.set('display');
+        this.validationChange.emit(this.isValid());
+    }
     onProductSelectedBasic(product: ProductResponseDto): void {
         this.selectedProduct.set(product);
         this.currentMode.set('display');
@@ -296,14 +316,43 @@ export class ProductFormContainerComponent implements OnInit, OnDestroy {
 
     cancelCreate(): void {
         this.currentMode.set('search');
+        this.validationChange.emit(this.isValid());
     }
 
     cancelEdit(): void {
         this.currentMode.set('display');
+        this.validationChange.emit(this.isValid());
     }
 
-    onFormSubmit(formValue: CreateProductRequestDto): void {
-        this.formSubmit.emit(formValue);
+    viewFullDetails(): void {
+        if (this.selectedProduct()?.id && this.clientRecordId) {
+            window.open(`/clients/${this.clientRecordId}/products/${this.selectedProduct()?.id}`, '_blank');
+        }
+    }
+
+    onFormSubmit(formData: CreateProductRequestDto): void {
+        this.formSubmit.emit(formData);
+    }
+
+    async submitForm(): Promise<boolean> {
+        // Return validation state - form submission is handled via formSubmit event
+        return this.isValid();
+    }
+
+    getFormData(): ProductFormData | null {
+        if (this.mode === ProductFormMode.FULL_FORM && this.detailFormComponent) {
+            return this.detailFormComponent.getFormData();
+        } else if (this.mode === ProductFormMode.BASIC_FORM && this.basicFormComponent) {
+            return this.basicFormComponent.getFormData();
+        }
+        return null;
+    }
+
+    reset(): void {
+        this.selectedProduct.set(null);
+        this.currentMode.set('search');
+        // Form components will reset their own state when currentMode changes
+        this.validationChange.emit(this.isValid());
     }
 
     markAsTouched(): void {

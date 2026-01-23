@@ -17,9 +17,6 @@ export class CirDocumentEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
-    uploadedBy: string | null;
-
     @Column({ type: 'uuid', nullable: true, name: 'client_information_record_id' })
     clientInformationRecordId: string | null;
 
@@ -66,11 +63,19 @@ export class CirDocumentEntity {
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_started_at' })
     mlProcessingStartedAt: Date | null;
 
+    @ApiProperty({ description: 'Configuration for version upgrade (e.g. target version, major upgrade)' })
+    @Column({ type: 'jsonb', nullable: true, name: 'version_config' })
+    versionConfig: any | null;
+
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_completed_at' })
     mlProcessingCompletedAt: Date | null;
 
     @Column({ type: 'text', nullable: true, name: 'ml_validation_status' })
     mlValidationStatus: 'VALID' | 'LOW_CONFIDENCE' | null;
+
+    @ApiProperty({ description: 'User ID who uploaded the document' })
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
 
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;

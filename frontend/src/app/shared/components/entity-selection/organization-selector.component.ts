@@ -317,6 +317,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             mode="create"
             [organization]="null"
             [showContactsManager]="true"
+            [deferSave]="deferSave"
             (organizationDataWithContacts)="onOrganizationCreatedWithContacts($event)"
             (cancel)="onOrganizationCreateCancel()"
         />
@@ -327,6 +328,7 @@ import { FormValidationDetails } from '@/app/features/clients/components/cir-for
             [organization]="selectedOrganization()"
             [organizationId]="selectedOrganization()?.id || null"
             [showContactsManager]="true"
+            [deferSave]="deferSave"
             (save)="onOrganizationUpdated($event)"
             (cancel)="onOrganizationEditCancel()"
         />
@@ -341,6 +343,7 @@ export class OrganizationSelectorComponent implements OnInit, OnDestroy, OnChang
     @Input() initialValue: Partial<OrganizationResponseDto> | null = null;
     @Input() useTaggedDisplay: boolean = false;
     @Input() excludedOrganizationIds: string[] = [];
+    @Input() deferSave: boolean = false; // Pass through to organization-form
     @Output() organizationSelected = new EventEmitter<OrganizationResponseDto>();
     @Output() organizationCleared = new EventEmitter<void>();
     @Output() organizationCreated = new EventEmitter<OrganizationResponseDto>();
