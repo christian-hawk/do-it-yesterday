@@ -1577,9 +1577,10 @@ export class ProductService {
 
         // Handle COMPLETED status
         if (payload.status === 'COMPLETED') {
+            const jobStatus = (doc as any).mlJobStatus;
             const alreadyCompletedOnce =
-                (doc as any).mlJobStatus === 'COMPLETED' ||
-                (doc as any).parseStatus === 'Parsed' ||
+                jobStatus === 'COMPLETED' || jobStatus === 'FAILED' || jobStatus === 'REJECTED' ||
+                (doc as any).parseStatus === 'Parsed' || (doc as any).parseStatus === 'Failed' ||
                 !!(doc as any).parsedAt;
 
             if (alreadyCompletedOnce) {
@@ -2602,7 +2603,8 @@ export class ProductService {
                                 variant,
                                 organizationMap,
                                 processedProductIds,
-                                manager
+                                manager,
+                                versionConfig,
                             );
                         }
                         continue;
@@ -2615,6 +2617,7 @@ export class ProductService {
                         organizationMap,
                         processedProductIds,
                         manager,
+                        versionConfig,
                     );
                 }
             }
@@ -2664,6 +2667,14 @@ export class ProductService {
         organizationMap: Map<string, string>,
         processedProductIds: string[],
         manager: any,
+        versionConfig?: {
+            clientRecordId?: string;
+            targetVersionMajor?: number;
+            targetVersionMinor?: number;
+            upgradeMajor?: boolean;
+            isCreateNew?: boolean;
+            userId?: string;
+        },
     ): Promise<void> {
         await this.processOrganizationsFromVariant(variant, organizationMap, manager);
 
@@ -2673,6 +2684,7 @@ export class ProductService {
             variant,
             organizationMap,
             manager,
+            versionConfig,
         );
         if (!productId) {
             return;
@@ -3093,7 +3105,9 @@ export class ProductService {
                     uicExpiry,
                     qcGvpResponsibleForPv,
                     qcRegulatoryResponsibleForProductLifecycle,
-                    productBrandName,
+                    nextVersionMajor,
+                    nextVersionMinor,
+                    previousProductId,
                 ],
             );
 
@@ -3121,11 +3135,11 @@ export class ProductService {
             const deletedProducts = await manager.query(
                 `SELECT version_major, version_minor
                  FROM products
-                 WHERE LOWER(product_name) = LOWER($1)
+                 WHERE client_product_number = $1
                  AND deleted_at IS NOT NULL
                  ORDER BY version_major DESC, version_minor DESC
                  LIMIT 1`,
-                [productBrandName],
+                [clientProductNumber],
             );
 
             if (deletedProducts && deletedProducts.length > 0) {
@@ -3145,9 +3159,9 @@ export class ProductService {
                     product_name, alternate_name, client_product_number, product_item_code, mra_status, pics_status,
                     size, size_unit, dosage_form, din, npn, active_ingredients, dosage_strength, shelf_life_months, schedule,
                     labelled_storage_conditions, upc_gtin, mah_organization_id, batch_sizes, general_comments,
-                    uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle
+                    uic_description, uic_expiry, qc_gvp_responsible_for_pv, qc_regulatory_responsible_for_product_lifecycle,version_major, version_minor, version_created_at
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
                 RETURNING id`,
                 [
                     productBrandName,
@@ -3174,6 +3188,9 @@ export class ProductService {
                     uicExpiry,
                     qcGvpResponsibleForPv,
                     qcRegulatoryResponsibleForProductLifecycle,
+                    initialVersionMajor,
+                    initialVersionMinor,
+                    new Date(),
                 ],
             );
             productId = result[0].id;

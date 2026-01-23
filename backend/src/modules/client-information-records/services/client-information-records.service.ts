@@ -1084,8 +1084,21 @@ export class ClientInformationRecordService {
 
         // Handle COMPLETED status
         if (payload.status === 'COMPLETED') {
-            
+
             try {
+                const jobStatus = (doc as any).mlJobStatus;
+                const alreadyCompletedOnce =
+                    jobStatus === 'COMPLETED' || jobStatus === 'FAILED' || jobStatus === 'REJECTED' ||
+                    (doc as any).parseStatus === 'Parsed' || (doc as any).parseStatus === 'Failed' ||
+                    !!(doc as any).parsedAt;
+
+                if (alreadyCompletedOnce) {
+                    this.logger.warn(`Duplicate completed callback ignored for CIR document ${documentId}`);
+                    return {
+                        status: 'success',
+                        confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                    };
+                }
                 // Download extracted data from S3
                 if (!payload.resultUrl) {
                     throw new Error('Missing resultUrl in callback payload');
@@ -1128,7 +1141,7 @@ export class ClientInformationRecordService {
                     } as any,
                 );
 
-            this.logger.log(`Successfully processed ML callback for CIR document ${documentId}, linked to client record ${actualClientRecordId}`);
+                this.logger.log(`Successfully processed ML callback for CIR document ${documentId}, linked to client record ${actualClientRecordId}`);
 
                 // Send success notification to the user who uploaded the document
                 if ((doc as any).uploadedBy) {
@@ -1214,9 +1227,9 @@ export class ClientInformationRecordService {
         }
     }
 
-     /**
-     * Get a CIR document by ID
-     */
+    /**
+    * Get a CIR document by ID
+    */
     async getDocumentById(documentId: string) {
         return await this.cirDocumentsRepository.findOne({ where: { id: documentId } as any });
     }
@@ -1388,10 +1401,10 @@ export class ClientInformationRecordService {
         }
     }
 
-     /**
-     * Helper: Create or update client record with extracted data
-     * Returns the client organization ID and the final client record ID used
-     */
+    /**
+    * Helper: Create or update client record with extracted data
+    * Returns the client organization ID and the final client record ID used
+    */
     private async updateClientRecord(
         clientRecordId: string,
         cirData: any,
