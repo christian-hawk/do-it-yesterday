@@ -3732,7 +3732,6 @@ export class ClientInformationRecordService {
             warehouseProductManagement = warehousePM[0] || null;
         }
 
-        console.log('hcLotReleaseConfig', hcLotReleaseConfig[0]);
         return {
             clientName: record.client_name,
             clientAddress: record.client_address,
@@ -3809,16 +3808,16 @@ export class ClientInformationRecordService {
                 signatureHash: row.signature_hash
             })),
             processConfigs: {
-                disposition: dispositionConfig[0] || null,
-                complaints: complaintsConfig[0] || null,
-                pv: pvConfig[0] || null,
-                recall: recallConfig[0] || null,
-                returns: returnsConfig[0] || null,
-                destruction: destructionConfig[0] || null,
-                tempExcursion: tempExcursionConfig[0] || null,
-                hcLotRelease: hcLotReleaseConfig[0] || null,
-                medicalDeviceRelease: medicalDeviceReleaseConfig[0] || null,
-                mandatoryProblemReporting: mandatoryProblemReportingConfig[0] || null,
+                disposition: dispositionConfig || null,
+                complaints: complaintsConfig || null,
+                pv: pvConfig || null,
+                recall: recallConfig || null,
+                returns: returnsConfig || null,
+                destruction: destructionConfig || null,
+                tempExcursion: tempExcursionConfig || null,
+                hcLotRelease: hcLotReleaseConfig || null,
+                medicalDeviceRelease: medicalDeviceReleaseConfig || null,
+                mandatoryProblemReporting: mandatoryProblemReportingConfig || null,
             },
             warehouse: warehouse[0] || null,
             warehouseProductManagement: warehouseProductManagement,

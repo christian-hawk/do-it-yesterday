@@ -832,13 +832,27 @@ export class CirVersioningService {
                 { key: 'pms_email', label: 'PMS Email' },
                 { key: 'literature_search_organization_id', label: 'Literature Search Organization' },
                 { key: 'qnc_conducting_gvp_self_inspection', label: 'Q&C Conducting GVP Self Inspection' },
-                {key: 'gvp_self_inspection_frequency', label: 'GVP Self Inspection Frequency'},
+                { key: 'gvp_self_inspection_frequency', label: 'GVP Self Inspection Frequency' },
                 { key: 'notes', label: 'Notes' },
             ],
             hcLotRelease: [
                 { key: 'product_id', label: 'Product' },
                 { key: 'submitted_by', label: 'Submitted By' },
                 { key: 'submission_email_to', label: 'Submission Email' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            medicalDeviceRelease: [
+                { key: 'device_class', label: 'Device Class' },
+                { key: 'received_into_quarantine', label: 'Received Into Quarantine' },
+                { key: 'verification_by_qc_required', label: 'Verification by QC Required' },
+                { key: 'destruction_approved_by_qc', label: 'Destruction Approved by QC' },
+                { key: 'notes', label: 'Notes' },
+            ],
+            mandatoryProblemReporting: [
+                { key: 'assessment_organization', label: 'Assessment Organization' },
+                { key: 'assessment_email', label: 'Assessment Email' },
+                { key: 'reporting_to_hc_organization', label: 'Reporting to HC Organization' },
+                { key: 'reporting_to_hc_email', label: 'Reporting to HC Email' },
                 { key: 'notes', label: 'Notes' },
             ],
             tempExcursion: [
@@ -883,6 +897,8 @@ export class CirVersioningService {
             complaints: 'Complaints Process',
             pv: 'PV Process',
             hcLotRelease: 'HC Lot Release Process',
+            medicalDeviceRelease: 'Medical Device Release Process',
+            mandatoryProblemReporting: 'Mandatory Problem Reporting Process',
             tempExcursion: 'Temp Excursion Process',
             recall: 'Recall Process',
             returns: 'Returns Process',
@@ -890,46 +906,98 @@ export class CirVersioningService {
             shipping: 'Shipping Process',
         };
 
-        for (const configType of Object.keys(configFieldMappings)) {
-            const oldConfig = oldConfigs?.[configType];
-            const newConfig = newConfigs?.[configType];
+        const normalizeToArray = (value: any): any[] => {
+            if (Array.isArray(value)) {
+                return value;
+            }
+            if (value === null || value === undefined) {
+                return [];
+            }
+            return [value];
+        };
 
-            // If new config exists but old one doesn't (Added)
-            if (!oldConfig && newConfig) {
-                changes.push({
-                    clientInformationRecordId: recordId,
-                    versionMajor,
-                    versionMinor,
-                    changeType: ChangeType.ADDED,
-                    fieldName: `process_config_${configType}`,
-                    fieldLabel: configLabels[configType],
-                    oldValue: undefined,
-                    newValue: 'Configuration added',
-                    changeCategory: ChangeCategory.PROCESS_CONFIG,
-                    createdBy: userId,
-                } as Partial<CirVersionChangeEntity>);
+        const getItemKey = (configType: string, item: any, index: number): string => {
+            const id = item?.id;
+            if (typeof id === 'string' && id.trim().length > 0) {
+                return id;
             }
-            // If old config exists but new one doesn't (Removed)
-            else if (oldConfig && !newConfig) {
-                changes.push({
-                    clientInformationRecordId: recordId,
-                    versionMajor,
-                    versionMinor,
-                    changeType: ChangeType.REMOVED,
-                    fieldName: `process_config_${configType}`,
-                    fieldLabel: configLabels[configType],
-                    oldValue: 'Configuration removed',
-                    newValue: undefined,
-                    changeCategory: ChangeCategory.PROCESS_CONFIG,
-                    createdBy: userId,
-                } as Partial<CirVersionChangeEntity>);
+            const productId = item?.product_id ?? item?.productId;
+            if (typeof productId === 'string' && productId.trim().length > 0) {
+                return `${configType}:product:${productId}`;
             }
-            // If both exist, check changes
-            else if (oldConfig && newConfig) {
-                const fields = configFieldMappings[configType as keyof typeof configFieldMappings];
+            return `${configType}:index:${index}`;
+        };
+
+        const getItemDisplay = (configType: string, item: any, key: string): string => {
+            if (configType === 'hcLotRelease') {
+                return this.getProductDisplay(item, 'product_id', 'product_name') || key;
+            }
+            if (configType === 'disposition') {
+                return this.getProductDisplay(item, 'product_id', 'product_name') || key;
+            }
+            return key;
+        };
+
+        for (const configType of Object.keys(configFieldMappings)) {
+            const fields = configFieldMappings[configType as keyof typeof configFieldMappings];
+            const oldItems = normalizeToArray(oldConfigs?.[configType]);
+            const newItems = normalizeToArray(newConfigs?.[configType]);
+
+            if (oldItems.length === 0 && newItems.length === 0) {
+                continue;
+            }
+
+            const oldMap = new Map<string, any>();
+            oldItems.forEach((item, index) => oldMap.set(getItemKey(configType, item, index), item));
+
+            const newMap = new Map<string, any>();
+            newItems.forEach((item, index) => newMap.set(getItemKey(configType, item, index), item));
+
+            for (const [key, item] of newMap.entries()) {
+                if (!oldMap.has(key)) {
+                    changes.push({
+                        clientInformationRecordId: recordId,
+                        versionMajor,
+                        versionMinor,
+                        changeType: ChangeType.ADDED,
+                        fieldName: `process_config_${configType}_${key}`,
+                        fieldLabel: `${configLabels[configType]} - Added`,
+                        oldValue: undefined,
+                        newValue: getItemDisplay(configType, item, key),
+                        changeCategory: ChangeCategory.PROCESS_CONFIG,
+                        createdBy: userId,
+                    } as Partial<CirVersionChangeEntity>);
+                }
+            }
+
+            for (const [key, item] of oldMap.entries()) {
+                if (!newMap.has(key)) {
+                    changes.push({
+                        clientInformationRecordId: recordId,
+                        versionMajor,
+                        versionMinor,
+                        changeType: ChangeType.REMOVED,
+                        fieldName: `process_config_${configType}_${key}`,
+                        fieldLabel: `${configLabels[configType]} - Removed`,
+                        oldValue: getItemDisplay(configType, item, key),
+                        newValue: undefined,
+                        changeCategory: ChangeCategory.PROCESS_CONFIG,
+                        createdBy: userId,
+                    } as Partial<CirVersionChangeEntity>);
+                }
+            }
+
+            for (const [key, newItem] of newMap.entries()) {
+                const oldItem = oldMap.get(key);
+                if (!oldItem) {
+                    continue;
+                }
+
+                const itemLabel = getItemDisplay(configType, newItem, key);
+
                 for (const field of fields) {
-                    const oldValue = oldConfig[field.key];
-                    const newValue = newConfig[field.key];
+                    const oldValue = oldItem[field.key];
+                    const newValue = newItem[field.key];
 
                     if (this.hasChanged(oldValue, newValue)) {
                         const isIdField = field.key.endsWith('_id');
@@ -947,40 +1015,85 @@ export class CirVersioningService {
                         let newDisplayValue: any = newValue;
 
                         if (configType === 'complaints' && field.key === 'intake_report_organization_id') {
-                            oldDisplayValue = this.getOrganizationDisplay(oldConfig, 'intake_report_organization_id', 'intake_report_organization_name');
-                            newDisplayValue = this.getOrganizationDisplay(newConfig, 'intake_report_organization_id', 'intake_report_organization_name');
+                            oldDisplayValue = this.getOrganizationDisplay(
+                                oldItem,
+                                'intake_report_organization_id',
+                                'intake_report_organization_name',
+                            );
+                            newDisplayValue = this.getOrganizationDisplay(
+                                newItem,
+                                'intake_report_organization_id',
+                                'intake_report_organization_name',
+                            );
                         }
 
                         if (configType === 'pv' && field.key === 'ae_assessment_organization_id') {
-                            oldDisplayValue = this.getOrganizationDisplay(oldConfig, 'ae_assessment_organization_id', 'ae_assessment_organization_name');
-                            newDisplayValue = this.getOrganizationDisplay(newConfig, 'ae_assessment_organization_id', 'ae_assessment_organization_name');
+                            oldDisplayValue = this.getOrganizationDisplay(
+                                oldItem,
+                                'ae_assessment_organization_id',
+                                'ae_assessment_organization_name',
+                            );
+                            newDisplayValue = this.getOrganizationDisplay(
+                                newItem,
+                                'ae_assessment_organization_id',
+                                'ae_assessment_organization_name',
+                            );
                         }
 
                         if (configType === 'hcLotRelease' && field.key === 'product_id') {
-                            oldDisplayValue = this.getProductDisplay(oldConfig, 'product_id', 'product_name');
-                            newDisplayValue = this.getProductDisplay(newConfig, 'product_id', 'product_name');
+                            oldDisplayValue = this.getProductDisplay(oldItem, 'product_id', 'product_name');
+                            newDisplayValue = this.getProductDisplay(newItem, 'product_id', 'product_name');
+                        }
+
+                        if (configType === 'disposition' && field.key === 'product_id') {
+                            oldDisplayValue = this.getProductDisplay(oldItem, 'product_id', 'product_name');
+                            newDisplayValue = this.getProductDisplay(newItem, 'product_id', 'product_name');
                         }
 
                         if (configType === 'tempExcursion' && field.key === 'intake_organization_id') {
-                            oldDisplayValue = this.getOrganizationDisplay(oldConfig, 'intake_organization_id', 'intake_organization_name');
-                            newDisplayValue = this.getOrganizationDisplay(newConfig, 'intake_organization_id', 'intake_organization_name');
+                            oldDisplayValue = this.getOrganizationDisplay(
+                                oldItem,
+                                'intake_organization_id',
+                                'intake_organization_name',
+                            );
+                            newDisplayValue = this.getOrganizationDisplay(
+                                newItem,
+                                'intake_organization_id',
+                                'intake_organization_name',
+                            );
                         }
 
                         if (configType === 'recall' && field.key === 'emergency_contact1_id') {
-                            oldDisplayValue = this.getContactDisplay(oldConfig, 'emergency_contact1_id', 'emergency_contact1');
-                            newDisplayValue = this.getContactDisplay(newConfig, 'emergency_contact1_id', 'emergency_contact1');
+                            oldDisplayValue = this.getContactDisplay(oldItem, 'emergency_contact1_id', 'emergency_contact1');
+                            newDisplayValue = this.getContactDisplay(newItem, 'emergency_contact1_id', 'emergency_contact1');
                         }
                         if (configType === 'recall' && field.key === 'emergency_contact2_id') {
-                            oldDisplayValue = this.getContactDisplay(oldConfig, 'emergency_contact2_id', 'emergency_contact2');
-                            newDisplayValue = this.getContactDisplay(newConfig, 'emergency_contact2_id', 'emergency_contact2');
+                            oldDisplayValue = this.getContactDisplay(oldItem, 'emergency_contact2_id', 'emergency_contact2');
+                            newDisplayValue = this.getContactDisplay(newItem, 'emergency_contact2_id', 'emergency_contact2');
                         }
                         if (configType === 'recall' && field.key === 'reporting_to_hc_contact_id') {
-                            oldDisplayValue = this.getContactDisplay(oldConfig, 'reporting_to_hc_contact_id', 'reporting_to_hc_contact');
-                            newDisplayValue = this.getContactDisplay(newConfig, 'reporting_to_hc_contact_id', 'reporting_to_hc_contact');
+                            oldDisplayValue = this.getContactDisplay(
+                                oldItem,
+                                'reporting_to_hc_contact_id',
+                                'reporting_to_hc_contact',
+                            );
+                            newDisplayValue = this.getContactDisplay(
+                                newItem,
+                                'reporting_to_hc_contact_id',
+                                'reporting_to_hc_contact',
+                            );
                         }
                         if (configType === 'recall' && field.key === 'follow_up_to_hc_contact_id') {
-                            oldDisplayValue = this.getContactDisplay(oldConfig, 'follow_up_to_hc_contact_id', 'follow_up_to_hc_contact');
-                            newDisplayValue = this.getContactDisplay(newConfig, 'follow_up_to_hc_contact_id', 'follow_up_to_hc_contact');
+                            oldDisplayValue = this.getContactDisplay(
+                                oldItem,
+                                'follow_up_to_hc_contact_id',
+                                'follow_up_to_hc_contact',
+                            );
+                            newDisplayValue = this.getContactDisplay(
+                                newItem,
+                                'follow_up_to_hc_contact_id',
+                                'follow_up_to_hc_contact',
+                            );
                         }
 
                         changes.push({
@@ -988,8 +1101,8 @@ export class CirVersioningService {
                             versionMajor,
                             versionMinor,
                             changeType,
-                            fieldName: `${configType}_${field.key}`,
-                            fieldLabel: `${configLabels[configType]} - ${field.label}`,
+                            fieldName: `process_config_${configType}_${key}_${field.key}`,
+                            fieldLabel: `${configLabels[configType]} (${itemLabel}) - ${field.label}`,
                             oldValue: this.serializeValue(oldDisplayValue),
                             newValue: this.serializeValue(newDisplayValue),
                             changeCategory: ChangeCategory.PROCESS_CONFIG,
