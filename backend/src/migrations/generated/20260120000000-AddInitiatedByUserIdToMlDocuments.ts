@@ -51,7 +51,9 @@ export class AddUploadedByToMlDocuments20260120000000 implements MigrationInterf
         await queryRunner.query(`DROP INDEX IF EXISTS idx_cir_documents_uploaded_by`);
         await queryRunner.query(`DROP INDEX IF EXISTS idx_mpd_documents_uploaded_by`);
 
-        await queryRunner.query(`ALTER TABLE finished_product_specification_documents DROP COLUMN IF EXISTS uploaded_by`);
+        await queryRunner.query(
+            `ALTER TABLE finished_product_specification_documents DROP COLUMN IF EXISTS uploaded_by`,
+        );
         await queryRunner.query(`ALTER TABLE approved_carrier_documents DROP COLUMN IF EXISTS uploaded_by`);
         await queryRunner.query(`ALTER TABLE cir_documents DROP COLUMN IF EXISTS uploaded_by`);
         await queryRunner.query(`ALTER TABLE mpd_documents DROP COLUMN IF EXISTS uploaded_by`);
