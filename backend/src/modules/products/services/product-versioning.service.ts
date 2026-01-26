@@ -377,7 +377,7 @@ export class ProductVersioningService {
             { key: 'qc_regulatory_responsible_for_product_lifecycle', label: 'QC Regulatory Responsible for Product Lifecycle' },
             { key: 'uic_description', label: 'UIC Description' },
             { key: 'uic_expiry', label: 'UIC Expiry' }
-           
+
         ];
 
 
@@ -769,7 +769,7 @@ export class ProductVersioningService {
     private getArrayItemLabel(arrayFieldName: string, item: any, fallbackKey: string): string {
         switch (arrayFieldName) {
             case 'testingRequirements':
-                return item?.test_type || item?.testName || fallbackKey;
+                return item?.test_method || item?.test_type || item?.testName || fallbackKey;
             case 'sampleRequirements':
                 return item?.package_size || fallbackKey;
             case 'batchRecords':

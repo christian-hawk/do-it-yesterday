@@ -257,10 +257,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                 const updatedRequirement: ProductTestingRequirementsResponseDto = {
                     ...item,
                     testMethod: data.testMethod,
-                    testDescription: data.testDescription || undefined,
-                    testSpecifications: data.testSpecifications || undefined,
-                    testRevision: data.testRevision || undefined,
-                    testValidation: data.testValidation || undefined,
+                    testDescription: data.testDescription || '',
+                    testSpecifications: data.testSpecifications || '',
+                    testRevision: data.testRevision || '',
+                    testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
                     updatedAt: new Date(),
@@ -277,10 +277,10 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                 const updatedRequirement: ProductTestingRequirementsResponseDto = {
                     ...item,
                     testMethod: data.testMethod,
-                    testDescription: data.testDescription || undefined,
-                    testSpecifications: data.testSpecifications || undefined,
-                    testRevision: data.testRevision || undefined,
-                    testValidation: data.testValidation || undefined,
+                    testDescription: data.testDescription || '',
+                    testSpecifications: data.testSpecifications || '',
+                    testRevision: data.testRevision || '',
+                    testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
                     comments: data.comments || '',
                     testingOrganizationDraft: (data as any).testingOrganizationDraft,
@@ -298,12 +298,12 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
                 const optimisticUpdated: ProductTestingRequirementsResponseDto = {
                     ...item,
                     testMethod: data.testMethod,
-                    testDescription: data.testDescription || undefined,
-                    testSpecifications: data.testSpecifications || undefined,
-                    testRevision: data.testRevision || undefined,
-                    testValidation: data.testValidation || undefined,
+                    testDescription: data.testDescription || '',
+                    testSpecifications: data.testSpecifications || '',
+                    testRevision: data.testRevision || '',
+                    testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    comments: data.comments || undefined,
+                    comments: data.comments || '',
                     updatedAt: new Date(),
                 };
 
@@ -313,12 +313,12 @@ export class ProductTestingRequirementsComponent implements OnInit, OnDestroy {
 
                 const processedData = {
                     testMethod: data.testMethod,
-                    testDescription: data.testDescription || undefined,
-                    testSpecifications: data.testSpecifications || undefined,
-                    testRevision: data.testRevision || undefined,
-                    testValidation: data.testValidation || undefined,
+                    testDescription: data.testDescription || '',
+                    testSpecifications: data.testSpecifications || '',
+                    testRevision: data.testRevision || '',
+                    testValidation: data.testValidation || '',
                     testValidationApprovalDate: data.testValidationApprovalDate || undefined,
-                    comments: data.comments || undefined,
+                    comments: data.comments || '',
                 };
 
                 this.testingRequirementsService

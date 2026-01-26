@@ -325,7 +325,7 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadFinishedProductSpecifications(
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { productId: string },
+        @Body() body: { productId: string; upgradeMajor?: string | boolean },
         @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
@@ -341,7 +341,12 @@ export class ProductController {
             throw new BadRequestException('Only PDF files are allowed');
         }
 
-        return await this.productService.processAndStoreFinishedProductSpecificationDocument(body.productId, userId, file);
+        return await this.productService.processAndStoreFinishedProductSpecificationDocument(
+            body.productId,
+            userId,
+            file,
+            body.upgradeMajor,
+        );
     }
 
     @Public()
@@ -434,7 +439,7 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadApprovedCarrier(
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { clientRecordId: string },
+        @Body() body: { clientRecordId: string; upgradeMajor?: string | boolean },
         @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
@@ -454,7 +459,12 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
         }
 
-        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, userId, file);
+        return await this.productService.processAndStoreApprovedCarrierDocument(
+            body.clientRecordId,
+            userId,
+            file,
+            body.upgradeMajor,
+        );
     }
 
     @Public()

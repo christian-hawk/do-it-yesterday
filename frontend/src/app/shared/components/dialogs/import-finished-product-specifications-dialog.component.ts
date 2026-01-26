@@ -6,6 +6,7 @@ import { APP_CONFIG } from '@environments/environment';
 import { ButtonModule } from 'primeng/button';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
+import { ProductService } from '@/app/core/services/product.service';
 
 interface ImportFinishedProductSpecificationsDialogData {
     productId: string;
@@ -26,40 +27,95 @@ interface ImportFinishedProductSpecificationsDialogData {
             </div>
 
             <div class="p-6 space-y-6">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Select File</label>
-                    <input
-                        #fileInput
-                        type="file"
-                        accept=".pdf"
-                        (change)="onFileSelected($event)"
-                        style="display: none"
-                    />
+                <div *ngIf="step() === 1" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select File</label>
+                        <input
+                            #fileInput
+                            type="file"
+                            accept=".pdf"
+                            (change)="onFileSelected($event)"
+                            style="display: none"
+                        />
 
-                    <div
-                        class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-lime-400 transition-colors cursor-pointer"
-                        (click)="fileInput.click()"
-                        [class.border-lime-400]="selectedFile"
-                    >
-                        <div *ngIf="!selectedFile">
-                            <span class="material-symbols-outlined text-4xl text-gray-400 mb-2">upload_file</span>
-                            <p class="text-gray-600 mb-1">Click to choose a PDF</p>
-                            <p class="text-sm text-gray-500">Supported format: PDF</p>
-                            <p class="text-sm text-gray-500 mt-1">Maximum file size: 10MB</p>
-                        </div>
-
-                        <div *ngIf="selectedFile" class="flex items-center justify-center gap-3">
-                            <span class="material-symbols-outlined text-4xl text-lime-600">description</span>
-                            <div class="text-left">
-                                <p class="text-sm font-medium text-gray-800">{{ selectedFile.name }}</p>
-                                <p class="text-xs text-gray-600">{{ formatFileSize(selectedFile.size) }}</p>
+                        <div
+                            class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-lime-400 transition-colors cursor-pointer"
+                            (click)="fileInput.click()"
+                            [class.border-lime-400]="selectedFile"
+                        >
+                            <div *ngIf="!selectedFile">
+                                <span class="material-symbols-outlined text-4xl text-gray-400 mb-2">upload_file</span>
+                                <p class="text-gray-600 mb-1">Click to choose a PDF</p>
+                                <p class="text-sm text-gray-500">Supported format: PDF</p>
+                                <p class="text-sm text-gray-500 mt-1">Maximum file size: 10MB</p>
                             </div>
+
+                            <div *ngIf="selectedFile" class="flex items-center justify-center gap-3">
+                                <span class="material-symbols-outlined text-4xl text-lime-600">description</span>
+                                <div class="text-left">
+                                    <p class="text-sm font-medium text-gray-800">{{ selectedFile.name }}</p>
+                                    <p class="text-xs text-gray-600">{{ formatFileSize(selectedFile.size) }}</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    (click)="removeFile($event)"
+                                    class="ml-4 text-red-500 hover:text-red-700"
+                                >
+                                    <span class="material-symbols-outlined">close</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div *ngIf="step() === 2" class="space-y-6">
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div class="flex items-start gap-2">
+                            <span class="material-symbols-outlined text-blue-600 text-sm mt-0.5">info</span>
+                            <div class="text-sm text-blue-900">
+                                <p class="font-medium mb-1">Confirm version upgrade</p>
+                                <p class="text-blue-800">
+                                    Product: <span class="font-medium">{{ productName() || 'Loading...' }}</span>
+                                    <span class="ml-2 text-blue-800" *ngIf="!loadingProduct()">
+                                        Current Version:
+                                        <span class="font-mono bg-blue-100 px-2 py-0.5 rounded">{{ formatVersion(versionMajor(), versionMinor()) }}</span>
+                                    </span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <p class="text-sm font-medium text-gray-700 mb-3">Select upgrade type:</p>
+                        <div class="grid grid-cols-2 gap-4">
                             <button
                                 type="button"
-                                (click)="removeFile($event)"
-                                class="ml-4 text-red-500 hover:text-red-700"
+                                (click)="selectUpgrade(true)"
+                                class="border-2 rounded-lg bg-white hover:border-lime-500 hover:bg-lime-50 transition-all"
+                                [ngClass]="{
+                                    'border-lime-500': upgradeMajor() === true,
+                                    'border-gray-200': upgradeMajor() !== true
+                                }"
                             >
-                                <span class="material-symbols-outlined">close</span>
+                                <div class="p-6 text-center">
+                                    <div class="text-lg font-semibold text-gray-900 mb-1">Major Update</div>
+                                    <div class="text-sm text-gray-600">Increment major version and reset minor to 0</div>
+                                </div>
+                            </button>
+
+                            <button
+                                type="button"
+                                (click)="selectUpgrade(false)"
+                                class="border-2 rounded-lg bg-white hover:border-blue-500 hover:bg-blue-50 transition-all"
+                                [ngClass]="{
+                                    'border-blue-500': upgradeMajor() === false,
+                                    'border-gray-200': upgradeMajor() !== false
+                                }"
+                            >
+                                <div class="p-6 text-center">
+                                    <div class="text-lg font-semibold text-gray-900 mb-1">Minor Update</div>
+                                    <div class="text-sm text-gray-600">Increment minor version</div>
+                                </div>
                             </button>
                         </div>
                     </div>
@@ -76,12 +132,33 @@ interface ImportFinishedProductSpecificationsDialogData {
                 </div>
 
                 <div class="flex justify-end gap-2">
-                    <p-button label="Cancel" variant="outlined" severity="secondary" (onClick)="onCancel()" />
                     <p-button
+                        *ngIf="step() === 2"
+                        label="Back"
+                        variant="outlined"
+                        severity="secondary"
+                        [disabled]="isUploading()"
+                        (onClick)="goBack()"
+                    />
+
+                    <p-button label="Cancel" variant="outlined" severity="secondary" (onClick)="onCancel()" />
+
+                    <p-button
+                        *ngIf="step() === 1"
+                        label="Next"
+                        icon="pi pi-arrow-right"
+                        severity="success"
+                        [disabled]="!selectedFile || loadingProduct()"
+                        [loading]="loadingProduct()"
+                        (onClick)="goToVersionStep()"
+                    />
+
+                    <p-button
+                        *ngIf="step() === 2"
                         label="Upload and Process"
                         icon="pi pi-cloud-upload"
                         severity="success"
-                        [disabled]="!selectedFile || isUploading()"
+                        [disabled]="upgradeMajor() === null || isUploading()"
                         [loading]="isUploading()"
                         (onClick)="uploadFile()"
                     />
@@ -97,6 +174,14 @@ export class ImportFinishedProductSpecificationsDialogComponent implements OnIni
     private data = inject<ImportFinishedProductSpecificationsDialogData>(DIALOG_DATA);
     private http = inject(HttpClient);
     private messageService = inject(MessageService);
+    private productService = inject(ProductService);
+
+    step = signal<1 | 2>(1);
+    upgradeMajor = signal<boolean | null>(null);
+    loadingProduct = signal(false);
+    productName = signal<string>('');
+    versionMajor = signal<number>(1);
+    versionMinor = signal<number>(0);
 
     selectedFile: File | null = null;
     isUploading = signal(false);
@@ -110,7 +195,56 @@ export class ImportFinishedProductSpecificationsDialogComponent implements OnIni
                 detail: 'Missing productId',
                 life: 5000,
             });
+            return;
         }
+
+        this.loadCurrentProduct();
+    }
+
+    private loadCurrentProduct(): void {
+        if (!this.data?.productId) {
+            return;
+        }
+
+        this.loadingProduct.set(true);
+        this.productService.getProduct(this.data.productId).subscribe({
+            next: (p: any) => {
+                this.productName.set(p?.productName || '');
+                this.versionMajor.set(p?.versionMajor ?? 1);
+                this.versionMinor.set(p?.versionMinor ?? 0);
+                this.loadingProduct.set(false);
+            },
+            error: () => {
+                this.loadingProduct.set(false);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error',
+                    detail: 'Failed to load product details',
+                    life: 5000,
+                });
+            },
+        });
+    }
+
+    goToVersionStep(): void {
+        if (!this.selectedFile) {
+            return;
+        }
+        this.upgradeMajor.set(null);
+        this.step.set(2);
+    }
+
+    goBack(): void {
+        this.step.set(1);
+        this.upgradeMajor.set(null);
+    }
+
+    selectUpgrade(isMajor: boolean): void {
+        this.upgradeMajor.set(isMajor);
+    }
+
+    formatVersion(major: number, minor: number): string {
+        return `v${major}.${minor}`;
     }
 
     onFileSelected(event: any): void {
@@ -166,12 +300,23 @@ export class ImportFinishedProductSpecificationsDialogComponent implements OnIni
             return;
         }
 
+        if (this.upgradeMajor() === null) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Select Version Upgrade',
+                detail: 'Please select major or minor version upgrade before uploading.',
+                life: 5000,
+            });
+            return;
+        }
+
         this.isUploading.set(true);
         this.uploadProgress.set(0);
 
         const formData = new FormData();
         formData.append('file', this.selectedFile);
         formData.append('productId', this.data.productId);
+        formData.append('upgradeMajor', String(this.upgradeMajor() === true));
 
         this.http
             .post(`${APP_CONFIG.apiUrl}/products/finished-product-specifications/upload`, formData, {

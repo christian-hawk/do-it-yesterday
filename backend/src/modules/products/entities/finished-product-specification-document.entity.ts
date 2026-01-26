@@ -65,6 +65,9 @@ export class FinishedProductSpecificationDocumentEntity {
     @Column({ type: 'text', nullable: true, name: 'ml_validation_status' })
     mlValidationStatus: 'VALID' | 'LOW_CONFIDENCE' | null;
 
+    @Column({ type: 'jsonb', nullable: true, name: 'ml_extraction_context' })
+    mlExtractionContext: any | null;
+
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 
