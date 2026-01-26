@@ -1884,10 +1884,18 @@ export class ProductService {
         clientRecordId: string,
         uploadedBy: string,
         file: Express.Multer.File | undefined,
+        upgradeMajor?: string | boolean,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
+
+        const upgradeMajorBool =
+            typeof upgradeMajor === 'boolean'
+                ? upgradeMajor
+                : typeof upgradeMajor === 'string'
+                    ? upgradeMajor.trim().toLowerCase() === 'true'
+                    : undefined;
 
         const doc = await this.approvedCarrierDocumentsRepository.save({
             uploadedBy,
@@ -1898,6 +1906,7 @@ export class ProductService {
             storageUri: null,
             uploadedAt: new Date(),
             parseStatus: 'Pending',
+            mlExtractionContext: upgradeMajorBool !== undefined ? { upgradeMajor: upgradeMajorBool } : null,
         } as any);
 
         try {
@@ -1961,10 +1970,18 @@ export class ProductService {
         productId: string,
         uploadedBy: string,
         file: Express.Multer.File | undefined,
+        upgradeMajor?: string | boolean,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
         }
+
+        const upgradeMajorBool =
+            typeof upgradeMajor === 'boolean'
+                ? upgradeMajor
+                : typeof upgradeMajor === 'string'
+                    ? upgradeMajor.trim().toLowerCase() === 'true'
+                    : undefined;
 
         await this.findOne(productId);
 
@@ -1977,6 +1994,7 @@ export class ProductService {
             storageUri: null,
             uploadedAt: new Date(),
             parseStatus: 'Pending',
+            mlExtractionContext: upgradeMajorBool !== undefined ? { upgradeMajor: upgradeMajorBool } : null,
         } as any);
 
         try {
@@ -2164,8 +2182,39 @@ export class ProductService {
                 let updatedCount = 0;
                 let skippedCount = 0;
 
-                if (Array.isArray(extractedSpecs) && extractedSpecs.length > 0) {
-                    await this.productRepository.manager.transaction(async (manager) => {
+                await this.productRepository.manager.transaction(async (manager) => {
+                    const oldProductData = await this.fetchCompleteProductData(doc.productId, manager);
+
+                    const upgradeMajor = (doc as any)?.mlExtractionContext?.upgradeMajor;
+                    if (typeof upgradeMajor === 'boolean') {
+                        const currentRows = await manager.query(
+                            `SELECT version_major, version_minor
+                             FROM products
+                             WHERE id = $1
+                               AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [doc.productId],
+                        );
+
+                        if (currentRows && currentRows.length > 0) {
+                            const currentMajor = currentRows[0].version_major ?? 1;
+                            const currentMinor = currentRows[0].version_minor ?? 0;
+                            const nextMajor = upgradeMajor ? currentMajor + 1 : currentMajor;
+                            const nextMinor = upgradeMajor ? 0 : currentMinor + 1;
+
+                            await manager.query(
+                                `UPDATE products
+                                 SET version_major = $1,
+                                     version_minor = $2,
+                                     version_created_at = NOW(),
+                                     updated_at = NOW()
+                                 WHERE id = $3`,
+                                [nextMajor, nextMinor, doc.productId],
+                            );
+                        }
+                    }
+
+                    if (Array.isArray(extractedSpecs) && extractedSpecs.length > 0) {
                         for (const spec of extractedSpecs) {
                             const matchedTestMethod = spec?.matched_test_method;
                             const matchedTestDescription = spec?.matched_test_description;
@@ -2217,9 +2266,33 @@ export class ProductService {
                                     `Could not find test_method="${matchedTestMethod}" test_description="${matchedTestDescription}" for product=${doc.productId}. Extracted from: "${extractedMethodText}"`,
                                 );
                             }
+
+                            void extractedParameterText;
                         }
-                    });
-                }
+                    }
+
+                    const versionRows = await manager.query(
+                        `SELECT version_major, version_minor
+                         FROM products
+                         WHERE id = $1
+                           AND deleted_at IS NULL
+                         LIMIT 1`,
+                        [doc.productId],
+                    );
+
+                    const versionMajor = versionRows?.[0]?.version_major ?? 1;
+                    const versionMinor = versionRows?.[0]?.version_minor ?? 0;
+
+                    await this.trackProductVersionChanges(
+                        doc.productId,
+                        versionMajor,
+                        versionMinor,
+                        manager,
+                        oldProductData,
+                        (doc as any).uploadedBy || undefined,
+                        (doc as any).mlJobId || undefined,
+                    );
+                });
 
                 // Log unmatched rows for manual review
                 if (Array.isArray(unmatchedRows) && unmatchedRows.length > 0) {
@@ -2348,7 +2421,105 @@ export class ProductService {
                 }
 
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
-                await this.storeApprovedCarrierExtractedData(doc.clientInformationRecordId, extractedData);
+
+                const upgradeMajor = (doc as any)?.mlExtractionContext?.upgradeMajor;
+
+                await this.productRepository.manager.transaction(async (manager) => {
+                    const productGroups = extractedData?.product_shipping_data;
+                    const affectedProductIds = new Set<string>();
+
+                    if (Array.isArray(productGroups)) {
+                        for (const group of productGroups) {
+                            const productName = group?.product_name;
+                            if (!productName) {
+                                continue;
+                            }
+
+                            const productRows = await manager.query(
+                                `SELECT p.id
+                                 FROM products p
+                                 INNER JOIN client_information_record_products cirp ON cirp.product_id = p.id
+                                 WHERE cirp.client_information_record_id = $1
+                                   AND p.deleted_at IS NULL
+                                   AND (
+                                       LOWER(p.product_name) = LOWER($2)
+                                       OR LOWER(COALESCE(p.alternate_name, '')) = LOWER($2)
+                                   )
+                                 LIMIT 1`,
+                                [doc.clientInformationRecordId, productName],
+                            );
+
+                            const productId = productRows?.[0]?.id;
+                            if (productId) {
+                                affectedProductIds.add(productId);
+                            }
+                        }
+                    }
+
+                    const oldByProductId = new Map<string, any>();
+                    for (const productId of affectedProductIds) {
+                        const oldData = await this.fetchCompleteProductData(productId, manager);
+                        oldByProductId.set(productId, oldData);
+                    }
+
+                    if (typeof upgradeMajor === 'boolean') {
+                        for (const productId of affectedProductIds) {
+                            const currentRows = await manager.query(
+                                `SELECT version_major, version_minor
+                                 FROM products
+                                 WHERE id = $1
+                                   AND deleted_at IS NULL
+                                 LIMIT 1`,
+                                [productId],
+                            );
+
+                            if (!currentRows || currentRows.length === 0) {
+                                continue;
+                            }
+
+                            const currentMajor = currentRows[0].version_major ?? 1;
+                            const currentMinor = currentRows[0].version_minor ?? 0;
+                            const nextMajor = upgradeMajor ? currentMajor + 1 : currentMajor;
+                            const nextMinor = upgradeMajor ? 0 : currentMinor + 1;
+
+                            await manager.query(
+                                `UPDATE products
+                                 SET version_major = $1,
+                                     version_minor = $2,
+                                     version_created_at = NOW(),
+                                     updated_at = NOW()
+                                 WHERE id = $3`,
+                                [nextMajor, nextMinor, productId],
+                            );
+                        }
+                    }
+
+                    await this.storeApprovedCarrierExtractedDataWithManager(doc.clientInformationRecordId, extractedData, manager);
+
+                    for (const productId of affectedProductIds) {
+                        const versionRows = await manager.query(
+                            `SELECT version_major, version_minor
+                             FROM products
+                             WHERE id = $1
+                               AND deleted_at IS NULL
+                             LIMIT 1`,
+                            [productId],
+                        );
+
+                        const versionMajor = versionRows?.[0]?.version_major ?? 1;
+                        const versionMinor = versionRows?.[0]?.version_minor ?? 0;
+
+                        await this.trackProductVersionChanges(
+                            productId,
+                            versionMajor,
+                            versionMinor,
+                            manager,
+                            oldByProductId.get(productId),
+                            (doc as any).uploadedBy || undefined,
+                            (doc as any).mlJobId || undefined,
+                        );
+                    }
+                });
 
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
                 await this.approvedCarrierDocumentsRepository.update(
@@ -2404,147 +2575,146 @@ export class ProductService {
         return { status: 'unknown' };
     }
 
-    private async storeApprovedCarrierExtractedData(clientRecordId: string, extractedData: any): Promise<void> {
+
+
+    private async storeApprovedCarrierExtractedDataWithManager(
+        clientRecordId: string,
+        extractedData: any,
+        manager: any,
+    ): Promise<void> {
         const productGroups = extractedData?.product_shipping_data;
         if (!productGroups || !Array.isArray(productGroups) || productGroups.length === 0) {
-            this.logger.warn(
-                `No product_shipping_data found in approved carrier extraction for client ${clientRecordId}`,
-            );
             return;
         }
 
-        await this.productRepository.manager.transaction(async (manager) => {
-            for (const group of productGroups) {
-                const productName = group?.product_name;
-                const carriers = group?.carriers;
+        for (const group of productGroups) {
+            const productName = group?.product_name;
+            const carriers = group?.carriers;
 
-                if (!carriers || !Array.isArray(carriers) || carriers.length === 0) {
+            if (!carriers || !Array.isArray(carriers) || carriers.length === 0) {
+                continue;
+            }
+
+            let productId: string | null = null;
+            if (productName) {
+                const productRows = await manager.query(
+                    `SELECT p.id
+                     FROM products p
+                     INNER JOIN client_information_record_products cirp ON cirp.product_id = p.id
+                     WHERE cirp.client_information_record_id = $1
+                       AND p.deleted_at IS NULL
+                       AND (
+                           LOWER(p.product_name) = LOWER($2)
+                           OR LOWER(COALESCE(p.alternate_name, '')) = LOWER($2)
+                       )
+                     LIMIT 1`,
+                    [clientRecordId, productName],
+                );
+                productId = productRows?.[0]?.id || null;
+                if (!productId) {
+                    this.logger.warn(
+                        `Product not found for approved carrier row. client=${clientRecordId}, product=${productName}`,
+                    );
+                    continue;
+                }
+            }
+
+            for (const carrier of carriers) {
+                const warehouseName = carrier?.warehouse_name;
+                const providerName = carrier?.transportation_provider_name;
+                const direction = carrier?.direction;
+
+                if (!warehouseName || !providerName || !direction) {
                     continue;
                 }
 
-                let productId: string | null = null;
-                if (productName) {
-                    const productRows = await manager.query(
-                        `SELECT p.id
-                         FROM products p
-                         INNER JOIN client_information_record_products cirp ON cirp.product_id = p.id
-                         WHERE cirp.client_information_record_id = $1
-                         AND p.deleted_at IS NULL
-                         AND (
-                             LOWER(p.product_name) = LOWER($2)
-                             OR LOWER(COALESCE(p.alternate_name, '')) = LOWER($2)
-                         )
-                         LIMIT 1`,
-                        [clientRecordId, productName],
+                const warehouseRows = await manager.query(
+                    `SELECT id FROM warehouse_details
+                     WHERE client_information_record_id = $1
+                       AND COALESCE(warehouse_name, '') = COALESCE($2, '')
+                       AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [clientRecordId, warehouseName || null],
+                );
+                const warehouseDetailId = warehouseRows?.[0]?.id;
+
+                if (!warehouseDetailId) {
+                    this.logger.warn(
+                        `Warehouse not found for approved carrier row. client=${clientRecordId}, warehouse=${warehouseName}`,
                     );
-                    productId = productRows?.[0]?.id || null;
-                    if (!productId) {
-                        this.logger.warn(
-                            `Product not found for approved carrier row. client=${clientRecordId}, product=${productName}`,
-                        );
-                        continue;
-                    }
+                    continue;
                 }
 
-                for (const carrier of carriers) {
-                    const warehouseName = carrier?.warehouse_name;
-                    const providerName = carrier?.transportation_provider_name;
-                    const direction = carrier?.direction;
+                const heatedRaw = carrier?.heated_service_required;
+                const heatedServiceRequired =
+                    typeof heatedRaw === 'string' ? heatedRaw.trim().toLowerCase() === 'yes' : false;
+                const tempDataLoggersUsed = !!carrier?.temp_data_loggers_used;
+                const loggerType = carrier?.logger_type || null;
+                const containerOrVehicleType = carrier?.container_or_vehicle_type || null;
+                const notes = carrier?.notes || null;
 
-                    if (!warehouseName || !providerName || !direction) {
-                        continue;
-                    }
+                const controlledTempShippingUsed =
+                    tempDataLoggersUsed ||
+                    heatedServiceRequired ||
+                    (typeof containerOrVehicleType === 'string' &&
+                        containerOrVehicleType.toLowerCase().includes('temp'));
 
-                    const warehouseRows = await manager.query(
-                        `SELECT id FROM warehouse_details
-                         WHERE client_information_record_id = $1
-                         AND COALESCE(warehouse_name, '') = COALESCE($2, '')
-                         AND deleted_at IS NULL
-                         LIMIT 1`,
-                        [clientRecordId, warehouseName || null],
+                const existing = await manager.query(
+                    `SELECT id FROM shipping_process_configs
+                     WHERE warehouse_detail_id = $1 AND direction = $2
+                       AND (product_id = $3 OR (product_id IS NULL AND $3 IS NULL))
+                       AND transportation_provider_name = $4
+                       AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [warehouseDetailId, direction, productId, providerName],
+                );
+
+                if (existing && existing.length > 0) {
+                    await manager.query(
+                        `UPDATE shipping_process_configs
+                         SET controlled_temp_shipping_used = $1,
+                             container_or_vehicle_type = $2,
+                             temp_data_loggers_used = $3,
+                             logger_type = $4,
+                             heated_service_required = $5,
+                             transportation_provider_name = $6,
+                             notes = $7,
+                             updated_at = NOW()
+                         WHERE id = $8`,
+                        [
+                            controlledTempShippingUsed,
+                            containerOrVehicleType,
+                            tempDataLoggersUsed,
+                            loggerType,
+                            heatedServiceRequired,
+                            providerName,
+                            notes,
+                            existing[0].id,
+                        ],
                     );
-                    const warehouseDetailId = warehouseRows?.[0]?.id;
-
-                    if (!warehouseDetailId) {
-                        this.logger.warn(
-                            `Warehouse not found for approved carrier row. client=${clientRecordId}, warehouse=${warehouseName}`,
-                        );
-                        continue;
-                    }
-
-                    const heatedRaw = carrier?.heated_service_required;
-                    const heatedServiceRequired =
-                        typeof heatedRaw === 'string' ? heatedRaw.trim().toLowerCase() === 'yes' : false;
-                    const tempDataLoggersUsed = !!carrier?.temp_data_loggers_used;
-                    const loggerType = carrier?.logger_type || null;
-                    const containerOrVehicleType = carrier?.container_or_vehicle_type || null;
-                    const notes = carrier?.notes || null;
-
-                    const controlledTempShippingUsed =
-                        tempDataLoggersUsed ||
-                        heatedServiceRequired ||
-                        (typeof containerOrVehicleType === 'string' &&
-                            containerOrVehicleType.toLowerCase().includes('temp'));
-
-                    const existing = await manager.query(
-                        `SELECT id FROM shipping_process_configs
-                         WHERE warehouse_detail_id = $1 AND direction = $2
-                         AND (product_id = $3 OR (product_id IS NULL AND $3 IS NULL))
-                         AND transportation_provider_name = $4
-                         AND deleted_at IS NULL
-                         LIMIT 1`,
-                        [warehouseDetailId, direction, productId, providerName],
+                } else {
+                    await manager.query(
+                        `INSERT INTO shipping_process_configs
+                         (warehouse_detail_id, product_id, direction, controlled_temp_shipping_used,
+                          container_or_vehicle_type, temp_data_loggers_used, logger_type,
+                          heated_service_required, transportation_provider_name, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+                        [
+                            warehouseDetailId,
+                            productId,
+                            direction,
+                            controlledTempShippingUsed,
+                            containerOrVehicleType,
+                            tempDataLoggersUsed,
+                            loggerType,
+                            heatedServiceRequired,
+                            providerName,
+                            notes,
+                        ],
                     );
-
-                    if (existing && existing.length > 0) {
-                        await manager.query(
-                            `UPDATE shipping_process_configs
-                             SET controlled_temp_shipping_used = $1,
-                                 container_or_vehicle_type = $2,
-                                 temp_data_loggers_used = $3,
-                                 logger_type = $4,
-                                 heated_service_required = $5,
-                                 transportation_provider_name = $6,
-                                 notes = $7,
-                                 updated_at = NOW()
-                             WHERE id = $8`,
-                            [
-                                controlledTempShippingUsed,
-                                containerOrVehicleType,
-                                tempDataLoggersUsed,
-                                loggerType,
-                                heatedServiceRequired,
-                                providerName,
-                                notes,
-                                existing[0].id,
-                            ],
-                        );
-                    } else {
-                        await manager.query(
-                            `INSERT INTO shipping_process_configs
-                             (warehouse_detail_id, product_id, direction, controlled_temp_shipping_used,
-                              container_or_vehicle_type, temp_data_loggers_used, logger_type,
-                              heated_service_required, transportation_provider_name, notes)
-                             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-                            [
-                                warehouseDetailId,
-                                productId,
-                                direction,
-                                controlledTempShippingUsed,
-                                containerOrVehicleType,
-                                tempDataLoggersUsed,
-                                loggerType,
-                                heatedServiceRequired,
-                                providerName,
-                                notes,
-                            ],
-                        );
-                    }
                 }
             }
-        });
-
-        this.logger.log('Approved carrier data extraction completed successfully');
+        }
     }
 
     /**
@@ -4115,11 +4285,24 @@ export class ProductService {
 
     private async fetchDocumentByMlJobId(mlJobId: string, manager: any): Promise<any> {
         const documents = await manager.query(
-            `SELECT filename, storage_uri
-             FROM mpd_documents
-             WHERE ml_job_id = $1
-               AND deleted_at IS NULL
-               AND ml_job_status = 'PENDING'
+            `SELECT filename, storage_uri, created_at
+             FROM (
+                 SELECT filename, storage_uri, created_at
+                 FROM mpd_documents
+                 WHERE ml_job_id = $1
+                   AND deleted_at IS NULL
+                 UNION ALL
+                 SELECT filename, storage_uri, created_at
+                 FROM approved_carrier_documents
+                 WHERE ml_job_id = $1
+                   AND deleted_at IS NULL
+                 UNION ALL
+                 SELECT filename, storage_uri, created_at
+                 FROM finished_product_specification_documents
+                 WHERE ml_job_id = $1
+                   AND deleted_at IS NULL
+             ) docs
+             ORDER BY created_at DESC
              LIMIT 1`,
             [mlJobId],
         );
@@ -4212,9 +4395,19 @@ export class ProductService {
         );
 
         const testingRequirements = await manager.query(
-            `SELECT ptr.id, ptr.test_method, ptr.test_description,ptr.test_specifications, ptr.test_revision, ptr.test_validation, ptr.test_validation_approval_date
+            `SELECT ptr.id,
+                    ptr.test_method,
+                    ptr.test_description,
+                    ptr.test_specifications,
+                    ptr.test_revision,
+                    ptr.test_validation,
+                    ptr.test_validation_approval_date,
+                    ptr.extraction_confidence,
+                    ptr.extraction_notes,
+                    ptr.last_extracted_at
              FROM product_testing_requirements ptr
-             WHERE ptr.product_id = $1`,
+             WHERE ptr.product_id = $1
+               AND ptr.deleted_at IS NULL`,
             [productId],
         );
 
@@ -4284,8 +4477,9 @@ export class ProductService {
 
         const approvedCarriers = await manager.query(
             `SELECT id,
-                    warehouse_detail_id,
                     direction,
+                    controlled_temp_shipping_used,
+                    container_or_vehicle_type,
                     temp_data_loggers_used,
                     heated_service_required,
                     transportation_provider_name,
