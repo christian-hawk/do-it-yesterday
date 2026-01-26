@@ -213,19 +213,17 @@ export class ShipmentsController {
         return this.shipmentsService.listSteps(id, (req as any)?.user);
     }
 
-    @Put(':id/steps/:name')
+    @Get(':id/activity')
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Update step status (e.g., Skipped, Completed)' })
-    @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
-    async updateStep(
+    @ApiOperation({ summary: 'Get shipment activity (append-only)' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async listActivity(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
-        @Param('name') name: string,
-        @Body() body: { status: 'Pending' | 'Skipped' | 'Completed' },
         @Req() req: Request,
     ) {
-        await this.shipmentsService.updateStep(id, name, body.status, (req as any)?.user);
-        return this.shipmentsService.listSteps(id, (req as any)?.user);
+        return this.shipmentsService.listShipmentActivity(id, (req as any)?.user);
     }
+
 
     @Get(':id/export')
     @HttpCode(HttpStatus.OK)
@@ -469,9 +467,42 @@ export class ShipmentsController {
         return this.shipmentsService.getSampleRequestFormData(id, (req as any)?.user);
     }
 
-    @Get(':id/sample-request-form/generate-pdf')
+
+
+    @Post(':id/sample-request-form/generate-pdf')
     @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: 'Generate sample request form PDF for shipment products' })
+    @ApiOperation({ summary: 'Generate sample request form PDF for shipment products (using edited form data)' })
+    @ApiBody({
+        schema: {
+            type: 'object',
+            properties: {
+                lotNumber: { type: 'string' },
+                qcAddress: { type: 'string' },
+                approvedByUserId: { type: 'string', format: 'uuid', nullable: true },
+                rows: {
+                    type: 'array',
+                    items: {
+                        type: 'object',
+                        properties: {
+                            productId: { type: 'string', format: 'uuid' },
+                            sampleRequirementId: { type: 'string', format: 'uuid' },
+                            qtyForTesting: { type: 'string' },
+                            qtyForIdTesting: { type: 'string' },
+                            qtyForQc: { type: 'string' },
+                            qtyForRetains: { type: 'string' },
+                            qtyForOtherSamples: { type: 'string' },
+                            noteForTesting: { type: 'string' },
+                            noteForQc: { type: 'string' },
+                            noteForRetains: { type: 'string' },
+                            noteForOtherSamples: { type: 'string' },
+                        },
+                        required: ['productId', 'sampleRequirementId'],
+                    },
+                },
+            },
+            required: ['rows'],
+        },
+    })
     @ApiResponse({
         status: 200,
         description: 'PDF file generated successfully',
@@ -485,12 +516,13 @@ export class ShipmentsController {
         },
     })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
-    async generateSampleRequestPDF(
+    async generateSampleRequestPDFWithEditedData(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Body() body: any,
         @Res() res: Response,
         @Req() req: Request,
     ) {
-        return this.shipmentsService.generateSampleRequestPDF(id, res, (req as any)?.user);
+        return this.shipmentsService.generateSampleRequestPDFWithEditedData(id, body, res, (req as any)?.user);
     }
 
     // ==================== TEST REQUEST FORM ENDPOINTS ====================
@@ -551,8 +583,9 @@ export class ShipmentsController {
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() body: { batchNumber: string; testingOrganizationId: string; testingType: string },
         @Res() res: Response,
+        @Req() req: Request,
     ): Promise<void> {
-        return this.shipmentsService.generateTestRequestPdf(shipmentId, productId, body, res);
+        return this.shipmentsService.generateTestRequestPdf(shipmentId, productId, body, res, (req as any)?.user);
     }
 
     @Get(':id/test-request-template-config')
@@ -577,6 +610,19 @@ export class ShipmentsController {
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
     ) {
         return this.shipmentsService.getClientContacts(shipmentId);
+    }
+
+    @Get(':id/client-users')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get client users (with access) for shipment customer' })
+    @ApiResponse({ status: 200, description: 'Client users retrieved successfully' })
+    @ApiResponse({ status: 404, description: 'Shipment or customer not found' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getClientUsers(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getClientUsers(shipmentId, (req as any)?.user);
     }
 
     @Post(':id/products/:productId/generate-test-request-pdf-v2')
@@ -627,6 +673,20 @@ export class ShipmentsController {
         @Req() req: Request,
     ) {
         return this.shipmentsService.generateOverviewPDF(id, overviewData, res, (req as any)?.user);
+    }
+
+    @Get(':id/products/:productId/packaging-inspection-form/data')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get packaging inspection form data (prefill) for a shipment product' })
+    @ApiResponse({ status: 200, description: 'Returns packaging inspection prefill data' })
+    @ApiResponse({ status: 404, description: 'Product, shipment, or inspection photos not found' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getPackagingInspectionFormData(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('productId', ParseUUIDPipe) productId: string,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getPackagingInspectionFormData(shipmentId, productId, (req as any)?.user);
     }
 
     @Post(':id/products/:productId/generate-packaging-inspection-pdf')

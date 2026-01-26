@@ -10,8 +10,28 @@ import { PdfGeneratorService } from './pdf-generator.service';
 
 interface PackagingInspectionFormData {
     // Section 1: Receiving
+    receivingDate?: string;
     receivingNumber?: string;
+    brandProductNameStrength?: string;
+    itemCode?: string;
+    quantityReceived?: string;
+    damages?: string;
+    sampleIncludingRetains?: string;
     quantityAvailableForDisposition?: string;
+
+    // Section 2: Product Inspection (container fields)
+    dinNpnPrimary?: string;
+    dinNpnSecondary?: string;
+    dinNpnInsert?: string;
+    dinNpnFrenchInsert?: string;
+    lotNumberPrimary?: string;
+    lotNumberSecondary?: string;
+    lotNumberInsert?: string;
+    lotNumberFrenchInsert?: string;
+    expiryDatePrimary?: string;
+    expiryDateSecondary?: string;
+    expiryDateInsert?: string;
+    expiryDateFrenchInsert?: string;
 
     // Section 2: Product Inspection
     productVisualInspectionAcceptable?: string;
@@ -20,6 +40,11 @@ interface PackagingInspectionFormData {
     inspectionDate?: string;
 
     // Section 3: Packaging Component
+    primaryFrontLabelCode?: string;
+    primaryBackLabelCode?: string;
+    secondaryCartonCode?: string;
+    insertCodeOnInsert?: string;
+    insertCodeOnFrenchInsert?: string;
     packagingInspectedBy?: string;
     packagingInspectionDate?: string;
 
@@ -29,7 +54,17 @@ interface PackagingInspectionFormData {
     approvedBy?: string;
     signatureReason?: string;
     recordApprovalDate?: string;
+
+    inspectedByUserId?: string;
+    packagingInspectedByUserId?: string;
+    approvedByUserId?: string;
 }
+
+type PackagingInspectionSignatures = {
+    inspectedBy?: SignatureDataForPdfDto | null;
+    packagingInspectedBy?: SignatureDataForPdfDto | null;
+    approvedBy?: SignatureDataForPdfDto | null;
+};
 
 @Injectable()
 export class PackagingInspectionPdfService {
@@ -46,13 +81,120 @@ export class PackagingInspectionPdfService {
     ) { }
 
     /**
+     * Get packaging inspection form data (prefill)
+     */
+    async getPackagingInspectionFormData(shipmentId: string, productId: string): Promise<Record<string, any>> {
+        const product = await this.productRepository.findOne({
+            where: { id: productId },
+        });
+
+        if (!product) {
+            throw new NotFoundException(`Product with ID "${productId}" not found`);
+        }
+
+        const receivingInspectionDoc = await this.shipmentDocumentsRepository.findOne({
+            where: {
+                shipmentId,
+                type: 'ReceivingInspectionForm',
+            } as any,
+        });
+
+        let quantityReceived = 'N/A';
+        let receivingNumber = 'N/A';
+        if (receivingInspectionDoc) {
+            const receivingParsedFields = await this.documentParsedFieldsRepository.find({
+                where: { documentId: receivingInspectionDoc.id },
+            });
+
+            const quantityField = receivingParsedFields.find(
+                (f) => f.fieldKey === 'product_and_package_details.quantity_received',
+            );
+            quantityReceived = quantityField?.valueText || 'N/A';
+
+            const receivingNumberField = receivingParsedFields.find(
+                (f) => f.fieldKey === 'report_metadata.document_number',
+            );
+            receivingNumber = receivingNumberField?.valueText || 'N/A';
+        }
+
+        const physicalInspectionDocs = await this.shipmentDocumentsRepository
+            .createQueryBuilder('doc')
+            .where('doc.shipmentId = :shipmentId', { shipmentId })
+            .andWhere('doc.type = :type', { type: 'PhysicalInspectionPhoto' })
+            .andWhere('doc.mimeType = :groupType', { groupType: 'image/group' })
+            .getMany();
+
+        if (physicalInspectionDocs.length === 0) {
+            throw new NotFoundException('No physical inspection photos found for this shipment');
+        }
+
+        const documentIds = physicalInspectionDocs.map((doc) => doc.id);
+        const parsedFields = await this.documentParsedFieldsRepository.find({
+            where: documentIds.map((id) => ({ documentId: id })),
+        });
+
+        const shipmentDocs = await this.shipmentDocumentsRepository.find({
+            where: { shipmentId } as any,
+        });
+        const shipmentDocIds = shipmentDocs.map((doc) => doc.id);
+        const shipmentParsedFields = await this.documentParsedFieldsRepository.find({
+            where: shipmentDocIds.map((id) => ({ documentId: id })),
+        });
+
+        const dinField = parsedFields.find((f) => f.fieldKey === 'din');
+        const npnField = parsedFields.find((f) => f.fieldKey === 'npn');
+        const dinNpn = dinField?.valueText || npnField?.valueText || 'N/A';
+
+        const lotNumberFields = shipmentParsedFields.filter(
+            (f) =>
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.acceptedValueText || f.valueText),
+        );
+        const lotNumbers = [...new Set(lotNumberFields.map((f) => f.acceptedValueText || f.valueText))].filter(Boolean);
+        const lotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+
+        const expiryDateField = parsedFields.find((f) => f.fieldKey === 'expiry_date');
+        const expiryDate = expiryDateField?.valueText || expiryDateField?.valueDate?.toString() || 'N/A';
+
+        const labelCodeField = parsedFields.find((f) => f.fieldKey === 'label_code');
+        const labelCode = labelCodeField?.valueText || 'N/A';
+
+        const today = new Date().toISOString().split('T')[0];
+
+        const templateData = this.buildTemplateData(
+            product,
+            {
+                receivingDate: today,
+                quantityReceived,
+                damages: '0',
+                sampleIncludingRetains: '0',
+                dinNpnPrimary: dinNpn,
+                lotNumberPrimary: lotNumber,
+                expiryDatePrimary: expiryDate,
+                primaryFrontLabelCode: labelCode,
+                primaryBackLabelCode: labelCode,
+            },
+            {
+                quantityReceived,
+                dinNpn,
+                lotNumber,
+                expiryDate,
+                labelCode,
+                receivingNumber
+            },
+        );
+
+        return templateData;
+    }
+
+    /**
      * Generate packaging inspection HTML
      */
     async generatePackagingInspectionHTML(
         shipmentId: string,
         productId: string,
         formData: PackagingInspectionFormData,
-        signatureData: SignatureDataForPdfDto | null = null,
+        signatures: PackagingInspectionSignatures | null = null,
     ): Promise<string> {
         // Fetch product details
         const product = await this.productRepository.findOne({
@@ -70,27 +212,23 @@ export class PackagingInspectionPdfService {
             } as any,
         });
 
-        let receivingDate = 'N/A';
         let quantityReceived = 'N/A';
+        let receivingNumber = 'N/A';
 
         if (receivingInspectionDoc) {
             const receivingParsedFields = await this.documentParsedFieldsRepository.find({
                 where: { documentId: receivingInspectionDoc.id },
             });
 
-            const dateOfReceiptField = receivingParsedFields.find(
-                (f) => f.fieldKey === 'report_metadata.date_of_receipt',
-            );
-            if (dateOfReceiptField?.valueText) {
-                receivingDate = dateOfReceiptField.valueText;
-            } else if (dateOfReceiptField?.valueDate) {
-                receivingDate = new Date(dateOfReceiptField.valueDate).toLocaleDateString('en-US');
-            }
-
             const quantityField = receivingParsedFields.find(
                 (f) => f.fieldKey === 'product_and_package_details.quantity_received',
             );
             quantityReceived = quantityField?.valueText || 'N/A';
+
+            const receivingNumberField = receivingParsedFields.find(
+                (f) => f.fieldKey === 'report_metadata.document_number',
+            );
+            receivingNumber = receivingNumberField?.valueText || 'N/A';
         }
 
         const physicalInspectionDocs = await this.shipmentDocumentsRepository
@@ -110,12 +248,24 @@ export class PackagingInspectionPdfService {
             where: documentIds.map((id) => ({ documentId: id })),
         });
 
+        const shipmentDocs = await this.shipmentDocumentsRepository.find({
+            where: { shipmentId } as any,
+        });
+        const shipmentDocIds = shipmentDocs.map((doc) => doc.id);
+        const shipmentParsedFields = await this.documentParsedFieldsRepository.find({
+            where: shipmentDocIds.map((id) => ({ documentId: id })),
+        });
+
         const dinField = parsedFields.find((f) => f.fieldKey === 'din');
         const npnField = parsedFields.find((f) => f.fieldKey === 'npn');
         const dinNpn = dinField?.valueText || npnField?.valueText || 'N/A';
 
-        const lotNumberFields = parsedFields.filter((f) => f.fieldKey === 'lot_number' && f.valueText);
-        const lotNumbers = [...new Set(lotNumberFields.map((f) => f.valueText))].filter(Boolean);
+        const lotNumberFields = shipmentParsedFields.filter(
+            (f) =>
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.acceptedValueText || f.valueText),
+        );
+        const lotNumbers = [...new Set(lotNumberFields.map((f) => f.acceptedValueText || f.valueText))].filter(Boolean);
         const lotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
 
         const expiryDateField = parsedFields.find((f) => f.fieldKey === 'expiry_date');
@@ -125,21 +275,29 @@ export class PackagingInspectionPdfService {
         const labelCodeField = parsedFields.find((f) => f.fieldKey === 'label_code');
         const labelCode = labelCodeField?.valueText || 'N/A';
 
-        // Build signature block HTML
-        const signatureBlockHtml = this.pdfGeneratorService.buildSignatureBlockHtml(signatureData);
+        const inspectedBySignatureHtml = this.pdfGeneratorService.buildSignatureBlockHtml(signatures?.inspectedBy || null);
+        const packagingInspectedBySignatureHtml = this.pdfGeneratorService.buildSignatureBlockHtml(
+            signatures?.packagingInspectedBy || null,
+        );
+        const approvedBySignatureHtml = this.pdfGeneratorService.buildSignatureBlockHtml(signatures?.approvedBy || null);
 
         // Build template data
         const templateData = this.buildTemplateData(product, formData, {
-            receivingDate,
             quantityReceived,
             dinNpn,
             lotNumber,
             expiryDate,
             labelCode,
+            receivingNumber,
         });
 
         // Build HTML template
-        const html = this.buildHtmlTemplate(templateData, signatureBlockHtml);
+        const html = this.buildHtmlTemplate(
+            templateData,
+            inspectedBySignatureHtml,
+            packagingInspectedBySignatureHtml,
+            approvedBySignatureHtml,
+        );
 
         return html;
     }
@@ -151,32 +309,38 @@ export class PackagingInspectionPdfService {
         product: ProductEntity,
         formData: PackagingInspectionFormData,
         parsedData: {
-            receivingDate: string;
             quantityReceived: string;
             dinNpn: string;
             lotNumber: string;
             expiryDate: string;
             labelCode: string;
+            receivingNumber?: string;
         },
     ): Record<string, any> {
         const productName = product.productName || 'N/A';
         const sizeWithUnit =
             product.size && product.sizeUnit ? `${product.size}${product.sizeUnit}` : product.size || 'N/A';
         const strength = product.dosageStrength || 'N/A';
-        const brandProductNameStrength = `${productName}, ${sizeWithUnit}, ${strength}`;
+        const brandProductNameStrength = formData.brandProductNameStrength || `${productName}, ${sizeWithUnit}, ${strength}`;
 
-        const itemCode = product.clientProductNumber || 'N/A';
+        const itemCode = formData.itemCode || product.clientProductNumber || 'N/A';
 
-        const quantityReceivedNum = Number.parseFloat(parsedData.quantityReceived) || 0;
-        const damagesNum = 0;
-        const quantityAvailableForDisposition = quantityReceivedNum - damagesNum;
+        const quantityReceivedValue = formData.quantityReceived || parsedData.quantityReceived;
+        const damagesValue = formData.damages ?? '0';
+        const sampleIncludingRetainsValue = formData.sampleIncludingRetains ?? '0';
+        const quantityReceivedNum = Number.parseFloat(quantityReceivedValue) || 0;
+        const damagesNum = Number.parseFloat(damagesValue) || 0;
+        const samplesNum = Number.parseFloat(sampleIncludingRetainsValue) || 0;
+        const quantityAvailableForDisposition =
+            formData.quantityAvailableForDisposition ?? (quantityReceivedNum - (damagesNum + samplesNum)).toString();
 
         return {
-            receivingDate: parsedData.receivingDate,
-            receivingNumber: formData.receivingNumber || 'N/A',
-            quantityReceived: parsedData.quantityReceived,
-            damages: '0',
-            quantityAvailableForDisposition: quantityAvailableForDisposition.toString(),
+            receivingDate: formData.receivingDate || new Date().toISOString().split('T')[0],
+            receivingNumber: formData.receivingNumber || parsedData.receivingNumber || 'N/A',
+            quantityReceived: quantityReceivedValue,
+            damages: damagesValue,
+            sampleIncludingRetains: sampleIncludingRetainsValue,
+            quantityAvailableForDisposition,
             brandProductNameStrength,
             itemCode,
 
@@ -188,22 +352,25 @@ export class PackagingInspectionPdfService {
             inspectionDate: formData.inspectionDate || 'N/A',
 
             // Section 2: Product Inspection (from database)
-            dinNpnPrimary: parsedData.dinNpn,
-            dinNpnSecondary: 'N/A',
-            dinNpnInsert: 'N/A',
-            dinNpnFrenchInsert: 'N/A',
-            lotNumberPrimary: parsedData.lotNumber,
-            lotNumberSecondary: 'N/A',
-            lotNumberInsert: 'N/A',
-            lotNumberFrenchInsert: 'N/A',
-            expiryDatePrimary: parsedData.expiryDate,
+            dinNpnPrimary: formData.dinNpnPrimary || parsedData.dinNpn,
+            dinNpnSecondary: formData.dinNpnSecondary || 'N/A',
+            dinNpnInsert: formData.dinNpnInsert || 'N/A',
+            dinNpnFrenchInsert: formData.dinNpnFrenchInsert || 'N/A',
+            lotNumberPrimary: formData.lotNumberPrimary || parsedData.lotNumber,
+            lotNumberSecondary: formData.lotNumberSecondary || 'N/A',
+            lotNumberInsert: formData.lotNumberInsert || 'N/A',
+            lotNumberFrenchInsert: formData.lotNumberFrenchInsert || 'N/A',
+            expiryDatePrimary: formData.expiryDatePrimary || parsedData.expiryDate,
+            expiryDateSecondary: formData.expiryDateSecondary || 'N/A',
+            expiryDateInsert: formData.expiryDateInsert || 'N/A',
+            expiryDateFrenchInsert: formData.expiryDateFrenchInsert || 'N/A',
 
             // Section 3: Packaging Component (from database and form with defaults)
-            primaryFrontLabelCode: parsedData.labelCode,
-            primaryBackLabelCode: parsedData.labelCode,
-            secondaryCartonCode: 'N/A',
-            insertCodeOnInsert: 'N/A',
-            insertCodeOnFrenchInsert: 'N/A',
+            primaryFrontLabelCode: formData.primaryFrontLabelCode || parsedData.labelCode,
+            primaryBackLabelCode: formData.primaryBackLabelCode || parsedData.labelCode,
+            secondaryCartonCode: formData.secondaryCartonCode || 'N/A',
+            insertCodeOnInsert: formData.insertCodeOnInsert || 'N/A',
+            insertCodeOnFrenchInsert: formData.insertCodeOnFrenchInsert || 'N/A',
             packagingInspectedBy: formData.packagingInspectedBy || 'N/A',
             packagingInspectionDate: formData.packagingInspectionDate || 'N/A',
 
@@ -214,7 +381,8 @@ export class PackagingInspectionPdfService {
             meetsUniqueIdentifierCertificateNo: formData.meetsUniqueIdentifierCertificate === 'No' ? 'x' : '',
             approvedBy: formData.approvedBy || 'N/A',
             signatureReason: formData.signatureReason || 'N/A',
-            recordApprovalDate: this.pdfGeneratorService.formatSigningDateTime(new Date()) || 'N/A',
+            recordApprovalDate:
+                formData.recordApprovalDate || this.pdfGeneratorService.formatSigningDateTime(new Date()) || 'N/A',
 
             // Metadata
             generatedDate: new Date().toLocaleDateString('en-US', {
@@ -229,7 +397,12 @@ export class PackagingInspectionPdfService {
     /**
      * Build HTML template
      */
-    private buildHtmlTemplate(data: Record<string, any>, signatureBlockHtml: string): string {
+    private buildHtmlTemplate(
+        data: Record<string, any>,
+        inspectedBySignatureHtml: string,
+        packagingInspectedBySignatureHtml: string,
+        approvedBySignatureHtml: string,
+    ): string {
         return `
 <!DOCTYPE html>
 <html>
@@ -493,9 +666,9 @@ export class PackagingInspectionPdfService {
             <tr>
                 <td>Expiry Date As Shown:</td>
                 <td>${data.expiryDatePrimary || ''}</td>
-                <td>N/A</td>
-                <td>N/A</td>
-                <td>N/A</td>
+                <td>${data.expiryDateSecondary || 'N/A'}</td>
+                <td>${data.expiryDateInsert || 'N/A'}</td>
+                <td>${data.expiryDateFrenchInsert || 'N/A'}</td>
             </tr>
         </tbody>
     </table>
@@ -504,6 +677,7 @@ export class PackagingInspectionPdfService {
         <div class="sig-left">
             <span class="field-label">Inspected by:</span>
             <span class="field-value">${data.inspectedBy || ''}</span>
+            ${inspectedBySignatureHtml ? `<div style="margin-top: 8px;">${inspectedBySignatureHtml}</div>` : ''}
         </div>
         <div class="sig-right">
             <span class="field-label">Date:</span>
@@ -523,20 +697,21 @@ export class PackagingInspectionPdfService {
     </div>
     <div class="field-row">
         <span class="field-label">Secondary Carton Code:</span>
-        <span class="field-value">N/A</span>
+        <span class="field-value">${data.secondaryCartonCode || 'N/A'}</span>
     </div>
     <div class="field-row">
         <span class="field-label">Insert Code on Insert:</span>
-        <span class="field-value">N/A</span>
+        <span class="field-value">${data.insertCodeOnInsert || 'N/A'}</span>
     </div>
     <div class="field-row">
         <span class="field-label">Insert Code on French Insert:</span>
-        <span class="field-value">N/A</span>
+        <span class="field-value">${data.insertCodeOnFrenchInsert || 'N/A'}</span>
     </div>
     <div class="signature-section">
         <div class="sig-left">
             <span class="field-label">Inspected by:</span>
             <span class="field-value">${data.packagingInspectedBy || ''}</span>
+            ${packagingInspectedBySignatureHtml ? `<div style="margin-top: 8px;">${packagingInspectedBySignatureHtml}</div>` : ''}
         </div>
         <div class="sig-right">
             <span class="field-label">Date:</span>
@@ -556,7 +731,8 @@ export class PackagingInspectionPdfService {
     <div class="signature-section" style="margin-top: 20px;">
         <div class="sig-left">
             <span class="field-label">Approved by:</span>
-            <span class="field-value">${signatureBlockHtml}</span>
+            <span class="field-value">${data.approvedBy || ''}</span>
+            ${approvedBySignatureHtml ? `<div style="margin-top: 8px;">${approvedBySignatureHtml}</div>` : ''}
         </div>
         <div class="sig-right">
             <span class="field-label">Date:</span>

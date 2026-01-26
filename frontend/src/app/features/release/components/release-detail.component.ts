@@ -22,6 +22,7 @@ import { ValidationService } from '@/app/shared/services/validation.service';
 import { ValidationIssue, ValidationSummary } from '@/app/shared/interfaces/validation.interface';
 import { DynamicTestRequestDialogComponent } from '@/app/shared/components/dialogs/dynamic-test-request-dialog.component';
 import { PackagingInspectionDialogComponent } from '@/app/shared/components/dialogs/packaging-inspection-dialog.component';
+import { GenerateSampleRequestDialogComponent } from '@/app/shared/components/dialogs/generate-sample-request-dialog.component';
 import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
 import { MessageService } from 'primeng/api';
 
@@ -1310,7 +1311,100 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 4: Disposition Summary -->
+                    <!-- Tab 4: Activity -->
+                    <p-tabPanel header="Activity">
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-lg font-semibold">Activity</h3>
+                                    <p class="text-sm text-neutral-600">Timeline of shipment events (uploads, parsing, reviews, generated PDFs).</p>
+                                </div>
+                                <button
+                                    class="text-sm px-3 py-2 rounded border border-neutral-250 hover:bg-neutral-50 disabled:opacity-50"
+                                    (click)="loadActivity()"
+                                    [disabled]="isLoadingActivity">
+                                    {{ isLoadingActivity ? 'Refreshing…' : 'Refresh' }}
+                                </button>
+                            </div>
+
+                            <div *ngIf="activityError" class="mb-4 border border-red-200 bg-red-50 text-red-800 rounded p-3 text-sm">
+                                {{ activityError }}
+                            </div>
+
+                            <div *ngIf="isLoadingActivity" class="text-sm text-neutral-600">
+                                Loading activity…
+                            </div>
+
+                            <div *ngIf="!isLoadingActivity && (!activity || activity.length === 0)" class="text-sm text-neutral-600">
+                                No activity recorded yet.
+                            </div>
+
+                            <div *ngIf="!isLoadingActivity && activity && activity.length" class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-neutral-200">
+                                    <thead class="bg-neutral-50">
+                                        <tr>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider">#</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider">Activity</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider">Status</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider">Completed</th>
+                                            <th class="px-4 py-3 text-left text-xs font-medium text-neutral-700 uppercase tracking-wider">Executed By</th>
+                                            <th class="px-4 py-3 text-right text-xs font-medium text-neutral-700 uppercase tracking-wider">Document</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-neutral-200">
+                                        <tr *ngFor="let a of activity; let i = index" class="hover:bg-neutral-25 transition-colors">
+                                            <td class="px-4 py-3 text-sm text-neutral-700">{{ a.order ?? (i + 1) }}</td>
+                                            <td class="px-4 py-3">
+                                                <div class="text-sm font-medium text-neutral-900">{{ a.name || '—' }}</div>
+                                            </td>
+                                            <td class="px-4 py-3">
+                                                <span class="text-xs px-2 py-1 rounded-full font-medium"
+                                                      [ngClass]="{
+                                                          'bg-green-100 text-green-800': a.status === 'COMPLETED',
+                                                          'bg-red-100 text-red-800': a.status === 'FAILED',
+                                                          'bg-yellow-100 text-yellow-800': a.status === 'SKIPPED',
+                                                          'bg-neutral-100 text-neutral-700': a.status !== 'COMPLETED' && a.status !== 'FAILED' && a.status !== 'SKIPPED'
+                                                      }">
+                                                    {{ a.status || '—' }}
+                                                </span>
+                                            </td>
+                                            <td class="px-4 py-3 text-sm text-neutral-700">
+                                                {{ a.completedAt ? (a.completedAt | date: 'medium') : '—' }}
+                                            </td>
+                                            <td class="px-4 py-3 text-sm text-neutral-700">
+                                                {{ a.executedByName || a.executedByEmail || '—' }}
+                                            </td>
+                                            <td class="px-4 py-3 text-right">
+                                                <ng-container *ngIf="a.signedUrl; else noDoc">
+                                                <!--
+                                                    <a
+                                                        class="text-sm text-blue-600 hover:text-blue-800 underline"
+                                                        [href]="a.signedUrl"
+                                                        target="_blank"
+                                                        rel="noopener noreferrer">
+                                                        View
+                                                    </a>
+                                                    <span class="text-neutral-400 px-2">|</span>
+                                                    -->
+                                                    <a
+                                                        class="text-sm text-blue-600 hover:text-blue-800 underline"
+                                                        [href]="a.signedUrl"
+                                                        download>
+                                                        Download
+                                                    </a>
+                                                </ng-container>
+                                                <ng-template #noDoc>
+                                                    <span class="text-sm text-neutral-400">—</span>
+                                                </ng-template>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </p-tabPanel>
+
+                    <!-- Tab 5: Disposition Summary -->
                     <p-tabPanel header="Disposition Summary">
                         <!-- Aggregated Disposition View -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6" *ngIf="disposition">
@@ -1361,7 +1455,7 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 5: Validation & Export -->
+                    <!-- Tab 6: Validation & Export -->
                     <p-tabPanel header="Validation & Export">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
@@ -1375,26 +1469,9 @@ interface ShipmentDetail {
                             <div class="text-sm">Updated: {{ s.updatedAt || s.createdAt | date: 'medium' }}</div>
                         </div>
 
-                        <!-- Steps Panel -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-2">Steps</h3>
-                            <div class="space-y-2">
-                                <div *ngFor="let st of steps" class="flex items-center justify-between text-sm">
-                                    <div>
-                                        <span class="font-medium">{{ st.order }}. {{ st.name }}</span>
-                                        <span class="ms-2 px-2 py-0.5 rounded-full" [ngClass]="{
-                                            'bg-green-100 text-green-800': st.status==='Completed',
-                                            'bg-neutral-100 text-neutral-800': st.status==='Pending',
-                                            'bg-yellow-100 text-yellow-800': st.status==='Skipped'
-                                        }">{{ st.status }}</span>
-                                    </div>
-                                    <div class="flex gap-2" [canAccess]="'update'" [canAccessSubject]="'shipments'">
-                                        <button class="text-xs px-2 py-1 rounded border" (click)="updateStep(st.name, 'Completed')">Complete</button>
-                                        <button class="text-xs px-2 py-1 rounded border" (click)="updateStep(st.name, 'Skipped')">Skip</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="mt-4 flex items-center gap-2">
+                            <h3 class="text-lg font-semibold mb-2">Export</h3>
+                            <div class="mt-2 flex items-center gap-2">
                                 <button class="bg-neutral-800 text-white px-3 py-2 rounded disabled:opacity-50" (click)="exportCsv()" [disabled]="!canExport">
                                     Export CSV
                                 </button>
@@ -1674,8 +1751,21 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
     tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
     disposition: any = null;
-    steps: Array<{ name: string; status: string; order: number }> = [];
     canExport = false;
+
+    activity: Array<{
+        id: string;
+        name: string;
+        status: string;
+        order?: number;
+        completedAt?: string | Date | null;
+        executedByEmail?: string | null;
+        executedByName?: string | null;
+        signedUrl?: string | null;
+        storageUri?: string | null;
+    }> = [];
+    isLoadingActivity = false;
+    activityError: string | null = null;
 
     // Receiving Report specific
     pendingReceivingReportFile: File | null = null;
@@ -1870,6 +1960,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     ngOnInit(): void {
         this.id = this.route.snapshot.paramMap.get('id') || '';
         this.load();
+        this.loadActivity();
         this.loadDocumentProvision();
         this.loadAvailableDocumentsForComparison();
         this.startPolling();
@@ -2161,8 +2252,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 }
             });
 
-            // Steps are now included in the response
-            this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
             // Enable export when progress is 100%
             this.canExport = this.getProgressPercent() === 100;
         });
@@ -2172,6 +2261,24 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (includeDisposition) {
             this.http.get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/disposition`).subscribe((r) => (this.disposition = r?.data));
         }
+    }
+
+    loadActivity(): void {
+        this.isLoadingActivity = true;
+        this.activityError = null;
+
+        this.http.get<{ data: any[] }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/activity`).subscribe({
+            next: (res) => {
+                const maybeArray: any = (res as any);
+                this.activity = Array.isArray(maybeArray) ? maybeArray : Array.isArray((res as any)?.data) ? (res as any).data : [];
+                this.isLoadingActivity = false;
+            },
+            error: (err: any) => {
+                const msg = err?.error?.message || err?.message || 'Failed to load activity.';
+                this.activityError = msg;
+                this.isLoadingActivity = false;
+            },
+        });
     }
 
     save(): void {
@@ -2272,16 +2379,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     objectEntries(obj: any): Array<{ key: string; value: any }> {
         return Object.entries(obj || {}).map(([key, value]) => ({ key, value }));
-    }
-
-    updateStep(name: string, status: 'Pending' | 'Skipped' | 'Completed'): void {
-        this.http
-            .put<{ data: any[] }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/steps/${encodeURIComponent(name)}`, { status })
-            .subscribe((res) => {
-                this.steps = Array.isArray(res.data) ? res.data : [];
-                // Reload to update progress
-                this.load();
-            });
     }
 
     exportCsv(): void {
@@ -2475,6 +2572,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             if (this.hasProcessingDocuments()) {
                 // Only poll shipment endpoint during processing, skip heavy disposition endpoint
                 this.load(false);
+                this.loadActivity();
             }
         }, 5000);
     }
@@ -3105,65 +3203,19 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         this.generatingSampleRequest = true;
 
-        this.http.get(`${APP_CONFIG.apiUrl}/shipments/${this.shipment.id}/sample-request-form/generate-pdf`, {
-            responseType: 'blob'
-        }).subscribe({
-            next: (blob: Blob) => {
-                // Open PDF in new tab instead of directly downloading
-                const url = window.URL.createObjectURL(blob);
-                const newWindow = window.open(url, '_blank');
+        const dialogRef = this.primeDialogService.open(GenerateSampleRequestDialogComponent, {
+            header: 'Generate Sample Request Form',
+            width: '1100px',
+            contentStyle: { 'max-height': '85vh', overflow: 'auto' },
+            data: {
+                shipmentId: this.shipment.id,
+            },
+        });
 
-                if (newWindow) {
-                    // Clean up the URL after a delay to allow the browser to load it
-                    setTimeout(() => {
-                        window.URL.revokeObjectURL(url);
-                    }, 100);
-
-                    this.dialogService.success(
-                        'Sample request form PDF generated successfully. It will open in a new tab.',
-                        'Success'
-                    );
-                } else {
-                    // Fallback to download if popup was blocked
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = `sample-request-form-${this.shipment?.id}-${new Date().toISOString().split('T')[0]}.pdf`;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    window.URL.revokeObjectURL(url);
-
-                    this.dialogService.success(
-                        'Sample request form PDF generated and downloaded successfully',
-                        'Success'
-                    );
-                }
-
+        dialogRef.onClose.subscribe({
+            next: () => {
                 this.generatingSampleRequest = false;
             },
-            error: async (error: any) => {
-                console.error('Error generating sample request PDF:', error);
-                this.generatingSampleRequest = false;
-
-                let errorMessage = 'Failed to generate sample request PDF. Please try again.';
-
-                // When responseType is 'blob', errors come back as blobs and need to be parsed
-                if (error?.error instanceof Blob) {
-                    try {
-                        const text = await error.error.text();
-                        const errorJson = JSON.parse(text);
-                        if (errorJson?.message) {
-                            errorMessage = errorJson.message;
-                        }
-                    } catch (e) {
-                        console.error('Failed to parse error blob:', e);
-                    }
-                } else if (error?.error?.message) {
-                    errorMessage = error.error.message;
-                }
-
-                await this.dialogService.error(errorMessage, 'Generation Failed');
-            }
         });
     }
 
@@ -3616,9 +3668,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
                     this.fieldsAccepted[d.id] = fields.length > 0 && fields.every((f: any) => f.isAccepted);
                 });
-
-                // Steps are now included in the response
-                this.steps = Array.isArray((this.shipment as any).steps) ? (this.shipment as any).steps : [];
                 this.canExport = this.getProgressPercent() === 100;
             }
         } catch (error: any) {
@@ -3939,7 +3988,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // Can cancel if document is Pending (waiting to start) or Processing/Parsing (in progress)
         const canCancel = parseStatus === 'Pending' || parseStatus === 'Parsing' ||
-               mlJobStatus === 'PENDING' || mlJobStatus === 'RUNNING';
+            mlJobStatus === 'PENDING' || mlJobStatus === 'RUNNING';
 
         console.log(`[Cancel Debug] canCancel: ${canCancel}`);
         return canCancel;
