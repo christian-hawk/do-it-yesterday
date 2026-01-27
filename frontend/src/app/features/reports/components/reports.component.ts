@@ -273,11 +273,6 @@ export class ReportsComponent {
                     description: 'ML pipeline performance',
                     route: 'document-processing',
                 },
-                {
-                    title: 'Confirmatory Testing',
-                    description: 'Annual testing schedules',
-                    route: '../confirmatory-testing',
-                },
             ],
         },
         {

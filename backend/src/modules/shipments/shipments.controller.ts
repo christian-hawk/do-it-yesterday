@@ -9,6 +9,7 @@ import {
     ParseUUIDPipe,
     Post,
     Put,
+    Query,
     Req,
     Res,
     UploadedFile,
@@ -682,5 +683,33 @@ export class ShipmentsController {
         @Req() req?: any,
     ): Promise<void> {
         return this.shipmentsService.generatePackagingInspectionPdf(shipmentId, productId, formData, res, req?.user);
+    }
+
+    // ==================== DEVIATION DETECTION ENDPOINTS ====================
+
+    @Get(':id/deviation-detection')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get deviation detection results for a shipment' })
+    @ApiResponse({ status: 200, description: 'Returns deviation detection results' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getDeviationDetection(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Query('type') analysisType: 'mentions' | 'cross_document' | undefined,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getDeviationDetection(id, analysisType, (req as any)?.user);
+    }
+
+    @Post(':id/deviation-detection/analyze')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Force re-analyze deviation detection for a shipment' })
+    @ApiResponse({ status: 200, description: 'Returns new deviation detection results' })
+    @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
+    async analyzeDeviations(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Query('type') analysisType: 'mentions' | 'cross_document' = 'cross_document',
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.forceAnalyzeDeviations(id, analysisType, (req as any)?.user);
     }
 }

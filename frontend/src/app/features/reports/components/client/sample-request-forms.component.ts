@@ -272,16 +272,6 @@ interface SampleRequestForm {
                                             pTooltip="Download PDF"
                                             (click)="downloadPdf(form)"
                                         />
-                                        @if (form.status === 'generated') {
-                                            <p-button
-                                                icon="pi pi-send"
-                                                severity="info"
-                                                variant="text"
-                                                size="small"
-                                                pTooltip="Send Form"
-                                                (click)="sendForm(form)"
-                                            />
-                                        }
                                     </div>
                                 </td>
                             </tr>
