@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ReactiveFormsModule, FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { HttpClient } from '@angular/common/http';
@@ -10,6 +11,8 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Textarea } from 'primeng/inputtextarea';
 import { ShipmentService } from '@/app/core/services/shipment.service';
 import { APP_CONFIG } from '@environments/environment';
+import { ClientRecordsService } from '@/app/core/services/client-records.service';
+import { MultiSelectModule } from 'primeng/multiselect';
 
 interface SampleRequirementRowVm {
     productId: string;
@@ -36,7 +39,7 @@ interface ClientUserOption {
 @Component({
     selector: 'qc-generate-sample-request-dialog',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule, MultiSelectModule],
     template: `
         <div class="space-y-4" style="min-width: 980px; max-width: 1200px;">
             <div *ngIf="loading" class="text-center py-8">
@@ -55,14 +58,50 @@ interface ClientUserOption {
                     </div>
                 </div>
 
+                <div class="mt-3" *ngIf="emailComposerOpen">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
+                    <p-multiSelect
+                        class="w-full"
+                        [options]="recipientOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        [(ngModel)]="selectedRecipientEmails"
+                        name="sampleRequestRecipients"
+                        placeholder="Select one or more contacts"
+                        [disabled]="loadingRecipients"
+                        display="chip"
+                        appendTo="body"
+                    ></p-multiSelect>
+                </div>
+
+                <div class="mt-3" *ngIf="emailComposerOpen">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Email message (optional)</label>
+                    <textarea
+                        pInputTextarea
+                        class="w-full"
+                        rows="3"
+                        [(ngModel)]="emailMessage"
+                        placeholder="Add an optional message to include in the email"
+                    ></textarea>
+                </div>
+
                 <div class="flex justify-end gap-2 mt-2">
                     <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="onCancel()" />
+                    <p-button
+                        label="Send Email"
+                        icon="pi pi-envelope"
+                        severity="primary"
+                        (onClick)="onSendEmailClick()"
+                        [loading]="sendingEmail"
+                        [disabled]="!form || sendingEmail || finalizingDownload"
+                    />
                     <p-button
                         label="Download"
                         icon="pi pi-download"
                         severity="success"
-                        (onClick)="downloadPdf()"
-                        [disabled]="!pdfBlob"
+                        (onClick)="finalizeAndDownloadPdf()"
+                        [loading]="finalizingDownload"
+                        [disabled]="!form || finalizingDownload || sendingEmail"
                     />
                 </div>
             </ng-container>
@@ -124,7 +163,7 @@ interface ClientUserOption {
 
                     <div class="border border-gray-200 rounded-lg overflow-hidden">
                         <div class="bg-gray-50 border-b border-gray-200 p-3 font-semibold text-sm">Products & Sample Requirements</div>
-                        <div class="max-h-[50vh] overflow-y-auto">
+                        <div>
                             <div formArrayName="rows" class="divide-y divide-gray-200">
                                 <ng-container *ngFor="let rowCtrl of rows.controls; let i = index">
                                     <div
@@ -229,14 +268,19 @@ interface ClientUserOption {
 export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     private readonly http = inject(HttpClient);
     private readonly shipmentService = inject(ShipmentService);
+    private readonly clientRecordsService = inject(ClientRecordsService);
     private readonly fb = inject(FormBuilder);
     private readonly config = inject(DynamicDialogConfig);
     private readonly ref = inject(DynamicDialogRef);
     private readonly sanitizer = inject(DomSanitizer);
 
     shipmentId = '';
+    clientRecordId: string | null = null;
     loading = false;
     generating = false;
+    finalizingDownload = false;
+    sendingEmail = false;
+    loadingRecipients = false;
     error: string | null = null;
 
     form!: FormGroup;
@@ -244,6 +288,12 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     pdfBlob: Blob | null = null;
     pdfPreviewUrl: SafeResourceUrl | null = null;
     private previewObjectUrl: string | null = null;
+
+    emailMessage = '';
+    emailComposerOpen = false;
+
+    recipientOptions: Array<{ label: string; value: string }> = [];
+    selectedRecipientEmails: string[] = [];
 
     productOptions: Array<{ label: string; value: string }> = [];
     clientUsers: ClientUserOption[] = [];
@@ -262,6 +312,95 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
 
     get rows(): FormArray {
         return this.form.get('rows') as FormArray;
+    }
+
+    private buildPayloadFromForm(): any {
+        const raw = this.form.getRawValue();
+        return {
+            lotNumber: raw.lotNumber,
+            qcAddress: raw.qcAddress,
+            approvedByUserId: raw.approvedByUserId || null,
+            rows: (raw.rows || []).map((r: any) => ({
+                productId: r.productId,
+                sampleRequirementId: r.sampleRequirementId,
+                qtyForTesting: r.qtyForTesting,
+                qtyForIdTesting: r.qtyForIdTesting,
+                qtyForQc: r.qtyForQc,
+                qtyForRetains: r.qtyForRetains,
+                qtyForOtherSamples: r.qtyForOtherSamples,
+                noteForTesting: r.noteForTesting,
+                noteForQc: r.noteForQc,
+                noteForRetains: r.noteForRetains,
+                noteForOtherSamples: r.noteForOtherSamples,
+            })),
+        };
+    }
+
+    async finalizeAndDownloadPdf(): Promise<void> {
+        if (!this.form) {
+            return;
+        }
+
+        this.finalizingDownload = true;
+        this.error = null;
+
+        try {
+            const payload = this.buildPayloadFromForm();
+            const blob = await this.shipmentService.finalizeSampleRequestPdfForDownload(this.shipmentId, payload);
+
+            const url = globalThis.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `sample-request-form-${this.shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`;
+            link.click();
+            globalThis.URL.revokeObjectURL(url);
+
+            setTimeout(() => {
+                this.ref.close(true);
+            }, 100);
+        } catch (err: any) {
+            console.error('Error finalizing sample request PDF for download:', err);
+            this.error = err?.message || 'Failed to finalize PDF for download. Please try again.';
+        } finally {
+            this.finalizingDownload = false;
+        }
+    }
+
+    async onSendEmailClick(): Promise<void> {
+        if (!this.form) {
+            return;
+        }
+
+        if (!this.emailComposerOpen) {
+            this.emailComposerOpen = true;
+            await this.loadRecipientsIfNeeded();
+            return;
+        }
+
+        if (!this.selectedRecipientEmails || this.selectedRecipientEmails.length === 0) {
+            this.error = 'Please select at least one recipient';
+            return;
+        }
+
+        this.sendingEmail = true;
+        this.error = null;
+
+        try {
+            const payload = this.buildPayloadFromForm();
+            await this.shipmentService.finalizeSampleRequestPdfForEmail(this.shipmentId, {
+                ...payload,
+                receiverEmails: this.selectedRecipientEmails,
+                messageBody: this.emailMessage,
+            });
+            setTimeout(() => {
+                this.ref.close(true);
+            }, 100);
+        } catch (err: any) {
+            console.error('Error finalizing sample request PDF for email:', err);
+            this.error = err?.message || 'Failed to send PDF via email. Please try again.';
+        } finally {
+            this.sendingEmail = false;
+        }
     }
 
     get selectedProductId(): string | null {
@@ -297,6 +436,8 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
         try {
             const response = await this.shipmentService.getSampleRequestFormData(this.shipmentId);
             const data = response?.data?.data;
+
+            this.clientRecordId = data?.clientRecordId || null;
 
             const products = data?.products || [];
             const flattenedRows: SampleRequirementRowVm[] = [];
@@ -422,6 +563,54 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
         }
     }
 
+    private async loadRecipientsIfNeeded(): Promise<void> {
+        if (this.loadingRecipients) {
+            return;
+        }
+        if (!this.clientRecordId) {
+            this.recipientOptions = [];
+            return;
+        }
+        if (this.recipientOptions.length > 0) {
+            return;
+        }
+
+        this.loadingRecipients = true;
+        try {
+            const warehouses = await new Promise<any[]>((resolve) => {
+                this.clientRecordsService.getWarehouseDetails(this.clientRecordId as string).subscribe({
+                    next: (res) => resolve(res || []),
+                    error: () => resolve([]),
+                });
+            });
+
+            const seen = new Set<string>();
+            const options: Array<{ label: string; value: string }> = [];
+
+            for (const w of warehouses || []) {
+                const warehouseName = w?.warehouseName || 'Warehouse';
+                const contacts = w?.contacts || [];
+                for (const c of contacts) {
+                    const email = (c?.email || '').trim();
+                    if (!email) continue;
+                    if (seen.has(email)) continue;
+                    seen.add(email);
+
+                    const role = c?.roleDescription ? ` - ${c.roleDescription}` : '';
+                    const fullName = c?.fullName || email;
+                    options.push({
+                        label: `${fullName}${role} (${warehouseName})`,
+                        value: email,
+                    });
+                }
+            }
+
+            this.recipientOptions = options;
+        } finally {
+            this.loadingRecipients = false;
+        }
+    }
+
     async generatePDF(): Promise<void> {
         if (!this.form) {
             return;
@@ -485,22 +674,6 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                     this.loadingClientUsers = false;
                 },
             });
-    }
-
-    downloadPdf(): void {
-        if (!this.pdfBlob) {
-            return;
-        }
-        const url = globalThis.URL.createObjectURL(this.pdfBlob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `sample-request-form-${this.shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`;
-        link.click();
-        globalThis.URL.revokeObjectURL(url);
-
-        setTimeout(() => {
-            this.ref.close(true);
-        }, 100);
     }
 
     private setPreviewFromBlob(blob: Blob): void {

@@ -77,7 +77,8 @@ interface ClientUserOption {
                             severity="success"
                             icon="pi pi-download"
                             (onClick)="downloadPdf()"
-                            [disabled]="!pdfBlob"
+                            [loading]="downloading"
+                            [disabled]="downloading"
                         />
                     </div>
                 </ng-container>
@@ -442,6 +443,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
     loadingFormData = false;
     loadingClientUsers = false;
     generating = false;
+    downloading = false;
     error: string | null = null;
 
     lockedFields: {
@@ -829,7 +831,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 .post(
                     `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/generate-packaging-inspection-pdf`,
                     formData,
-                    { responseType: 'blob' }
+                    { responseType: 'blob', withCredentials: true }
                 )
                 .toPromise();
 
@@ -846,20 +848,69 @@ export class PackagingInspectionDialogComponent implements OnInit {
         }
     }
 
-    downloadPdf(): void {
-        if (!this.pdfBlob) {
+    async downloadPdf(): Promise<void> {
+        if (this.downloading) {
             return;
         }
-        const url = globalThis.URL.createObjectURL(this.pdfBlob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `packaging-inspection-${this.form.get('productId')?.value}-${Date.now()}.pdf`;
-        link.click();
-        globalThis.URL.revokeObjectURL(url);
 
-        setTimeout(() => {
-            this.ref.close(true);
-        }, 100);
+        this.downloading = true;
+        this.error = null;
+
+        try {
+            const raw = this.form.getRawValue();
+            const productId = raw.productId;
+
+            const formData: Record<string, any> = { ...raw };
+            delete formData.productId;
+
+            const inspectedByUser = this.clientUsers.find((u) => u.userId === formData.inspectedByUserId);
+            if (inspectedByUser) {
+                formData.inspectedBy = inspectedByUser.userEmail;
+            }
+            const packagingInspectedByUser = this.clientUsers.find((u) => u.userId === formData.packagingInspectedByUserId);
+            if (packagingInspectedByUser) {
+                formData.packagingInspectedBy = packagingInspectedByUser.userEmail;
+            }
+            const approvedByUser = this.clientUsers.find((u) => u.userId === formData.approvedByUserId);
+            if (approvedByUser) {
+                formData.approvedBy = approvedByUser.userEmail;
+            }
+
+            Object.keys(formData).forEach((key) => {
+                if (formData[key] instanceof Date) {
+                    formData[key] = formData[key].toISOString().split('T')[0];
+                }
+            });
+
+            const response = await this.http
+                .post(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/packaging-inspection-form/download`,
+                    formData,
+                    { responseType: 'blob', withCredentials: true },
+                )
+                .toPromise();
+
+            if (!response) {
+                throw new Error('No PDF returned from server');
+            }
+
+            const blob = new Blob([response], { type: 'application/pdf' });
+            const url = globalThis.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `packaging-inspection-${productId}-${new Date().toISOString().split('T')[0]}.pdf`;
+            link.click();
+            globalThis.URL.revokeObjectURL(url);
+
+            setTimeout(() => {
+                this.ref.close(true);
+            }, 100);
+        } catch (err: any) {
+            console.error('Error finalizing packaging inspection PDF for download:', err);
+            this.error = err?.message || err?.error?.message || 'Failed to download PDF. Please try again.';
+        } finally {
+            this.downloading = false;
+        }
     }
 
     private setPreviewFromBlob(blob: Blob): void {

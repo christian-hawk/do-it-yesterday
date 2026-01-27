@@ -270,7 +270,7 @@ export class ClientRecordsService {
     }
 
     getWarehouseDetails(clientRecordId: string): Observable<WarehouseDetails[]> {
-        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/warehouse-details`).pipe(
+        return this.http.get<any>(`${this.apiUrl}/${clientRecordId}/warehouse-details`, { withCredentials: true }).pipe(
             map((response) => {
                 if (response && response.data) {
                     return response.data;

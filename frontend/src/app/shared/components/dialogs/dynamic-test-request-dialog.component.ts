@@ -1,12 +1,14 @@
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { InputTextModule } from 'primeng/inputtext';
 import { CalendarModule } from 'primeng/calendar';
 import { Textarea } from 'primeng/inputtextarea';
@@ -69,10 +71,12 @@ export interface ClientContact {
     standalone: true,
     imports: [
         CommonModule,
+        FormsModule,
         ReactiveFormsModule,
         DialogModule,
         ButtonModule,
         DropdownModule,
+        MultiSelectModule,
         InputTextModule,
         CalendarModule,
         Textarea,
@@ -85,21 +89,66 @@ export interface ClientContact {
             </div>
 
             <ng-container *ngIf="pdfPreviewUrl; else editState">
-                <div class="border border-gray-200 rounded-lg overflow-hidden">
-                    <div style="height: 80vh;">
-                        <iframe [src]="pdfPreviewUrl" style="width: 100%; height: 100%; border: 0;"></iframe>
+                <div style="height: 80vh; overflow: hidden; display: flex; flex-direction: column;">
+                    <div class="border border-gray-200 rounded-lg overflow-hidden" style="flex: 1 1 auto; min-height: 0;">
+                        <div style="height: 100%; overflow: auto;">
+                            <iframe [src]="pdfPreviewUrl" style="width: 100%; height: 100%; border: 0;"></iframe>
+                        </div>
                     </div>
-                </div>
 
-                <div class="flex justify-end gap-2 mt-2">
-                    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
-                    <p-button
-                        label="Download"
-                        icon="pi pi-download"
-                        severity="success"
-                        (onClick)="downloadPdf()"
-                        [disabled]="!pdfBlob"
-                    />
+                    <div class="mt-3" *ngIf="showEmailComposer">
+                        <div class="mb-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
+                            <p-multiSelect
+                                [options]="recipientOptions"
+                                [(ngModel)]="selectedRecipientEmails"
+                                optionLabel="label"
+                                optionValue="value"
+                                [filter]="true"
+                                [showClear]="true"
+                                [loading]="loadingRecipientContacts"
+                                [disabled]="loadingRecipientContacts || sendingEmail"
+                                display="chip"
+                                placeholder="Select recipients"
+                                styleClass="w-full"
+                                appendTo="body"
+                            ></p-multiSelect>
+                            <small class="text-gray-500" *ngIf="showEmailComposer && recipientOptions.length === 0 && !loadingRecipientContacts">
+                                No contacts with email found for the selected testing laboratory.
+                            </small>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Email message (optional)</label>
+                            <textarea
+                                pInputTextarea
+                                class="w-full"
+                                rows="3"
+                                [formControl]="emailMessageControl"
+                                placeholder="Add an optional message to include in the email"
+                            ></textarea>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 mt-2">
+                        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
+                        <p-button
+                            label="Send Email"
+                            icon="pi pi-envelope"
+                            severity="primary"
+                            (onClick)="sendEmail()"
+                            [loading]="sendingEmail"
+                            [disabled]="sendingEmail || finalizingDownload"
+                        />
+                        <p-button
+                            label="Download"
+                            icon="pi pi-download"
+                            severity="success"
+                            (onClick)="finalizeAndDownloadPdf()"
+                            [loading]="finalizingDownload"
+                            [disabled]="finalizingDownload || sendingEmail"
+                        />
+                    </div>
                 </div>
             </ng-container>
 
@@ -293,7 +342,16 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     templateConfig: TemplateConfig | null = null;
     loadingConfig = false;
     generating = false;
+    finalizingDownload = false;
+    sendingEmail = false;
     error: string | null = null;
+
+    emailMessageControl = new FormControl<string>('');
+
+    showEmailComposer = false;
+    loadingRecipientContacts = false;
+    recipientOptions: Array<{ label: string; value: string }> = [];
+    selectedRecipientEmails: string[] = [];
 
     pdfBlob: Blob | null = null;
     pdfPreviewUrl: SafeResourceUrl | null = null;
@@ -377,18 +435,106 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
         this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl);
     }
 
-    downloadPdf(): void {
-        if (!this.pdfBlob) return;
+    private buildFormDataForRequest(): { productId: string; data: Record<string, any> } {
+        const raw = this.form.getRawValue();
+        const productId = raw?.productId;
+        if (!productId) {
+            throw new Error('Please select a product');
+        }
 
-        const url = globalThis.URL.createObjectURL(this.pdfBlob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `test-request-${Date.now()}.pdf`;
-        link.click();
-        globalThis.URL.revokeObjectURL(url);
+        Object.keys(raw).forEach((key) => {
+            if (raw[key] instanceof Date) {
+                raw[key] = raw[key].toISOString().split('T')[0];
+            }
+        });
 
-        this.cleanupPreviewUrl();
-        this.ref.close(true);
+        return { productId, data: raw };
+    }
+
+    async finalizeAndDownloadPdf(): Promise<void> {
+        this.finalizingDownload = true;
+        this.error = null;
+
+        try {
+            const { productId, data } = this.buildFormDataForRequest();
+            const response = await firstValueFrom(
+                this.http.post(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/test-request-form/download`,
+                    data,
+                    { responseType: 'blob', withCredentials: true },
+                ),
+            );
+
+            if (!response) {
+                throw new Error('No PDF returned from server');
+            }
+
+            const blob = new Blob([response], { type: 'application/pdf' });
+            const url = globalThis.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `test-request-${productId}-${new Date().toISOString().split('T')[0]}.pdf`;
+            link.click();
+            globalThis.URL.revokeObjectURL(url);
+
+            setTimeout(() => {
+                this.cleanupPreviewUrl();
+                this.ref.close(true);
+            }, 100);
+        } catch (err: any) {
+            console.error('Error finalizing test request PDF for download:', err);
+            this.error = err?.message || err?.error?.message || 'Failed to finalize PDF for download. Please try again.';
+        } finally {
+            this.finalizingDownload = false;
+        }
+    }
+
+    async sendEmail(): Promise<void> {
+        this.error = null;
+
+        if (!this.showEmailComposer) {
+            const testerOrganizationId = this.form?.get('testingOrganizationId')?.value;
+            if (!testerOrganizationId) {
+                this.error = 'Please select a testing laboratory before sending email.';
+                return;
+            }
+
+            this.showEmailComposer = true;
+            this.loadRecipientContactsForTesterOrganization(testerOrganizationId);
+            return;
+        }
+
+        if (!Array.isArray(this.selectedRecipientEmails) || this.selectedRecipientEmails.length === 0) {
+            this.error = 'Please select at least one recipient.';
+            return;
+        }
+
+        this.sendingEmail = true;
+
+        try {
+            const { productId, data } = this.buildFormDataForRequest();
+            await firstValueFrom(
+                this.http.post(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/test-request-form/email`,
+                    {
+                        ...data,
+                        receiverEmails: this.selectedRecipientEmails,
+                        messageBody: this.emailMessageControl.value || '',
+                    },
+                    { withCredentials: true },
+                ),
+            );
+
+            setTimeout(() => {
+                this.cleanupPreviewUrl();
+                this.ref.close(true);
+            }, 100);
+        } catch (err: any) {
+            console.error('Error finalizing test request PDF for email:', err);
+            this.error = err?.message || err?.error?.message || 'Failed to send PDF via email. Please try again.';
+        } finally {
+            this.sendingEmail = false;
+        }
     }
 
     private loadTemplateConfig(): void {
@@ -423,6 +569,40 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                     console.error('Error loading template config:', err);
                     this.error = err.error?.message || 'Failed to load template configuration';
                     this.loadingConfig = false;
+                },
+            });
+    }
+
+    private loadRecipientContactsForTesterOrganization(testerOrganizationId: string): void {
+        this.loadingRecipientContacts = true;
+        this.recipientOptions = [];
+        this.selectedRecipientEmails = [];
+
+        this.http
+            .get<{ data: any[] }>(`${APP_CONFIG.apiUrl}/organizations/${testerOrganizationId}/contacts/all`, { withCredentials: true })
+            .subscribe({
+                next: (contacts) => {
+                    const options = (Array.isArray(contacts.data) ? contacts.data : [])
+                        .filter((c: any) => !!c?.email)
+                        .map((c: any) => ({
+                            label: `${c.fullName || c.email}${c.email ? ` (${c.email})` : ''}`,
+                            value: c.email,
+                        }));
+
+                    // De-duplicate by email
+                    const seen = new Set<string>();
+                    this.recipientOptions = options.filter((o) => {
+                        if (seen.has(o.value)) return false;
+                        seen.add(o.value);
+                        return true;
+                    });
+
+                    this.loadingRecipientContacts = false;
+                },
+                error: (err) => {
+                    console.error('Error loading tester organization contacts:', err);
+                    this.error = err?.error?.message || 'Failed to load recipients for the selected testing laboratory';
+                    this.loadingRecipientContacts = false;
                 },
             });
     }
@@ -527,7 +707,8 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
 
         this.http
             .get<{ data: TesterOrganization[] }>(
-                `${APP_CONFIG.apiUrl}/products/${productId}/tester-organizations`
+                `${APP_CONFIG.apiUrl}/products/${productId}/tester-organizations`,
+                { withCredentials: true },
             )
             .subscribe({
                 next: (response) => {
@@ -696,7 +877,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
 
             const response = await firstValueFrom(
                 this.http.post(
-                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/generate-test-request-pdf-v2`,
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/generate-test-request-pdf`,
                     formData,
                     { responseType: 'blob', withCredentials: true },
                 ),

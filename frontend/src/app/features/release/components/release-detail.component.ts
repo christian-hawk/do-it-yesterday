@@ -3207,6 +3207,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             header: 'Generate Sample Request Form',
             width: '1100px',
             contentStyle: { 'max-height': '85vh', overflow: 'auto' },
+            modal: true,
+            maskStyleClass: 'qc-dialog-overlay',
             data: {
                 shipmentId: this.shipment.id,
             },
@@ -3265,7 +3267,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const dialogRef = this.primeDialogService.open(DynamicTestRequestDialogComponent, {
             header: 'Generate Test Request',
             width: '700px',
-            contentStyle: { 'max-height': '80vh', 'overflow': 'visible' },
+            contentStyle: { 'max-height': '80vh', overflow: 'auto' },
             data: {
                 shipmentId: this.shipment.id,
                 batchNumber: batchNumber
