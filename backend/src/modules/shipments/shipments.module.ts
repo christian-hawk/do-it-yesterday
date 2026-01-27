@@ -15,6 +15,7 @@ import {
     DeviationEntity,
     ShipmentAssigneeEntity,
     ShipmentChecklistItemEntity,
+    DeviationDetectionEntity,
 } from './entities';
 import { PdfTemplateEntity } from './entities/pdf-template.entity';
 import { DocumentFieldValidationEntity } from './entities/document-field-validation.entity';
@@ -30,6 +31,7 @@ import { TemplateLoaderService } from './services/template-loader.service';
 import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pdf.service';
 import { PackagingInspectionPdfService } from './services/packaging-inspection-pdf.service';
 import { DocumentComparisonService } from './services/document-comparison.service';
+import { DeviationDetectionService } from './services/deviation-detection.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
@@ -71,6 +73,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
             ContactEntity,
             EntityContactEntity,
             ClientInformationRecordEntity,
+            DeviationDetectionEntity,
         ]),
         HttpModule,
         AuditModule,
@@ -97,6 +100,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
         DynamicTestRequestPdfService,
         PackagingInspectionPdfService,
         DocumentComparisonService,
+        DeviationDetectionService,
         // Validators
         ManufacturerValidator,
         ProductValidator,

@@ -9,6 +9,7 @@ import {
     ParseUUIDPipe,
     Post,
     Put,
+    Query,
     Req,
     Res,
     UploadedFile,
@@ -32,7 +33,7 @@ import { Request, Response } from 'express';
 @UseGuards(JWTAuthGuard, CaslAbilityGuard)
 @ApiBearerAuth()
 export class ShipmentsController {
-    constructor(private readonly shipmentsService: ShipmentsService) { }
+    constructor(private readonly shipmentsService: ShipmentsService) {}
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -223,7 +224,6 @@ export class ShipmentsController {
     ) {
         return this.shipmentsService.listShipmentActivity(id, (req as any)?.user);
     }
-
 
     @Get(':id/export')
     @HttpCode(HttpStatus.OK)
@@ -467,8 +467,6 @@ export class ShipmentsController {
         return this.shipmentsService.getSampleRequestFormData(id, (req as any)?.user);
     }
 
-
-
     @Post(':id/sample-request-form/generate-pdf')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Generate sample request form PDF for shipment products (using edited form data)' })
@@ -578,7 +576,12 @@ export class ShipmentsController {
         @Res() res: Response,
         @Req() req: Request,
     ) {
-        return this.shipmentsService.finalizeSampleRequestPDFWithEditedDataForDownload(id, body, res, (req as any)?.user);
+        return this.shipmentsService.finalizeSampleRequestPDFWithEditedDataForDownload(
+            id,
+            body,
+            res,
+            (req as any)?.user,
+        );
     }
 
     @Post(':id/sample-request-form/email')
@@ -643,7 +646,6 @@ export class ShipmentsController {
         return this.shipmentsService.getTestRequestFormData(id, (req as any)?.user);
     }
 
-
     @Get(':id/test-request-template-config')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Get test request template configuration for shipment customer' })
@@ -651,7 +653,8 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Shipment or template not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async getTestRequestTemplateConfig(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
     ) {
         return this.shipmentsService.getTestRequestTemplateConfig(shipmentId);
     }
@@ -663,7 +666,8 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Shipment or customer not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async getClientContacts(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
     ) {
         return this.shipmentsService.getClientContacts(shipmentId);
     }
@@ -675,7 +679,8 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Shipment or customer not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async getClientUsers(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
         @Req() req: Request,
     ) {
         return this.shipmentsService.getClientUsers(shipmentId, (req as any)?.user);
@@ -706,7 +711,8 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Product, shipment, or template not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async generateTestRequestPdfV2(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() formData: Record<string, any>,
         @Res() res: Response,
@@ -740,7 +746,8 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Product, shipment, or template not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async finalizeTestRequestPdfV2ForDownload(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() formData: Record<string, any>,
         @Res() res: Response,
@@ -769,9 +776,16 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Product, shipment, or template not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async finalizeTestRequestPdfV2ForEmail(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
         @Param('productId', ParseUUIDPipe) productId: string,
-        @Body() body: Record<string, any> & { receiverEmail?: string; receiverEmails?: string[]; subject?: string; messageBody?: string },
+        @Body()
+        body: Record<string, any> & {
+            receiverEmail?: string;
+            receiverEmails?: string[];
+            subject?: string;
+            messageBody?: string;
+        },
         @Req() req: Request,
     ) {
         return this.shipmentsService.finalizeTestRequestPdfV2ForEmail(shipmentId, productId, body, (req as any)?.user);
@@ -800,7 +814,8 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Product, shipment, or inspection photos not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async getPackagingInspectionFormData(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
         @Param('productId', ParseUUIDPipe) productId: string,
         @Req() req: Request,
     ) {
@@ -853,7 +868,8 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Product, shipment, or inspection photos not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async generatePackagingInspectionPdf(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() formData: Record<string, any>,
         @Res() res: Response,
@@ -887,12 +903,46 @@ export class ShipmentsController {
     @ApiResponse({ status: 404, description: 'Product, shipment, or inspection photos not found' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async finalizePackagingInspectionPdfForDownload(
-        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) shipmentId: string,
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST }))
+        shipmentId: string,
         @Param('productId', ParseUUIDPipe) productId: string,
         @Body() formData: Record<string, any>,
         @Res() res: Response,
         @Req() req?: any,
     ): Promise<void> {
-        return this.shipmentsService.finalizePackagingInspectionPdfForDownload(shipmentId, productId, formData, res, req?.user);
+        return this.shipmentsService.finalizePackagingInspectionPdfForDownload(
+            shipmentId,
+            productId,
+            formData,
+            res,
+            req?.user,
+        );
+    }
+    // ==================== DEVIATION DETECTION ENDPOINTS ====================
+
+    @Get(':id/deviation-detection')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get deviation detection results for a shipment' })
+    @ApiResponse({ status: 200, description: 'Returns deviation detection results' })
+    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    async getDeviationDetection(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Query('type') analysisType: 'mentions' | 'cross_document' | undefined,
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.getDeviationDetection(id, analysisType, (req as any)?.user);
+    }
+
+    @Post(':id/deviation-detection/analyze')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Force re-analyze deviation detection for a shipment' })
+    @ApiResponse({ status: 200, description: 'Returns new deviation detection results' })
+    @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
+    async analyzeDeviations(
+        @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
+        @Query('type') analysisType: 'mentions' | 'cross_document' = 'cross_document',
+        @Req() req: Request,
+    ) {
+        return this.shipmentsService.forceAnalyzeDeviations(id, analysisType, (req as any)?.user);
     }
 }

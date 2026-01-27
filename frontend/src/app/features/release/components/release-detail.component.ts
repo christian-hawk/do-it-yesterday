@@ -1466,7 +1466,136 @@ interface ShipmentDetail {
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <h3 class="text-lg font-semibold mb-2">Record Timestamps</h3>
                             <div class="text-sm">Created: {{ s.createdAt | date: 'medium' }}</div>
-                            <div class="text-sm">Updated: {{ s.updatedAt || s.createdAt | date: 'medium' }}</div>
+                            <div class="text-sm mb-4">Updated: {{ s.updatedAt || s.createdAt | date: 'medium' }}</div>
+
+                            <!-- Deviation Detection Section -->
+                            <div class="border-t border-neutral-200 pt-4 mt-4">
+                                <h4 class="text-md font-semibold mb-3">Deviation Detection</h4>
+
+                                <!-- Tab Buttons -->
+                                <div class="flex border-b border-neutral-200 mb-4">
+                                    <button
+                                        class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors"
+                                        [ngClass]="activeDeviationTab === 'mentions' ? 'border-lime-500 text-lime-700' : 'border-transparent text-neutral-500 hover:text-neutral-700'"
+                                        (click)="activeDeviationTab = 'mentions'">
+                                        AI Deviation Detection
+                                    </button>
+                                    <button
+                                        class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors"
+                                        [ngClass]="activeDeviationTab === 'cross_document' ? 'border-lime-500 text-lime-700' : 'border-transparent text-neutral-500 hover:text-neutral-700'"
+                                        (click)="activeDeviationTab = 'cross_document'">
+                                        Cross-Document AI Analysis
+                                    </button>
+                                </div>
+
+                                <!-- Tab 1: AI Deviation Detection -->
+                                <div *ngIf="activeDeviationTab === 'mentions'">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <p class="text-xs text-neutral-500">AI scans documents for deviation references, CAPA, OOS results</p>
+                                        <button
+                                            class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
+                                            (click)="regenerateDeviationDetection('mentions')"
+                                            [disabled]="regeneratingDeviationMentions">
+                                            <i class="pi pi-refresh" [ngClass]="{'pi-spin': regeneratingDeviationMentions}"></i>
+                                            {{ regeneratingDeviationMentions ? 'Analyzing...' : 'Re-analyze' }}
+                                        </button>
+                                    </div>
+
+                                    <div *ngIf="loadingDeviationMentions" class="text-sm text-neutral-500 flex items-center gap-2">
+                                        <i class="pi pi-spin pi-spinner"></i> Loading...
+                                    </div>
+
+                                    <div *ngIf="!loadingDeviationMentions && !deviationDetectionMentions" class="text-sm text-neutral-500">
+                                        No results yet. Click "Re-analyze" to run AI deviation detection.
+                                    </div>
+
+                                    <ng-container *ngIf="!loadingDeviationMentions && deviationDetectionMentions">
+                                        <ng-container *ngTemplateOutlet="deviationResultsTemplate; context: { $implicit: deviationDetectionMentions, type: 'mentions' }"></ng-container>
+                                    </ng-container>
+                                </div>
+
+                                <!-- Tab 2: Cross-Document AI Analysis -->
+                                <div *ngIf="activeDeviationTab === 'cross_document'">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <p class="text-xs text-neutral-500">AI compares documents to find data mismatches and inconsistencies</p>
+                                        <button
+                                            class="text-xs px-3 py-1.5 rounded border border-neutral-300 hover:bg-neutral-50 flex items-center gap-1 disabled:opacity-50"
+                                            (click)="regenerateDeviationDetection('cross_document')"
+                                            [disabled]="regeneratingDeviationCrossDoc">
+                                            <i class="pi pi-refresh" [ngClass]="{'pi-spin': regeneratingDeviationCrossDoc}"></i>
+                                            {{ regeneratingDeviationCrossDoc ? 'Analyzing...' : 'Re-analyze' }}
+                                        </button>
+                                    </div>
+
+                                    <div *ngIf="loadingDeviationCrossDoc" class="text-sm text-neutral-500 flex items-center gap-2">
+                                        <i class="pi pi-spin pi-spinner"></i> Loading...
+                                    </div>
+
+                                    <div *ngIf="!loadingDeviationCrossDoc && !deviationDetectionCrossDoc" class="text-sm text-neutral-500">
+                                        No results yet. Click "Re-analyze" to run cross-document AI analysis.
+                                    </div>
+
+                                    <ng-container *ngIf="!loadingDeviationCrossDoc && deviationDetectionCrossDoc">
+                                        <ng-container *ngTemplateOutlet="deviationResultsTemplate; context: { $implicit: deviationDetectionCrossDoc, type: 'cross_document' }"></ng-container>
+                                    </ng-container>
+                                </div>
+                            </div>
+
+                            <!-- Reusable template for deviation results -->
+                            <ng-template #deviationResultsTemplate let-detection let-type="type">
+                                <div class="space-y-3">
+                                    <div class="text-xs text-neutral-500">
+                                        Analyzed: {{ detection.analyzedAt | date: 'medium' }}
+                                        <span *ngIf="detection.confidence" class="ml-2">
+                                            (Confidence: {{ (detection.confidence * 100).toFixed(0) }}%)
+                                        </span>
+                                    </div>
+
+                                    <div class="text-xs text-neutral-600">
+                                        Documents analyzed: {{ detection.documentsAnalyzed?.length || 0 }}
+                                    </div>
+
+                                    <div *ngIf="detection.aiSummary" class="text-sm bg-neutral-50 p-3 rounded">
+                                        {{ detection.aiSummary }}
+                                    </div>
+
+                                    <div *ngIf="detection.deviationsFound?.length > 0" class="space-y-2">
+                                        <div class="text-sm font-medium" [ngClass]="type === 'mentions' ? 'text-blue-600' : 'text-red-600'">
+                                            {{ detection.deviationsFound.length }} {{ type === 'mentions' ? 'mention(s)' : 'issue(s)' }} found:
+                                        </div>
+                                        <div *ngFor="let dev of detection.deviationsFound"
+                                             class="text-sm p-3 rounded border-l-4"
+                                             [ngClass]="{
+                                                 'bg-red-50 border-red-500': dev.severity === 'critical' || dev.severity === 'high',
+                                                 'bg-yellow-50 border-yellow-500': dev.severity === 'medium',
+                                                 'bg-blue-50 border-blue-400': dev.severity === 'low'
+                                             }">
+                                            <div class="font-medium">{{ dev.title }}</div>
+                                            <div *ngIf="dev.deviationNumber" class="text-xs text-neutral-700 mt-1">
+                                                Deviation #: {{ dev.deviationNumber }}
+                                                <span *ngIf="dev.deviationStatus" class="ml-2 px-2 py-0.5 rounded text-xs"
+                                                    [ngClass]="dev.deviationStatus === 'Closed' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'">
+                                                    {{ dev.deviationStatus }}
+                                                </span>
+                                            </div>
+                                            <div class="text-xs text-neutral-600 mt-1">{{ dev.description }}</div>
+                                            <div *ngIf="dev.recommendation" class="text-xs text-neutral-500 mt-1 italic">
+                                                Recommendation: {{ dev.recommendation }}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div *ngIf="detection.deviationsFound?.length === 0 && detection.status === 'completed'"
+                                         class="text-sm text-green-600 flex items-center gap-2">
+                                        <i class="pi pi-check-circle"></i>
+                                        {{ type === 'mentions' ? 'No deviations detected in documents' : 'No cross-document inconsistencies found' }}
+                                    </div>
+
+                                    <div *ngIf="detection.status === 'failed'" class="text-sm text-red-600">
+                                        <i class="pi pi-exclamation-triangle"></i> Analysis failed: {{ detection.errorMessage }}
+                                    </div>
+                                </div>
+                            </ng-template>
                         </div>
 
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
@@ -1481,8 +1610,8 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 6: Document Comparison -->
-                    <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h">
+                    <!-- Tab 6: Document Comparison (Hidden per user request) -->
+                    <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h" *ngIf="false">
                         <div class="space-y-6">
                             <!-- Document Selection -->
                             <div class="border-1 border-neutral-150 rounded-lg p-6">
@@ -1794,6 +1923,15 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     comparisonResult: any = null;
     loadingComparison = false;
 
+    // Deviation Detection
+    deviationDetectionMentions: any = null;
+    deviationDetectionCrossDoc: any = null;
+    loadingDeviationMentions = false;
+    loadingDeviationCrossDoc = false;
+    regeneratingDeviationMentions = false;
+    regeneratingDeviationCrossDoc = false;
+    activeDeviationTab: 'mentions' | 'cross_document' = 'mentions';
+
     // Document Provision Data
     documentProvision: any = {
         // Original fields with file upload
@@ -1963,6 +2101,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.loadActivity();
         this.loadDocumentProvision();
         this.loadAvailableDocumentsForComparison();
+        this.loadDeviationDetection('mentions');
+        this.loadDeviationDetection('cross_document');
         this.startPolling();
 
         // Load dropdown options like Create Release
@@ -4311,5 +4451,97 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (value instanceof Date) return new Date(value).toLocaleDateString();
         if (typeof value === 'boolean') return value ? 'Yes' : 'No';
         return String(value);
+    }
+
+    // ==================== DEVIATION DETECTION ====================
+
+    /**
+     * Load deviation detection results for the shipment
+     */
+    loadDeviationDetection(type: 'mentions' | 'cross_document'): void {
+        if (!this.id) return;
+
+        if (type === 'mentions') {
+            this.loadingDeviationMentions = true;
+        } else {
+            this.loadingDeviationCrossDoc = true;
+        }
+
+        this.http
+            .get<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/deviation-detection?type=${type}`)
+            .subscribe({
+                next: (res) => {
+                    // Handle nested response structure: { data: { data: {...} } }
+                    const detection = (res as any).data?.data || res.data;
+                    if (type === 'mentions') {
+                        this.deviationDetectionMentions = detection;
+                        this.loadingDeviationMentions = false;
+                    } else {
+                        this.deviationDetectionCrossDoc = detection;
+                        this.loadingDeviationCrossDoc = false;
+                    }
+                },
+                error: (err) => {
+                    console.error(`[Deviation Detection] Failed to load ${type}:`, err);
+                    if (type === 'mentions') {
+                        this.loadingDeviationMentions = false;
+                    } else {
+                        this.loadingDeviationCrossDoc = false;
+                    }
+                },
+            });
+    }
+
+    /**
+     * Force re-analyze deviation detection
+     */
+    regenerateDeviationDetection(type: 'mentions' | 'cross_document'): void {
+        if (!this.id) return;
+
+        if (type === 'mentions') {
+            if (this.regeneratingDeviationMentions) return;
+            this.regeneratingDeviationMentions = true;
+        } else {
+            if (this.regeneratingDeviationCrossDoc) return;
+            this.regeneratingDeviationCrossDoc = true;
+        }
+
+        this.http
+            .post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/deviation-detection/analyze?type=${type}`, {})
+            .subscribe({
+                next: (res) => {
+                    // Handle nested response structure: { data: { data: {...} } }
+                    const detection = (res as any).data?.data || res.data;
+                    const label = type === 'mentions' ? 'AI Deviation Detection' : 'Cross-Document AI Analysis';
+                    const count = detection?.deviationsFound?.length || 0;
+
+                    if (type === 'mentions') {
+                        this.deviationDetectionMentions = detection;
+                        this.regeneratingDeviationMentions = false;
+                    } else {
+                        this.deviationDetectionCrossDoc = detection;
+                        this.regeneratingDeviationCrossDoc = false;
+                    }
+
+                    this.messageService.add({
+                        severity: 'success',
+                        summary: 'Analysis Complete',
+                        detail: `${label} completed. ${count} item(s) found.`,
+                    });
+                },
+                error: (err) => {
+                    console.error(`[Deviation Detection] Re-analysis failed for ${type}:`, err);
+                    if (type === 'mentions') {
+                        this.regeneratingDeviationMentions = false;
+                    } else {
+                        this.regeneratingDeviationCrossDoc = false;
+                    }
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Error',
+                        detail: 'Failed to re-analyze. Please try again.',
+                    });
+                },
+            });
     }
 }
