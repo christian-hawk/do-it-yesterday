@@ -915,9 +915,9 @@ export class PackagingInspectionDialogComponent implements OnInit {
 
     private setPreviewFromBlob(blob: Blob): void {
         this.cleanupPreviewUrl();
-        const url = globalThis.URL.createObjectURL(blob);
-        this.previewObjectUrl = url;
-        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+        this.pdfBlob = blob;
+        this.previewObjectUrl = globalThis.URL.createObjectURL(blob);
+        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl + '#toolbar=0');
     }
 
     private cleanupPreviewUrl(): void {

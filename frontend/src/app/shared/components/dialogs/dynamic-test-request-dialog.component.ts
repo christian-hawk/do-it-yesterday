@@ -113,8 +113,8 @@ export interface ClientContact {
                                 styleClass="w-full"
                                 appendTo="body"
                             ></p-multiSelect>
-                            <small class="text-gray-500" *ngIf="showEmailComposer && recipientOptions.length === 0 && !loadingRecipientContacts">
-                                No contacts with email found for the selected testing laboratory.
+                            <small class="text-red-500" *ngIf="showEmailComposer && recipientOptions.length === 0 && !loadingRecipientContacts">
+                                No contacts with email found for the selected testing laboratory. Please add contacts to the organization before sending email.
                             </small>
                         </div>
 
@@ -138,15 +138,7 @@ export interface ClientContact {
                             severity="primary"
                             (onClick)="sendEmail()"
                             [loading]="sendingEmail"
-                            [disabled]="sendingEmail || finalizingDownload"
-                        />
-                        <p-button
-                            label="Download"
-                            icon="pi pi-download"
-                            severity="success"
-                            (onClick)="finalizeAndDownloadPdf()"
-                            [loading]="finalizingDownload"
-                            [disabled]="finalizingDownload || sendingEmail"
+                            [disabled]="sendingEmail"
                         />
                     </div>
                 </div>
@@ -432,7 +424,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
         this.cleanupPreviewUrl();
         this.pdfBlob = blob;
         this.previewObjectUrl = globalThis.URL.createObjectURL(blob);
-        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl);
+        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl + '#toolbar=0');
     }
 
     private buildFormDataForRequest(): { productId: string; data: Record<string, any> } {

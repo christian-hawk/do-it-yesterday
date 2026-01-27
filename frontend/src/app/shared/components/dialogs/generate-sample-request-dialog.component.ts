@@ -72,6 +72,9 @@ interface ClientUserOption {
                         display="chip"
                         appendTo="body"
                     ></p-multiSelect>
+                    <small class="text-red-500" *ngIf="emailComposerOpen && recipientOptions.length === 0 && !loadingRecipients">
+                        No contacts with email found for this warehouse. Please add contacts to the warehouse before sending email.
+                    </small>
                 </div>
 
                 <div class="mt-3" *ngIf="emailComposerOpen">
@@ -93,15 +96,7 @@ interface ClientUserOption {
                         severity="primary"
                         (onClick)="onSendEmailClick()"
                         [loading]="sendingEmail"
-                        [disabled]="!form || sendingEmail || finalizingDownload"
-                    />
-                    <p-button
-                        label="Download"
-                        icon="pi pi-download"
-                        severity="success"
-                        (onClick)="finalizeAndDownloadPdf()"
-                        [loading]="finalizingDownload"
-                        [disabled]="!form || finalizingDownload || sendingEmail"
+                        [disabled]="!form || sendingEmail"
                     />
                 </div>
             </ng-container>
@@ -678,9 +673,9 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
 
     private setPreviewFromBlob(blob: Blob): void {
         this.cleanupPreviewUrl();
-        const url = globalThis.URL.createObjectURL(blob);
-        this.previewObjectUrl = url;
-        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+        this.pdfBlob = blob;
+        this.previewObjectUrl = globalThis.URL.createObjectURL(blob);
+        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl + '#toolbar=0');
     }
 
     private cleanupPreviewUrl(): void {
