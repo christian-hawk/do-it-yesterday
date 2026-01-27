@@ -565,6 +565,7 @@ export class ClientInformationRecordsController {
             targetVersionMinor?: string;
             upgradeMajor?: string;
             isCreateNew?: string;
+            comment?: string;
         },
         @GetCurrentUser() user: UserBasicInfo,
     ): Promise<any> {
@@ -582,6 +583,7 @@ export class ClientInformationRecordsController {
             targetVersionMinor: body?.targetVersionMinor ? parseInt(body.targetVersionMinor, 10) : undefined,
             upgradeMajor: body?.upgradeMajor === 'true',
             isCreateNew: body?.isCreateNew === 'true',
+            comment: body?.comment,
         };
 
         // clientRecordId is optional - if not provided, a new one will be generated

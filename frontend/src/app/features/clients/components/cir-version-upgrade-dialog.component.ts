@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { ButtonModule } from 'primeng/button';
 
@@ -14,12 +15,13 @@ export interface CirVersionUpgradeDialogResult {
     cancelled: boolean;
     upgradeMajor?: boolean;
     targetVersion?: { major: number; minor: number };
+    comment?: string;
 }
 
 @Component({
     selector: 'qc-cir-version-upgrade-dialog',
     standalone: true,
-    imports: [CommonModule, ButtonModule],
+    imports: [CommonModule, ButtonModule, FormsModule],
     template: `
         <div class="cir-version-upgrade-dialog">
             <div class="mb-6">
@@ -46,6 +48,22 @@ export interface CirVersionUpgradeDialogResult {
             </div>
 
             <div class="mb-6">
+                <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Comment <span class="text-red-500">*</span></label>
+                    <textarea
+                        [(ngModel)]="versionComment"
+                        rows="3"
+                        class="w-full border rounded-lg p-3 text-sm"
+                        [class.border-red-500]="showCommentError()"
+                        [class.border-gray-300]="!showCommentError()"
+                        placeholder="Add a comment describing what changed in this version..."
+                    ></textarea>
+                    <div *ngIf="showCommentError()" class="text-red-500 text-sm mt-1 flex items-center gap-1">
+                        <span class="material-symbols-outlined text-sm">error</span>
+                        <span>Comment is required</span>
+                    </div>
+                </div>
+
                 <p class="text-sm font-medium text-gray-700 mb-3">Select upgrade type:</p>
                 <div class="grid grid-cols-2 gap-4">
                     <!-- Major Upgrade -->
@@ -54,6 +72,7 @@ export interface CirVersionUpgradeDialogResult {
                         (click)="onVersionUpgradeSelected(true)"
                         class="version-choice-card group hover:border-lime-500 hover:bg-lime-50 transition-all"
                         [class.border-lime-500]="upgradeMajor() === true"
+                        
                     >
                         <div class="flex flex-col items-center text-center p-6">
                             <div
@@ -75,6 +94,7 @@ export interface CirVersionUpgradeDialogResult {
                         (click)="onVersionUpgradeSelected(false)"
                         class="version-choice-card group hover:border-blue-500 hover:bg-blue-50 transition-all"
                         [class.border-blue-500]="upgradeMajor() === false"
+                        
                     >
                         <div class="flex flex-col items-center text-center p-6">
                             <div
@@ -172,6 +192,9 @@ export class CirVersionUpgradeDialogComponent {
     upgradeMajor = signal<boolean | null>(null);
     nextMajorVersion = signal<string>('');
     nextMinorVersion = signal<string>('');
+    showCommentError = signal<boolean>(false);
+
+    versionComment = '';
 
     constructor() {
         this.calculateNextVersions();
@@ -190,6 +213,12 @@ export class CirVersionUpgradeDialogComponent {
     }
 
     onVersionUpgradeSelected(isMajor: boolean): void {
+        if (!this.versionComment?.trim()) {
+            this.showCommentError.set(true);
+            return;
+        }
+        this.showCommentError.set(false);
+
         this.upgradeMajor.set(isMajor);
 
         const targetVersion = isMajor
@@ -206,6 +235,7 @@ export class CirVersionUpgradeDialogComponent {
             cancelled: false,
             upgradeMajor: isMajor,
             targetVersion,
+            comment: this.versionComment,
         } as CirVersionUpgradeDialogResult);
     }
 

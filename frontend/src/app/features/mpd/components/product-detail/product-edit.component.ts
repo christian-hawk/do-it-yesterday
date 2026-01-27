@@ -279,6 +279,10 @@ export class ProductEditComponent implements OnInit, AfterViewInit {
             updateData.targetVersionMinor = versionConfig.targetVersion.minor;
         }
 
+        if (versionConfig.comment) {
+            updateData.comment = versionConfig.comment;
+        }
+
 
         this.productService.bulkUpdateProduct(this.productId(), updateData).subscribe({
             next: (product) => {
