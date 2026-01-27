@@ -10,3 +10,4 @@ export * from './final-disposition.entity';
 export * from './deviation.entity';
 export * from './shipment-assignee.entity';
 export * from './shipment-checklist-item.entity';
+export * from './deviation-detection.entity';

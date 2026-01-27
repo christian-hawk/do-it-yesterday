@@ -32,6 +32,7 @@ import { CaslAction } from '@qc/modules/casl/enums';
 import { UserRole } from '@qc/shared';
 import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
 import { DocumentComparisonService } from './services/document-comparison.service';
+import { DeviationDetectionService } from './services/deviation-detection.service';
 
 export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
@@ -106,6 +107,7 @@ export class ShipmentsService {
         private readonly packagingInspectionPdfService: PackagingInspectionPdfService,
         private readonly userSignatureService: UserSignatureService,
         private readonly documentComparisonService: DocumentComparisonService,
+        private readonly deviationDetectionService: DeviationDetectionService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
         @InjectRepository(EntityContactEntity)
@@ -977,6 +979,12 @@ export class ShipmentsService {
                     this.logger.log(`Triggering automatic validation for document ${documentId}`);
                     await this.autoValidateAfterProcessing(documentId);
                 }
+
+                // Trigger deviation detection for the shipment (non-blocking)
+                this.logger.log(`Triggering deviation detection for shipment ${shipmentId}`);
+                this.deviationDetectionService.analyzeShipmentIfNeeded(shipmentId).catch((err) => {
+                    this.logger.error(`Deviation detection failed for shipment ${shipmentId}: ${err.message}`);
+                });
 
                 return {
                     status: 'success',
@@ -3367,6 +3375,42 @@ export class ShipmentsService {
 
         // Delegate to comparison service
         const result = await this.documentComparisonService.compareDocuments(shipmentId, documentIds);
+
+        return { data: result };
+    }
+
+    // ==================== DEVIATION DETECTION ====================
+
+    /**
+     * Get deviation detection results for a shipment
+     */
+    async getDeviationDetection(shipmentId: string, analysisType?: 'mentions' | 'cross_document', user?: any) {
+        // Verify shipment access
+        const shipment = await this.getShipment(shipmentId, user);
+        if (!shipment) {
+            throw new NotFoundException(`Shipment ${shipmentId} not found`);
+        }
+
+        const result = await this.deviationDetectionService.getDetectionResults(shipmentId, analysisType);
+
+        return { data: result };
+    }
+
+    /**
+     * Force re-analyze deviation detection for a shipment
+     */
+    async forceAnalyzeDeviations(
+        shipmentId: string,
+        analysisType: 'mentions' | 'cross_document' = 'cross_document',
+        user?: any,
+    ) {
+        // Verify shipment access
+        const shipment = await this.getShipment(shipmentId, user);
+        if (!shipment) {
+            throw new NotFoundException(`Shipment ${shipmentId} not found`);
+        }
+
+        const result = await this.deviationDetectionService.forceAnalyzeShipment(shipmentId, analysisType);
 
         return { data: result };
     }
