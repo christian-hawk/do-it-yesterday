@@ -18,6 +18,7 @@ export interface CirImportDialogResult {
     selectedClientId?: string;
     upgradeMajor?: boolean;
     targetVersion?: { major: number; minor: number };
+    comment?: string;
 }
 
 interface ClientOption {
@@ -195,12 +196,29 @@ interface ClientOption {
                         </div>
                     </div>
 
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Comment <span class="text-red-500">*</span></label>
+                        <textarea
+                            [(ngModel)]="versionComment"
+                            rows="3"
+                            class="w-full border rounded-lg p-3 text-sm"
+                            [class.border-red-500]="showCommentError()"
+                            [class.border-gray-300]="!showCommentError()"
+                            placeholder="Add a comment describing what changed in this version..."
+                        ></textarea>
+                        <div *ngIf="showCommentError()" class="text-red-500 text-sm mt-1 flex items-center gap-1">
+                            <span class="material-symbols-outlined text-sm">error</span>
+                            <span>Comment is required</span>
+                        </div>
+                    </div>
+
                     <div class="grid grid-cols-2 gap-4">
                         <!-- Yes - Major Upgrade -->
                         <button
                             type="button"
                             (click)="onVersionUpgradeDecision(true)"
                             class="version-choice-card group hover:border-lime-500 hover:bg-lime-50 transition-all"
+                           
                         >
                             <div class="flex flex-col items-center text-center p-6">
                                 <div class="w-16 h-16 rounded-full bg-lime-100 group-hover:bg-lime-200 flex items-center justify-center mb-4 transition-colors">
@@ -219,6 +237,7 @@ interface ClientOption {
                             type="button"
                             (click)="onVersionUpgradeDecision(false)"
                             class="version-choice-card group hover:border-blue-500 hover:bg-blue-50 transition-all"
+                            
                         >
                             <div class="flex flex-col items-center text-center p-6">
                                 <div class="w-16 h-16 rounded-full bg-blue-100 group-hover:bg-blue-200 flex items-center justify-center mb-4 transition-colors">
@@ -302,6 +321,8 @@ export class CirImportTypeDialogComponent implements OnInit {
     clients = signal<ClientOption[]>([]);
     loadingClients = false;
     selectedClient: ClientOption | null = null;
+    versionComment = '';
+    showCommentError = signal<boolean>(false);
 
     ngOnInit(): void {
         // Pre-load clients in the background for faster UX
@@ -351,11 +372,18 @@ export class CirImportTypeDialogComponent implements OnInit {
 
     onClientSelected(): void {
         if (!this.selectedClient) return;
+        this.versionComment = '';
         this.currentStep = 'confirm-version';
     }
 
     onVersionUpgradeDecision(upgradeMajor: boolean): void {
         if (!this.selectedClient) return;
+
+        if (!this.versionComment?.trim()) {
+            this.showCommentError.set(true);
+            return;
+        }
+        this.showCommentError.set(false);
 
         const targetVersion = upgradeMajor
             ? { major: this.selectedClient.versionMajor + 1, minor: 0 }
@@ -367,6 +395,7 @@ export class CirImportTypeDialogComponent implements OnInit {
             selectedClientId: this.selectedClient.id,
             upgradeMajor,
             targetVersion,
+            comment: this.versionComment.trim(),
         });
     }
 

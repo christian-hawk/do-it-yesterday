@@ -120,6 +120,7 @@ export class ProductVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
         manager: EntityManager,
+        comment?: string,
     ): Promise<void> {
         const changes: Partial<ProductVersionChangeEntity>[] = [];
 
@@ -253,6 +254,12 @@ export class ProductVersioningService {
             versionMinor,
             userId,
         );
+
+        if (comment) {
+            for (const change of changes) {
+                (change as any).comment = comment;
+            }
+        }
 
         if (changes.length > 0) {
             await manager.save('product_version_changes', changes);
@@ -913,6 +920,7 @@ export class ProductVersioningService {
                     versionCreatedAt: change.createdAt,
                     versionCreatedBy: change.createdBy,
                     creatorEmail: change.creator?.email,
+                    comment: change.comment || undefined,
                     changeCount: 0,
                     changes: [],
                 });
@@ -944,6 +952,7 @@ export class ProductVersioningService {
                 oldValue: oldValue,
                 newValue: newValue,
                 changeCategory: change.changeCategory,
+                comment: change.comment || undefined,
             });
         }
 

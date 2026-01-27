@@ -122,6 +122,7 @@ export class CirVersioningService {
         versionMinor: number,
         userId: string | null | undefined,
         manager: EntityManager,
+        comment?: string,
     ): Promise<void> {
         const changes: Partial<CirVersionChangeEntity>[] = [];
 
@@ -255,6 +256,12 @@ export class CirVersioningService {
             versionMinor,
             userId,
         );
+
+        if (comment) {
+            for (const change of changes) {
+                (change as any).comment = comment;
+            }
+        }
 
         if (changes.length > 0) {
             this.logger.log(`Saving ${changes.length} changes for version ${versionMajor}.${versionMinor}`);
@@ -1463,6 +1470,7 @@ export class CirVersioningService {
                     versionCreatedAt: change.createdAt,
                     versionCreatedBy: change.createdBy,
                     creatorEmail: change.creator?.email,
+                    comment: change.comment || undefined,
                     changeCount: 0,
                     changes: [],
                 });
@@ -1494,6 +1502,7 @@ export class CirVersioningService {
                 oldValue: oldValue,
                 newValue: newValue,
                 changeCategory: change.changeCategory,
+                comment: change.comment || undefined,
             });
         }
 

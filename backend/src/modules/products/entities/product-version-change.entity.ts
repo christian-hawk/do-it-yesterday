@@ -78,6 +78,10 @@ export class ProductVersionChangeEntity {
     @Column({ type: 'text', nullable: true, name: 'new_value' })
     newValue: string;
 
+    @ApiProperty({ description: 'User-provided version comment', required: false })
+    @Column({ type: 'text', nullable: true, name: 'comment' })
+    comment: string;
+
     @ApiProperty({
         enum: ChangeCategory,
         description: 'Category of change',

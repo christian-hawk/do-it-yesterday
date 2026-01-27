@@ -125,6 +125,22 @@ interface ProductForUpgrade {
                         </div>
                     </div>
 
+                     <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Comment <span class="text-red-500">*</span></label>
+                        <textarea
+                            [(ngModel)]="versionComment"
+                            rows="3"
+                            class="w-full border rounded-lg p-3 text-sm"
+                            [class.border-red-500]="showCommentError()"
+                            [class.border-gray-300]="!showCommentError()"
+                            placeholder="Add a comment describing what changed in this version..."
+                        ></textarea>
+                        <div *ngIf="showCommentError()" class="text-red-500 text-sm mt-1 flex items-center gap-1">
+                            <span class="material-symbols-outlined text-sm">error</span>
+                            <span>Comment is required</span>
+                        </div>
+                    </div>
+
                     <div>
                         <p class="text-sm font-medium text-gray-700 mb-3">Select upgrade type:</p>
                         <div class="grid grid-cols-2 gap-4">
@@ -198,7 +214,7 @@ interface ProductForUpgrade {
                         label="Upload and Process"
                         icon="pi pi-cloud-upload"
                         severity="success"
-                        [disabled]="productsForUpgrade().length === 0 || upgradeMajor() === null || isUploading()"
+                        [disabled]="productsForUpgrade().length === 0 || upgradeMajor() === null || !versionComment?.trim() || isUploading()"
                         [loading]="isUploading()"
                         (onClick)="uploadFile()"
                     />
@@ -222,6 +238,8 @@ export class ImportApprovedCarriersDialogComponent implements OnInit {
     productsForUpgrade = signal<ProductForUpgrade[]>([]);
     loadingProducts = signal(false);
     upgradeMajor = signal<boolean | null>(null);
+    versionComment = '';
+    showCommentError = signal<boolean>(false);
 
     selectedFile: File | null = null;
     isUploading = signal(false);
@@ -260,6 +278,8 @@ export class ImportApprovedCarriersDialogComponent implements OnInit {
         this.loadingProducts.set(true);
         this.productsForUpgrade.set([]);
         this.upgradeMajor.set(null);
+        this.versionComment = '';
+        this.showCommentError.set(false);
 
         this.clientRecordsService.getProductsForClient(this.selectedClientId).subscribe({
             next: (products: any[]) => {
@@ -366,6 +386,12 @@ export class ImportApprovedCarriersDialogComponent implements OnInit {
             return;
         }
 
+        if (!this.versionComment?.trim()) {
+            this.showCommentError.set(true);
+            return;
+        }
+        this.showCommentError.set(false);
+
         this.isUploading.set(true);
         this.uploadProgress.set(0);
 
@@ -373,6 +399,7 @@ export class ImportApprovedCarriersDialogComponent implements OnInit {
         formData.append('file', this.selectedFile);
         formData.append('clientRecordId', this.selectedClientId);
         formData.append('upgradeMajor', String(this.upgradeMajor() === true));
+        formData.append('comment', this.versionComment.trim());
 
         this.http
             .post(`${APP_CONFIG.apiUrl}/products/approved-carriers/upload`, formData, {

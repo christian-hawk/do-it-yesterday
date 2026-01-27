@@ -19,6 +19,7 @@ export interface MpdImportDialogResult {
     selectedProductIds?: string[];
     upgradeMajor?: boolean;
     targetVersion?: { major: number; minor: number };
+    comment?: string;
 }
 
 interface ClientOption {
@@ -232,6 +233,22 @@ interface ProductOption {
                 </div>
 
                 <div class="mb-6">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Comment <span class="text-red-500">*</span></label>
+                    <textarea
+                        [(ngModel)]="versionComment"
+                        rows="3"
+                        class="w-full border rounded-lg p-3 text-sm"
+                        [class.border-red-500]="showCommentError()"
+                        [class.border-gray-300]="!showCommentError()"
+                        placeholder="Add a comment describing what changed in this version..."
+                    ></textarea>
+                    <div *ngIf="showCommentError()" class="text-red-500 text-sm mt-1 flex items-center gap-1">
+                        <span class="material-symbols-outlined text-sm">error</span>
+                        <span>Comment is required</span>
+                    </div>
+                </div>
+
+                <div class="mb-6">
                     <p class="text-sm font-medium text-gray-700 mb-3">Select upgrade type:</p>
                     <div class="grid grid-cols-2 gap-4">
                         <!-- Major Upgrade -->
@@ -240,6 +257,7 @@ interface ProductOption {
                             (click)="onVersionUpgradeSelected(true)"
                             class="version-choice-card group hover:border-lime-500 hover:bg-lime-50 transition-all"
                             [class.border-lime-500]="upgradeMajor === true"
+                            
                         >
                             <div class="flex flex-col items-center text-center p-6">
                                 <div class="w-16 h-16 rounded-full bg-lime-100 group-hover:bg-lime-200 flex items-center justify-center mb-4 transition-colors">
@@ -259,6 +277,7 @@ interface ProductOption {
                             (click)="onVersionUpgradeSelected(false)"
                             class="version-choice-card group hover:border-blue-500 hover:bg-blue-50 transition-all"
                             [class.border-blue-500]="upgradeMajor === false"
+                            
                         >
                             <div class="flex flex-col items-center text-center p-6">
                                 <div class="w-16 h-16 rounded-full bg-blue-100 group-hover:bg-blue-200 flex items-center justify-center mb-4 transition-colors">
@@ -373,6 +392,8 @@ export class MpdImportTypeDialogComponent implements OnInit {
     selectedClient: ClientOption | null = null;
     upgradeMajor: boolean | null = null;
     importType: 'update' | 'new' | null = null;
+    versionComment = '';
+    showCommentError = signal<boolean>(false);
 
     currentProductVersion = '';
     nextMajorVersion = '';
@@ -493,10 +514,17 @@ export class MpdImportTypeDialogComponent implements OnInit {
     }
 
     onProductsSelected(): void {
+        this.versionComment = '';
         this.currentStep = 'confirm-version';
     }
 
     onVersionUpgradeSelected(isMajor: boolean): void {
+        if (!this.versionComment?.trim()) {
+            this.showCommentError.set(true);
+            return;
+        }
+        this.showCommentError.set(false);
+
         this.upgradeMajor = isMajor;
         if (!this.selectedClient) return;
 
@@ -516,6 +544,7 @@ export class MpdImportTypeDialogComponent implements OnInit {
             selectedProductIds: this.products().map((p) => p.id),
             upgradeMajor: this.upgradeMajor,
             targetVersion,
+            comment: this.versionComment.trim(),
         } as MpdImportDialogResult);
     }
 

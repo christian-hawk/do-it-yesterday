@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { APP_CONFIG } from '@environments/environment';
+import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
@@ -15,7 +16,7 @@ interface ImportFinishedProductSpecificationsDialogData {
 @Component({
     selector: 'qc-import-finished-product-specifications-dialog',
     standalone: true,
-    imports: [CommonModule, ButtonModule, ToastModule],
+    imports: [CommonModule, FormsModule, ButtonModule, ToastModule],
     providers: [MessageService],
     template: `
         <div class="bg-white rounded-lg shadow-lg" style="min-width: 720px; max-width: 900px;">
@@ -85,6 +86,22 @@ interface ImportFinishedProductSpecificationsDialogData {
                         </div>
                     </div>
 
+                                        <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Comment <span class="text-red-500">*</span></label>
+                        <textarea
+                            [(ngModel)]="versionComment"
+                            rows="3"
+                            class="w-full border rounded-lg p-3 text-sm"
+                            [class.border-red-500]="showCommentError()"
+                            [class.border-gray-300]="!showCommentError()"
+                            placeholder="Add a comment describing what changed in this version..."
+                        ></textarea>
+                        <div *ngIf="showCommentError()" class="text-red-500 text-sm mt-1 flex items-center gap-1">
+                            <span class="material-symbols-outlined text-sm">error</span>
+                            <span>Comment is required</span>
+                        </div>
+                    </div>
+                    
                     <div>
                         <p class="text-sm font-medium text-gray-700 mb-3">Select upgrade type:</p>
                         <div class="grid grid-cols-2 gap-4">
@@ -119,6 +136,7 @@ interface ImportFinishedProductSpecificationsDialogData {
                             </button>
                         </div>
                     </div>
+
                 </div>
 
                 <div *ngIf="uploadProgress() > 0 && uploadProgress() < 100" class="mb-2">
@@ -158,7 +176,7 @@ interface ImportFinishedProductSpecificationsDialogData {
                         label="Upload and Process"
                         icon="pi pi-cloud-upload"
                         severity="success"
-                        [disabled]="upgradeMajor() === null || isUploading()"
+                        [disabled]="upgradeMajor() === null || !versionComment?.trim() || isUploading()"
                         [loading]="isUploading()"
                         (onClick)="uploadFile()"
                     />
@@ -182,6 +200,8 @@ export class ImportFinishedProductSpecificationsDialogComponent implements OnIni
     productName = signal<string>('');
     versionMajor = signal<number>(1);
     versionMinor = signal<number>(0);
+    versionComment = '';
+    showCommentError = signal<boolean>(false);
 
     selectedFile: File | null = null;
     isUploading = signal(false);
@@ -231,6 +251,8 @@ export class ImportFinishedProductSpecificationsDialogComponent implements OnIni
             return;
         }
         this.upgradeMajor.set(null);
+        this.versionComment = '';
+        this.showCommentError.set(false);
         this.step.set(2);
     }
 
@@ -310,6 +332,12 @@ export class ImportFinishedProductSpecificationsDialogComponent implements OnIni
             return;
         }
 
+        if (!this.versionComment?.trim()) {
+            this.showCommentError.set(true);
+            return;
+        }
+        this.showCommentError.set(false);
+
         this.isUploading.set(true);
         this.uploadProgress.set(0);
 
@@ -317,6 +345,7 @@ export class ImportFinishedProductSpecificationsDialogComponent implements OnIni
         formData.append('file', this.selectedFile);
         formData.append('productId', this.data.productId);
         formData.append('upgradeMajor', String(this.upgradeMajor() === true));
+        formData.append('comment', this.versionComment.trim());
 
         this.http
             .post(`${APP_CONFIG.apiUrl}/products/finished-product-specifications/upload`, formData, {
