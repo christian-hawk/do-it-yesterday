@@ -33,6 +33,7 @@ export class TestRequestPdfService {
         batchNumber: string,
         testingOrganizationId: string,
         testingType: string,
+        signatureData?: any | null,
     ): Promise<string> {
         // Fetch product details
         const product = await this.productRepository.findOne({
@@ -87,6 +88,7 @@ export class TestRequestPdfService {
             perUnitSize,
             testingOrganizationId,
             testingType,
+            signatureData,
         );
     }
 
@@ -123,9 +125,12 @@ export class TestRequestPdfService {
         perUnitSize: string,
         testingOrganizationId: string,
         testingType: string,
+        signatureData?: any | null,
     ): string {
         // Build testing laboratories HTML
         const testingLabsHtml = this.buildTestingLaboratoriesTable(testingOrganizations, testingOrganizationId);
+
+        const signatureHtml = this.buildSignatureHtml(signatureData);
 
         return `
             <!DOCTYPE html>
@@ -289,6 +294,7 @@ export class TestRequestPdfService {
                         border-bottom: 1px solid black;
                         height: 30px;
                         margin-bottom: 5px;
+                        position: relative;
                     }
                     .signature-label {
                         font-size: 11px;
@@ -393,11 +399,11 @@ export class TestRequestPdfService {
                     <div class="samples-box"></div>
                     <div class="signature-section">
                         <div class="signature-line">
-                            <div class="signature-line-text"></div>
+                            <div class="signature-line-text">${signatureHtml.signature}</div>
                             <div class="signature-label">Signature</div>
                         </div>
                         <div class="signature-line">
-                            <div class="signature-line-text"></div>
+                            <div class="signature-line-text">${signatureHtml.date}</div>
                             <div class="signature-label">Date</div>
                         </div>
                     </div>
@@ -405,6 +411,30 @@ export class TestRequestPdfService {
             </body>
             </html>
         `;
+    }
+
+    private buildSignatureHtml(signatureData?: any | null): { signature: string; date: string } {
+        if (!signatureData) {
+            return { signature: '', date: '' };
+        }
+
+        const signatureUrl = signatureData?.signatureUrl;
+        const signingTime = signatureData?.signingTime ? new Date(signatureData.signingTime) : null;
+
+        return {
+            signature: signatureUrl
+                ? `<img src="${signatureUrl}" style="position:absolute; left:0; top:-10px; height:40px; object-fit:contain;" />`
+                : '',
+            date: signingTime ? `<div style="position:absolute; left:0; top:6px; font-size:12px;">${this.formatDate(signingTime)}</div>` : '',
+        };
+    }
+
+    private formatDate(date: Date): string {
+        try {
+            return date.toISOString().split('T')[0];
+        } catch {
+            return '';
+        }
     }
 
     /**

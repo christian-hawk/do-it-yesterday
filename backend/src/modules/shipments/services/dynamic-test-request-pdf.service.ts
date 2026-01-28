@@ -207,6 +207,7 @@ export class DynamicTestRequestPdfService {
             // Product info
             productName: product.productName || 'N/A',
             batchNumber: formData.batchNumber || 'N/A',
+            documentNumber: formData.documentNumber || 'N/A',
             perUnitSize,
 
             // Testing requirements

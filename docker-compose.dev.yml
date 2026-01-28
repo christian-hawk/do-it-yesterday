@@ -56,6 +56,7 @@ services:
       - LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID=dummy_template_id
       - LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID=dummy_template_id
       - LOOPS_PASSWORD_RESET_TEMPLATE_ID=dummy_template_id
+      - LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID=dummy_template_id
     depends_on:
       postgres:
         condition: service_healthy

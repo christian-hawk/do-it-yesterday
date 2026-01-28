@@ -94,6 +94,13 @@ export class OrganizationsController {
         return contacts;
     }
 
+    @Get(':id/contacts/all')
+    @ApiOperation({ summary: 'Get contacts for an organization id across ORGANIZATION and CLIENT_RECORD entity types' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    async getAllContactsForOrganizationId(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
+        return this.organizationService.getContactsForOrganizationOrClientRecord(id);
+    }
+
     @Post(':id/contacts')
     @ApiOperation({ summary: 'Add a contact to an organization' })
     @ApiParam({ name: 'id', type: 'string', format: 'uuid' })

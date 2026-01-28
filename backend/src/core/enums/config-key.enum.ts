@@ -41,6 +41,7 @@ export enum ConfigKey {
     LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID = 'loopsEmailVerificationTemplateId',
     LOOPS_PASSWORD_RESET_TEMPLATE_ID = 'loopsPasswordResetTemplateId',
     LOOPS_NOTIFICATION_TEMPLATE_ID = 'loopsNotificationTemplateId',
+    LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID = 'loopsDispositionPdfEmailTemplateId',
     LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID = 'loopsSecurityNotificationTemplateId',
     FRONTEND_URL = 'frontendUrl',
     HSTS_MAX_AGE = 'hstsMaxAge',
