@@ -25,6 +25,7 @@ import { PackagingInspectionDialogComponent } from '@/app/shared/components/dial
 import { GenerateSampleRequestDialogComponent } from '@/app/shared/components/dialogs/generate-sample-request-dialog.component';
 import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
 import { MessageService } from 'primeng/api';
+import { UserRole } from '@qc/shared/enums';
 
 interface DocumentDetail {
     id: string;
@@ -1860,7 +1861,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     validationMessages: string[] = [];
     parsedSnapshots: Array<{ type: string; filename?: string; preview?: string }> = [];
     assigneeUserId = '';
-    assigneeRole = 'Quality Control Officer';
+    assigneeRole = UserRole.QC_OFFICER;
     assigneeOptions: { label: string; value: string }[] = [];
     assignees: string[] = [];
     pendingFile: File | null = null;
@@ -2107,11 +2108,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // Load dropdown options like Create Release
         const http = this.http;
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Quality%20Control%20Officer`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Quality Control Officer)`, value: u.id }))];
+        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.QC_OFFICER)}`).subscribe((res) => {
+            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.QC_OFFICER})`, value: u.id }))];
         });
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Auditor`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Auditor)`, value: u.id }))];
+        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.AUDITOR)}`).subscribe((res) => {
+            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.AUDITOR})`, value: u.id }))];
         });
     }
 
