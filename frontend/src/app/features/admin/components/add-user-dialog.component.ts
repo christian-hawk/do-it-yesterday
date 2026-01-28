@@ -29,8 +29,38 @@ import { UserService } from '@/app/core/services';
             [style]="{ width: '500px' }"
             header="Add New User"
             (onHide)="onCancel()"
+            (visibleChange)="onVisibleChange($event)"
         >
             <form [formGroup]="addUserForm" (ngSubmit)="onSubmit()">
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label for="firstName" class="block text-sm font-medium text-gray-700 mb-2">
+                            First Name
+                        </label>
+                        <input
+                            id="firstName"
+                            type="text"
+                            pInputText
+                            formControlName="firstName"
+                            class="w-full"
+                            placeholder="Enter first name"
+                        />
+                    </div>
+                    <div>
+                        <label for="lastName" class="block text-sm font-medium text-gray-700 mb-2">
+                            Last Name
+                        </label>
+                        <input
+                            id="lastName"
+                            type="text"
+                            pInputText
+                            formControlName="lastName"
+                            class="w-full"
+                            placeholder="Enter last name"
+                        />
+                    </div>
+                </div>
+
                 <div class="mb-4">
                     <label for="email" class="block text-sm font-medium text-gray-700 mb-2">
                         Email Address *
@@ -109,7 +139,7 @@ export class AddUserDialogComponent {
     visible = input<boolean>(false);
 
     // Outputs
-    userAdded = output<{ email: string; password: string }>();
+    userAdded = output<{ email: string; firstName?: string; lastName?: string }>();
     cancelled = output<void>();
 
     // Form
@@ -120,6 +150,8 @@ export class AddUserDialogComponent {
 
     constructor() {
         this.addUserForm = this.#formBuilder.group({
+            firstName: [''],
+            lastName: [''],
             email: ['', [Validators.required, Validators.email]],
         });
     }
@@ -133,9 +165,9 @@ export class AddUserDialogComponent {
         }
 
         this.isLoading = true;
-        const { email } = this.addUserForm.value;
+        const { email, firstName, lastName } = this.addUserForm.value;
 
-        this.#userService.register(email).subscribe({
+        this.#userService.register(email, firstName, lastName).subscribe({
             next: (response) => {
                 this.isLoading = false;
                 this.#messageService.add({
@@ -143,7 +175,7 @@ export class AddUserDialogComponent {
                     summary: 'User Added',
                     detail: 'User created successfully. Password setup email sent to user.',
                 });
-                this.userAdded.emit({ email, password: '' });
+                this.userAdded.emit({ email, firstName, lastName });
                 this.resetForm();
             },
             error: (error) => {
@@ -167,6 +199,12 @@ export class AddUserDialogComponent {
     onCancel(): void {
         this.resetForm();
         this.cancelled.emit();
+    }
+
+    onVisibleChange(visible: boolean): void {
+        if (!visible) {
+            this.onCancel();
+        }
     }
 
     private resetForm(): void {

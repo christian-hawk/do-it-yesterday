@@ -449,6 +449,34 @@ export class MfaService {
     }
 
     /**
+     * Resets (deletes) all MFA methods for a user.
+     * This is an admin-only operation used when a user is locked out of their account.
+     * The user will be required to set up MFA again on their next login.
+     *
+     * @param userId - The user's unique identifier
+     * @returns Promise containing the count of deleted MFA methods
+     */
+    async resetAllMfaMethodsForUser(userId: string): Promise<{ deletedCount: number }> {
+        const user = await this.userService.findById(userId);
+        if (!user) {
+            throw new NotFoundException('User not found');
+        }
+
+        const existingMethods = await this.mfaRepository.findAllExtended({
+            where: { userId },
+        });
+
+        if (existingMethods.length === 0) {
+            return { deletedCount: 0 };
+        }
+
+        const methodIds = existingMethods.map((method) => method.id);
+        await this.mfaRepository.delete(methodIds);
+
+        return { deletedCount: existingMethods.length };
+    }
+
+    /**
      * Sets an MFA method as the default method for a user after verifying with OTP code.
      * Ensures only one method can be the default at a time.
      *
