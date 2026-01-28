@@ -58,7 +58,7 @@ This document outlines the **as-implemented** shipment disposition feature, incl
    - EAV (Entity-Attribute-Value) storage for flexibility
 
 4. **Human Review Interface**
-   - Tabbed UI: Overview, Documents, Review Parsed Data, Disposition Summary, Validation & Export
+   - Tabbed UI: Overview, Documents, Review Parsed Data, Disposition Summary, Validation & Deviations
    - Editable fields with "Accept All" → "Update" workflow
    - Confidence score badges (red < 70%, yellow 70-90%, green ≥ 90%)
    - Per-document acceptance tracking with change detection
@@ -119,7 +119,7 @@ API ← Database: Return acceptance confirmation
 
 ### 4. Export Disposition
 ```
-User → Frontend: Navigate to "Validation & Export" tab
+User → Frontend: Navigate to "Validation & Deviations" tab
 Frontend: Check if progressPercent === 100
 User → Frontend: Click "Export CSV" (enabled when 100%)
 Frontend → API: GET /shipments/{id}/export
@@ -553,7 +553,7 @@ app/features/release/
    - Shows consolidated values from multiple documents
    - Document sources listed per section
 
-5. **Validation & Export Tab**
+5. **Validation & Deviations Tab**
    - Validation summary (errors, warnings, info)
    - Workflow steps tracker (optional, for visibility)
    - CSV Export button (enabled at 100% progress)

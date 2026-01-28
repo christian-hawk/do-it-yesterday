@@ -1533,8 +1533,8 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 6: Document Comparison (Hidden per user request) -->
-                    <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h" *ngIf="false">
+                    <!-- Tab 6: Document Comparison -->
+                    <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h">
                         <div class="space-y-6">
                             <!-- Document Selection -->
                             <div class="border-1 border-neutral-150 rounded-lg p-6">
