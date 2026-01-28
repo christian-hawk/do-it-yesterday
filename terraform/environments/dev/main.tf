@@ -453,6 +453,7 @@ module "ecs" {
         { name = "LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_DEVICE_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_EMAIL_VERIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_PASSWORD_RESET_TEMPLATE_ID", value = local.secrets["LOOPS_PASSWORD_RESET_TEMPLATE_ID"] },
+        { name = "LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID", value = local.secrets["LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID"] },
         { name = "LOOPS_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_NOTIFICATION_TEMPLATE_ID"] },
         { name = "LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID", value = local.secrets["LOOPS_SECURITY_NOTIFICATION_TEMPLATE_ID"] },
         { name = "FRONTEND_URL", value = "https://${var.environment}-${var.name}-frontend.onteammateai.com" },
