@@ -50,8 +50,8 @@ export class ReleaseCreateComponent {
             this.customerOptions = res.data.map((client) => ({ label: client.clientName, value: client.id }));
         });
 
-        // Load QCO (Quality Control Officers) and Auditors
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=QCO`).subscribe((res) => {
+        // Load Quality Control Officers and Auditors
+        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Quality%20Control%20Officer`).subscribe((res) => {
             this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (QCO)`, value: u.id }))];
         });
         http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Auditor`).subscribe((res) => {
