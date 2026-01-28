@@ -415,7 +415,7 @@ module "ecs" {
         { name = "JWT_REFRESH_SHORT_EXPIRATION", value = "15m" },
         { name = "JWT_REFRESH_LONG_EXPIRATION", value = "7d" },
         { name = "VERIFICATION_TOKEN_EXPIRATION_HOURS", value = "24" },
-        { name = "MFA_REQUIRED", value = false },
+        { name = "MFA_REQUIRED", value = true },
         { name = "DEVICE_VERIFICATION_REQUIRED", value = false },
         { name = "AUTH_SESSION_TOKEN_EXPIRATION", value = "10m" },
         { name = "PASSWORD_RESET_EXPIRATION_MINUTES", value = "60" },
