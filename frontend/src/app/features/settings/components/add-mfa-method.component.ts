@@ -1,5 +1,5 @@
 import { DialogBaseComponent } from '@/app/core/components';
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -75,13 +75,17 @@ import {
                         >
                     </p>
                     <qc-otp-verification
+                        #otpVerification
                         *ngIf="currentStep === 2"
                         [otpForm]="otpForm"
                         [otpFormSubmitted]="otpFormSubmitted"
                         [isLoading]="isLoading"
                         [error]="error"
                         [phoneNumber]="selectedMethod === MfaType.SMS && phoneForm.valid ? maskedPhoneNumber : null"
+                        [showResend]="selectedMethod === MfaType.SMS"
+                        [mfaMethodId]="setupResponse?.id || null"
                         (onVerify)="verifyOtp()"
+                        (onResendCode)="resendCode()"
                     />
                 </div>
             </div>
@@ -93,6 +97,7 @@ export class AddMfaMethodComponent extends DialogBaseComponent {
     readonly #mfaService = inject(MfaService);
     readonly #messageService = inject(MessageService);
 
+    @ViewChild('otpVerification') otpVerificationRef?: OtpVerificationComponent;
     @Output() mfaMethodAdded = new EventEmitter<void>();
 
     currentStep = 0;
@@ -226,6 +231,22 @@ export class AddMfaMethodComponent extends DialogBaseComponent {
     resetAddState(): void {
         this.error = '';
         this.setupResponse = null;
+    }
+
+    resendCode(): void {
+        if (!this.setupResponse?.id) {
+            return;
+        }
+
+        this.#mfaService.requestOtp(this.setupResponse.id).subscribe({
+            next: () => {
+                this.otpVerificationRef?.onResendSuccess();
+            },
+            error: (error) => {
+                this.otpVerificationRef?.onResendError();
+                this.error = error.error?.message || 'Failed to resend code. Please try again.';
+            },
+        });
     }
 
     protected readonly MfaType = MfaType;

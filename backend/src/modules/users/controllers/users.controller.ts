@@ -114,17 +114,19 @@ export class UsersController {
     @ApiOperation({ summary: 'List users (optionally filter by role)' })
     @Get()
     async listUsers(@Query('role') role?: string) {
-        console.log('Received role parameter:', JSON.stringify(role));
-        console.log('UserRole.QCO:', JSON.stringify(UserRole.QCO));
-        console.log('Role comparison result:', role === UserRole.QCO);
-
-        if (role === UserRole.QCO) {
-            const users = await this.userService.findByRole(UserRole.QCO);
-            console.log('Found users with role filter:', users.length);
-            return users;
+        // If a role filter is provided, find users with that role
+        if (role) {
+            // Check if the role is a valid UserRole enum value
+            const validRole = Object.values(UserRole).find((r) => r === role);
+            if (validRole) {
+                const users = await this.userService.findByRole(validRole);
+                return users;
+            }
+            // If role doesn't match any valid role, return empty array
+            return [];
         }
+        // No role filter - return all users
         const [users] = await this.userService.findAllWithPagination(0, 100);
-        console.log('Found all users:', users.length);
         return users;
     }
 }

@@ -613,4 +613,35 @@ export class AuthEffects {
             ),
         { dispatch: false },
     );
+
+    resendOtp$ = createEffect(() =>
+        this.#actions$.pipe(
+            ofType(AuthActions.resendOtp),
+            exhaustMap(() =>
+                this.#challengeProcessor
+                    .submitChallenge(this.#authChallengeService.resendOtp.bind(this.#authChallengeService), {})
+                    .pipe(
+                        map((result) =>
+                            AuthActions.resendOtpSuccess({
+                                authChallengeToken: result.authChallengeToken!,
+                                challenge: result.challenge,
+                            }),
+                        ),
+                        catchError((error: HttpErrorResponse) =>
+                            this.handleAuthError(
+                                error,
+                                AuthActions.resendOtpFailure,
+                                'Resend OTP Failed',
+                                'Could not resend verification code. Please wait before trying again.',
+                                (httpError) => {
+                                    if (httpError.status === 401) {
+                                        this.#router.navigate(['/auth/login']);
+                                    }
+                                },
+                            ),
+                        ),
+                    ),
+            ),
+        ),
+    );
 }

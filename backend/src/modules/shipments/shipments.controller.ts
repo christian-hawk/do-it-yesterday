@@ -103,7 +103,7 @@ export class ShipmentsController {
     @Post(':id/assignees/self-assign')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Self-assign to a shipment (for QCO/Consultants)' })
-    @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
+    @CheckAbilities({ action: CaslAction.Update, subject: RbacSubjects.SHIPMENTS })
     async selfAssign(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Req() req: Request,
