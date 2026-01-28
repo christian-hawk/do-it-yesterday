@@ -76,6 +76,7 @@ import { ROLE_DESCRIPTIONS } from '@/app/shared/constants/role-descriptions';
                             optionLabel="label"
                             optionValue="value"
                             [showClear]="false"
+                            appendTo="body"
                         />
                         <div *ngIf="selectedRole" class="mt-2 p-3 bg-blue-50 rounded-lg">
                             <p class="text-sm text-blue-800">
@@ -155,16 +156,19 @@ export class UserRoleAssignmentDialogComponent {
     }
 
     private initializeRoles(): void {
-        const currentUserRole = this.user()?.role;
-        const allRoles = Object.values(UserRole);
-        
+        // Active roles shown in UI (QCO is legacy, hidden)
+        const activeRoles = [
+            UserRole.SYSTEM_ADMIN,
+            UserRole.QC_OFFICER,
+            UserRole.AUDITOR,
+            UserRole.DIRECTOR,
+        ];
+
         this.availableRoles.set(
-            allRoles
-                .filter(role => role !== currentUserRole) // Exclude current role
-                .map(role => ({
-                    label: this.getRoleLabel(role),
-                    value: role
-                }))
+            activeRoles.map(role => ({
+                label: this.getRoleLabel(role),
+                value: role
+            }))
         );
     }
 
@@ -174,10 +178,12 @@ export class UserRoleAssignmentDialogComponent {
                 return 'System Administrator';
             case UserRole.QC_OFFICER:
                 return 'Quality Control Officer';
-            case UserRole.DISPOSITION_CONSULTANT:
-                return 'Disposition Consultant';
+            case UserRole.QCO:
+                return 'QCO';
             case UserRole.AUDITOR:
                 return 'Auditor';
+            case UserRole.DIRECTOR:
+                return 'Director';
             default:
                 return role;
         }
@@ -193,10 +199,12 @@ export class UserRoleAssignmentDialogComponent {
                 return 'bg-red-100 text-red-800';
             case UserRole.QC_OFFICER:
                 return 'bg-blue-100 text-blue-800';
-            case UserRole.DISPOSITION_CONSULTANT:
+            case UserRole.QCO:
                 return 'bg-green-100 text-green-800';
             case UserRole.AUDITOR:
                 return 'bg-gray-100 text-gray-800';
+            case UserRole.DIRECTOR:
+                return 'bg-purple-100 text-purple-800';
             default:
                 return 'bg-gray-100 text-gray-800';
         }

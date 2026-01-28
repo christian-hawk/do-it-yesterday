@@ -143,10 +143,12 @@ export class UserDetailsDialogComponent {
                 return 'System Administrator';
             case UserRole.QC_OFFICER:
                 return 'Quality Control Officer';
-            case UserRole.DISPOSITION_CONSULTANT:
-                return 'Disposition Consultant';
+            case UserRole.QCO:
+                return 'QCO';
             case UserRole.AUDITOR:
                 return 'Auditor';
+            case UserRole.DIRECTOR:
+                return 'Director';
             default:
                 return role;
         }
@@ -166,10 +168,12 @@ export class UserDetailsDialogComponent {
                 return 'danger';
             case UserRole.QC_OFFICER:
                 return 'info';
-            case UserRole.DISPOSITION_CONSULTANT:
+            case UserRole.QCO:
                 return 'success';
             case UserRole.AUDITOR:
                 return 'secondary';
+            case UserRole.DIRECTOR:
+                return 'contrast';
             default:
                 return 'secondary';
         }

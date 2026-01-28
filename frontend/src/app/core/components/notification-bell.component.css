@@ -66,31 +66,6 @@
     opacity: 0.5;
 }
 
-.notification-bell-button.has-urgent {
-    animation: ring 3s ease-in-out infinite;
-}
-
-@keyframes ring {
-    0%, 100% { 
-        transform: rotate(0deg) translateY(0);
-    }
-    2%, 8% { 
-        transform: rotate(-15deg) translateY(-2px);
-    }
-    4%, 10% { 
-        transform: rotate(15deg) translateY(-2px);
-    }
-    6%, 12% { 
-        transform: rotate(-10deg) translateY(-1px);
-    }
-    14% { 
-        transform: rotate(0deg) translateY(0);
-    }
-}
-
-.notification-bell-button.has-urgent:hover {
-    animation: none;
-}
 
 .bell-icon-container {
     position: relative;
@@ -110,15 +85,6 @@
     filter: drop-shadow(0 4px 8px rgba(132, 204, 22, 0.3));
 }
 
-.notification-bell-button.has-notifications i {
-    animation: bellSwing 0.5s ease-in-out;
-}
-
-@keyframes bellSwing {
-    0%, 100% { transform: rotate(0deg); }
-    25% { transform: rotate(-10deg); }
-    75% { transform: rotate(10deg); }
-}
 
 /* Enhanced Badge with Professional Design */
 .notification-badge {
@@ -136,13 +102,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 
+    box-shadow:
         0 4px 16px rgba(239, 68, 68, 0.6),
         0 2px 8px rgba(239, 68, 68, 0.4),
-        inset 0 1px 0 rgba(255, 255, 255, 0.3),
-        0 0 0 0 rgba(239, 68, 68, 0.4);
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
     border: 2.5px solid white;
-    animation: badgePulse 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     letter-spacing: -0.02em;
     z-index: 10;
     backdrop-filter: blur(4px);
@@ -154,48 +118,9 @@
     min-width: 24px;
 }
 
-@keyframes badgePulse {
-    0%, 100% {
-        box-shadow: 
-            0 4px 16px rgba(239, 68, 68, 0.6),
-            0 2px 8px rgba(239, 68, 68, 0.4),
-            inset 0 1px 0 rgba(255, 255, 255, 0.3),
-            0 0 0 0 rgba(239, 68, 68, 0.5);
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 
-            0 4px 16px rgba(239, 68, 68, 0.6),
-            0 2px 8px rgba(239, 68, 68, 0.4),
-            inset 0 1px 0 rgba(255, 255, 255, 0.3),
-            0 0 0 8px rgba(239, 68, 68, 0);
-        transform: scale(1.05);
-    }
-}
-
-/* Pulse Ring Effect - Enhanced */
+/* Pulse Ring Effect - Hidden */
 .notification-pulse {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(239, 68, 68, 0.8) 0%, rgba(239, 68, 68, 0.4) 50%, transparent 70%);
-    opacity: 0;
-    animation: pulse 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-    z-index: 9;
-}
-
-@keyframes pulse {
-    0% {
-        transform: scale(1);
-        opacity: 1;
-    }
-    100% {
-        transform: scale(3);
-        opacity: 0;
-    }
+    display: none;
 }
 
 .notification-bell-button:hover .notification-badge {

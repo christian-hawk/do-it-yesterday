@@ -157,7 +157,7 @@ export class RbacService {
         const hasAdminPrivileges = [UserRole.SYSTEM_ADMIN, UserRole.QC_OFFICER].includes(role);
         const canManageUsers = isSystemAdmin;
         const canAssignRoles = isSystemAdmin;
-        const canReadSystemConfig = role !== UserRole.DISPOSITION_CONSULTANT;
+        const canReadSystemConfig = role !== UserRole.QCO;
         const canModifySystemConfig = isSystemAdmin;
 
         // Determine data access level
@@ -167,7 +167,7 @@ export class RbacService {
                 dataAccessLevel = 'FULL';
                 break;
             case UserRole.QC_OFFICER:
-            case UserRole.DISPOSITION_CONSULTANT:
+            case UserRole.QCO:
                 dataAccessLevel = 'LIMITED';
                 break;
             case UserRole.AUDITOR:
@@ -207,7 +207,7 @@ export class RbacService {
      * Check if user is Disposition Consultant
      */
     async isDispositionConsultant(userId: string): Promise<boolean> {
-        return this.userHasRole(userId, UserRole.DISPOSITION_CONSULTANT);
+        return this.userHasRole(userId, UserRole.QCO);
     }
 
     /**
@@ -247,7 +247,7 @@ export class RbacService {
      */
     async canReadSystemConfig(userId: string): Promise<boolean> {
         const role = await this.getUserRole(userId);
-        return role !== null && role !== UserRole.DISPOSITION_CONSULTANT;
+        return role !== null && role !== UserRole.QCO;
     }
 
     /**
@@ -272,7 +272,7 @@ export class RbacService {
                 return 'FULL'; // Can access and modify all data
             case UserRole.QC_OFFICER:
                 return 'LIMITED'; // Can access and modify assigned data
-            case UserRole.DISPOSITION_CONSULTANT:
+            case UserRole.QCO:
                 return 'LIMITED'; // Can read and update specific data
             case UserRole.AUDITOR:
                 return 'READ_ONLY'; // Can only read data
@@ -329,7 +329,7 @@ export class RbacService {
                     users: ['read'],
                     system_config: ['read'],
                 };
-            case UserRole.DISPOSITION_CONSULTANT:
+            case UserRole.QCO:
                 return {
                     clients: ['read'],
                     projects: ['read', 'update'],
