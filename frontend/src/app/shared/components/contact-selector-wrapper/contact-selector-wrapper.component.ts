@@ -43,7 +43,9 @@ interface ContactSelectionResult {
                     [disabled]="selectorConfig().disabled || false"
                     [required]="selectorConfig().required || false"
                     [showCreateButton]="selectorConfig().showCreateButton"
+                    [deferSave]="true"
                     (contactSelected)="onContactSelected($event)"
+                    (contactCreated)="onContactCreatedFromSelector($event)"
                     (validationChange)="onValidationChange($event)"
                 />
 
@@ -72,6 +74,7 @@ interface ContactSelectionResult {
                 </div>
 
                 <qc-contact-form
+                    [deferSave]="true"
                     [config]="contactFormConfig()"
                     (save)="onContactCreated($event)"
                     (cancel)="cancelInlineMode()"
@@ -188,6 +191,7 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
     contactFormConfig = input<Partial<ContactFormConfig>>({});
 
     contactSelected = output<ContactSelectionResult>();
+    contactCreated = output<ContactSelectionResult>(); 
     validationChange = output<boolean>();
 
     showDialog = signal<boolean>(false);
@@ -244,7 +248,7 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
 
     onContactCreated(contact: ContactWithRole): void {
         if (this.useInlineMode()) {
-            this.emitContactSelection(contact, contact.roleDescription || '', contact.context || '');
+            this.emitContactCreation(contact, contact.roleDescription || '', contact.context || '');
             this.inlineMode.set('selector');
         } else {
             this.closeDialog();
@@ -253,7 +257,7 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
                 this.dialogMode.set(ContactDialogMode.SEARCH);
                 this.showDialog.set(true);
             } else {
-                this.emitContactSelection(contact, contact.roleDescription || '', contact.context || '');
+                this.emitContactCreation(contact, contact.roleDescription || '', contact.context || '');
             }
         }
     }
@@ -282,6 +286,30 @@ export class ContactSelectorWrapperComponent implements OnInit, OnDestroy {
         };
 
         this.contactSelected.emit({
+            contact: contactWithRole,
+            roleDescription,
+            context,
+        });
+    }
+
+    onContactCreatedFromSelector(contact: ContactResponseDto): void {
+        if (this.showRoleContextFields()) {
+            this.selectedContactForDialog.set(contact);
+            this.dialogMode.set(ContactDialogMode.SEARCH);
+            this.showDialog.set(true);
+        } else {
+            this.emitContactCreation(contact, '', '');
+        }
+    }
+
+    private emitContactCreation(contact: ContactResponseDto, roleDescription: string, context: string): void {
+        const contactWithRole: ContactWithRole = {
+            ...contact,
+            roleDescription,
+            context,
+        };
+
+        this.contactCreated.emit({
             contact: contactWithRole,
             roleDescription,
             context,

@@ -106,6 +106,7 @@ import { LocalProductOrganizationRole } from '../shared/interfaces';
 export class ProductOrganizationRolesComponent implements OnDestroy {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() deferSave: boolean = false;
     @Input() localRoles: LocalProductOrganizationRole[] = [];
     @Input() serverRoles: LocalProductOrganizationRole[] = [];
     @Input() loading: boolean = false;
@@ -124,7 +125,7 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
     private destroy$ = new Subject<void>();
 
     get displayedRoles(): LocalProductOrganizationRole[] {
-        const roles = this.isCreateMode ? this.localRoles : this.serverRoles;
+        const roles = this.isCreateMode || this.deferSave ? this.localRoles : this.serverRoles;
         return roles;
     }
 
@@ -136,9 +137,10 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
     openOrganizationRoleDialog(): void {
         const dialogRef = this.dialog.open(AddOrganizationRoleDialogComponent);
         const componentInstance = dialogRef.componentInstance! as AddOrganizationRoleDialogComponent;
+        componentInstance.deferSave = this.isCreateMode || this.deferSave;
 
         componentInstance.organizationRoleAdded.subscribe((roleData: OrganizationRoleData) => {
-            if (this.isCreateMode) {
+            if (this.isCreateMode || this.deferSave) {
                 const newOrganizationRole: LocalProductOrganizationRole = {
                     id: 'temp-' + Date.now(),
                     productId: '',
@@ -147,6 +149,7 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
                     roleType: roleData.roleType as OrganizationType,
                     isPrimaryForRole: roleData.isPrimaryForRole,
                     notes: roleData.notes,
+                    organizationDraft: (roleData as any).organizationDraft,
                     createdAt: new Date(),
                     updatedAt: new Date(),
                 };
@@ -203,6 +206,7 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
         const componentInstance = dialogRef.componentInstance! as AddOrganizationRoleDialogComponent;
 
         componentInstance.editMode = true;
+        componentInstance.deferSave = this.isCreateMode || this.deferSave;
         componentInstance.organizationRoleToEdit = {
             organizationId: item.organizationId,
             organizationName: item.organizationName || '',
@@ -212,7 +216,7 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
         };
 
         componentInstance.organizationRoleUpdated.subscribe((roleData: OrganizationRoleData) => {
-            if (this.isCreateMode) {
+            if (this.isCreateMode || this.deferSave) {
                 const updatedOrganizationRole: LocalProductOrganizationRole = {
                     ...item,
                     organizationId: roleData.organizationId,
@@ -220,6 +224,7 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
                     roleType: roleData.roleType as OrganizationType,
                     isPrimaryForRole: roleData.isPrimaryForRole,
                     notes: roleData.notes,
+                    organizationDraft: (roleData as any).organizationDraft,
                     updatedAt: new Date(),
                 };
 
@@ -266,7 +271,7 @@ export class ProductOrganizationRolesComponent implements OnDestroy {
             icon: 'pi pi-exclamation-triangle',
             acceptButtonStyleClass: 'p-button-danger',
             accept: () => {
-                if (this.isCreateMode) {
+                if (this.isCreateMode || this.deferSave) {
                     this.localRoleRemoved.emit(id);
                 } else if (this.productId) {
                     this.clientRecordsService

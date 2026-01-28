@@ -94,6 +94,7 @@ import {
 export class ProductPreservativesComponent implements OnInit, OnDestroy {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() deferSave: boolean = false;
     @Input() localPreservatives: ProductPreservativesResponseDto[] = [];
     @Input() serverPreservatives: ProductPreservativesResponseDto[] = [];
     @Input() loading: boolean = false;
@@ -115,7 +116,7 @@ export class ProductPreservativesComponent implements OnInit, OnDestroy {
     currentPreservativeId: string | null = null;
 
     get displayedPreservatives(): ProductPreservativesResponseDto[] {
-        return this.isCreateMode ? this.localPreservatives : this.serverPreservatives;
+        return this.isCreateMode || this.deferSave ? this.localPreservatives : this.serverPreservatives;
     }
 
     ngOnInit() { }
@@ -141,6 +142,22 @@ export class ProductPreservativesComponent implements OnInit, OnDestroy {
 
     onSubmitted(data: PreservativeData): void {
         if (this.isEditMode && this.currentPreservativeId) {
+            if (this.isCreateMode || this.deferSave || !this.productId) {
+                const existing = this.displayedPreservatives.find((p) => p.id === this.currentPreservativeId);
+                const updatedPreservative: ProductPreservativesResponseDto = {
+                    ...(existing as any),
+                    id: this.currentPreservativeId,
+                    productId: this.productId || '',
+                    name: data.name,
+                    concentration: data.concentration || '',
+                    updatedAt: new Date(),
+                };
+                this.localPreservativeRemoved.emit(this.currentPreservativeId);
+                this.localPreservativeAdded.emit(updatedPreservative);
+                this.closeDialog();
+                return;
+            }
+
             if (this.productId && !this.isCreateMode) {
                 this.preservativesService
                     .update(this.productId, this.currentPreservativeId, data)
@@ -168,7 +185,7 @@ export class ProductPreservativesComponent implements OnInit, OnDestroy {
             return;
         }
 
-        if (this.isCreateMode || !this.productId) {
+        if (this.isCreateMode || this.deferSave || !this.productId) {
             const newPreservative: ProductPreservativesResponseDto = {
                 id: 'temp-' + Date.now(),
                 productId: this.productId || '',
@@ -222,7 +239,7 @@ export class ProductPreservativesComponent implements OnInit, OnDestroy {
             header: 'Confirm Deletion',
             icon: 'pi pi-exclamation-triangle',
             accept: () => {
-                if (this.isCreateMode || preservativeId.startsWith('temp-')) {
+                if (this.isCreateMode || this.deferSave || preservativeId.startsWith('temp-')) {
                     this.localPreservativeRemoved.emit(preservativeId);
                     return;
                 }

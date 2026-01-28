@@ -24,6 +24,7 @@ import { JWTAuthGuard, Public, GetCurrentUser } from '@qc/modules/auth';
 import { ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common/decorators';
 import { InProcessDocumentDto, DocumentStatusDto } from '@qc/modules/common';
 import { MLJobStatusService } from '@qc/modules/ml-job-status';
+import { UserBasicInfo } from '@qc/modules/users/interfaces';
 import {
     PaginationQueryDto,
     CreateProductRequestDto,
@@ -44,6 +45,7 @@ import { PackagingComponentsService } from '../services/packaging-components.ser
 import { BatchRecordsService } from '../services/batch-records.service';
 import { ChangeControlFormsService } from '../services/change-control-forms.service';
 import { DeviationsService } from '../services/deviations.service';
+import { ProductVersioningService } from '../services/product-versioning.service';
 import {
     ProductTestingRequirementsEntity,
     ProductSampleRequirementsEntity,
@@ -78,6 +80,7 @@ export class ProductController {
         private readonly deviationsService: DeviationsService,
         private readonly mlJobStatusService: MLJobStatusService,
         private readonly organizationService: OrganizationService,
+        private readonly productVersioningService: ProductVersioningService,
     ) { }
 
     private parseDate(dateString?: string): Date | null {
@@ -122,6 +125,23 @@ export class ProductController {
                     format: 'binary',
                     description: 'The PDF or Excel file to upload',
                 },
+                clientRecordId: {
+                    type: 'string',
+                    format: 'uuid',
+                    description: 'Optional. Client Information Record ID to associate products with',
+                },
+                targetVersionMajor: {
+                    type: 'string',
+                    description: 'Optional. Target major version number',
+                },
+                targetVersionMinor: {
+                    type: 'string',
+                    description: 'Optional. Target minor version number',
+                },
+                upgradeMajor: {
+                    type: 'string',
+                    description: 'Optional. Whether to upgrade to major version (true/false)',
+                },
             },
             required: ['pdfFile'],
         },
@@ -144,7 +164,15 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadPdf(
         @UploadedFile() file: Express.Multer.File,
-        @GetCurrentUser('id') userId: string,
+        @Body() body: {
+            clientRecordId?: string;
+            targetVersionMajor?: string;
+            targetVersionMinor?: string;
+            upgradeMajor?: string;
+            isCreateNew?: string;
+            comment?: string;
+        },
+        @GetCurrentUser() user: UserBasicInfo,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -156,7 +184,17 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Excel files are allowed');
         }
 
-        return await this.productService.processAndStoreDocument(userId, file);
+        // Parse version parameters
+        const versionConfig = {
+            clientRecordId: body?.clientRecordId,
+            targetVersionMajor: body?.targetVersionMajor ? Number.parseInt(body.targetVersionMajor, 10) : undefined,
+            targetVersionMinor: body?.targetVersionMinor ? Number.parseInt(body.targetVersionMinor, 10) : undefined,
+            upgradeMajor: body?.upgradeMajor === 'true',
+            isCreateNew: body?.isCreateNew === 'true',
+            comment: body?.comment,
+        };
+
+        return await this.productService.processAndStoreDocument(file, user.id, versionConfig);
     }
 
     @Public()
@@ -289,7 +327,7 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadFinishedProductSpecifications(
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { productId: string },
+        @Body() body: { productId: string; upgradeMajor?: string | boolean; comment?: string },
         @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
@@ -305,7 +343,13 @@ export class ProductController {
             throw new BadRequestException('Only PDF files are allowed');
         }
 
-        return await this.productService.processAndStoreFinishedProductSpecificationDocument(body.productId, userId, file);
+        return await this.productService.processAndStoreFinishedProductSpecificationDocument(
+            body.productId,
+            userId,
+            file,
+            body.upgradeMajor,
+            body.comment,
+        );
     }
 
     @Public()
@@ -398,7 +442,7 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadApprovedCarrier(
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { clientRecordId: string },
+        @Body() body: { clientRecordId: string; upgradeMajor?: string | boolean; comment?: string },
         @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
@@ -418,7 +462,13 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
         }
 
-        return await this.productService.processAndStoreApprovedCarrierDocument(body.clientRecordId, userId, file);
+        return await this.productService.processAndStoreApprovedCarrierDocument(
+            body.clientRecordId,
+            userId,
+            file,
+            body.upgradeMajor,
+            body.comment,
+        );
     }
 
     @Public()
@@ -551,7 +601,13 @@ export class ProductController {
         await this.productService.findOne(id);
 
         const roles = await this.productOrganizationRoleService.findByProductId(id);
-        return plainToInstance(ProductOrganizationRoleResponseDto, roles);
+        return plainToInstance(
+            ProductOrganizationRoleResponseDto,
+            roles.map((role: any) => ({
+                ...role,
+                organizationName: role?.organization?.organizationName,
+            })),
+        );
     }
 
     @Post(':id/organization-roles')
@@ -582,7 +638,10 @@ export class ProductController {
             isPrimaryForRole: body.isPrimaryForRole || false,
             notes: body.notes,
         });
-        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+        return plainToInstance(ProductOrganizationRoleResponseDto, {
+            ...(role as any),
+            organizationName: (role as any)?.organization?.organizationName,
+        });
     }
 
     @Patch(':id/organization-roles/:roleId')
@@ -606,7 +665,10 @@ export class ProductController {
         @Body() body: { roleType?: OrganizationType; isPrimaryForRole?: boolean; notes?: string },
     ): Promise<ProductOrganizationRoleResponseDto> {
         const role = await this.productOrganizationRoleService.update(roleId, body);
-        return plainToInstance(ProductOrganizationRoleResponseDto, role);
+        return plainToInstance(ProductOrganizationRoleResponseDto, {
+            ...(role as any),
+            organizationName: (role as any)?.organization?.organizationName,
+        });
     }
 
     @Delete(':id/organization-roles/:roleId')
@@ -1260,6 +1322,99 @@ export class ProductController {
             uicExpiry: this.parseDate(updateProductDto.uicExpiry),
         } as any);
         return plainToInstance(ProductResponseDto, product);
+    }
+
+    @Patch(':id/bulk-update')
+    @ApiOperation({ summary: 'Bulk update a product (basic info + nested sections) in a single transaction' })
+    @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
+    @ApiBody({ type: UpdateProductRequestDto })
+    @ApiResourceResponse(ProductResponseDto, { description: 'Product bulk-updated successfully' })
+    async bulkUpdate(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Body() body: any,
+        @GetCurrentUser() user: UserBasicInfo,
+    ): Promise<ProductResponseDto> {
+        const updateData = {
+            ...body,
+            userId: body?.userId || user?.id,
+        };
+        const product = await this.productService.bulkUpdate(id, updateData);
+        return plainToInstance(ProductResponseDto, product);
+    }
+
+    // ============================================
+    // VERSIONING ENDPOINTS
+    // ============================================
+
+    @Get(':id/versions')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get version history for a product' })
+    @ApiParam({ name: 'id', description: 'Product ID' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version history retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    versionMajor: { type: 'number' },
+                    versionMinor: { type: 'number' },
+                    versionString: { type: 'string' },
+                    versionCreatedAt: { type: 'string', format: 'date-time' },
+                    versionCreatedBy: { type: 'string', format: 'uuid' },
+                    creatorEmail: { type: 'string' },
+                },
+            },
+        },
+    })
+    async getVersionHistory(@Param('id', ParseUUIDPipe) id: string): Promise<any[]> {
+        const product = await this.productService.findOne(id);
+        if (!product) {
+            throw new NotFoundException('Product not found');
+        }
+        return await this.productVersioningService.getVersionHistory(id);
+    }
+
+    @Get(':id/versions/:versionMajor/:versionMinor/changes')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Get changes for a specific version' })
+    @ApiParam({ name: 'id', description: 'Product ID' })
+    @ApiParam({ name: 'versionMajor', description: 'Major version number' })
+    @ApiParam({ name: 'versionMinor', description: 'Minor version number' })
+    @ApiResponse({
+        status: 200,
+        description: 'Version changes retrieved successfully',
+        schema: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    changeType: { type: 'string' },
+                    fieldName: { type: 'string' },
+                    fieldLabel: { type: 'string' },
+                    oldValue: { type: 'string' },
+                    newValue: { type: 'string' },
+                    changeCategory: { type: 'string' },
+                    createdAt: { type: 'string', format: 'date-time' },
+                },
+            },
+        },
+    })
+    async getVersionChanges(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Param('versionMajor') versionMajor: string,
+        @Param('versionMinor') versionMinor: string,
+    ): Promise<any[]> {
+        const major = parseInt(versionMajor, 10);
+        const minor = parseInt(versionMinor, 10);
+
+        if (isNaN(major) || isNaN(minor)) {
+            throw new BadRequestException('Invalid version numbers');
+        }
+
+        return await this.productVersioningService.getVersionChanges(id, major, minor);
     }
 
     @Delete(':id')

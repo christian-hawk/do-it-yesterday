@@ -1,7 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Observable, forkJoin, of } from 'rxjs';
-import { map, switchMap, catchError } from 'rxjs/operators';
+import { Observable, forkJoin } from 'rxjs';
 import { ProductResponseDto, CreateProductRequestDto, ProductOrganizationRoleResponseDto } from '@qc/shared/dto';
 import { DosageForm, SizeUnit, Schedule, DiscontinuationStatus } from '@qc/shared/enums';
 import { ProductService, ApprovedCarrierConfig } from '@/app/core/services/product.service';
@@ -17,13 +16,14 @@ import {
     ProductPreservativesService,
     ProductPreservativesResponseDto,
 } from '@/app/core/services/product-preservatives.service';
-import {
-    ProductProcessValidationsService,
-    ProductProcessValidationsResponseDto,
-} from '@/app/core/services/product-process-validations.service';
+import { ProductProcessValidationsService, ProductProcessValidationsResponseDto } from '@/app/core/services/product-process-validations.service';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
-import { OrganizationService } from '@/app/core/services/organization.service';
 import { LocalProductOrganizationRole, ProductFormData } from '../interfaces';
+import { ProductSpecification, ProductSpecificationsService } from '@/app/core/services/product-specifications.service';
+import { ProductPackagingComponent, ProductPackagingComponentsService } from '@/app/core/services/product-packaging-components.service';
+import { BatchRecordsResponseDto, BatchRecordsService } from '@/app/core/services/batch-records.service';
+import { DeviationsResponseDto, DeviationsService } from '@/app/core/services/deviations.service';
+import { ChangeControlFormsResponseDto, ChangeControlFormsService } from '@/app/core/services/change-control-forms.service';
 
 @Injectable()
 export class ProductFormService {
@@ -34,7 +34,11 @@ export class ProductFormService {
     private preservativesService = inject(ProductPreservativesService);
     private processValidationsService = inject(ProductProcessValidationsService);
     private clientRecordsService = inject(ClientRecordsService);
-    private organizationService = inject(OrganizationService);
+    private specificationsService = inject(ProductSpecificationsService);
+    private packagingComponentsService = inject(ProductPackagingComponentsService);
+    private batchRecordsService = inject(BatchRecordsService);
+    private deviationsService = inject(DeviationsService);
+    private changeControlFormsService = inject(ChangeControlFormsService);
 
     // Dropdown options
     readonly dosageFormOptions = [
@@ -168,37 +172,25 @@ export class ProductFormService {
         sampleRequirements: ProductSampleRequirementsResponseDto[];
         preservatives: ProductPreservativesResponseDto[];
         processValidations: ProductProcessValidationsResponseDto[];
+        specifications: ProductSpecification[];
+        packagingComponents: ProductPackagingComponent[];
+        batchRecords: BatchRecordsResponseDto[];
+        deviations: DeviationsResponseDto[];
+        changeControlForms: ChangeControlFormsResponseDto[];
         approvedCarriers: ApprovedCarrierConfig[];
     }> {
         return forkJoin({
-            organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId).pipe(
-                switchMap((roles) => {
-                    if (roles.length === 0) {
-                        return of([]);
-                    }
-
-                    // Load organization names for each role
-                    const roleWithOrgNames$ = roles.map((role) =>
-                        this.organizationService.getOrganization(role.organizationId).pipe(
-                            map((org) => ({
-                                ...role,
-                                organizationName: org.organizationName,
-                            })),
-                            catchError((error) => {
-                                console.warn(`Failed to load organization ${role.organizationId}:`, error);
-                                return of(role); // Return role without organizationName if loading fails
-                            }),
-                        ),
-                    );
-
-                    return forkJoin(roleWithOrgNames$);
-                }),
-            ),
+            organizationRoles: this.clientRecordsService.getProductOrganizationRoles(productId),
             testingRequirements: this.testingRequirementsService.getByProductId(productId),
             sampleRequirements: this.sampleRequirementsService.getByProductId(productId),
             preservatives: this.preservativesService.getByProductId(productId),
             processValidations: this.processValidationsService.getByProductId(productId),
             approvedCarriers: this.productService.getApprovedCarriers(productId),
+            specifications: this.specificationsService.getByProductId(productId),
+            packagingComponents: this.packagingComponentsService.getByProductId(productId),
+            batchRecords: this.batchRecordsService.getByProductId(productId),
+            deviations: this.deviationsService.getByProductId(productId),
+            changeControlForms: this.changeControlFormsService.getByProductId(productId),
         });
     }
 
@@ -206,16 +198,26 @@ export class ProductFormService {
         return {
             localTestingRequirements: [],
             localSampleRequirements: [],
+            localSpecifications: [],
+            localPackagingComponents: [],
+            localBatchRecords: [],
+            localDeviations: [],
+            localChangeControlForms: [],
+            localOrganizationRoles: [],
+            localApprovedCarriers: [],
             localPreservatives: [],
             localProcessValidations: [],
-            localApprovedCarriers: [],
-            localOrganizationRoles: [],
             serverTestingRequirements: [],
             serverSampleRequirements: [],
+            serverSpecifications: [],
+            serverPackagingComponents: [],
+            serverBatchRecords: [],
+            serverDeviations: [],
+            serverChangeControlForms: [],
+            serverOrganizationRoles: [],
+            serverApprovedCarriers: [],
             serverPreservatives: [],
             serverProcessValidations: [],
-            serverApprovedCarriers: [],
-            serverOrganizationRoles: [],
         };
     }
 }

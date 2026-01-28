@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -17,8 +17,7 @@ import {
     ProductSpecification,
     CreateSpecificationRequest,
 } from '../../../../../core/services/product-specifications.service';
-import { ConfirmationService } from 'primeng/api';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 
 @Component({
     selector: 'qc-product-specifications',
@@ -54,7 +53,7 @@ import { MessageService } from 'primeng/api';
                 />
             </div>
 
-            <p-table [value]="specifications()" [responsive]="true" styleClass="p-datatable-sm">
+            <p-table [value]="displayedSpecifications" [responsive]="true" styleClass="p-datatable-sm">
                 <ng-template pTemplate="header">
                     <tr>
                         <th>Type</th>
@@ -229,6 +228,17 @@ import { MessageService } from 'primeng/api';
 export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChanges {
     @Input() productId: string | null = null;
     @Input() readonly: boolean = false;
+    @Input() isCreateMode: boolean = false;
+    @Input() deferSave: boolean = false;
+    @Input() localSpecifications: ProductSpecification[] = [];
+    @Input() serverSpecifications: ProductSpecification[] = [];
+
+    @Output() localSpecificationAdded = new EventEmitter<ProductSpecification>();
+    @Output() localSpecificationUpdated = new EventEmitter<ProductSpecification>();
+    @Output() localSpecificationRemoved = new EventEmitter<string>();
+    @Output() serverSpecificationAdded = new EventEmitter<ProductSpecification>();
+    @Output() serverSpecificationUpdated = new EventEmitter<ProductSpecification>();
+    @Output() serverSpecificationRemoved = new EventEmitter<string>();
 
     private specificationsService = inject(ProductSpecificationsService);
     private fb = inject(FormBuilder);
@@ -236,7 +246,9 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
     private confirmationService = inject(ConfirmationService);
     private messageService = inject(MessageService);
 
-    specifications = signal<ProductSpecification[]>([]);
+    get displayedSpecifications(): ProductSpecification[] {
+        return this.isCreateMode || this.deferSave ? this.localSpecifications : this.serverSpecifications;
+    }
     showDialog = false;
     isEditing = false;
     editingId: string | null = null;
@@ -257,9 +269,6 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
 
     ngOnInit() {
         this.initializeForm();
-        if (this.productId) {
-            this.loadSpecifications();
-        }
     }
 
     ngOnDestroy() {
@@ -268,8 +277,8 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
     }
 
     ngOnChanges(changes: SimpleChanges) {
-        if (changes['productId'] && this.productId) {
-            this.loadSpecifications();
+        if (!changes) {
+            return;
         }
     }
 
@@ -287,22 +296,6 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
             isCurrentVersion: [true],
             regulatoryReviewRequired: [false],
         });
-    }
-
-    private loadSpecifications() {
-        if (this.productId) {
-            this.specificationsService
-                .getByProductId(this.productId!)
-                .pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: (specs: ProductSpecification[]) => {
-                        this.specifications.set(specs);
-                    },
-                    error: (error: any) => {
-                        console.error('Error loading specifications:', error);
-                    },
-                });
-        }
     }
 
     openCreateDialog() {
@@ -341,6 +334,38 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
                     : undefined,
             };
 
+            if (this.isCreateMode || this.deferSave || !this.productId) {
+                if (this.isEditing && this.editingId) {
+                    const updated: ProductSpecification = {
+                        ...(this.displayedSpecifications.find((s) => s.id === this.editingId) as ProductSpecification),
+                        ...specData,
+                        id: this.editingId,
+                        productId: this.productId || '',
+                        revisionDate: specData.revisionDate ? (specData.revisionDate as any) : undefined,
+                        effectiveDate: specData.effectiveDate ? (specData.effectiveDate as any) : undefined,
+                        updatedAt: new Date(),
+                    };
+                    this.localSpecificationUpdated.emit(updated);
+                } else {
+                    const created: ProductSpecification = {
+                        ...(specData as any),
+                        id: 'temp-' + Date.now(),
+                        productId: this.productId || '',
+                        revisionDate: specData.revisionDate ? (specData.revisionDate as any) : undefined,
+                        effectiveDate: specData.effectiveDate ? (specData.effectiveDate as any) : undefined,
+                        isCurrentVersion: specData.isCurrentVersion ?? true,
+                        regulatoryReviewRequired: specData.regulatoryReviewRequired ?? false,
+                        createdAt: new Date(),
+                        updatedAt: new Date(),
+                    };
+                    this.localSpecificationAdded.emit(created);
+                }
+
+                this.loading.set(false);
+                this.closeDialog();
+                return;
+            }
+
             const operation = this.isEditing
                 ? this.specificationsService.update(this.editingId!, specData)
                 : this.specificationsService.create(specData);
@@ -348,8 +373,12 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
             operation.pipe(takeUntil(this.destroy$)).subscribe({
                 next: (result: ProductSpecification) => {
                     this.loading.set(false);
+                    if (this.isEditing) {
+                        this.serverSpecificationUpdated.emit(result);
+                    } else {
+                        this.serverSpecificationAdded.emit(result);
+                    }
                     this.closeDialog();
-                    this.loadSpecifications();
                 },
                 error: (error: any) => {
                     console.error('Error saving specification:', error);
@@ -366,14 +395,19 @@ export class ProductSpecificationsComponent implements OnInit, OnDestroy, OnChan
             icon: 'pi pi-exclamation-triangle',
             acceptButtonStyleClass: 'p-button-danger',
             accept: () => {
+                if (this.isCreateMode || this.deferSave || spec.id.startsWith('temp-') || !this.productId) {
+                    this.localSpecificationRemoved.emit(spec.id);
+                    return;
+                }
+
                 this.specificationsService.delete(this.productId!, spec.id).subscribe({
                     next: () => {
+                        this.serverSpecificationRemoved.emit(spec.id);
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Success',
                             detail: 'Specification deleted successfully',
                         });
-                        this.loadSpecifications();
                     },
                     error: (error: any) => {
                         this.messageService.add({

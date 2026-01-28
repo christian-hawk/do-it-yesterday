@@ -5,7 +5,7 @@ import { PaginatedResult } from '@qc/modules/common';
 
 @Injectable()
 export class HcLotReleaseConfigService {
-    constructor(private readonly hcLotReleaseConfigRepository: HcLotReleaseConfigRepository) {}
+    constructor(private readonly hcLotReleaseConfigRepository: HcLotReleaseConfigRepository) { }
 
     /**
      * Creates a new HC lot release configuration
@@ -35,6 +35,7 @@ export class HcLotReleaseConfigService {
             page,
             limit,
         );
+
 
         return {
             items: data,

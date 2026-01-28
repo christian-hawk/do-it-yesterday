@@ -15,6 +15,7 @@ import { ProductsTabComponent } from './products-tab.component';
 import { ContactsTabComponent } from './contacts-tab.component';
 import { WarehouseTabComponent } from './warehouse-tab.component';
 import { ProcessConfigsTabComponent } from './process-configs-tab.component';
+import { CirVersionHistoryComponent } from '../cir-version-history.component';
 import { LabellerPackagerTabComponent } from './labeller-packager-tab.component';
 import { FabricatorManufacturerTabComponent } from './fabricator-manufacturer-tab.component';
 import { MahClientTabComponent } from './mah-client-tab.component';
@@ -44,6 +45,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
         ContactsTabComponent,
         WarehouseTabComponent,
         ProcessConfigsTabComponent,
+        CirVersionHistoryComponent,
         LabellerPackagerTabComponent,
         FabricatorManufacturerTabComponent,
         MahClientTabComponent,
@@ -119,6 +121,11 @@ import { CanAccessDirective } from '@/app/shared/directives';
                         [getContactName]="getContactName.bind(this)"
                     >
                     </qc-process-configs-tab>
+
+                    <qc-cir-version-history
+                        *ngIf="activeTab() === 'history'"
+                        [clientRecordId]="clientRecordId()"
+                    />
                 </div>
             </div>
         </div>
@@ -176,6 +183,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
     });
     loadingStatistics = signal<boolean>(false);
 
+
     recordId = signal<string | null>(null);
     clientRecordId = signal<string>('');
     activeTab = signal<string>('services-overview');
@@ -191,6 +199,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
         { id: 'contacts', label: 'Contacts', shortLabel: 'Contacts' },
         { id: 'warehouse-details', label: 'Warehouse Details', shortLabel: 'Warehouse' },
         { id: 'processes', label: 'Process Configs', shortLabel: 'Processes' },
+        { id: 'history', label: 'Version History', shortLabel: 'History' },
     ];
 
     private contactService = inject(ContactService);
@@ -337,6 +346,7 @@ export class ClientInformationRecordDetailComponent implements OnInit {
                         warehouseDetails: results.warehouseDetails,
                     },
                 });
+
                 this.loadingStatistics.set(false);
             },
             error: (error) => {

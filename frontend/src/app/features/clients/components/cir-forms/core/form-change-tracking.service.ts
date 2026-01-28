@@ -1,5 +1,12 @@
 import { Injectable } from '@angular/core';
 
+export interface SectionOperation {
+    type: 'create' | 'update' | 'associate' | 'disassociate' | 'delete';
+    sectionId: string;
+    data?: any;
+    entityId?: string;
+}
+
 @Injectable({
     providedIn: 'root',
 })
@@ -8,9 +15,14 @@ export class FormChangeTrackingService {
     private changeTracker = new Map<string, boolean>();
     private removedSections = new Map<string, any>();
 
+    private operations = new Map<string, SectionOperation[]>();
+
+    private newSections = new Set<string>();
+
     setBaselineData(data: Map<string, any>): void {
         this.originalData.clear();
         this.changeTracker.clear();
+        this.newSections.clear();
 
         data.forEach((value, key) => {
             this.originalData.set(key, this.deepClone(value));
@@ -23,10 +35,65 @@ export class FormChangeTrackingService {
         const hasChanged = !this.deepEqual(originalData, currentData);
 
         this.changeTracker.set(sectionId, hasChanged);
+
+        if (hasChanged) {
+            const isNew = this.newSections.has(sectionId) || !originalData;
+            this.trackOperation(sectionId, isNew ? 'create' : 'update', currentData);
+        }
     }
 
     trackSectionRemoval(sectionId: string, sectionData: any): void {
         this.removedSections.set(sectionId, sectionData);
+
+        const entityId = sectionData?.id || sectionData?.entityContactId;
+        this.trackOperation(sectionId, 'delete', sectionData, entityId);
+    }
+
+
+    markAsNewSection(sectionId: string): void {
+        this.newSections.add(sectionId);
+    }
+
+ 
+    trackOperation(sectionId: string, type: SectionOperation['type'], data?: any, entityId?: string): void {
+        const sectionType = this.getSectionType(sectionId);
+        if (!this.operations.has(sectionType)) {
+            this.operations.set(sectionType, []);
+        }
+
+        const ops = this.operations.get(sectionType)!;
+
+        const filtered = ops.filter(op => op.sectionId !== sectionId);
+
+        filtered.push({ type, sectionId, data, entityId });
+        this.operations.set(sectionType, filtered);
+    }
+
+   
+    getOperations(sectionType: string): SectionOperation[] {
+        return this.operations.get(sectionType) || [];
+    }
+
+  
+    getAllOperations(): Map<string, SectionOperation[]> {
+        return new Map(this.operations);
+    }
+
+  
+    clearOperations(): void {
+        this.operations.clear();
+        this.newSections.clear();
+    }
+
+   
+    getRemovedSections(): Map<string, any> {
+        return new Map(this.removedSections);
+    }
+
+   
+    private getSectionType(sectionId: string): string {
+        const match = sectionId.match(/^([a-z-]+)/);
+        return match ? match[1] : sectionId;
     }
 
     isSectionChanged(sectionId: string): boolean {

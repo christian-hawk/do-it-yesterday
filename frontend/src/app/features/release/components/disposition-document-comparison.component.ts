@@ -349,12 +349,27 @@ export class DispositionDocumentComparisonComponent implements OnInit {
     }
 
     formatFieldKey(fieldKey: string): string {
-        return fieldKey
-            .replace(/_/g, ' ')
-            .replace(/([A-Z])/g, ' $1')
-            .trim()
-            .split(' ')
-            .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        if (!fieldKey) return '';
+
+        // Split by dots to handle nested keys like "METADATA.ANALYSIS_DATE" or "CRITICAL BUSINESS FIELDS.CUSTOMER NAME"
+        const parts = fieldKey.split('.');
+
+        // Get only the last part (the actual field name)
+        const lastPart = parts[parts.length - 1];
+
+        // Format: handle both snake_case and camelCase
+        // First split by underscores
+        const underscoreParts = lastPart.split('_');
+
+        // Then handle camelCase within each part
+        const formattedWords = underscoreParts.flatMap(word => {
+            // Split camelCase: "supplierBatchNumber" -> ["supplier", "Batch", "Number"]
+            return word.replace(/([a-z])([A-Z])/g, '$1 $2').split(' ');
+        });
+
+        // Capitalize first letter of each word
+        return formattedWords
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
             .join(' ');
     }
 

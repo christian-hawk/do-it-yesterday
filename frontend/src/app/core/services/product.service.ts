@@ -187,6 +187,18 @@ export class ProductService extends ApiService {
         );
     }
 
+    bulkUpdateProduct(id: string, payload: any): Observable<Product> {
+        return this.patch<Product>(`${id}/bulk-update`, payload).pipe(
+            map((response: ResponseSingleWrapper<Product>) => this.normalizeProduct(response.data)),
+            tap((updatedProduct) => {
+                this.clearProductCache(id);
+                if (updatedProduct?.id) {
+                    this.productsCache.set(updatedProduct.id, of(updatedProduct).pipe(shareReplay(1)));
+                }
+            }),
+        );
+    }
+
     deleteProduct(id: string): Observable<void> {
         return this.deleteVoid(`${id}`).pipe(
             tap(() => {

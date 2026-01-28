@@ -2,10 +2,13 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { PvProcessConfigRepository } from '../repositories/pv-process-config.repository';
 import { PvProcessConfigEntity, PvProcessConfigSopEntity } from '../entities';
+import { SopEntity } from '@qc/modules/sops/entities';
 
 interface SopRelationshipDto {
-    sopId: string;
+    sopId?: string;
     relationshipId?: string;
+    _isNew?: boolean;
+    [key: string]: any;
 }
 import { PaginatedResult } from '@qc/modules/common';
 
@@ -14,7 +17,7 @@ export class PvProcessConfigService {
     constructor(
         private readonly pvProcessConfigRepository: PvProcessConfigRepository,
         private readonly dataSource: DataSource,
-    ) {}
+    ) { }
 
     /**
      * Creates a new PV process configuration
@@ -147,15 +150,54 @@ export class PvProcessConfigService {
         configId: string,
         sops: SopRelationshipDto[],
     ): Promise<void> {
-        await queryRunner.manager.delete(PvProcessConfigSopEntity, { pvProcessConfigId: configId });
+        const currentRelationships = await queryRunner.manager.find(PvProcessConfigSopEntity, {
+            where: { pvProcessConfigId: configId },
+        });
 
-        if (sops && sops.length > 0) {
-            const sopRelationships = sops.map((sop) => ({
-                pvProcessConfigId: configId,
-                sopId: sop.sopId,
-            }));
+        const desiredSopIds = new Set<string>();
+        for (const sopRel of sops || []) {
+            let sopId = sopRel.sopId || sopRel?.sop?.id;
 
-            await queryRunner.manager.save(PvProcessConfigSopEntity, sopRelationships);
+            if (sopRel._isNew || (typeof (sopRel as any).id === 'string' && (sopRel as any).id.startsWith('temp-'))) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+                const newSop = queryRunner.manager.create(SopEntity, sopData);
+                const savedSop = await queryRunner.manager.save(newSop);
+                sopId = savedSop.id;
+            } else if (sopId) {
+                const { _isNew, relationshipId, id, sopId: _sopId, sop, ...sopData } = sopRel as any;
+                if (Object.keys(sopData).length > 0) {
+                    await queryRunner.manager.update(SopEntity, sopId, sopData);
+                }
+            }
+
+            if (sopId) {
+                desiredSopIds.add(sopId);
+            }
+        }
+
+        const relationshipIdsToDelete = currentRelationships
+            .filter((rel) => !desiredSopIds.has(rel.sopId))
+            .map((rel) => rel.id);
+        const relationshipIdsToDeleteSet = new Set(relationshipIdsToDelete);
+        if (relationshipIdsToDelete.length > 0) {
+            await queryRunner.manager.delete(PvProcessConfigSopEntity, relationshipIdsToDelete);
+        }
+
+        const remainingSopIds = new Set(
+            currentRelationships
+                .filter((rel) => !relationshipIdsToDeleteSet.has(rel.id))
+                .map((rel) => rel.sopId),
+        );
+
+        for (const sopId of desiredSopIds) {
+            if (!remainingSopIds.has(sopId)) {
+                const relationship = queryRunner.manager.create(PvProcessConfigSopEntity, {
+                    pvProcessConfigId: configId,
+                    sopId,
+                });
+                await queryRunner.manager.save(relationship);
+                remainingSopIds.add(sopId);
+            }
         }
     }
 }

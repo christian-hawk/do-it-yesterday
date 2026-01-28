@@ -65,6 +65,24 @@ export enum NotificationType {
     DOCUMENT_SHARED = 'DOCUMENT_SHARED',
 
     // ============================================
+    // CIR IMPORT
+    // ============================================
+    CIR_IMPORT_SUCCESS = 'CIR_IMPORT_SUCCESS',
+    CIR_IMPORT_FAILED = 'CIR_IMPORT_FAILED',
+    CIR_VERSION_UPGRADE_SUCCESS = 'CIR_VERSION_UPGRADE_SUCCESS',
+    CIR_VERSION_UPGRADE_FAILED = 'CIR_VERSION_UPGRADE_FAILED',
+    CIR_DUPLICATE_DOCUMENT_ERROR = 'CIR_DUPLICATE_DOCUMENT_ERROR',
+
+    // ============================================
+    // MPD IMPORT
+    // ============================================
+    MPD_IMPORT_SUCCESS = 'MPD_IMPORT_SUCCESS',
+    MPD_IMPORT_FAILED = 'MPD_IMPORT_FAILED',
+    MPD_VERSION_UPGRADE_SUCCESS = 'MPD_VERSION_UPGRADE_SUCCESS',
+    MPD_VERSION_UPGRADE_FAILED = 'MPD_VERSION_UPGRADE_FAILED',
+    MPD_DUPLICATE_PRODUCT_ERROR = 'MPD_DUPLICATE_PRODUCT_ERROR',
+
+    // ============================================
     // SAMPLE MANAGEMENT
     // ============================================
     SAMPLE_REQUEST_CREATED = 'SAMPLE_REQUEST_CREATED',

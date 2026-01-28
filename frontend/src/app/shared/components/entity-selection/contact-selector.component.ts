@@ -191,7 +191,9 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     @Input() disabled: boolean = false;
     @Input() showCreateButton: boolean = true;
     @Input() initialValue: Partial<ContactResponseDto> | null = null;
+    @Input() deferSave: boolean = false; 
     @Output() contactSelected = new EventEmitter<ContactResponseDto>();
+    @Output() contactCreated = new EventEmitter<ContactResponseDto>(); 
     @Output() contactCleared = new EventEmitter<void>();
     @Output() validationChange = new EventEmitter<boolean>();
 
@@ -275,7 +277,7 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                     this.allContacts.set(result.items);
                     this.filteredContacts = result.items;
                 },
-                error: (error) => {},
+                error: (error) => { },
             });
     }
 
@@ -370,6 +372,25 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
     saveNewContact(): void {
         if (this.createForm.valid) {
             const formValue = this.createForm.value;
+
+            if (this.deferSave) {
+                const contactData: ContactResponseDto = {
+                    id: '', 
+                    fullName: formValue.fullName || '',
+                    positionTitle: formValue.positionTitle || '',
+                    email: formValue.email || '',
+                    phone: formValue.phone || '',
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                };
+                this.selectedContact.set(contactData);
+                this.selectedContactForModel = contactData;
+                this.contactCreated.emit(contactData);
+                this.closeCreateModal();
+                this.emitValidationChange();
+                return;
+            }
+
             this.clientRecordsService
                 .createContact(formValue)
                 .pipe(takeUntil(this.destroy$))
@@ -384,7 +405,7 @@ export class ContactSelectorComponent implements OnInit, OnDestroy, OnChanges {
                         this.entityCacheService.invalidateContactsCache();
                         this.emitValidationChange();
                     },
-                    error: (error: any) => {},
+                    error: (error: any) => { },
                 });
         }
     }

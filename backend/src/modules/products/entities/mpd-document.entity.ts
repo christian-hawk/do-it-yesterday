@@ -14,9 +14,6 @@ export class MpdDocumentEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
-    uploadedBy: string | null;
-
     @Column({ type: 'varchar', name: 'type' })
     type: string;
 
@@ -34,6 +31,10 @@ export class MpdDocumentEntity {
 
     @Column({ type: 'timestamptz', nullable: true, name: 'uploaded_at' })
     uploadedAt: Date | null;
+
+    @ApiProperty({ description: 'User ID who uploaded the document' })
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
 
     @Column({ type: 'timestamptz', nullable: true, name: 'parsed_at' })
     parsedAt: Date | null;
@@ -55,6 +56,10 @@ export class MpdDocumentEntity {
 
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_started_at' })
     mlProcessingStartedAt: Date | null;
+
+    @ApiProperty({ description: 'Configuration for version upgrade (e.g. target version)' })
+    @Column({ type: 'jsonb', nullable: true, name: 'version_config' })
+    versionConfig: any | null;
 
     @Column({ type: 'timestamptz', nullable: true, name: 'ml_processing_completed_at' })
     mlProcessingCompletedAt: Date | null;

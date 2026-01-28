@@ -14,7 +14,7 @@ import { SopService } from '@/app/core/services/sop.service';
         <div class="w-[800px] max-w-[90vw] bg-white rounded-lg shadow-2xl" style="overflow: visible !important;">
             <div class="flex justify-between items-center p-6 border-b border-gray-200">
                 <h2 class="text-xl font-semibold text-gray-900">
-                    {{ isEditMode ? 'Edit SOP' : 'Create New SOP' }}
+                    {{ isEditMode ? 'Edit SOP' : (deferredSave ? 'Select SOP' : 'Create New SOP') }}
                 </h2>
                 <button type="button" class="p-2 hover:bg-gray-100 rounded-lg" (click)="close()">
                     <i class="pi pi-times text-gray-400"></i>
@@ -60,6 +60,7 @@ import { SopService } from '@/app/core/services/sop.service';
 })
 export class SopDialogComponent extends DialogBaseComponent implements OnInit {
     @Input() initialData: SopResponseDto | null = null;
+    @Input() deferredSave = false;
     @Output() sopSaved = new EventEmitter<SopResponseDto>();
     @ViewChild(SopFormComponent) sopFormComponent!: SopFormComponent;
 
@@ -96,8 +97,6 @@ export class SopDialogComponent extends DialogBaseComponent implements OnInit {
     }
 
     onSopSaved(sopData: SopFormData): void {
-        this.isLoading = true;
-
         // Filter out empty strings - convert them to undefined
         const cleanData = { ...sopData };
         Object.keys(cleanData).forEach((key) => {
@@ -113,6 +112,20 @@ export class SopDialogComponent extends DialogBaseComponent implements OnInit {
             nextReviewDate: sopData.nextReviewDate ? sopData.nextReviewDate.toISOString().split('T')[0] : undefined,
             lastSyncedAt: sopData.lastSyncedAt ? sopData.lastSyncedAt.toISOString() : undefined,
         };
+
+      
+        if (this.deferredSave) {
+          
+            const sopToEmit = this.isEditMode && this.initialData?.id
+                ? { ...requestData, id: this.initialData.id } as SopResponseDto
+                : { ...requestData, id: `temp-${Date.now()}-${Math.random()}`, _isNew: true } as any;
+
+            this.sopSaved.emit(sopToEmit);
+            this.close(true);
+            return;
+        }
+
+        this.isLoading = true;
 
         if (this.isEditMode && this.initialData?.id) {
             this.sopService.updateSop(this.initialData.id, requestData).subscribe({

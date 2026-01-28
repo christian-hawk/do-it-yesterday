@@ -114,6 +114,7 @@ import {
 export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
     @Input() productId: string | null = null;
     @Input() isCreateMode: boolean = false;
+    @Input() deferSave: boolean = false;
     @Input() localRequirements: ProductSampleRequirementsResponseDto[] = [];
     @Input() serverRequirements: ProductSampleRequirementsResponseDto[] = [];
     @Input() loading: boolean = false;
@@ -135,7 +136,7 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
     currentRequirementId: string | null = null;
 
     get displayedRequirements(): ProductSampleRequirementsResponseDto[] {
-        return this.isCreateMode ? this.localRequirements : this.serverRequirements;
+        return this.isCreateMode || this.deferSave ? this.localRequirements : this.serverRequirements;
     }
 
     ngOnInit() { }
@@ -162,7 +163,7 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
     onSampleRequirementSubmitted(data: SampleRequirementData): void {
         if (this.isEditMode && this.currentRequirementId) {
             // Handle update
-            if (this.productId && !this.isCreateMode) {
+            if (this.productId && !this.isCreateMode && !this.deferSave) {
                 this.sampleRequirementsService
                     .update(this.productId, this.currentRequirementId, data)
                     .pipe(takeUntil(this.destroy$))
@@ -186,9 +187,33 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
                         },
                     });
             }
+            if (this.isCreateMode || this.deferSave) {
+                const existing = this.displayedRequirements.find((r) => r.id === this.currentRequirementId);
+                const updatedRequirement: ProductSampleRequirementsResponseDto = {
+                    ...(existing as any),
+                    id: this.currentRequirementId,
+                    productId: this.productId || '',
+                    packageSize: data.packageSize,
+                    qtyForTesting: data.qtyForTesting,
+                    qtyForIdTesting: data.qtyForIdTesting,
+                    qtyForQc: data.qtyForQc,
+                    qtyForRetains: data.qtyForRetains,
+                    qtyForOtherSamples: data.qtyForOtherSamples,
+                    noteForTesting: data.noteForTesting || '',
+                    noteForQc: data.noteForQc || '',
+                    noteForRetains: data.noteForRetains || '',
+                    noteForOtherSamples: data.noteForOtherSamples || '',
+                    notes: data.notes || '',
+                    updatedAt: new Date(),
+                };
+
+                this.localRequirementRemoved.emit(this.currentRequirementId);
+                this.localRequirementAdded.emit(updatedRequirement);
+                this.closeDialog();
+            }
         } else {
             // Handle create
-            if (this.isCreateMode || !this.productId) {
+            if (this.isCreateMode || this.deferSave || !this.productId) {
                 const newSampleRequirement: ProductSampleRequirementsResponseDto = {
                     id: 'temp-' + Date.now(),
                     productId: this.productId || '',
@@ -259,7 +284,7 @@ export class ProductSampleRequirementsComponent implements OnInit, OnDestroy {
             header: 'Confirm Deletion',
             icon: 'pi pi-exclamation-triangle',
             accept: () => {
-                if (this.isCreateMode || requirementId.startsWith('temp-')) {
+                if (this.isCreateMode || this.deferSave || requirementId.startsWith('temp-')) {
                     this.localRequirementRemoved.emit(requirementId);
                 } else if (this.productId) {
                     this.sampleRequirementsService

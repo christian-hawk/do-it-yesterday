@@ -259,4 +259,8 @@ export class FormManagerService {
     hasAnyChanges(): boolean {
         return this.changeTrackingService.hasAnyChanges();
     }
+
+    getRemovedSections(): Map<string, any> {
+        return this.changeTrackingService.getRemovedSections();
+    }
 }

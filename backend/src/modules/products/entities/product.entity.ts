@@ -11,6 +11,7 @@ import {
     DeleteDateColumn,
 } from 'typeorm';
 import { OrganizationEntity } from '@qc/modules/organizations/entities';
+import { UserEntity } from '@qc/modules/users/entities';
 import { ProductOrganizationRoleEntity } from './product-organization-role.entity';
 import { ProductTestingRequirementsEntity } from './product-testing-requirements.entity';
 import { ProductSampleRequirementsEntity } from './product-sample-requirements.entity';
@@ -215,6 +216,38 @@ export class ProductEntity {
 
     @OneToMany(() => BatchRecordsEntity, (batchRecord) => batchRecord.product, { cascade: true })
     batchRecords: BatchRecordsEntity[];
+
+    @ApiProperty({ description: 'Major version number' })
+    @Column({ type: 'integer', name: 'version_major', default: 1 })
+    versionMajor: number;
+
+    @ApiProperty({ description: 'Minor version number' })
+    @Column({ type: 'integer', name: 'version_minor', default: 0 })
+    versionMinor: number;
+
+    @ApiProperty({ description: 'Version string (computed)' })
+    @Column({ type: 'varchar', length: 20, name: 'version_string', generatedType: 'STORED', asExpression: 'version_major || \'.\' || version_minor' })
+    versionString: string;
+
+    @ApiProperty({ description: 'Previous version ID' })
+    @Column({ type: 'uuid', nullable: true, name: 'previous_version_id' })
+    previousVersionId: string;
+
+    @ManyToOne(() => ProductEntity)
+    @JoinColumn({ name: 'previous_version_id' })
+    previousVersion: ProductEntity;
+
+    @ApiProperty({ description: 'Timestamp when this version was created' })
+    @Column({ type: 'timestamp', name: 'version_created_at', default: () => 'NOW()' })
+    versionCreatedAt: Date;
+
+    @ApiProperty({ description: 'User who created this version' })
+    @Column({ type: 'uuid', nullable: true, name: 'version_created_by' })
+    versionCreatedBy: string;
+
+    @ManyToOne(() => UserEntity)
+    @JoinColumn({ name: 'version_created_by' })
+    versionCreator: UserEntity;
 
     @ApiProperty({ description: 'Timestamp when the record was created' })
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })

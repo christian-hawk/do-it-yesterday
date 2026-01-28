@@ -18,4 +18,5 @@ export * from './destruction-process-config.repository';
 export * from './temp-excursion-post-release-config.repository';
 export * from './hc-lot-release-config.repository';
 export * from './medical-device-release-config.repository';
+export * from './cir-version-change.repository';
 export * from './regulatory-details.repository';

@@ -13,15 +13,15 @@ interface Tab {
     template: `
         <div class="border-b border-gray-200">
             <nav class="-mb-px flex space-x-8">
-                <button
-                    *ngFor="let tab of tabs"
-                    (click)="onTabSelect(tab.id)"
-                    [class]="getTabClasses(tab.id)"
-                    class="py-2 px-1 border-b-2 font-medium text-sm whitespace-nowrap"
-                >
-                    {{ tab.label }}
-                </button>
-            </nav>
+                    <button
+                        *ngFor="let tab of tabs"
+                        (click)="onTabSelect(tab.id)"
+                        [class]="getTabClasses(tab.id)"
+                        class="py-2 px-1 border-b-2 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                    >
+                        {{ tab.label }}
+                    </button>
+                </nav>
         </div>
     `,
 })
