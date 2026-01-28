@@ -89,7 +89,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
                             <tr [class.opacity-60]="!schedule.isActive">
                                 <td>
                                     <a
-                                        [routerLink]="['/reports/confirmatory-testing', schedule.id]"
+                                        [routerLink]="['/stability/confirmatory-testing', schedule.id]"
                                         class="text-lime-600 hover:underline font-medium"
                                     >
                                         {{ schedule.productNumber }}
@@ -345,15 +345,15 @@ export class ConfirmatoryTestingListComponent implements OnInit {
     }
 
     createNewSchedule() {
-        this.router.navigate(['/reports/confirmatory-testing/new']);
+        this.router.navigate(['/stability/confirmatory-testing/new']);
     }
 
     viewSchedule(schedule: ConfirmatoryTestingScheduleResponseDto) {
-        this.router.navigate(['/reports/confirmatory-testing', schedule.id]);
+        this.router.navigate(['/stability/confirmatory-testing', schedule.id]);
     }
 
     editSchedule(schedule: ConfirmatoryTestingScheduleResponseDto) {
-        this.router.navigate(['/reports/confirmatory-testing', schedule.id, 'edit']);
+        this.router.navigate(['/stability/confirmatory-testing', schedule.id, 'edit']);
     }
 
     confirmDelete(schedule: ConfirmatoryTestingScheduleResponseDto) {

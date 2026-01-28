@@ -115,7 +115,7 @@ import { EditUserDialogComponent } from './edit-user-dialog.component';
             </div>
 
             <!-- Main Content -->
-            <div class="bg-white shadow-sm rounded-lg overflow-hidden">
+            <div class="bg-white shadow-sm rounded-lg">
                 <div class="p-4 border-b flex justify-between items-center">
                     <div class="flex items-center space-x-4">
                         <div class="relative">
@@ -267,6 +267,7 @@ import { EditUserDialogComponent } from './edit-user-dialog.component';
                         [totalRecords]="totalRecords"
                         [rowsPerPageOptions]="[10, 25, 50]"
                         (onPageChange)="onPageChange($event)"
+                        dropdownAppendTo="body"
                     ></p-paginator>
                 </div>
             </div>
@@ -337,13 +338,13 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
     showAddUserDialog = signal<boolean>(false);
     showEditUserDialog = signal<boolean>(false);
 
-    // Role filter options
+    // Role filter options (QCO is legacy, hidden from UI)
     roleFilterOptions = [
         { label: 'All Roles', value: null },
         { label: 'System Administrator', value: UserRole.SYSTEM_ADMIN },
         { label: 'Quality Control Officer', value: UserRole.QC_OFFICER },
-        { label: 'Disposition Consultant', value: UserRole.DISPOSITION_CONSULTANT },
         { label: 'Auditor', value: UserRole.AUDITOR },
+        { label: 'Director', value: UserRole.DIRECTOR },
     ];
 
     // Search debounce
@@ -625,10 +626,12 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 return 'System Administrator';
             case UserRole.QC_OFFICER:
                 return 'Quality Control Officer';
-            case UserRole.DISPOSITION_CONSULTANT:
-                return 'Disposition Consultant';
+            case UserRole.QCO:
+                return 'QCO';
             case UserRole.AUDITOR:
                 return 'Auditor';
+            case UserRole.DIRECTOR:
+                return 'Director';
             default:
                 return role;
         }
@@ -640,10 +643,12 @@ export class UsersManagementComponent implements OnInit, OnDestroy {
                 return 'danger';
             case UserRole.QC_OFFICER:
                 return 'info';
-            case UserRole.DISPOSITION_CONSULTANT:
+            case UserRole.QCO:
                 return 'success';
             case UserRole.AUDITOR:
                 return 'secondary';
+            case UserRole.DIRECTOR:
+                return 'contrast';
             default:
                 return 'secondary';
         }

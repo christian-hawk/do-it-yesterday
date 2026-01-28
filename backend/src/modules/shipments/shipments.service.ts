@@ -640,6 +640,48 @@ export class ShipmentsService {
     }
 
     /**
+     * Allow QCO/Consultants to self-assign to a shipment
+     */
+    async selfAssign(id: string, req?: Request): Promise<void> {
+        const user = (req as any)?.user;
+        if (!user?.id || !user?.role) {
+            throw new ForbiddenException('User not authenticated');
+        }
+
+        // Only allow QC_OFFICER or QCO (legacy) role to self-assign
+        if (user.role !== UserRole.QC_OFFICER && user.role !== UserRole.QCO) {
+            throw new ForbiddenException('Only Quality Control Officers can self-assign to dispositions');
+        }
+
+        // Check if already assigned
+        const assignees = await this.shipmentsRepository.getAssignees(id);
+        const isAlreadyAssigned = assignees.some((a) => a.userId === user.id);
+        if (isAlreadyAssigned) {
+            return; // Already assigned, no need to add again
+        }
+
+        // Add the user as an assignee with their role
+        await this.shipmentsRepository.addAssignees(id, [{ userId: user.id, role: user.role }]);
+
+        await this.auditLogService.createAuditLog(
+            {
+                actorUserId: user.id,
+                actorType: AuditActorType.USER,
+                subjectType: 'shipment',
+                subjectId: id,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: { event: 'SHIPMENT_SELF_ASSIGNED', userId: user.id, role: user.role },
+            },
+            req,
+        );
+    }
+
+    /**
      * Check if user can access a shipment for a specific action (Read, Update, etc.)
      * This is used in addition to CASL checks to enforce assignment-based access
      */
@@ -661,13 +703,13 @@ export class ShipmentsService {
             return false;
         }
 
-        // Disposition Consultant: Can Read and Update if assigned
-        if (role === 'Disposition Consultant') {
+        // QC_OFFICER/QCO: Can Read and Update if assigned
+        if (role === UserRole.QC_OFFICER || role === UserRole.QCO) {
             return [CaslAction.Read, CaslAction.Update].includes(action);
         }
 
-        // Auditor: Can only Read if assigned
-        if (role === 'Auditor') {
+        // Auditor/Director: Can only Read if assigned
+        if (role === UserRole.AUDITOR || role === UserRole.DIRECTOR) {
             return action === CaslAction.Read;
         }
 

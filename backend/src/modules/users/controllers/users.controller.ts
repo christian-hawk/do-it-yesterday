@@ -115,11 +115,11 @@ export class UsersController {
     @Get()
     async listUsers(@Query('role') role?: string) {
         console.log('Received role parameter:', JSON.stringify(role));
-        console.log('UserRole.DISPOSITION_CONSULTANT:', JSON.stringify(UserRole.DISPOSITION_CONSULTANT));
-        console.log('Role comparison result:', role === UserRole.DISPOSITION_CONSULTANT);
+        console.log('UserRole.QCO:', JSON.stringify(UserRole.QCO));
+        console.log('Role comparison result:', role === UserRole.QCO);
 
-        if (role === UserRole.DISPOSITION_CONSULTANT) {
-            const users = await this.userService.findByRole(UserRole.DISPOSITION_CONSULTANT);
+        if (role === UserRole.QCO) {
+            const users = await this.userService.findByRole(UserRole.QCO);
             console.log('Found users with role filter:', users.length);
             return users;
         }

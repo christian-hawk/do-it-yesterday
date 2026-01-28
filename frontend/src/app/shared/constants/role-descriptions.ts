@@ -2,9 +2,10 @@ import { UserRole } from '@qc/shared/enums';
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
     [UserRole.SYSTEM_ADMIN]: 'Full system access with administrative privileges. Can manage all users, system settings, and has complete control over the platform.',
-    [UserRole.QC_OFFICER]: 'Creates and manages clients, oversees disposition processes, assigns tasks to consultants. Has full access to client and product management.',
-    [UserRole.DISPOSITION_CONSULTANT]: 'Reviews documentation for release decisions, makes product release determinations. Can update projects and documents for review purposes.',
+    [UserRole.QC_OFFICER]: 'Creates and manages clients, oversees disposition processes, reviews documentation for release decisions. Has full access to client and product management.',
+    [UserRole.QCO]: 'Creates and manages clients, oversees disposition processes, reviews documentation for release decisions. Has full access to client and product management.',
     [UserRole.AUDITOR]: 'Read-only access to system data for compliance reporting and process review. Cannot modify any data but can view all information.',
+    [UserRole.DIRECTOR]: 'Read-only access to system data for compliance reporting and process review. Cannot modify any data but can view all information.',
 };
 
 export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
@@ -18,19 +19,28 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
     [UserRole.QC_OFFICER]: [
         'Create and manage client records',
         'Manage products and organizations',
-        'Assign tasks to consultants',
         'Oversee disposition processes',
+        'Review documentation for release decisions',
         'View user information',
         'Read system configuration'
     ],
-    [UserRole.DISPOSITION_CONSULTANT]: [
-        'Review client information',
-        'Update projects and documents',
-        'Make release decisions',
-        'View product information',
-        'View user information'
+    [UserRole.QCO]: [
+        'Create and manage client records',
+        'Manage products and organizations',
+        'Oversee disposition processes',
+        'Review documentation for release decisions',
+        'View user information',
+        'Read system configuration'
     ],
     [UserRole.AUDITOR]: [
+        'View all client information',
+        'View all project data',
+        'View all documents',
+        'View all product information',
+        'View user information',
+        'Generate compliance reports'
+    ],
+    [UserRole.DIRECTOR]: [
         'View all client information',
         'View all project data',
         'View all documents',
