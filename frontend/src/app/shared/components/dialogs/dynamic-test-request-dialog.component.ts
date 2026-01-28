@@ -1,13 +1,17 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { ShipmentService } from '@/app/core/services/shipment.service';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { firstValueFrom } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { InputTextModule } from 'primeng/inputtext';
 import { CalendarModule } from 'primeng/calendar';
+import { Textarea } from 'primeng/inputtextarea';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { APP_CONFIG } from '@environments/environment';
 
@@ -42,6 +46,12 @@ export interface TesterOrganization {
     country?: string;
 }
 
+interface ClientUserOption {
+    userId: string;
+    userEmail: string;
+    userRole: string;
+}
+
 export interface ClientContact {
     id: string;
     fullName: string;
@@ -61,12 +71,15 @@ export interface ClientContact {
     standalone: true,
     imports: [
         CommonModule,
+        FormsModule,
         ReactiveFormsModule,
         DialogModule,
         ButtonModule,
         DropdownModule,
+        MultiSelectModule,
         InputTextModule,
         CalendarModule,
+        Textarea,
     ],
     template: `
         <div class="space-y-4">
@@ -75,22 +88,101 @@ export interface ClientContact {
                 <p class="mt-2 text-gray-600">Loading template configuration...</p>
             </div>
 
-            <div *ngIf="!loadingConfig && templateConfig" class="space-y-4">
-                <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
-                    <div class="flex items-center gap-2">
-                        <i class="pi pi-info-circle text-blue-600"></i>
-                        <div>
-                            <div class="font-semibold text-blue-900">{{ templateConfig.templateName }}</div>
-                            <div class="text-sm text-blue-700">Version {{ templateConfig.version }}</div>
-                            <div class="text-xs text-blue-600">Fields: {{ templateConfig.fields.length || 0 }}</div>
+            <ng-container *ngIf="pdfPreviewUrl; else editState">
+                <div style="height: 80vh; overflow: hidden; display: flex; flex-direction: column;">
+                    <div class="border border-gray-200 rounded-lg overflow-hidden" style="flex: 1 1 auto; min-height: 0;">
+                        <div style="height: 100%; overflow: auto;">
+                            <iframe [src]="pdfPreviewUrl" style="width: 100%; height: 100%; border: 0;"></iframe>
                         </div>
                     </div>
-                </div>
 
-                <form [formGroup]="form" class="space-y-4 max-h-[60vh] overflow-y-auto pr-2" *ngIf="form">
-                    <div *ngFor="let field of templateConfig.fields" class="form-field">
+                    <div class="mt-3">
+                        <div class="mb-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
+                            <p-multiSelect
+                                [options]="recipientOptions"
+                                [(ngModel)]="selectedRecipientEmails"
+                                optionLabel="label"
+                                optionValue="value"
+                                [filter]="true"
+                                [showClear]="true"
+                                [loading]="loadingRecipientContacts"
+                                [disabled]="loadingRecipientContacts || sendingEmail"
+                                display="chip"
+                                placeholder="Select recipients"
+                                styleClass="w-full"
+                                appendTo="body"
+                            ></p-multiSelect>
+                            <small class="text-red-500" *ngIf="recipientOptions.length === 0 && !loadingRecipientContacts">
+                                No contacts with email found for the selected testing laboratory. Please add contacts to the organization before sending email.
+                            </small>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Email message (optional)</label>
+                            <textarea
+                                pInputTextarea
+                                class="w-full"
+                                rows="3"
+                                [formControl]="emailMessageControl"
+                                placeholder="Add an optional message to include in the email"
+                            ></textarea>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 mt-2">
+                        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
+                        <p-button
+                            label="Send Email"
+                            icon="pi pi-envelope"
+                            severity="primary"
+                            (onClick)="sendEmail()"
+                            [loading]="sendingEmail"
+                            [disabled]="sendingEmail"
+                        />
+                    </div>
+                </div>
+            </ng-container>
+
+            <ng-template #editState>
+                <div *ngIf="!loadingConfig && templateConfig" class="space-y-4">
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
+                        <div class="flex items-center gap-2">
+                            <i class="pi pi-info-circle text-blue-600"></i>
+                            <div>
+                                <div class="font-semibold text-blue-900">{{ templateConfig.templateName }}</div>
+                                <div class="text-sm text-blue-700">Version {{ templateConfig.version }}</div>
+                                <div class="text-xs text-blue-600">Fields: {{ templateConfig.fields.length || 0 }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <form [formGroup]="form" class="space-y-4 max-h-[60vh] overflow-y-auto pr-2" *ngIf="form">
+                        <div *ngFor="let field of templateConfig.fields" class="form-field">
+                        <!-- Signature -->
+                        <div *ngIf="field.name === 'signature'">
+                            <label class="block mb-2 font-medium text-gray-700">
+                                {{ field.label }}
+                                <span *ngIf="field.required" class="text-red-500">*</span>
+                            </label>
+                            <p-dropdown
+                                [formControlName]="field.name"
+                                [options]="clientUsers"
+                                optionLabel="userEmail"
+                                optionValue="userId"
+                                [placeholder]="'Select ' + field.label"
+                                styleClass="w-full"
+                                [filter]="true"
+                                [loading]="loadingClientUsers"
+                                [appendTo]="'body'"
+                                [showClear]="true"
+                            ></p-dropdown>
+                            <small *ngIf="field.description" class="text-gray-500">
+                                {{ field.description }}
+                            </small>
+                        </div>
                         <!-- Text Input -->
-                        <div *ngIf="field.type === 'text'">
+                        <div *ngIf="field.type === 'text' && field.name !== 'signature'">
                             <label class="block mb-2 font-medium text-gray-700">
                                 {{ field.label }}
                                 <span *ngIf="field.required" class="text-red-500">*</span>
@@ -99,17 +191,17 @@ export interface ClientContact {
                                 pInputText
                                 [formControlName]="field.name"
                                 [placeholder]="field.description || ''"
-                                [readonly]="field.readonly"
+                                [readonly]="isFieldLocked(field)"
                                 class="w-full"
-                                [ngClass]="{ 'bg-gray-100': field.readonly }"
+                                [ngClass]="{ 'bg-gray-100': isFieldLocked(field) }"
                             />
-                            <small *ngIf="field.description && !field.readonly" class="text-gray-500">
+                            <small *ngIf="field.description && !isFieldLocked(field)" class="text-gray-500">
                                 {{ field.description }}
                             </small>
                         </div>
 
                         <!-- Textarea -->
-                        <div *ngIf="field.type === 'textarea'">
+                        <div *ngIf="field.type === 'textarea' && field.name !== 'signature'">
                             <label class="block mb-2 font-medium text-gray-700">
                                 {{ field.label }}
                                 <span *ngIf="field.required" class="text-red-500">*</span>
@@ -127,7 +219,7 @@ export interface ClientContact {
                         </div>
 
                         <!-- Dropdown -->
-                        <div *ngIf="field.type === 'dropdown'">
+                        <div *ngIf="field.type === 'dropdown' && field.name !== 'signature'">
                             <label class="block mb-2 font-medium text-gray-700">
                                 {{ field.label }}
                                 <span *ngIf="field.required" class="text-red-500">*</span>
@@ -173,7 +265,7 @@ export interface ClientContact {
                         </div>
 
                         <!-- Date -->
-                        <div *ngIf="field.type === 'date'">
+                        <div *ngIf="field.type === 'date' && field.name !== 'signature'">
                             <label class="block mb-2 font-medium text-gray-700">
                                 {{ field.label }}
                                 <span *ngIf="field.required" class="text-red-500">*</span>
@@ -190,7 +282,7 @@ export interface ClientContact {
                         </div>
 
                         <!-- Number -->
-                        <div *ngIf="field.type === 'number'">
+                        <div *ngIf="field.type === 'number' && field.name !== 'signature'">
                             <label class="block mb-2 font-medium text-gray-700">
                                 {{ field.label }}
                                 <span *ngIf="field.required" class="text-red-500">*</span>
@@ -206,34 +298,35 @@ export interface ClientContact {
                                 {{ field.description }}
                             </small>
                         </div>
+                        </div>
+                    </form>
+                    <div *ngIf="error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p class="text-sm text-red-600">{{ error }}</p>
                     </div>
-                </form>
-            </div>
 
-            <div *ngIf="error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
-                <p class="text-sm text-red-600">{{ error }}</p>
-            </div>
-        </div>
-
-        <div class="flex justify-end gap-2 mt-6">
-            <p-button label="Cancel" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
-            <p-button
-                label="Generate PDF"
-                severity="primary"
-                icon="pi pi-file-pdf"
-                (onClick)="generatePdf()"
-                [disabled]="!form.valid || generating"
-                [loading]="generating"
-            />
+                    <div class="flex justify-end gap-2 mt-6">
+                        <p-button label="Cancel" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
+                        <p-button
+                            label="Generate PDF"
+                            severity="primary"
+                            icon="pi pi-file-pdf"
+                            (onClick)="generatePdf()"
+                            [disabled]="!form.valid || generating"
+                            [loading]="generating"
+                        />
+                    </div>
+                </div>
+            </ng-template>
         </div>
     `,
 })
-export class DynamicTestRequestDialogComponent implements OnInit {
-    private readonly shipmentService = inject(ShipmentService);
+export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     private readonly http = inject(HttpClient);
     private readonly fb = inject(FormBuilder);
     private readonly config = inject(DynamicDialogConfig);
     private readonly ref = inject(DynamicDialogRef);
+    private readonly sanitizer = inject(DomSanitizer);
+    private readonly destroyRef = inject(DestroyRef);
 
     shipmentId: string = '';
     batchNumber: string = '';
@@ -241,16 +334,64 @@ export class DynamicTestRequestDialogComponent implements OnInit {
     templateConfig: TemplateConfig | null = null;
     loadingConfig = false;
     generating = false;
+    finalizingDownload = false;
+    sendingEmail = false;
     error: string | null = null;
+
+    emailMessageControl = new FormControl<string>('');
+
+    showEmailComposer = false;
+    loadingRecipientContacts = false;
+    recipientOptions: Array<{ label: string; value: string }> = [];
+    selectedRecipientEmails: string[] = [];
+
+    pdfBlob: Blob | null = null;
+    pdfPreviewUrl: SafeResourceUrl | null = null;
+    private previewObjectUrl: string | null = null;
 
     constructor(private readonly formBuilder: FormBuilder) {
         this.form = this.formBuilder.group({});
+    }
+
+    private isMeaningfulValue(value: any): boolean {
+        if (value === null || value === undefined) return false;
+        const normalized = String(value).trim().toUpperCase();
+        return normalized.length > 0 && normalized !== 'N/A' && normalized !== 'NA';
+    }
+
+    private isConditionalSystemFieldName(fieldName: string): boolean {
+        return fieldName === 'batchNumber' || fieldName === 'lotNumber';
+    }
+
+    isFieldLocked(field: TemplateField): boolean {
+        if (this.isConditionalSystemFieldName(field.name)) {
+            const ctrl = this.form?.get(field.name);
+            return this.isMeaningfulValue(ctrl?.value);
+        }
+        return !!field.readonly;
+    }
+
+    private applySystemFieldLocks(): void {
+        if (!this.form) return;
+
+        ['batchNumber', 'lotNumber'].forEach((name) => {
+            const ctrl = this.form.get(name);
+            if (!ctrl) return;
+            const shouldLock = this.isMeaningfulValue(ctrl.value);
+            if (shouldLock) {
+                ctrl.disable({ emitEvent: false });
+            } else {
+                ctrl.enable({ emitEvent: false });
+            }
+        });
     }
 
     // Dynamic data sources
     products: ShipmentProduct[] = [];
     testerOrganizations: TesterOrganization[] = [];
     clientContacts: ClientContact[] = [];
+    clientUsers: ClientUserOption[] = [];
+    loadingClientUsers = false;
     loadingProducts = false;
     loadingTesters = false;
     loadingContacts = false;
@@ -265,6 +406,115 @@ export class DynamicTestRequestDialogComponent implements OnInit {
         }
 
         this.loadTemplateConfig();
+    }
+
+    ngOnDestroy(): void {
+        this.cleanupPreviewUrl();
+    }
+
+    private cleanupPreviewUrl(): void {
+        if (this.previewObjectUrl) {
+            globalThis.URL.revokeObjectURL(this.previewObjectUrl);
+            this.previewObjectUrl = null;
+        }
+        this.pdfPreviewUrl = null;
+    }
+
+    private setPreviewFromBlob(blob: Blob): void {
+        this.cleanupPreviewUrl();
+        this.pdfBlob = blob;
+        this.previewObjectUrl = globalThis.URL.createObjectURL(blob);
+        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl + '#toolbar=0');
+    }
+
+    private buildFormDataForRequest(): { productId: string; data: Record<string, any> } {
+        const raw = this.form.getRawValue();
+        const productId = raw?.productId;
+        if (!productId) {
+            throw new Error('Please select a product');
+        }
+
+        Object.keys(raw).forEach((key) => {
+            if (raw[key] instanceof Date) {
+                raw[key] = raw[key].toISOString().split('T')[0];
+            }
+        });
+
+        return { productId, data: raw };
+    }
+
+    async finalizeAndDownloadPdf(): Promise<void> {
+        this.finalizingDownload = true;
+        this.error = null;
+
+        try {
+            const { productId, data } = this.buildFormDataForRequest();
+            const response = await firstValueFrom(
+                this.http.post(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/test-request-form/download`,
+                    data,
+                    { responseType: 'blob', withCredentials: true },
+                ),
+            );
+
+            if (!response) {
+                throw new Error('No PDF returned from server');
+            }
+
+            const blob = new Blob([response], { type: 'application/pdf' });
+            const url = globalThis.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `test-request-${productId}-${new Date().toISOString().split('T')[0]}.pdf`;
+            link.click();
+            globalThis.URL.revokeObjectURL(url);
+
+            setTimeout(() => {
+                this.cleanupPreviewUrl();
+                this.ref.close(true);
+            }, 100);
+        } catch (err: any) {
+            console.error('Error finalizing test request PDF for download:', err);
+            this.error = err?.message || err?.error?.message || 'Failed to finalize PDF for download. Please try again.';
+        } finally {
+            this.finalizingDownload = false;
+        }
+    }
+
+    async sendEmail(): Promise<void> {
+        this.error = null;
+
+        if (!Array.isArray(this.selectedRecipientEmails) || this.selectedRecipientEmails.length === 0) {
+            this.error = 'Please select at least one recipient.';
+            return;
+        }
+
+        this.sendingEmail = true;
+
+        try {
+            const { productId, data } = this.buildFormDataForRequest();
+            await firstValueFrom(
+                this.http.post(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/test-request-form/email`,
+                    {
+                        ...data,
+                        receiverEmails: this.selectedRecipientEmails,
+                        messageBody: this.emailMessageControl.value || '',
+                    },
+                    { withCredentials: true },
+                ),
+            );
+
+            setTimeout(() => {
+                this.cleanupPreviewUrl();
+                this.ref.close(true);
+            }, 100);
+        } catch (err: any) {
+            console.error('Error finalizing test request PDF for email:', err);
+            this.error = err?.message || err?.error?.message || 'Failed to send PDF via email. Please try again.';
+        } finally {
+            this.sendingEmail = false;
+        }
     }
 
     private loadTemplateConfig(): void {
@@ -282,7 +532,7 @@ export class DynamicTestRequestDialogComponent implements OnInit {
                     // Handle both response structures
                     const configData = response.data?.data?.config || response?.data?.data || response;
 
-                    if (!configData || !configData.fields) {
+                    if (!configData?.fields) {
                         this.error = 'Invalid template configuration received';
                         this.loadingConfig = false;
                         return;
@@ -303,8 +553,42 @@ export class DynamicTestRequestDialogComponent implements OnInit {
             });
     }
 
+    private loadRecipientContactsForTesterOrganization(testerOrganizationId: string): void {
+        this.loadingRecipientContacts = true;
+        this.recipientOptions = [];
+        this.selectedRecipientEmails = [];
+
+        this.http
+            .get<{ data: any[] }>(`${APP_CONFIG.apiUrl}/organizations/${testerOrganizationId}/contacts/all`, { withCredentials: true })
+            .subscribe({
+                next: (contacts) => {
+                    const options = (Array.isArray(contacts.data) ? contacts.data : [])
+                        .filter((c: any) => !!c?.email)
+                        .map((c: any) => ({
+                            label: `${c.fullName || c.email}${c.email ? ` (${c.email})` : ''}`,
+                            value: c.email,
+                        }));
+
+                    // De-duplicate by email
+                    const seen = new Set<string>();
+                    this.recipientOptions = options.filter((o) => {
+                        if (seen.has(o.value)) return false;
+                        seen.add(o.value);
+                        return true;
+                    });
+
+                    this.loadingRecipientContacts = false;
+                },
+                error: (err) => {
+                    console.error('Error loading tester organization contacts:', err);
+                    this.error = err?.error?.message || 'Failed to load recipients for the selected testing laboratory';
+                    this.loadingRecipientContacts = false;
+                },
+            });
+    }
+
     private buildForm(): void {
-        if (!this.templateConfig || !this.templateConfig.fields) {
+        if (!this.templateConfig?.fields) {
             console.error('Template config or fields not available');
             return;
         }
@@ -313,7 +597,8 @@ export class DynamicTestRequestDialogComponent implements OnInit {
 
         this.templateConfig.fields.forEach((field) => {
             const validators = field.required ? [Validators.required] : [];
-            formControls[field.name] = [{ value: '', disabled: field.readonly }, validators];
+            const isConditionalSystemField = field.name === 'batchNumber' || field.name === 'lotNumber';
+            formControls[field.name] = [{ value: '', disabled: !!field.readonly && !isConditionalSystemField }, validators];
         });
 
         this.form = this.fb.group(formControls);
@@ -334,6 +619,30 @@ export class DynamicTestRequestDialogComponent implements OnInit {
         if (hasContactField) {
             this.loadClientContacts();
         }
+
+        const hasSignatureField = this.templateConfig.fields.some((f) => f.name === 'signature');
+        if (hasSignatureField) {
+            this.loadClientUsers();
+        }
+    }
+
+    private loadClientUsers(): void {
+        this.loadingClientUsers = true;
+
+        this.http
+            .get<{ data: { data: ClientUserOption[] } }>(`${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/client-users`, {
+                withCredentials: true,
+            })
+            .subscribe({
+                next: (res) => {
+                    this.clientUsers = Array.isArray(res?.data?.data) ? res.data?.data : [];
+                    this.loadingClientUsers = false;
+                },
+                error: (err) => {
+                    console.error('Error loading client users:', err);
+                    this.loadingClientUsers = false;
+                },
+            });
     }
 
     private loadProducts(): void {
@@ -378,7 +687,8 @@ export class DynamicTestRequestDialogComponent implements OnInit {
 
         this.http
             .get<{ data: TesterOrganization[] }>(
-                `${APP_CONFIG.apiUrl}/products/${productId}/tester-organizations`
+                `${APP_CONFIG.apiUrl}/products/${productId}/tester-organizations`,
+                { withCredentials: true },
             )
             .subscribe({
                 next: (response) => {
@@ -420,6 +730,8 @@ export class DynamicTestRequestDialogComponent implements OnInit {
             return this.testerOrganizations;
         } else if (field.source === 'client-contacts') {
             return this.clientContacts;
+        } else if (field.name === 'signature') {
+            return this.clientUsers;
         } else if (field.options) {
             return field.options;
         }
@@ -433,6 +745,7 @@ export class DynamicTestRequestDialogComponent implements OnInit {
             // For contacts, we'll use a custom display format in the template
             return 'fullName';
         }
+        if (field.name === 'signature') return 'userEmail';
         return 'label';
     }
 
@@ -450,6 +763,7 @@ export class DynamicTestRequestDialogComponent implements OnInit {
         if (field.source === 'products') return 'id';
         if (field.source === 'tester-organizations') return 'id';
         if (field.source === 'client-contacts') return 'id';
+        if (field.name === 'signature') return 'userId';
         return 'value';
     }
 
@@ -457,6 +771,7 @@ export class DynamicTestRequestDialogComponent implements OnInit {
         if (field.source === 'products') return this.loadingProducts;
         if (field.source === 'tester-organizations') return this.loadingTesters;
         if (field.source === 'client-contacts') return this.loadingContacts;
+        if (field.name === 'signature') return this.loadingClientUsers;
         return false;
     }
 
@@ -466,8 +781,18 @@ export class DynamicTestRequestDialogComponent implements OnInit {
             // Auto-fill batch number if field exists
             const batchNumberField = this.templateConfig?.fields.find((f) => f.name === 'batchNumber');
             if (batchNumberField) {
-                this.form.patchValue({ batchNumber: this.batchNumber })
+                this.form.patchValue({ batchNumber: this.batchNumber });
             }
+
+            // Auto-fill lot number if template uses lotNumber
+            const selectedProduct = this.products.find((p) => p.id === event.value);
+            const lotNumberValue = selectedProduct?.batchLotNumber ?? '';
+            if (this.form.get('lotNumber')) {
+                this.form.patchValue({ lotNumber: lotNumberValue });
+            }
+
+
+            this.applySystemFieldLocks();
 
             // Load tester organizations for this product
             this.loadTesterOrganizations(event.value);
@@ -530,18 +855,47 @@ export class DynamicTestRequestDialogComponent implements OnInit {
                 }
             });
 
-            await this.shipmentService.generateTestRequestPdfV2(this.shipmentId, productId, formData);
-            this.ref.close(true);
+            const response = await firstValueFrom(
+                this.http.post(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.shipmentId}/products/${productId}/generate-test-request-pdf`,
+                    formData,
+                    { responseType: 'blob', withCredentials: true },
+                ),
+            );
+
+            if (!response) {
+                throw new Error('No PDF returned from server');
+            }
+
+            const blob = new Blob([response], { type: 'application/pdf' });
+            this.setPreviewFromBlob(blob);
+
+            // Load recipients automatically when entering preview mode
+            const testerOrganizationId = formData.testingOrganizationId;
+            if (testerOrganizationId) {
+                this.loadRecipientContactsForTesterOrganization(testerOrganizationId);
+            }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-            // Extract the error message from the error object
-            this.error = err?.message || err?.error?.message || 'Failed to generate PDF. Please try again.';
+
+            if (err?.error instanceof Blob) {
+                try {
+                    const text = await err.error.text();
+                    const errorJson = JSON.parse(text);
+                    this.error = errorJson?.message || 'Failed to generate PDF. Please try again.';
+                } catch {
+                    this.error = 'Failed to generate PDF. Please try again.';
+                }
+            } else {
+                this.error = err?.message || err?.error?.message || 'Failed to generate PDF. Please try again.';
+            }
         } finally {
             this.generating = false;
         }
     }
 
     closeDialog(): void {
+        this.cleanupPreviewUrl();
         this.ref.close(false);
     }
 }

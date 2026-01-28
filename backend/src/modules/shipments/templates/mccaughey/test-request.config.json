@@ -98,6 +98,13 @@
       "type": "text",
       "required": false,
       "description": "Enter sample quantity (e.g., 3 units)"
+    },
+    {
+      "name": "signature",
+      "label": "Signature",
+      "type": "dropdown",
+      "required": false,
+      "description": "Select user for digital signature"
     }
   ],
   "pdfConfig": {
@@ -108,6 +115,5 @@
       "bottom": "15mm",
       "left": "15mm"
     }
-  },
-  "tableFormat": "single-row-numbered"
+  }
 }

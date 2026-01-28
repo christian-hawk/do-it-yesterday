@@ -67,6 +67,7 @@ export class PdfGeneratorService {
         generatedDate: string,
         documentNumber: string,
         lotNumber: string,
+        qcAddress?: string | null,
         signatureData?: SignatureDataForPdfDto | null,
     ): string {
         const formattedDate = this.formatDate(generatedDate);
@@ -91,6 +92,7 @@ export class PdfGeneratorService {
                                 <td class="border-r-2 border-black p-2 text-sm">${item.product?.productName || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-sm">${lotNumber || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForTesting || 'N/A'}</td>
+                                <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForIdTesting || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForQc || 'N/A'}</td>
                                 <td class="border-r-2 border-black p-2 text-center text-sm">${req?.qtyForRetains || 'N/A'}</td>
                                 <td class="p-2 text-center text-sm">${req?.qtyForOtherSamples || 'N/A'}</td>
@@ -128,6 +130,7 @@ export class PdfGeneratorService {
             notesForQc,
             notesForRetains,
             notesForOtherSamples,
+            qcAddress,
         );
 
         return this.buildHtmlTemplate(tableRows, notesHtml, formattedDate, documentNumber, signatureData);
@@ -141,8 +144,18 @@ export class PdfGeneratorService {
         notesForQc: string[],
         notesForRetains: string[],
         notesForOtherSamples: string[],
+        qcAddress?: string | null,
     ): string {
         let notesHtml = '';
+
+        const defaultQcAddress = '2000 Argentia Road, Plaza 2, Suite 220\nMississauga, ON\nL5N 1V8';
+        const addressValue = (qcAddress || '').trim() || defaultQcAddress;
+        const addressLines = addressValue
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((l) => `<div>${this.escapeHtml(l)}</div>`)
+            .join('');
 
         if (notesForTesting.length > 0) {
             notesHtml += `<div class="instructions-item">* Quantity to be sent to Testing Laboratory<br/>${notesForTesting.join('<br/>')}</div>`;
@@ -158,9 +171,7 @@ export class PdfGeneratorService {
 
         notesHtml += `<div class="instructions-address">
                <div style="font-weight: bold; margin-bottom: 8px;">Quality & Compliance Services Inc.</div>
-               <div>2000 Argentia Road, Plaza 2, Suite 220</div>
-               <div>Mississauga, ON</div>
-               <div>L5N 1V8</div>
+               ${addressLines}
            </div>`;
 
         if (notesForRetains.length > 0) {
@@ -176,6 +187,15 @@ export class PdfGeneratorService {
         }
 
         return notesHtml;
+    }
+
+    private escapeHtml(value: string): string {
+        return value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     /**
@@ -417,13 +437,14 @@ export class PdfGeneratorService {
                                     <th>Product Name</th>
                                     <th>Lot #</th>
                                     <th class="text-center">*QTY for Testing (units)</th>
+                                    <th class="text-center">QTY for ID Testing (units)</th>
                                     <th class="text-center">**QTY for Q&C (units)</th>
                                     <th class="text-center">***QTY for Retains (units)</th>
                                     <th class="text-center">****QTY for Other samples (units)</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                ${tableRows || '<tr><td colspan="7" style="padding: 16px; text-align: center; color: #666;">No data available</td></tr>'}
+                                ${tableRows || '<tr><td colspan="8" style="padding: 16px; text-align: center; color: #666;">No data available</td></tr>'}
                             </tbody>
                         </table>
                     </div>

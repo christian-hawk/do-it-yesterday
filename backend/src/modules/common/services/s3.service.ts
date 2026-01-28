@@ -74,6 +74,22 @@ export class S3Service {
         return crypto.createHash('sha256').update(buffer).digest('hex');
     }
 
+    async uploadPdfBuffer(options: {
+        key: string;
+        buffer: Buffer;
+        metadata?: Record<string, string>;
+    }): Promise<{ storageUri: string; sha256: string }> {
+        const { key, buffer, metadata } = options;
+        const sha256 = this.computeSha256(buffer);
+
+        const finalMetadata = metadata ? { ...metadata, sha256 } : { sha256 };
+        await this.putObjectToBucket(this.documentsBucket, key, buffer, 'application/pdf', finalMetadata);
+
+        const storageUri = `s3://${this.documentsBucket}/${key}`;
+        this.logger.log(`Uploaded PDF buffer to S3: ${storageUri}`);
+        return { storageUri, sha256 };
+    }
+
     /**
      * Upload a document to S3 (unified API with backward compatibility)
      *

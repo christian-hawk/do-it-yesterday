@@ -32,6 +32,7 @@ import { CaslAction } from '@qc/modules/casl/enums';
 import { UserRole } from '@qc/shared';
 import { UserSignatureService } from '@qc/modules/users/services/user-signature.service';
 import { DocumentComparisonService } from './services/document-comparison.service';
+import { LoopsService } from '@qc/modules/notifications';
 import { DeviationDetectionService } from './services/deviation-detection.service';
 
 export interface CreateShipmentRequestDto {
@@ -88,6 +89,7 @@ export interface ShipmentResponseDto {
 export class ShipmentsService {
     private readonly logger = new Logger(ShipmentsService.name);
 
+
     constructor(
         private readonly shipmentsRepository: ShipmentsRepository,
         private readonly lotsRepository: LotsRepository,
@@ -107,6 +109,7 @@ export class ShipmentsService {
         private readonly packagingInspectionPdfService: PackagingInspectionPdfService,
         private readonly userSignatureService: UserSignatureService,
         private readonly documentComparisonService: DocumentComparisonService,
+        private readonly loopsService: LoopsService,
         private readonly deviationDetectionService: DeviationDetectionService,
         @InjectRepository(ContactEntity)
         private readonly contactRepository: Repository<ContactEntity>,
@@ -153,6 +156,14 @@ export class ShipmentsService {
         }
 
         await this.seedChecklist(shipment.id);
+
+        await this.appendShipmentActivity({
+            shipmentId: shipment.id,
+            name: 'Shipment created',
+            status: 'COMPLETED',
+            executedBy: (req as any)?.user?.id || null,
+            completedAt: new Date(),
+        });
 
         await this.auditLogService.createAuditLog(
             {
@@ -520,14 +531,8 @@ export class ShipmentsService {
             [id],
         );
 
-        // Fetch steps
-        steps = await this.shipmentsRepository.manager.query(
-            `SELECT name, status, step_order as "order", completed_at as "completedAt"
-             FROM shipment_steps
-             WHERE shipment_id=$1
-             ORDER BY step_order`,
-            [id],
-        );
+        // Steps are deprecated in activity-only mode
+        steps = [];
 
         const result = {
             ...shipment,
@@ -730,6 +735,7 @@ export class ShipmentsService {
             filename: file.originalname,
             mimeType: file.mimetype,
             storageUri: null, // Will be updated after S3 upload
+            uploadedBy: user?.id || null,
             uploadedAt: new Date(),
             parseStatus: 'Pending',
         } as any);
@@ -762,7 +768,14 @@ export class ShipmentsService {
                 [doc.id, shipmentId, documentType],
             );
 
-            await this.markStep(shipmentId, 'Documents', 'Completed');
+            await this.appendShipmentActivity({
+                shipmentId,
+                name: this.getActivityDisplayNameForDocumentType(documentType),
+                status: 'UPLOADED',
+                executedBy: user?.id || null,
+                completedAt: new Date(),
+                storageUri,
+            });
 
             // For archived types, skip ML processing
             if (this.isArchivedType(documentType)) {
@@ -805,6 +818,14 @@ export class ShipmentsService {
         } catch (error) {
             // If upload or ML submission fails, mark document as failed
             await this.shipmentDocumentsRepository.update({ id: doc.id } as any, { parseStatus: 'Failed' } as any);
+
+            await this.appendShipmentActivity({
+                shipmentId,
+                name: this.getActivityDisplayNameForDocumentType(documentType),
+                status: 'FAILED',
+                executedBy: user?.id || null,
+                completedAt: new Date(),
+            });
 
             this.logger.error(`Failed to process document ${doc.id}: ${error.message}`, error.stack);
             throw error;
@@ -858,6 +879,15 @@ export class ShipmentsService {
             );
 
             this.logger.error(`ML processing failed for document ${documentId}: ${payload.errorMessage}`);
+
+            await this.appendShipmentActivity({
+                shipmentId,
+                name: this.getActivityDisplayNameForDocumentType((doc as any).type),
+                status: 'FAILED',
+                executedBy: (doc as any).uploadedBy || null,
+                completedAt: new Date(),
+                storageUri: (doc as any).storageUri || null,
+            });
 
             return { status: 'failed', message: payload.errorMessage };
         }
@@ -959,9 +989,16 @@ export class ShipmentsService {
                      WHERE document_id = $1`,
                     [documentId],
                 );
-
-                await this.markStep(shipmentId, 'Parsing', 'Completed');
                 await this.updateProgress(shipmentId);
+
+                await this.appendShipmentActivity({
+                    shipmentId,
+                    name: this.getActivityDisplayNameForDocumentType((doc as any).type),
+                    status: 'COMPLETED',
+                    executedBy: (doc as any).uploadedBy || null,
+                    completedAt: new Date(),
+                    storageUri: (doc as any).storageUri || null,
+                });
 
                 this.logger.log(`Successfully processed ML callback for document ${documentId}`);
                 this.logger.log(
@@ -1069,8 +1106,8 @@ export class ShipmentsService {
         for (const [key, value] of Object.entries(data)) {
             if (Array.isArray(value) && value.length > 0) {
                 await this.shipmentsRepository.manager.query(
-                    `INSERT INTO document_tables (document_id, name, rows, page, confidence) VALUES ($1,$2,$3,$4,$5)`,
-                    [documentId, key, JSON.stringify(value), null, null], // No table-level confidence
+                    `INSERT INTO document_tables (document_id, name, rows) VALUES ($1,$2,$3)`,
+                    [documentId, key, JSON.stringify(value)],
                 );
                 this.logger.log(`Stored table: ${key} with ${value.length} rows`);
             } else if (value && typeof value === 'object') {
@@ -1138,11 +1175,16 @@ export class ShipmentsService {
             }
         }
 
-        await this.markStep(shipmentId, 'Documents', 'Completed');
-        if (!this.isArchivedType(documentType)) {
-            await this.markStep(shipmentId, 'Parsing', 'Completed');
-        }
         await this.updateProgress(shipmentId);
+
+        await this.appendShipmentActivity({
+            shipmentId,
+            name: this.getActivityDisplayNameForDocumentType(documentType),
+            status: this.isArchivedType(documentType) ? 'UPLOADED' : 'COMPLETED',
+            executedBy: (doc as any).uploadedBy || null,
+            completedAt: new Date(),
+            storageUri: (doc as any).storageUri || null,
+        });
     }
 
     async listParsedFields(docId: string, user?: any): Promise<any> {
@@ -1233,8 +1275,16 @@ export class ShipmentsService {
         const updated = await repo.findOne({ where: { documentId: docId, fieldKey } as any });
         const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
         if (doc) {
-            await this.markStep((doc as any).shipmentId, 'Review', 'Completed');
             await this.updateProgress((doc as any).shipmentId);
+
+            await this.appendShipmentActivity({
+                shipmentId: (doc as any).shipmentId,
+                name: `${this.getActivityDisplayNameForDocumentType((doc as any).type)} reviewed`,
+                status: 'COMPLETED',
+                executedBy: user?.id || null,
+                completedAt: new Date(),
+                storageUri: (doc as any).storageUri || null,
+            });
         }
         return updated; // Return directly
     }
@@ -1262,8 +1312,6 @@ export class ShipmentsService {
         // Mark Review step complete and update checklist
         const doc = await this.shipmentDocumentsRepository.findOne({ where: { id: docId } as any });
         if (doc) {
-            await this.markStep((doc as any).shipmentId, 'Review', 'Completed');
-
             // Update checklist item to Reviewed status
             await this.shipmentsRepository.manager.query(
                 `UPDATE shipment_checklist_items
@@ -1372,9 +1420,16 @@ export class ShipmentsService {
                  WHERE document_id = $1`,
                 [docId],
             );
-
-            await this.markStep((doc as any).shipmentId, 'Review', 'Completed');
             await this.updateProgress((doc as any).shipmentId);
+
+            await this.appendShipmentActivity({
+                shipmentId: (doc as any).shipmentId,
+                name: `${this.getActivityDisplayNameForDocumentType((doc as any).type)} reviewed`,
+                status: 'COMPLETED',
+                executedBy: user?.id || null,
+                completedAt: new Date(),
+                storageUri: (doc as any).storageUri || null,
+            });
         }
 
         // Fetch and return the updated fields and tables
@@ -1481,12 +1536,137 @@ export class ShipmentsService {
         }
     }
 
-    private async markStep(shipmentId: string, name: string, status: string): Promise<void> {
-        const completedAt = status === 'Completed' ? new Date() : null;
-        await this.shipmentsRepository.manager.query(
-            `UPDATE shipment_steps SET status=$1, completed_at=$2, updated_at=now() WHERE shipment_id=$3 AND name=$4`,
-            [status, completedAt, shipmentId, name],
+    private getActivityDisplayNameForDocumentType(documentType: string): string {
+        const checklistItems = [
+            { documentType: 'ReceivingInspectionForm', label: 'Warehouse Receiving Report' },
+            { documentType: 'CertificateOfAnalysis', label: 'Certificate of Analysis' },
+            { documentType: 'CertificateOfConformance', label: 'Certificate of Conformance' },
+            { documentType: 'CertificateOfManufacture', label: 'Certificate of Manufacture' },
+            { documentType: 'BatchCertificate', label: 'Batch Certificate' },
+            { documentType: 'LabReport', label: 'Lab Report (if testing required)' },
+            { documentType: 'ExecutedBatchRecord', label: 'Executed Batch Record' },
+            { documentType: 'DataLoggerReport', label: 'Temperature Data Logger' },
+            { documentType: 'CertificateOfCalibration', label: 'Certificate of Calibration' },
+            { documentType: 'PhysicalInspectionPhoto', label: 'Physical Inspection Photos' },
+        ];
+
+        const found = checklistItems.find((i) => i.documentType === documentType);
+        return found?.label || documentType;
+    }
+
+    private async appendShipmentActivity(options: {
+        shipmentId: string;
+        name: string;
+        status: string;
+        executedBy?: string | null;
+        completedAt?: Date | null;
+        storageUri?: string | null;
+    }): Promise<void> {
+        const { shipmentId, name, status, executedBy, completedAt, storageUri } = options;
+
+        const nextOrderRows: Array<{ next_order: number }> = await this.shipmentsRepository.manager.query(
+            `SELECT COALESCE(MAX(step_order), 0) + 1 as next_order FROM shipment_steps WHERE shipment_id = $1`,
+            [shipmentId],
         );
+        const nextOrder = Number(nextOrderRows?.[0]?.next_order) || 1;
+
+        await this.shipmentsRepository.manager.query(
+            `INSERT INTO shipment_steps (shipment_id, name, status, step_order, completed_at, storage_uri, executed_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+                shipmentId,
+                name,
+                status,
+                nextOrder,
+                completedAt ?? null,
+                storageUri ?? null,
+                executedBy || null,
+            ],
+        );
+    }
+
+    async listShipmentActivity(shipmentId: string, user?: any): Promise<any> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const rows: Array<{
+            id: string;
+            name: string;
+            status: string;
+            order: number;
+            completedAt: string | null;
+            createdAt: string;
+            storageUri: string | null;
+            executedBy: string | null;
+            executedByEmail: string | null;
+            executedByName: string | null;
+        }> = await this.shipmentsRepository.manager.query(
+            `SELECT s.id,
+                    s.name,
+                    s.status,
+                    s.step_order as "order",
+                    s.completed_at as "completedAt",
+                    s.created_at as "createdAt",
+                    s.storage_uri as "storageUri",
+                    s.executed_by as "executedBy",
+                    u.email as "executedByEmail",
+                    u.email as "executedByName"
+             FROM shipment_steps s
+             LEFT JOIN users u ON u.id = s.executed_by
+             WHERE s.shipment_id = $1
+             ORDER BY s.step_order ASC`,
+            [shipmentId],
+        );
+
+        const data = await Promise.all(
+            rows.map(async (r) => {
+                const signedUrl = r.storageUri ? await this.s3Service.getSignedDownloadUrl(r.storageUri, 3600) : null;
+                return {
+                    ...r,
+                    signedUrl: signedUrl || null,
+                };
+            }),
+        );
+
+        return data;
+    }
+
+    private async createShipmentStepForGeneratedPdf(options: {
+        shipmentId: string;
+        name: string;
+        pdfBuffer: Buffer;
+        executedBy?: string | null;
+        keySuffix?: string;
+    }): Promise<void> {
+        const { shipmentId, name, pdfBuffer, executedBy, keySuffix } = options;
+
+        const safeName = name.toLowerCase().replaceAll(' ', '-').replaceAll('\t', '-').replaceAll('\n', '-');
+        const ts = Date.now();
+        const suffix = keySuffix ? `-${keySuffix}` : '';
+        const key = `shipments/${shipmentId}/generated-pdfs/${safeName}/${ts}${suffix}.pdf`;
+
+        const { storageUri } = await this.s3Service.uploadPdfBuffer({
+            key,
+            buffer: pdfBuffer,
+            metadata: {
+                shipmentId,
+                generatedStepName: name,
+                executedBy: executedBy || '',
+            },
+        });
+
+        await this.appendShipmentActivity({
+            shipmentId,
+            name,
+            status: 'COMPLETED',
+            executedBy: executedBy || null,
+            completedAt: new Date(),
+            storageUri,
+        });
     }
 
     private async updateProgress(shipmentId: string): Promise<void> {
@@ -1524,30 +1704,9 @@ export class ShipmentsService {
             }
         }
 
-        const rows = await this.shipmentsRepository.manager.query(
-            `SELECT name, status, step_order as order, completed_at FROM shipment_steps WHERE shipment_id=$1 ORDER BY step_order`,
-            [shipmentId],
-        );
-        return rows; // Return directly
+        return [];
     }
 
-    async updateStep(
-        shipmentId: string,
-        name: string,
-        status: 'Pending' | 'Skipped' | 'Completed',
-        user?: any,
-    ): Promise<void> {
-        // Check if user has access to this shipment
-        if (user && user.id && user.role) {
-            const hasAccess = await this.canUserAccessShipment(CaslAction.Update, user, shipmentId);
-            if (!hasAccess) {
-                throw new ForbiddenException('You do not have access to this shipment');
-            }
-        }
-
-        await this.markStep(shipmentId, name, status);
-        await this.updateProgress(shipmentId);
-    }
 
     /**
      * Format field key for display: convert "metadata.analysis_date" to "Metadata - Analysis Date"
@@ -1591,6 +1750,10 @@ export class ShipmentsService {
         const shipment = await this.shipmentsRepository.findOne({ where: { id: shipmentId } as any });
         if (!shipment) {
             throw new BadRequestException('Shipment not found');
+        }
+
+        if (!shipment.customer) {
+            throw new BadRequestException('Shipment does not have a customer assigned');
         }
 
         const progressPercent = (shipment as any).progressPercent || 0;
@@ -1644,6 +1807,27 @@ export class ShipmentsService {
                 [doc.id],
             );
 
+            this.logger.log(`\n📋 Found ${fields.length} parsed fields in document:`);
+            fields.forEach((f, idx) => {
+                const value = f.value_text || f.value_number || f.value_date;
+                this.logger.log(`   ${idx + 1}. "${f.field_key}" = "${value}"`);
+            });
+
+            // Get parsed tables for this document
+            const tables: Array<{
+                name: string;
+                rows: any;
+            }> = await this.shipmentDocumentsRepository.manager.query(
+                `SELECT name, rows FROM document_tables WHERE document_id=$1`,
+                [doc.id],
+            );
+
+            this.logger.log(`\n📊 Found ${tables.length} parsed tables in document:`);
+            tables.forEach((t, idx) => {
+                const rowCount = Array.isArray(t.rows) ? t.rows.length : 0;
+                this.logger.log(`   ${idx + 1}. "${t.name}" with ${rowCount} rows`);
+            });
+
             // Add field rows
             for (const field of fields) {
                 const value = field.is_accepted
@@ -1681,84 +1865,62 @@ export class ShipmentsService {
             }
 
             // Get tables for this document
-            const tables: Array<{
-                name: string;
-                rows: any;
-            }> = await this.shipmentDocumentsRepository.manager.query(
-                `SELECT name, rows FROM document_tables WHERE document_id=$1`,
-                [doc.id],
-            );
-
-            // Add table rows (e.g., test_results from CoA)
-            // Each field in each row gets its own CSV row with a clear label and value
-            // Use document-level confidence for all table rows
             for (const table of tables) {
-                const tableData = typeof table.rows === 'string' ? JSON.parse(table.rows) : table.rows;
-
-                if (Array.isArray(tableData)) {
-                    tableData.forEach((row, index) => {
-                        // If row is an object, expand each field into its own CSV row
-                        if (typeof row === 'object' && row !== null && !Array.isArray(row)) {
-                            Object.entries(row as Record<string, unknown>).forEach(([key, value]) => {
-                                // Convert value to string, handling objects
-                                let valueStr = '';
-                                if (typeof value === 'object') {
-                                    valueStr = JSON.stringify(value);
-                                } else if (typeof value === 'string') {
-                                    valueStr = value;
-                                } else if (typeof value === 'number' || typeof value === 'boolean') {
-                                    valueStr = String(value);
-                                } else {
-                                    valueStr = JSON.stringify(value);
-                                }
-
-                                // Skip if value is still empty after conversion
-                                if (!valueStr || valueStr.trim() === '') {
-                                    return;
-                                }
+                // Add table rows (e.g., test_results from CoA)
+                // Each field in each row gets its own CSV row with a clear label and value
+                // Use document-level confidence for all table rows
+                if (Array.isArray(table.rows) && table.rows.length > 0) {
+                    if (typeof table.rows[0] === 'string') {
+                        // Array of strings - validate each string individually
+                        this.logger.log(`      📝 Validating ${table.rows.length} string items individually...`);
+                        for (let i = 0; i < table.rows.length; i++) {
+                            const item = table.rows[i];
+                            if (item && item.trim()) {
+                                const fieldKey = `${table.name}[${i}]`;
+                                const valueStr = String(item).trim();
 
                                 // Skip null, undefined, and empty string values
                                 if (!valueStr || valueStr === 'null' || valueStr === 'undefined' || valueStr === '') {
-                                    return;
+                                    continue;
                                 }
 
-                                // Format field path: "Test Results - Row 1 - Parameter"
-                                const formattedPath = `${this.formatFieldKey(table.name)} - ${index + 1} - ${this.formatFieldKey(key)}`;
-
                                 csvRows.push(
                                     [
                                         this.escapeCsvValue(doc.type),
                                         this.escapeCsvValue(doc.filename),
-                                        this.escapeCsvValue(formattedPath),
+                                        this.escapeCsvValue(`${this.formatFieldKey(table.name)} - Row ${i + 1}`),
                                         this.escapeCsvValue(valueStr),
-                                        docConfidence, // Document-level confidence for table rows
-                                        'Yes', // Tables are auto-accepted
-                                    ].join(','),
-                                );
-                            });
-                        } else {
-                            // Fallback: if row is not an object, use JSON string
-                            const rowStr = JSON.stringify(row);
-
-                            // Skip null, undefined, and empty string values
-                            if (!rowStr || rowStr === 'null' || rowStr === 'undefined' || rowStr === '') {
-                                return;
-                            }
-
-                            if (rowStr && rowStr.trim() !== '') {
-                                csvRows.push(
-                                    [
-                                        this.escapeCsvValue(doc.type),
-                                        this.escapeCsvValue(doc.filename),
-                                        this.escapeCsvValue(`${this.formatFieldKey(table.name)} - Row ${index + 1}`),
-                                        this.escapeCsvValue(rowStr),
                                         docConfidence, // Document-level confidence for table rows
                                         'Yes', // Tables are auto-accepted
                                     ].join(','),
                                 );
                             }
                         }
-                    });
+                    } else {
+                        // Array of objects - validate each row individually
+                        this.logger.log(`      📊 Validating ${table.rows.length} object rows individually...`);
+                        for (let i = 0; i < table.rows.length; i++) {
+                            const row = table.rows[i];
+                            const fieldKey = `${table.name}[${i}]`;
+                            const valueStr = JSON.stringify(row);
+
+                            // Skip null, undefined, and empty string values
+                            if (!valueStr || valueStr === 'null' || valueStr === 'undefined' || valueStr === '') {
+                                continue;
+                            }
+
+                            csvRows.push(
+                                [
+                                    this.escapeCsvValue(doc.type),
+                                    this.escapeCsvValue(doc.filename),
+                                    this.escapeCsvValue(`${this.formatFieldKey(table.name)} - Row ${i + 1}`),
+                                    this.escapeCsvValue(valueStr),
+                                    docConfidence, // Document-level confidence for table rows
+                                    'Yes', // Tables are auto-accepted
+                                ].join(','),
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -2677,6 +2839,112 @@ export class ShipmentsService {
 
     // ==================== SAMPLE REQUEST FORM METHODS ====================
 
+    private async buildSampleRequestPdfBufferFromEditedData(
+        shipmentId: string,
+        body: {
+            lotNumber?: string;
+            qcAddress?: string;
+            rows: Array<{
+                productId: string;
+                sampleRequirementId: string;
+                qtyForTesting?: string;
+                qtyForIdTesting?: string;
+                qtyForQc?: string;
+                qtyForRetains?: string;
+                qtyForOtherSamples?: string;
+                noteForTesting?: string;
+                noteForQc?: string;
+                noteForRetains?: string;
+                noteForOtherSamples?: string;
+            }>;
+        },
+        signatureData: any | null,
+        user?: any,
+    ): Promise<{
+        pdfBuffer: Buffer;
+        lotNumber: string;
+        qcAddress?: string;
+        signatureRecordId?: string | null;
+        signerName?: string | null;
+        signerEmail?: string | null;
+        signingTime?: Date | null;
+    }> {
+        if (!body || !Array.isArray(body.rows) || body.rows.length === 0) {
+            throw new BadRequestException('rows is required and must be a non-empty array');
+        }
+
+        const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
+        const { products, documentNumber, generatedDate, lotNumber: defaultLotNumber } = formDataResponse.data;
+
+        const lotNumber = (body.lotNumber ?? defaultLotNumber) || 'N/A';
+
+        const editsByRequirementId = new Map<string, any>();
+        for (const row of body.rows) {
+            if (!row?.sampleRequirementId) {
+                continue;
+            }
+            editsByRequirementId.set(row.sampleRequirementId, row);
+        }
+
+        const editedProducts = (products || []).map((item: any) => {
+            const editedRequirements = (item.sampleRequirements || []).map((req: any) => {
+                const edit = editsByRequirementId.get(req.id);
+                if (!edit) {
+                    return req;
+                }
+
+                return {
+                    ...req,
+                    qtyForTesting: edit.qtyForTesting !== undefined ? edit.qtyForTesting : req.qtyForTesting,
+                    qtyForIdTesting: edit.qtyForIdTesting !== undefined ? edit.qtyForIdTesting : req.qtyForIdTesting,
+                    qtyForQc: edit.qtyForQc !== undefined ? edit.qtyForQc : req.qtyForQc,
+                    qtyForRetains: edit.qtyForRetains !== undefined ? edit.qtyForRetains : req.qtyForRetains,
+                    qtyForOtherSamples:
+                        edit.qtyForOtherSamples !== undefined ? edit.qtyForOtherSamples : req.qtyForOtherSamples,
+                    noteForTesting: edit.noteForTesting !== undefined ? edit.noteForTesting : req.noteForTesting,
+                    noteForQc: edit.noteForQc !== undefined ? edit.noteForQc : req.noteForQc,
+                    noteForRetains: edit.noteForRetains !== undefined ? edit.noteForRetains : req.noteForRetains,
+                    noteForOtherSamples:
+                        edit.noteForOtherSamples !== undefined ? edit.noteForOtherSamples : req.noteForOtherSamples,
+                };
+            });
+
+            return {
+                ...item,
+                sampleRequirements: editedRequirements,
+            };
+        });
+
+        const validData = editedProducts.filter((item: any) => item.sampleRequirements && item.sampleRequirements.length > 0);
+
+        if (validData.length === 0) {
+            throw new BadRequestException(
+                'Products linked to this shipment do not have any sample requirements. Please add sample requirements to the products first.',
+            );
+        }
+
+        const html = this.pdfGeneratorService.generateSampleRequestHTML(
+            validData,
+            generatedDate,
+            documentNumber,
+            lotNumber,
+            body.qcAddress,
+            signatureData,
+        );
+        const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
+
+        return {
+            pdfBuffer,
+            lotNumber,
+            qcAddress: body.qcAddress,
+            signatureRecordId: signatureData?.signatureRecordId || null,
+            signerName: signatureData?.signerName || null,
+            signerEmail: signatureData?.signerEmail || null,
+            signingTime: signatureData?.signingTime || null,
+        };
+    }
+
+
     /**
      * Get sample request form data for a shipment
      * Returns products linked to the shipment and document metadata
@@ -2701,8 +2969,8 @@ export class ShipmentsService {
         }
 
         // Check if ReceivingInspectionForm or CertificateOfAnalysis is uploaded and parsed
-        const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
-        const receivingDoc = shipment.documents?.find((d) => acceptedDocTypes.includes(d.type));
+
+        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
         const validStatuses = ['Parsed', 'Completed', 'Reviewed'];
         if (!receivingDoc || !receivingDoc.parseStatus || !validStatuses.includes(receivingDoc.parseStatus)) {
             throw new BadRequestException(
@@ -2714,24 +2982,15 @@ export class ShipmentsService {
         const documentNumberField = receivingDoc.fields?.find((f) => f.fieldKey === 'report_metadata.document_number');
         const documentNumber = documentNumberField?.acceptedValueText || documentNumberField?.valueText || 'N/A';
 
-        // Get batch_lot_number from BatchCertificate document
-        const batchCertDoc = shipment.documents?.find((d) => d.type === 'BatchCertificate');
-        let lotNumber = 'N/A';
-
-        if (batchCertDoc) {
-            // Query document_parsed_fields for the batch certificate
-            const lotNumberResult: Array<{ lot_number: string }> = await this.shipmentsRepository.manager.query(
-                `SELECT COALESCE(accepted_value_text, value_text) as lot_number
-             FROM document_parsed_fields
-             WHERE document_id = $1 AND field_key = $2
-             LIMIT 1`,
-                [batchCertDoc.id, 'metadata.batch_lot_number'],
-            );
-
-            if (lotNumberResult.length > 0 && lotNumberResult[0].lot_number) {
-                lotNumber = lotNumberResult[0].lot_number;
-            }
-        }
+        // Get batch_lot_number from all shipment documents
+        const allParsedFields = (shipment.documents || []).flatMap((d: any) => d.fields || []);
+        const lotNumberFields = allParsedFields.filter(
+            (f: any) =>
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.acceptedValueText || f.valueText),
+        );
+        const lotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
+        const lotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
 
         // Get products linked to this shipment
         const productIds: string[] = [];
@@ -2758,6 +3017,7 @@ export class ShipmentsService {
 
         return {
             data: {
+                clientRecordId: (shipment as any).customer || null,
                 products: productsWithRequirements,
                 documentNumber,
                 lotNumber,
@@ -2803,22 +3063,14 @@ export class ShipmentsService {
             );
         }
 
-        const batchCertDoc = shipment.documents?.find((d) => d.type === 'BatchCertificate');
-        let batchLotNumber = 'N/A';
-
-        if (batchCertDoc) {
-            const lotNumberResult: Array<{ lot_number: string }> = await this.shipmentsRepository.manager.query(
-                `SELECT COALESCE(accepted_value_text, value_text) as lot_number
-             FROM document_parsed_fields
-             WHERE document_id = $1 AND field_key = $2
-             LIMIT 1`,
-                [batchCertDoc.id, 'metadata.batch_lot_number'],
-            );
-
-            if (lotNumberResult.length > 0 && lotNumberResult[0].lot_number) {
-                batchLotNumber = lotNumberResult[0].lot_number;
-            }
-        }
+        const allParsedFields = (shipment.documents || []).flatMap((d: any) => d.fields || []);
+        const lotNumberFields = allParsedFields.filter(
+            (f: any) =>
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.acceptedValueText || f.valueText),
+        );
+        const lotNumbers = [...new Set(lotNumberFields.map((f: any) => f.acceptedValueText || f.valueText))].filter(Boolean);
+        const batchLotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
 
         const products = await Promise.all(
             productIds.map(async (productId) => {
@@ -2826,6 +3078,7 @@ export class ShipmentsService {
                 return {
                     id: product.id,
                     productName: product.productName,
+                    productCode: product.clientProductNumber,
                     batchLotNumber,
                 };
             }),
@@ -2838,45 +3091,45 @@ export class ShipmentsService {
         };
     }
 
-    /**
-     * Generate test request PDF for a product in a shipment
-     */
-    async generateTestRequestPdf(
-        shipmentId: string,
-        productId: string,
-        body: { batchNumber: string; testingOrganizationId: string; testingType: string },
-        res: any,
-    ): Promise<void> {
-        // Validate shipment exists
-        const shipment = await this.shipmentsRepository.findOne({
-            where: { id: shipmentId },
-        });
-
-        if (!shipment) {
-            throw new BadRequestException('Shipment not found');
+    async getPackagingInspectionFormData(shipmentId: string, productId: string, user?: any): Promise<any> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
         }
 
-        // Generate HTML with all testing laboratories
-        const html = await this.testRequestPdfService.generateTestRequestHTML(
-            productId,
-            body.batchNumber,
-            body.testingOrganizationId,
-            body.testingType,
-        );
-
-        // Generate PDF
-        const pdfBuffer = await this.testRequestPdfService.generatePdfFromHtml(html);
-
-        // Send PDF as response
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="test-request-${productId}.pdf"`);
-        res.send(pdfBuffer);
+        const data = await this.packagingInspectionPdfService.getPackagingInspectionFormData(shipmentId, productId);
+        return { data };
     }
 
+
     /**
-     * Generate sample request form PDF for a shipment
+     * Generate sample request form PDF for a shipment using edited form data supplied by client.
      */
-    async generateSampleRequestPDF(shipmentId: string, res: any, user?: any): Promise<void> {
+    async generateSampleRequestPDFWithEditedData(
+        shipmentId: string,
+        body: {
+            lotNumber?: string;
+            qcAddress?: string;
+            approvedByUserId?: string | null;
+            rows: Array<{
+                productId: string;
+                sampleRequirementId: string;
+                qtyForTesting?: string;
+                qtyForIdTesting?: string;
+                qtyForQc?: string;
+                qtyForRetains?: string;
+                qtyForOtherSamples?: string;
+                noteForTesting?: string;
+                noteForQc?: string;
+                noteForRetains?: string;
+                noteForOtherSamples?: string;
+            }>;
+        },
+        res: any,
+        user?: any,
+    ): Promise<void> {
         // Check user access
         if (user && user.id && user.role) {
             const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
@@ -2885,44 +3138,250 @@ export class ShipmentsService {
             }
         }
 
-        // Get form data
-        const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
-        const { products, documentNumber, generatedDate, lotNumber } = formDataResponse.data;
-
-        // Filter out products without sample requirements
-        const validData = products.filter((item: any) => item.sampleRequirements && item.sampleRequirements.length > 0);
-
-        if (validData.length === 0) {
-            throw new BadRequestException(
-                'Products linked to this shipment do not have any sample requirements. Please add sample requirements to the products first.',
-            );
-        }
-
-        // Get user signature data if available
-        let signatureData: any = null;
-        if (user && user.id) {
-            signatureData = await this.userSignatureService.getSignatureDataForPdf(
-                user.id,
-                'I approve this sample request form',
-            );
-        }
-
-        // Generate PDF using helper service
-        const html = this.pdfGeneratorService.generateSampleRequestHTML(
-            validData,
-            generatedDate,
-            documentNumber,
-            lotNumber,
-            signatureData,
+        const { pdfBuffer } = await this.buildSampleRequestPdfBufferFromEditedData(
+            shipmentId,
+            { ...body, rows: body.rows },
+            null,
+            user,
         );
-        const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename=sample-request-form-preview-${shipmentId}.pdf`);
+        res.send(pdfBuffer);
+    }
+
+    async finalizeSampleRequestPDFWithEditedDataForDownload(
+        shipmentId: string,
+        body: {
+            lotNumber?: string;
+            qcAddress?: string;
+            approvedByUserId?: string | null;
+            rows: Array<{
+                productId: string;
+                sampleRequirementId: string;
+                qtyForTesting?: string;
+                qtyForIdTesting?: string;
+                qtyForQc?: string;
+                qtyForRetains?: string;
+                qtyForOtherSamples?: string;
+                noteForTesting?: string;
+                noteForQc?: string;
+                noteForRetains?: string;
+                noteForOtherSamples?: string;
+            }>;
+        },
+        res: any,
+        user?: any,
+    ): Promise<void> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const signerUserId = body?.approvedByUserId || user?.id || null;
+        if (!signerUserId) {
+            throw new BadRequestException('No signer available for finalizing PDF');
+        }
+
+        const signatureData = await this.userSignatureService.getSignatureDataForPdf(
+            signerUserId,
+            'I approve this sample request form',
+        );
+
+        if (!signatureData) {
+            throw new BadRequestException('Selected signer does not have a signature configured');
+        }
+
+        const metadata = await this.buildSampleRequestPdfBufferFromEditedData(
+            shipmentId,
+            { ...body, rows: body.rows },
+            signatureData,
+            user,
+        );
+
+        try {
+            await this.auditLogService.createAuditLog({
+                actorUserId: user?.id || null,
+                actorType: user?.id ? AuditActorType.USER : AuditActorType.SYSTEM,
+                subjectType: 'shipment',
+                subjectId: shipmentId,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: {
+                    event: 'SAMPLE_REQUEST_PDF_FINALIZED_DOWNLOAD',
+                    shipmentId,
+                    lotNumber: metadata.lotNumber,
+                    qcAddress: body?.qcAddress,
+                    approvedByUserId: body?.approvedByUserId || null,
+                    signed: true,
+                    signatureRecordId: metadata.signatureRecordId || null,
+                    signerName: metadata.signerName || null,
+                    signerEmail: metadata.signerEmail || null,
+                    signingTime: metadata.signingTime || null,
+                },
+            });
+        } catch (e) {
+            this.logger.error(`Failed to create audit log for Sample request pdf finalization: ${e?.message || e}`);
+        }
+
+        try {
+            await this.createShipmentStepForGeneratedPdf({
+                shipmentId,
+                name: 'Sample request pdf',
+                pdfBuffer: metadata.pdfBuffer,
+                executedBy: user?.id || null,
+            });
+        } catch (e) {
+            this.logger.error(`Failed to persist finalized Sample request pdf to S3/shipment_steps: ${e?.message || e}`);
+        }
 
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader(
             'Content-Disposition',
             `attachment; filename=sample-request-form-${shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`,
         );
-        res.send(pdfBuffer);
+        res.send(metadata.pdfBuffer);
+    }
+
+    async finalizeSampleRequestPDFWithEditedDataForEmail(
+        shipmentId: string,
+        body: {
+            lotNumber?: string;
+            qcAddress?: string;
+            approvedByUserId?: string | null;
+            rows: Array<{
+                productId: string;
+                sampleRequirementId: string;
+                qtyForTesting?: string;
+                qtyForIdTesting?: string;
+                qtyForQc?: string;
+                qtyForRetains?: string;
+                qtyForOtherSamples?: string;
+                noteForTesting?: string;
+                noteForQc?: string;
+                noteForRetains?: string;
+                noteForOtherSamples?: string;
+            }>;
+            receiverEmail?: string;
+            receiverEmails?: string[];
+            subject?: string;
+            messageBody?: string;
+        },
+        user?: any,
+    ): Promise<{ data: { sent: boolean } }> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const receiverEmails = Array.isArray(body?.receiverEmails)
+            ? (body.receiverEmails || []).filter((e) => typeof e === 'string' && e.trim().length > 0)
+            : [];
+        const legacyReceiver = body?.receiverEmail || null;
+
+        const finalReceiverEmails = receiverEmails.length > 0 ? receiverEmails : legacyReceiver ? [legacyReceiver] : [];
+        if (finalReceiverEmails.length === 0) {
+            throw new BadRequestException('receiverEmails is required');
+        }
+
+        const signerUserId = body?.approvedByUserId || user?.id || null;
+        if (!signerUserId) {
+            throw new BadRequestException('No signer available for finalizing PDF');
+        }
+
+        const signatureData = await this.userSignatureService.getSignatureDataForPdf(
+            signerUserId,
+            'I approve this sample request form',
+        );
+
+        if (!signatureData) {
+            throw new BadRequestException('Selected signer does not have a signature configured');
+        }
+
+        const metadata = await this.buildSampleRequestPdfBufferFromEditedData(
+            shipmentId,
+            { ...body, rows: body.rows },
+            signatureData,
+            user,
+        );
+
+        try {
+            await this.auditLogService.createAuditLog({
+                actorUserId: user?.id || null,
+                actorType: user?.id ? AuditActorType.USER : AuditActorType.SYSTEM,
+                subjectType: 'shipment',
+                subjectId: shipmentId,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: {
+                    event: 'SAMPLE_REQUEST_PDF_FINALIZED_EMAIL',
+                    shipmentId,
+                    receiverEmails: finalReceiverEmails,
+                    lotNumber: metadata.lotNumber,
+                    qcAddress: body?.qcAddress,
+                    approvedByUserId: body?.approvedByUserId || null,
+                    signed: true,
+                    signatureRecordId: metadata.signatureRecordId || null,
+                    signerName: metadata.signerName || null,
+                    signerEmail: metadata.signerEmail || null,
+                    signingTime: metadata.signingTime || null,
+                },
+            });
+        } catch (e) {
+            this.logger.error(`Failed to create audit log for Sample request pdf email finalization: ${e?.message || e}`);
+        }
+
+        try {
+            await this.createShipmentStepForGeneratedPdf({
+                shipmentId,
+                name: 'Sample request pdf',
+                pdfBuffer: metadata.pdfBuffer,
+                executedBy: user?.id || null,
+            });
+        } catch (e) {
+            this.logger.error(`Failed to persist finalized Sample request pdf to S3/shipment_steps: ${e?.message || e}`);
+        }
+
+        const filename = `sample-request-form-${shipmentId}-${new Date().toISOString().split('T')[0]}.pdf`;
+        const sendResults = await Promise.all(
+            finalReceiverEmails.map((receiverEmail) =>
+                this.loopsService.sendTransactionalEmail(
+                    (process.env.LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID as string) || '',
+                    receiverEmail,
+                    {
+                        receiver: receiverEmail,
+                        subject: body?.subject || 'Sample Request Form PDF',
+                        body: body?.messageBody || 'Hello, please find the sample request form attached.',
+                    },
+                    [
+                        {
+                            filename,
+                            contentType: 'application/pdf',
+                            data: metadata.pdfBuffer.toString('base64'),
+                        },
+                    ],
+                ),
+            ),
+        );
+        const sent = sendResults.every(Boolean);
+
+        return {
+            data: {
+                sent,
+            },
+        };
     }
 
     /**
@@ -2966,6 +3425,13 @@ export class ShipmentsService {
         res: any,
         user?: any,
     ): Promise<void> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         // Validate shipment exists
         const shipment = await this.shipmentsRepository.findOne({
             where: { id: shipmentId },
@@ -2980,19 +3446,12 @@ export class ShipmentsService {
         }
 
         this.logger.log(
-            `Generating test request PDF v2 for shipment ${shipmentId}, product ${productId}, customer ${shipment.customer}`,
+            `Previewing test request PDF v2 for shipment ${shipmentId}, product ${productId}, customer ${shipment.customer}`,
         );
 
-        // Get user signature data if available
-        let signatureData: any = null;
-        if (user && user.id) {
-            signatureData = await this.userSignatureService.getSignatureDataForPdf(
-                user.id,
-                'I approve this test request form',
-            );
-        }
+        // Preview endpoint should have NO signature + NO side effects
+        const signatureData: any = null;
 
-        // Generate HTML using customer template
         const html = await this.dynamicTestRequestPdfService.generateTestRequestHTML(
             shipment.customer,
             productId,
@@ -3000,13 +3459,263 @@ export class ShipmentsService {
             signatureData,
         );
 
-        // Generate PDF
         const pdfBuffer = await this.dynamicTestRequestPdfService.generatePdfFromHtml(html);
 
-        // Send PDF as response
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="test-request-${productId}-${Date.now()}.pdf"`);
+        res.setHeader('Content-Disposition', `inline; filename=test-request-v2-preview-${productId}.pdf`);
         res.send(pdfBuffer);
+    }
+
+    async finalizeTestRequestPdfV2ForDownload(
+        shipmentId: string,
+        productId: string,
+        formData: Record<string, any>,
+        res: any,
+        user?: any,
+    ): Promise<void> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        if (!shipment.customer) {
+            throw new BadRequestException('Shipment does not have a customer assigned');
+        }
+
+        const isUuid = (value: any): boolean => {
+            if (typeof value !== 'string') return false;
+            return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+        };
+
+        const signatureUserIdFromField = isUuid((formData as any)?.signature) ? (formData as any)?.signature : null;
+        const signatureUserId =
+            (formData as any)?.signatureUserId ||
+            (formData as any)?.signedByUserId ||
+            signatureUserIdFromField ||
+            null;
+
+        const signerUserId = signatureUserId || user?.id || null;
+        if (!signerUserId) {
+            throw new BadRequestException('No signer available for finalizing PDF');
+        }
+
+        if (signatureUserId) {
+            const allowedRows: Array<{ user_id: string }> = await this.shipmentsRepository.manager.query(
+                `SELECT user_id
+                 FROM user_client_access
+                 WHERE client_information_record_id = $1
+                   AND user_id = $2`,
+                [shipment.customer, signerUserId],
+            );
+            if (!allowedRows || allowedRows.length === 0) {
+                throw new BadRequestException('Selected signer does not have access to this client');
+            }
+        }
+
+        const signatureData = await this.userSignatureService.getSignatureDataForPdf(
+            signerUserId,
+            'I approve this test request form',
+        );
+
+        if (!signatureData) {
+            throw new BadRequestException('Selected signer does not have a signature configured');
+        }
+
+        const html = await this.dynamicTestRequestPdfService.generateTestRequestHTML(
+            shipment.customer,
+            productId,
+            formData,
+            signatureData,
+        );
+
+        const pdfBuffer = await this.dynamicTestRequestPdfService.generatePdfFromHtml(html);
+
+        try {
+            await this.auditLogService.createAuditLog({
+                actorUserId: user?.id || null,
+                actorType: user?.id ? AuditActorType.USER : AuditActorType.SYSTEM,
+                subjectType: 'shipment',
+                subjectId: shipmentId,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: {
+                    event: 'TEST_REQUEST_PDF_V2_FINALIZED_DOWNLOAD',
+                    shipmentId,
+                    productId,
+                    customerId: shipment.customer,
+                    signerUserId,
+                    signed: true,
+                    signatureRecordId: signatureData?.signatureRecordId || null,
+                    signerName: signatureData?.signerName || null,
+                    signerEmail: signatureData?.signerEmail || null,
+                    signingTime: signatureData?.signingTime || null,
+                },
+            });
+        } catch (e) {
+            this.logger.error(`Failed to create audit log for Test request pdf v2 finalization: ${e?.message || e}`);
+        }
+
+        try {
+            await this.createShipmentStepForGeneratedPdf({
+                shipmentId,
+                name: 'Test request pdf',
+                pdfBuffer,
+                executedBy: user?.id || null,
+                keySuffix: productId,
+            });
+        } catch (e) {
+            this.logger.error(`Failed to persist finalized Test request pdf v2 to S3/shipment_steps: ${e?.message || e}`);
+        }
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="test-request-${productId}.pdf"`);
+        res.send(pdfBuffer);
+    }
+
+    async finalizeTestRequestPdfV2ForEmail(
+        shipmentId: string,
+        productId: string,
+        body: Record<string, any> & { receiverEmail?: string; receiverEmails?: string[]; subject?: string; messageBody?: string },
+        user?: any,
+    ): Promise<{ data: { sent: boolean } }> {
+        if (user && user.id && user.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        if (!shipment.customer) {
+            throw new BadRequestException('Shipment does not have a customer assigned');
+        }
+
+        const receiverEmails: string[] = Array.isArray((body as any)?.receiverEmails)
+            ? ((body as any).receiverEmails as string[]).filter((e) => !!e)
+            : [];
+        const fallbackReceiverEmail = (body as any)?.receiverEmail || null;
+        const finalReceiverEmails = receiverEmails.length > 0 ? receiverEmails : fallbackReceiverEmail ? [fallbackReceiverEmail] : [];
+
+        if (finalReceiverEmails.length === 0) {
+            throw new BadRequestException('receiverEmails is required');
+        }
+
+        if (!user?.id) {
+            throw new BadRequestException('No signer available for finalizing PDF');
+        }
+
+        const signatureData = await this.userSignatureService.getSignatureDataForPdf(
+            user.id,
+            'I approve this test request form',
+        );
+
+        if (!signatureData) {
+            throw new BadRequestException('Selected signer does not have a signature configured');
+        }
+
+        const html = await this.dynamicTestRequestPdfService.generateTestRequestHTML(
+            shipment.customer,
+            productId,
+            body,
+            signatureData,
+        );
+
+        const pdfBuffer = await this.dynamicTestRequestPdfService.generatePdfFromHtml(html);
+
+        try {
+            await this.auditLogService.createAuditLog({
+                actorUserId: user?.id || null,
+                actorType: user?.id ? AuditActorType.USER : AuditActorType.SYSTEM,
+                subjectType: 'shipment',
+                subjectId: shipmentId,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: {
+                    event: 'TEST_REQUEST_PDF_V2_FINALIZED_EMAIL',
+                    shipmentId,
+                    productId,
+                    customerId: shipment.customer,
+                    receiverEmails: finalReceiverEmails,
+                    signerUserId: user?.id || null,
+                    signed: true,
+                    signatureRecordId: signatureData?.signatureRecordId || null,
+                    signerName: signatureData?.signerName || null,
+                    signerEmail: signatureData?.signerEmail || null,
+                    signingTime: signatureData?.signingTime || null,
+                },
+            });
+        } catch (e) {
+            this.logger.error(`Failed to create audit log for Test request pdf v2 email finalization: ${e?.message || e}`);
+        }
+
+        try {
+            await this.createShipmentStepForGeneratedPdf({
+                shipmentId,
+                name: 'Test request pdf',
+                pdfBuffer,
+                executedBy: user?.id || null,
+                keySuffix: productId,
+            });
+        } catch (e) {
+            this.logger.error(`Failed to persist finalized Test request pdf v2 to S3/shipment_steps: ${e?.message || e}`);
+        }
+
+        const filename = `test-request-${productId}-${new Date().toISOString().split('T')[0]}.pdf`;
+        const templateId =
+            (process.env.LOOPS_DISPOSITION_PDF_EMAIL_TEMPLATE_ID as string);
+
+        const sendResults = await Promise.all(
+            finalReceiverEmails.map((email) =>
+                this.loopsService.sendTransactionalEmail(
+                    templateId,
+                    email,
+                    {
+                        receiver: email,
+                        subject: (body as any)?.subject || 'Test Request form PDF',
+                        body: (body as any)?.messageBody || 'Hello, please find the test request form attached.',
+                    },
+                    [
+                        {
+                            filename,
+                            contentType: 'application/pdf',
+                            data: pdfBuffer.toString('base64'),
+                        },
+                    ],
+                ),
+            ),
+        );
+        const sent = sendResults.length > 0 && sendResults.every(Boolean);
+
+        return {
+            data: {
+                sent,
+            },
+        };
     }
 
     /**
@@ -3074,8 +3783,43 @@ export class ShipmentsService {
 
         return { data: mappedContacts };
     }
+
+    async getClientUsers(shipmentId: string, user?: any): Promise<{ data: any[] }> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new NotFoundException('Shipment not found');
+        }
+
+        if (!shipment.customer) {
+            throw new NotFoundException('Shipment does not have a customer assigned');
+        }
+
+        const rows: Array<{ userId: string; userEmail: string; userRole: string }> = await this.shipmentsRepository.manager.query(
+            `SELECT u.id as "userId",
+                    u.email as "userEmail",
+                    u.role as "userRole"
+             FROM user_client_access uca
+             INNER JOIN users u ON u.id = uca.user_id
+             WHERE uca.client_information_record_id = $1
+               AND u.deleted_at IS NULL
+             ORDER BY u.email ASC`,
+            [shipment.customer],
+        );
+
+        return { data: rows || [] };
+    }
     async generateOverviewPDF(shipmentId: string, overviewData: any, res: any, user?: any): Promise<void> {
-        if (user && user.id && user.role) {
+        if (user?.id && user?.role) {
             const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
             if (!hasAccess) {
                 throw new ForbiddenException('You do not have access to this shipment');
@@ -3102,7 +3846,13 @@ export class ShipmentsService {
         res: any,
         user?: any,
     ): Promise<void> {
-        // Validate shipment exists
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
         const shipment = await this.shipmentsRepository.findOne({
             where: { id: shipmentId },
         });
@@ -3111,32 +3861,155 @@ export class ShipmentsService {
             throw new BadRequestException('Shipment not found');
         }
 
-        this.logger.log(
-            `Generating packaging inspection PDF for shipment ${shipmentId}, product ${productId}`,
-        );
+        this.logger.log(`Generating packaging inspection PDF for shipment ${shipmentId}, product ${productId}`);
 
-        let signatureData: any = null;
-        if (user && user.id) {
-            signatureData = await this.userSignatureService.getSignatureDataForPdf(
-                user.id,
-                'I approve this packaging inspection form',
-            );
-        }
-
-        // Generate HTML
         const html = await this.packagingInspectionPdfService.generatePackagingInspectionHTML(
             shipmentId,
             productId,
             formData as any,
-            signatureData,
+            {
+                inspectedBy: null,
+                packagingInspectedBy: null,
+                approvedBy: null,
+            },
         );
 
-        // Generate PDF
-        const pdfBuffer = await this.packagingInspectionPdfService.generatePdfFromHtml(html);
+        const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
 
-        // Send PDF as response
         res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader('Content-Disposition', `attachment; filename="packaging-inspection-${productId}-${Date.now()}.pdf"`);
+        res.setHeader('Content-Disposition', `inline; filename="packaging-inspection-preview-${productId}.pdf"`);
+        res.send(pdfBuffer);
+    }
+
+    async finalizePackagingInspectionPdfForDownload(
+        shipmentId: string,
+        productId: string,
+        formData: Record<string, any>,
+        res: any,
+        user?: any,
+    ): Promise<void> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const shipment = await this.shipmentsRepository.findOne({
+            where: { id: shipmentId },
+        });
+
+        if (!shipment) {
+            throw new BadRequestException('Shipment not found');
+        }
+
+        this.logger.log(`Finalizing packaging inspection PDF for shipment ${shipmentId}, product ${productId}`);
+
+        const inspectedByUserId = (formData as any)?.inspectedByUserId || null;
+        const packagingInspectedByUserId = (formData as any)?.packagingInspectedByUserId || null;
+        const approvedByUserId = (formData as any)?.approvedByUserId || null;
+
+        const requestedSignerUserIds = [inspectedByUserId, packagingInspectedByUserId, approvedByUserId].filter(
+            (id) => Boolean(id),
+        ) as string[];
+
+        if (requestedSignerUserIds.length > 0) {
+            if (!shipment.customer) {
+                throw new BadRequestException('Shipment does not have a customer assigned');
+            }
+
+            const allowedRows: Array<{ user_id: string }> = await this.shipmentsRepository.manager.query(
+                `SELECT user_id
+                 FROM user_client_access
+                 WHERE client_information_record_id = $1
+                   AND user_id = ANY($2)`,
+                [shipment.customer, requestedSignerUserIds],
+            );
+
+            const allowedSet = new Set((allowedRows || []).map((r) => r.user_id));
+            const unauthorized = requestedSignerUserIds.filter((id) => !allowedSet.has(id));
+            if (unauthorized.length > 0) {
+                throw new BadRequestException('One or more selected users do not have access to this client');
+            }
+        }
+
+        const [inspectedBySignature, packagingInspectedBySignature, approvedBySignature] = await Promise.all([
+            inspectedByUserId
+                ? this.userSignatureService.getSignatureDataForPdf(
+                    inspectedByUserId,
+                    'I inspected this packaging inspection form',
+                )
+                : Promise.resolve(null),
+            packagingInspectedByUserId
+                ? this.userSignatureService.getSignatureDataForPdf(
+                    packagingInspectedByUserId,
+                    'I inspected the packaging components for this form',
+                )
+                : Promise.resolve(null),
+            approvedByUserId
+                ? this.userSignatureService.getSignatureDataForPdf(
+                    approvedByUserId,
+                    (formData as any)?.signatureReason || 'I approve this packaging inspection form',
+                )
+                : Promise.resolve(null),
+        ]);
+
+        const html = await this.packagingInspectionPdfService.generatePackagingInspectionHTML(
+            shipmentId,
+            productId,
+            formData as any,
+            {
+                inspectedBy: inspectedBySignature,
+                packagingInspectedBy: packagingInspectedBySignature,
+                approvedBy: approvedBySignature,
+            },
+        );
+
+        const pdfBuffer = await this.pdfGeneratorService.generatePdfFromHtml(html);
+
+        try {
+            await this.auditLogService.createAuditLog({
+                actorUserId: user?.id || null,
+                actorType: user?.id ? AuditActorType.USER : AuditActorType.SYSTEM,
+                subjectType: 'shipment',
+                subjectId: shipmentId,
+                action: AuditAction.SYSTEM_CONFIG_CHANGED,
+                outcome: AuditOutcome.SUCCESS,
+                ipAddress: null,
+                userAgentId: null,
+                requestId: null,
+                correlationId: null,
+                details: {
+                    event: 'PACKAGING_INSPECTION_PDF_GENERATED',
+                    shipmentId,
+                    productId,
+                    inspectedByUserId,
+                    packagingInspectedByUserId,
+                    approvedByUserId,
+                    inspectedBySignatureRecordId: inspectedBySignature?.signatureRecordId || null,
+                    packagingInspectedBySignatureRecordId: packagingInspectedBySignature?.signatureRecordId || null,
+                    approvedBySignatureRecordId: approvedBySignature?.signatureRecordId || null,
+                    signed: Boolean(inspectedBySignature || packagingInspectedBySignature || approvedBySignature),
+                },
+            });
+        } catch (e) {
+            this.logger.error(`Failed to create audit log for Packaging inspection pdf generation: ${e?.message || e}`);
+        }
+
+        try {
+            await this.createShipmentStepForGeneratedPdf({
+                shipmentId,
+                name: 'Packaging inspection pdf',
+                pdfBuffer,
+                executedBy: user?.id || null,
+                keySuffix: productId,
+            });
+        } catch (e) {
+            this.logger.error(`Failed to persist generated Package inspection pdf to S3/shipment_steps: ${e?.message || e}`);
+        }
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="packaging-inspection-${productId}.pdf"`);
         res.send(pdfBuffer);
     }
 

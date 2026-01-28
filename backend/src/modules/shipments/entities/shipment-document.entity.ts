@@ -39,6 +39,9 @@ export class ShipmentDocumentEntity {
     @Column({ type: 'text', nullable: true, name: 'storage_uri' })
     storageUri: string | null;
 
+    @Column({ type: 'uuid', nullable: true, name: 'uploaded_by' })
+    uploadedBy: string | null;
+
     @Column({ type: 'text', nullable: true, name: 'sha256' })
     sha256: string | null;
 

@@ -248,6 +248,30 @@ export class OrganizationService {
         return await this.entityContactService.getContactsByEntityIdAndType(organizationId, EntityType.ORGANIZATION);
     }
 
+    async getContactsForOrganizationOrClientRecord(id: string): Promise<any[]> {
+        await this.findOne(id);
+
+        const [organizationContacts, clientRecordContacts] = await Promise.all([
+            this.entityContactService.getContactsByEntityIdAndType(id, EntityType.ORGANIZATION),
+            this.entityContactService.getContactsByEntityIdAndType(id, EntityType.CLIENT_RECORD),
+        ]);
+
+        const merged = [...(organizationContacts || []), ...(clientRecordContacts || [])];
+
+
+        const seen = new Set<string>();
+        const result: any[] = [];
+        for (const c of merged) {
+            const key = c?.id || c?.contactId || c?.email;
+            if (!key) continue;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            result.push(c);
+        }
+
+        return result;
+    }
+
     async addContact(
         organizationId: string,
         contactId: string,
