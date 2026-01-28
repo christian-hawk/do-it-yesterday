@@ -1361,8 +1361,8 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 5: Validation & Export -->
-                    <p-tabPanel header="Validation & Export">
+                    <!-- Tab 5: Validation & Deviations -->
+                    <p-tabPanel header="Validation & Deviations">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <h3 class="text-lg font-semibold mb-4">Shipment Validation Summary</h3>
