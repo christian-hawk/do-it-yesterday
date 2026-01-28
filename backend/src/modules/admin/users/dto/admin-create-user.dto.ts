@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsNotEmpty, IsString, MinLength, MaxLength } from 'class-validator';
+import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MinLength, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRole, UserStatus } from '@qc/shared/enums';
 import { Transform } from 'class-transformer';
@@ -13,6 +13,26 @@ export class AdminCreateUserDto {
     @IsEmail()
     @Transform(({ value }: { value: string }) => value.toLowerCase())
     email?: string;
+
+    @ApiProperty({
+        example: 'John',
+        description: 'User first name',
+        required: false,
+    })
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    firstName?: string;
+
+    @ApiProperty({
+        example: 'Doe',
+        description: 'User last name',
+        required: false,
+    })
+    @IsOptional()
+    @IsString()
+    @MaxLength(100)
+    lastName?: string;
 
     @ApiProperty({
         example: 'SecureP@ss1',

@@ -4,6 +4,8 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
 export interface User {
     id: string;
     email: string;
+    firstName?: string | null;
+    lastName?: string | null;
     status: UserStatus;
     role: UserRole;
     password?: string;
@@ -11,15 +13,17 @@ export interface User {
     hashedRefreshToken?: string | null;
     passwordResetToken?: string | null;
     verificationToken?: string | null;
+    passwordChangedAt?: Date | null;
     createdAt?: Date;
     updatedAt?: Date;
     accessibleClients?: ClientInformationRecordEntity[];
 }
 
-export type UserBasicInfo = Pick<User, 'id' | 'email' | 'role' | 'status'>;
+export type UserBasicInfo = Pick<User, 'id' | 'email' | 'firstName' | 'lastName' | 'role' | 'status'>;
 export type UserWithAuthFields = UserBasicInfo &
     Pick<User, 'password' | 'failedLoginAttempts'> & {
         comparePassword(attempt: string): Promise<boolean>;
     };
 export type UserWithRefreshTokenFields = UserBasicInfo & Pick<User, 'hashedRefreshToken'>;
 export type UserWithResetTokenFields = UserBasicInfo & Pick<User, 'passwordResetToken'>;
+export type UserForJwtValidation = UserBasicInfo & Pick<User, 'passwordChangedAt'>;

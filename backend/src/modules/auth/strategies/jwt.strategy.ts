@@ -37,6 +37,14 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
             }
         }
 
+        // Check if password was changed after the token was issued
+        if (user.passwordChangedAt && payload.iat) {
+            const passwordChangedTimestamp = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+            if (passwordChangedTimestamp > payload.iat) {
+                throw new UnauthorizedException('Password has been changed. Please log in again.');
+            }
+        }
+
         return user;
     }
 }
