@@ -347,7 +347,7 @@ module "rds" {
   identifier                      = "${var.environment}-${var.name}-rds"
   storage_type                    = "gp3"
   engine                          = "postgres"
-  engine_version                  = "16.4"
+  engine_version                  = "16.10"
   instance_class                  = "db.t3.micro"
   db_name                         = var.name
   db_username                     = local.secrets["POSTGRES_USER"]
