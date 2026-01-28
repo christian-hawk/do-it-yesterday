@@ -25,6 +25,7 @@ import { PackagingInspectionDialogComponent } from '@/app/shared/components/dial
 import { GenerateSampleRequestDialogComponent } from '@/app/shared/components/dialogs/generate-sample-request-dialog.component';
 import { MLJobStatusService } from '@/app/core/services/ml-job-status.service';
 import { MessageService } from 'primeng/api';
+import { UserRole } from '@qc/shared/enums';
 
 interface DocumentDetail {
     id: string;
@@ -115,9 +116,9 @@ interface ShipmentDetail {
                             </div>
                         </div>
 
-                        <!-- Assign QCO/Auditors -->
+                        <!-- Assign Quality Control Officers/Auditors -->
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <h3 class="text-lg font-semibold mb-2">Assign QCO/Auditors</h3>
+                            <h3 class="text-lg font-semibold mb-2">Assign Quality Control Officers/Auditors</h3>
                             <div class="flex gap-3 items-center" *canAccess="'update'" canAccessSubject="'shipments'">
                                 <p-multiSelect class="w-full" [options]="assigneeOptions" optionLabel="label" optionValue="value" [(ngModel)]="assignees" name="assignees" placeholder="Select users" appendTo="body" display="chip"></p-multiSelect>
                                 <button class="bg-neutral-800 text-white px-3 py-2 rounded" (click)="addAssigneeMulti()">Add</button>
@@ -1860,7 +1861,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     validationMessages: string[] = [];
     parsedSnapshots: Array<{ type: string; filename?: string; preview?: string }> = [];
     assigneeUserId = '';
-    assigneeRole = 'QCO';
+    assigneeRole = UserRole.QC_OFFICER;
     assigneeOptions: { label: string; value: string }[] = [];
     assignees: string[] = [];
     pendingFile: File | null = null;
@@ -2107,11 +2108,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // Load dropdown options like Create Release
         const http = this.http;
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=QCO`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (QCO)`, value: u.id }))];
+        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.QC_OFFICER)}`).subscribe((res) => {
+            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.QC_OFFICER})`, value: u.id }))];
         });
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Auditor`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Auditor)`, value: u.id }))];
+        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.AUDITOR)}`).subscribe((res) => {
+            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (${UserRole.AUDITOR})`, value: u.id }))];
         });
     }
 
