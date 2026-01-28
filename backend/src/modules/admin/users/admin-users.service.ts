@@ -6,6 +6,7 @@ import { User, UserBasicInfo } from '@qc/modules/users';
 import { CaslAbilityFactory } from '@qc/modules/casl/casl-ability.factory';
 import { CaslAction } from '@qc/modules/casl';
 import { PaginatedResult } from '@qc/modules/common';
+import { MfaService } from '@qc/modules/auth';
 
 @Injectable()
 export class AdminUsersService {
@@ -13,6 +14,7 @@ export class AdminUsersService {
         private readonly userService: UserService,
         private readonly userRepository: UserRepository,
         private readonly caslAbilityFactory: CaslAbilityFactory,
+        private readonly mfaService: MfaService,
     ) {}
 
     async getUsersWithPagination(paginationQuery: UserPaginationQueryDto): Promise<PaginatedResult<User>> {
@@ -106,6 +108,41 @@ export class AdminUsersService {
         };
     }
 
+    async updateUserDetails(
+        userId: string,
+        updateUserDto: AdminUpdateUserDto,
+        currentUser: UserBasicInfo,
+    ): Promise<{ message: string }> {
+        const ability = this.caslAbilityFactory.createForUser(currentUser);
+        const user = await this.userService.findById(userId);
+
+        if (!user) {
+            throw new NotFoundException(`User with ID "${userId}" not found`);
+        }
+
+        if (!(await ability).can(CaslAction.Update, user)) {
+            throw new ForbiddenException('You do not have permission to update this user.');
+        }
+
+        // Only update allowed fields (firstName, lastName, email)
+        const updateData: Partial<typeof updateUserDto> = {};
+        if (updateUserDto.firstName !== undefined) {
+            updateData.firstName = updateUserDto.firstName;
+        }
+        if (updateUserDto.lastName !== undefined) {
+            updateData.lastName = updateUserDto.lastName;
+        }
+        if (updateUserDto.email !== undefined) {
+            updateData.email = updateUserDto.email;
+        }
+
+        await this.userService.updateUser(userId, updateData);
+
+        return {
+            message: `User ${user.email} has been updated successfully`,
+        };
+    }
+
     async assignUserRole(
         userId: string,
         assignRoleDto: AssignRoleDto,
@@ -168,6 +205,27 @@ export class AdminUsersService {
 
         return {
             message: `User ${user.email} has been unblocked`,
+        };
+    }
+
+    async resetUserMfa(userId: string, currentUser: UserBasicInfo): Promise<{ message: string; deletedCount: number }> {
+        const ability = this.caslAbilityFactory.createForUser(currentUser);
+        const user = await this.userService.findById(userId);
+
+        if (!user) {
+            throw new NotFoundException(`User with ID "${userId}" not found`);
+        }
+
+        if (!(await ability).can(CaslAction.Update, user)) {
+            throw new ForbiddenException('You do not have permission to reset MFA for this user.');
+        }
+
+        // Reset all MFA methods for the user
+        const result = await this.mfaService.resetAllMfaMethodsForUser(userId);
+
+        return {
+            message: `MFA has been reset for user ${user.email}. User will need to set up MFA again on next login.`,
+            deletedCount: result.deletedCount,
         };
     }
 }

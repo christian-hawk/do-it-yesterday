@@ -5,4 +5,5 @@ export interface JwtPayload {
     email: string;
     role: UserRole;
     rememberMe?: boolean;
+    iat?: number; // Issued at timestamp (automatically added by JWT)
 }

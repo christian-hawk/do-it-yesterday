@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, UseGuards, Req, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, UseGuards, Req, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GetCurrentUser, JWTAuthGuard, Public } from '@qc/modules/auth';
 import { CheckAbilities, CaslAction, CaslAbilityGuard } from '@qc/modules/casl';
@@ -34,7 +34,7 @@ export class UsersController {
     @ApiResponse({ status: 403, description: 'Forbidden - Requires System Admin role.' })
     @ApiResponse({ status: 409, description: 'Conflict (email already exists).' })
     async register(
-        @Body() { email }: AdminRegisterRequestDto,
+        @Body() { email, firstName, lastName }: AdminRegisterRequestDto,
         @Req() req: Request & { user?: UserBasicInfo },
         @GetCurrentUser() currentUser: UserBasicInfo,
     ): Promise<{ message: string; user: UserResponseDto }> {
@@ -42,7 +42,11 @@ export class UsersController {
         const tempPassword = this.passwordService.generateTemporaryPassword();
 
         // Register user with temporary password and activate immediately (admin-created users)
-        const user = await this.userService.registerAdminUser({ email, password: tempPassword }, req, currentUser.id);
+        const user = await this.userService.registerAdminUser(
+            { email, password: tempPassword, firstName, lastName },
+            req,
+            currentUser.id,
+        );
 
         // Send password setup email (like password reset but for initial setup)
         await this.passwordService.remindPassword({ email });
@@ -74,8 +78,32 @@ export class UsersController {
         description: 'User details.',
     })
     @ApiResponse({ status: 401, description: 'Unauthorized.' })
-    getMe(@GetCurrentUser() user: UserBasicInfo): UserBasicInfo {
-        return plainToInstance(UserResponseDto, user, {
+    async getMe(@GetCurrentUser() user: UserBasicInfo): Promise<UserResponseDto> {
+        // Fetch full user from database to include all fields (firstName, lastName, etc.)
+        const fullUser = await this.userService.findById(user.id);
+        return plainToInstance(UserResponseDto, fullUser, {
+            excludeExtraneousValues: true,
+        });
+    }
+
+    @Put('me')
+    @UseGuards(JWTAuthGuard)
+    @ApiBearerAuth()
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Update current user profile' })
+    @ApiResourceResponse(UserResponseDto, {
+        description: 'Updated user profile.',
+    })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    async updateMe(
+        @GetCurrentUser() user: UserBasicInfo,
+        @Body() body: { firstName?: string; lastName?: string },
+    ): Promise<UserResponseDto> {
+        const updatedUser = await this.userService.updateUserProfile(user.id, {
+            firstName: body.firstName,
+            lastName: body.lastName,
+        });
+        return plainToInstance(UserResponseDto, updatedUser, {
             excludeExtraneousValues: true,
         });
     }

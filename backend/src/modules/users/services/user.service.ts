@@ -298,14 +298,15 @@ export class UserService {
 
     /**
      * Finds a user by ID for JWT token validation.
-     * Returns basic user information without sensitive fields.
+     * Returns basic user information including passwordChangedAt for session invalidation.
      *
      * @param userId - The user's unique identifier
-     * @returns Promise containing basic user info or null if not found
+     * @returns Promise containing user info with passwordChangedAt or null if not found
      */
-    async findForJwtValidation(userId: string): Promise<UserBasicInfo | null> {
+    async findForJwtValidation(userId: string): Promise<(UserBasicInfo & { passwordChangedAt?: Date | null }) | null> {
         return await this.userRepository.findOneExtended({
             where: { id: userId },
+            include: ['passwordChangedAt'],
         });
     }
 
@@ -426,13 +427,43 @@ export class UserService {
 
     /**
      * Finds a user by their unique identifier.
-     * Returns basic user information.
+     * Returns basic user information including firstName and lastName.
      *
      * @param userId - The user's unique identifier
      * @returns Promise containing basic user info or null if not found
      */
     async findById(userId: string): Promise<UserBasicInfo | null> {
-        return this.userRepository.findOneBy({ id: userId });
+        return this.userRepository.findOne({
+            where: { id: userId },
+            select: ['id', 'email', 'firstName', 'lastName', 'role', 'status', 'createdAt', 'updatedAt'],
+        });
+    }
+
+    /**
+     * Updates a user's profile (firstName, lastName) and returns the updated entity.
+     *
+     * @param userId - The user's unique identifier
+     * @param data - Profile data to update
+     * @returns Promise containing the updated user entity
+     * @throws {NotFoundException} When user with specified ID is not found
+     */
+    async updateUserProfile(
+        userId: string,
+        data: { firstName?: string; lastName?: string },
+    ): Promise<UserEntity> {
+        const user = await this.userRepository.findOneBy({ id: userId });
+        if (!user) {
+            throw new NotFoundException(`User with ID "${userId}" not found`);
+        }
+
+        if (data.firstName !== undefined) {
+            user.firstName = data.firstName || null;
+        }
+        if (data.lastName !== undefined) {
+            user.lastName = data.lastName || null;
+        }
+
+        return this.userRepository.save(user);
     }
 
     /**
