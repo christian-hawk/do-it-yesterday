@@ -204,9 +204,9 @@ export class RbacService {
     }
 
     /**
-     * Check if user is Disposition Consultant
+     * Check if user is QCO
      */
-    async isDispositionConsultant(userId: string): Promise<boolean> {
+    async isQco(userId: string): Promise<boolean> {
         return this.userHasRole(userId, UserRole.QCO);
     }
 
@@ -243,7 +243,7 @@ export class RbacService {
 
     /**
      * Check if user can read system configuration
-     * All roles except Disposition Consultant can read system config
+     * All roles except QCO can read system config
      */
     async canReadSystemConfig(userId: string): Promise<boolean> {
         const role = await this.getUserRole(userId);

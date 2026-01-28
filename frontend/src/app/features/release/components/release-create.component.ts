@@ -25,7 +25,7 @@ import { APP_CONFIG } from '@environments/environment';
                     <input class="border rounded px-3 py-2 w-full" [(ngModel)]="shipmentRef" name="shipmentRef" placeholder="e.g., SHP-0001" />
                 </div>
                 <div>
-                    <label class="block text-sm mb-1">Assignees (Consultants & Auditors)</label>
+                    <label class="block text-sm mb-1">Assignees (QCO & Auditors)</label>
                     <p-multiSelect class="w-full" [options]="assigneeOptions" optionLabel="label" optionValue="value" [(ngModel)]="assignees" name="assignees" placeholder="Select users"></p-multiSelect>
                 </div>
                 <button type="submit" class="bg-lime-600 text-white px-4 py-2 rounded">Create Disposition</button>
@@ -50,9 +50,9 @@ export class ReleaseCreateComponent {
             this.customerOptions = res.data.map((client) => ({ label: client.clientName, value: client.id }));
         });
 
-        // Load Disposition Consultants and Auditors
-        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Disposition%20Consultant`).subscribe((res) => {
-            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Consultant)`, value: u.id }))];
+        // Load QCO (Quality Control Officers) and Auditors
+        http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=QCO`).subscribe((res) => {
+            this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (QCO)`, value: u.id }))];
         });
         http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=Auditor`).subscribe((res) => {
             this.assigneeOptions = [...this.assigneeOptions, ...res.data.map((u) => ({ label: `${u.email} (Auditor)`, value: u.id }))];
@@ -76,6 +76,6 @@ export class ReleaseCreateComponent {
 
     private labelToRole(userId: string): string {
         const found = this.assigneeOptions.find((o) => o.value === userId)?.label || '';
-        return found.includes('Auditor') ? 'Auditor' : 'Disposition Consultant';
+        return found.includes('Auditor') ? 'Auditor' : 'QCO';
     }
 }

@@ -63,10 +63,10 @@ export const TEST_SCENARIOS = [
             { operation: 'update', resource: 'system_config', expected: false }, // Should not be able to update system config
         ],
     },
-    // Disposition Consultant scenarios
+    // QCO scenarios
     {
         role: UserRole.QCO,
-        description: 'Disposition Consultant should have read access to clients, read+update for products/documents',
+        description: 'QCO should have read access to clients, read+update for products/documents',
         tests: [
             { operation: 'read', resource: 'clients', expected: true },
             { operation: 'create', resource: 'clients', expected: false },
