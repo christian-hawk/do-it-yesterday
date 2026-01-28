@@ -58,7 +58,7 @@ interface ClientUserOption {
                     </div>
                 </div>
 
-                <div class="mt-3" *ngIf="emailComposerOpen">
+                <div class="mt-3">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
                     <p-multiSelect
                         class="w-full"
@@ -72,12 +72,12 @@ interface ClientUserOption {
                         display="chip"
                         appendTo="body"
                     ></p-multiSelect>
-                    <small class="text-red-500" *ngIf="emailComposerOpen && recipientOptions.length === 0 && !loadingRecipients">
+                    <small class="text-red-500" *ngIf="recipientOptions.length === 0 && !loadingRecipients">
                         No contacts with email found for this warehouse. Please add contacts to the warehouse before sending email.
                     </small>
                 </div>
 
-                <div class="mt-3" *ngIf="emailComposerOpen">
+                <div class="mt-3">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Email message (optional)</label>
                     <textarea
                         pInputTextarea
@@ -366,12 +366,6 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             return;
         }
 
-        if (!this.emailComposerOpen) {
-            this.emailComposerOpen = true;
-            await this.loadRecipientsIfNeeded();
-            return;
-        }
-
         if (!this.selectedRecipientEmails || this.selectedRecipientEmails.length === 0) {
             this.error = 'Please select at least one recipient';
             return;
@@ -639,6 +633,8 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             const blob = await this.shipmentService.generateSampleRequestPdfWithEditedData(this.shipmentId, payload);
             this.pdfBlob = blob;
             this.setPreviewFromBlob(blob);
+
+            await this.loadRecipientsIfNeeded();
         } catch (err: any) {
             console.error('Error generating sample request PDF:', err);
             this.error = err?.message || 'Failed to generate PDF. Please try again.';

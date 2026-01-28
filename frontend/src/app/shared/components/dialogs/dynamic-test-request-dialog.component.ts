@@ -96,7 +96,7 @@ export interface ClientContact {
                         </div>
                     </div>
 
-                    <div class="mt-3" *ngIf="showEmailComposer">
+                    <div class="mt-3">
                         <div class="mb-3">
                             <label class="block text-sm font-medium text-gray-700 mb-1">Recipients</label>
                             <p-multiSelect
@@ -113,7 +113,7 @@ export interface ClientContact {
                                 styleClass="w-full"
                                 appendTo="body"
                             ></p-multiSelect>
-                            <small class="text-red-500" *ngIf="showEmailComposer && recipientOptions.length === 0 && !loadingRecipientContacts">
+                            <small class="text-red-500" *ngIf="recipientOptions.length === 0 && !loadingRecipientContacts">
                                 No contacts with email found for the selected testing laboratory. Please add contacts to the organization before sending email.
                             </small>
                         </div>
@@ -483,18 +483,6 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
 
     async sendEmail(): Promise<void> {
         this.error = null;
-
-        if (!this.showEmailComposer) {
-            const testerOrganizationId = this.form?.get('testingOrganizationId')?.value;
-            if (!testerOrganizationId) {
-                this.error = 'Please select a testing laboratory before sending email.';
-                return;
-            }
-
-            this.showEmailComposer = true;
-            this.loadRecipientContactsForTesterOrganization(testerOrganizationId);
-            return;
-        }
 
         if (!Array.isArray(this.selectedRecipientEmails) || this.selectedRecipientEmails.length === 0) {
             this.error = 'Please select at least one recipient.';
@@ -881,6 +869,12 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
 
             const blob = new Blob([response], { type: 'application/pdf' });
             this.setPreviewFromBlob(blob);
+
+            // Load recipients automatically when entering preview mode
+            const testerOrganizationId = formData.testingOrganizationId;
+            if (testerOrganizationId) {
+                this.loadRecipientContactsForTesterOrganization(testerOrganizationId);
+            }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
 

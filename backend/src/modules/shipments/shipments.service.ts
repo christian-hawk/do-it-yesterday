@@ -3285,7 +3285,7 @@ export class ShipmentsService {
         const receiverEmails = Array.isArray(body?.receiverEmails)
             ? (body.receiverEmails || []).filter((e) => typeof e === 'string' && e.trim().length > 0)
             : [];
-        const legacyReceiver = body?.receiverEmail || user?.email || null;
+        const legacyReceiver = body?.receiverEmail || null;
 
         const finalReceiverEmails = receiverEmails.length > 0 ? receiverEmails : legacyReceiver ? [legacyReceiver] : [];
         if (finalReceiverEmails.length === 0) {
@@ -3362,8 +3362,8 @@ export class ShipmentsService {
                     receiverEmail,
                     {
                         receiver: receiverEmail,
-                        subject: body?.subject || 'Sample Request PDF',
-                        body: body?.messageBody || '',
+                        subject: body?.subject || 'Sample Request Form PDF',
+                        body: body?.messageBody || 'Hello, please find the sample request form attached.',
                     },
                     [
                         {
@@ -3614,7 +3614,7 @@ export class ShipmentsService {
         const receiverEmails: string[] = Array.isArray((body as any)?.receiverEmails)
             ? ((body as any).receiverEmails as string[]).filter((e) => !!e)
             : [];
-        const fallbackReceiverEmail = (body as any)?.receiverEmail || user?.email || null;
+        const fallbackReceiverEmail = (body as any)?.receiverEmail || null;
         const finalReceiverEmails = receiverEmails.length > 0 ? receiverEmails : fallbackReceiverEmail ? [fallbackReceiverEmail] : [];
 
         if (finalReceiverEmails.length === 0) {
@@ -3696,8 +3696,8 @@ export class ShipmentsService {
                     email,
                     {
                         receiver: email,
-                        subject: (body as any)?.subject || 'Test Request PDF',
-                        body: (body as any)?.messageBody || '',
+                        subject: (body as any)?.subject || 'Test Request form PDF',
+                        body: (body as any)?.messageBody || 'Hello, please find the test request form attached.',
                     },
                     [
                         {
