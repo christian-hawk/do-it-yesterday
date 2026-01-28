@@ -1455,8 +1455,8 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 6: Validation & Export -->
-                    <p-tabPanel header="Validation & Export">
+                    <!-- Tab 5: Validation & Deviations -->
+                    <p-tabPanel header="Validation & Deviations">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
                             <h3 class="text-lg font-semibold mb-4">Shipment Validation Summary</h3>
@@ -1610,8 +1610,8 @@ interface ShipmentDetail {
                         </div>
                     </p-tabPanel>
 
-                    <!-- Tab 6: Document Comparison (Hidden per user request) -->
-                    <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h" *ngIf="false">
+                    <!-- Tab 6: Document Comparison -->
+                    <p-tabPanel header="Document Comparison" leftIcon="pi pi-arrows-h">
                         <div class="space-y-6">
                             <!-- Document Selection -->
                             <div class="border-1 border-neutral-150 rounded-lg p-6">

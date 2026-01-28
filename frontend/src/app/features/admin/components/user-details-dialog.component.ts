@@ -36,6 +36,12 @@ import { ROLE_DESCRIPTIONS, ROLE_PERMISSIONS } from '@/app/shared/constants/role
                     <div class="bg-gray-50 p-4 rounded-lg">
                         <h4 class="font-medium text-gray-900 mb-4">Basic Information</h4>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div *ngIf="selectedUser.firstName || selectedUser.lastName">
+                                <label class="block text-sm font-medium text-gray-600">Name</label>
+                                <p class="mt-1 text-gray-900">
+                                    {{ getFullName(selectedUser) }}
+                                </p>
+                            </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-600">Email</label>
                                 <p class="mt-1 text-gray-900">{{ selectedUser.email }}</p>
@@ -198,5 +204,9 @@ export class UserDetailsDialogComponent {
 
     onClose(): void {
         this.closed.emit();
+    }
+
+    getFullName(user: UserResponseDto): string {
+        return [user.firstName, user.lastName].filter(Boolean).join(' ') || 'Not set';
     }
 }

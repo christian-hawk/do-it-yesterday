@@ -170,6 +170,7 @@ export class ProductController {
             targetVersionMinor?: string;
             upgradeMajor?: string;
             isCreateNew?: string;
+            comment?: string;
         },
         @GetCurrentUser() user: UserBasicInfo,
     ): Promise<any> {
@@ -190,6 +191,7 @@ export class ProductController {
             targetVersionMinor: body?.targetVersionMinor ? Number.parseInt(body.targetVersionMinor, 10) : undefined,
             upgradeMajor: body?.upgradeMajor === 'true',
             isCreateNew: body?.isCreateNew === 'true',
+            comment: body?.comment,
         };
 
         return await this.productService.processAndStoreDocument(file, user.id, versionConfig);
@@ -325,7 +327,7 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadFinishedProductSpecifications(
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { productId: string; upgradeMajor?: string | boolean },
+        @Body() body: { productId: string; upgradeMajor?: string | boolean; comment?: string },
         @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
@@ -346,6 +348,7 @@ export class ProductController {
             userId,
             file,
             body.upgradeMajor,
+            body.comment,
         );
     }
 
@@ -439,7 +442,7 @@ export class ProductController {
     @ApiResponse({ status: 401, description: 'Unauthorized' })
     async uploadApprovedCarrier(
         @UploadedFile() file: Express.Multer.File,
-        @Body() body: { clientRecordId: string; upgradeMajor?: string | boolean },
+        @Body() body: { clientRecordId: string; upgradeMajor?: string | boolean; comment?: string },
         @GetCurrentUser('id') userId: string,
     ): Promise<any> {
         if (!file) {
@@ -464,6 +467,7 @@ export class ProductController {
             userId,
             file,
             body.upgradeMajor,
+            body.comment,
         );
     }
 

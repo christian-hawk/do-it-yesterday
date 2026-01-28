@@ -20,7 +20,7 @@ import { AuditAction } from '../../audit/enums';
 import { AdminUsersService } from './admin-users.service';
 import { plainToInstance } from 'class-transformer';
 import { PaginatedResult, ApiPaginatedResponse, ApiResourceResponse } from '@qc/modules/common';
-import { AssignRoleDto, UserPaginationQueryDto } from './dto';
+import { AdminUpdateUserDto, AssignRoleDto, UserPaginationQueryDto } from './dto';
 import { UserResponseDto } from '@qc/shared/dto/backend';
 
 @ApiTags('Admin - Users')
@@ -86,6 +86,42 @@ export class AdminUsersController {
     ): Promise<UserResponseDto> {
         const data = await this.adminUsersService.getUserDetailsForAdmin(userId, currentUser);
         return plainToInstance(UserResponseDto, data);
+    }
+
+    @Audited({
+        action: AuditAction.ADMIN_USER_UPDATED,
+        subjectType: 'user',
+        subjectIdParam: 'id',
+        includeRequestBody: true,
+    })
+    @Put(':id')
+    @CheckAbilities({ action: CaslAction.Update, subject: UserSubjects.USER_DETAILS })
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Update user details [Admin]' })
+    @ApiParam({
+        name: 'id',
+        description: 'User ID',
+        type: 'string',
+        format: 'uuid',
+    })
+    @ApiResponse({ status: 200, description: 'User updated successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format or data.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 403, description: 'Forbidden - Requires admin role.' })
+    @ApiResponse({ status: 404, description: 'User not found.' })
+    async updateUser(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        userId: string,
+        @Body() updateUserDto: AdminUpdateUserDto,
+        @GetCurrentUser() currentUser: UserBasicInfo,
+    ): Promise<{ message: string }> {
+        return this.adminUsersService.updateUserDetails(userId, updateUserDto, currentUser);
     }
 
     @Audited({
@@ -192,5 +228,40 @@ export class AdminUsersController {
         @GetCurrentUser() currentUser: UserBasicInfo,
     ): Promise<{ message: string }> {
         return this.adminUsersService.unblockUser(userId, currentUser);
+    }
+
+    @Audited({
+        action: AuditAction.ADMIN_USER_MFA_DISABLED,
+        subjectType: 'user',
+        subjectIdParam: 'id',
+        includeRequestBody: false,
+    })
+    @Post(':id/reset-mfa')
+    @CheckAbilities({ action: CaslAction.Update, subject: UserSubjects.USER_DETAILS })
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: 'Reset MFA for user [Admin]' })
+    @ApiParam({
+        name: 'id',
+        description: 'User ID',
+        type: 'string',
+        format: 'uuid',
+    })
+    @ApiResponse({ status: 200, description: 'MFA reset successfully.' })
+    @ApiResponse({ status: 400, description: 'Invalid UUID format.' })
+    @ApiResponse({ status: 401, description: 'Unauthorized.' })
+    @ApiResponse({ status: 403, description: 'Forbidden - Requires admin role.' })
+    @ApiResponse({ status: 404, description: 'User not found.' })
+    async resetUserMfa(
+        @Param(
+            'id',
+            new ParseUUIDPipe({
+                version: '4',
+                errorHttpStatusCode: HttpStatus.BAD_REQUEST,
+            }),
+        )
+        userId: string,
+        @GetCurrentUser() currentUser: UserBasicInfo,
+    ): Promise<{ message: string; deletedCount: number }> {
+        return this.adminUsersService.resetUserMfa(userId, currentUser);
     }
 }

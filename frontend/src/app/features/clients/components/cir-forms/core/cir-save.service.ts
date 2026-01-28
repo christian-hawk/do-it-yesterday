@@ -91,6 +91,7 @@ export class CirSaveService {
             payload.versionUpgrade = {
                 upgradeMajor: versionUpgrade.upgradeMajor,
                 targetVersion: versionUpgrade.targetVersion,
+                comment: versionUpgrade.comment,
             };
         }
 

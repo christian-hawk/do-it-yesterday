@@ -183,7 +183,7 @@ export class PasswordFormComponent implements ControlValueAccessor, Validator, O
             case 'hasUppercaseLetters':
                 return (value.match(/[A-Z]/g) || []).length >= 2 ? 'text-lime-500' : 'text-rose-500';
             case 'hasSpecialChar':
-                return /[!&#64;#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(value) ? 'text-lime-500' : 'text-rose-500';
+                return /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(value) ? 'text-lime-500' : 'text-rose-500';
             case 'hasDigit':
                 return /[0-9]/.test(value) ? 'text-lime-500' : 'text-rose-500';
             default:

@@ -936,6 +936,7 @@ export class ClientInformationRecordService {
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
             isCreateNew?: boolean;
+            comment?: string;
         },
     ): Promise<any> {
         if (!file) {
@@ -1246,6 +1247,7 @@ export class ClientInformationRecordService {
             targetVersionMajor?: number;
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
+            comment?: string;
         },
         mlJobId?: string, // ML job ID for document tracking
     ): Promise<string> {
@@ -1388,6 +1390,7 @@ export class ClientInformationRecordService {
                         manager,
                         versionInfo.oldData,
                         versionInfo.mlJobId,
+                        versionInfo.comment,
                     );
                 }
 
@@ -1416,6 +1419,7 @@ export class ClientInformationRecordService {
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
             isCreateNew?: boolean; // Flag to indicate if user selected "Create New"
+            comment?: string;
         },
         mlJobId?: string,
     ): Promise<{ clientOrgId: string | null; finalClientRecordId: string }> {
@@ -1675,6 +1679,7 @@ export class ClientInformationRecordService {
                     userId: userId || null,
                     oldData: oldData,
                     mlJobId: mlJobId,
+                    comment: versionConfig?.comment,
                 };
             }
 
@@ -3509,6 +3514,7 @@ export class ClientInformationRecordService {
         manager: any,
         oldDataOverride?: any,
         mlJobId?: string,
+        comment?: string,
     ): Promise<void> {
         try {
             if (!oldDataOverride) {
@@ -3542,6 +3548,7 @@ export class ClientInformationRecordService {
                 versionMinor,
                 userId || 'system',
                 manager,
+                comment,
             );
 
             this.logger.log(`Successfully tracked changes for version ${versionMajor}.${versionMinor}`);
@@ -4390,6 +4397,7 @@ export class ClientInformationRecordService {
             let newVersionMajor: number | null = null;
             let newVersionMinor: number | null = null;
             const versionUpgrade = bulkData.versionUpgrade;
+            const versionComment = bulkData?.versionUpgrade?.comment;
 
             if (versionUpgrade && versionUpgrade.upgradeMajor !== undefined && userId) {
                 oldDataForTracking = await this.fetchCompleteRecordData(id, queryRunner.manager);
@@ -4432,6 +4440,8 @@ export class ClientInformationRecordService {
                     userId,
                     queryRunner.manager,
                     oldDataForTracking,
+                    undefined,
+                    versionComment,
                 );
 
                 await queryRunner.manager.update(

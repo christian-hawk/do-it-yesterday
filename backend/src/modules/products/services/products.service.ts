@@ -722,6 +722,7 @@ export class ProductService {
             targetVersionMajor,
             targetVersionMinor,
             userId,
+            comment,
             organizationRoles = [],
             testingRequirements = [],
             sampleRequirements = [],
@@ -781,6 +782,7 @@ export class ProductService {
                     targetVersionMinor,
                     userId || null,
                     manager,
+                    comment,
                 );
             }
 
@@ -1426,6 +1428,7 @@ export class ProductService {
             targetVersionMinor?: number;
             upgradeMajor?: boolean;
             isCreateNew?: boolean;
+            comment?: string;
         },
     ): Promise<any> {
         if (!file) {
@@ -1885,6 +1888,7 @@ export class ProductService {
         uploadedBy: string,
         file: Express.Multer.File | undefined,
         upgradeMajor?: string | boolean,
+        comment?: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -1906,7 +1910,10 @@ export class ProductService {
             storageUri: null,
             uploadedAt: new Date(),
             parseStatus: 'Pending',
-            mlExtractionContext: upgradeMajorBool !== undefined ? { upgradeMajor: upgradeMajorBool } : null,
+            mlExtractionContext: {
+                ...(upgradeMajorBool !== undefined ? { upgradeMajor: upgradeMajorBool } : {}),
+                ...(comment ? { comment } : {}),
+            },
         } as any);
 
         try {
@@ -1971,6 +1978,7 @@ export class ProductService {
         uploadedBy: string,
         file: Express.Multer.File | undefined,
         upgradeMajor?: string | boolean,
+        comment?: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -1994,7 +2002,10 @@ export class ProductService {
             storageUri: null,
             uploadedAt: new Date(),
             parseStatus: 'Pending',
-            mlExtractionContext: upgradeMajorBool !== undefined ? { upgradeMajor: upgradeMajorBool } : null,
+            mlExtractionContext: {
+                ...(upgradeMajorBool !== undefined ? { upgradeMajor: upgradeMajorBool } : {}),
+                ...(comment ? { comment } : {}),
+            },
         } as any);
 
         try {
@@ -2163,7 +2174,22 @@ export class ProductService {
         }
 
         if (payload.status === 'COMPLETED') {
+
             try {
+                const jobStatus = (doc as any).mlJobStatus;
+                const alreadyCompletedOnce =
+                    jobStatus === 'COMPLETED' || jobStatus === 'FAILED' || jobStatus === 'REJECTED' ||
+                    (doc as any).parseStatus === 'Parsed' || (doc as any).parseStatus === 'Failed' ||
+                    !!(doc as any).parsedAt;
+
+                if (alreadyCompletedOnce) {
+                    this.logger.warn(`Duplicate completed callback ignored for finished product specifications document ${documentId}`);
+                    return {
+                        status: 'success',
+                        confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                    };
+                }
+
                 if (!payload.resultUrl) {
                     throw new Error('Missing resultUrl in callback payload');
                 }
@@ -2186,6 +2212,7 @@ export class ProductService {
                     const oldProductData = await this.fetchCompleteProductData(doc.productId, manager);
 
                     const upgradeMajor = (doc as any)?.mlExtractionContext?.upgradeMajor;
+                    const versionComment = (doc as any)?.mlExtractionContext?.comment;
                     if (typeof upgradeMajor === 'boolean') {
                         const currentRows = await manager.query(
                             `SELECT version_major, version_minor
@@ -2291,6 +2318,7 @@ export class ProductService {
                         oldProductData,
                         (doc as any).uploadedBy || undefined,
                         (doc as any).mlJobId || undefined,
+                        versionComment,
                     );
                 });
 
@@ -2416,6 +2444,20 @@ export class ProductService {
 
         if (payload.status === 'COMPLETED') {
             try {
+                const jobStatus = (doc as any).mlJobStatus;
+                const alreadyCompletedOnce =
+                    jobStatus === 'COMPLETED' || jobStatus === 'FAILED' || jobStatus === 'REJECTED' ||
+                    (doc as any).parseStatus === 'Parsed' || (doc as any).parseStatus === 'Failed' ||
+                    !!(doc as any).parsedAt;
+
+                if (alreadyCompletedOnce) {
+                    this.logger.warn(`Duplicate completed callback ignored for approved carriers document ${documentId}`);
+                    return {
+                        status: 'success',
+                        confidence: (doc as any).confidence ? (doc as any).confidence * 100 : undefined,
+                    };
+                }
+
                 if (!payload.resultUrl) {
                     throw new Error('Missing resultUrl in callback payload');
                 }
@@ -2423,6 +2465,7 @@ export class ProductService {
                 const extractedData = await this.s3Service.downloadJson(payload.resultUrl);
 
                 const upgradeMajor = (doc as any)?.mlExtractionContext?.upgradeMajor;
+                const versionComment = (doc as any)?.mlExtractionContext?.comment;
 
                 await this.productRepository.manager.transaction(async (manager) => {
                     const productGroups = extractedData?.product_shipping_data;
@@ -2517,6 +2560,7 @@ export class ProductService {
                             oldByProductId.get(productId),
                             (doc as any).uploadedBy || undefined,
                             (doc as any).mlJobId || undefined,
+                            versionComment,
                         );
                     }
                 });
@@ -2729,6 +2773,7 @@ export class ProductService {
             upgradeMajor?: boolean;
             isCreateNew?: boolean;
             userId?: string;
+            comment?: string;
         },
         mlJobId?: string,
     ): Promise<void> {
@@ -2808,6 +2853,7 @@ export class ProductService {
                 productName: string;
                 clientProductNumber: string | null;
                 oldProductData?: any;
+                comment?: string;
             }>;
 
             if (versionInfo && Object.keys(versionInfo).length > 0) {
@@ -2821,7 +2867,8 @@ export class ProductService {
                         manager,
                         info.oldProductData,
                         versionConfig?.userId,
-                        mlJobId
+                        mlJobId,
+                        info.comment || versionConfig?.comment,
                     );
                 }
             }
@@ -2844,6 +2891,7 @@ export class ProductService {
             upgradeMajor?: boolean;
             isCreateNew?: boolean;
             userId?: string;
+            comment?: string;
         },
     ): Promise<void> {
         await this.processOrganizationsFromVariant(variant, organizationMap, manager);
@@ -3071,6 +3119,7 @@ export class ProductService {
             upgradeMajor?: boolean;
             isCreateNew?: boolean;
             userId?: string;
+            comment?: string;
         },
     ): Promise<string | null> {
         if (!productBrandName) {
@@ -3293,6 +3342,7 @@ export class ProductService {
                 productName: productBrandName,
                 clientProductNumber: variant.product_number || null,
                 oldProductData,
+                comment: versionConfig?.comment,
             };
 
             this.logger.log(`Updated product to version ${nextVersionString} for product ${productId}: ${productBrandName}`);
@@ -4328,6 +4378,7 @@ export class ProductService {
         oldProductData?: any,
         userId?: string,
         mlJobId?: string,
+        comment?: string,
     ): Promise<void> {
         this.logger.log(`Tracking changes for product version ${versionMajor}.${versionMinor}`);
 
@@ -4358,6 +4409,7 @@ export class ProductService {
                 versionMinor,
                 userId || null, // userId - not available in ML callback context
                 manager,
+                comment,
             );
 
             this.logger.log(`Successfully tracked changes for product ${productId}`);

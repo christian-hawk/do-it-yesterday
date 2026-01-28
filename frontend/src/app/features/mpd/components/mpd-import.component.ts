@@ -245,6 +245,13 @@ export class MpdImportComponent implements OnDestroy {
                 formData.append('upgradeMajor', importConfig.upgradeMajor.toString());
             }
 
+            if (importConfig.isUpdate) {
+                const comment = importConfig.comment;
+                if (comment) {
+                    formData.append('comment', comment);
+                }
+            }
+
             // Add isCreateNew flag when user selected "Create New"
             if (!importConfig.isUpdate) {
                 formData.append('isCreateNew', 'true');

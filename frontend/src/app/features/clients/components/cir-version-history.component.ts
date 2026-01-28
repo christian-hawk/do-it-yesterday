@@ -15,6 +15,7 @@ interface VersionInfo {
     versionCreatedAt: string;
     versionCreatedBy: string;
     creatorEmail?: string;
+    comment?: string;
 }
 
 interface VersionChange {
@@ -25,6 +26,7 @@ interface VersionChange {
     newValue: string | null;
     changeCategory: string;
     createdAt: string;
+    comment?: string;
 }
 
 @Component({
@@ -82,6 +84,9 @@ interface VersionChange {
                                     <span class="text-sm font-medium text-gray-900">
                                         Version {{ version.versionString }}
                                     </span>
+                                </div>
+                                <div *ngIf="version.comment" class="text-xs text-gray-700 mt-1">
+                                    {{ version.comment }}
                                 </div>
                                 <div class="flex items-center gap-4 text-xs text-gray-600">
                                     <span class="flex items-center gap-1">
@@ -162,6 +167,21 @@ interface VersionChange {
                                                 <span class="label">New:</span>
                                                 <span class="value">{{ change.newValue || '(empty)' }}</span>
                                             </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Comments Section -->
+                        <div *ngIf="!loadingChanges() && version.comment" class="comments-section space-y-3 pt-3">
+                            <div class="comments-card">
+                                <div class="flex items-start gap-3">
+                                    <span class="material-symbols-outlined text-2xl text-amber-600">comment</span>
+                                    <div class="flex-1">
+                                        <div class="text-sm font-medium text-gray-700 mb-2">Comments:</div>
+                                        <div class="text-sm text-gray-700 bg-amber-50 border border-amber-200 rounded p-3">
+                                            {{ version.comment }}
                                         </div>
                                     </div>
                                 </div>
@@ -417,6 +437,7 @@ export class CirVersionHistoryComponent implements OnInit, OnChanges {
                     versionCreatedAt: v.versionCreatedAt || v.version_created_at,
                     versionCreatedBy: v.versionCreatedBy || v.version_created_by,
                     creatorEmail: v.creatorEmail || v.creator_email,
+                    comment: v.comment,
                 };
             });
 
@@ -465,6 +486,7 @@ export class CirVersionHistoryComponent implements OnInit, OnChanges {
                 newValue: c.newValue || c.new_value,
                 changeCategory: c.changeCategory || c.change_category,
                 createdAt: c.createdAt || c.created_at,
+                comment: c.comment,
             }));
 
 
