@@ -118,7 +118,7 @@ class TestFileTypeUtils():
     def test_infer_file_type_from_extension_unsupported_extension(self):
         """infer_file_type_from_extension must reject unsupported extensions."""
         with pytest.raises(ValueError) as exc:
-            infer_file_type_from_extension("image.png")
+            infer_file_type_from_extension("image.gif")
 
         assert "Unsupported document type" in str(exc.value)
 
