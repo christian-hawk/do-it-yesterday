@@ -38,6 +38,7 @@
         "intl-tel-input": "^19.5.7",
         "jspdf": "^3.0.3",
         "material-symbols": "^0.31.4",
+        "ng2-pdf-viewer": "^10.4.0",
         "ng-qrcode": "^19.0.1",
         "ngx-bootstrap": "^19.0.2",
         "ngx-intl-tel-input": "^17.0.0",

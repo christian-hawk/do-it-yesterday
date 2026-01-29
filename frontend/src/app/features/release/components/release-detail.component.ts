@@ -3415,11 +3415,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const dialogRef = this.primeDialogService.open(GenerateSampleRequestDialogComponent, {
             header: 'Generate Sample Request Form',
             width: '900px',
-            contentStyle: { 'max-height': '80vh', overflow: 'auto' },
+            contentStyle: { 'max-height': '85vh', overflow: 'auto' },
+            modal: true,
+            maskStyleClass: 'qc-dialog-overlay',
             data: {
                 shipmentId: this.shipment.id,
             },
-            modal: true,
             dismissableMask: false,
         });
 
@@ -3504,7 +3505,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         // Use new dynamic template-based dialog
         const dialogRef = this.primeDialogService.open(DynamicTestRequestDialogComponent, {
             header: 'Generate Test Request',
-            width: '700px',
+            width: '900px',
             contentStyle: { 'max-height': '80vh', overflow: 'auto' },
             data: {
                 shipmentId: this.shipment.id,
