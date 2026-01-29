@@ -4,9 +4,9 @@ services:
     ports:
       - "4566:4566"
     environment:
-      - SERVICES=s3,dynamodb,lambda,apigateway,stepfunctions,iam,logs
+      - SERVICES=s3,dynamodb,lambda,apigateway,stepfunctions,iam,logs,events
       - DEBUG=1
-      - PERSISTENCE=1
+      - PERSISTENCE=0
       # Lambda v2 (default in 4.9) automatically sends logs to CloudWatch
       - LAMBDA_RUNTIME_ENVIRONMENT_TIMEOUT=300
     extra_hosts:
