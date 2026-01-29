@@ -11,10 +11,10 @@ export class AddMfaStatusColumnIfMissing20260129120000 implements MigrationInter
         `);
 
         if (columnExists.length === 0) {
-            // Create enum type if not exists
+            // Create enum type if not exists (values: Pending, Active, Locked - PascalCase)
             await queryRunner.query(`
                 DO $$ BEGIN
-                    CREATE TYPE mfa_method_status_enum AS ENUM ('PENDING', 'ACTIVE', 'DISABLED');
+                    CREATE TYPE mfa_method_status_enum AS ENUM ('Pending', 'Active', 'Locked');
                 EXCEPTION
                     WHEN duplicate_object THEN null;
                 END $$;
@@ -23,13 +23,13 @@ export class AddMfaStatusColumnIfMissing20260129120000 implements MigrationInter
             // Add status column
             await queryRunner.query(`
                 ALTER TABLE "mfa_methods"
-                ADD COLUMN "status" mfa_method_status_enum DEFAULT 'PENDING'
+                ADD COLUMN "status" mfa_method_status_enum DEFAULT 'Pending'
             `);
 
-            // Set existing verified methods to ACTIVE
+            // Set existing verified methods to Active
             await queryRunner.query(`
                 UPDATE "mfa_methods"
-                SET "status" = 'ACTIVE'
+                SET "status" = 'Active'
                 WHERE "last_verified_at" IS NOT NULL
             `);
         }
