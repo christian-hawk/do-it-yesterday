@@ -50,7 +50,7 @@ import { Notification, NotificationType } from '@/app/shared/interfaces/notifica
                                 priority
                             />
                         </a>
-                        <qc-navigation class="flex-grow" (closeMenu)="closeMobileMenu()" />
+                        <qc-navigation class="flex-grow overflow-y-auto" (closeMenu)="closeMobileMenu()" />
                         <qc-user-menu class="mx-6" />
                     </aside>
 
