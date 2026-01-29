@@ -40,6 +40,17 @@ interface DocumentDetail {
     updatedAt?: string | Date; // When document was last updated
     createdAt?: string | Date; // When document was created
     uploadedAt?: string | Date;
+    // If this document was replaced by another, this is the ID of the replacement
+    replacedById?: string | null;
+    // Previous versions of this document (documents that were replaced by this one)
+    replacedDocuments?: Array<{
+        id: string;
+        type: string;
+        filename: string;
+        createdAt: string | Date;
+        fields: Record<string, any>;
+        tables?: any[];
+    }>;
 }
 
 interface Product {
@@ -1127,6 +1138,13 @@ interface ShipmentDetail {
                                                    (click)="downloadDocument(d.id, d.filename)">
                                                     {{ d.filename }}
                                                 </a>
+                                                <!-- Show previous version indicator if this document replaced another -->
+                                                <button *ngIf="d.replacedDocuments?.length"
+                                                        class="text-xs text-neutral-500 hover:text-neutral-700 flex items-center gap-1 ml-2"
+                                                        (click)="toggleReplacedDocuments(d.id)">
+                                                    <i class="pi" [ngClass]="expandedReplacedDocs[d.id] ? 'pi-chevron-up' : 'pi-chevron-down'" style="font-size: 0.7rem;"></i>
+                                                    {{ d.replacedDocuments?.length === 1 ? 'View Previous Version' : 'View ' + d.replacedDocuments?.length + ' Previous Versions' }}
+                                                </button>
                                             </div>
                                             <div class="text-xs text-amber-600 mt-1" *ngIf="fieldsChanged[d.id] || tablesChanged[d.id]">
                                                 ● Unsaved changes
@@ -1174,6 +1192,37 @@ interface ShipmentDetail {
                                     </div>
                                     <div *ngIf="(parsedFields[d.id] || []).length === 0 && (parsedTables[d.id] || []).length === 0 && !d.isProcessing && d.displayStatus !== 'Archived'" class="text-sm text-neutral-600 py-4">
                                         No parsed fields or tables available for this document.
+                                    </div>
+
+                                    <!-- Previous Version(s) - Collapsible Section -->
+                                    <div *ngIf="d.replacedDocuments?.length && expandedReplacedDocs[d.id]" class="mb-4">
+                                        <div *ngFor="let rd of d.replacedDocuments" class="border border-neutral-200 rounded-lg p-4 bg-neutral-50 mb-2">
+                                            <div class="flex items-center justify-between mb-3">
+                                                <div>
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="text-xs px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-600">Previous Version</span>
+                                                        <span class="text-sm text-neutral-600">{{ rd.filename }}</span>
+                                                    </div>
+                                                    <div class="text-xs text-neutral-400 mt-1">
+                                                        Uploaded {{ rd.createdAt | date:'medium' }}
+                                                    </div>
+                                                </div>
+                                                <a class="text-xs text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                                                   (click)="downloadDocument(rd.id, rd.filename)">
+                                                    Download
+                                                </a>
+                                            </div>
+                                            <!-- Show old document's fields in read-only mode -->
+                                            <div class="grid grid-cols-1 md:grid-cols-2 gap-2" *ngIf="rd.fields && objectKeys(rd.fields).length">
+                                                <div *ngFor="let key of objectKeys(rd.fields)" class="flex flex-col">
+                                                    <label class="text-xs font-medium text-neutral-500">{{ formatFieldKey(key) }}</label>
+                                                    <span class="text-sm text-neutral-700 bg-white px-2 py-1 rounded border border-neutral-150">{{ rd.fields[key] || '-' }}</span>
+                                                </div>
+                                            </div>
+                                            <div *ngIf="!rd.fields || !objectKeys(rd.fields).length" class="text-xs text-neutral-500 italic">
+                                                No parsed fields available for this version.
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <!-- Suggestions (keep qc-validation-display for suggestions only) -->
@@ -1880,6 +1929,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     validationBadgeRefreshTrigger: Record<string, number> = {};
     tablesChanged: Record<string, boolean> = {};  // Track if document tables have been modified
     tablesAccepted: Record<string, boolean> = {};  // Track if document tables have been accepted
+    expandedReplacedDocs: Record<string, boolean> = {};  // Track which documents have their previous versions expanded
     disposition: any = null;
     canExport = false;
 
@@ -2298,6 +2348,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         if (!this.shipment?.documents) return [];
 
         return this.shipment.documents.filter((d: any) => {
+            // Filter out documents that have been replaced by newer versions
+            // These are kept for audit trail but not shown in Review Parsed Data
+            if (d.replacedById) {
+                return false;
+            }
             if (d.type === 'PhysicalInspectionPhoto') {
                 // Only show if it's the grouped document (mimeType = 'image/group')
                 return d.mimeType === 'image/group';
@@ -2748,6 +2803,16 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return formattedWords
             .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
             .join(' ');
+    }
+
+    // Helper to get object keys in template
+    objectKeys(obj: any): string[] {
+        return obj ? Object.keys(obj) : [];
+    }
+
+    // Toggle visibility of replaced (old) document versions
+    toggleReplacedDocuments(docId: string): void {
+        this.expandedReplacedDocs[docId] = !this.expandedReplacedDocs[docId];
     }
 
     async confirmAndAcceptDocument(docId: string): Promise<void> {

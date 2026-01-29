@@ -27,6 +27,8 @@ import {
 } from '../interfaces';
 import { UserRepository } from '../repositories';
 import { UserCreatedEvent, UserActivatedEvent } from '../../audit/events';
+import { AuditLogService } from '../../audit/services';
+import { AuditAction, AuditOutcome } from '../../audit/enums';
 
 @Injectable()
 export class UserService {
@@ -39,6 +41,7 @@ export class UserService {
         private readonly dataSource: DataSource,
         private readonly loopsService: LoopsService,
         private readonly eventEmitter: EventEmitter2,
+        private readonly auditLogService: AuditLogService,
     ) {}
 
     /**
@@ -441,29 +444,60 @@ export class UserService {
 
     /**
      * Updates a user's profile (firstName, lastName) and returns the updated entity.
+     * Logs name changes to the audit log.
      *
      * @param userId - The user's unique identifier
      * @param data - Profile data to update
+     * @param req - Optional Express request for audit context (IP, user agent)
      * @returns Promise containing the updated user entity
      * @throws {NotFoundException} When user with specified ID is not found
      */
     async updateUserProfile(
         userId: string,
         data: { firstName?: string; lastName?: string },
+        req?: Request,
     ): Promise<UserEntity> {
         const user = await this.userRepository.findOneBy({ id: userId });
         if (!user) {
             throw new NotFoundException(`User with ID "${userId}" not found`);
         }
 
-        if (data.firstName !== undefined) {
+        // Track changes for audit log
+        const changes: { field: string; oldValue: string | null; newValue: string | null }[] = [];
+
+        if (data.firstName !== undefined && data.firstName !== user.firstName) {
+            changes.push({
+                field: 'firstName',
+                oldValue: user.firstName,
+                newValue: data.firstName || null,
+            });
             user.firstName = data.firstName || null;
         }
-        if (data.lastName !== undefined) {
+        if (data.lastName !== undefined && data.lastName !== user.lastName) {
+            changes.push({
+                field: 'lastName',
+                oldValue: user.lastName,
+                newValue: data.lastName || null,
+            });
             user.lastName = data.lastName || null;
         }
 
-        return this.userRepository.save(user);
+        const updatedUser = await this.userRepository.save(user);
+
+        // Log profile changes to audit log if any changes were made
+        if (changes.length > 0) {
+            await this.auditLogService.logUserAction(
+                userId,
+                'user',
+                userId,
+                AuditAction.USER_PROFILE_UPDATED,
+                AuditOutcome.SUCCESS,
+                { changes },
+                req,
+            );
+        }
+
+        return updatedUser;
     }
 
     /**

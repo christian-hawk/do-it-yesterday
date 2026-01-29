@@ -63,6 +63,16 @@ export class ShipmentDocumentEntity {
     @Column({ type: 'decimal', precision: 5, scale: 4, nullable: true, name: 'confidence' })
     confidence: number | null; // Document-level confidence from ML pipeline (0-1 range)
 
+    // When a document is replaced by a new version, this points to the replacement document.
+    // Documents with replacedById set should be excluded from Review Parsed Data view,
+    // but remain in the disposition for audit trail purposes.
+    @Column({ type: 'uuid', nullable: true, name: 'replaced_by_id' })
+    replacedById: string | null;
+
+    @ManyToOne(() => ShipmentDocumentEntity, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'replaced_by_id' })
+    replacedBy: ShipmentDocumentEntity | null;
+
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 
