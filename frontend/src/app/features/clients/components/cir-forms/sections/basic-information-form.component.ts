@@ -535,17 +535,9 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     ];
 
     servicesProvidedOptions = [
-        { label: 'Quality Control Officer (QCO) services', value: ServicesProvidedType.QCO_SERVICES },
-        {
-            label: 'Quality Assurance and Regulatory Affairs support',
-            value: ServicesProvidedType.QA_REGULATORY_SUPPORT,
-        },
-        {
-            label: 'Full regulatory compliance and quality oversight',
-            value: ServicesProvidedType.FULL_REGULATORY_COMPLIANCE,
-        },
-        { label: 'Custom services', value: ServicesProvidedType.CUSTOM_SERVICES },
-        { label: 'Importing Quality Services', value: ServicesProvidedType.IMPORTING_QUALITY_SERVICES },
+        { label: 'Importing (Q&C Licence)', value: ServicesProvidedType.IMPORTING_QC_LICENCE },
+        { label: 'Importing (Customer Licence)', value: ServicesProvidedType.IMPORTING_CUSTOMER_LICENCE },
+        { label: 'QA Support', value: ServicesProvidedType.QA_SUPPORT },
     ];
 
     productStorageTypes = [

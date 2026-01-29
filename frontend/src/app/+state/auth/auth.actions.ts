@@ -120,3 +120,13 @@ export const initiateChallengeVerification = createAction(
         challenge?: ChallengeDto;
     }>(),
 );
+
+export const resendOtp = createAction('[Auth] Resend OTP');
+export const resendOtpSuccess = createAction(
+    '[Auth] Resend OTP Success',
+    props<{
+        authChallengeToken: string;
+        challenge?: ChallengeDto;
+    }>(),
+);
+export const resendOtpFailure = createAction('[Auth] Resend OTP Failure', props<{ error: string }>());

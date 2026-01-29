@@ -33,6 +33,12 @@ export const routes: Routes = [
         canMatch: [authGuard],
     },
     {
+        path: 'stability',
+        loadChildren: () => import('./features/stability/stability.routes').then((r) => r.STABILITY_ROUTES),
+        canActivate: [authGuard],
+        canMatch: [authGuard],
+    },
+    {
         path: 'reports',
         loadChildren: () => import('./features/reports/reports.routes').then((r) => r.REPORTS_ROUTES),
         canActivate: [authGuard],

@@ -19,10 +19,10 @@ export const TEST_USERS = {
         email: 'qco@test.com',
         role: UserRole.QC_OFFICER,
     },
-    DISPOSITION_CONSULTANT: {
-        id: 'test-dc-001',
-        email: 'dc@test.com',
-        role: UserRole.DISPOSITION_CONSULTANT,
+    QCO: {
+        id: 'test-qco-legacy-001',
+        email: 'qco-legacy@test.com',
+        role: UserRole.QCO,
     },
     AUDITOR: {
         id: 'test-auditor-001',
@@ -63,10 +63,10 @@ export const TEST_SCENARIOS = [
             { operation: 'update', resource: 'system_config', expected: false }, // Should not be able to update system config
         ],
     },
-    // Disposition Consultant scenarios
+    // QCO scenarios
     {
-        role: UserRole.DISPOSITION_CONSULTANT,
-        description: 'Disposition Consultant should have read access to clients, read+update for products/documents',
+        role: UserRole.QCO,
+        description: 'QCO should have read access to clients, read+update for products/documents',
         tests: [
             { operation: 'read', resource: 'clients', expected: true },
             { operation: 'create', resource: 'clients', expected: false },
@@ -101,7 +101,7 @@ export const TEST_SCENARIOS = [
 export const EXPECTED_DATA_ACCESS_LEVELS = {
     [UserRole.SYSTEM_ADMIN]: 'FULL',
     [UserRole.QC_OFFICER]: 'LIMITED',
-    [UserRole.DISPOSITION_CONSULTANT]: 'LIMITED',
+    [UserRole.QCO]: 'LIMITED',
     [UserRole.AUDITOR]: 'READ_ONLY',
 };
 

@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -48,6 +48,25 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
             </div>
         </form>
 
+        <!-- Resend code section for SMS -->
+        <div *ngIf="showResend" class="text-center mb-4">
+            <span class="text-sm opacity-70">Didn't receive the code? </span>
+            <button
+                *ngIf="resendCountdown === 0"
+                type="button"
+                class="text-sm text-primary-600 hover:text-primary-800 underline cursor-pointer bg-transparent border-none"
+                [disabled]="isResending"
+                (click)="handleResend()"
+            >
+                {{ isResending ? 'Sending...' : 'Resend code' }}
+            </button>
+            <span *ngIf="resendCountdown > 0" class="text-sm opacity-50">
+                Resend in {{ resendCountdown }}s
+            </span>
+        </div>
+
+        <p-message *ngIf="resendSuccess" severity="success" text="New verification code sent!" styleClass="w-full mb-4"></p-message>
+
         <div *ngIf="isLoading" class="flex justify-center my-4">
             <p-progressSpinner [style]="{ width: '50px', height: '50px' }"></p-progressSpinner>
         </div>
@@ -66,19 +85,81 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
         />
     `,
 })
-export class OtpVerificationComponent {
+export class OtpVerificationComponent implements OnInit, OnDestroy {
     @Input() otpForm!: FormGroup;
     @Input() otpFormSubmitted: boolean = false;
     @Input() isLoading: boolean = false;
     @Input() error: string = '';
     @Input() phoneNumber: string | null = null;
+    @Input() showResend: boolean = false;
+    @Input() mfaMethodId: string | null = null;
 
     @Output() onVerify = new EventEmitter<void>();
+    @Output() onResendCode = new EventEmitter<void>();
+
+    resendCountdown: number = 0;
+    isResending: boolean = false;
+    resendSuccess: boolean = false;
+    private countdownInterval: ReturnType<typeof setInterval> | null = null;
+
+    ngOnInit(): void {
+        // Start with a 60-second countdown when component loads (code was just sent)
+        if (this.showResend) {
+            this.startCountdown();
+        }
+    }
+
+    ngOnDestroy(): void {
+        this.clearCountdown();
+    }
 
     onOtpChange(event: any): void {
         const value = event.value;
         if (value && value.length === 6 && /^\d{6}$/.test(value)) {
             this.onVerify.emit();
         }
+    }
+
+    handleResend(): void {
+        if (this.resendCountdown > 0 || this.isResending) {
+            return;
+        }
+        this.isResending = true;
+        this.resendSuccess = false;
+        this.onResendCode.emit();
+    }
+
+    onResendSuccess(): void {
+        this.isResending = false;
+        this.resendSuccess = true;
+        this.otpForm.get('code')?.reset();
+        this.startCountdown();
+        // Hide success message after 3 seconds
+        setTimeout(() => {
+            this.resendSuccess = false;
+        }, 3000);
+    }
+
+    onResendError(): void {
+        this.isResending = false;
+    }
+
+    private startCountdown(): void {
+        this.clearCountdown();
+        this.resendCountdown = 60;
+        this.countdownInterval = setInterval(() => {
+            this.resendCountdown--;
+            if (this.resendCountdown <= 0) {
+                this.clearCountdown();
+            }
+        }, 1000);
+    }
+
+    private clearCountdown(): void {
+        if (this.countdownInterval) {
+            clearInterval(this.countdownInterval);
+            this.countdownInterval = null;
+        }
+        this.resendCountdown = 0;
     }
 }

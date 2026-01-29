@@ -39,13 +39,13 @@ import { CanAccessDirective } from '@/app/shared/directives';
                     severity="secondary"
                     variant="outlined"
                     icon="pi pi-arrow-left"
-                    [routerLink]="['/reports/confirmatory-testing']"
+                    [routerLink]="['/stability/confirmatory-testing']"
                 />
                 <div *canAccess="'update'" canAccessSubject="'products'">
                     <p-button
                         label="Edit Schedule"
                         icon="pi pi-pencil"
-                        [routerLink]="['/reports/confirmatory-testing', scheduleId(), 'edit']"
+                        [routerLink]="['/stability/confirmatory-testing', scheduleId(), 'edit']"
                     />
                 </div>
             </div>
@@ -124,7 +124,7 @@ import { CanAccessDirective } from '@/app/shared/directives';
                                             pRipple
                                             class="p-button-text p-button-rounded p-button-plain"
                                             icon="pi pi-history"
-                                            [routerLink]="['/reports/confirmatory-testing', scheduleId(), 'audit-log', test.id]"
+                                            [routerLink]="['/stability/confirmatory-testing', scheduleId(), 'audit-log', test.id]"
                                             [queryParams]="{year: test.year}"
                                             pTooltip="View Audit Log"
                                             tooltipPosition="top"
@@ -229,7 +229,7 @@ export class ConfirmatoryTestingDetailComponent implements OnInit {
                     summary: 'Error',
                     detail: 'Failed to load schedule',
                 });
-                this.router.navigate(['/reports/confirmatory-testing']);
+                this.router.navigate(['/stability/confirmatory-testing']);
             },
         });
     }

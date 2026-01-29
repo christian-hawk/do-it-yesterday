@@ -265,7 +265,7 @@ export class AccessControlComponent implements OnInit {
     // Filter options (excluding roles that have full access)
     roleOptions = [
         { label: 'All Roles', value: '' },
-        { label: 'Disposition Consultant', value: 'Disposition Consultant' },
+        { label: 'QCO', value: 'QCO' },
         { label: 'Auditor', value: 'Auditor' },
     ];
 
@@ -474,8 +474,9 @@ export class AccessControlComponent implements OnInit {
         const roleClasses: { [key: string]: string } = {
             'System Administrator': 'bg-red-100 text-red-800',
             'Quality Control Officer': 'bg-blue-100 text-blue-800',
-            'Disposition Consultant': 'bg-green-100 text-green-800',
+            'QCO': 'bg-green-100 text-green-800',
             'Auditor': 'bg-purple-100 text-purple-800',
+            'Director': 'bg-purple-100 text-purple-800',
         };
         return roleClasses[role] || 'bg-gray-100 text-gray-800';
     }

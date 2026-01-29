@@ -413,7 +413,8 @@ export class MfaService {
             where: { id: mfaMethodId },
         });
 
-        if (!mfaMethod || mfaMethod.status !== MfaStatus.ACTIVE) {
+        // Allow resending for both ACTIVE (existing method) and PENDING (during setup) statuses
+        if (!mfaMethod || (mfaMethod.status !== MfaStatus.ACTIVE && mfaMethod.status !== MfaStatus.PENDING)) {
             throw new NotFoundException('Invalid MFA method');
         }
 

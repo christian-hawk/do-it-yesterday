@@ -4,17 +4,18 @@ import { UserRole } from '@qc/shared/enums';
 export const ROLE_HIERARCHY = {
     [UserRole.SYSTEM_ADMIN]: 1,
     [UserRole.QC_OFFICER]: 2,
-    [UserRole.DISPOSITION_CONSULTANT]: 3,
-    [UserRole.AUDITOR]: 4,
+    [UserRole.QCO]: 2, // Legacy role, same level as QC_OFFICER
+    [UserRole.AUDITOR]: 3,
+    [UserRole.DIRECTOR]: 3, // Same level as Auditor
 } as const;
 
 // Role descriptions
 export const ROLE_DESCRIPTIONS = {
     [UserRole.SYSTEM_ADMIN]: 'Full system access with administrative privileges',
-    [UserRole.QC_OFFICER]: 'Creates and manages clients, oversees disposition processes, assigns tasks to consultants',
-    [UserRole.DISPOSITION_CONSULTANT]:
-        'Reviews documentation for release decisions, makes product release determinations',
+    [UserRole.QC_OFFICER]: 'Creates and manages clients, oversees disposition processes, reviews documentation for release decisions',
+    [UserRole.QCO]: 'Creates and manages clients, oversees disposition processes, reviews documentation for release decisions',
     [UserRole.AUDITOR]: 'Read-only access to system data for compliance reporting and process review',
+    [UserRole.DIRECTOR]: 'Read-only access to system data for compliance reporting and process review',
 } as const;
 
 // Helper to check if a role is valid

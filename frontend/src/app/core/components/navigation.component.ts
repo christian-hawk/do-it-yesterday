@@ -162,6 +162,19 @@ export class NavigationComponent {
                 ],
             },
             {
+                icon: 'stability',
+                title: 'Stability',
+                link: ['stability'],
+                hasPermission: true,
+                children: [
+                    {
+                        title: 'Confirmatory Testing',
+                        link: ['stability/confirmatory-testing'],
+                        hasPermission: true,
+                    },
+                ],
+            },
+            {
                 icon: 'clipboard',
                 title: 'Reports',
                 link: ['reports'],
@@ -187,11 +200,6 @@ export class NavigationComponent {
                         link: ['reports/audit/system-logs'],
                         hasPermission: this.user?.role === UserRole.SYSTEM_ADMIN || this.user?.role === UserRole.AUDITOR,
                     },
-                    {
-                        title: 'Confirmatory Testing',
-                        link: ['reports/confirmatory-testing'],
-                        hasPermission: true,
-                    },
                 ],
             },
             {
@@ -203,16 +211,8 @@ export class NavigationComponent {
             {
                 icon: 'check-square',
                 title: 'Compliance',
-                link: ['compliance'],
+                link: ['compliance/document-comparison'],
                 hasPermission: true,
-                children: [
-                    {
-                        title: 'Document Comparison & Audit',
-                        icon: 'pi pi-clone',
-                        link: ['compliance/document-comparison'],
-                        hasPermission: true,
-                    },
-                ],
             },
             {
                 icon: 'bell',

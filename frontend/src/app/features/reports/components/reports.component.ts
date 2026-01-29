@@ -114,7 +114,7 @@ interface ReportItem {
                     </a>
 
                     <a
-                        routerLink="/reports/confirmatory-testing"
+                        routerLink="/stability/confirmatory-testing"
                         class="flex items-center gap-3 p-4 bg-white border border-neutral-150 rounded-lg hover:border-lime-500 hover:shadow-md transition-all"
                     >
                         <div class="p-2 bg-emerald-50 rounded-lg">
