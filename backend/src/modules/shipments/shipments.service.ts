@@ -1677,6 +1677,49 @@ export class ShipmentsService {
         return data;
     }
 
+    /**
+     * Check if a PDF with the given name already exists in shipment_steps
+     * Returns the storage URI and signed download URL if found
+     */
+    async getExistingGeneratedPdf(
+        shipmentId: string,
+        pdfName: string,
+        user?: any,
+    ): Promise<{ exists: boolean; storageUri?: string; downloadUrl?: string; createdAt?: string }> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const rows: Array<{
+            storage_uri: string | null;
+            created_at: string;
+        }> = await this.shipmentsRepository.manager.query(
+            `SELECT storage_uri, created_at
+             FROM shipment_steps
+             WHERE shipment_id = $1 AND name = $2 AND status = 'COMPLETED'
+             ORDER BY created_at DESC
+             LIMIT 1`,
+            [shipmentId, pdfName],
+        );
+
+        if (!rows || rows.length === 0 || !rows[0].storage_uri) {
+            return { exists: false };
+        }
+
+        const storageUri = rows[0].storage_uri;
+        const downloadUrl = await this.s3Service.getSignedDownloadUrl(storageUri, 3600);
+
+        return {
+            exists: true,
+            storageUri,
+            downloadUrl,
+            createdAt: rows[0].created_at,
+        };
+    }
+
     private async createShipmentStepForGeneratedPdf(options: {
         shipmentId: string;
         name: string;
