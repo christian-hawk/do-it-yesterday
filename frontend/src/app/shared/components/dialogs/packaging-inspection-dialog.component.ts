@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { PdfViewerModule } from 'ng2-pdf-viewer';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
@@ -38,6 +38,7 @@ interface ClientUserOption {
         InputTextModule,
         CalendarModule,
         Textarea,
+        PdfViewerModule,
     ],
     template: `
         <div class="space-y-4" style="min-width: 800px; max-width: 1200px;">
@@ -66,7 +67,13 @@ interface ClientUserOption {
                 <ng-container *ngIf="pdfPreviewUrl; else editState">
                     <div class="border border-gray-200 rounded-lg overflow-hidden">
                         <div style="height: 80vh;">
-                            <iframe [src]="pdfPreviewUrl" style="width: 100%; height: 100%; border: 0;"></iframe>
+                            <pdf-viewer
+                                [src]="pdfPreviewUrl"
+                                [render-text]="true"
+                                [original-size]="false"
+                                [autoresize]="true"
+                                style="display: block; width: 100%; height: 100%;"
+                            ></pdf-viewer>
                         </div>
                     </div>
 
@@ -430,7 +437,6 @@ export class PackagingInspectionDialogComponent implements OnInit {
     private readonly fb = inject(FormBuilder);
     private readonly config = inject(DynamicDialogConfig);
     private readonly ref = inject(DynamicDialogRef);
-    private readonly sanitizer = inject(DomSanitizer);
     private readonly destroyRef = inject(DestroyRef);
 
     shipmentId: string = '';
@@ -475,7 +481,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
         };
 
     pdfBlob: Blob | null = null;
-    pdfPreviewUrl: SafeResourceUrl | null = null;
+    pdfPreviewUrl: string | null = null;
     private previewObjectUrl: string | null = null;
 
     yesNoOptions = [
@@ -917,7 +923,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
         this.cleanupPreviewUrl();
         this.pdfBlob = blob;
         this.previewObjectUrl = globalThis.URL.createObjectURL(blob);
-        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl + '#toolbar=0');
+        this.pdfPreviewUrl = this.previewObjectUrl;
     }
 
     private cleanupPreviewUrl(): void {

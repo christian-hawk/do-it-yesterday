@@ -3,7 +3,7 @@ import { Component, DestroyRef, OnDestroy, OnInit, inject } from '@angular/core'
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { PdfViewerModule } from 'ng2-pdf-viewer';
 import { firstValueFrom } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
@@ -80,9 +80,10 @@ export interface ClientContact {
         InputTextModule,
         CalendarModule,
         Textarea,
+        PdfViewerModule,
     ],
     template: `
-        <div class="space-y-4">
+        <div class="space-y-4" style="min-width: 800px; max-width: 1200px;">
             <div *ngIf="loadingConfig" class="text-center py-8">
                 <i class="pi pi-spin pi-spinner text-3xl text-blue-500"></i>
                 <p class="mt-2 text-gray-600">Loading template configuration...</p>
@@ -92,7 +93,13 @@ export interface ClientContact {
                 <div style="height: 80vh; overflow: hidden; display: flex; flex-direction: column;">
                     <div class="border border-gray-200 rounded-lg overflow-hidden" style="flex: 1 1 auto; min-height: 0;">
                         <div style="height: 100%; overflow: auto;">
-                            <iframe [src]="pdfPreviewUrl" style="width: 100%; height: 100%; border: 0;"></iframe>
+                            <pdf-viewer
+                                [src]="pdfPreviewUrl"
+                                [render-text]="true"
+                                [original-size]="false"
+                                [autoresize]="true"
+                                style="display: block; width: 100%; height: 100%;"
+                            ></pdf-viewer>
                         </div>
                     </div>
 
@@ -325,8 +332,6 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     private readonly fb = inject(FormBuilder);
     private readonly config = inject(DynamicDialogConfig);
     private readonly ref = inject(DynamicDialogRef);
-    private readonly sanitizer = inject(DomSanitizer);
-    private readonly destroyRef = inject(DestroyRef);
 
     shipmentId: string = '';
     batchNumber: string = '';
@@ -346,7 +351,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     selectedRecipientEmails: string[] = [];
 
     pdfBlob: Blob | null = null;
-    pdfPreviewUrl: SafeResourceUrl | null = null;
+    pdfPreviewUrl: string | null = null;
     private previewObjectUrl: string | null = null;
 
     constructor(private readonly formBuilder: FormBuilder) {
@@ -424,7 +429,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
         this.cleanupPreviewUrl();
         this.pdfBlob = blob;
         this.previewObjectUrl = globalThis.URL.createObjectURL(blob);
-        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl + '#toolbar=0');
+        this.pdfPreviewUrl = this.previewObjectUrl;
     }
 
     private buildFormDataForRequest(): { productId: string; data: Record<string, any> } {
