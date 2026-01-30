@@ -806,6 +806,7 @@ export class ShipmentsService {
         documentType: string,
         file: Express.Multer.File | undefined,
         user?: any,
+        oldDocumentId?: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -875,11 +876,15 @@ export class ShipmentsService {
                     { parseStatus: 'Archived' } as any,
                 );
 
+                if (oldDocumentId) {
+                    await this.purgeAndSoftDeleteDocument(shipmentId, oldDocumentId);
+                }
+
                 return { documentId: doc.id, documentType, status: 'archived' };
             }
 
             // Send to ML pipeline for processing
-            const callbackUrl = this.mlPipelineService.getCallbackUrl(shipmentId, doc.id);
+            const callbackUrl = this.mlPipelineService.getCallbackUrl(shipmentId, doc.id, oldDocumentId);
 
             const mlResponse = await this.mlPipelineService.processDocument({
                 documentId: doc.id,
@@ -1073,6 +1078,12 @@ export class ShipmentsService {
                     } as any,
                 );
 
+                // If this upload was a replacement, purge the old document now that the new one is parsed
+                const oldDocumentId = (payload as any)?.oldDocumentId;
+                if (oldDocumentId && typeof oldDocumentId === 'string') {
+                    await this.purgeAndSoftDeleteDocument(shipmentId, oldDocumentId);
+                }
+
                 // Update checklist item status
                 await this.shipmentsRepository.manager.query(
                     `UPDATE shipment_checklist_items
@@ -1135,6 +1146,30 @@ export class ShipmentsService {
         }
 
         return { status: 'unknown' };
+    }
+
+    private async purgeAndSoftDeleteDocument(shipmentId: string, documentId: string): Promise<void> {
+        const doc = await this.shipmentDocumentsRepository.findOne({
+            where: { id: documentId, shipmentId } as any,
+        });
+
+        if (!doc) {
+            this.logger.warn(`Replacement cleanup skipped: old document ${documentId} not found on shipment ${shipmentId}`);
+            return;
+        }
+
+        // Purge parsed fields and tables explicitly (soft-delete doesn't cascade in DB)
+        try {
+            await this.shipmentsRepository.manager.query(`DELETE FROM document_parsed_fields WHERE document_id = $1`, [documentId]);
+            await this.shipmentsRepository.manager.query(`DELETE FROM document_tables WHERE document_id = $1`, [documentId]);
+            await this.shipmentsRepository.manager.query(`DELETE FROM document_field_validations WHERE document_id = $1`, [documentId]);
+        } catch (e: any) {
+            this.logger.error(`Failed to purge extracted data for old document ${documentId}: ${e?.message || e}`);
+        }
+
+        // Soft delete the document record
+        await this.shipmentDocumentsRepository.softDelete(documentId);
+        this.logger.log(`Replacement cleanup complete: purged + soft-deleted old document ${documentId}`);
     }
 
     /**
@@ -1616,6 +1651,13 @@ export class ShipmentsService {
                 archiveOnly: false,
                 order: 10,
             },
+            {
+                documentType: 'PhysicalInspectionChecklist',
+                label: 'Physical Inspection Checklist (QR-014)',
+                required: false,
+                archiveOnly: false,
+                order: 11,
+            },
         ];
 
         for (const item of items) {
@@ -1639,6 +1681,7 @@ export class ShipmentsService {
             { documentType: 'DataLoggerReport', label: 'Temperature Data Logger' },
             { documentType: 'CertificateOfCalibration', label: 'Certificate of Calibration' },
             { documentType: 'PhysicalInspectionPhoto', label: 'Physical Inspection Photos' },
+            { documentType: 'PhysicalInspectionChecklist', label: 'Physical Inspection Checklist (QR-014)' },
         ];
 
         const found = checklistItems.find((i) => i.documentType === documentType);
@@ -4344,17 +4387,7 @@ export class ShipmentsService {
     async deleteDocument(shipmentId: string, documentId: string, user?: any): Promise<{ message: string }> {
         this.logger.log(`Deleting document ${documentId} from shipment ${shipmentId}`);
 
-        // Verify the document belongs to this shipment
-        const document = await this.shipmentDocumentsRepository.findOne({
-            where: { id: documentId, shipmentId } as any,
-        });
-
-        if (!document) {
-            throw new NotFoundException(`Document ${documentId} not found in shipment ${shipmentId}`);
-        }
-
-        // Soft delete the document (sets deleted_at timestamp)
-        await this.shipmentDocumentsRepository.softDelete(documentId);
+        await this.purgeAndSoftDeleteDocument(shipmentId, documentId);
 
         this.logger.log(`Document ${documentId} deleted successfully`);
 

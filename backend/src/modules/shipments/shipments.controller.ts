@@ -1,6 +1,7 @@
 import {
     Body,
     Controller,
+    Query,
     Delete,
     Get,
     HttpCode,
@@ -9,7 +10,6 @@ import {
     ParseUUIDPipe,
     Post,
     Put,
-    Query,
     Req,
     Res,
     UploadedFile,
@@ -33,7 +33,7 @@ import { Request, Response } from 'express';
 @UseGuards(JWTAuthGuard, CaslAbilityGuard)
 @ApiBearerAuth()
 export class ShipmentsController {
-    constructor(private readonly shipmentsService: ShipmentsService) {}
+    constructor(private readonly shipmentsService: ShipmentsService) { }
 
     @Post()
     @HttpCode(HttpStatus.CREATED)
@@ -132,10 +132,11 @@ export class ShipmentsController {
     async uploadDocument(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Body('documentType') documentType: string,
+        @Body('oldDocumentId') oldDocumentId: string | undefined,
         @UploadedFile() file: Express.Multer.File,
         @Req() req: Request,
     ) {
-        return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user);
+        return this.shipmentsService.processAndStoreDocument(id, documentType, file, (req as any)?.user, oldDocumentId);
     }
 
     @Delete(':id/documents/:docId')
@@ -302,6 +303,7 @@ export class ShipmentsController {
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
         @Param('docId', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) docId: string,
         @Body() body: any,
+        @Query('oldDocumentId') oldDocumentId: string | undefined,
         @Req() req: Request,
     ) {
         console.log('=================================================');
@@ -315,7 +317,10 @@ export class ShipmentsController {
         console.log(`Callback Payload:`, JSON.stringify(body, null, 2));
         console.log('=================================================');
 
-        return this.shipmentsService.handleMLCallback(id, docId, body);
+        return this.shipmentsService.handleMLCallback(id, docId, {
+            ...(body || {}),
+            oldDocumentId,
+        });
     }
 
     // ==================== VALIDATION ENDPOINTS ====================
