@@ -858,14 +858,13 @@ export class ShipmentsController {
         return this.shipmentsService.getPackagingInspectionFormData(shipmentId, productId, (req as any)?.user);
     }
 
-    @Get(':id/products/:productId/packaging-inspection-form/check')
+    @Get(':id/packaging-inspection-form/check')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Check if packaging inspection PDF already exists' })
     @ApiResponse({ status: 200, description: 'Returns whether PDF exists and download URL if available' })
     @CheckAbilities({ action: CaslAction.Read, subject: RbacSubjects.SHIPMENTS })
     async checkExistingPackagingInspectionPdf(
         @Param('id', new ParseUUIDPipe({ version: '4', errorHttpStatusCode: HttpStatus.BAD_REQUEST })) id: string,
-        @Param('productId', ParseUUIDPipe) productId: string,
         @Req() req: Request,
     ) {
         return this.shipmentsService.getExistingGeneratedPdf(id, 'Packaging inspection pdf', (req as any)?.user);

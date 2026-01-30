@@ -3639,13 +3639,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     async checkExistingPackagingInspectionPdf(): Promise<void> {
-        if (!this.id || !this.shipment?.productId) return;
+        if (!this.id) return;
 
         this.checkingPackagingInspectionPdf = true;
         try {
             const response = await firstValueFrom(
                 this.http.get<{ data: { exists: boolean; downloadUrl?: string } }>(
-                    `${APP_CONFIG.apiUrl}/shipments/${this.id}/products/${this.shipment.productId}/packaging-inspection-form/check`
+                    `${APP_CONFIG.apiUrl}/shipments/${this.id}/packaging-inspection-form/check`
                 )
             );
 
