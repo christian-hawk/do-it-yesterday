@@ -49,10 +49,10 @@ import { CountryISO, SearchCountryField, PhoneNumberFormat } from 'ngx-intl-tel-
                     Phone number is required
                 </small>
                 <small
-                    *ngIf="phoneFormSubmitted && phoneForm.controls.phone.errors?.['validatePhoneNumber']"
+                    *ngIf="(phoneFormSubmitted || phoneForm.controls.phone.dirty) && phoneForm.controls.phone.errors?.['validatePhoneNumber']"
                     class="text-rose-500 text-xs mt-1 block"
                 >
-                    Please enter a valid phone number
+                    Invalid phone number format
                 </small>
             </form>
 

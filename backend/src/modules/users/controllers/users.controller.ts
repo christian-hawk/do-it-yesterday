@@ -98,11 +98,12 @@ export class UsersController {
     async updateMe(
         @GetCurrentUser() user: UserBasicInfo,
         @Body() body: { firstName?: string; lastName?: string },
+        @Req() req: Request,
     ): Promise<UserResponseDto> {
         const updatedUser = await this.userService.updateUserProfile(user.id, {
             firstName: body.firstName,
             lastName: body.lastName,
-        });
+        }, req);
         return plainToInstance(UserResponseDto, updatedUser, {
             excludeExtraneousValues: true,
         });

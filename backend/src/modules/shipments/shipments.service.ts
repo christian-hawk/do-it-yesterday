@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Request } from 'express';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ShipmentsRepository } from './repositories/shipments.repository';
 import { LotsRepository } from './repositories/lots.repository';
@@ -340,12 +340,61 @@ export class ShipmentsService {
         const lots = await this.lotsRepository.find({ where: { shipmentId: id } as any });
         const allDocuments = await this.shipmentDocumentsRepository.find({ where: { shipmentId: id } as any });
 
+        // Get IDs of replaced documents to fetch their parsed fields
+        const replacedDocIds = allDocuments.filter((d) => d.replacedById).map((d) => d.id);
+
+        // Fetch parsed fields for replaced documents
+        let replacedDocFields: Record<string, Record<string, any>> = {};
+        if (replacedDocIds.length > 0) {
+            const fieldsRows: Array<any> = await this.shipmentDocumentsRepository.manager.query(
+                `SELECT document_id, field_key, COALESCE(accepted_value_text, value_text) as v_text,
+                        COALESCE(accepted_value_number, value_number) as v_num,
+                        COALESCE(accepted_value_boolean, value_boolean) as v_bool,
+                        COALESCE(accepted_value_date, value_date) as v_date
+                 FROM document_parsed_fields WHERE document_id = ANY($1)`,
+                [replacedDocIds],
+            );
+            for (const r of fieldsRows) {
+                if (!replacedDocFields[r.document_id]) {
+                    replacedDocFields[r.document_id] = {};
+                }
+                const val = r.v_text ?? r.v_num ?? r.v_bool ?? r.v_date ?? null;
+                replacedDocFields[r.document_id][r.field_key] = val;
+            }
+        }
+
+        // Build a map of document ID -> documents that it replaced (for showing previous versions)
+        const replacedDocsMap = new Map<string, any[]>();
+        for (const doc of allDocuments) {
+            if (doc.replacedById) {
+                if (!replacedDocsMap.has(doc.replacedById)) {
+                    replacedDocsMap.set(doc.replacedById, []);
+                }
+                replacedDocsMap.get(doc.replacedById)!.push({
+                    id: doc.id,
+                    type: doc.type,
+                    filename: doc.filename,
+                    createdAt: doc.createdAt,
+                    fields: replacedDocFields[doc.id] || {},
+                });
+            }
+        }
+
         // Filter out failed documents (upload failures or ML processing failures)
-        const documents = allDocuments.filter((doc: any) => {
-            // Include documents that are not failed
-            // parseStatus can be: 'Pending', 'Parsing', 'Parsed', 'Failed', 'Archived', or null
-            return doc.parseStatus !== 'Failed';
-        });
+        // Keep replaced documents in the list but mark them - they'll be filtered in frontend for Review Parsed Data
+        // but still visible in Overview for audit purposes
+        const documents = allDocuments
+            .filter((doc: any) => {
+                // Include documents that are not failed
+                // parseStatus can be: 'Pending', 'Parsing', 'Parsed', 'Failed', 'Archived', or null
+                return doc.parseStatus !== 'Failed';
+            })
+            .map((doc: any) => ({
+                ...doc,
+                replacedById: doc.replacedById || null, // Include replacedById for frontend filtering
+                // Include documents that this document replaced (for "View Previous Version" feature)
+                replacedDocuments: replacedDocsMap.get(doc.id) || undefined,
+            }));
 
         const assignees = await this.shipmentsRepository.getAssignees(id);
 
@@ -1677,6 +1726,49 @@ export class ShipmentsService {
         return data;
     }
 
+    /**
+     * Check if a PDF with the given name already exists in shipment_steps
+     * Returns the storage URI and signed download URL if found
+     */
+    async getExistingGeneratedPdf(
+        shipmentId: string,
+        pdfName: string,
+        user?: any,
+    ): Promise<{ exists: boolean; storageUri?: string; downloadUrl?: string; createdAt?: string }> {
+        if (user?.id && user?.role) {
+            const hasAccess = await this.canUserAccessShipment(CaslAction.Read, user, shipmentId);
+            if (!hasAccess) {
+                throw new ForbiddenException('You do not have access to this shipment');
+            }
+        }
+
+        const rows: Array<{
+            storage_uri: string | null;
+            created_at: string;
+        }> = await this.shipmentsRepository.manager.query(
+            `SELECT storage_uri, created_at
+             FROM shipment_steps
+             WHERE shipment_id = $1 AND name = $2 AND status = 'COMPLETED'
+             ORDER BY created_at DESC
+             LIMIT 1`,
+            [shipmentId, pdfName],
+        );
+
+        if (!rows || rows.length === 0 || !rows[0].storage_uri) {
+            return { exists: false };
+        }
+
+        const storageUri = rows[0].storage_uri;
+        const downloadUrl = await this.s3Service.getSignedDownloadUrl(storageUri, 3600);
+
+        return {
+            exists: true,
+            storageUri,
+            downloadUrl,
+            createdAt: rows[0].created_at,
+        };
+    }
+
     private async createShipmentStepForGeneratedPdf(options: {
         shipmentId: string;
         name: string;
@@ -1805,11 +1897,13 @@ export class ShipmentsService {
             );
         }
 
-        // Get all documents and their fields (excluding failed documents)
+        // Get all documents and their fields (excluding failed and replaced documents)
         const docs: Array<{ id: string; type: string; filename: string; confidence: number | null }> =
             await this.shipmentDocumentsRepository.manager.query(
                 `SELECT id, type, filename, confidence FROM shipment_documents
-                 WHERE shipment_id=$1 AND (parse_status IS NULL OR parse_status != 'Failed')
+                 WHERE shipment_id=$1
+                   AND (parse_status IS NULL OR parse_status != 'Failed')
+                   AND replaced_by_id IS NULL
                  ORDER BY created_at`,
                 [shipmentId],
             );
@@ -2027,14 +2121,46 @@ export class ShipmentsService {
             customerName = client[0]?.client_name || null;
         }
 
-        // Filter out failed documents
+        // Filter out failed documents and documents that have been replaced by newer versions
+        // Replaced documents (replaced_by_id IS NOT NULL) are kept for audit trail but excluded from Review Parsed Data
         const documents: Array<{ id: string; type: string; filename: string }> =
             await this.shipmentDocumentsRepository.manager.query(
                 `SELECT id, type, filename FROM shipment_documents
-                 WHERE shipment_id=$1 AND (parse_status IS NULL OR parse_status != 'Failed')
+                 WHERE shipment_id=$1
+                   AND (parse_status IS NULL OR parse_status != 'Failed')
+                   AND replaced_by_id IS NULL
                  ORDER BY created_at`,
                 [shipmentId],
             );
+
+        // Get replaced documents (old versions) for each current document
+        // These are documents where replaced_by_id points to one of our current documents
+        const replacedDocuments: Array<{ id: string; type: string; filename: string; replaced_by_id: string; created_at: Date }> =
+            await this.shipmentDocumentsRepository.manager.query(
+                `SELECT id, type, filename, replaced_by_id, created_at FROM shipment_documents
+                 WHERE shipment_id=$1
+                   AND replaced_by_id = ANY($2)
+                 ORDER BY created_at DESC`,
+                [shipmentId, documents.map((d) => d.id)],
+            );
+
+        // Build map of current doc ID -> replaced docs
+        const docIdToReplacedDocs = new Map<string, Array<{ id: string; type: string; filename: string; createdAt: Date }>>();
+        for (const rd of replacedDocuments) {
+            if (!docIdToReplacedDocs.has(rd.replaced_by_id)) {
+                docIdToReplacedDocs.set(rd.replaced_by_id, []);
+            }
+            docIdToReplacedDocs.get(rd.replaced_by_id)!.push({
+                id: rd.id,
+                type: rd.type,
+                filename: rd.filename,
+                createdAt: rd.created_at,
+            });
+        }
+
+        // Collect all document IDs (current + replaced) to fetch their fields/tables
+        const allDocIds = [...documents.map((d) => d.id), ...replacedDocuments.map((d) => d.id)];
+
         const fieldsRows: Array<any> = await this.shipmentDocumentsRepository.manager.query(
             `SELECT document_id, field_key, COALESCE(accepted_value_text, value_text) as v_text,
                     COALESCE(accepted_value_number, value_number) as v_num,
@@ -2042,11 +2168,11 @@ export class ShipmentsService {
                     COALESCE(accepted_value_date, value_date) as v_date
              FROM document_parsed_fields WHERE document_id = ANY($1)
              ORDER BY field_key ASC`,
-            [documents.map((d) => d.id)],
+            [allDocIds],
         );
         const tablesRows: Array<any> = await this.shipmentsRepository.manager.query(
             `SELECT document_id, name, rows FROM document_tables WHERE document_id = ANY($1)`,
-            [documents.map((d) => d.id)],
+            [allDocIds],
         );
 
         const docIdToFields = new Map<string, Record<string, any>>();
@@ -2088,12 +2214,24 @@ export class ShipmentsService {
         };
 
         for (const d of documents) {
+            // Build replaced documents with their fields/tables for viewing old versions
+            const replacedDocs = (docIdToReplacedDocs.get(d.id) || []).map((rd) => ({
+                id: rd.id,
+                type: rd.type,
+                filename: rd.filename,
+                createdAt: rd.createdAt,
+                fields: docIdToFields.get(rd.id) || {},
+                tables: docIdToTables.get(rd.id) || [],
+            }));
+
             const doc = {
                 id: d.id,
                 type: d.type,
                 filename: d.filename,
                 fields: docIdToFields.get(d.id) || {},
                 tables: docIdToTables.get(d.id) || [],
+                // Include replaced (old) documents for audit viewing
+                replacedDocuments: replacedDocs.length > 0 ? replacedDocs : undefined,
             };
             dispositionRecord.documents.push(doc);
 
@@ -2432,7 +2570,7 @@ export class ShipmentsService {
             await this.shipmentsRepository.manager.query(
                 `SELECT id, parse_status as "parseStatus", ml_job_id as "mlJobId"
                  FROM shipment_documents
-                 WHERE shipment_id = $1 AND deleted_at IS NULL`,
+                 WHERE shipment_id = $1 AND deleted_at IS NULL AND replaced_by_id IS NULL`,
                 [shipmentId],
             );
 
@@ -2862,6 +3000,44 @@ export class ShipmentsService {
 
         console.log('💾 Updating document provision for shipment:', shipmentId);
         console.log('📝 Data to save:', JSON.stringify(data, null, 2));
+
+        // Get current document provision to detect replaced documents
+        const currentProvision = await this.getDocumentProvision(shipmentId, user);
+
+        // Track documents that were replaced (old doc ID -> new doc ID)
+        const replacedDocuments: Array<{ oldDocId: string; newDocId: string }> = [];
+
+        if (currentProvision) {
+            // Find all keys ending in _document_id (snake_case, single document fields)
+            // The provision data uses snake_case keys like warehouse_receiving_report_document_id
+            const documentIdKeys = Object.keys(data).filter((key) => key.endsWith('_document_id'));
+
+            for (const key of documentIdKeys) {
+                const oldDocId = currentProvision[key];
+                const newDocId = data[key];
+
+                // If the document ID changed (old existed and new is different), mark as replaced
+                if (oldDocId && newDocId && oldDocId !== newDocId) {
+                    replacedDocuments.push({ oldDocId, newDocId });
+                    console.log(`📄 Document replaced: ${key} changed from ${oldDocId} to ${newDocId}`);
+                }
+            }
+
+            // Handle array fields like packaging_inspection_document_ids
+            // Note: For arrays, we track removals where a new document was uploaded in place
+            // This is more complex - for now we handle simple single-doc replacements
+        }
+
+        // Mark replaced documents in the database
+        for (const { oldDocId, newDocId } of replacedDocuments) {
+            await this.shipmentDocumentsRepository.manager.query(
+                `UPDATE shipment_documents
+                 SET replaced_by_id = $1, updated_at = now()
+                 WHERE id = $2 AND replaced_by_id IS NULL`,
+                [newDocId, oldDocId],
+            );
+            console.log(`✅ Marked document ${oldDocId} as replaced by ${newDocId}`);
+        }
 
         // Update the JSONB column
         await this.shipmentsRepository.manager.query(
@@ -4239,10 +4415,12 @@ export class ShipmentsService {
         }
 
         // Get all parsed documents (including those without extracted fields)
+        // Exclude replaced documents - they are kept for audit trail but not shown in comparison
         const allDocuments = await this.shipmentDocumentsRepository.find({
             where: {
                 shipmentId,
                 parseStatus: 'Parsed',
+                replacedById: IsNull(),
             },
             relations: ['fields'],
             order: { createdAt: 'DESC' },

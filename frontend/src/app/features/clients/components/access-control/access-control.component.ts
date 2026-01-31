@@ -13,6 +13,7 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { ClientRecordsService } from '@/app/core/services/client-records.service';
 import { UsersService, User } from '../../../../core/services/users.service';
 import { CanAccessDirective } from '@/app/shared/directives';
+import { UserRole, UserStatus } from '@qc/shared/enums';
 
 interface ClientRecord {
     id: string;
@@ -337,9 +338,11 @@ export class AccessControlComponent implements OnInit {
         this.loadingUsers.set(true);
         try {
             const users = await this.usersService.getAllUsers().toPromise();
-            // Filter out System Admins and QC Officers as they already have full access
-            const filteredUsers = (users || []).filter((user: User) => 
-                user.role !== 'System Administrator' && user.role !== 'Quality Control Officer'
+            // Filter out System Admins, QC Officers (they already have full access), and Blocked users
+            const filteredUsers = (users || []).filter((user: User) =>
+                user.role !== UserRole.SYSTEM_ADMIN &&
+                user.role !== UserRole.QC_OFFICER &&
+                user.status !== UserStatus.BLOCKED
             );
             this.users.set(filteredUsers.map((user: User) => ({
                 ...user,
