@@ -3889,21 +3889,21 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     async onProvisionStatusChange(fieldKey: string, value: string): Promise<void> {
         this.documentProvision[fieldKey] = value;
 
-
-        const isMutuallyExclusiveField =
-            fieldKey === 'packagingInspectionStatus' || fieldKey === 'physicalInspectionChecklistStatus';
-
-
-        if (value !== 'Yes' && !isMutuallyExclusiveField) {
-            const documentIdKey = fieldKey.replace('Status', 'DocumentId');
-            this.documentProvision[documentIdKey] = null;
-            this.pendingProvisionFiles[fieldKey] = null;
-        }
-
-
-        if (fieldKey === 'packagingInspectionStatus' && value !== 'Yes' && !isMutuallyExclusiveField) {
-            this.documentProvision.packagingInspectionDocumentIds = [];
-            delete this.multiImageUploads['packagingInspectionStatus'];
+        // Clear documents when value is not 'Yes'
+        if (value !== 'Yes') {
+            // Handle multi-image fields (packaging and physical inspection)
+            if (fieldKey === 'packagingInspectionStatus') {
+                this.documentProvision.packagingInspectionDocumentIds = [];
+                delete this.multiImageUploads['packagingInspectionStatus'];
+            } else if (fieldKey === 'physicalInspectionChecklistStatus') {
+                this.documentProvision.physicalInspectionChecklistDocumentIds = [];
+                delete this.multiImageUploads['physicalInspectionChecklistStatus'];
+            } else {
+                // Handle regular single-document fields
+                const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+                this.documentProvision[documentIdKey] = null;
+                this.pendingProvisionFiles[fieldKey] = null;
+            }
         }
 
         console.log('Current documentProvision state:', this.documentProvision);
