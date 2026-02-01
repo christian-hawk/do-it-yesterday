@@ -330,8 +330,16 @@ interface ShipmentDetail {
                                         icon="pi pi-file-pdf"
                                         severity="info"
                                         (click)="openPackagingInspectionDialog()"
+                                        [loading]="generatingPackagingInspection || checkingPackagingInspectionPdf"
+                                        styleClass="w-full"
+                                    />
+                                    <p-button
+                                        *ngIf="packagingInspectionPdfExists"
+                                        label="Download"
+                                        icon="pi pi-download"
+                                        (click)="downloadPackagingInspectionPdf()"
+                                        severity="info"
                                         [loading]="generatingPackagingInspection"
-                                        *canAccess="'read'" canAccessSubject="'products'"
                                         styleClass="w-full"
                                     />
                                 </div>
@@ -2951,6 +2959,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                     }
                 }
             });
+    }
+
+    downloadPackagingInspectionPdf(): void {
+        if (!this.packagingInspectionPdfUrl) return;
+        window.open(this.packagingInspectionPdfUrl, '_blank');
     }
 
     downloadDocument(docId: string, filename: string): void {
