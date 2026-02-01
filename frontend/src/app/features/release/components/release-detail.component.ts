@@ -36,7 +36,7 @@ interface DocumentDetail {
     isProcessing?: boolean;
     confidence?: number | null; // Document-level confidence (0-1 scale, average of all field confidences)
     parsedFields?: any[];
-    deviations?: any[];
+    tables?: any[];
     updatedAt?: string | Date; // When document was last updated
     createdAt?: string | Date; // When document was created
     uploadedAt?: string | Date;
