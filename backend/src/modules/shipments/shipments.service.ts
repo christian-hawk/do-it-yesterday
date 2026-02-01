@@ -3188,16 +3188,22 @@ export class ShipmentsService {
 
         // Check if ReceivingInspectionForm or CertificateOfAnalysis is uploaded and parsed
 
-        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
+        const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
         const validStatuses = ['Parsed', 'Completed', 'Reviewed'];
-        if (!receivingDoc || !receivingDoc.parseStatus || !validStatuses.includes(receivingDoc.parseStatus)) {
+        const hasRequiredDoc = (shipment.documents || []).some(
+            (doc: any) => acceptedDocTypes.includes(doc.type) && doc.parseStatus && validStatuses.includes(doc.parseStatus),
+        );
+        if (!hasRequiredDoc) {
             throw new BadRequestException(
-                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating sample request form',
+                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating test request form',
             );
         }
 
         // Get document_number from ReceivingInspectionForm
-        const documentNumberField = receivingDoc.fields?.find((f) => f.fieldKey === 'report_metadata.document_number');
+        const receivingInspectionDoc = shipment.documents?.find((doc: any) => doc.type === 'ReceivingInspectionForm');
+        const documentNumberField = receivingInspectionDoc?.fields?.find(
+            (f: any) => f.fieldKey === 'report_metadata.document_number',
+        );
         const documentNumber = documentNumberField?.acceptedValueText || documentNumberField?.valueText || 'N/A';
 
         // Get batch_lot_number from all shipment documents
@@ -4242,7 +4248,7 @@ export class ShipmentsService {
         });
 
 
-        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group');
+        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group' && doc.parseStatus === 'Parsed');
 
         this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
 

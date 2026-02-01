@@ -366,7 +366,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
     isFieldLocked(field: TemplateField): boolean {
         if (this.isConditionalSystemFieldName(field.name)) {
             const ctrl = this.form?.get(field.name);
-            return this.isMeaningfulValue(ctrl?.value);
+            return this.isMeaningfulValue(ctrl?.value) && !ctrl?.dirty;
         }
         return !!field.readonly;
     }
@@ -377,7 +377,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
         ['batchNumber', 'lotNumber'].forEach((name) => {
             const ctrl = this.form.get(name);
             if (!ctrl) return;
-            const shouldLock = this.isMeaningfulValue(ctrl.value);
+            const shouldLock = this.isMeaningfulValue(ctrl.value) && !ctrl.dirty;
             if (shouldLock) {
                 ctrl.disable({ emitEvent: false });
             } else {

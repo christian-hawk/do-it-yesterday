@@ -495,6 +495,44 @@ export class PackagingInspectionDialogComponent implements OnInit {
         return normalized.length > 0 && normalized !== 'N/A' && normalized !== 'NA';
     }
 
+    private resetLockedFields(): void {
+        this.lockedFields = {
+            receivingNumber: false,
+            brandProductNameStrength: false,
+            itemCode: false,
+            dinNpnPrimary: false,
+            dinNpnSecondary: false,
+            dinNpnInsert: false,
+            dinNpnFrenchInsert: false,
+            lotNumberPrimary: false,
+            lotNumberSecondary: false,
+            lotNumberInsert: false,
+            lotNumberFrenchInsert: false,
+            quantityAvailableForDisposition: false,
+        };
+
+        const lockableKeys: Array<keyof PackagingInspectionDialogComponent['lockedFields']> = [
+            'receivingNumber',
+            'brandProductNameStrength',
+            'itemCode',
+            'dinNpnPrimary',
+            'dinNpnSecondary',
+            'dinNpnInsert',
+            'dinNpnFrenchInsert',
+            'lotNumberPrimary',
+            'lotNumberSecondary',
+            'lotNumberInsert',
+            'lotNumberFrenchInsert',
+            'quantityAvailableForDisposition',
+        ];
+
+        lockableKeys.forEach((key) => {
+            const ctrl = this.form.get(key as string);
+            if (!ctrl) return;
+            ctrl.enable({ emitEvent: false });
+        });
+    }
+
     private loadClientUsers(): void {
         this.loadingClientUsers = true;
 
@@ -664,7 +702,7 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 next: (response) => {
                     const data = (response as any)?.data?.data ?? (response as any)?.data;
                     if (!data) {
-                        this.error = 'Failed to load packaging inspection form data';
+                        this.resetLockedFields();
                         return;
                     }
 
@@ -771,7 +809,8 @@ export class PackagingInspectionDialogComponent implements OnInit {
                 },
                 error: (err) => {
                     console.error('Error loading packaging inspection form data:', err);
-                    this.error = err?.error?.message || 'Failed to load packaging inspection form data';
+                    this.resetLockedFields();
+                    this.error = null;
                 },
                 complete: () => {
                     this.loadingFormData = false;

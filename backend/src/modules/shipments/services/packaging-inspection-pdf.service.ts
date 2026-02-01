@@ -272,15 +272,6 @@ export class PackagingInspectionPdfService {
             .andWhere('doc.mimeType = :groupType', { groupType: 'image/group' })
             .getMany();
 
-        if (physicalInspectionDocs.length === 0) {
-            throw new NotFoundException('No physical inspection photos found for this shipment');
-        }
-
-        const documentIds = physicalInspectionDocs.map((doc) => doc.id);
-        const parsedFields = await this.documentParsedFieldsRepository.find({
-            where: documentIds.map((id) => ({ documentId: id })),
-        });
-
         const shipmentDocs = await this.shipmentDocumentsRepository.find({
             where: { shipmentId } as any,
         });
@@ -288,18 +279,52 @@ export class PackagingInspectionPdfService {
         const shipmentParsedFields = await this.documentParsedFieldsRepository.find({
             where: shipmentDocIds.map((id) => ({ documentId: id })),
         });
-
-        const dinField = parsedFields.find((f) => f.fieldKey === 'din');
-        const npnField = parsedFields.find((f) => f.fieldKey === 'npn');
-        const dinNpn = dinField?.valueText || npnField?.valueText || 'N/A';
-
-        const lotNumberFields = shipmentParsedFields.filter(
+                const lotNumberFields = shipmentParsedFields.filter(
             (f) =>
-                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number' || f.fieldKey === 'product_information.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
         const lotNumbers = [...new Set(lotNumberFields.map((f) => f.acceptedValueText || f.valueText))].filter(Boolean);
         const lotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+
+        if (physicalInspectionDocs.length === 0) {
+            const today = new Date().toISOString().split('T')[0];
+
+            // No checklist and no photos available; allow manual entry with safe defaults.
+            return this.buildTemplateData(
+                product,
+                {
+                    receivingDate: today,
+                    receivingNumber,
+                    quantityReceived,
+                    damages: '0',
+                    sampleIncludingRetains: '0',
+                    dinNpnPrimary: 'N/A',
+                    lotNumberPrimary: lotNumber,
+                    expiryDatePrimary: 'N/A',
+                    primaryFrontLabelCode: 'N/A',
+                    primaryBackLabelCode: 'N/A',
+                },
+                {
+                    quantityReceived,
+                    dinNpn: 'N/A',
+                    lotNumber: lotNumber,
+                    expiryDate: 'N/A',
+                    labelCode: 'N/A',
+                    receivingNumber,
+                },
+            );
+        }
+
+        const documentIds = physicalInspectionDocs.map((doc) => doc.id);
+        const parsedFields = await this.documentParsedFieldsRepository.find({
+            where: documentIds.map((id) => ({ documentId: id })),
+        });
+
+
+        const dinField = parsedFields.find((f) => f.fieldKey === 'din');
+        const npnField = parsedFields.find((f) => f.fieldKey === 'npn');
+        const dinNpn = dinField?.valueText || npnField?.valueText || 'N/A';
 
         const expiryDateField = parsedFields.find((f) => f.fieldKey === 'expiry_date');
         const expiryDate = expiryDateField?.valueText || expiryDateField?.valueDate?.toString() || 'N/A';
@@ -386,15 +411,15 @@ export class PackagingInspectionPdfService {
             .andWhere('doc.mimeType = :groupType', { groupType: 'image/group' })
             .getMany();
 
-        if (physicalInspectionDocs.length === 0) {
-            throw new NotFoundException('No physical inspection photos found for this shipment');
-        }
-
         const documentIds = physicalInspectionDocs.map((doc) => doc.id);
-        this.logger.log('documentIds:', documentIds);
-        const parsedFields = await this.documentParsedFieldsRepository.find({
-            where: documentIds.map((id) => ({ documentId: id })),
-        });
+        if (documentIds.length > 0) {
+            this.logger.log('documentIds:', documentIds);
+        }
+        const parsedFields = documentIds.length
+            ? await this.documentParsedFieldsRepository.find({
+                where: documentIds.map((id) => ({ documentId: id })),
+            })
+            : [];
 
         const shipmentDocs = await this.shipmentDocumentsRepository.find({
             where: { shipmentId } as any,
@@ -410,7 +435,7 @@ export class PackagingInspectionPdfService {
 
         const lotNumberFields = shipmentParsedFields.filter(
             (f) =>
-                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number' || f.fieldKey === 'product_information.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
         const lotNumbers = [...new Set(lotNumberFields.map((f) => f.acceptedValueText || f.valueText))].filter(Boolean);

@@ -304,19 +304,7 @@ interface ShipmentDetail {
                                 <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col">
                                     <div class="flex-1 mb-3">
                                         <h4 class="font-semibold mb-1">Packaging Inspection Report</h4>
-                                        <p class="text-xs text-neutral-600 mb-2">Generate PDF packaging inspection report with photos</p>
-
-                                        <!-- Requirements -->
-                                        <div class="space-y-1">
-                                            <div class="flex items-center gap-1 text-xs">
-                                                <span [ngClass]="canGeneratePackagingInspection() ? 'text-green-600' : 'text-amber-600'">
-                                                    {{ canGeneratePackagingInspection() ? '✓' : '○' }}
-                                                </span>
-                                                <span [ngClass]="canGeneratePackagingInspection() ? 'text-green-700' : 'text-amber-700'">
-                                                    Provide either inspection photos OR QR-014 checklist
-                                                </span>
-                                            </div>
-                                        </div>
+                                        <p class="text-xs text-neutral-600 mb-2">Generate PDF packaging inspection report (upload documents or enter details manually)</p>
                                     </div>
                                     <p-button
                                         label="Generate"
@@ -324,7 +312,6 @@ interface ShipmentDetail {
                                         severity="info"
                                         (click)="openPackagingInspectionDialog()"
                                         [loading]="generatingPackagingInspection"
-                                        [disabled]="!canGeneratePackagingInspection()"
                                         *canAccess="'read'" canAccessSubject="'products'"
                                         styleClass="w-full"
                                     />
@@ -435,10 +422,6 @@ interface ShipmentDetail {
                                             <select class="border rounded px-3 py-2 text-sm"
                                                     [(ngModel)]="documentProvision[field.fieldKey]"
                                                     (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
-                                                    [disabled]="isProvisionMutuallyDisabled(field.fieldKey)"
-                                                    [ngClass]="{
-                                                        'bg-neutral-100 text-neutral-500 cursor-not-allowed': isProvisionMutuallyDisabled(field.fieldKey)
-                                                    }"
                                                     *canAccess="'update'" canAccessSubject="'shipments'">
                                                 <option value="Yes">Yes</option>
                                                 <option value="No">No</option>
@@ -500,20 +483,15 @@ interface ShipmentDetail {
                                                         View Parsed
                                                     </button>
 
-                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded text-xs"
-                                                           [ngClass]="{
-                                                               'opacity-50 cursor-not-allowed': isProvisionMutuallyDisabled(field.fieldKey),
-                                                               'cursor-pointer hover:bg-neutral-700': !isProvisionMutuallyDisabled(field.fieldKey)
-                                                           }"
-                                                           *canAccess="'update'" canAccessSubject="'shipments'">
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
                                                         Replace
-                                                        <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" [disabled]="isProvisionMutuallyDisabled(field.fieldKey)" />
+                                                        <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                     </label>
                                                     <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                         <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                 class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
                                                                 (click)="uploadProvisionDocument(field.fieldKey)"
-                                                                [disabled]="isProvisionMutuallyDisabled(field.fieldKey) || isProvisionDocumentUploading(field.fieldKey)">
+                                                                [disabled]="isProvisionDocumentUploading(field.fieldKey)">
                                                             <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
                                                             {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
                                                         </button>
@@ -522,18 +500,15 @@ interface ShipmentDetail {
                                                 <!-- No file uploaded yet -->
                                                 <ng-template #noFileUploadedDocs>
                                                     <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey)">
-                                                        <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
-                                                               [class.opacity-50]="isProvisionMutuallyDisabled(field.fieldKey)"
-                                                               [class.cursor-not-allowed]="isProvisionMutuallyDisabled(field.fieldKey)"
-                                                               *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
                                                             Choose File
-                                                            <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" [disabled]="isProvisionMutuallyDisabled(field.fieldKey)" />
+                                                            <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                         </label>
                                                         <span class="text-xs text-neutral-600 max-w-[120px] truncate">{{ pendingProvisionFiles[field.fieldKey]?.name || 'No file' }}</span>
                                                         <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                             <button class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-50 hover:bg-lime-700"
                                                                     (click)="uploadProvisionDocument(field.fieldKey)"
-                                                                    [disabled]="isProvisionMutuallyDisabled(field.fieldKey) || !pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
+                                                                    [disabled]="!pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
                                                                 <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
                                                                 {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
                                                             </button>
@@ -592,10 +567,6 @@ interface ShipmentDetail {
                                             <select class="border rounded px-3 py-2 text-sm"
                                                     [(ngModel)]="documentProvision[field.fieldKey]"
                                                     (change)="onProvisionStatusChange(field.fieldKey, documentProvision[field.fieldKey])"
-                                                    [disabled]="isProvisionMutuallyDisabled(field.fieldKey)"
-                                                    [ngClass]="{
-                                                        'bg-neutral-100 text-neutral-500 cursor-not-allowed': isProvisionMutuallyDisabled(field.fieldKey)
-                                                    }"
                                                     *canAccess="'update'" canAccessSubject="'shipments'">
                                                 <option value="Yes">Yes</option>
                                                 <option value="No">No</option>
@@ -612,20 +583,14 @@ interface ShipmentDetail {
                                                 <!-- Multi-Image Upload for Packaging Inspection -->
                                                 <ng-container *ngIf="field.multipleImages">
                                                     <!-- Upload Button -->
-                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded text-xs inline-block mb-2"
-                                                           [ngClass]="{
-                                                               'opacity-50 cursor-not-allowed': isProvisionMutuallyDisabled(field.fieldKey),
-                                                               'cursor-pointer hover:bg-neutral-700': !isProvisionMutuallyDisabled(field.fieldKey)
-                                                           }"
-                                                           *canAccess="'update'" canAccessSubject="'shipments'">
+                                                    <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700 inline-block mb-2" *canAccess="'update'" canAccessSubject="'shipments'">
                                                         <i class="pi pi-upload mr-1"></i>
                                                         Select Images
                                                         <input type="file" 
                                                                class="hidden" 
                                                                multiple
                                                                (change)="onMultipleImagesSelected($event, field.fieldKey)" 
-                                                               [accept]="field.acceptedFileTypes || 'image/png,image/jpeg,image/jpg'"
-                                                               [disabled]="isProvisionMutuallyDisabled(field.fieldKey)" />
+                                                               [accept]="field.acceptedFileTypes || 'image/png,image/jpeg,image/jpg'" />
                                                     </label>
 
                                                     <!-- Unified Images List (Uploading + Uploaded) -->
@@ -668,9 +633,8 @@ interface ShipmentDetail {
                                                             <ng-container *ngIf="image.showReplaceButton">
                                                                 <button *canAccess="'update'"
                                                                         canAccessSubject="'shipments'"
-                                                                        class="text-xs px-3 py-1 rounded bg-neutral-700 text-white hover:bg-neutral-800 transition-colors disabled:opacity-50"
-                                                                        (click)="removePackagingInspectionImage(image.id)"
-                                                                        [disabled]="isProvisionMutuallyDisabled(field.fieldKey)">
+                                                                        class="text-xs px-3 py-1 rounded bg-neutral-700 text-white hover:bg-neutral-800 transition-colors"
+                                                                        (click)="removePackagingInspectionImage(image.id)">
                                                                     Replace
                                                                 </button>
                                                             </ng-container>
@@ -706,20 +670,15 @@ interface ShipmentDetail {
                                                             {{ getProvisionDocumentStatus(field.fieldKey) }}
                                                         </span>
 
-                                                        <label class="bg-neutral-800 text-white px-3 py-1.5 rounded text-xs"
-                                                               [ngClass]="{
-                                                                   'opacity-50 cursor-not-allowed': isProvisionMutuallyDisabled(field.fieldKey),
-                                                                   'cursor-pointer hover:bg-neutral-700': !isProvisionMutuallyDisabled(field.fieldKey)
-                                                               }"
-                                                               *canAccess="'update'" canAccessSubject="'shipments'">
+                                                        <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
                                                             Replace
-                                                            <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" [disabled]="isProvisionMutuallyDisabled(field.fieldKey)" />
+                                                            <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                         </label>
                                                         <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                             <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                     class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
                                                                     (click)="uploadProvisionDocument(field.fieldKey)"
-                                                                    [disabled]="isProvisionMutuallyDisabled(field.fieldKey) || isProvisionDocumentUploading(field.fieldKey)">
+                                                                    [disabled]="isProvisionDocumentUploading(field.fieldKey)">
                                                                 <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
                                                                 {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
                                                             </button>
@@ -729,18 +688,15 @@ interface ShipmentDetail {
                                                     <!-- No file uploaded yet -->
                                                     <ng-template #noFileUploadedTesting>
                                                         <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey)">
-                                                            <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700"
-                                                                   [class.opacity-50]="isProvisionMutuallyDisabled(field.fieldKey)"
-                                                                   [class.cursor-not-allowed]="isProvisionMutuallyDisabled(field.fieldKey)"
-                                                                   *canAccess="'update'" canAccessSubject="'shipments'">
+                                                            <label class="bg-neutral-800 text-white px-3 py-1.5 rounded cursor-pointer text-xs hover:bg-neutral-700" *canAccess="'update'" canAccessSubject="'shipments'">
                                                                 Choose File
-                                                                <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" [disabled]="isProvisionMutuallyDisabled(field.fieldKey)" />
+                                                                <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                             </label>
                                                             <span class="text-xs text-neutral-600 max-w-[120px] truncate">{{ pendingProvisionFiles[field.fieldKey]?.name || 'No file' }}</span>
                                                             <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                                 <button class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs disabled:opacity-50 hover:bg-lime-700"
                                                                         (click)="uploadProvisionDocument(field.fieldKey)"
-                                                                        [disabled]="isProvisionMutuallyDisabled(field.fieldKey) || !pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
+                                                                        [disabled]="!pendingProvisionFiles[field.fieldKey] || isProvisionDocumentUploading(field.fieldKey)">
                                                                     <i class="pi pi-spin pi-spinner" *ngIf="isProvisionDocumentUploading(field.fieldKey)"></i>
                                                                     {{ isProvisionDocumentUploading(field.fieldKey) ? 'Uploading...' : 'Upload' }}
                                                                 </button>
@@ -2104,9 +2060,9 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         { label: 'Product Item Code', useProduct: true, productField: 'clientProductNumber', documentType: 'CertificateOfAnalysis', fieldKey: 'metadata.product_name' },
         { label: 'DIN/NPN?', useProduct: true, productField: 'dinNpn', isDINToggle: true, documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number' },
         { label: 'DIN/NPN#', useProduct: true, productField: 'dinNpn', documentType: 'BatchCertificate', fieldKey: 'regulatory_and_customer_information.marketing_authorization_number' },
-        { label: 'Lot#', documentType: 'BatchCertificate', fieldKey: 'product_information.batch_lot_number' },
-        { label: 'Fabricator', documentType: 'ReceivingInspectionForm', fieldKey: 'report_metadata.client_supplier_shipper' },
-        { label: 'Warehouse', documentType: 'BatchCertificate', fieldKey: 'manufacturer_information.manufacturer_address' }
+        { label: 'Lot#', searchAllDocs: true, fieldKeys: ['batch_lot_number', 'manufacturer_lot_number', 'lot_batch_number', 'lot_number'] },
+        { label: 'Fabricator', searchAllDocs: true, fieldKeys: ['fabricator_name', 'manufacturer_name'] },
+        { label: 'Warehouse', searchAllDocs: true, fieldKeys: ['manufacturer_address', 'site_address'] }
     ];
 
     documentsProvidedFields: ProvisionFieldConfig[] = [
@@ -3186,8 +3142,33 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return extractValue(field);
     }
 
+    /**
+     * Search for a field value across all documents using multiple possible field keys.
+     * Returns the first non-empty value found.
+     */
+    getFieldValueFromAllDocuments(fieldKeys: string[], extractValue: (field: any) => any = (f) => f.valueText || f.valueDate || f.valueNumber): string | null {
+        if (!this.shipment?.documents) return null;
 
-    getFieldValue(fieldConfig: { label: string; documentType: string; fieldKey: string; isDate?: boolean; isDINToggle?: boolean; isShipmentField?: boolean; useProduct?: boolean; productField?: string }): string | null {
+        // Iterate through all documents
+        for (const doc of this.shipment.documents) {
+            if (!doc?.parsedFields) continue;
+
+            // Check each possible field key
+            for (const fieldKey of fieldKeys) {
+                const field = doc.parsedFields.find((f: any) => f.fieldKey.includes(fieldKey));
+                if (field) {
+                    const value = extractValue(field);
+                    if (value) {
+                        return value;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    getFieldValue(fieldConfig: { label: string; documentType?: string; fieldKey?: string; fieldKeys?: string[]; searchAllDocs?: boolean; isDate?: boolean; isDINToggle?: boolean; isShipmentField?: boolean; useProduct?: boolean; productField?: string }): string | null {
         // Try to get value from linked product first (if configured)
         if (fieldConfig.useProduct && fieldConfig.productField && this.shipment?.product) {
             const product = this.shipment.product;
@@ -3224,27 +3205,49 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             }
         }
 
-        // Fallback to document parsed data
-        const value = this.getFieldValueFromDocument(fieldConfig.documentType, fieldConfig.fieldKey);
+        // If searchAllDocs is true, search across all documents with multiple field keys
+        if (fieldConfig.searchAllDocs && fieldConfig.fieldKeys) {
+            const value = this.getFieldValueFromAllDocuments(fieldConfig.fieldKeys);
 
-        if (value === null) return null;
 
-        if (fieldConfig.isDINToggle) {
-            return value ? 'DIN' : 'NPN';
-        }
+            if (value === null) return null;
 
-        if (fieldConfig.isDate) {
-            try {
-                const date = new Date(value);
-                return isNaN(date.getTime()) ? value : date.toLocaleDateString();
-            } catch {
-                return value;
+            if (fieldConfig.isDate) {
+                try {
+                    const date = new Date(value);
+                    return isNaN(date.getTime()) ? value : date.toLocaleDateString();
+                } catch {
+                    return value;
+                }
             }
+
+            return value;
         }
 
-        return value;
-    }
+        // Fallback to document parsed data (original behavior)
+        if (fieldConfig.documentType && fieldConfig.fieldKey) {
+            const value = this.getFieldValueFromDocument(fieldConfig.documentType, fieldConfig.fieldKey);
 
+            if (value === null) return null;
+
+            if (fieldConfig.isDINToggle) {
+                return value ? 'DIN' : 'NPN';
+            }
+
+            if (fieldConfig.isDate) {
+                try {
+                    const date = new Date(value);
+                    return isNaN(date.getTime()) ? value : date.toLocaleDateString();
+                } catch {
+                    return value;
+                }
+            }
+
+            return value;
+        }
+
+        return null;
+    }
     goToReviewTab(): void {
         // Switch to Review Parsed Data tab (index 1, since Documents tab is hidden)
         this.activeTabIndex = 1;
@@ -3486,9 +3489,8 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             this.dialogService.error('No shipment found', 'Error');
             return;
         }
-        const doc = this.shipment?.documents?.find((d: any) => d.type === 'BatchCertificate');
-        const batchField = doc?.parsedFields?.find((f: any) => f.fieldKey === 'product_information.batch_lot_number');
-        const batchNumber = batchField?.acceptedValueText || batchField?.valueText || 'N/A';
+        const batchFieldKeys = ['batch_lot_number', 'manufacturer_lot_number', 'lot_batch_number', 'lot_number'];
+        const batchNumber = this.getFieldValueFromAllDocuments(batchFieldKeys, (field) => field.acceptedValueText || field.valueText) || 'N/A';
 
 
 
@@ -3598,41 +3600,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 await this.dialogService.error(errorMessage, 'Generation Failed');
             }
         });
-    }
-
-    /**
-     * Check if packaging inspection button should be shown
-     * Visible when packaging_inspection_status is 'Yes' and we have inspection images
-     */
-    shouldShowPackagingInspectionButton(): boolean {
-        // Deprecated - now always shown in Step 3, just disabled when requirements not met
-        return this.canGeneratePackagingInspection();
-    }
-
-    hasPackagingInspectionPhotos(): boolean {
-        // Check if we have PhysicalInspectionPhoto documents
-        return this.shipment?.documents?.some(
-            (d: any) => d.type === 'PhysicalInspectionPhoto'
-        ) || false;
-    }
-
-    hasPhysicalInspectionChecklist(): boolean {
-        return this.shipment?.documents?.some((d: any) => d.type === 'PhysicalInspectionChecklist') || false;
-    }
-
-    canGeneratePackagingInspection(): boolean {
-        const photosSelected = this.documentProvision?.packagingInspectionStatus === 'Yes';
-        const checklistSelected = this.documentProvision?.physicalInspectionChecklistStatus === 'Yes';
-
-        if (photosSelected) {
-            return this.hasPackagingInspectionPhotos();
-        }
-
-        if (checklistSelected) {
-            return this.hasPhysicalInspectionChecklist();
-        }
-
-        return false;
     }
 
     /**
@@ -3966,9 +3933,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     onProvisionFileSelected(event: Event, fieldKey: string): void {
-        if (this.isProvisionMutuallyDisabled(fieldKey)) {
-            return;
-        }
         const input = event.target as HTMLInputElement;
         const file = input.files?.[0];
         if (file) {
@@ -3977,9 +3941,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     }
 
     async uploadProvisionDocument(fieldKey: string): Promise<void> {
-        if (this.isProvisionMutuallyDisabled(fieldKey)) {
-            return;
-        }
         const file = this.pendingProvisionFiles[fieldKey];
         if (!file) return;
 
@@ -4063,20 +4024,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             return status || 'N/A';
         }
         return field.staticValue || '—';
-    }
-
-    isProvisionMutuallyDisabled(fieldKey: string): boolean {
-        const packagingYes = this.documentProvision?.packagingInspectionStatus === 'Yes';
-        const checklistYes = this.documentProvision?.physicalInspectionChecklistStatus === 'Yes';
-        const currentYes = this.documentProvision?.[fieldKey] === 'Yes';
-
-        if (fieldKey === 'packagingInspectionStatus') {
-            return checklistYes && !currentYes;
-        }
-        if (fieldKey === 'physicalInspectionChecklistStatus') {
-            return packagingYes && !currentYes;
-        }
-        return false;
     }
 
     // Get document object for a provision field
@@ -4333,9 +4280,6 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     // ==================== MULTI-IMAGE UPLOAD METHODS ====================
 
     async onMultipleImagesSelected(event: Event, fieldKey: string): Promise<void> {
-        if (this.isProvisionMutuallyDisabled(fieldKey)) {
-            return;
-        }
         const input = event.target as HTMLInputElement;
         const files: File[] = Array.from(input.files || []);
 
