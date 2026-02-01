@@ -3991,13 +3991,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         // Clear documents when value is not 'Yes'
         if (value !== 'Yes') {
-            // Handle multi-image fields (packaging and physical inspection)
+            // Handle multi-image fields (packaging inspection only)
             if (fieldKey === 'packagingInspectionStatus') {
                 this.documentProvision.packagingInspectionDocumentIds = [];
                 delete this.multiImageUploads['packagingInspectionStatus'];
-            } else if (fieldKey === 'physicalInspectionChecklistStatus') {
-                this.documentProvision.physicalInspectionChecklistDocumentIds = [];
-                delete this.multiImageUploads['physicalInspectionChecklistStatus'];
             } else {
                 // Handle regular single-document fields
                 const documentIdKey = fieldKey.replace('Status', 'DocumentId');

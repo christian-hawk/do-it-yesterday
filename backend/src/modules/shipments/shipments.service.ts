@@ -1159,16 +1159,20 @@ export class ShipmentsService {
         }
 
         // Purge parsed fields and tables explicitly (soft-delete doesn't cascade in DB)
-        try {
-            await this.shipmentsRepository.manager.query(`DELETE FROM document_parsed_fields WHERE document_id = $1`, [documentId]);
-            await this.shipmentsRepository.manager.query(`DELETE FROM document_tables WHERE document_id = $1`, [documentId]);
-            await this.shipmentsRepository.manager.query(`DELETE FROM document_field_validations WHERE document_id = $1`, [documentId]);
-        } catch (e: any) {
-            this.logger.error(`Failed to purge extracted data for old document ${documentId}: ${e?.message || e}`);
-        }
+        // Wrap all operations in a transaction to ensure atomicity
+        await this.shipmentsRepository.manager.transaction(async (transactionalEntityManager) => {
+            await transactionalEntityManager.query(`DELETE FROM document_parsed_fields WHERE document_id = $1`, [
+                documentId,
+            ]);
+            await transactionalEntityManager.query(`DELETE FROM document_tables WHERE document_id = $1`, [documentId]);
+            await transactionalEntityManager.query(`DELETE FROM document_field_validations WHERE document_id = $1`, [
+                documentId,
+            ]);
 
-        // Soft delete the document record
-        await this.shipmentDocumentsRepository.softDelete(documentId);
+            // Soft delete the document record
+            await transactionalEntityManager.softDelete(this.shipmentDocumentsRepository.target, documentId);
+        });
+
         this.logger.log(`Replacement cleanup complete: purged + soft-deleted old document ${documentId}`);
     }
 
