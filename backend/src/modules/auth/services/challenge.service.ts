@@ -334,7 +334,7 @@ export class ChallengeService {
             return { authChallengeToken: token };
         }
 
-        const deviceVerificationRequired = this.configService.get<string>(ConfigKey.DEVICE_VERIFICATION_REQUIRED) === 'true';
+        const deviceVerificationRequired = !!this.configService.get(ConfigKey.DEVICE_VERIFICATION_REQUIRED);
 
         if (deviceVerificationRequired && !payload.deviceVerified && req) {
             const deviceInfo = await this.deviceService.handleDeviceVerification(userId, req);

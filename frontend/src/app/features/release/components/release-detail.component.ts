@@ -271,42 +271,61 @@ interface ShipmentDetail {
                                 <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col">
                                     <div class="flex-1 mb-3">
                                         <h4 class="font-semibold mb-1">Sample Request Form</h4>
-                                        <p class="text-xs text-neutral-600">Generate PDF sample request for products</p>
+                                        <p class="text-xs text-neutral-600">{{ sampleRequestPdfExists ? 'Download already generated PDF' : 'Generate PDF sample request for products' }}</p>
                                     </div>
                                     <p-button
+                                        *ngIf="!sampleRequestPdfExists"
                                         label="Generate"
                                         icon="pi pi-file-pdf"
                                         (click)="generateSampleRequestPDF()"
                                         severity="success"
-                                        [loading]="generatingSampleRequest"
+                                        [loading]="generatingSampleRequest || checkingSampleRequestPdf"
+                                        styleClass="w-full"
+                                    />
+                                    <p-button
+                                        *ngIf="sampleRequestPdfExists"
+                                        label="Download"
+                                        icon="pi pi-download"
+                                        (click)="downloadSampleRequestPdf()"
+                                        severity="success"
                                         styleClass="w-full"
                                     />
                                 </div>
 
                                 <!-- Generate Test Request -->
-                                <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col">
+                                <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col" *canAccess="'read'" canAccessSubject="'products'">
                                     <div class="flex-1 mb-3">
                                         <h4 class="font-semibold mb-1">Test Request Form</h4>
-                                        <p class="text-xs text-neutral-600">Generate PDF test request for lab testing</p>
+                                        <p class="text-xs text-neutral-600">{{ testRequestPdfExists ? 'Download already generated PDF' : 'Generate PDF test request for lab testing' }}</p>
                                     </div>
                                     <p-button
+                                        *ngIf="!testRequestPdfExists"
                                         label="Generate"
                                         icon="pi pi-file-pdf"
                                         severity="secondary"
                                         (click)="openGenerateTestRequestDialog()"
-                                        [loading]="generatingTestRequest"
-                                        *canAccess="'read'" canAccessSubject="'products'"
+                                        [loading]="generatingTestRequest || checkingTestRequestPdf"
+                                        styleClass="w-full"
+                                    />
+                                    <p-button
+                                        *ngIf="testRequestPdfExists"
+                                        label="Download"
+                                        icon="pi pi-download"
+                                        (click)="downloadTestRequestPdf()"
+                                        severity="secondary"
+                                        [outlined]="true"
                                         styleClass="w-full"
                                     />
                                 </div>
 
                                 <!-- Generate Packaging Inspection Report -->
-                                <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col">
+                                <div class="border-1 border-neutral-200 rounded-lg p-4 flex flex-col" *canAccess="'read'" canAccessSubject="'products'">
                                     <div class="flex-1 mb-3">
                                         <h4 class="font-semibold mb-1">Packaging Inspection Report</h4>
                                         <p class="text-xs text-neutral-600 mb-2">Generate PDF packaging inspection report (upload documents or enter details manually)</p>
                                     </div>
                                     <p-button
+                                        *ngIf="!packagingInspectionPdfExists"
                                         label="Generate"
                                         icon="pi pi-file-pdf"
                                         severity="info"
@@ -1924,14 +1943,23 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Sample Request generation
     generatingSampleRequest = false;
+    sampleRequestPdfExists = false;
+    sampleRequestPdfUrl: string | null = null;
+    checkingSampleRequestPdf = false;
 
     // Test Request generation
     generatingTestRequest = false;
+    testRequestPdfExists = false;
+    testRequestPdfUrl: string | null = null;
+    checkingTestRequestPdf = false;
     // Overview PDF export
     isExportingOverview = false;
 
     // Packaging Inspection generation
     generatingPackagingInspection = false;
+    packagingInspectionPdfExists = false;
+    packagingInspectionPdfUrl: string | null = null;
+    checkingPackagingInspectionPdf = false;
 
     // Tab management
     activeTabIndex: number = 0;
@@ -3430,6 +3458,34 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return details.length > 0 ? details.join('; ') : 'N/A';
     }
 
+    async checkExistingSampleRequestPdf(): Promise<void> {
+        if (!this.id) return;
+
+        this.checkingSampleRequestPdf = true;
+        try {
+            const response = await firstValueFrom(
+                this.http.get<{ data: { exists: boolean; downloadUrl?: string } }>(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.id}/sample-request-form/check`
+                )
+            );
+
+            this.sampleRequestPdfExists = response?.data?.exists || false;
+            this.sampleRequestPdfUrl = response?.data?.downloadUrl || null;
+        } catch (error) {
+            console.error('Error checking existing sample request PDF:', error);
+            this.sampleRequestPdfExists = false;
+            this.sampleRequestPdfUrl = null;
+        } finally {
+            this.checkingSampleRequestPdf = false;
+        }
+    }
+
+    downloadSampleRequestPdf(): void {
+        if (!this.sampleRequestPdfUrl) return;
+
+        window.open(this.sampleRequestPdfUrl, '_blank');
+    }
+
     generateSampleRequestPDF(): void {
         if (!this.shipment?.id) return;
 
@@ -3437,18 +3493,20 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         const dialogRef = this.primeDialogService.open(GenerateSampleRequestDialogComponent, {
             header: 'Generate Sample Request Form',
-            width: '1100px',
+            width: '900px',
             contentStyle: { 'max-height': '85vh', overflow: 'auto' },
             modal: true,
             maskStyleClass: 'qc-dialog-overlay',
             data: {
                 shipmentId: this.shipment.id,
             },
+            dismissableMask: false,
         });
 
         dialogRef.onClose.subscribe({
-            next: () => {
+            next: async () => {
                 this.generatingSampleRequest = false;
+                await this.checkExistingSampleRequestPdf();
             },
         });
     }
@@ -3484,6 +3542,34 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return providedCount >= requiredMinimum;
     }
 
+    async checkExistingTestRequestPdf(): Promise<void> {
+        if (!this.id) return;
+
+        this.checkingTestRequestPdf = true;
+        try {
+            const response = await firstValueFrom(
+                this.http.get<{ data: { exists: boolean; downloadUrl?: string } }>(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.id}/test-request-form/check`
+                )
+            );
+
+            this.testRequestPdfExists = response?.data?.exists || false;
+            this.testRequestPdfUrl = response?.data?.downloadUrl || null;
+        } catch (error) {
+            console.error('Error checking existing test request PDF:', error);
+            this.testRequestPdfExists = false;
+            this.testRequestPdfUrl = null;
+        } finally {
+            this.checkingTestRequestPdf = false;
+        }
+    }
+
+    downloadTestRequestPdf(): void {
+        if (!this.testRequestPdfUrl) return;
+
+        window.open(this.testRequestPdfUrl, '_blank');
+    }
+
     openGenerateTestRequestDialog(): void {
         if (!this.shipment?.id) {
             this.dialogService.error('No shipment found', 'Error');
@@ -3497,7 +3583,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         // Use new dynamic template-based dialog
         const dialogRef = this.primeDialogService.open(DynamicTestRequestDialogComponent, {
             header: 'Generate Test Request',
-            width: '700px',
+            width: '900px',
             contentStyle: { 'max-height': '80vh', overflow: 'auto' },
             data: {
                 shipmentId: this.shipment.id,
@@ -3507,10 +3593,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             dismissableMask: false,
         });
 
-        dialogRef.onClose.subscribe((result: boolean) => {
+        dialogRef.onClose.subscribe(async (result: boolean) => {
             if (result) {
                 this.dialogService.success('Test Request PDF generated successfully', 'Success');
             }
+            await this.checkExistingTestRequestPdf();
         });
     }
     exportOverviewPDF(): void {
@@ -3621,7 +3708,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             dismissableMask: false,
         });
 
-        dialogRef.onClose.subscribe((result: boolean) => {
+        dialogRef.onClose.subscribe(async (result: boolean) => {
             if (result) {
                 this.dialogService.success('Packaging Inspection PDF generated successfully', 'Success');
             }

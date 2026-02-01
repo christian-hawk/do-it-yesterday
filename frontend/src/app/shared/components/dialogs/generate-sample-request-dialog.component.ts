@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReactiveFormsModule, FormArray, FormBuilder, FormGroup } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { PdfViewerModule } from 'ng2-pdf-viewer';
 import { HttpClient } from '@angular/common/http';
 import { ButtonModule } from 'primeng/button';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
@@ -39,9 +39,9 @@ interface ClientUserOption {
 @Component({
     selector: 'qc-generate-sample-request-dialog',
     standalone: true,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule, MultiSelectModule],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, Textarea, DropdownModule, MultiSelectModule, PdfViewerModule],
     template: `
-        <div class="space-y-4" style="min-width: 980px; max-width: 1200px;">
+        <div class="space-y-4" style="min-width: 800px; max-width: 1200px;">
             <div *ngIf="loading" class="text-center py-8">
                 <i class="pi pi-spin pi-spinner text-3xl text-blue-500"></i>
                 <p class="mt-2 text-gray-600">Loading sample request data...</p>
@@ -54,7 +54,13 @@ interface ClientUserOption {
             <ng-container *ngIf="pdfPreviewUrl; else editState">
                 <div class="border border-gray-200 rounded-lg overflow-hidden">
                     <div style="height: 80vh;">
-                        <iframe [src]="pdfPreviewUrl" style="width: 100%; height: 100%; border: 0;"></iframe>
+                        <pdf-viewer
+                            [src]="pdfPreviewUrl"
+                            [render-text]="true"
+                            [original-size]="false"
+                            [autoresize]="true"
+                            style="display: block; width: 100%; height: 100%;"
+                        ></pdf-viewer>
                     </div>
                 </div>
 
@@ -265,9 +271,8 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     private readonly shipmentService = inject(ShipmentService);
     private readonly clientRecordsService = inject(ClientRecordsService);
     private readonly fb = inject(FormBuilder);
+    private readonly dialogRef = inject(DynamicDialogRef);
     private readonly config = inject(DynamicDialogConfig);
-    private readonly ref = inject(DynamicDialogRef);
-    private readonly sanitizer = inject(DomSanitizer);
 
     shipmentId = '';
     clientRecordId: string | null = null;
@@ -281,7 +286,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     form!: FormGroup;
 
     pdfBlob: Blob | null = null;
-    pdfPreviewUrl: SafeResourceUrl | null = null;
+    pdfPreviewUrl: string | null = null;
     private previewObjectUrl: string | null = null;
 
     emailMessage = '';
@@ -351,7 +356,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             globalThis.URL.revokeObjectURL(url);
 
             setTimeout(() => {
-                this.ref.close(true);
+                this.dialogRef.close(true);
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for download:', err);
@@ -382,7 +387,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                 messageBody: this.emailMessage,
             });
             setTimeout(() => {
-                this.ref.close(true);
+                this.dialogRef.close(true);
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for email:', err);
@@ -568,7 +573,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
         try {
             const warehouses = await new Promise<any[]>((resolve) => {
                 this.clientRecordsService.getWarehouseDetails(this.clientRecordId as string).subscribe({
-                    next: (res) => resolve(res || []),
+                    next: (res: any) => resolve(res || []),
                     error: () => resolve([]),
                 });
             });
@@ -588,7 +593,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                     const role = c?.roleDescription ? ` - ${c.roleDescription}` : '';
                     const fullName = c?.fullName || email;
                     options.push({
-                        label: `${fullName}${role} (${warehouseName})`,
+                        label: `${fullName}${role}(${warehouseName})`,
                         value: email,
                     });
                 }
@@ -671,7 +676,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
         this.cleanupPreviewUrl();
         this.pdfBlob = blob;
         this.previewObjectUrl = globalThis.URL.createObjectURL(blob);
-        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.previewObjectUrl + '#toolbar=0');
+        this.pdfPreviewUrl = this.previewObjectUrl;
     }
 
     private cleanupPreviewUrl(): void {
@@ -683,6 +688,6 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     }
 
     onCancel(): void {
-        this.ref.close(false);
+        this.dialogRef.close(false);
     }
 }
