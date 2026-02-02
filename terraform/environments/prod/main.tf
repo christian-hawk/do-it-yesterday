@@ -427,7 +427,7 @@ module "ecs" {
         { name = "PASSWORD_HISTORY_LIMIT", value = "10" },
         { name = "PASSWORD_EXPIRATION_DAYS", value = "90" },
         { name = "MAX_FAILED_LOGIN_ATTEMPTS", value = "10" },
-        { name = "DEBUG", value = "true" },
+        { name = "DEBUG", value = "false" },
         { name = "LOOPS_API_KEY", value = local.secrets["LOOPS_API_KEY"] },
         { name = "TWILIO_ACCOUNT_SID", value = local.secrets["TWILIO_ACCOUNT_SID"] },
         { name = "TWILIO_AUTH_TOKEN", value = local.secrets["TWILIO_AUTH_TOKEN"] },
