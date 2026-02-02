@@ -4,6 +4,9 @@ import { AppModule } from './app.module';
 import { ValidationPipe, ClassSerializerInterceptor } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ResponseTransformInterceptor } from '@qc/modules/common/interceptors/response-transform.interceptor';
+import { NullByteSanitizerInterceptor } from '@qc/modules/common/interceptors/null-byte-sanitizer.interceptor';
+import { StripRateLimitHeadersInterceptor } from '@qc/modules/common/interceptors/strip-ratelimit-headers.interceptor';
+import { SanitizedNotFoundFilter } from '@qc/modules/common/filters/sanitized-not-found.filter';
 import { ConfigService } from '@nestjs/config';
 import { ConfigKey } from './core/enums';
 import express from 'express';
@@ -14,6 +17,7 @@ async function bootstrap() {
 
     const expressApp = app.getHttpAdapter().getInstance() as express.Application;
     expressApp.set('trust proxy', true);
+    expressApp.disable('x-powered-by');
 
     // Add security headers including HSTS
     expressApp.use((req, res, next) => {
@@ -31,11 +35,17 @@ async function bootstrap() {
         const isDevelopment = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'dev';
 
         // Get allowed frontend origins for CSP
-        const allowedOrigins = process.env.CORS_ORIGIN?.split(',') || [
-            'https://dev-qc-frontend.onteammateai.com',
-            'https://staging-qc-frontend.onteammateai.com',
-            'http://localhost:4200',
-        ];
+        const defaultOrigins = isDevelopment
+            ? [
+                  'https://dev-qc-frontend.onteammateai.com',
+                  'https://staging-qc-frontend.onteammateai.com',
+                  'http://localhost:4200',
+              ]
+            : [
+                  'https://dev-qc-frontend.onteammateai.com',
+                  'https://staging-qc-frontend.onteammateai.com',
+              ];
+        const allowedOrigins = process.env.CORS_ORIGIN?.split(',') || defaultOrigins;
 
         // Build connect-src directive that includes allowed origins
         const connectSrc = `connect-src 'self' ${allowedOrigins.join(' ')} wss: https:`;
@@ -70,12 +80,19 @@ async function bootstrap() {
         next();
     });
 
+    const isDevEnv = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'dev';
+    const corsDefaultOrigins = isDevEnv
+        ? [
+              'https://dev-qc-frontend.onteammateai.com',
+              'https://staging-qc-frontend.onteammateai.com',
+              'http://localhost:4200',
+          ]
+        : [
+              'https://dev-qc-frontend.onteammateai.com',
+              'https://staging-qc-frontend.onteammateai.com',
+          ];
     app.enableCors({
-        origin: process.env.CORS_ORIGIN?.split(',') || [
-            'https://dev-qc-frontend.onteammateai.com',
-            'https://staging-qc-frontend.onteammateai.com',
-            'http://localhost:4200',
-        ],
+        origin: process.env.CORS_ORIGIN?.split(',') || corsDefaultOrigins,
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
         credentials: true,
     });
@@ -97,15 +114,19 @@ async function bootstrap() {
     const clsService = app.get(ClsService);
     app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
     app.useGlobalInterceptors(new ResponseTransformInterceptor(clsService));
+    app.useGlobalInterceptors(new NullByteSanitizerInterceptor());
+    app.useGlobalInterceptors(new StripRateLimitHeadersInterceptor());
+    app.useGlobalFilters(new SanitizedNotFoundFilter());
 
-    const swaggerConfig = new DocumentBuilder().setTitle('Q&C API').setDescription('').setVersion('1.0').build();
-
-    const document = SwaggerModule.createDocument(app, swaggerConfig);
-    SwaggerModule.setup('api-docs', app, document, {
-        jsonDocumentUrl: 'api-docs/json',
-        explorer: true,
-        customSiteTitle: 'Q&C API Documentation',
-    });
+    if (process.env.NODE_ENV !== 'production') {
+        const swaggerConfig = new DocumentBuilder().setTitle('Q&C API').setDescription('').setVersion('1.0').build();
+        const document = SwaggerModule.createDocument(app, swaggerConfig);
+        SwaggerModule.setup('api-docs', app, document, {
+            jsonDocumentUrl: 'api-docs/json',
+            explorer: true,
+            customSiteTitle: 'Q&C API Documentation',
+        });
+    }
 
     const port = process.env.PORT ?? 3000;
     const host = process.env.HOST === 'localhost' ? '127.0.0.1' : (process.env.HOST ?? '0.0.0.0');
@@ -113,7 +134,9 @@ async function bootstrap() {
 
     const displayHost = process.env.HOST === 'localhost' ? 'localhost' : host;
     console.log(`Application is running on: http://${displayHost}:${port}`);
-    console.log(`Swagger documentation available at: http://${displayHost}:${port}/api-docs`);
+    if (process.env.NODE_ENV !== 'production') {
+        console.log(`Swagger documentation available at: http://${displayHost}:${port}/api-docs`);
+    }
 }
 
 bootstrap().catch((error) => {

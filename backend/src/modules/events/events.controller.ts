@@ -13,7 +13,7 @@ export class EventsController {
 
     @Sse('stream')
     streamEvents(): Observable<MessageEvent> {
-        if (!this.configService.get<string>(ConfigKey.DEBUG)) {
+        if (this.configService.get<string>(ConfigKey.DEBUG) !== 'true') {
             throw new ForbiddenException();
         }
         return this.eventsService.getEventStream().pipe(
