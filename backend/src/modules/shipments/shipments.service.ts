@@ -4395,11 +4395,12 @@ export class ShipmentsService {
             where: {
                 shipmentId,
                 type: 'PhysicalInspectionPhoto',
+                deletedAt: null,
             } as any,
         });
 
 
-        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group' && doc.parseStatus === 'Parsed');
+        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group' && doc.deletedAt === null);
 
         this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
 
@@ -4409,7 +4410,7 @@ export class ShipmentsService {
         }
 
         // Check if all are parsed
-        const allParsed = individualDocs.every((doc: any) => doc.parseStatus === 'Parsed');
+        const allParsed = individualDocs.every((doc: any) => doc.parseStatus === 'Parsed' && doc.deletedAt === null);
 
         if (!allParsed) {
             const parsedCount = individualDocs.filter((doc: any) => doc.parseStatus === 'Parsed').length;
@@ -4422,31 +4423,46 @@ export class ShipmentsService {
         // Check if grouped document already exists
         const existingGroupedDoc = documentsInGroup.find((doc: any) => doc.mimeType === 'image/group');
 
-        if (existingGroupedDoc) {
-            this.logger.log(`Grouped document already exists for shipment ${shipmentId}: ${existingGroupedDoc.id}`);
-            return;
-        }
-
         // Aggregate data from all individual documents (only din, npn, expiry_date, label_code)
         const aggregatedFields = await this.aggregatePackagingInspectionFields(individualDocs.map((d: any) => d.id));
 
-        // Create grouped document in shipment_documents table
-        const groupedDocument = this.shipmentDocumentsRepository.create({
-            shipmentId,
-            type: 'PhysicalInspectionPhoto',
-            filename: `Package Inspection (${individualDocs.length} images)`,
-            mimeType: 'image/group',
-            storageUri: null,
-            parseStatus: 'Parsed',
-            uploadedAt: new Date(),
-        } as any);
 
-        const savedGroupedDoc = await this.shipmentDocumentsRepository.save(groupedDocument);
-        const groupedDocId = (savedGroupedDoc as any).id;
-        this.logger.log(`Created grouped document: ${groupedDocId}`);
+        const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
+
+        let groupedDocId: string;
+        if (existingGroupedDoc) {
+            groupedDocId = (existingGroupedDoc as any).id;
+            this.logger.log(`Grouped document already exists for shipment ${shipmentId}: ${groupedDocId}. Updating it.`);
+
+            await this.shipmentDocumentsRepository.update(
+                { id: groupedDocId } as any,
+                {
+                    filename: `Package Inspection (${individualDocs.length} images)`,
+                    parseStatus: 'Parsed',
+                    uploadedAt: new Date(),
+                } as any,
+            );
+
+            await fieldsRepo.delete({ documentId: groupedDocId } as any);
+            this.logger.log(`Cleared existing parsed fields for grouped document ${groupedDocId}`);
+        } else {
+            // Create grouped document in shipment_documents table
+            const groupedDocument = this.shipmentDocumentsRepository.create({
+                shipmentId,
+                type: 'PhysicalInspectionPhoto',
+                filename: `Package Inspection (${individualDocs.length} images)`,
+                mimeType: 'image/group',
+                storageUri: null,
+                parseStatus: 'Parsed',
+                uploadedAt: new Date(),
+            } as any);
+
+            const savedGroupedDoc = await this.shipmentDocumentsRepository.save(groupedDocument);
+            groupedDocId = (savedGroupedDoc as any).id;
+            this.logger.log(`Created grouped document: ${groupedDocId}`);
+        }
 
         // Insert aggregated fields into document_parsed_fields
-        const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
 
         for (const field of aggregatedFields) {
             const parsedField = fieldsRepo.create({
