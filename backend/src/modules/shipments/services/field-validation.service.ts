@@ -71,6 +71,126 @@ export class FieldValidationService {
         return { document, shipment, error: null };
     }
 
+    async validateManufacturingDateMatch(
+        documentId: string,
+        manufacturingDate: Date | string,
+        options?: ValidationOptions,
+    ): Promise<ValidationResult> {
+        const { shipment, error } = await this.getShipmentAndDocument(documentId);
+
+        if (error || !shipment) {
+            return this.createErrorResult('manufacturing_date', error || 'Shipment not found');
+        }
+
+        const manufacturingDateStr = String(manufacturingDate);
+        const multipleValueWarning = this.createMultipleValueWarning('manufacturing_date', manufacturingDateStr);
+
+        try {
+            const bcFields = await this.shipmentsRepo.manager.query(
+                `SELECT dpf.field_key, dpf.value_date, dpf.value_text
+                 FROM document_parsed_fields dpf
+                 JOIN shipment_documents sd ON sd.id = dpf.document_id
+                 WHERE sd.shipment_id = $1
+                   AND sd.type IN ('BatchCertificate')
+                   AND dpf.field_key IN ('product_information.manufacturing_date')
+                   AND (dpf.value_date IS NOT NULL OR dpf.value_text IS NOT NULL)`,
+                [shipment.id],
+            );
+
+            if (!bcFields || bcFields.length === 0) {
+                return {
+                    isValid: false,
+                    confidence: 'low',
+                    issues: [
+                        {
+                            severity: 'warning',
+                            field: 'manufacturing_date',
+                            message: 'No manufacturing date found in BatchCertificate to compare against',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Ensure BatchCertificate contains manufacturing date information'],
+                };
+            }
+
+            const providedDate = new Date(manufacturingDate);
+            if (Number.isNaN(providedDate.getTime())) {
+                return {
+                    isValid: false,
+                    confidence: 'high',
+                    issues: [
+                        {
+                            severity: 'error',
+                            field: 'manufacturing_date',
+                            message: 'Invalid manufacturing date format',
+                            autoFixable: false,
+                        },
+                        ...(multipleValueWarning ? [multipleValueWarning] : []),
+                    ],
+                    suggestions: ['Provide a valid date format'],
+                };
+            }
+
+            const issues: ValidationIssue[] = [];
+            let hasMatch = false;
+
+            for (const field of bcFields) {
+                const parsedDate = field.value_date || field.value_text;
+                if (!parsedDate) continue;
+
+                const referenceDate = new Date(parsedDate);
+                if (Number.isNaN(referenceDate.getTime())) {
+                    this.logger.warn(`Invalid manufacturing date format in BatchCertificate: ${parsedDate}`);
+                    continue;
+                }
+
+                const providedDateOnly = new Date(providedDate.toISOString().split('T')[0]);
+                const referenceDateOnly = new Date(referenceDate.toISOString().split('T')[0]);
+
+                if (providedDateOnly.getTime() === referenceDateOnly.getTime()) {
+                    hasMatch = true;
+                    break;
+                }
+
+                const diffTime = Math.abs(providedDateOnly.getTime() - referenceDateOnly.getTime());
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                issues.push({
+                    severity: diffDays <= 7 ? 'warning' : 'error',
+                    field: 'manufacturing_date',
+                    message: `Manufacturing date mismatch: provided ${providedDate.toISOString().split('T')[0]}, but BatchCertificate shows ${referenceDate.toISOString().split('T')[0]} (${diffDays} days difference)`,
+                    expected: referenceDate.toISOString().split('T')[0],
+                    actual: providedDate.toISOString().split('T')[0],
+                    autoFixable: false,
+                });
+            }
+
+            if (multipleValueWarning) {
+                issues.push(multipleValueWarning);
+            }
+
+            if (hasMatch) {
+                return {
+                    isValid: true,
+                    confidence: 'high',
+                    issues: multipleValueWarning ? [multipleValueWarning] : [],
+                    suggestions: [],
+                };
+            }
+
+            return {
+                isValid: false,
+                confidence: 'high',
+                issues,
+                suggestions: ['Verify the manufacturing date matches the information in BatchCertificate'],
+            };
+        } catch (err) {
+            this.logger.error(`Error validating manufacturing date: ${err.message}`, err.stack);
+            return this.createErrorResult('manufacturing_date', `Validation error: ${err.message}`);
+        }
+    }
+
     /**
      * Validate a single field value against expected data
      */
@@ -100,6 +220,10 @@ export class FieldValidationService {
 
             case ValidationType.EXPIRY_DATE_CALCULATION:
                 result = await this.validateExpiryCalculation(documentId, fieldValue, options);
+                break;
+
+            case ValidationType.MANUFACTURING_DATE_MATCH:
+                result = await this.validateManufacturingDateMatch(documentId, fieldValue, options);
                 break;
 
             case ValidationType.DIN_NPN_MATCH:
