@@ -39,6 +39,7 @@ export enum ValidationType {
     FABRICATOR_MATCH = 'fabricator_match',
     BATCH_SIZE_MATCH = 'batch_size_match',
     EXPIRY_DATE_CALCULATION = 'expiry_date_calculation',
+    MANUFACTURING_DATE_MATCH = 'manufacturing_date_match',
     DIN_NPN_MATCH = 'din_npn_match',
     WAREHOUSE_APPROVAL = 'warehouse_approval',
     TESTING_REQUIREMENTS = 'testing_requirements',

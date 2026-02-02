@@ -1101,6 +1101,16 @@ interface ShipmentDetail {
                                         <div>
                                             <div class="flex items-center gap-2">
                                                 <div class="font-semibold text-base">{{ d.type }}</div>
+                                                <!-- Confidence score badge -->
+                                                <span class="text-xs px-2 py-0.5 rounded-full font-bold" *ngIf="d.confidence !== null && d.confidence !== undefined"
+                                                      [ngClass]="{
+                                                          'bg-green-100 text-green-800': (d.confidence * 100) >= 80,
+                                                          'bg-yellow-100 text-yellow-800': (d.confidence * 100) >= 60 && (d.confidence * 100) < 80,
+                                                          'bg-orange-100 text-orange-800': (d.confidence * 100) >= 40 && (d.confidence * 100) < 60,
+                                                          'bg-red-100 text-red-800': (d.confidence * 100) < 40
+                                                      }">
+                                                    {{ (d.confidence * 100).toFixed(0) }}% confidence
+                                                </span>
                                                 <!-- Processing status badge -->
                                                 <span class="text-xs px-2 py-1 rounded-full font-medium flex items-center gap-1" *ngIf="d.isProcessing"
                                                       style="background-color: #3b82f6; color: white;">
@@ -1248,6 +1258,14 @@ interface ShipmentDetail {
                                                     placeholder="Enter value..."
                                                 />
 
+                                                <span
+                                                    *ngIf="f.confidence !== null && f.confidence !== undefined"
+                                                    class="absolute right-7 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                                    [ngClass]="getConfidenceBadgeClass(f.confidence)"
+                                                >
+                                                    {{ formatConfidencePercent(f.confidence) }}
+                                                </span>
+
                                                 <i
                                                     class="absolute right-2 top-1/2 -translate-y-1/2 text-sm pointer-events-none"
                                                     [ngClass]="getFieldStatusIconClass(d.id, f.fieldKey)"
@@ -1297,13 +1315,23 @@ interface ShipmentDetail {
                                                             >
                                                                 <td *ngFor="let col of getTableColumns(table._editRows)"
                                                                     class="px-4 py-2 border-r border-neutral-200 last:border-r-0">
-                                                                    <input
-                                                                        class="w-full border border-neutral-250 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                                        [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
-                                                                        [(ngModel)]="row[col]"
-                                                                        (blur)="onTableCellChange(d.id)"
-                                                                        [ngModelOptions]="{ standalone: true }"
-                                                                        placeholder="Enter value..." />
+                                                                    <div class="relative">
+                                                                        <input
+                                                                            class="w-full border border-neutral-250 rounded px-2 py-1 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                            [ngClass]="getTableCellInputClass(d.id, table.tableName, rowIdx, col)"
+                                                                            [ngModel]="getConfidenceCellValue(row[col])"
+                                                                            (ngModelChange)="setConfidenceCellValue(row, col, $event); onTableCellChange(d.id)"
+                                                                            [ngModelOptions]="{ standalone: true }"
+                                                                            placeholder="Enter value..." />
+
+                                                                        <span
+                                                                            *ngIf="getConfidenceCellConfidence(row[col]) !== null"
+                                                                            class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                                                            [ngClass]="getConfidenceBadgeClass(getConfidenceCellConfidence(row[col]))"
+                                                                        >
+                                                                            {{ formatConfidencePercent(getConfidenceCellConfidence(row[col])) }}
+                                                                        </span>
+                                                                    </div>
                                                                 </td>
                                                                 <td class="px-2 py-2 text-right align-middle">
                                                                     <i
@@ -1336,12 +1364,22 @@ interface ShipmentDetail {
                                             <div *ngIf="isTableDataArrayOfStrings(table._editRows)" class="border border-neutral-200 rounded-lg bg-white">
                                                 <ul class="divide-y divide-neutral-200">
                                                     <li *ngFor="let item of table._editRows; let itemIdx = index; trackBy: trackByItemIndex" class="px-4 py-3 hover:bg-neutral-25 transition-colors flex items-center gap-2">
-                                                        <input class="flex-1 w-full border border-neutral-250 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
-                                                               [ngClass]="getTableCellInputClass(d.id, table.tableName, itemIdx, 'value')"
-                                                               [(ngModel)]="table._editRows[itemIdx]"
-                                                               (blur)="onTableCellChange(d.id)"
-                                                               [ngModelOptions]="{ standalone: true }"
-                                                               placeholder="Enter value..." />
+                                                        <div class="relative flex-1 w-full">
+                                                            <input class="w-full border border-neutral-250 rounded px-3 py-2 pr-9 text-sm focus:outline-none focus:ring-2 focus:ring-lime-500 focus:border-transparent"
+                                                                   [ngClass]="getTableCellInputClass(d.id, table.tableName, itemIdx, 'value')"
+                                                                   [ngModel]="getConfidenceCellValue(table._editRows[itemIdx])"
+                                                                   (ngModelChange)="setConfidenceListItemValue(table._editRows, itemIdx, $event); onTableCellChange(d.id)"
+                                                                   [ngModelOptions]="{ standalone: true }"
+                                                                   placeholder="Enter value..." />
+
+                                                            <span
+                                                                *ngIf="getConfidenceCellConfidence(table._editRows[itemIdx]) !== null"
+                                                                class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded font-semibold"
+                                                                [ngClass]="getConfidenceBadgeClass(getConfidenceCellConfidence(table._editRows[itemIdx]))"
+                                                            >
+                                                                {{ formatConfidencePercent(getConfidenceCellConfidence(table._editRows[itemIdx])) }}
+                                                            </span>
+                                                        </div>
                                                         <i class="text-sm" [ngClass]="getTableRowStatusIconClass(d.id, table.tableName, itemIdx)"></i>
                                                     </li>
                                                 </ul>
@@ -2263,6 +2301,66 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         return '';
     }
 
+    formatConfidencePercent(confidence: number | null | undefined): string {
+        if (confidence === null || confidence === undefined) return '';
+        const c = Number(confidence);
+        if (Number.isNaN(c)) return '';
+        return `${Math.round(c * 100)}%`;
+    }
+
+    getConfidenceBadgeClass(confidence: number | null | undefined): string {
+        if (confidence === null || confidence === undefined) return 'bg-neutral-100 text-neutral-700';
+        const pct = Number(confidence) * 100;
+        if (pct >= 80) return 'bg-green-100 text-green-800';
+        if (pct >= 60) return 'bg-yellow-100 text-yellow-800';
+        if (pct >= 40) return 'bg-orange-100 text-orange-800';
+        return 'bg-red-100 text-red-800';
+    }
+
+    private isConfidenceMetadataCell(value: any): boolean {
+        return (
+            value !== null &&
+            value !== undefined &&
+            typeof value === 'object' &&
+            !Array.isArray(value) &&
+            Object.prototype.hasOwnProperty.call(value, 'value') &&
+            Object.prototype.hasOwnProperty.call(value, 'confidence')
+        );
+    }
+
+    getConfidenceCellValue(cell: any): any {
+        if (this.isConfidenceMetadataCell(cell)) return (cell as any).value;
+        return cell;
+    }
+
+    getConfidenceCellConfidence(cell: any): number | null {
+        if (!this.isConfidenceMetadataCell(cell)) return null;
+        const c = (cell as any).confidence;
+        if (c === null || c === undefined) return null;
+        const n = Number(c);
+        return Number.isNaN(n) ? null : n;
+    }
+
+    setConfidenceCellValue(row: any, col: string, newValue: any): void {
+        const current = row?.[col];
+        if (this.isConfidenceMetadataCell(current)) {
+            current.value = newValue;
+            row[col] = current;
+            return;
+        }
+        row[col] = newValue;
+    }
+
+    setConfidenceListItemValue(list: any[], idx: number, newValue: any): void {
+        const current = list?.[idx];
+        if (this.isConfidenceMetadataCell(current)) {
+            current.value = newValue;
+            list[idx] = current;
+            return;
+        }
+        list[idx] = newValue;
+    }
+
     getFieldStatusIconClass(documentId: string, fieldKey: string): string {
         const msgs = this.getFieldMessages(documentId, fieldKey);
         const hasError = msgs.some((m) => m.severity === 'error');
@@ -2705,13 +2803,22 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     isTableDataArrayOfObjects(rows: any[]): boolean {
         // Check if the data is an array of objects (key-value pairs)
         if (!rows || rows.length === 0) return false;
-        return typeof rows[0] === 'object' && rows[0] !== null && !Array.isArray(rows[0]);
+        const first = rows[0];
+        if (this.isConfidenceMetadataCell(first)) {
+            const v = (first as any).value;
+            return typeof v === 'object' && v !== null && !Array.isArray(v);
+        }
+        return typeof first === 'object' && first !== null && !Array.isArray(first);
     }
 
     isTableDataArrayOfStrings(rows: any[]): boolean {
         // Check if the data is an array of strings
         if (!rows || rows.length === 0) return false;
-        return typeof rows[0] === 'string';
+        const first = rows[0];
+        if (this.isConfidenceMetadataCell(first)) {
+            return typeof (first as any).value === 'string';
+        }
+        return typeof first === 'string';
     }
 
     getPendingReviewCount(): number {

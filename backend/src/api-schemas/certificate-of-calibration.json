@@ -6,6 +6,29 @@
   },
   "components": {
     "schemas": {
+      "ConfidenceMetadata": {
+        "type": "object",
+        "required": [
+          "value",
+          "confidence",
+          "reasoning"
+        ],
+        "properties": {
+          "value": {
+            "description": "The extracted value from the source text."
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Heuristic confidence score (0.00 to 1.00) for this property's value extraction."
+          },
+          "reasoning": {
+            "type": "string",
+            "description": "Technical justification of the confidence score."
+          }
+        }
+      },
       "CalibrationCertificateExtraction": {
         "type": "object",
         "description": "Schema to extract details from a certificate of calibration for monitoring devices like data loggers.",
@@ -15,15 +38,37 @@
             "description": "Information about the device(s) being calibrated.",
             "properties": {
               "deviceModel": {
-                "type": "string",
-                "description": "The model name or number of the calibrated device."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "description": "The model name or number of the calibrated device."
+                      }
+                    }
+                  }
+                ]
               },
               "serialNumbers": {
-                "type": "array",
-                "description": "A list of unique serial numbers for all calibrated devices covered by this certificate.",
-                "items": {
-                  "type": "string"
-                }
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "array",
+                        "description": "A list of unique serial numbers.",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                ]
               }
             }
           },
@@ -32,18 +77,51 @@
             "description": "Dates and details related to the calibration event.",
             "properties": {
               "calibrationDate": {
-                "type": "string",
-                "format": "date",
-                "description": "The date the calibration was performed (YYYY-MM-DD)."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "The date the calibration was performed (YYYY-MM-DD)."
+                      }
+                    }
+                  }
+                ]
               },
               "dateOfSale": {
-                "type": "string",
-                "format": "date",
-                "description": "The date the device was sold, often used as the start date for the calibration validity period (YYYY-MM-DD)."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "format": "date",
+                        "description": "The date the device was sold."
+                      }
+                    }
+                  }
+                ]
               },
               "calibrationExpiryStatement": {
-                "type": "string",
-                "description": "The rule stated on the certificate for determining the expiry date."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "description": "The rule stated on the certificate for determining the expiry date."
+                      }
+                    }
+                  }
+                ]
               }
             }
           },
@@ -52,12 +130,34 @@
             "description": "Information regarding the traceability of the calibration standards.",
             "properties": {
               "isTraceableToNist": {
-                "type": "boolean",
-                "description": "True if the certificate states traceability to NIST."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "boolean",
+                        "description": "True if the certificate states traceability to NIST."
+                      }
+                    }
+                  }
+                ]
               },
               "traceabilityStatement": {
-                "type": "string",
-                "description": "The full statement about traceability to national standards."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "description": "The full statement about traceability to national standards."
+                      }
+                    }
+                  }
+                ]
               }
             }
           },
@@ -66,12 +166,34 @@
             "description": "Customer and order details associated with the calibrated devices.",
             "properties": {
               "orderNumber": {
-                "type": "string",
-                "description": "The purchase order number."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "description": "The purchase order number."
+                      }
+                    }
+                  }
+                ]
               },
               "customerName": {
-                "type": "string",
-                "description": "The name of the customer who purchased the devices."
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ConfidenceMetadata"
+                  },
+                  {
+                    "properties": {
+                      "value": {
+                        "type": "string",
+                        "description": "The name of the customer."
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
