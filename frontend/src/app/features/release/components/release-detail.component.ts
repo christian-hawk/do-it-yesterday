@@ -2164,6 +2164,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         this.loadDeviationDetection('cross_document');
         this.startPolling();
 
+        // Check for existing PDFs
+        this.checkExistingSampleRequestPdf();
+        this.checkExistingTestRequestPdf();
+        this.checkExistingPackagingInspectionPdf();
+
         // Load dropdown options like Create Release
         const http = this.http;
         http.get<{ data: Array<{ id: string; email: string }> }>(`${APP_CONFIG.apiUrl}/users?role=${encodeURIComponent(UserRole.QC_OFFICER)}`).subscribe((res) => {
@@ -3701,6 +3706,29 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             }
         });
     }
+
+    async checkExistingPackagingInspectionPdf(): Promise<void> {
+        if (!this.id) return;
+
+        this.checkingPackagingInspectionPdf = true;
+        try {
+            const response = await firstValueFrom(
+                this.http.get<{ data: { exists: boolean; downloadUrl?: string } }>(
+                    `${APP_CONFIG.apiUrl}/shipments/${this.id}/packaging-inspection-form/check`
+                )
+            );
+
+            this.packagingInspectionPdfExists = response?.data?.exists || false;
+            this.packagingInspectionPdfUrl = response?.data?.downloadUrl || null;
+        } catch (error) {
+            console.error('Error checking existing packaging inspection PDF:', error);
+            this.packagingInspectionPdfExists = false;
+            this.packagingInspectionPdfUrl = null;
+        } finally {
+            this.checkingPackagingInspectionPdf = false;
+        }
+    }
+
 
     /**
      * Open packaging inspection dialog
