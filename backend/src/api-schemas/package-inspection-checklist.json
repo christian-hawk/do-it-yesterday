@@ -1,0 +1,72 @@
+{
+  "title": "PackagingInspectionChecklist",
+  "type": "object",
+  "properties": {
+    "document_info": {
+      "type": "object",
+      "properties": {
+        "quality_record_number": { "type": "string", "description": "The QR code number, e.g., QR-014-4" },
+        "company_name": { "type": "string", "description": "The client company name, e.g., GEA Farm Technologies Inc." }
+      }
+    },
+    "section_1_receiving": {
+      "type": "object",
+      "properties": {
+        "receiving_date": { "type": "string", "format": "date" },
+        "receiving_number": { "type": "string" },
+        "product_name": { "type": "string", "description": "Full brand name, strength, and size" },
+        "product_code": { "type": "string" },
+        "lot_number": { "type": "string" },
+        "quantity_received": { "type": "integer" },
+        "damages": { "type": "integer", "default": 0 },
+        "retains_samples": { "type": "integer", "default": 0 },
+        "quantity_disposition": { "type": "integer", "description": "Final quantity available for use" }
+      }
+    },
+    "section_2_product_inspection": {
+      "type": "object",
+      "properties": {
+        "visual_inspection_acceptable": { "type": "boolean" },
+        "inspection_details": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "container_type": { "type": "string", "enum": ["Primary", "Secondary", "Insert", "French Insert"] },
+              "din_npn": { "type": "string" },
+              "lot_number_shown": { "type": "string" },
+              "expiry_date_shown": { "type": "string" }
+            }
+          }
+        },
+        "comments": { "type": "string" },
+        "inspected_by": { "type": "string" },
+        "inspection_date": { "type": "string" }
+      }
+    },
+    "section_3_packaging_component_codes": {
+      "type": "object",
+      "properties": {
+        "primary_front_label_code": { "type": "string" },
+        "primary_back_label_code": { "type": "string" },
+        "secondary_carton_code": { "type": "string" },
+        "insert_code": { "type": "string" },
+        "french_insert_code": { "type": "string" },
+        "inspected_by": { "type": "string" },
+        "inspection_date": { "type": "string" }
+      }
+    },
+    "section_4_approvals": {
+      "type": "object",
+      "properties": {
+        "meets_packaging_inspection": { "type": "boolean" },
+        "meets_unique_identifier_certificate": { "type": "boolean" },
+        "physical_uic_confirmed": { "type": "boolean" },
+        "deviation_number": { "type": "string", "nullable": true },
+        "approved_by": { "type": "string" },
+        "approval_date_time": { "type": "string", "description": "Full timestamp of the digital signature" }
+      }
+    }
+  },
+  "required": ["section_1_receiving", "section_4_approvals"]
+}
