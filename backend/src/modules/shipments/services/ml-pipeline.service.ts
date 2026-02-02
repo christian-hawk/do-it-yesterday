@@ -152,8 +152,12 @@ export class MLPipelineService {
     /**
      * Get callback URL for ML pipeline to call when processing is done
      */
-    getCallbackUrl(shipmentId: string, documentId: string): string {
-        return `${this.backendUrl}/api/v1/shipments/${shipmentId}/documents/${documentId}/ml-callback`;
+    getCallbackUrl(shipmentId: string, documentId: string, oldDocumentId?: string): string {
+        const base = `${this.backendUrl}/api/v1/shipments/${shipmentId}/documents/${documentId}/ml-callback`;
+        if (!oldDocumentId) {
+            return base;
+        }
+        return `${base}?oldDocumentId=${encodeURIComponent(oldDocumentId)}`;
     }
 
     /**

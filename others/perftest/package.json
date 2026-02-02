@@ -1,0 +1,14 @@
+{
+  "name": "qc-perftest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Performance tests for Q&C backend API",
+  "scripts": {
+    "test": "artillery run artillery.yml",
+    "test:quick": "artillery run --overrides '{\"config\":{\"phases\":[{\"duration\":10,\"arrivalRate\":2}]}}' artillery.yml",
+    "test:report": "artillery run --output report.json artillery.yml && artillery report report.json"
+  },
+  "dependencies": {
+    "artillery": "^2.0.0"
+  }
+}

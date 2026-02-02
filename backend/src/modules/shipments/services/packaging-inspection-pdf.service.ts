@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer';
 import { ProductEntity } from '@qc/modules/products/entities/product.entity';
 import { ShipmentDocumentEntity } from '../entities/shipment-document.entity';
 import { DocumentParsedFieldEntity } from '../entities/document-parsed-field.entity';
+import { DocumentTableEntity } from '../entities/document-table.entity';
 import { SignatureDataForPdfDto } from '@qc/modules/users/dto/user-signature.dto';
 import { PdfGeneratorService } from './pdf-generator.service';
 
@@ -92,6 +93,13 @@ export class PackagingInspectionPdfService {
             throw new NotFoundException(`Product with ID "${productId}" not found`);
         }
 
+        const checklistDoc = await this.shipmentDocumentsRepository.findOne({
+            where: {
+                shipmentId,
+                type: 'PhysicalInspectionChecklist',
+            } as any,
+        });
+
         const receivingInspectionDoc = await this.shipmentDocumentsRepository.findOne({
             where: {
                 shipmentId,
@@ -117,21 +125,152 @@ export class PackagingInspectionPdfService {
             receivingNumber = receivingNumberField?.valueText || 'N/A';
         }
 
+        // If Physical Inspection Checklist (QR-014) exists and has parsed fields, prefer it.
+        if (checklistDoc) {
+            const checklistFields = await this.documentParsedFieldsRepository.find({
+                where: { documentId: checklistDoc.id } as any,
+            });
+
+            if (!Array.isArray(checklistFields) || checklistFields.length === 0) {
+                const today = new Date().toISOString().split('T')[0];
+
+                // Checklist exists but is not parsed yet; return minimal defaults rather than failing.
+                return this.buildTemplateData(
+                    product,
+                    {
+                        receivingDate: today,
+                        receivingNumber,
+                        quantityReceived,
+                        damages: '0',
+                        sampleIncludingRetains: '0',
+                        dinNpnPrimary: 'N/A',
+                        lotNumberPrimary: 'N/A',
+                        expiryDatePrimary: 'N/A',
+                        primaryFrontLabelCode: 'N/A',
+                        primaryBackLabelCode: 'N/A',
+                    },
+                    {
+                        quantityReceived,
+                        dinNpn: 'N/A',
+                        lotNumber: 'N/A',
+                        expiryDate: 'N/A',
+                        labelCode: 'N/A',
+                        receivingNumber,
+                    },
+                );
+            }
+
+            if (Array.isArray(checklistFields) && checklistFields.length > 0) {
+                const getText = (key: string): string | null => {
+                    const f = checklistFields.find((x) => (x as any).fieldKey === key);
+                    return (f as any)?.acceptedValueText || (f as any)?.valueText || null;
+                };
+                const getNumber = (key: string): string | null => {
+                    const f = checklistFields.find((x) => (x as any).fieldKey === key);
+                    const num = (f as any)?.acceptedValueNumber ?? (f as any)?.valueNumber;
+                    return num === null || num === undefined ? null : String(num);
+                };
+                const getBoolean = (key: string): boolean | null => {
+                    const f = checklistFields.find((x) => (x as any).fieldKey === key);
+                    const b = (f as any)?.acceptedValueBoolean ?? (f as any)?.valueBoolean;
+                    return b === null || b === undefined ? null : Boolean(b);
+                };
+                const getDateText = (key: string): string | null => {
+                    const f = checklistFields.find((x) => (x as any).fieldKey === key);
+                    return (f as any)?.acceptedValueDate || (f as any)?.valueDate || (f as any)?.acceptedValueText || (f as any)?.valueText || null;
+                };
+
+                // inspection_details is stored as a table via storeArraysAsTables() with table name "inspection_details"
+                // We use it to prefill Primary/Secondary/Insert/French Insert fields.
+                const tablesRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentTableEntity);
+                const inspectionDetailsTable = await tablesRepo.findOne({
+                    where: { documentId: checklistDoc.id, name: 'inspection_details' } as any,
+                });
+
+                const inspectionRows = Array.isArray(inspectionDetailsTable?.rows) ? inspectionDetailsTable.rows : [];
+
+                const byContainerType = (containerType: string): any | null => {
+                    const row = inspectionRows.find((r: any) => String(r?.container_type || '').toLowerCase() === containerType.toLowerCase());
+                    return row || null;
+                };
+
+                const primaryRow = byContainerType('Primary');
+                const secondaryRow = byContainerType('Secondary');
+                const insertRow = byContainerType('Insert');
+                const frenchInsertRow = byContainerType('French Insert');
+
+                const visualOk = getBoolean('section_2_product_inspection.visual_inspection_acceptable');
+
+                const today = new Date().toISOString().split('T')[0];
+
+                const templateData = this.buildTemplateData(
+                    product,
+                    {
+                        receivingDate: getDateText('section_1_receiving.receiving_date') || today,
+                        receivingNumber: getText('section_1_receiving.receiving_number') || receivingNumber,
+                        quantityReceived: getNumber('section_1_receiving.quantity_received') || quantityReceived,
+                        damages: getNumber('section_1_receiving.damages') || '0',
+                        sampleIncludingRetains: getNumber('section_1_receiving.retains_samples') || '0',
+
+                        productVisualInspectionAcceptable:
+                            visualOk === null || visualOk === undefined ? 'Yes' : visualOk ? 'Yes' : 'No',
+                        comments: getText('section_2_product_inspection.comments') || '',
+                        inspectedBy: getText('section_2_product_inspection.inspected_by') || '',
+                        inspectionDate: getDateText('section_2_product_inspection.inspection_date') || '',
+
+                        // Section 2 container fields
+                        dinNpnPrimary: primaryRow?.din_npn || 'N/A',
+                        dinNpnSecondary: secondaryRow?.din_npn || 'N/A',
+                        dinNpnInsert: insertRow?.din_npn || 'N/A',
+                        dinNpnFrenchInsert: frenchInsertRow?.din_npn || 'N/A',
+
+                        lotNumberPrimary: primaryRow?.lot_number_shown || 'N/A',
+                        lotNumberSecondary: secondaryRow?.lot_number_shown || 'N/A',
+                        lotNumberInsert: insertRow?.lot_number_shown || 'N/A',
+                        lotNumberFrenchInsert: frenchInsertRow?.lot_number_shown || 'N/A',
+
+                        expiryDatePrimary: primaryRow?.expiry_date_shown || 'N/A',
+                        expiryDateSecondary: secondaryRow?.expiry_date_shown || 'N/A',
+                        expiryDateInsert: insertRow?.expiry_date_shown || 'N/A',
+                        expiryDateFrenchInsert: frenchInsertRow?.expiry_date_shown || 'N/A',
+
+                        // Section 3 codes
+                        primaryFrontLabelCode: getText('section_3_packaging_component_codes.primary_front_label_code') || 'N/A',
+                        primaryBackLabelCode: getText('section_3_packaging_component_codes.primary_back_label_code') || 'N/A',
+                        secondaryCartonCode: getText('section_3_packaging_component_codes.secondary_carton_code') || 'N/A',
+                        insertCodeOnInsert: getText('section_3_packaging_component_codes.insert_code') || 'N/A',
+                        insertCodeOnFrenchInsert: getText('section_3_packaging_component_codes.french_insert_code') || 'N/A',
+                        packagingInspectedBy: getText('section_3_packaging_component_codes.inspected_by') || '',
+                        packagingInspectionDate: getDateText('section_3_packaging_component_codes.inspection_date') || '',
+
+                        // Section 4 approvals
+                        meetsUniqueIdentifierCertificate:
+                            getBoolean('section_4_approvals.meets_unique_identifier_certificate') === false ? 'No' : 'Yes',
+                        deviationNumber: getText('section_4_approvals.deviation_number') || '',
+                        approvedBy: getText('section_4_approvals.approved_by') || '',
+                        recordApprovalDate: getText('section_4_approvals.approval_date_time') || '',
+                    },
+                    {
+                        // keep these parsedData fallbacks around for any missing template keys
+                        quantityReceived,
+                        dinNpn: 'N/A',
+                        lotNumber: 'N/A',
+                        expiryDate: 'N/A',
+                        labelCode: 'N/A',
+                        receivingNumber,
+                    },
+                );
+
+                return templateData;
+            }
+        }
+
         const physicalInspectionDocs = await this.shipmentDocumentsRepository
             .createQueryBuilder('doc')
             .where('doc.shipmentId = :shipmentId', { shipmentId })
             .andWhere('doc.type = :type', { type: 'PhysicalInspectionPhoto' })
             .andWhere('doc.mimeType = :groupType', { groupType: 'image/group' })
             .getMany();
-
-        if (physicalInspectionDocs.length === 0) {
-            throw new NotFoundException('No physical inspection photos found for this shipment');
-        }
-
-        const documentIds = physicalInspectionDocs.map((doc) => doc.id);
-        const parsedFields = await this.documentParsedFieldsRepository.find({
-            where: documentIds.map((id) => ({ documentId: id })),
-        });
 
         const shipmentDocs = await this.shipmentDocumentsRepository.find({
             where: { shipmentId } as any,
@@ -140,18 +279,52 @@ export class PackagingInspectionPdfService {
         const shipmentParsedFields = await this.documentParsedFieldsRepository.find({
             where: shipmentDocIds.map((id) => ({ documentId: id })),
         });
-
-        const dinField = parsedFields.find((f) => f.fieldKey === 'din');
-        const npnField = parsedFields.find((f) => f.fieldKey === 'npn');
-        const dinNpn = dinField?.valueText || npnField?.valueText || 'N/A';
-
-        const lotNumberFields = shipmentParsedFields.filter(
+                const lotNumberFields = shipmentParsedFields.filter(
             (f) =>
-                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number' || f.fieldKey === 'product_information.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
         const lotNumbers = [...new Set(lotNumberFields.map((f) => f.acceptedValueText || f.valueText))].filter(Boolean);
         const lotNumber = lotNumbers.length > 0 ? lotNumbers.join(', ') : 'N/A';
+
+        if (physicalInspectionDocs.length === 0) {
+            const today = new Date().toISOString().split('T')[0];
+
+            // No checklist and no photos available; allow manual entry with safe defaults.
+            return this.buildTemplateData(
+                product,
+                {
+                    receivingDate: today,
+                    receivingNumber,
+                    quantityReceived,
+                    damages: '0',
+                    sampleIncludingRetains: '0',
+                    dinNpnPrimary: 'N/A',
+                    lotNumberPrimary: lotNumber,
+                    expiryDatePrimary: 'N/A',
+                    primaryFrontLabelCode: 'N/A',
+                    primaryBackLabelCode: 'N/A',
+                },
+                {
+                    quantityReceived,
+                    dinNpn: 'N/A',
+                    lotNumber: lotNumber,
+                    expiryDate: 'N/A',
+                    labelCode: 'N/A',
+                    receivingNumber,
+                },
+            );
+        }
+
+        const documentIds = physicalInspectionDocs.map((doc) => doc.id);
+        const parsedFields = await this.documentParsedFieldsRepository.find({
+            where: documentIds.map((id) => ({ documentId: id })),
+        });
+
+
+        const dinField = parsedFields.find((f) => f.fieldKey === 'din');
+        const npnField = parsedFields.find((f) => f.fieldKey === 'npn');
+        const dinNpn = dinField?.valueText || npnField?.valueText || 'N/A';
 
         const expiryDateField = parsedFields.find((f) => f.fieldKey === 'expiry_date');
         const expiryDate = expiryDateField?.valueText || expiryDateField?.valueDate?.toString() || 'N/A';
@@ -238,15 +411,15 @@ export class PackagingInspectionPdfService {
             .andWhere('doc.mimeType = :groupType', { groupType: 'image/group' })
             .getMany();
 
-        if (physicalInspectionDocs.length === 0) {
-            throw new NotFoundException('No physical inspection photos found for this shipment');
-        }
-
         const documentIds = physicalInspectionDocs.map((doc) => doc.id);
-        this.logger.log('documentIds:', documentIds);
-        const parsedFields = await this.documentParsedFieldsRepository.find({
-            where: documentIds.map((id) => ({ documentId: id })),
-        });
+        if (documentIds.length > 0) {
+            this.logger.log('documentIds:', documentIds);
+        }
+        const parsedFields = documentIds.length
+            ? await this.documentParsedFieldsRepository.find({
+                where: documentIds.map((id) => ({ documentId: id })),
+            })
+            : [];
 
         const shipmentDocs = await this.shipmentDocumentsRepository.find({
             where: { shipmentId } as any,
@@ -262,7 +435,7 @@ export class PackagingInspectionPdfService {
 
         const lotNumberFields = shipmentParsedFields.filter(
             (f) =>
-                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number') &&
+                (f.fieldKey === 'metadata.batch_lot_number' || f.fieldKey === 'product_and_package_details.batch_lot_number' || f.fieldKey === 'product_information.batch_lot_number') &&
                 (f.acceptedValueText || f.valueText),
         );
         const lotNumbers = [...new Set(lotNumberFields.map((f) => f.acceptedValueText || f.valueText))].filter(Boolean);

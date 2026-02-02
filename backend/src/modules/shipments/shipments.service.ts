@@ -806,6 +806,7 @@ export class ShipmentsService {
         documentType: string,
         file: Express.Multer.File | undefined,
         user?: any,
+        oldDocumentId?: string,
     ): Promise<any> {
         if (!file) {
             throw new BadRequestException('File is required');
@@ -875,11 +876,15 @@ export class ShipmentsService {
                     { parseStatus: 'Archived' } as any,
                 );
 
+                if (oldDocumentId) {
+                    await this.purgeAndSoftDeleteDocument(shipmentId, oldDocumentId);
+                }
+
                 return { documentId: doc.id, documentType, status: 'archived' };
             }
 
             // Send to ML pipeline for processing
-            const callbackUrl = this.mlPipelineService.getCallbackUrl(shipmentId, doc.id);
+            const callbackUrl = this.mlPipelineService.getCallbackUrl(shipmentId, doc.id, oldDocumentId);
 
             const mlResponse = await this.mlPipelineService.processDocument({
                 documentId: doc.id,
@@ -1008,9 +1013,11 @@ export class ShipmentsService {
                     );
                 }
 
-                // Flatten LLM-extracted data
                 const fieldsRepo = this.shipmentDocumentsRepository.manager.getRepository(DocumentParsedFieldEntity);
-                const flattenedLLMFields = this.flattenObject(extractedData);
+
+                // Clear existing parsed fields/tables so schema/key changes don't leave stale rows behind
+                await fieldsRepo.delete({ documentId } as any);
+                await this.shipmentsRepository.manager.query(`DELETE FROM document_tables WHERE document_id = $1`, [documentId]);
 
                 // Convert confidence from percentage (0-100) to decimal (0-1) for database storage
                 const confidenceDecimal = payload.confidence ? payload.confidence / 100 : null;
@@ -1018,46 +1025,30 @@ export class ShipmentsService {
                 // Determine which fields to save:
                 // - If schema is available, use all schema fields
                 // - Otherwise, fall back to only LLM-returned fields
-                const fieldsToSave = schemaFieldKeys.length > 0 ? schemaFieldKeys : Object.keys(flattenedLLMFields);
+                const fieldsToSave =
+                    schemaFieldKeys.length > 0 ? schemaFieldKeys : this.extractFieldKeysFromExtractedData(extractedData);
 
                 this.logger.log(
-                    `Saving ${fieldsToSave.length} fields (${Object.keys(flattenedLLMFields).length} from LLM, ${schemaFieldKeys.length} from schema)`,
+                    `Saving ${fieldsToSave.length} fields (${schemaFieldKeys.length} from schema)`,
                 );
 
                 for (const fieldKey of fieldsToSave) {
-                    // Get value from LLM data if available, otherwise null
-                    const fieldValue = flattenedLLMFields[fieldKey] ?? null;
+                    const { value: rawFieldValue, confidence: extractedConfidence } = this.getValueAndConfidence(
+                        extractedData,
+                        fieldKey,
+                    );
 
                     // Skip arrays (they'll be stored as tables)
-                    if (Array.isArray(fieldValue)) {
+                    if (Array.isArray(rawFieldValue)) {
                         continue;
                     }
 
-                    const record: Partial<DocumentParsedFieldEntity> = {
+                    await this.saveParsedField(fieldsRepo, {
                         documentId,
                         fieldKey,
-                        confidence: null, // Field-level confidence not provided by ML pipeline
-                        page: null, // ai-processors doesn't return per-field page numbers in current format
-                        bbox: null,
-                    } as any;
-
-                    // Store value in appropriate column based on type
-                    if (fieldValue === null || fieldValue === undefined) {
-                        // No value from LLM - save as null (all value columns will be null)
-                        (record as any).valueText = null;
-                    } else if (typeof fieldValue === 'string') {
-                        (record as any).valueText = fieldValue;
-                        // Check if it's a date field
-                        if (fieldKey.toLowerCase().includes('date') && this.isValidDate(fieldValue)) {
-                            (record as any).valueDate = fieldValue;
-                        }
-                    } else if (typeof fieldValue === 'number') {
-                        (record as any).valueNumber = fieldValue;
-                    } else if (typeof fieldValue === 'boolean') {
-                        (record as any).valueBoolean = fieldValue;
-                    }
-
-                    await fieldsRepo.save(record);
+                        fieldValue: rawFieldValue ?? null,
+                        confidence: extractedConfidence,
+                    });
                 }
 
                 // Store arrays as tables
@@ -1072,6 +1063,12 @@ export class ShipmentsService {
                         confidence: confidenceDecimal, // Store document-level confidence from ML pipeline
                     } as any,
                 );
+
+                // If this upload was a replacement, purge the old document now that the new one is parsed
+                const oldDocumentId = (payload as any)?.oldDocumentId;
+                if (oldDocumentId && typeof oldDocumentId === 'string') {
+                    await this.purgeAndSoftDeleteDocument(shipmentId, oldDocumentId);
+                }
 
                 // Update checklist item status
                 await this.shipmentsRepository.manager.query(
@@ -1093,7 +1090,7 @@ export class ShipmentsService {
 
                 this.logger.log(`Successfully processed ML callback for document ${documentId}`);
                 this.logger.log(
-                    `Saved ${fieldsToSave.length} fields (${Object.keys(flattenedLLMFields).length} from LLM), Confidence: ${payload.confidence}%`,
+                    `Saved ${fieldsToSave.length} fields, Confidence: ${payload.confidence}%`,
                 );
 
                 // Check if this is a packaging inspection document (grouped by shipmentId + documentType)
@@ -1137,6 +1134,34 @@ export class ShipmentsService {
         return { status: 'unknown' };
     }
 
+    private async purgeAndSoftDeleteDocument(shipmentId: string, documentId: string): Promise<void> {
+        const doc = await this.shipmentDocumentsRepository.findOne({
+            where: { id: documentId, shipmentId } as any,
+        });
+
+        if (!doc) {
+            this.logger.warn(`Replacement cleanup skipped: old document ${documentId} not found on shipment ${shipmentId}`);
+            return;
+        }
+
+        // Purge parsed fields and tables explicitly (soft-delete doesn't cascade in DB)
+        // Wrap all operations in a transaction to ensure atomicity
+        await this.shipmentsRepository.manager.transaction(async (transactionalEntityManager) => {
+            await transactionalEntityManager.query(`DELETE FROM document_parsed_fields WHERE document_id = $1`, [
+                documentId,
+            ]);
+            await transactionalEntityManager.query(`DELETE FROM document_tables WHERE document_id = $1`, [documentId]);
+            await transactionalEntityManager.query(`DELETE FROM document_field_validations WHERE document_id = $1`, [
+                documentId,
+            ]);
+
+            // Soft delete the document record
+            await transactionalEntityManager.softDelete(this.shipmentDocumentsRepository.target, documentId);
+        });
+
+        this.logger.log(`Replacement cleanup complete: purged + soft-deleted old document ${documentId}`);
+    }
+
     /**
      * Flatten nested object structure (e.g., productIdentity.productName -> productIdentity.productName)
      */
@@ -1157,6 +1182,108 @@ export class ShipmentsService {
         return flattened;
     }
 
+    private isConfidenceMetadataObject(value: any): value is { value: any; confidence?: any; reasoning?: any } {
+        if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+        if (!Object.prototype.hasOwnProperty.call(value, 'value')) return false;
+        if (!Object.prototype.hasOwnProperty.call(value, 'confidence')) return false;
+        return true;
+    }
+
+    private getValueAndConfidence(
+        obj: any,
+        dottedPath: string,
+    ): { value: any; confidence: number | null } {
+        if (!obj || !dottedPath) return { value: undefined, confidence: null };
+
+        const parts = dottedPath.split('.');
+        let cur = obj;
+        let confidence: number | null = null;
+
+        for (const p of parts) {
+            if (cur === null || cur === undefined) return { value: undefined, confidence };
+
+            if (this.isConfidenceMetadataObject(cur)) {
+                confidence =
+                    cur.confidence !== null && cur.confidence !== undefined ? Number(cur.confidence) : confidence;
+                cur = cur.value;
+                if (cur === null || cur === undefined) return { value: undefined, confidence };
+            }
+
+            cur = cur[p];
+        }
+
+        if (this.isConfidenceMetadataObject(cur)) {
+            confidence = cur.confidence !== null && cur.confidence !== undefined ? Number(cur.confidence) : confidence;
+            return { value: cur.value, confidence };
+        }
+
+        return { value: cur, confidence };
+    }
+
+    private extractFieldKeysFromExtractedData(data: any, prefix = ''): string[] {
+        const keys: string[] = [];
+        if (!data || typeof data !== 'object') return keys;
+
+        for (const [k, v] of Object.entries(data)) {
+            const newKey = prefix ? `${prefix}.${k}` : k;
+
+            if (Array.isArray(v)) {
+                continue;
+            }
+
+            if (this.isConfidenceMetadataObject(v)) {
+                keys.push(newKey);
+                continue;
+            }
+
+            if (v && typeof v === 'object') {
+                keys.push(...this.extractFieldKeysFromExtractedData(v, newKey));
+                continue;
+            }
+
+            keys.push(newKey);
+        }
+
+        return keys;
+    }
+
+    private async saveParsedField(
+        fieldsRepo: any,
+        params: {
+            documentId: string;
+            fieldKey: string;
+            fieldValue: any;
+            confidence: number | null;
+        },
+    ): Promise<void> {
+        const { documentId, fieldKey, fieldValue, confidence } = params;
+
+        const record: Partial<DocumentParsedFieldEntity> = {
+            documentId,
+            fieldKey,
+            confidence,
+            page: null,
+            bbox: null,
+        } as any;
+
+        if (fieldValue === null || fieldValue === undefined) {
+            (record as any).valueText = null;
+        } else if (typeof fieldValue === 'string') {
+            (record as any).valueText = fieldValue;
+            if (fieldKey.toLowerCase().includes('date') && this.isValidDate(fieldValue)) {
+                (record as any).valueDate = fieldValue;
+            }
+        } else if (typeof fieldValue === 'number') {
+            (record as any).valueNumber = fieldValue;
+        } else if (typeof fieldValue === 'boolean') {
+            (record as any).valueBoolean = fieldValue;
+        } else {
+            (record as any).valueText = JSON.stringify(fieldValue);
+        }
+
+        await fieldsRepo.save(record);
+    }
+
     /**
      * Extract all field keys from a JSON schema recursively
      * Returns flattened field keys (e.g., metadata.product_name, metadata.batch_lot_number)
@@ -1171,8 +1298,23 @@ export class ShipmentsService {
         const properties = schema.properties || {};
 
         for (const [key, value] of Object.entries(properties)) {
-            const fieldValue = value as { type: string; properties?: object };
+            const fieldValue = value as any;
             const newKey = prefix ? `${prefix}.${key}` : key;
+
+            // Handle confidence_metadata pattern using allOf
+            if (fieldValue && Array.isArray(fieldValue.allOf)) {
+                const valueSchema = fieldValue.allOf
+                    .map((x: any) => x?.properties?.value)
+                    .find((x: any) => x !== undefined);
+
+                if (valueSchema && valueSchema.type === 'object' && valueSchema.properties) {
+                    fieldKeys.push(...this.extractSchemaFieldKeys(valueSchema, newKey));
+                    continue;
+                }
+
+                fieldKeys.push(newKey);
+                continue;
+            }
 
             // Check if this property has nested properties (object type)
             if (fieldValue.type === 'object' && fieldValue.properties) {
@@ -1193,17 +1335,18 @@ export class ShipmentsService {
     /**
      * Store arrays from extracted data as tables
      */
-    private async storeArraysAsTables(documentId: string, data: any): Promise<void> {
+    private async storeArraysAsTables(documentId: string, data: any, parentKey?: string): Promise<void> {
         for (const [key, value] of Object.entries(data)) {
             if (Array.isArray(value) && value.length > 0) {
+                const tableName = key === 'value' && parentKey ? parentKey : key;
                 await this.shipmentsRepository.manager.query(
                     `INSERT INTO document_tables (document_id, name, rows) VALUES ($1,$2,$3)`,
-                    [documentId, key, JSON.stringify(value)],
+                    [documentId, tableName, JSON.stringify(value)],
                 );
-                this.logger.log(`Stored table: ${key} with ${value.length} rows`);
+                this.logger.log(`Stored table: ${tableName} with ${value.length} rows`);
             } else if (value && typeof value === 'object') {
                 // Recursively check nested objects for arrays
-                await this.storeArraysAsTables(documentId, value);
+                await this.storeArraysAsTables(documentId, value, key);
             }
         }
     }
@@ -1616,6 +1759,13 @@ export class ShipmentsService {
                 archiveOnly: false,
                 order: 10,
             },
+            {
+                documentType: 'PhysicalInspectionChecklist',
+                label: 'Physical Inspection Checklist (QR-014)',
+                required: false,
+                archiveOnly: false,
+                order: 11,
+            },
         ];
 
         for (const item of items) {
@@ -1639,6 +1789,7 @@ export class ShipmentsService {
             { documentType: 'DataLoggerReport', label: 'Temperature Data Logger' },
             { documentType: 'CertificateOfCalibration', label: 'Certificate of Calibration' },
             { documentType: 'PhysicalInspectionPhoto', label: 'Physical Inspection Photos' },
+            { documentType: 'PhysicalInspectionChecklist', label: 'Physical Inspection Checklist (QR-014)' },
         ];
 
         const found = checklistItems.find((i) => i.documentType === documentType);
@@ -2697,9 +2848,9 @@ export class ShipmentsService {
                 manufacturer_address: ValidationType.MANUFACTURER_ADDRESS_MATCH,
 
                 // Date validations
-                manufacturing_date: ValidationType.EXPIRY_DATE_CALCULATION,
-                'metadata.manufacturing_date': ValidationType.EXPIRY_DATE_CALCULATION,
-                'metadata.manufacture_date': ValidationType.EXPIRY_DATE_CALCULATION,
+                manufacturing_date: ValidationType.MANUFACTURING_DATE_MATCH,
+                'metadata.manufacturing_date': ValidationType.MANUFACTURING_DATE_MATCH,
+                'metadata.manufacture_date': ValidationType.MANUFACTURING_DATE_MATCH,
 
                 expiration_date: ValidationType.EXPIRY_DATE_CALCULATION,
                 expiry_date: ValidationType.EXPIRY_DATE_CALCULATION,
@@ -3188,16 +3339,22 @@ export class ShipmentsService {
 
         // Check if ReceivingInspectionForm or CertificateOfAnalysis is uploaded and parsed
 
-        const receivingDoc = shipment.documents?.find((d) => d.type === 'ReceivingInspectionForm');
+        const acceptedDocTypes = ['ReceivingInspectionForm', 'CertificateOfAnalysis'];
         const validStatuses = ['Parsed', 'Completed', 'Reviewed'];
-        if (!receivingDoc || !receivingDoc.parseStatus || !validStatuses.includes(receivingDoc.parseStatus)) {
+        const hasRequiredDoc = (shipment.documents || []).some(
+            (doc: any) => acceptedDocTypes.includes(doc.type) && doc.parseStatus && validStatuses.includes(doc.parseStatus),
+        );
+        if (!hasRequiredDoc) {
             throw new BadRequestException(
-                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating sample request form',
+                'ReceivingInspectionForm or CertificateOfAnalysis must be uploaded and parsed before generating test request form',
             );
         }
 
         // Get document_number from ReceivingInspectionForm
-        const documentNumberField = receivingDoc.fields?.find((f) => f.fieldKey === 'report_metadata.document_number');
+        const receivingInspectionDoc = shipment.documents?.find((doc: any) => doc.type === 'ReceivingInspectionForm');
+        const documentNumberField = receivingInspectionDoc?.fields?.find(
+            (f: any) => f.fieldKey === 'report_metadata.document_number',
+        );
         const documentNumber = documentNumberField?.acceptedValueText || documentNumberField?.valueText || 'N/A';
 
         // Get batch_lot_number from all shipment documents
@@ -4242,7 +4399,7 @@ export class ShipmentsService {
         });
 
 
-        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group');
+        const individualDocs = documentsInGroup.filter((doc: any) => doc.mimeType !== 'image/group' && doc.parseStatus === 'Parsed');
 
         this.logger.log(`Found ${individualDocs.length} individual PhysicalInspectionPhoto documents for shipment ${shipmentId}`);
 
@@ -4387,17 +4544,7 @@ export class ShipmentsService {
     async deleteDocument(shipmentId: string, documentId: string, user?: any): Promise<{ message: string }> {
         this.logger.log(`Deleting document ${documentId} from shipment ${shipmentId}`);
 
-        // Verify the document belongs to this shipment
-        const document = await this.shipmentDocumentsRepository.findOne({
-            where: { id: documentId, shipmentId } as any,
-        });
-
-        if (!document) {
-            throw new NotFoundException(`Document ${documentId} not found in shipment ${shipmentId}`);
-        }
-
-        // Soft delete the document (sets deleted_at timestamp)
-        await this.shipmentDocumentsRepository.softDelete(documentId);
+        await this.purgeAndSoftDeleteDocument(shipmentId, documentId);
 
         this.logger.log(`Document ${documentId} deleted successfully`);
 

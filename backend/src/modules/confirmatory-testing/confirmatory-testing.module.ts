@@ -4,7 +4,7 @@ import { ProductsModule } from '@qc/modules/products';
 import { NotificationsModule } from '@qc/modules/notifications';
 import { RbacModule } from '@qc/modules/rbac/rbac.module';
 import { AuditModule } from '@qc/modules/audit/audit.module';
-import { ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity } from './entities';
+import { ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity, ReminderNotificationLogEntity } from './entities';
 import { ConfirmatoryTestingScheduleRepository, YearlyTestRecordRepository } from './repositories';
 import { ConfirmatoryTestingService, ConfirmatoryTestingReminderService } from './services';
 import {
@@ -14,7 +14,7 @@ import {
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity]),
+        TypeOrmModule.forFeature([ConfirmatoryTestingScheduleEntity, YearlyTestRecordEntity, ReminderNotificationLogEntity]),
         ProductsModule,
         NotificationsModule,
         RbacModule,
