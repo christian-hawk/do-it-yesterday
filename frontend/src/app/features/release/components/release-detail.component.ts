@@ -514,6 +514,14 @@ interface ShipmentDetail {
                                                         Replace
                                                         <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                     </label>
+                                                    
+                                                    <button *canAccess="'update'" canAccessSubject="'shipments'"
+                                                            class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                            (click)="removeProvisionDocument(field.fieldKey)"
+                                                            [disabled]="isRemovingProvisionDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isRemovingProvisionDocument(field.fieldKey)"></i>
+                                                        {{ isRemovingProvisionDocument(field.fieldKey) ? 'Removing...' : 'Remove' }}
+                                                    </button>
                                                     <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                         <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                 class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
@@ -701,6 +709,14 @@ interface ShipmentDetail {
                                                             Replace
                                                             <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                         </label>
+                                                        
+                                                        <button *canAccess="'update'" canAccessSubject="'shipments'"
+                                                                class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                                (click)="removeProvisionDocument(field.fieldKey)"
+                                                                [disabled]="isRemovingProvisionDocument(field.fieldKey)">
+                                                            <i class="pi pi-spin pi-spinner" *ngIf="isRemovingProvisionDocument(field.fieldKey)"></i>
+                                                            {{ isRemovingProvisionDocument(field.fieldKey) ? 'Removing...' : 'Remove' }}
+                                                        </button>
                                                         <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                             <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                     class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
@@ -845,6 +861,14 @@ interface ShipmentDetail {
                                                         Replace
                                                         <input type="file" class="hidden" (change)="onProvisionFileSelected($event, field.fieldKey)" [attr.accept]="field.acceptedFileTypes || '.pdf,.jpg,.jpeg,.png'" />
                                                     </label>
+                                                    
+                                                    <button *canAccess="'update'" canAccessSubject="'shipments'"
+                                                            class="bg-red-600 text-white px-3 py-1.5 rounded text-xs hover:bg-red-700"
+                                                            (click)="removeProvisionDocument(field.fieldKey)"
+                                                            [disabled]="isRemovingProvisionDocument(field.fieldKey)">
+                                                        <i class="pi pi-spin pi-spinner" *ngIf="isRemovingProvisionDocument(field.fieldKey)"></i>
+                                                        {{ isRemovingProvisionDocument(field.fieldKey) ? 'Removing...' : 'Remove' }}
+                                                    </button>
                                                     <ng-container *canAccess="'update'" canAccessSubject="'shipments'">
                                                         <button *ngIf="pendingProvisionFiles[field.fieldKey]"
                                                                 class="bg-lime-600 text-white px-3 py-1.5 rounded text-xs hover:bg-lime-700"
@@ -2090,6 +2114,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     // Pending files for document provision uploads
     pendingProvisionFiles: Record<string, File | null> = {};
+    removingProvisionDocuments: Record<string, boolean> = {};
 
     // Upload status tracking for provision documents
     provisionUploadStatus: Record<string, { uploading: boolean; documentId?: string; status?: string }> = {};
@@ -3207,7 +3232,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             console.log(`📤 Uploading first document with type: ${this.firstDocumentType}`);
-            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+            const res = await firstValueFrom(this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData));
 
             const payload = res?.data || res;
 
@@ -3970,7 +3995,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         };
 
         try {
-            await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            await firstValueFrom(this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload));
             await this.dialogService.success('Document provision data saved successfully!');
             this.loadDocumentProvision();
         } catch (error: any) {
@@ -4051,7 +4076,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         console.log('📤 Sending payload to backend:', payload);
 
         try {
-            const response = await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            const response = await firstValueFrom(this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload));
             console.log('✅ Backend response:', response);
             // Don't reload here - let the caller decide when to reload
         } catch (error: any) {
@@ -4066,7 +4091,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     async loadShipmentAsync(): Promise<void> {
         try {
-            const res = await this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).toPromise();
+            const res = await firstValueFrom(this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`));
             if (res?.data) {
                 this.shipment = res.data;
 
@@ -4124,20 +4149,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
     async onProvisionStatusChange(fieldKey: string, value: string): Promise<void> {
         this.documentProvision[fieldKey] = value;
 
-        // Clear documents when value is not 'Yes'
-        if (value !== 'Yes') {
-            // Handle multi-image fields (packaging inspection only)
-            if (fieldKey === 'packagingInspectionStatus') {
-                this.documentProvision.packagingInspectionDocumentIds = [];
-                delete this.multiImageUploads['packagingInspectionStatus'];
-            } else {
-                // Handle regular single-document fields
-                const documentIdKey = fieldKey.replace('Status', 'DocumentId');
-                this.documentProvision[documentIdKey] = null;
-                this.pendingProvisionFiles[fieldKey] = null;
-            }
-        }
-
+        // Documents are preserved when changing status - only removed via explicit 'Remove' button
         console.log('Current documentProvision state:', this.documentProvision);
 
         // Auto-save the provision data
@@ -4172,6 +4184,69 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         }
     }
 
+    isRemovingProvisionDocument(fieldKey: string): boolean {
+        return this.removingProvisionDocuments[fieldKey] || false;
+    }
+
+    async removeProvisionDocument(fieldKey: string): Promise<void> {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+
+        if (!documentId) {
+            console.warn('No document ID found for field:', fieldKey);
+            return;
+        }
+
+        // Confirm removal
+        const confirmed = await this.dialogService.confirm({
+            title: 'Remove Document',
+            message: 'Are you sure you want to remove this document? This action cannot be undone.',
+            confirmLabel: 'Remove'
+        });
+
+        if (!confirmed) {
+            return;
+        }
+
+        this.removingProvisionDocuments[fieldKey] = true;
+
+        try {
+            // Call backend to remove document and parsed fields
+            await firstValueFrom(this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`, {
+                headers: { 'Content-Type': 'application/json' }
+            }));
+
+
+            this.documentProvision[documentIdKey] = null;
+
+            // Clear any pending files
+            this.pendingProvisionFiles[fieldKey] = null;
+
+            // Save the updated provision data
+            await this.saveDocumentProvisionAsync();
+
+            // Refresh the document list to reflect changes
+            await this.load();
+
+            console.log('Document removed successfully');
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Document Removed',
+                detail: 'Document and associated parsed fields have been removed successfully.'
+            });
+
+        } catch (error: any) {
+            console.error('Error removing document:', error);
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error',
+                detail: error.error?.message || 'Failed to remove document. Please try again.'
+            });
+        } finally {
+            this.removingProvisionDocuments[fieldKey] = false;
+        }
+    }
+
     async uploadProvisionDocument(fieldKey: string): Promise<void> {
         const file = this.pendingProvisionFiles[fieldKey];
         if (!file) return;
@@ -4201,7 +4276,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             console.log(`📤 Uploading document for field: ${fieldKey} with type: ${documentType}`);
-            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+            const res = await firstValueFrom(this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData));
 
             const payload = res?.data || res;
 
@@ -4586,10 +4661,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         formData.append('documentType', documentType);
 
         try {
-            const res = await this.http.post<{ data: any }>(
+            const res = await firstValueFrom(this.http.post<{ data: any }>(
                 `${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`,
                 formData
-            ).toPromise();
+            ));
 
             const payload = res?.data || res;
 
@@ -4639,7 +4714,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             // Delete the document from backend
-            await this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`).toPromise();
+            await firstValueFrom(this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`));
 
             // Remove from provision document IDs array
             const index = this.documentProvision.packagingInspectionDocumentIds.indexOf(documentId);

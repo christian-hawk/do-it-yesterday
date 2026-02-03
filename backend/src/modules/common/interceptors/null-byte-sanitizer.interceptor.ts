@@ -7,32 +7,30 @@ export class NullByteSanitizerInterceptor implements NestInterceptor {
         const request = context.switchToHttp().getRequest();
 
         if (request.body) {
-            request.body = this.sanitize(request.body);
+            this.sanitizeInPlace(request.body);
         }
         if (request.query) {
-            request.query = this.sanitize(request.query);
+            this.sanitizeInPlace(request.query);
         }
         if (request.params) {
-            request.params = this.sanitize(request.params);
+            this.sanitizeInPlace(request.params);
         }
 
         return next.handle();
     }
 
-    private sanitize(obj: any): any {
-        if (typeof obj === 'string') {
-            return obj.replace(/\0/g, '');
+    private sanitizeInPlace(obj: any): void {
+        if (!obj || typeof obj !== 'object') {
+            return;
         }
-        if (Array.isArray(obj)) {
-            return obj.map((item) => this.sanitize(item));
-        }
-        if (obj && typeof obj === 'object') {
-            const sanitized: Record<string, any> = {};
-            for (const [key, value] of Object.entries(obj)) {
-                sanitized[key] = this.sanitize(value);
+
+        for (const key of Object.keys(obj)) {
+            const value = obj[key];
+            if (typeof value === 'string') {
+                obj[key] = value.replace(/\0/g, '');
+            } else if (value && typeof value === 'object') {
+                this.sanitizeInPlace(value);
             }
-            return sanitized;
         }
-        return obj;
     }
 }

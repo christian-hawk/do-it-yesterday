@@ -142,9 +142,9 @@ export class ShipmentsController {
             throw new BadRequestException('File is required');
         }
 
-        const allowedMimeTypes = ['application/pdf'];
+        const allowedMimeTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
         if (!allowedMimeTypes.includes(file.mimetype)) {
-            throw new BadRequestException('Only PDF files are allowed');
+            throw new BadRequestException('Only PDF, JPEG, JPG and PNG files are allowed');
         }
 
         validateFileContent(file);
