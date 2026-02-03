@@ -9,6 +9,9 @@ const MAGIC_BYTES_MAP: Record<string, number[][]> = {
     'application/vnd.ms-excel': [[0xd0, 0xcf, 0x11, 0xe0]], // OLE compound doc
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [[0x50, 0x4b, 0x03, 0x04]], // PK (ZIP)
     'application/msword': [[0xd0, 0xcf, 0x11, 0xe0]], // OLE compound doc
+    'image/jpeg': [[0xff, 0xd8, 0xff]], // JPEG
+    'image/jpg': [[0xff, 0xd8, 0xff]], // JPG (same as JPEG)
+    'image/png': [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]], // PNG
 };
 
 /**

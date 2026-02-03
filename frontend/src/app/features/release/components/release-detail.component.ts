@@ -3232,7 +3232,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             console.log(`📤 Uploading first document with type: ${this.firstDocumentType}`);
-            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+            const res = await firstValueFrom(this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData));
 
             const payload = res?.data || res;
 
@@ -3995,7 +3995,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         };
 
         try {
-            await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            await firstValueFrom(this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload));
             await this.dialogService.success('Document provision data saved successfully!');
             this.loadDocumentProvision();
         } catch (error: any) {
@@ -4076,7 +4076,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         console.log('📤 Sending payload to backend:', payload);
 
         try {
-            const response = await this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload).toPromise();
+            const response = await firstValueFrom(this.http.put(`${APP_CONFIG.apiUrl}/shipments/${this.id}/document-provision`, payload));
             console.log('✅ Backend response:', response);
             // Don't reload here - let the caller decide when to reload
         } catch (error: any) {
@@ -4091,7 +4091,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     async loadShipmentAsync(): Promise<void> {
         try {
-            const res = await this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`).toPromise();
+            const res = await firstValueFrom(this.http.get<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`));
             if (res?.data) {
                 this.shipment = res.data;
 
@@ -4212,17 +4212,12 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             // Call backend to remove document and parsed fields
-            await this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`, {
+            await firstValueFrom(this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`, {
                 headers: { 'Content-Type': 'application/json' }
-            }).toPromise();
+            }));
 
-            // Clear document ID from provision data
-            if (fieldKey === 'packagingInspectionStatus') {
-                this.documentProvision.packagingInspectionDocumentIds = [];
-                delete this.multiImageUploads['packagingInspectionStatus'];
-            } else {
-                this.documentProvision[documentIdKey] = null;
-            }
+
+            this.documentProvision[documentIdKey] = null;
 
             // Clear any pending files
             this.pendingProvisionFiles[fieldKey] = null;
@@ -4281,7 +4276,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             console.log(`📤 Uploading document for field: ${fieldKey} with type: ${documentType}`);
-            const res = await this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData).toPromise();
+            const res = await firstValueFrom(this.http.post<{ data: any }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`, formData));
 
             const payload = res?.data || res;
 
@@ -4666,10 +4661,10 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         formData.append('documentType', documentType);
 
         try {
-            const res = await this.http.post<{ data: any }>(
+            const res = await firstValueFrom(this.http.post<{ data: any }>(
                 `${APP_CONFIG.apiUrl}/shipments/${this.id}/documents`,
                 formData
-            ).toPromise();
+            ));
 
             const payload = res?.data || res;
 
@@ -4719,7 +4714,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
         try {
             // Delete the document from backend
-            await this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`).toPromise();
+            await firstValueFrom(this.http.delete(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${documentId}`));
 
             // Remove from provision document IDs array
             const index = this.documentProvision.packagingInspectionDocumentIds.indexOf(documentId);
