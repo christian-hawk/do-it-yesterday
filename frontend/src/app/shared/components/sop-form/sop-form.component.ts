@@ -6,6 +6,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { CalendarModule } from 'primeng/calendar';
 import { DropdownModule } from 'primeng/dropdown';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { Subject, takeUntil } from 'rxjs';
 import { SopResponseDto } from '@qc/shared';
 
@@ -20,6 +21,7 @@ export interface SopFormData {
     documentUrl?: string;
     managedBy?: string;
     context?: string;
+    qncSop?: boolean;
     lastSyncedAt?: Date;
     syncStatus?: string;
     warehouseDetailId?: string;
@@ -36,6 +38,7 @@ export interface SopFormData {
         CalendarModule,
         DropdownModule,
         ButtonModule,
+        CheckboxModule,
     ],
     template: `
         <form [formGroup]="form" class="space-y-6">
@@ -144,6 +147,14 @@ export interface SopFormData {
                 </div>
 
                 <div class="form-field">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Q&C SOP</label>
+                    <div class="flex items-center gap-3 mt-2">
+                        <p-checkbox formControlName="qncSop" [binary]="true" inputId="qncSop" [disabled]="readonly()" />
+                        <label for="qncSop" class="cursor-pointer">Yes</label>
+                    </div>
+                </div>
+
+                <div class="form-field">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Sync Status</label>
                     <p-dropdown
                         formControlName="syncStatus"
@@ -239,6 +250,7 @@ export class SopFormComponent implements OnInit, OnDestroy {
             documentUrl: [''],
             managedBy: [''],
             context: [''],
+            qncSop: [false],
             lastSyncedAt: [''],
             syncStatus: [''],
             warehouseDetailId: [''],

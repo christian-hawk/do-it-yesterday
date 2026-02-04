@@ -9,6 +9,13 @@ export class WarehouseProductManagementResponseDto {
     id: string;
 
     /**
+     * Warehouse details ID reference
+     * @example '123e4567-e89b-12d3-a456-426614174000'
+     */
+    @Expose()
+    warehouseDetailId: string;
+
+    /**
      * Client Information Record ID
      * @example '123e4567-e89b-12d3-a456-426614174000'
      */

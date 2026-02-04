@@ -832,7 +832,7 @@ export class ClientInformationRecordsController {
         if (!record) {
             throw new NotFoundException('Client record not found');
         }
-        return await this.cirVersioningService.getVersionHistory(record.documentNumber);
+        return await this.cirVersioningService.getVersionHistory(record.id);
     }
 
     @Get(':id/versions/:versionMajor/:versionMinor/changes')

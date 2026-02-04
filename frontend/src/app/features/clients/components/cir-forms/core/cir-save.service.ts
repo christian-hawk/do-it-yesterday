@@ -189,31 +189,35 @@ export class CirSaveService {
             const data: any = sectionData;
             if (!data) continue;
 
+            const isTempId = typeof data.id === 'string' && data.id.startsWith('temp-');
 
-            if (!data.id && !data.entityContactId) {
+            if ((data._isNew && !data.entityContactId) || (!data.entityContactId && !data.id) || (isTempId && data._isNew)) {
                 operations.create.push({
                     contact: {
                         fullName: data.fullName,
                         email: data.email,
                         phone: data.phone,
-                        position: data.position,
+                        positionTitle: data.positionTitle,
                     },
                     entityContact: {
                         context: data.context,
-                        roleDescription: data.roleDescription
-                    }
+                        roleDescription: data.roleDescription,
+                    },
                 });
                 hasOperations = true;
-            } else if (data.id && !data.entityContactId) {
+            } else if (data.id && !data.entityContactId && !isTempId) {
                 operations.associate.push({
                     contactId: data.id,
                     entityContact: {
                         context: data.context,
-                        roleDescription: data.roleDescription
-                    }
+                        roleDescription: data.roleDescription,
+                    },
                 });
                 hasOperations = true;
-            } else if (data.entityContactId && this.formManagerService.isSectionChanged(sectionId)) {
+            } else if (
+                data.entityContactId &&
+                (data._isUpdated || this.formManagerService.isSectionChanged(sectionId))
+            ) {
                 operations.update.push({
                     entityContactId: data.entityContactId,
                     context: data.context,
@@ -222,7 +226,7 @@ export class CirSaveService {
                         fullName: data.fullName,
                         email: data.email,
                         phone: data.phone,
-                        position: data.position,
+                        positionTitle: data.positionTitle,
                     },
                 });
                 hasOperations = true;
@@ -585,6 +589,9 @@ export class CirSaveService {
                     hasDealersLicence: sectionData.hasDealersLicence,
                     dealersLicence: sectionData.dealersLicence,
                     isLicenseAvailable: sectionData.isLicenseAvailable,
+                    qualityAgreement: sectionData.qualityAgreement,
+                    isWholesaleLicenseConfirmed: sectionData.isWholesaleLicenseConfirmed,
+                    wholesaleLicenseMethod: sectionData.wholesaleLicenseMethod,
                     notes: sectionData.notes,
                     sampleRetentionAnnex: sectionData.sampleRetentionAnnex,
                     sampleRetentionComments: sectionData.sampleRetentionComments,
@@ -614,6 +621,9 @@ export class CirSaveService {
                     hasDealersLicence: sectionData.hasDealersLicence,
                     dealersLicence: sectionData.dealersLicence,
                     isLicenseAvailable: sectionData.isLicenseAvailable,
+                    qualityAgreement: sectionData.qualityAgreement,
+                    isWholesaleLicenseConfirmed: sectionData.isWholesaleLicenseConfirmed,
+                    wholesaleLicenseMethod: sectionData.wholesaleLicenseMethod,
                     notes: sectionData.notes,
                     sampleRetentionAnnex: sectionData.sampleRetentionAnnex,
                     sampleRetentionComments: sectionData.sampleRetentionComments,

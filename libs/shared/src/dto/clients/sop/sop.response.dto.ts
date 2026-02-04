@@ -32,6 +32,9 @@ export class SopResponseDto {
     context?: string;
 
     @Expose()
+    qncSop?: boolean;
+
+    @Expose()
     lastSyncedAt?: string;
 
     @Expose()

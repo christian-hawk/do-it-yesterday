@@ -94,6 +94,9 @@ export class ClientInformationRecordResponseDto {
     @Expose()
     clientWebsite: string;
 
+    @Expose()
+    mahHolder?: boolean;
+
     /**
      * Effective date of this client information record
      * @example '2024-01-15T00:00:00.000Z'

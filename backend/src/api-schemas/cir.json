@@ -63,6 +63,10 @@
           "example": "www.jazzpharma.com/about/global-footprint/canada/",
           "description": "From Sec 1.1. Maps to `client_information_records.client_website`."
         },
+        "mah_holder":{
+          "type": "boolean",
+          "description": "Market Authorization Holder (MAH). Maps to `client_information_records.mah_holder`."
+        },
         "services_provided_by_qc": {
           "type": "string",
           "description": "Maps to `client_information_records.services_provided_by_qc`. Extract the service type.",
@@ -291,6 +295,26 @@
           "type": "boolean",
           "description": "Maps to `organizations.has_dealers_licence`."
         },
+        "quality_agreement": {
+          "type": "string",
+          "description": "Maps to `organizations.quality_agreement`."
+        },
+        "wholesale_licence_status": {
+          "type": "object",
+          "properties": {
+            "is_confirmed": {
+              "type": "boolean"
+            },
+            "confirmation_method": {
+              "type": "string",
+              "enum": [
+                "licence_on_hand",
+                "health_canada_database",
+                "unconfirmed"
+              ]
+            }
+          }
+        },
         "sample_retention_annex": {
           "type": "string",
           "description": "From Sec 1.2. Maps to `organizations.sample_retention_annex`.",
@@ -462,7 +486,8 @@
                   },
                   "contact_email": {
                     "type": "string",
-                    "example": "Elisa.Monetti@jazzpharma.com"
+                    "example": "Elisa.Monetti@jazzpharma.com",
+                    "description": "If there are multiple contacts for a product, list them all separated by commas."
                   }
                 }
               }
@@ -500,11 +525,12 @@
             },
             "approval_email_to": {
               "type": "string",
-              "description": "Maps to `disposition_process_configs.approval_email_to`."
+              "description": "Maps to `disposition_process_configs.approval_email_to`. If there are multiple contacts for a product, list them all separated by commas."
+              
             },
             "approval_email_cc": {
               "type": "string",
-              "description": "Maps to `disposition_process_configs.approval_email_cc`."
+              "description": "Maps to `disposition_process_configs.approval_email_cc`. If there are multiple contacts for a product, list them all separated by commas."
             },
             "notes": {
               "type": "string",
@@ -516,6 +542,11 @@
           "type": "object",
           "description": "Maps to `hc_lot_release_configs`.",
           "properties": {
+            "group":{
+              "type": "string",
+              "description": "Maps to `hc_lot_release_configs.group`.",
+              "example": "Group 1, Group 2"
+            },
             "products": {
               "type": "array",
               "items": {
@@ -534,7 +565,8 @@
             "submission_email_to": {
               "type": "string",
               "format": "email",
-              "example": "cerb.lot release-liberation des lots@hc-sc.gc.ca"
+              "example": "cerb.lot release-liberation des lots@hc-sc.gc.ca",
+              "description": "If there are multiple contacts for a product, list them all separated by commas."
             },
             "notes": {
               "type": "string",
@@ -557,11 +589,13 @@
             },
             "first_provided_to_email": {
               "type": "string",
-              "example": "Productcomplaints@jazzpharma.com"
+              "example": "Productcomplaints@jazzpharma.com",
+              "description": "If there are multiple contacts for a product, list them all separated by commas."
             },
             "qnc_receives_from_email": {
               "type": "string",
-              "example": "Productcomplaints@jazzpharma.com"
+              "example": "Productcomplaints@jazzpharma.com",
+              "description": "If there are multiple contacts for a product, list them all separated by commas."
             },
             "reconciliation_required": {
               "type": "boolean",
@@ -914,6 +948,14 @@
             "self_inspection": {
               "type": "boolean",
               "description": "Maps to `warehouse_details.temp_monitoring_self_inspection`."
+            },
+            "client_sends": {
+              "type": "boolean",
+              "description": "Maps to `warehouse_details.temp_monitoring_client_downloads`."
+            },
+            "automated_reports": {
+              "type": "boolean",
+              "description": "Maps to `warehouse_details.temp_monitoring_automated_alerts`."
             }
           }
         },
@@ -930,6 +972,14 @@
               "type": "string",
               "description": "Maps to `warehouse_details.sanitation_self_inspection_freq`.",
               "example": "Reviewed during Self Inspection"
+            },
+            "self_inspection": {
+              "type": "boolean",
+              "description": "Maps to `warehouse_details.sanitation_self_inspection`."
+            },
+            "client_sends": {
+              "type": "boolean",
+              "description": "Maps to `warehouse_details.sanitation_client_downloads`."
             }
           }
         },
@@ -946,6 +996,18 @@
               "type": "string",
               "description": "Maps to `warehouse_details.pest_control_self_inspection_freq`.",
               "example": "Monthly"
+            },
+            "self_inspection": {
+              "type": "boolean",
+              "description": "Maps to `warehouse_details.pest_control_self_inspection`."
+            },
+            "client_sends": {
+              "type": "boolean",
+              "description": "Maps to `warehouse_details.pest_control_client_downloads`."
+            },
+            "automated_reports": {
+              "type": "boolean",
+              "description": "Maps to `warehouse_details.pest_control_automated_alerts`."
             }
           }
         },
@@ -975,6 +1037,11 @@
               "sop_title": {
                 "type": "string",
                 "example": "Receipt of Product"
+              },
+              "qnc_sop": {
+                "type": "boolean",
+                "description": "Maps to `sops.qnc_sop`.",
+                "example": "true"
               }
             }
           }
@@ -1006,8 +1073,8 @@
             },
             "new_product_setup_process": {
               "type": "string",
-              "description": "Maps to `warehouse_product_management.new_product_setup_process`.",
-              "example": "Managed by Lynden Team."
+              "description": "Description of the new product setup process. Maps to `warehouse_product_management.new_product_setup_process`.",
+              "example": "Managed by Lynden Team, <Client> completes item set-up form and submits to <Warehouse> (fill in names and/or roles)"
             },
             "storage_capabilities": {
               "type": "array",

@@ -1499,6 +1499,7 @@ export class ClientInformationRecordService {
             if (cirData.client_name) updateData.clientName = cirData.client_name;
             if (cirData.client_address) updateData.clientAddress = cirData.client_address;
             if (cirData.client_website) updateData.clientWebsite = cirData.client_website;
+            if (cirData.mah_holder !== undefined) updateData.mahHolder = cirData.mah_holder;
             if (cirData.services_provided_by_qc) {
                 updateData.servicesProvidedByQc = cirData.services_provided_by_qc as ServicesProvidedType;
             }
@@ -1562,12 +1563,12 @@ export class ClientInformationRecordService {
                 this.logger.log(`Creating new client information record v${initialVersionMajor}.${initialVersionMinor} for document: ${finalClientRecordId}`);
                 const newRecord = await manager.query(
                     `INSERT INTO client_information_records 
-                 (id, document_number, as_of_date, client_name, client_address, client_website, services_provided_by_qc, 
+                 (id, document_number, as_of_date, client_name, client_address, client_website, mah_holder, services_provided_by_qc, 
                   general_overview_notes, document_control_to_client, sop_training_provided, sop_training_delivery_electronically, 
                   sop_training_delivery_onsite, sop_training_arranged_by, gmp_training_provided, gmp_training_delivery_electronically,
                   gmp_training_delivery_onsite, gmp_training_arranged_by, client_quality_manual_reference_number,version_major, version_minor, 
                   version_created_at, version_created_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                  RETURNING id`,
                     [
                         finalClientRecordId,
@@ -1576,6 +1577,7 @@ export class ClientInformationRecordService {
                         updateData.clientName || null,
                         updateData.clientAddress || null,
                         updateData.clientWebsite || null,
+                        updateData.mahHolder ?? null,
                         updateData.servicesProvidedByQc || null,
                         updateData.generalOverviewNotes || null,
                         updateData.documentControlToClient || null,
@@ -1634,24 +1636,26 @@ export class ClientInformationRecordService {
                          client_name = $3,
                          client_address = $4,
                          client_website = $5,
-                         services_provided_by_qc = $6,
-                         general_overview_notes = $7,
-                         document_control_to_client = $8,
-                         sop_training_delivery_electronically = $9,
-                         sop_training_delivery_onsite = $10,
-                         sop_training_arranged_by = $11,
-                         version_major = $12,
-                         version_minor = $13,
-                         version_created_at = $14,
-                         version_created_by = $15,
+                         mah_holder = $6,
+                         services_provided_by_qc = $7,
+                         general_overview_notes = $8,
+                         document_control_to_client = $9,
+                         sop_training_delivery_electronically = $10,
+                         sop_training_delivery_onsite = $11,
+                         sop_training_arranged_by = $12,
+                         version_major = $13,
+                         version_minor = $14,
+                         version_created_at = $15,
+                         version_created_by = $16,
                          updated_at = NOW()
-                     WHERE id = $16`,
+                     WHERE id = $17`,
                     [
                         updateData.documentNumber || previousRecord.document_number,
                         updateData.asOfDate || null,
                         updateData.clientName || null,
                         updateData.clientAddress || null,
                         updateData.clientWebsite || null,
+                        updateData.mahHolder ?? null,
                         updateData.servicesProvidedByQc || null,
                         updateData.generalOverviewNotes || null,
                         updateData.documentControlToClient || null,
@@ -1893,6 +1897,12 @@ export class ClientInformationRecordService {
                     hasMdel: orgData.has_mdel !== undefined ? orgData.has_mdel : false,
                     hasNhpSiteLicence: orgData.has_nhp_site_licence !== undefined ? orgData.has_nhp_site_licence : false,
                     hasDealersLicence: orgData.has_dealers_licence !== undefined ? orgData.has_dealers_licence : false,
+                    qualityAgreement: orgData.quality_agreement || null,
+                    isWholesaleLicenseConfirmed:
+                        orgData.wholesale_licence_status?.is_confirmed !== undefined
+                            ? orgData.wholesale_licence_status?.is_confirmed
+                            : null,
+                    wholesaleLicenseMethod: orgData.wholesale_licence_status?.confirmation_method || null,
                     sampleRetentionAnnex: orgData.sample_retention_annex || null,
                     additionalLicensableActivities: orgData.additional_licensable_activities || null,
                     notes: orgData.notes || null,
@@ -1919,9 +1929,10 @@ export class ClientInformationRecordService {
                     `INSERT INTO organizations
                      (organization_name, address, country, organization_type, del_number, mdel_number, nhp_site_licence,
                       dealers_licence, is_mra, has_del, has_mdel, has_nhp_site_licence, has_dealers_licence,
+                      quality_agreement, is_wholesale_license_confirmed, wholesale_license_method,
                       sample_retention_annex, additional_licensable_activities, notes,
                       testing_service_api, testing_service_id, testing_service_confirmatory, testing_service_stability)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                      RETURNING id`,
                     [
                         orgData.organization_name,
@@ -1937,6 +1948,11 @@ export class ClientInformationRecordService {
                         orgData.has_mdel || false,
                         orgData.has_nhp_site_licence || false,
                         orgData.has_dealers_licence || false,
+                        orgData.quality_agreement || null,
+                        orgData.wholesale_licence_status?.is_confirmed !== undefined
+                            ? orgData.wholesale_licence_status?.is_confirmed
+                            : null,
+                        orgData.wholesale_licence_status?.confirmation_method || null,
                         orgData.sample_retention_annex || null,
                         orgData.additional_licensable_activities || null,
                         orgData.notes || null,
@@ -2356,11 +2372,12 @@ export class ClientInformationRecordService {
                             if (existing && existing.length > 0) {
                                 await manager.query(
                                     `UPDATE hc_lot_release_configs
-                                     SET submitted_by = $1, submission_email_to = $2, notes = $3, updated_at = NOW()
-                                     WHERE id = $4`,
+                                     SET submitted_by = $1, submission_email_to = $2, "group" = $3, notes = $4, updated_at = NOW()
+                                     WHERE id = $5`,
                                     [
                                         processConfigs.hc_lot_release.submitted_by || null,
                                         processConfigs.hc_lot_release.submission_email_to || null,
+                                        processConfigs.hc_lot_release.group || null,
                                         processConfigs.hc_lot_release.notes || null,
                                         existing[0].id,
                                     ],
@@ -2368,13 +2385,14 @@ export class ClientInformationRecordService {
                             } else {
                                 await manager.query(
                                     `INSERT INTO hc_lot_release_configs
-                                     (client_information_record_id, product_id, submitted_by, submission_email_to, notes)
-                                     VALUES ($1, $2, $3, $4, $5)`,
+                                     (client_information_record_id, product_id, submitted_by, submission_email_to, "group", notes)
+                                     VALUES ($1, $2, $3, $4, $5, $6)`,
                                     [
                                         clientRecordId,
                                         productId,
                                         processConfigs.hc_lot_release.submitted_by || null,
                                         processConfigs.hc_lot_release.submission_email_to || null,
+                                        processConfigs.hc_lot_release.group || null,
                                         processConfigs.hc_lot_release.notes || null,
                                     ],
                                 );
@@ -2393,11 +2411,12 @@ export class ClientInformationRecordService {
                     if (existing && existing.length > 0) {
                         await manager.query(
                             `UPDATE hc_lot_release_configs
-                             SET submitted_by = $1, submission_email_to = $2, notes = $3, updated_at = NOW()
-                             WHERE id = $4`,
+                             SET submitted_by = $1, submission_email_to = $2, "group" = $3, notes = $4, updated_at = NOW()
+                             WHERE id = $5`,
                             [
                                 processConfigs.hc_lot_release.submitted_by || null,
                                 processConfigs.hc_lot_release.submission_email_to || null,
+                                processConfigs.hc_lot_release.group || null,
                                 processConfigs.hc_lot_release.notes || null,
                                 existing[0].id,
                             ],
@@ -2405,12 +2424,13 @@ export class ClientInformationRecordService {
                     } else {
                         await manager.query(
                             `INSERT INTO hc_lot_release_configs
-                             (client_information_record_id, submitted_by, submission_email_to, notes)
-                             VALUES ($1, $2, $3, $4)`,
+                             (client_information_record_id, submitted_by, submission_email_to, "group", notes)
+                             VALUES ($1, $2, $3, $4, $5)`,
                             [
                                 clientRecordId,
                                 processConfigs.hc_lot_release.submitted_by || null,
                                 processConfigs.hc_lot_release.submission_email_to || null,
+                                processConfigs.hc_lot_release.group || null,
                                 processConfigs.hc_lot_release.notes || null,
                             ],
                         );
@@ -3036,11 +3056,15 @@ export class ClientInformationRecordService {
                         `UPDATE warehouse_details
                          SET organization_id = $1, warehouse_address = $2, client_importer_del_annex = $3,
                              has_own_qms = $4, uses_qnc_qms = $5, temp_monitoring_vendor = $6,
-                             temp_monitoring_report_frequency = $7, temp_monitoring_self_inspection = $8,
-                             sanitation_performed_by = $9, sanitation_self_inspection_freq = $10,
-                             pest_control_vendor = $11, pest_control_self_inspection_freq = $12,
-                             notes = $13, updated_at = NOW()
-                         WHERE id = $14`,
+                             temp_monitoring_report_frequency = $7, temp_monitoring_automated_alerts = $8,
+                             temp_monitoring_client_downloads = $9, temp_monitoring_self_inspection = $10,
+                             sanitation_performed_by = $11, sanitation_self_inspection_freq = $12,
+                             sanitation_self_inspection = $13, sanitation_client_downloads = $14,
+                             pest_control_vendor = $15, pest_control_self_inspection_freq = $16,
+                             pest_control_self_inspection = $17, pest_control_client_downloads = $18,
+                             pest_control_automated_alerts = $19,
+                             notes = $20, updated_at = NOW()
+                         WHERE id = $21`,
                         [
                             clientOrgId,
                             warehouseConfig.warehouse_address || null,
@@ -3049,11 +3073,18 @@ export class ClientInformationRecordService {
                             warehouseConfig.uses_qnc_qms || false,
                             warehouseConfig.temperature_monitoring?.vendor || null,
                             warehouseConfig.temperature_monitoring?.report_frequency || null,
+                            warehouseConfig.temperature_monitoring?.automated_reports || false,
+                            warehouseConfig.temperature_monitoring?.client_sends || false,
                             warehouseConfig.temperature_monitoring?.self_inspection || false,
                             warehouseConfig.sanitation?.performed_by || null,
                             warehouseConfig.sanitation?.self_inspection_frequency || null,
+                            warehouseConfig.sanitation?.self_inspection || false,
+                            warehouseConfig.sanitation?.client_sends || false,
                             warehouseConfig.pest_control?.vendor || null,
                             warehouseConfig.pest_control?.self_inspection_frequency || null,
+                            warehouseConfig.pest_control?.self_inspection || false,
+                            warehouseConfig.pest_control?.client_sends || false,
+                            warehouseConfig.pest_control?.automated_reports || false,
                             warehouseConfig.notes || null,
                             warehouseDetailId,
                         ],
@@ -3064,9 +3095,11 @@ export class ClientInformationRecordService {
                         `INSERT INTO warehouse_details
                          (client_information_record_id, organization_id, warehouse_name, warehouse_address, client_importer_del_annex,
                           has_own_qms, uses_qnc_qms, temp_monitoring_vendor, temp_monitoring_report_frequency,
-                          temp_monitoring_self_inspection, sanitation_performed_by, sanitation_self_inspection_freq,
-                          pest_control_vendor, pest_control_self_inspection_freq, notes)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                          temp_monitoring_automated_alerts, temp_monitoring_client_downloads, temp_monitoring_self_inspection,
+                          sanitation_performed_by, sanitation_self_inspection_freq, sanitation_self_inspection, sanitation_client_downloads,
+                          pest_control_vendor, pest_control_self_inspection_freq, pest_control_self_inspection, pest_control_client_downloads,
+                          pest_control_automated_alerts, notes)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                          RETURNING id`,
                         [
                             clientRecordId,
@@ -3078,11 +3111,18 @@ export class ClientInformationRecordService {
                             warehouseConfig.uses_qnc_qms || false,
                             warehouseConfig.temperature_monitoring?.vendor || null,
                             warehouseConfig.temperature_monitoring?.report_frequency || null,
+                            warehouseConfig.temperature_monitoring?.automated_reports || false,
+                            warehouseConfig.temperature_monitoring?.client_sends || false,
                             warehouseConfig.temperature_monitoring?.self_inspection || false,
                             warehouseConfig.sanitation?.performed_by || null,
                             warehouseConfig.sanitation?.self_inspection_frequency || null,
+                            warehouseConfig.sanitation?.self_inspection || false,
+                            warehouseConfig.sanitation?.client_sends || false,
                             warehouseConfig.pest_control?.vendor || null,
                             warehouseConfig.pest_control?.self_inspection_frequency || null,
+                            warehouseConfig.pest_control?.self_inspection || false,
+                            warehouseConfig.pest_control?.client_sends || false,
+                            warehouseConfig.pest_control?.automated_reports || false,
                             warehouseConfig.notes || null,
                         ],
                     );
@@ -3136,20 +3176,27 @@ export class ClientInformationRecordService {
                             if (existing && existing.length > 0) {
                                 await manager.query(
                                     `UPDATE sops
-                                     SET sop_revision = $1, sop_title = $2, context = $3, updated_at = NOW()
-                                     WHERE id = $4`,
-                                    [sop.sop_revision || null, sop.sop_title || null, sop.context || null, existing[0].id],
+                                     SET sop_revision = $1, sop_title = $2, context = $3, qnc_sop = $4, updated_at = NOW()
+                                     WHERE id = $5`,
+                                    [
+                                        sop.sop_revision || null,
+                                        sop.sop_title || null,
+                                        sop.context || null,
+                                        sop.qnc_sop || false,
+                                        existing[0].id,
+                                    ],
                                 );
                             } else {
                                 await manager.query(
-                                    `INSERT INTO sops (warehouse_detail_id, sop_number, sop_revision, sop_title, context)
-                                     VALUES ($1, $2, $3, $4, $5)`,
+                                    `INSERT INTO sops (warehouse_detail_id, sop_number, sop_revision, sop_title, context, qnc_sop)
+                                     VALUES ($1, $2, $3, $4, $5, $6)`,
                                     [
                                         warehouseDetailId,
                                         sop.sop_number,
                                         sop.sop_revision || null,
                                         sop.sop_title || null,
                                         sop.context || null,
+                                        sop.qnc_sop || false,
                                     ],
                                 );
                             }
@@ -3739,17 +3786,43 @@ export class ClientInformationRecordService {
             warehouseProductManagement = warehousePM[0] || null;
         }
 
+        let sops: any[] = [];
+        if (warehouse && warehouse.length > 0) {
+            const warehouseDetailIds = warehouse
+                .map((w: any) => w?.id)
+                .filter((id: any) => typeof id === 'string' && id.length > 0);
+
+            if (warehouseDetailIds.length > 0) {
+                sops = await manager.query(
+                    `SELECT * FROM sops
+                     WHERE warehouse_detail_id = ANY($1::uuid[]) AND deleted_at IS NULL`,
+                    [warehouseDetailIds],
+                );
+            }
+        }
+
+        const primaryWarehouse = warehouse?.[0] || null;
+        const primaryWarehouseWithSops = primaryWarehouse
+            ? {
+                ...primaryWarehouse,
+                sops: (sops || []).filter((sop: any) => sop?.warehouse_detail_id === primaryWarehouse.id),
+            }
+            : null;
+
         return {
             clientName: record.client_name,
             clientAddress: record.client_address,
             clientWebsite: record.client_website,
+            mahHolder: record.mah_holder,
             asOfDate: record.as_of_date,
             servicesProvidedByQc: record.services_provided_by_qc,
             generalOverviewNotes: record.general_overview_notes,
             documentControlToClient: record.document_control_to_client,
+            sopTrainingProvided: record.sop_training_provided,
             sopTrainingDeliveryElectronically: record.sop_training_delivery_electronically,
             sopTrainingDeliveryOnsite: record.sop_training_delivery_onsite,
             sopTrainingArrangedBy: record.sop_training_arranged_by,
+            gmpTrainingProvided: record.gmp_training_provided,
             gmpTrainingDeliveryOnsite: record.gmp_training_delivery_onsite,
             gmpTrainingDeliveryElectronically: record.gmp_training_delivery_electronically,
             gmpTrainingArrangedBy: record.gmp_training_arranged_by,
@@ -3826,7 +3899,7 @@ export class ClientInformationRecordService {
                 medicalDeviceRelease: medicalDeviceReleaseConfig || null,
                 mandatoryProblemReporting: mandatoryProblemReportingConfig || null,
             },
-            warehouse: warehouse[0] || null,
+            warehouse: primaryWarehouseWithSops,
             warehouseProductManagement: warehouseProductManagement,
         };
     }
@@ -4163,9 +4236,200 @@ export class ClientInformationRecordService {
 
         const warehouseDetailsService = this.moduleRef.get(WarehouseDetailsService, { strict: false });
 
+        const syncWarehouseSops = async (warehouseDetailId: string, sops: any[]): Promise<void> => {
+            if (!warehouseDetailId) return;
+
+            const sopPayloads = Array.isArray(sops) ? sops : [];
+
+            const hasAnyValidSop = sopPayloads.some((sop) => {
+                if (!sop || typeof sop !== 'object') return false;
+                const sopNumber = (sop.sopNumber || sop.sop_number || '').toString().trim();
+                return !!sopNumber;
+            });
+
+            // Guard: if we got a non-empty array but none of the items look like SOP payloads,
+            // do not attempt to diff/delete existing SOPs.
+            if (sopPayloads.length > 0 && !hasAnyValidSop) {
+                return;
+            }
+
+            const existing = await this.dataSource.manager.query(
+                `SELECT id, sop_number FROM sops
+                 WHERE warehouse_detail_id = $1 AND deleted_at IS NULL`,
+                [warehouseDetailId],
+            );
+
+            const desiredIds = new Set<string>();
+            const desiredNumbers = new Set<string>();
+
+            for (const sop of sopPayloads) {
+                if (!sop || typeof sop !== 'object') continue;
+                const sopNumber = (sop.sopNumber || sop.sop_number || '').toString().trim();
+                if (sopNumber) desiredNumbers.add(sopNumber);
+                const sopId = sop.sopId || sop.id;
+                if (typeof sopId === 'string' && sopId.length > 0 && !sopId.startsWith('temp-')) {
+                    desiredIds.add(sopId);
+                }
+            }
+
+            for (const sop of sopPayloads) {
+                if (!sop || typeof sop !== 'object') continue;
+
+                const sopNumber = (sop.sopNumber || sop.sop_number || '').toString().trim();
+                if (!sopNumber) continue;
+
+                const sopId = sop.sopId || sop.id;
+                const isTempId = typeof sopId === 'string' && sopId.startsWith('temp-');
+                const isNew = !!sop._isNew || isTempId || !sop.sopId;
+
+                const sopRevision = sop.sopRevision ?? sop.sop_revision ?? null;
+                const sopTitle = sop.sopTitle ?? sop.sop_title ?? null;
+                const context = sop.context ?? null;
+                const managedBy = sop.managedBy ?? sop.managed_by ?? null;
+                const qncSop = sop.qncSop ?? sop.qnc_sop ?? false;
+
+                if (!isNew && typeof sopId === 'string' && sopId.length > 0) {
+                    await this.dataSource.manager.query(
+                        `UPDATE sops
+                         SET sop_number = $1,
+                             sop_revision = $2,
+                             sop_title = $3,
+                             context = $4,
+                             managed_by = $5,
+                             qnc_sop = $6,
+                             updated_at = NOW()
+                         WHERE id = $7 AND warehouse_detail_id = $8 AND deleted_at IS NULL`,
+                        [sopNumber, sopRevision || null, sopTitle || null, context || null, managedBy || null, qncSop || false, sopId, warehouseDetailId],
+                    );
+                    continue;
+                }
+
+                const existingByNumber = await this.dataSource.manager.query(
+                    `SELECT id FROM sops
+                     WHERE warehouse_detail_id = $1
+                       AND sop_number = $2
+                       AND COALESCE(sop_title, '') = COALESCE($3, '')
+                       AND COALESCE(sop_revision, '') = COALESCE($4, '')
+                       AND deleted_at IS NULL
+                     LIMIT 1`,
+                    [warehouseDetailId, sopNumber, sopTitle || null, sopRevision || null],
+                );
+
+                if (existingByNumber && existingByNumber.length > 0) {
+                    await this.dataSource.manager.query(
+                        `UPDATE sops
+                         SET sop_revision = $1,
+                             sop_title = $2,
+                             context = $3,
+                             managed_by = $4,
+                             qnc_sop = $5,
+                             updated_at = NOW()
+                         WHERE id = $6`,
+                        [sopRevision || null, sopTitle || null, context || null, managedBy || null, qncSop || false, existingByNumber[0].id],
+                    );
+                    desiredIds.add(existingByNumber[0].id);
+                    continue;
+                }
+
+                await this.dataSource.manager.query(
+                    `INSERT INTO sops (warehouse_detail_id, sop_number, sop_revision, sop_title, context, managed_by, qnc_sop)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                    [warehouseDetailId, sopNumber, sopRevision || null, sopTitle || null, context || null, managedBy || null, qncSop || false],
+                );
+            }
+
+            for (const row of existing) {
+                const idToCheck = row?.id;
+                const numberToCheck = (row?.sop_number || '').toString();
+                const keep = (typeof idToCheck === 'string' && desiredIds.has(idToCheck)) || (numberToCheck && desiredNumbers.has(numberToCheck));
+                if (!keep && idToCheck) {
+                    await this.dataSource.manager.query(
+                        `UPDATE sops SET deleted_at = NOW(), updated_at = NOW()
+                         WHERE id = $1 AND deleted_at IS NULL`,
+                        [idToCheck],
+                    );
+                }
+            }
+        };
+
+        const upsertWarehouseProductManagement = async (
+            warehouseDetailId: string,
+            warehouseProductManagement: any,
+        ): Promise<void> => {
+            if (!warehouseDetailId) return;
+            if (!warehouseProductManagement || typeof warehouseProductManagement !== 'object') return;
+
+            const mapping: Record<string, string> = {
+                statusControlPrimary: 'status_control_primary',
+                wmsSystemName: 'wms_system_name',
+                placardControlRef: 'placard_control_ref',
+                productTrackingUnit: 'product_tracking_unit',
+                newProductSetupProcess: 'new_product_setup_process',
+                storageAmbient15_30C: 'storage_ambient15_30_c',
+                storageAmbient15_25C: 'storage_ambient15_25_c',
+                storageColdChain2_8C: 'storage_cold_chain2_8_c',
+                storageAerosolCage: 'storage_aerosol_cage',
+                storageControlledDrugCage: 'storage_controlled_drug_cage',
+                storageOtherDesc: 'storage_other_desc',
+                notes: 'notes',
+                wmsScreenshotOnReceipt: 'wms_screenshot_on_receipt',
+                wmsScreenshotOnDisposition: 'wms_screenshot_on_disposition',
+            };
+
+            const setClauses: string[] = [];
+            const values: any[] = [];
+
+            for (const [key, column] of Object.entries(mapping)) {
+                if (warehouseProductManagement[key] === undefined) continue;
+
+                let value = warehouseProductManagement[key];
+                if (typeof value === 'string') {
+                    value = value.trim().length > 0 ? value : null;
+                }
+                if (value === null) {
+                    // explicit null should clear field
+                }
+
+                values.push(value);
+                setClauses.push(`${column} = $${values.length}`);
+            }
+
+            if (setClauses.length === 0) {
+                return;
+            }
+
+            const existing = await this.dataSource.manager.query(
+                `SELECT id FROM warehouse_product_management
+                 WHERE warehouse_detail_id = $1 AND deleted_at IS NULL
+                 LIMIT 1`,
+                [warehouseDetailId],
+            );
+
+            if (existing && existing.length > 0) {
+                values.push(existing[0].id);
+                await this.dataSource.manager.query(
+                    `UPDATE warehouse_product_management
+                     SET ${setClauses.join(', ')}, updated_at = NOW()
+                     WHERE id = $${values.length}`,
+                    values,
+                );
+                return;
+            }
+
+            const insertColumns = ['warehouse_detail_id', ...setClauses.map((c) => c.split('=')[0].trim())];
+            const insertValues = [warehouseDetailId, ...values];
+            const placeholders = insertValues.map((_, i) => `$${i + 1}`);
+
+            await this.dataSource.manager.query(
+                `INSERT INTO warehouse_product_management (${insertColumns.join(', ')})
+                 VALUES (${placeholders.join(', ')})`,
+                insertValues,
+            );
+        };
+
         if (bulkData.warehouseDetails.create && Array.isArray(bulkData.warehouseDetails.create)) {
             for (const warehouseData of bulkData.warehouseDetails.create) {
-                const { contacts, ...rest } = warehouseData as any;
+                const { contacts, warehouseProductManagement, sops, ...rest } = warehouseData as any;
                 const data = { ...rest, clientInformationRecordId: id };
 
                 if (data.organizationId === '') {
@@ -4178,12 +4442,20 @@ export class ClientInformationRecordService {
                 if (contacts !== undefined) {
                     await this.syncWarehouseContacts(created.id, contacts);
                 }
+
+                if (warehouseProductManagement !== undefined) {
+                    await upsertWarehouseProductManagement(created.id, warehouseProductManagement);
+                }
+
+                if (sops !== undefined) {
+                    await syncWarehouseSops(created.id, sops);
+                }
             }
         }
 
         if (bulkData.warehouseDetails.update && Array.isArray(bulkData.warehouseDetails.update)) {
             for (const { id: warehouseId, data: warehouseData } of bulkData.warehouseDetails.update) {
-                const { contacts, ...rest } = warehouseData as any;
+                const { contacts, warehouseProductManagement, sops, ...rest } = warehouseData as any;
                 const data = { ...rest };
 
                 if (data.organizationId === '') {
@@ -4194,6 +4466,14 @@ export class ClientInformationRecordService {
 
                 if (contacts !== undefined) {
                     await this.syncWarehouseContacts(warehouseId, contacts);
+                }
+
+                if (warehouseProductManagement !== undefined) {
+                    await upsertWarehouseProductManagement(warehouseId, warehouseProductManagement);
+                }
+
+                if (sops !== undefined) {
+                    await syncWarehouseSops(warehouseId, sops);
                 }
             }
         }

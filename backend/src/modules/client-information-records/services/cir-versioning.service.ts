@@ -77,6 +77,130 @@ export class CirVersioningService {
     }
 
 
+    private async trackWarehouseSopsChanges(
+        changes: Partial<CirVersionChangeEntity>[],
+        oldWarehouse: any,
+        newWarehouse: any,
+        recordId: string,
+        versionMajor: number,
+        versionMinor: number,
+        userId: string | null | undefined,
+    ): Promise<void> {
+        const oldSops = Array.isArray(oldWarehouse?.sops) ? oldWarehouse.sops : [];
+        const newSops = Array.isArray(newWarehouse?.sops) ? newWarehouse.sops : [];
+
+        if (oldSops.length === 0 && newSops.length === 0) {
+            return;
+        }
+
+        const sopFields = [
+            { key: 'sop_number', label: 'SOP Number' },
+            { key: 'sop_title', label: 'Title' },
+            { key: 'sop_revision', label: 'Revision' },
+            { key: 'document_url', label: 'Document URL' },
+            { key: 'managed_by', label: 'Managed By' },
+            { key: 'context', label: 'Context' },
+            { key: 'qnc_sop', label: 'Q&C SOP' },
+            { key: 'sync_status', label: 'Sync Status' },
+        ];
+
+        const getSopKey = (sop: any, index: number): string => {
+            const id = sop?.id;
+            if (typeof id === 'string' && id.trim().length > 0) {
+                return id;
+            }
+
+            const num = (sop?.sop_number || '').toString().trim();
+            const title = (sop?.sop_title || '').toString().trim();
+            const rev = (sop?.sop_revision || '').toString().trim();
+            if (num || title || rev) {
+                return `${num}::${title}::${rev}`;
+            }
+
+            return `index:${index}`;
+        };
+
+        const getSopDisplay = (sop: any, key: string): string => {
+            const num = sop?.sop_number || 'N/A';
+            const title = sop?.sop_title ? ` - ${sop.sop_title}` : '';
+            const rev = sop?.sop_revision ? ` (Rev ${sop.sop_revision})` : '';
+            const display = `${num}${title}${rev}`.trim();
+            return display.length > 0 ? display : key;
+        };
+
+        const oldMap = new Map<string, any>();
+        oldSops.forEach((item: any, idx: number) => oldMap.set(getSopKey(item, idx), item));
+
+        const newMap = new Map<string, any>();
+        newSops.forEach((item: any, idx: number) => newMap.set(getSopKey(item, idx), item));
+
+        for (const [key, item] of newMap.entries()) {
+            if (!oldMap.has(key)) {
+                changes.push({
+                    clientInformationRecordId: recordId,
+                    versionMajor,
+                    versionMinor,
+                    changeType: ChangeType.ADDED,
+                    fieldName: `warehouse_sop_${key}`,
+                    fieldLabel: 'Warehouse SOP - Added',
+                    oldValue: undefined,
+                    newValue: getSopDisplay(item, key),
+                    changeCategory: ChangeCategory.OTHER,
+                    createdBy: userId,
+                } as Partial<CirVersionChangeEntity>);
+            }
+        }
+
+        for (const [key, item] of oldMap.entries()) {
+            if (!newMap.has(key)) {
+                changes.push({
+                    clientInformationRecordId: recordId,
+                    versionMajor,
+                    versionMinor,
+                    changeType: ChangeType.REMOVED,
+                    fieldName: `warehouse_sop_${key}`,
+                    fieldLabel: 'Warehouse SOP - Removed',
+                    oldValue: getSopDisplay(item, key),
+                    newValue: undefined,
+                    changeCategory: ChangeCategory.OTHER,
+                    createdBy: userId,
+                } as Partial<CirVersionChangeEntity>);
+            }
+        }
+
+        for (const [key, newItem] of newMap.entries()) {
+            const oldItem = oldMap.get(key);
+            if (!oldItem) {
+                continue;
+            }
+
+            const itemLabel = getSopDisplay(newItem, key);
+
+            for (const field of sopFields) {
+                const oldValue = oldItem[field.key];
+                const newValue = newItem[field.key];
+
+                if (!this.hasChanged(oldValue, newValue)) {
+                    continue;
+                }
+
+                changes.push({
+                    clientInformationRecordId: recordId,
+                    versionMajor,
+                    versionMinor,
+                    changeType: ChangeType.UPDATED,
+                    fieldName: `warehouse_sop_${key}_${field.key}`,
+                    fieldLabel: `Warehouse SOP (${itemLabel}) - ${field.label}`,
+                    oldValue: this.serializeValue(oldValue) || undefined,
+                    newValue: this.serializeValue(newValue) || undefined,
+                    changeCategory: ChangeCategory.OTHER,
+                    createdBy: userId,
+                } as Partial<CirVersionChangeEntity>);
+            }
+        }
+    }
+
+
     async createNewVersion(
         previousRecordId: string,
         newData: any,
@@ -227,6 +351,16 @@ export class CirVersioningService {
             userId,
         );
 
+        await this.trackWarehouseSopsChanges(
+            changes,
+            oldData.warehouse,
+            newData.warehouse,
+            newRecordId,
+            versionMajor,
+            versionMinor,
+            userId,
+        );
+
         await this.trackWarehouseProductManagementChanges(
             changes,
             oldData.warehouseProductManagement,
@@ -341,13 +475,16 @@ export class CirVersioningService {
             { key: 'clientName', label: 'Client Name' },
             { key: 'clientAddress', label: 'Client Address' },
             { key: 'clientWebsite', label: 'Client Website' },
+            { key: 'mahHolder', label: 'Market Authorization Holder (MAH)' },
             { key: 'asOfDate', label: 'As Of Date' },
             { key: 'servicesProvidedByQc', label: 'Services Provided by Q&C' },
             { key: 'generalOverviewNotes', label: 'General Overview Notes' },
             { key: 'documentControlToClient', label: 'Document Control to Client' },
+            { key: 'sopTrainingProvided', label: 'SOP Training Provided' },
             { key: 'sopTrainingDeliveryElectronically', label: 'SOP Training Delivery Electronically' },
             { key: 'sopTrainingDeliveryOnsite', label: 'SOP Training Delivery Onsite' },
             { key: 'sopTrainingArrangeBy', label: 'SOP Training Arranged By' },
+            { key: 'gmpTrainingProvided', label: 'GMP Training Provided' },
             { key: 'gmpTrainingDeliveryOnsite', label: 'GMP Training Delivery Onsite' },
             { key: 'gmpTrainingDeliveryElectronically', label: 'GMP Training Delivery Electronically' },
             { key: 'gmpTrainingArrangeBy', label: 'GMP Training Arranged By' },
@@ -843,6 +980,7 @@ export class CirVersioningService {
                 { key: 'notes', label: 'Notes' },
             ],
             hcLotRelease: [
+                { key: 'group', label: 'Group' },
                 { key: 'product_id', label: 'Product' },
                 { key: 'submitted_by', label: 'Submitted By' },
                 { key: 'submission_email_to', label: 'Submission Email' },
@@ -1247,8 +1385,13 @@ export class CirVersioningService {
             { key: 'temp_monitoring_self_inspection', label: 'Temp Monitoring Self Inspection' },
             { key: 'sanitation_performed_by', label: 'Sanitation Performed By' },
             { key: 'sanitation_self_inspection_freq', label: 'Sanitation Self Inspection Frequency' },
+            { key: 'sanitation_self_inspection', label: 'Sanitation Self Inspection' },
+            { key: 'sanitation_client_downloads', label: 'Sanitation Client Downloads' },
             { key: 'pest_control_vendor', label: 'Pest Control Vendor' },
             { key: 'pest_control_self_inspection_freq', label: 'Pest Control Self Inspection Frequency' },
+            { key: 'pest_control_self_inspection', label: 'Pest Control Self Inspection' },
+            { key: 'pest_control_client_downloads', label: 'Pest Control Client Downloads' },
+            { key: 'pest_control_automated_alerts', label: 'Pest Control Automated Alerts' },
             { key: 'temperature_controlled', label: 'Temperature Controlled' },
             { key: 'temperature_range', label: 'Temperature Range' },
             { key: 'gmp_certified', label: 'GMP Certified' },
@@ -1438,9 +1581,9 @@ export class CirVersioningService {
     }
 
 
-    async getVersionHistory(documentNumber: string): Promise<any[]> {
+    async getVersionHistory(clientId: string): Promise<any[]> {
         const cirRecord = await this.clientInformationRecordRepository.findOne({
-            where: { documentNumber },
+            where: { id: clientId },
         });
 
         if (!cirRecord) {

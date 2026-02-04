@@ -37,6 +37,10 @@ export class HcLotReleaseConfigEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     submissionEmailTo: string;
 
+    @ApiProperty({ example: 'Group 2', description: 'Group classification for the HC lot release configuration' })
+    @Column({ type: 'varchar', length: 255, name: 'group', nullable: true })
+    group: string;
+
     @ApiProperty({ example: 'Additional HC submission notes', description: 'Notes on the process' })
     @Column({ type: 'text', nullable: true })
     notes: string;

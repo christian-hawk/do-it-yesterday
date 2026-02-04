@@ -92,6 +92,9 @@ export class HcLotReleaseConfigResponseDto {
     @Expose()
     submittedBy?: string;
 
+    @Expose()
+    group?: string;
+
     /**
      * Creation timestamp
      * @example '2024-01-15T10:30:00Z'
