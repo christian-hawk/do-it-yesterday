@@ -90,6 +90,15 @@ export class ShipmentEntity {
     @Column({ type: 'timestamp', nullable: true, name: 'last_validated_at' })
     lastValidatedAt: Date | null;
 
+    @Column({ type: 'date', nullable: true, name: 'predicted_release_no_lab' })
+    predictedReleaseNoLab: Date | null;
+
+    @Column({ type: 'date', nullable: true, name: 'predicted_release_with_lab' })
+    predictedReleaseWithLab: Date | null;
+
+    @Column({ type: 'date', nullable: true, name: 'release_date' })
+    releaseDate: Date | null;
+
     @CreateDateColumn({ type: 'timestamp', name: 'created_at' })
     createdAt: Date;
 

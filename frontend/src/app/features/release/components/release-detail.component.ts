@@ -95,6 +95,9 @@ interface ShipmentDetail {
     createdAt?: string | Date;
     updatedAt?: string | Date;
     assignees?: { userId: string; role: string; email?: string }[];
+    predictedReleaseNoLab?: string | Date | null;
+    predictedReleaseWithLab?: string | Date | null;
+    releaseDate?: string | Date | null;
 }
 
 @Component({
@@ -135,6 +138,39 @@ interface ShipmentDetail {
                             </div>
                             <div class="mt-4" *canAccess="'update'" canAccessSubject="'shipments'">
                                 <button class="bg-lime-600 text-white px-4 py-2 rounded" (click)="save()">Save</button>
+                            </div>
+                        </div>
+
+                        <!-- Project Timeline -->
+                        <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
+                            <h3 class="text-lg font-semibold mb-4">Project Timeline</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm mb-1">Start Date</label>
+                                    <input class="border rounded px-3 py-2 w-full opacity-70 bg-gray-50" [disabled]="true" [value]="s.createdAt | date:'mediumDate'" />
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">Predicted Release (No Lab Testing)</label>
+                                    <input type="date" class="border rounded px-3 py-2 w-full"
+                                        [ngClass]="{'border-red-500 text-red-600': isOverdue(s.predictedReleaseNoLab)}"
+                                        [ngModel]="s.predictedReleaseNoLab | date:'yyyy-MM-dd'"
+                                        (ngModelChange)="s.predictedReleaseNoLab = $event" />
+                                    <small *ngIf="isOverdue(s.predictedReleaseNoLab)" class="text-red-500 text-xs mt-1 block">Overdue</small>
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">Predicted Release (With Lab Testing)</label>
+                                    <input type="date" class="border rounded px-3 py-2 w-full"
+                                        [ngClass]="{'border-red-500 text-red-600': isOverdue(s.predictedReleaseWithLab)}"
+                                        [ngModel]="s.predictedReleaseWithLab | date:'yyyy-MM-dd'"
+                                        (ngModelChange)="s.predictedReleaseWithLab = $event" />
+                                    <small *ngIf="isOverdue(s.predictedReleaseWithLab)" class="text-red-500 text-xs mt-1 block">Overdue</small>
+                                </div>
+                                <div>
+                                    <label class="block text-sm mb-1">Release Date</label>
+                                    <input type="date" class="border rounded px-3 py-2 w-full"
+                                        [ngModel]="s.releaseDate | date:'yyyy-MM-dd'"
+                                        (ngModelChange)="s.releaseDate = $event" />
+                                </div>
                             </div>
                         </div>
 
@@ -2590,11 +2626,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     save(): void {
         if (!this.shipment) return;
-        const { customer, assigneeName, shipmentRef } = this.shipment;
+        const { customer, assigneeName, shipmentRef, projectStatus, predictedReleaseNoLab, predictedReleaseWithLab, releaseDate } = this.shipment;
         this.http
-            .put<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`, { customer, assigneeName, shipmentRef })
-            .subscribe((res) => {
-                this.shipment = res.data;
+            .put<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`, { customer, assigneeName, shipmentRef, projectStatus, predictedReleaseNoLab: predictedReleaseNoLab || null, predictedReleaseWithLab: predictedReleaseWithLab || null, releaseDate: releaseDate || null })
+            .subscribe({
+                next: (res) => {
+                    this.shipment = res.data;
+                    this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Disposition updated successfully' });
+                },
+                error: () => {
+                    this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to save changes' });
+                },
             });
     }
 
@@ -2755,6 +2797,14 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     getProgressPercent(): number {
         return (this.shipment as any)?.progressPercent || 0;
+    }
+
+    isOverdue(date: string | Date | null | undefined): boolean {
+        if (!date) return false;
+        const d = new Date(date);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return d < today;
     }
 
     onFieldChange(docId: string): void {

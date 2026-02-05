@@ -51,6 +51,10 @@ interface ClientUserOption {
                 <p class="text-sm text-red-600">{{ error }}</p>
             </div>
 
+            <div *ngIf="!loading && warning" class="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <p class="text-sm text-amber-700"><i class="pi pi-exclamation-triangle mr-1"></i>{{ warning }}</p>
+            </div>
+
             <ng-container *ngIf="pdfPreviewUrl; else editState">
                 <div class="border border-gray-200 rounded-lg overflow-hidden">
                     <div style="height: 80vh;">
@@ -282,6 +286,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
     sendingEmail = false;
     loadingRecipients = false;
     error: string | null = null;
+    warning: string | null = null;
 
     form!: FormGroup;
 
@@ -474,6 +479,36 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                 }
             }
 
+            // If no sample requirements found but products exist, create empty rows for manual entry
+            if (flattenedRows.length === 0 && products.length > 0) {
+                for (const item of products) {
+                    const product = item?.product;
+                    if (!product?.id) continue;
+                    const row: SampleRequirementRowVm = {
+                        productId: product.id,
+                        productCode: product.clientProductNumber || '',
+                        productName: product.productName || '',
+                        sampleRequirementId: '',
+                        qtyForTesting: '',
+                        noteForTesting: '',
+                        qtyForIdTesting: '',
+                        qtyForQc: '',
+                        noteForQc: '',
+                        qtyForRetains: '',
+                        noteForRetains: '',
+                        qtyForOtherSamples: '',
+                        noteForOtherSamples: '',
+                    };
+                    flattenedRows.push(row);
+                    rowProductCodeLocks.push(this.isMeaningfulValue(row.productCode));
+                    rowProductNameLocks.push(this.isMeaningfulValue(row.productName));
+                }
+                this.warning = 'No sample requirements found in the product master data. You can fill in the form manually below.';
+            } else if (flattenedRows.length === 0) {
+                this.error = 'No products linked to this shipment. Please link a product first.';
+                return;
+            }
+
             this.productOptions = Array.from(productsMap.values());
             const initialSelectedProductId = this.productOptions[0]?.value || '';
 
@@ -546,9 +581,6 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                 }
             });
 
-            if (flattenedRows.length === 0) {
-                this.error = 'No sample requirements found for the product(s) linked to this shipment.';
-            }
         } catch (err: any) {
             console.error('Error loading sample request form data:', err);
             this.error = err?.message || err?.error?.message || 'Failed to load sample request form data';
