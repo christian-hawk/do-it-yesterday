@@ -18,8 +18,16 @@ import { DestructionProcessConfigResponseDto } from '@qc/shared';
                         <div class="text-sm font-medium text-gray-900">{{ config.approvedByQncOnly ? 'Yes' : 'No' }}</div>
                     </div>
                     <div>
+                        <label class="block text-xs uppercase tracking-wide text-gray-500">Approved by Q&C Only - Comments</label>
+                        <div class="text-sm font-medium text-gray-900">{{ config.approvedByQncOnlyComments || 'Not specified' }}</div>
+                    </div>
+                    <div>
                         <label class="block text-xs uppercase tracking-wide text-gray-500">Approved by Q&C and Client</label>
                         <div class="text-sm font-medium text-gray-900">{{ config.approvedByQncAndClient ? 'Yes' : 'No' }}</div>
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase tracking-wide text-gray-500">Approved by Q&C and Client - Comments</label>
+                        <div class="text-sm font-medium text-gray-900">{{ config.approvedByQncAndClientComments || 'Not specified' }}</div>
                     </div>
                     <div>
                         <label class="block text-xs uppercase tracking-wide text-gray-500">Certificate of Destruction Required</label>

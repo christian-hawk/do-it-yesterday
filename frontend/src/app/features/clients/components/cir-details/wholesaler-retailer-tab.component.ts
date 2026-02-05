@@ -114,7 +114,10 @@ type ContactWithRole = ContactWithRoleResponseDto;
                                     </div>
                                 </div>
 
-                                <div class="border border-gray-200 rounded-lg p-3 md:col-span-2">
+                                <div
+                                    *ngIf="org.organizationType === 'WHOLESALER'"
+                                    class="border border-gray-200 rounded-lg p-3 md:col-span-2"
+                                >
                                     <div class="text-xs uppercase tracking-wide text-gray-500">
                                         Is the Wholesale Licence Confirmed?
                                     </div>

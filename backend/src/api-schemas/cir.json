@@ -75,7 +75,8 @@
             "QA_REGULATORY_SUPPORT",
             "FULL_REGULATORY_COMPLIANCE",
             "CUSTOM_SERVICES",
-            "IMPORTING_QUALITY_SERVICES"
+            "IMPORTING_QUALITY_SERVICES",
+            "CANADIAN_QUALITY_UNIT"
           ],
           "example": "QCO_SERVICES"
         },
@@ -814,9 +815,17 @@
               "type": "boolean",
               "description": "Maps to `destruction_process_configs.approved_by_qnc_only`."
             },
+            "approved_by_qnc_only_comments": {
+              "type": "string",
+              "description": "Maps to `destruction_process_configs.approved_by_qnc_only_comments`."
+            },
             "approved_by_qnc_and_client": {
               "type": "boolean",
               "description": "Maps to `destruction_process_configs.approved_by_qnc_and_client`."
+            },
+            "approved_by_qnc_and_client_comments": {
+              "type": "boolean",
+              "description": "Maps to `destruction_process_configs.approved_by_qnc_and_client_comments`."
             },
             "warehouse_damage_report_ref": {
               "type": "string",
@@ -884,7 +893,7 @@
         },
         "has_del": {
           "type": "boolean",
-          "description": "Has DEL? Maps to `warehouse_details.has_del`."
+          "description": "If Facility Licence is DELin warehouse or 3PL/Warehouse? Maps to `warehouse_details.has_del`."
         },
         "mdel_number": {
           "type": "string",
@@ -892,7 +901,7 @@
         },
         "has_mdel": {
           "type": "boolean",
-          "description": "Has MDEL? Maps to `warehouse_details.has_mdel`."
+          "description": "If Facility Licence is MDEL in warehouse or 3PL/Warehouse? Maps to `warehouse_details.has_mdel`."
         },
         "nhp_site_licence": {
           "type": "string",
@@ -900,7 +909,7 @@
         },
         "has_nhp_site_licence": {
           "type": "boolean",
-          "description": "Has NHP Site Licence? Maps to `warehouse_details.has_nhp_site_licence`."
+          "description": "If Facility Licence is NHP Site Licence in warehouse or 3PL/Warehouse? Maps to `warehouse_details.has_nhp_site_licence`."
         },
         "dealers_licence": {
           "type": "string",
@@ -908,7 +917,7 @@
         },
         "has_dealers_licence": {
           "type": "boolean",
-          "description": "Has Dealer's Licence? Maps to `warehouse_details.has_dealers_licence`."
+          "description": "If Facility Licence is Dealer's Licence in warehouse or 3PL/Warehouse? Maps to `warehouse_details.has_dealers_licence`."
         },
         "facility_license_comments": {
           "type": "string",

@@ -583,6 +583,7 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         { label: 'Importing (Q&C Licence)', value: ServicesProvidedType.IMPORTING_QC_LICENCE },
         { label: 'Importing (Customer Licence)', value: ServicesProvidedType.IMPORTING_CUSTOMER_LICENCE },
         { label: 'QA Support', value: ServicesProvidedType.QA_SUPPORT },
+        { label: 'Canadian Quality Unit', value: ServicesProvidedType.CANADIAN_QUALITY_UNIT },
     ];
 
     mahHolderOptions = [

@@ -336,6 +336,21 @@ export class FormDataTransformService {
                 };
             }
 
+            if (configs.destruction) {
+                populatedData['destruction-process'] = {
+                    id: configs.destruction.id,
+                    approvedByQnCOnly: configs.destruction.approvedByQncOnly || false,
+                    approvedByQnCOnlyComments: configs.destruction.approvedByQncOnlyComments || '',
+                    approvedByQnCAndClient: configs.destruction.approvedByQncAndClient || false,
+                    approvedByQnCAndClientComments: configs.destruction.approvedByQncAndClientComments || '',
+                    certificateOfDestructionReq: configs.destruction.certificateOfDestructionReq || false,
+                    warehouseDamageReportRef: configs.destruction.warehouseDamageReportRef || '',
+                    productOnHoldReportDetails: configs.destruction.productOnHoldReportDetails || '',
+                    shortDatedReportDetails: configs.destruction.shortDatedReportDetails || '',
+                    notes: configs.destruction.notes || '',
+                };
+            }
+
             if (configs.hcLotRelease && Array.isArray(configs.hcLotRelease)) {
                 configs.hcLotRelease.forEach((config: any, index: number) => {
                     let productName = '';

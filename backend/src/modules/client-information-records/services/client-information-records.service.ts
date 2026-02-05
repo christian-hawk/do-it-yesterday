@@ -2982,13 +2982,21 @@ export class ClientInformationRecordService {
                 if (existing && existing.length > 0) {
                     await manager.query(
                         `UPDATE destruction_process_configs
-                         SET approved_by_qnc_only = $1, approved_by_qnc_and_client = $2,
-                             warehouse_damage_report_ref = $3, short_dated_report_details = $4,
-                             certificate_of_destruction_req = $5, notes = $6, updated_at = NOW()
-                         WHERE id = $7`,
+                         SET approved_by_qnc_only = $1,
+                             approved_by_qnc_only_comments = $2,
+                             approved_by_qnc_and_client = $3,
+                             approved_by_qnc_and_client_comments = $4,
+                             warehouse_damage_report_ref = $5,
+                             short_dated_report_details = $6,
+                             certificate_of_destruction_req = $7,
+                             notes = $8,
+                             updated_at = NOW()
+                         WHERE id = $9`,
                         [
                             processConfigs.destruction_process.approved_by_qnc_only || false,
+                            processConfigs.destruction_process.approved_by_qnc_only_comments || null,
                             processConfigs.destruction_process.approved_by_qnc_and_client || false,
+                            processConfigs.destruction_process.approved_by_qnc_and_client_comments || null,
                             processConfigs.destruction_process.warehouse_damage_report_ref || null,
                             processConfigs.destruction_process.short_dated_report_details || null,
                             processConfigs.destruction_process.certificate_of_destruction_req || false,
@@ -2999,13 +3007,16 @@ export class ClientInformationRecordService {
                 } else {
                     await manager.query(
                         `INSERT INTO destruction_process_configs
-                         (client_information_record_id, approved_by_qnc_only, approved_by_qnc_and_client,
+                         (client_information_record_id, approved_by_qnc_only, approved_by_qnc_only_comments,
+                          approved_by_qnc_and_client, approved_by_qnc_and_client_comments,
                           warehouse_damage_report_ref, short_dated_report_details, certificate_of_destruction_req, notes)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
                         [
                             clientRecordId,
                             processConfigs.destruction_process.approved_by_qnc_only || false,
+                            processConfigs.destruction_process.approved_by_qnc_only_comments || null,
                             processConfigs.destruction_process.approved_by_qnc_and_client || false,
+                            processConfigs.destruction_process.approved_by_qnc_and_client_comments || null,
                             processConfigs.destruction_process.warehouse_damage_report_ref || null,
                             processConfigs.destruction_process.short_dated_report_details || null,
                             processConfigs.destruction_process.certificate_of_destruction_req || false,
@@ -3099,7 +3110,7 @@ export class ClientInformationRecordService {
                           sanitation_performed_by, sanitation_self_inspection_freq, sanitation_self_inspection, sanitation_client_downloads,
                           pest_control_vendor, pest_control_self_inspection_freq, pest_control_self_inspection, pest_control_client_downloads,
                           pest_control_automated_alerts, notes)
-                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+                         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
                          RETURNING id`,
                         [
                             clientRecordId,

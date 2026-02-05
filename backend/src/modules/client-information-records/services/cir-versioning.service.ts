@@ -1024,7 +1024,9 @@ export class CirVersioningService {
             destruction: [
                 { key: 'warehouse_detail_id', label: 'Warehouse Detail' },
                 { key: 'approved_by_qnc_only', label: 'Approved by Q&C Only' },
+                { key: 'approved_by_qnc_only_comments', label: 'Approved by Q&C Only Comments' },
                 { key: 'approved_by_qnc_and_client', label: 'Approved by Q&C and Client' },
+                { key: 'approved_by_qnc_and_client_comments', label: 'Approved by Q&C and Client Comments' },
                 { key: 'warehouse_damage_report_ref', label: 'Warehouse Damage Report Ref' },
                 { key: 'product_on_hold_report_details', label: 'Product on Hold Report Details' },
                 { key: 'short_dated_report_details', label: 'Short Dated Report Details' },
