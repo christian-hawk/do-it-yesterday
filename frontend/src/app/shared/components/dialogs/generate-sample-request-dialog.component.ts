@@ -18,6 +18,7 @@ interface SampleRequirementRowVm {
     productId: string;
     productCode: string;
     productName: string;
+    packageSize: string;
     sampleRequirementId: string;
     qtyForTesting: string;
     noteForTesting: string;
@@ -176,6 +177,9 @@ interface ClientUserOption {
                                         [formGroupName]="i"
                                         class="p-4"
                                     >
+                                        <div *ngIf="rowCtrl.get('packageSize')?.value" class="mb-3 px-3 py-2 bg-blue-50 border border-blue-200 rounded text-sm font-medium text-blue-800">
+                                            Pkg. Size: {{ rowCtrl.get('packageSize')?.value }}
+                                        </div>
                                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                                             <div>
                                                 <label class="block text-xs font-medium text-gray-600 mb-1">Product Code</label>
@@ -462,6 +466,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                         productId: product?.id,
                         productCode: product?.clientProductNumber || 'N/A',
                         productName: product?.productName || 'N/A',
+                        packageSize: req?.packageSize || '',
                         sampleRequirementId: req?.id,
                         qtyForTesting: req?.qtyForTesting || '',
                         noteForTesting: req?.noteForTesting || '',
@@ -488,6 +493,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                         productId: product.id,
                         productCode: product.clientProductNumber || '',
                         productName: product.productName || '',
+                        packageSize: '',
                         sampleRequirementId: '',
                         qtyForTesting: '',
                         noteForTesting: '',
@@ -525,6 +531,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
                             productId: [row.productId],
                             productCode: [row.productCode],
                             productName: [row.productName],
+                            packageSize: [row.packageSize],
                             sampleRequirementId: [row.sampleRequirementId],
                             qtyForTesting: [row.qtyForTesting],
                             noteForTesting: [row.noteForTesting],
