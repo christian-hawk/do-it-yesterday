@@ -19,6 +19,7 @@ export const ALLOWED_INCLUDE_KEYS: ReadonlyArray<keyof NotificationEntity> = [];
 @Entity('notifications')
 @Index(['userId', 'createdAt'])
 @Index(['userId', 'isRead'])
+@Index(['userId', 'isArchived'])
 @Index(['category', 'priority'])
 @Index(['type'])
 export class NotificationEntity {
@@ -82,6 +83,10 @@ export class NotificationEntity {
     @ApiProperty({ description: 'Timestamp when notification was marked as read', nullable: true })
     @Column({ type: 'timestamp', nullable: true })
     readAt: Date | null;
+
+    @ApiProperty({ example: false, description: 'Whether the notification has been archived' })
+    @Column({ type: 'boolean', default: false })
+    isArchived: boolean;
 
     @ApiProperty({ description: 'Timestamp when notification should expire (for TTL archiving)', nullable: true })
     @Column({ type: 'timestamp', nullable: true })

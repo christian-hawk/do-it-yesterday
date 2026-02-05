@@ -127,6 +127,7 @@ export interface Notification {
     relatedEntityId: string | null;
     relatedEntityType: string | null;
     isRead: boolean;
+    isArchived?: boolean;
     readAt: Date | null;
     createdAt: Date;
     updatedAt?: Date;
@@ -204,6 +205,7 @@ export interface NotificationQueryParams {
     page?: number;
     limit?: number;
     isRead?: boolean;
+    isArchived?: string;
     category?: NotificationCategory;
     priority?: NotificationPriority;
     startDate?: string;

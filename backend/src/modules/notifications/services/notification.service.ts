@@ -104,13 +104,20 @@ export class NotificationService {
      * @returns Promise containing paginated notification results with metadata
      */
     async findAll(userId: string, query: NotificationQueryDto): Promise<PaginatedResult<NotificationEntity>> {
-        const { page = 1, limit = 10, type, category, priority, isRead } = query;
+        const { page = 1, limit = 10, type, category, priority, isRead, isArchived } = query;
         const offset = (page - 1) * limit;
 
         const queryBuilder = this.notificationRepository.createQueryBuilder('notification');
 
         // Always filter by user
         queryBuilder.where('notification.user_id = :userId', { userId });
+
+        // Archive filter: default to non-archived when not specified
+        if (isArchived === 'true') {
+            queryBuilder.andWhere('notification.is_archived = :isArchived', { isArchived: true });
+        } else {
+            queryBuilder.andWhere('notification.is_archived = :isArchived', { isArchived: false });
+        }
 
         // Optional filters
         if (type) {
@@ -215,6 +222,44 @@ export class NotificationService {
     }
 
     /**
+     * Archives a single notification.
+     *
+     * @param id - The unique identifier of the notification
+     * @param userId - The UUID of the user (for security)
+     * @returns Promise<void>
+     * @throws {NotFoundException} When notification is not found or doesn't belong to user
+     */
+    async archive(id: string, userId: string): Promise<void> {
+        await this.findOne(id, userId); // Verify ownership
+        await this.notificationRepository.archiveByUser(id, userId);
+        this.logger.log(`Notification archived: ${id} by user ${userId}`);
+    }
+
+    /**
+     * Archives all notifications for a user.
+     *
+     * @param userId - The UUID of the user
+     * @returns Promise<number> containing the count of archived notifications
+     */
+    async archiveAll(userId: string): Promise<number> {
+        const archivedCount = await this.notificationRepository.archiveAllByUser(userId);
+        this.logger.log(`All notifications archived for user: ${userId} (${archivedCount} archived)`);
+        return archivedCount;
+    }
+
+    /**
+     * Deletes all notifications for a user.
+     *
+     * @param userId - The UUID of the user
+     * @returns Promise<number> containing the count of deleted notifications
+     */
+    async removeAll(userId: string, isArchived?: boolean): Promise<number> {
+        const deletedCount = await this.notificationRepository.deleteAllByUser(userId, isArchived);
+        this.logger.log(`Notifications deleted for user: ${userId} (${deletedCount} removed, isArchived filter: ${isArchived})`);
+        return deletedCount;
+    }
+
+    /**
      * Retrieves notification statistics for a user.
      * Includes total count, unread count, and breakdowns by category and priority.
      *
@@ -223,7 +268,7 @@ export class NotificationService {
      */
     async getStats(userId: string): Promise<NotificationStats> {
         const notifications = await this.notificationRepository.find({
-            where: { userId } as any,
+            where: { userId, isArchived: false } as any,
         });
 
         const unread = notifications.filter((n) => !n.isRead).length;
