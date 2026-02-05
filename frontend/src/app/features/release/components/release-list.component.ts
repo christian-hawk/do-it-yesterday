@@ -93,11 +93,13 @@ interface ShipmentItem {
                                 <td>
                                     <span class="px-2 py-1 rounded-full text-xs font-medium"
                                           [ngClass]="{
-                                              'bg-yellow-100 text-yellow-800': s.isDraft,
-                                              'bg-green-100 text-green-800': !s.isDraft && s.progressPercent === 100,
-                                              'bg-blue-100 text-blue-800': !s.isDraft && s.progressPercent < 100
+                                              'bg-yellow-100 text-yellow-800': (s.projectStatus || 'Draft') === 'Draft',
+                                              'bg-blue-100 text-blue-800': s.projectStatus === 'In Progress',
+                                              'bg-purple-100 text-purple-800': s.projectStatus === 'Pending Review',
+                                              'bg-green-100 text-green-800': s.projectStatus === 'Completed',
+                                              'bg-red-100 text-red-800': s.projectStatus === 'On Hold'
                                           }">
-                                        {{ s.isDraft ? 'Draft' : (s.progressPercent === 100 ? 'Complete' : 'In Progress') }}
+                                        {{ s.projectStatus || 'Draft' }}
                                     </span>
                                 </td>
                                 <td>
