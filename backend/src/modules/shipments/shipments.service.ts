@@ -39,6 +39,7 @@ export interface CreateShipmentRequestDto {
     customer?: string; // Organization UUID
     lotNumbers?: string[];
     shipmentRef?: string;
+    projectStatus?: string;
     assignees?: Array<{ userId: string; role: string }>;
 }
 
@@ -620,6 +621,7 @@ export class ShipmentsService {
             {
                 customer: updates.customer ?? null,
                 shipmentRef: updates.shipmentRef ?? null,
+                ...(updates.projectStatus !== undefined && { projectStatus: updates.projectStatus }),
             } as any,
         );
 
