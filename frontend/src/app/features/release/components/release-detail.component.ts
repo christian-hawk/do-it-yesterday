@@ -8,6 +8,7 @@ import { APP_CONFIG } from '@environments/environment';
 import { HeaderComponent } from '@/app/shared/components';
 import { CanAccessDirective, CannotAccessDirective } from '@/app/shared/directives/can-access.directive';
 import { MultiSelectModule } from 'primeng/multiselect';
+import { DropdownModule } from 'primeng/dropdown';
 import { TabViewModule } from 'primeng/tabview';
 import { ProgressBarModule } from 'primeng/progressbar';
 import { BadgeModule } from 'primeng/badge';
@@ -100,7 +101,7 @@ interface ShipmentDetail {
 @Component({
     selector: 'qc-release-detail',
     standalone: true,
-    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
+    imports: [CommonModule, FormsModule, HeaderComponent, CanAccessDirective, CannotAccessDirective, MultiSelectModule, DropdownModule, TabViewModule, ProgressBarModule, BadgeModule, ButtonModule, ToastModule, ValidationDisplayComponent, ValidationBadgeComponent],
     providers: [PrimeDialogService, MessageService],
     template: `
         <p-toast></p-toast>
@@ -122,7 +123,7 @@ interface ShipmentDetail {
                     <p-tabPanel header="Overview">
                         <div class="space-y-4">
                         <div class="border-1 border-neutral-150 rounded-lg overflow-hidden shadow-qc p-6">
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <div>
                                     <label class="block text-sm mb-1">Customer</label>
                                     <input class="border rounded px-3 py-2 w-full opacity-70" [disabled]="true" [ngModel]="s.customerName" />
@@ -131,6 +132,17 @@ interface ShipmentDetail {
                                 <div>
                                     <label class="block text-sm mb-1">Shipment Ref</label>
                                     <input class="border rounded px-3 py-2 w-full" [(ngModel)]="s.shipmentRef" />
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm mb-1">Status</label>
+                                    <p-dropdown
+                                        [options]="projectStatusOptions"
+                                        [(ngModel)]="s.projectStatus"
+                                        placeholder="Select status"
+                                        styleClass="w-full"
+                                        appendTo="body"
+                                    />
                                 </div>
                             </div>
                             <div class="mt-4" *canAccess="'update'" canAccessSubject="'shipments'">
@@ -1937,6 +1949,13 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     id = '';
     shipment: ShipmentDetail | null = null;
+    projectStatusOptions = [
+        { label: 'Draft', value: 'Draft' },
+        { label: 'In Progress', value: 'In Progress' },
+        { label: 'Pending Review', value: 'Pending Review' },
+        { label: 'Completed', value: 'Completed' },
+        { label: 'On Hold', value: 'On Hold' },
+    ];
     private pollingInterval: any = null;
     mockParsed: any = null;
     documentType = 'Other';
@@ -2590,11 +2609,17 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
 
     save(): void {
         if (!this.shipment) return;
-        const { customer, assigneeName, shipmentRef } = this.shipment;
+        const { customer, assigneeName, shipmentRef, projectStatus } = this.shipment;
         this.http
-            .put<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`, { customer, assigneeName, shipmentRef })
-            .subscribe((res) => {
-                this.shipment = res.data;
+            .put<{ data: ShipmentDetail }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}`, { customer, assigneeName, shipmentRef, projectStatus })
+            .subscribe({
+                next: (res) => {
+                    this.shipment = res.data;
+                    this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Disposition updated successfully' });
+                },
+                error: () => {
+                    this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to save changes' });
+                },
             });
     }
 

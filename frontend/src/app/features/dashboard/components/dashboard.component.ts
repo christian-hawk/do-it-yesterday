@@ -184,6 +184,7 @@ interface StatusOption {
                                     [showIcon]="true"
                                     styleClass="w-full"
                                     dateFormat="yy-mm-dd"
+                                    appendTo="body"
                                 />
                             </div>
                         </div>
