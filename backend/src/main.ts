@@ -80,16 +80,16 @@ async function bootstrap() {
         next();
     });
 
-    const isDevEnv = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'dev';
-    const corsDefaultOrigins = isDevEnv
+    const isProdEnv = process.env.NODE_ENV === 'production';
+    const corsDefaultOrigins = isProdEnv
         ? [
               'https://dev-qc-frontend.onteammateai.com',
               'https://staging-qc-frontend.onteammateai.com',
-              'http://localhost:4200',
           ]
         : [
               'https://dev-qc-frontend.onteammateai.com',
               'https://staging-qc-frontend.onteammateai.com',
+              'http://localhost:4200',
           ];
     app.enableCors({
         origin: process.env.CORS_ORIGIN?.split(',') || corsDefaultOrigins,

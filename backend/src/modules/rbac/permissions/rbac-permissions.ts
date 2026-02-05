@@ -54,6 +54,15 @@ export function defineRbacAbilities(user: UserWithRoleInfo, builder: AbilityBuil
             can(CaslAction.Manage, RbacSubjects.SHIPMENTS);
             break;
 
+        case UserRole.DISPOSITION_CONSULTANT:
+            // Disposition Consultant: Read clients, read+update shipments, read documents/products
+            can(CaslAction.Read, RbacSubjects.CLIENTS);
+            can([CaslAction.Read, CaslAction.Update], RbacSubjects.SHIPMENTS);
+            can(CaslAction.Read, RbacSubjects.DOCUMENTS);
+            can(CaslAction.Read, RbacSubjects.PRODUCTS);
+            can(CaslAction.Read, RbacSubjects.USERS);
+            break;
+
         case UserRole.DIRECTOR:
         case UserRole.AUDITOR:
             // Auditor/Director: Read-only access to everything
@@ -96,6 +105,14 @@ export function getRolePermissionSummary(role: UserRole): Record<string, string[
             permissions[RbacSubjects.PRODUCTS] = ['create', 'read', 'update', 'delete'];
             permissions[RbacSubjects.USERS] = ['read'];
             permissions[RbacSubjects.SYSTEM_CONFIG] = ['read'];
+            break;
+
+        case UserRole.DISPOSITION_CONSULTANT:
+            permissions[RbacSubjects.CLIENTS] = ['read'];
+            permissions[RbacSubjects.SHIPMENTS] = ['read', 'update'];
+            permissions[RbacSubjects.DOCUMENTS] = ['read'];
+            permissions[RbacSubjects.PRODUCTS] = ['read'];
+            permissions[RbacSubjects.USERS] = ['read'];
             break;
 
         case UserRole.DIRECTOR:
