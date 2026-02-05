@@ -89,25 +89,26 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                         </label>
                                         <p class="mt-1 text-sm font-medium text-gray-900">{{ warehouse.gdpCertificationNumber }}</p>
                                     </div>
+                                    <div>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">
+                                            Is Warehouse on Client/Importer DEL Annex
+                                        </label>
+                                        <p class="mt-1 text-sm font-medium text-gray-900">{{ getYesNo(warehouse.clientImporterDelAnnex) }}</p>
+                                    </div>
                                 </div>
 
                                 <div class="mt-6 border-t border-gray-200 pt-4">
                                     <h4 class="text-base font-semibold text-gray-900 mb-3">Quality Management</h4>
 
-                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                        <div>
-                                            <label class="block text-xs uppercase tracking-wide text-gray-500">
-                                                Warehouse on Client/Importer DEL Annex
-                                            </label>
-                                            <p class="mt-1 text-sm font-medium text-gray-900">{{ getYesNo(warehouse.clientImporterDelAnnex) }}</p>
+                                    <div class="flex items-center gap-6">
+                                        <label class="text-sm font-medium text-gray-700">Quality Management System (QMS)?</label>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-lg">{{ warehouse.hasOwnQms ? '☒' : '☐' }}</span>
+                                            <span class="text-sm text-gray-900">3PL Manages own QMS</span>
                                         </div>
-                                        <div>
-                                            <label class="block text-xs uppercase tracking-wide text-gray-500">3PL Has Own QMS</label>
-                                            <p class="mt-1 text-sm font-medium text-gray-900">{{ getYesNo(warehouse.hasOwnQms) }}</p>
-                                        </div>
-                                        <div>
-                                            <label class="block text-xs uppercase tracking-wide text-gray-500">3PL Uses Q&C QMS</label>
-                                            <p class="mt-1 text-sm font-medium text-gray-900">{{ getYesNo(warehouse.usesQncQms) }}</p>
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-lg">{{ warehouse.usesQncQms ? '☒' : '☐' }}</span>
+                                            <span class="text-sm text-gray-900">3PL uses Q&C QMS</span>
                                         </div>
                                     </div>
                                 </div>
@@ -144,7 +145,26 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                             <p class="mt-1 text-sm font-medium text-gray-900">{{ getYesNo(warehouse.tempMonitoringSelfInspection) }}</p>
                                         </div>
                                     </div>
+
+                                    <div class="mt-4">
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Reports provided</label>
+                                        <div class="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2">
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.tempMonitoringAutomatedAlerts" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Automated reports with alerts & alarms emailed</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.tempMonitoringClientDownloads" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Client downloads and sends</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.tempMonitoringSelfInspection" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Reviewed during Self Inspection</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
+
 
                                 <div class="mt-6 border-t border-gray-200 pt-4">
                                     <h4 class="text-base font-semibold text-gray-900 mb-3">Facility Management</h4>
@@ -164,6 +184,23 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                                 {{ warehouse.sanitationSelfInspectionFreq || 'N/A' }}
                                             </p>
                                         </div>
+                                       
+                                    </div>
+
+                                    <div class="mt-4">
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Sanitation - Reports provided</label>
+                                        <div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2">
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.sanitationClientDownloads" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Client downloads and sends</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.sanitationSelfInspection" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Reviewed during Self Inspection</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                                         <div>
                                             <label class="block text-xs uppercase tracking-wide text-gray-500">Pest Control Vendor</label>
                                             <p class="mt-1 text-sm font-medium text-gray-900">
@@ -177,6 +214,25 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                             <p class="mt-1 text-sm font-medium text-gray-900">
                                                 {{ warehouse.pestControlSelfInspectionFreq || 'N/A' }}
                                             </p>
+                                        </div>
+                                    </div>
+
+
+                                    <div class="mt-4">
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Pest Control - Reports provided</label>
+                                        <div class="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2">
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.pestControlAutomatedAlerts" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Automated reports with alerts & alarms emailed</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.pestControlClientDownloads" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Client downloads and sends</span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <input type="checkbox" class="mt-0.5" [checked]="warehouse.pestControlSelfInspection" disabled />
+                                                <span class="text-sm font-medium text-gray-900">Reviewed during Self Inspection</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -239,7 +295,7 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SOP Number</th>
                                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
                                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Revision</th>
-                                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Managed By</th>
+                                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Q&C SOP</th>
                                             </tr>
                                         </thead>
                                         <tbody class="bg-white divide-y divide-gray-200">
@@ -248,7 +304,7 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                                 <td class="px-4 py-3 text-sm font-medium text-gray-900">{{ sop.sopNumber || '-' }}</td>
                                                 <td class="px-4 py-3 text-sm text-gray-900">{{ sop.sopTitle || '-' }}</td>
                                                 <td class="px-4 py-3 text-sm text-gray-900">{{ sop.sopRevision || '-' }}</td>
-                                                <td class="px-4 py-3 text-sm text-gray-900">{{ sop.managedBy || '-' }}</td>
+                                                <td class="px-4 py-3 text-sm text-gray-900">{{ getYesNo(!!sop.qncSop) }}</td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -393,7 +449,7 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                             <div *ngFor="let management of warehouseProductManagement()" class="border rounded-lg p-4">
                                 <div class="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Status Control Primary</label>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">How is the product status controlled?</label>
                                         <p class="mt-1 text-sm font-medium text-gray-900">
                                             {{ management.statusControlPrimary || 'N/A' }}
                                         </p>
@@ -407,7 +463,7 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                         <p class="mt-1 text-sm font-medium text-gray-900">{{ management.placardControlRef || 'N/A' }}</p>
                                     </div>
                                     <div>
-                                        <label class="block text-xs uppercase tracking-wide text-gray-500">Product Tracking Unit</label>
+                                        <label class="block text-xs uppercase tracking-wide text-gray-500">How is the Product unit tracked?</label>
                                         <p class="mt-1 text-sm font-medium text-gray-900">{{ management.productTrackingUnit || 'N/A' }}</p>
                                     </div>
                                 </div>
@@ -439,31 +495,49 @@ import { DestructionProcessConfigComponent } from './destruction-process-config.
                                 </div>
 
                                 <div class="mt-4">
-                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Features</label>
-                                    <div class="mt-2 grid grid-cols-2 gap-2">
-                                        <div *ngIf="management.hasQuarantineArea" class="flex items-center">
-                                            <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm font-medium text-gray-900">Quarantine Area</span>
+                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Is a WMS Screenshot Required on Receipt?</label>
+                                    <div class="mt-2 space-y-1">
+                                        <div class="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                class="mt-0.5"
+                                                [checked]="management.wmsScreenshotOnReceipt === true"
+                                                disabled
+                                            />
+                                            <div class="text-sm font-medium text-gray-900">Yes</div>
                                         </div>
-                                        <div *ngIf="management.hasColdStorage" class="flex items-center">
-                                            <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm font-medium text-gray-900">Cold Storage</span>
+                                        <div class="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                class="mt-0.5"
+                                                [checked]="management.wmsScreenshotOnReceipt === false"
+                                                disabled
+                                            />
+                                            <div class="text-sm font-medium text-gray-900">No</div>
                                         </div>
-                                        <div *ngIf="management.hasHumidityControl" class="flex items-center">
-                                            <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm font-medium text-gray-900">Humidity Control</span>
+                                    </div>
+                                </div>
+
+                                <div class="mt-4">
+                                    <label class="block text-xs uppercase tracking-wide text-gray-500">Is a WMS Screenshot Required at Time of Disposition?</label>
+                                    <div class="mt-2 space-y-1">
+                                        <div class="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                class="mt-0.5"
+                                                [checked]="management.wmsScreenshotOnDisposition === true"
+                                                disabled
+                                            />
+                                            <div class="text-sm font-medium text-gray-900">Yes</div>
                                         </div>
-                                        <div *ngIf="management.inventoryOnZenQms" class="flex items-center">
-                                            <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm font-medium text-gray-900">Inventory on ZenQMS</span>
-                                        </div>
-                                        <div *ngIf="management.wmsScreenshotOnReceipt" class="flex items-center">
-                                            <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm font-medium text-gray-900">WMS Screenshot on Receipt</span>
-                                        </div>
-                                        <div *ngIf="management.wmsScreenshotOnDisposition" class="flex items-center">
-                                            <span class="text-green-600 mr-2">✓</span>
-                                            <span class="text-sm font-medium text-gray-900">WMS Screenshot on Disposition</span>
+                                        <div class="flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                class="mt-0.5"
+                                                [checked]="management.wmsScreenshotOnDisposition === false"
+                                                disabled
+                                            />
+                                            <div class="text-sm font-medium text-gray-900">No</div>
                                         </div>
                                     </div>
                                 </div>

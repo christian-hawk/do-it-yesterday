@@ -1,6 +1,13 @@
-import { IsString, IsOptional, IsBoolean } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsUUID } from 'class-validator';
 
 export class CreateWarehouseProductManagementRequestDto {
+    /**
+     * Warehouse Detail ID reference
+     * @example '123e4567-e89b-12d3-a456-426614174000'
+     */
+    @IsUUID()
+    warehouseDetailId!: string;
+
     /**
      * Primary status control method
      * @example 'ElectronicWMS'

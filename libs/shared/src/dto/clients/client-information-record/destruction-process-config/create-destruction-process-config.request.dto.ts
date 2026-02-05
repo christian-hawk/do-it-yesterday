@@ -17,6 +17,10 @@ export class CreateDestructionProcessConfigRequestDto {
     @IsBoolean()
     approvedByQncOnly?: boolean;
 
+    @IsOptional()
+    @IsString()
+    approvedByQncOnlyComments?: string;
+
     /**
      * Is destruction approved by both Q&C and Client
      * @example false
@@ -24,6 +28,10 @@ export class CreateDestructionProcessConfigRequestDto {
     @IsOptional()
     @IsBoolean()
     approvedByQncAndClient?: boolean;
+
+    @IsOptional()
+    @IsString()
+    approvedByQncAndClientComments?: string;
 
     /**
      * Reference to warehouse damage report procedure

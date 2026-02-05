@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormGroup, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { DropdownModule } from 'primeng/dropdown';
+import { RadioButtonModule } from 'primeng/radiobutton';
 import { TextareaModule } from 'primeng/textarea';
 import { BaseFormComponent } from '../core/base-form.component';
 import { FormSectionType } from '../core/form-section.interface';
@@ -10,6 +11,7 @@ import { ProductFormComponent, ProductFormMode } from '../../../../../features/m
 
 interface HcLotReleaseConfig {
     productId: string;
+    group: string;
     submittedBy: string;
     submissionEmailTo: string;
     notes: string;
@@ -18,10 +20,25 @@ interface HcLotReleaseConfig {
 @Component({
     selector: 'qc-hc-lot-release-form',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, InputTextModule, DropdownModule, TextareaModule, ProductFormComponent],
+    imports: [CommonModule, ReactiveFormsModule, InputTextModule, DropdownModule, RadioButtonModule, TextareaModule, ProductFormComponent],
     template: `
         <div class="space-y-6">
             <form [formGroup]="form" class="space-y-6">
+                <div class="form-field">
+                    <label class="block text-sm mb-3"> Group </label>
+                    <div class="flex gap-6">
+                        <div *ngFor="let option of groupOptions" class="flex items-center">
+                            <p-radioButton
+                                formControlName="group"
+                                [value]="option.value"
+                                [inputId]="option.inputId"
+                                [disabled]="isReadOnly"
+                            />
+                            <label [for]="option.inputId" class="ml-2">{{ option.label }}</label>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-field">
                     <qc-product-form
                         [mode]="ProductFormMode.SELECTOR"
@@ -86,6 +103,12 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
     sectionId = FormSectionType.HC_LOT_RELEASE;
     readonly ProductFormMode = ProductFormMode;
 
+    groupOptions = [
+        { label: 'Group 2', value: 'Group 2', inputId: 'hcLotReleaseGroup2' },
+        { label: 'Group 3', value: 'Group 3', inputId: 'hcLotReleaseGroup3' },
+        { label: 'Group 4', value: 'Group 4', inputId: 'hcLotReleaseGroup4' },
+    ];
+
     submittedByOptions = [
         { label: 'Quality & Compliance (Q&C)', value: 'QC' },
         { label: 'Marketing Authorization Holder (MAH)', value: 'MAH' },
@@ -104,6 +127,7 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
             id: [null],
             productId: [''],
             productName: [''],
+            group: ['Group 2'],
             submittedBy: [''],
             submissionEmailTo: ['', [Validators.email]],
             notes: [''],
@@ -112,7 +136,7 @@ export class HcLotReleaseFormComponent extends BaseFormComponent implements OnIn
 
     override ngOnInit(): void {
         super.ngOnInit();
-         if (this.initialData) {
+        if (this.initialData) {
             this.form.patchValue(this.initialData);
         }
     }

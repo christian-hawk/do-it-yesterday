@@ -57,6 +57,10 @@ export class ClientInformationRecordEntity {
     @Column({ type: 'varchar', length: 255, nullable: true })
     clientWebsite: string;
 
+    @ApiProperty({ description: 'Market Authorization Holder (MAH)' })
+    @Column({ type: 'boolean', nullable: true, name: 'mah_holder' })
+    mahHolder: boolean | null;
+
     @ApiProperty({ description: 'Effective date of the record' })
     @Column({ type: 'date' })
     asOfDate: Date;

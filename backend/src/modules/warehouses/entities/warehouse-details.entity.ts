@@ -92,6 +92,14 @@ export class WarehouseDetailsEntity {
     @Column({ type: 'varchar', length: 50, nullable: true })
     sanitationSelfInspectionFreq: string;
 
+    @ApiProperty({ example: true, description: 'Reviewed during Self Inspection?' })
+    @Column({ type: 'boolean', default: false })
+    sanitationSelfInspection: boolean;
+
+    @ApiProperty({ example: false, description: 'Client downloads and sends reports?' })
+    @Column({ type: 'boolean', default: false })
+    sanitationClientDownloads: boolean;
+
     @ApiProperty({ example: 'Orkin', description: 'Vendor for pest control' })
     @Column({ type: 'varchar', length: 255, nullable: true })
     pestControlVendor: string;
@@ -99,6 +107,18 @@ export class WarehouseDetailsEntity {
     @ApiProperty({ example: 'Monthly', description: 'Pest control self-inspection frequency' })
     @Column({ type: 'varchar', length: 50, nullable: true })
     pestControlSelfInspectionFreq: string;
+
+    @ApiProperty({ example: true, description: 'Reviewed during Self Inspection?' })
+    @Column({ type: 'boolean', default: false })
+    pestControlSelfInspection: boolean;
+
+    @ApiProperty({ example: false, description: 'Client downloads and sends reports?' })
+    @Column({ type: 'boolean', default: false })
+    pestControlClientDownloads: boolean;
+
+    @ApiProperty({ example: true, description: 'Automated reports with alerts & alarms emailed?' })
+    @Column({ type: 'boolean', default: false })
+    pestControlAutomatedAlerts: boolean;
 
     @ApiProperty({ example: true, description: 'Whether the warehouse has temperature control' })
     @Column({ type: 'boolean', default: false })

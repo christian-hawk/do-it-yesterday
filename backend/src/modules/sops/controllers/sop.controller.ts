@@ -13,6 +13,7 @@ export interface SopResponseDto {
     documentUrl?: string;
     managedBy?: string;
     context?: string;
+    qncSop?: boolean;
     lastSyncedAt?: string;
     syncStatus?: string;
     warehouseDetailId: string;
@@ -23,7 +24,7 @@ export interface SopResponseDto {
 @ApiTags('SOPs')
 @Controller('sops')
 export class SopController {
-    constructor(private readonly sopService: SopService) {}
+    constructor(private readonly sopService: SopService) { }
 
     @Post()
     @ApiOperation({ summary: 'Create a new SOP' })
@@ -85,6 +86,7 @@ export class SopController {
             documentUrl: sop.documentUrl,
             managedBy: sop.managedBy,
             context: sop.context,
+            qncSop: sop.qncSop ?? false,
             lastSyncedAt: sop.lastSyncedAt?.toISOString(),
             syncStatus: sop.syncStatus,
             warehouseDetailId: sop.warehouseDetailId,
