@@ -67,6 +67,14 @@ export class CaslAbilityFactory {
                 can([CaslAction.Create, CaslAction.Read, CaslAction.Update, CaslAction.Delete], RbacSubjects.ORGANIZATIONS);
                 break;
 
+            case UserRole.DISPOSITION_CONSULTANT:
+                // Disposition Consultant: Read clients, read documents/products
+                can(CaslAction.Read, RbacSubjects.CLIENTS);
+                can(CaslAction.Read, RbacSubjects.DOCUMENTS);
+                can(CaslAction.Read, RbacSubjects.PRODUCTS);
+                can(CaslAction.Read, RbacSubjects.USERS);
+                break;
+
             case UserRole.DIRECTOR:
             case UserRole.AUDITOR:
                 // Auditor/Director: Read-only access to everything
@@ -120,6 +128,13 @@ export class CaslAbilityFactory {
                 permissions[RbacSubjects.USERS] = ['read'];
                 permissions[RbacSubjects.SYSTEM_CONFIG] = ['read'];
                 permissions[RbacSubjects.ORGANIZATIONS] = ['create', 'read', 'update', 'delete'];
+                break;
+
+            case UserRole.DISPOSITION_CONSULTANT:
+                permissions[RbacSubjects.CLIENTS] = ['read'];
+                permissions[RbacSubjects.DOCUMENTS] = ['read'];
+                permissions[RbacSubjects.PRODUCTS] = ['read'];
+                permissions[RbacSubjects.USERS] = ['read'];
                 break;
 
             case UserRole.DIRECTOR:

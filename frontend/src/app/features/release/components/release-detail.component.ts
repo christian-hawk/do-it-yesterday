@@ -519,9 +519,8 @@ interface ShipmentDetail {
 
                                                 <!-- Show uploaded file with status and View Parsed button -->
                                                 <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedDocs">
-                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
-                                                       target="_blank"
-                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                    <a class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate cursor-pointer"
+                                                       (click)="downloadProvisionDocument(field.fieldKey)">
                                                         {{ getProvisionDocumentFilename(field.fieldKey) }}
                                                     </a>
 
@@ -866,9 +865,8 @@ interface ShipmentDetail {
                                                 </ng-container>
 
                                                 <ng-container *ngIf="!isProvisionDocumentUploading(field.fieldKey) && getProvisionDocumentUrl(field.fieldKey); else noFileUploadedDisposition">
-                                                    <a [href]="getProvisionDocumentUrl(field.fieldKey)"
-                                                       target="_blank"
-                                                       class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate">
+                                                    <a class="text-xs text-blue-600 hover:text-blue-800 underline max-w-[180px] truncate cursor-pointer"
+                                                       (click)="downloadProvisionDocument(field.fieldKey)">
                                                         {{ getProvisionDocumentFilename(field.fieldKey) }}
                                                     </a>
 
@@ -3172,14 +3170,11 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         window.open(this.packagingInspectionPdfUrl, '_blank');
     }
 
-    downloadDocument(docId: string, filename: string): void {
+    downloadDocument(docId: string, _filename?: string): void {
         this.http.get<{ data: { data: { url: string } } }>(`${APP_CONFIG.apiUrl}/shipments/${this.id}/documents/${docId}/download-url`)
             .subscribe({
                 next: (response) => {
-                    console.log("response", response)
                     const url = response.data.data.url;
-                    // Open in new tab or trigger download
-                    console.log("url", url)
                     window.open(url, '_blank');
                 },
                 error: async (error) => {
@@ -4542,24 +4537,19 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
         const documentIdKey = fieldKey.replace('Status', 'DocumentId');
         const documentId = this.documentProvision[documentIdKey];
 
-        if (!documentId) {
-            console.log(`No document ID for ${documentIdKey}`);
-            return null;
-        }
-
-        if (!this.shipment?.documents) {
-            console.log('No shipment documents available');
-            return null;
-        }
+        if (!documentId || !this.shipment?.documents) return null;
 
         const doc = this.shipment.documents.find(d => d.id === documentId);
-        if (!doc) {
-            console.log(`Document with ID ${documentId} not found in shipment.documents`);
-            return null;
-        }
+        return doc ? documentId : null;
+    }
 
-        console.log(`Found document: ${doc.filename} with storageUri: ${doc.storageUri}`);
-        return doc?.storageUri || null;
+    downloadProvisionDocument(fieldKey: string): void {
+        const documentIdKey = fieldKey.replace('Status', 'DocumentId');
+        const documentId = this.documentProvision[documentIdKey];
+        const filename = this.getProvisionDocumentFilename(fieldKey);
+        if (documentId && filename) {
+            this.downloadDocument(documentId, filename);
+        }
     }
 
     getProvisionDocumentFilename(fieldKey: string): string | null {

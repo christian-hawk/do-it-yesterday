@@ -666,7 +666,20 @@ export class ClientInformationRecordService {
                 .andWhere('record.deleted_at IS NULL')
                 .getCount();
 
-            return count > 0;
+            if (count > 0) return true;
+
+            // Also check if user has access through shipment assignments
+            const assignedCount = await this.clientInformationRecordRepository.manager.query(
+                `SELECT 1 FROM shipment_assignees sa
+                 JOIN shipments s ON s.id = sa.shipment_id
+                 WHERE sa.user_id = $1
+                 AND s.customer = $2
+                 AND s.deleted_at IS NULL
+                 LIMIT 1`,
+                [userId, clientId],
+            );
+
+            return assignedCount.length > 0;
         } catch {
             // If there's an error (e.g., record doesn't exist), return false
             return false;
@@ -814,7 +827,7 @@ export class ClientInformationRecordService {
         documentNumber?: string,
         userId?: string,
     ): Promise<[ClientInformationRecordEntity[], number]> {
-        // First, get the client IDs that the user has access to
+        // Get client IDs from explicit user_client_access grants
         const accessQuery = this.clientInformationRecordRepository.manager
             .createQueryBuilder()
             .select('uca.client_information_record_id')
@@ -822,7 +835,25 @@ export class ClientInformationRecordService {
             .where('uca.user_id = :userId', { userId });
 
         const clientIds = await accessQuery.getRawMany();
-        const clientIdList = clientIds.map((item: any) => item.uca_client_information_record_id as string);
+        const clientIdSet = new Set(
+            clientIds.map((item: any) => item.uca_client_information_record_id as string),
+        );
+
+        // Also get client IDs from shipment assignments (for Disposition Consultants)
+        const assignedClients = await this.clientInformationRecordRepository.manager.query(
+            `SELECT DISTINCT s.customer
+             FROM shipment_assignees sa
+             JOIN shipments s ON s.id = sa.shipment_id
+             WHERE sa.user_id = $1
+             AND s.customer IS NOT NULL
+             AND s.deleted_at IS NULL`,
+            [userId],
+        );
+        for (const row of assignedClients) {
+            clientIdSet.add(row.customer as string);
+        }
+
+        const clientIdList = Array.from(clientIdSet);
 
         if (clientIdList.length === 0) {
             return [[], 0];
