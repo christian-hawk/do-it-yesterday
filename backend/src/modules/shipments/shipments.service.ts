@@ -4219,16 +4219,26 @@ export class ShipmentsService {
             throw new NotFoundException('Shipment does not have a customer assigned');
         }
 
+        // Get users with client access + shipment assignees, excluding blocked users
         const rows: Array<{ userId: string; userEmail: string; userRole: string }> = await this.shipmentsRepository.manager.query(
-            `SELECT u.id as "userId",
+            `SELECT DISTINCT u.id as "userId",
                     u.email as "userEmail",
                     u.role as "userRole"
-             FROM user_client_access uca
-             INNER JOIN users u ON u.id = uca.user_id
-             WHERE uca.client_information_record_id = $1
-               AND u.deleted_at IS NULL
+             FROM users u
+             WHERE u.deleted_at IS NULL
+               AND u.status = 'Active'
+               AND (
+                   u.id IN (
+                       SELECT uca.user_id FROM user_client_access uca
+                       WHERE uca.client_information_record_id = $1
+                   )
+                   OR u.id IN (
+                       SELECT sa.user_id FROM shipment_assignees sa
+                       WHERE sa.shipment_id = $2
+                   )
+               )
              ORDER BY u.email ASC`,
-            [shipment.customer],
+            [shipment.customer, shipmentId],
         );
 
         return { data: rows || [] };
