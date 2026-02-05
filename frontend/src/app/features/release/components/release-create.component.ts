@@ -18,18 +18,63 @@ import { UserRole } from '@qc/shared/enums';
         <div class="p-6 max-w-xl">
             <form (ngSubmit)="create()" #f="ngForm" class="space-y-4">
                 <div>
-                    <label class="block text-sm mb-1">Customer</label>
-                    <p-select class="w-full" [options]="customerOptions" optionLabel="label" optionValue="value" [(ngModel)]="customer" name="customer" placeholder="Select customer"></p-select>
+                    <label class="block text-sm font-medium mb-1">Customer <span class="text-red-500">*</span></label>
+                    <p-select
+                        class="w-full"
+                        [options]="customerOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        [(ngModel)]="customer"
+                        name="customer"
+                        placeholder="Select customer"
+                        required
+                        #customerCtrl="ngModel"
+                        [class.ng-invalid]="customerCtrl.invalid && (customerCtrl.touched || submitted)"
+                        [styleClass]="customerCtrl.invalid && (customerCtrl.touched || submitted) ? 'ng-invalid ng-dirty' : ''"
+                    ></p-select>
+                    @if (customerCtrl.invalid && (customerCtrl.touched || submitted)) {
+                        <small class="text-red-500 text-xs mt-1 block">Customer is required</small>
+                    }
                 </div>
                 <div>
-                    <label class="block text-sm mb-1">Shipment Ref</label>
-                    <input class="border rounded px-3 py-2 w-full" [(ngModel)]="shipmentRef" name="shipmentRef" placeholder="e.g., SHP-0001" />
+                    <label class="block text-sm font-medium mb-1">Shipment Ref <span class="text-red-500">*</span></label>
+                    <input
+                        class="border rounded px-3 py-2 w-full"
+                        [class.border-red-500]="shipmentRefCtrl.invalid && (shipmentRefCtrl.touched || submitted)"
+                        [(ngModel)]="shipmentRef"
+                        name="shipmentRef"
+                        placeholder="e.g., SHP-0001"
+                        required
+                        #shipmentRefCtrl="ngModel"
+                    />
+                    @if (shipmentRefCtrl.invalid && (shipmentRefCtrl.touched || submitted)) {
+                        <small class="text-red-500 text-xs mt-1 block">Shipment reference is required</small>
+                    }
                 </div>
                 <div>
-                    <label class="block text-sm mb-1">Assignees (Quality Control Officers & Auditors)</label>
-                    <p-multiSelect class="w-full" [options]="assigneeOptions" optionLabel="label" optionValue="value" [(ngModel)]="assignees" name="assignees" placeholder="Select users"></p-multiSelect>
+                    <label class="block text-sm font-medium mb-1">Assignees (Quality Control Officers & Auditors) <span class="text-red-500">*</span></label>
+                    <p-multiSelect
+                        class="w-full"
+                        [options]="assigneeOptions"
+                        optionLabel="label"
+                        optionValue="value"
+                        [(ngModel)]="assignees"
+                        name="assignees"
+                        placeholder="Select users"
+                        required
+                        #assigneesCtrl="ngModel"
+                        [styleClass]="assigneesCtrl.invalid && (assigneesCtrl.touched || submitted) ? 'ng-invalid ng-dirty' : ''"
+                    ></p-multiSelect>
+                    @if (assigneesCtrl.invalid && (assigneesCtrl.touched || submitted)) {
+                        <small class="text-red-500 text-xs mt-1 block">At least one assignee is required</small>
+                    }
                 </div>
-                <button type="submit" class="bg-lime-600 text-white px-4 py-2 rounded">Create Disposition</button>
+                <button
+                    type="submit"
+                    class="px-4 py-2 rounded font-medium transition-colors"
+                    [class]="f.valid ? 'bg-lime-600 text-white hover:bg-lime-700' : 'bg-gray-300 text-gray-500 cursor-not-allowed'"
+                    [disabled]="f.invalid"
+                >Create Disposition</button>
             </form>
         </div>
     `,
@@ -41,6 +86,7 @@ export class ReleaseCreateComponent {
     customer = '';
     shipmentRef = '';
     assignees: string[] = [];
+    submitted = false;
     customerOptions: { label: string; value: string }[] = [];
     assigneeOptions: { label: string; value: string }[] = [];
 

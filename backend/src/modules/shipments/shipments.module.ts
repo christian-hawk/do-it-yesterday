@@ -32,6 +32,7 @@ import { DynamicTestRequestPdfService } from './services/dynamic-test-request-pd
 import { PackagingInspectionPdfService } from './services/packaging-inspection-pdf.service';
 import { DocumentComparisonService } from './services/document-comparison.service';
 import { DeviationDetectionService } from './services/deviation-detection.service';
+import { DispositionDeadlineReminderService } from './services/disposition-deadline-reminder.service';
 import { LotsRepository } from './repositories/lots.repository';
 import { ShipmentDocumentsRepository } from './repositories/shipment-documents.repository';
 import { DocumentFieldValidationsRepository } from './repositories/document-field-validations.repository';
@@ -101,6 +102,7 @@ import { ClientInformationRecordEntity } from '@qc/modules/client-information-re
         PackagingInspectionPdfService,
         DocumentComparisonService,
         DeviationDetectionService,
+        DispositionDeadlineReminderService,
         // Validators
         ManufacturerValidator,
         ProductValidator,

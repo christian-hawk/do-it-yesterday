@@ -81,6 +81,9 @@ export interface ShipmentResponseDto {
     validationErrorsCount?: number | null;
     validationWarningsCount?: number | null;
     lastValidatedAt?: Date | null;
+    predictedReleaseNoLab?: Date | null;
+    predictedReleaseWithLab?: Date | null;
+    releaseDate?: Date | null;
     documentProvisions?: Record<string, any> | null;
     documents?: DocumentStats[]; // Document processing stats including confidence scores
     assignees?: Array<{ id: string; userId: string; role: string; userName?: string; userEmail?: string }>;
@@ -90,6 +93,21 @@ export interface ShipmentResponseDto {
 export class ShipmentsService {
     private readonly logger = new Logger(ShipmentsService.name);
 
+    /**
+     * Add working days (Mon-Fri) to a date, skipping weekends.
+     */
+    private addWorkingDays(startDate: Date, days: number): Date {
+        const result = new Date(startDate);
+        let added = 0;
+        while (added < days) {
+            result.setDate(result.getDate() + 1);
+            const dow = result.getDay();
+            if (dow !== 0 && dow !== 6) {
+                added++;
+            }
+        }
+        return result;
+    }
 
     constructor(
         private readonly shipmentsRepository: ShipmentsRepository,
@@ -138,12 +156,15 @@ export class ShipmentsService {
             throw new BadRequestException('At least one assignee (consultant) is required');
         }
 
+        const now = new Date();
         const shipment = await this.shipmentsRepository.save({
             customer: payload.customer,
             shipmentRef: payload.shipmentRef ?? null,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
+            predictedReleaseNoLab: this.addWorkingDays(now, 3),
+            predictedReleaseWithLab: this.addWorkingDays(now, 10),
         } as any);
 
         if (payload.lotNumbers?.length) {
@@ -622,6 +643,9 @@ export class ShipmentsService {
                 customer: updates.customer ?? null,
                 shipmentRef: updates.shipmentRef ?? null,
                 ...(updates.projectStatus !== undefined && { projectStatus: updates.projectStatus }),
+                ...((updates as any).predictedReleaseNoLab !== undefined && { predictedReleaseNoLab: (updates as any).predictedReleaseNoLab }),
+                ...((updates as any).predictedReleaseWithLab !== undefined && { predictedReleaseWithLab: (updates as any).predictedReleaseWithLab }),
+                ...((updates as any).releaseDate !== undefined && { releaseDate: (updates as any).releaseDate }),
             } as any,
         );
 
@@ -3240,8 +3264,8 @@ export class ShipmentsService {
         signerEmail?: string | null;
         signingTime?: Date | null;
     }> {
-        if (!body || !Array.isArray(body.rows) || body.rows.length === 0) {
-            throw new BadRequestException('rows is required and must be a non-empty array');
+        if (!body || !Array.isArray(body.rows)) {
+            throw new BadRequestException('rows is required and must be an array');
         }
 
         const formDataResponse = await this.getSampleRequestFormData(shipmentId, user);
@@ -3286,13 +3310,27 @@ export class ShipmentsService {
             };
         });
 
-        const validData = editedProducts.filter((item: any) => item.sampleRequirements && item.sampleRequirements.length > 0);
-
-        if (validData.length === 0) {
-            throw new BadRequestException(
-                'Products linked to this shipment do not have any sample requirements. Please add sample requirements to the products first.',
-            );
+        // Handle manual entries: rows without a matching sampleRequirementId (user filled form manually)
+        for (const row of body.rows) {
+            if (row.sampleRequirementId) continue;
+            const productEntry = editedProducts.find((p: any) => p.product?.id === row.productId);
+            if (productEntry) {
+                productEntry.sampleRequirements.push({
+                    id: null,
+                    qtyForTesting: row.qtyForTesting || '',
+                    qtyForIdTesting: row.qtyForIdTesting || '',
+                    qtyForQc: row.qtyForQc || '',
+                    qtyForRetains: row.qtyForRetains || '',
+                    qtyForOtherSamples: row.qtyForOtherSamples || '',
+                    noteForTesting: row.noteForTesting || '',
+                    noteForQc: row.noteForQc || '',
+                    noteForRetains: row.noteForRetains || '',
+                    noteForOtherSamples: row.noteForOtherSamples || '',
+                });
+            }
         }
+
+        const validData = editedProducts.filter((item: any) => item.sampleRequirements && item.sampleRequirements.length > 0);
 
         const html = this.pdfGeneratorService.generateSampleRequestHTML(
             validData,
