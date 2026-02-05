@@ -13,18 +13,22 @@ import { HcLotReleaseConfigResponseDto } from '@qc/shared';
             </div>
             <div class="p-6">
                 <div class="border-l-4 border-blue-500 pl-4 mb-4">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div>
+                            <label class="block text-xs uppercase tracking-wide text-gray-500">Group</label>
+                            <div class="text-sm font-medium text-gray-900">{{ config.group || 'Not specified' }}</div>
+                        </div>
                         <div>
                             <label class="block text-xs uppercase tracking-wide text-gray-500">Product</label>
                             <div class="text-sm font-medium text-gray-900">{{ getProductName(config.productId || '') }}</div>
                         </div>
                         <div>
                             <label class="block text-xs uppercase tracking-wide text-gray-500">Submitted By</label>
-                            <div class="text-sm font-medium text-gray-900">Q&C</div>
+                            <div class="text-sm font-medium text-gray-900">{{ config.submittedBy || 'Not specified' }}</div>
                         </div>
                         <div>
                             <label class="block text-xs uppercase tracking-wide text-gray-500">Submission Email</label>
-                            <div class="text-sm font-medium text-gray-900">{{ config.submissionPortalRef || 'Not specified' }}</div>
+                            <div class="text-sm font-medium text-gray-900">{{ config.submissionEmailTo || 'Not specified' }}</div>
                         </div>
                     </div>
 

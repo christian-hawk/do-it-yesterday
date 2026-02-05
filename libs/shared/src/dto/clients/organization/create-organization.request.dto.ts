@@ -107,6 +107,20 @@ export class CreateOrganizationRequestDto {
     @IsBoolean()
     isLicenseAvailable?: boolean;
 
+    @IsOptional()
+    @IsString()
+    @MaxLength(255)
+    qualityAgreement?: string;
+
+    @IsOptional()
+    @IsBoolean()
+    isWholesaleLicenseConfirmed?: boolean;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(256)
+    wholesaleLicenseMethod?: string;
+
     /**
      * Testing Service - API (TESTER type only)
      * @example false

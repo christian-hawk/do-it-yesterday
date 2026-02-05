@@ -57,6 +57,10 @@ export class SopEntity {
     @Column({ type: 'varchar', length: 100, nullable: true })
     context: string;
 
+    @ApiProperty({ example: false, description: 'Whether this SOP is a Q&C SOP' })
+    @Column({ type: 'boolean', default: false, name: 'qnc_sop' })
+    qncSop: boolean;
+
     @ApiProperty({ description: 'When this record was last synced from ZenQMS' })
     @Column({ type: 'timestamp', nullable: true, name: 'last_synced_at' })
     lastSyncedAt: Date;

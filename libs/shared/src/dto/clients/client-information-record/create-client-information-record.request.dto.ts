@@ -43,6 +43,10 @@ export class CreateClientInformationRecordRequestDto {
     @MaxLength(255)
     clientWebsite?: string;
 
+    @IsOptional()
+    @IsBoolean()
+    mahHolder?: boolean;
+
     /**
      * Effective date of this client information record (ISO 8601 format)
      * @example '2024-01-15'

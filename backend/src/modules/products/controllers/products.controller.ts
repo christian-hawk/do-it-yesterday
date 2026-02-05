@@ -18,6 +18,7 @@ import {
     Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { validateFileContent } from '@qc/modules/common/utils/file-validation.util';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiBody, ApiResponse } from '@nestjs/swagger';
 import { plainToInstance } from 'class-transformer';
 import { JWTAuthGuard, Public, GetCurrentUser } from '@qc/modules/auth';
@@ -184,6 +185,8 @@ export class ProductController {
             throw new BadRequestException('Only PDF and Excel files are allowed');
         }
 
+        validateFileContent(file);
+
         // Parse version parameters
         const versionConfig = {
             clientRecordId: body?.clientRecordId,
@@ -343,6 +346,8 @@ export class ProductController {
             throw new BadRequestException('Only PDF files are allowed');
         }
 
+        validateFileContent(file);
+
         return await this.productService.processAndStoreFinishedProductSpecificationDocument(
             body.productId,
             userId,
@@ -461,6 +466,8 @@ export class ProductController {
         if (!allowedMimeTypes.includes(file.mimetype)) {
             throw new BadRequestException('Only PDF and Word documents (.pdf, .docx, .doc) are allowed');
         }
+
+        validateFileContent(file);
 
         return await this.productService.processAndStoreApprovedCarrierDocument(
             body.clientRecordId,

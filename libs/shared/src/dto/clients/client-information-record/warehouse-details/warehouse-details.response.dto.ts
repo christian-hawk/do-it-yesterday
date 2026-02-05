@@ -131,6 +131,20 @@ export class WarehouseDetailsResponseDto {
     sanitationSelfInspectionFreq: string;
 
     /**
+     * Reviewed during Self Inspection?
+     * @example true
+     */
+    @Expose()
+    sanitationSelfInspection: boolean;
+
+    /**
+     * Client downloads and sends reports?
+     * @example false
+     */
+    @Expose()
+    sanitationClientDownloads: boolean;
+
+    /**
      * Vendor for pest control
      * @example 'Orkin'
      */
@@ -143,6 +157,27 @@ export class WarehouseDetailsResponseDto {
      */
     @Expose()
     pestControlSelfInspectionFreq: string;
+
+    /**
+     * Reviewed during Self Inspection?
+     * @example true
+     */
+    @Expose()
+    pestControlSelfInspection: boolean;
+
+    /**
+     * Client downloads and sends reports?
+     * @example false
+     */
+    @Expose()
+    pestControlClientDownloads: boolean;
+
+    /**
+     * Automated reports with alerts & alarms emailed?
+     * @example true
+     */
+    @Expose()
+    pestControlAutomatedAlerts: boolean;
 
     /**
      * Whether the warehouse has temperature control

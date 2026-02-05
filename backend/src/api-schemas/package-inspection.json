@@ -1,41 +1,136 @@
 {
-    "$schema": "http://json-schema.org/draft-07/schema#",
-    "$id": "https://example.com/schemas/label-ocr-extraction.json",
-    "title": "Label OCR Data Extraction",
-    "description": "Schema for LLM extraction and normalization of OCR text from pharmaceutical labels and packaging",
-    "type": "object",
-    "properties": {
-      "din": {
-        "type": "string",
-        "description": "Drug Identification Number (DIN)",
-        "pattern": "^[0-9]{8}$",
-        "examples": ["12345678", "02345678"]
-      },
-      "npn": {
-        "type": "string",
-        "description": "Natural Product Number (NPN)",
-        "pattern": "^[0-9]{8}$",
-        "examples": ["87654321", "00123456"]
-      },
-      "lot_number": {
-        "type": "string",
-        "description": "Manufacturing lot number",
-        "minLength": 1,
-        "maxLength": 50,
-        "examples": ["LOT123456", "L-2024-001", "B123ABC", "LOTS4201A"]
-      },
-      "expiry_date": {
-        "type": "string",
-        "format": "date",
-        "description": "Product expiry date"
-      },
-      "label_code": {
-        "type": "string",
-        "description": "Label identifier code - extract as-is from OCR text",
-        "minLength": 1,
-        "maxLength": 100,
-        "examples": ["LC-001", "LABEL2024-A", "RC123"]
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.com/schemas/label-ocr-extraction.json",
+  "title": "Label OCR Data Extraction",
+  "description": "Schema for LLM extraction and normalization of OCR text from pharmaceutical labels and packaging with field-level certainty assessments.",
+  "type": "object",
+  "definitions": {
+    "confidence_metadata": {
+      "type": "object",
+      "required": [
+        "value",
+        "confidence",
+        "reasoning"
+      ],
+      "properties": {
+        "value": {
+          "description": "The extracted value from the source text."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Heuristic confidence score (0.00 to 1.00). Higher scores reflect a definitive, unambiguous match between the source text and the intended field."
+        },
+        "reasoning": {
+          "type": "string",
+          "description": "Technical justification of why this specific confidence score was assigned."
+        }
       }
+    }
+  },
+  "properties": {
+    "din": {
+      "description": "Drug Identification Number (DIN)",
+      "allOf": [
+        {
+          "$ref": "#/definitions/confidence_metadata"
+        },
+        {
+          "properties": {
+            "value": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "examples": [
+                "12345678",
+                "02345678"
+              ]
+            }
+          }
+        }
+      ]
     },
-    "additionalProperties": false
-  }
+    "npn": {
+      "description": "Natural Product Number (NPN)",
+      "allOf": [
+        {
+          "$ref": "#/definitions/confidence_metadata"
+        },
+        {
+          "properties": {
+            "value": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "examples": [
+                "87654321",
+                "00123456"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "lot_number": {
+      "description": "Manufacturing lot number",
+      "allOf": [
+        {
+          "$ref": "#/definitions/confidence_metadata"
+        },
+        {
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "examples": [
+                "LOT123456",
+                "L-2024-001",
+                "B123ABC",
+                "LOTS4201A"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "expiry_date": {
+      "description": "Product expiry date",
+      "allOf": [
+        {
+          "$ref": "#/definitions/confidence_metadata"
+        },
+        {
+          "properties": {
+            "value": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
+      ]
+    },
+    "label_code": {
+      "description": "Label identifier code - extract as-is from OCR text",
+      "allOf": [
+        {
+          "$ref": "#/definitions/confidence_metadata"
+        },
+        {
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "examples": [
+                "LC-001",
+                "LABEL2024-A",
+                "RC123"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

@@ -79,6 +79,57 @@ export class NotificationRepository extends BaseRepository<NotificationEntity> {
     }
 
     /**
+     * Archive a single notification for a user
+     *
+     * @param notificationId - Notification UUID
+     * @param userId - User UUID
+     */
+    async archiveByUser(notificationId: string, userId: string): Promise<void> {
+        await this.createQueryBuilder('notification')
+            .update()
+            .set({ isArchived: true })
+            .where('id = :notificationId', { notificationId })
+            .andWhere('user_id = :userId', { userId })
+            .execute();
+    }
+
+    /**
+     * Archive all notifications for a user
+     *
+     * @param userId - User UUID
+     * @returns Promise<number> - Number of archived notifications
+     */
+    async archiveAllByUser(userId: string): Promise<number> {
+        const result = await this.createQueryBuilder('notification')
+            .update()
+            .set({ isArchived: true })
+            .where('user_id = :userId', { userId })
+            .andWhere('is_archived = :isArchived', { isArchived: false })
+            .execute();
+
+        return result.affected || 0;
+    }
+
+    /**
+     * Delete all notifications for a user
+     *
+     * @param userId - User UUID
+     * @returns Promise<number> - Number of deleted notifications
+     */
+    async deleteAllByUser(userId: string, isArchived?: boolean): Promise<number> {
+        const qb = this.createQueryBuilder('notification')
+            .delete()
+            .where('user_id = :userId', { userId });
+
+        if (isArchived !== undefined) {
+            qb.andWhere('is_archived = :isArchived', { isArchived });
+        }
+
+        const result = await qb.execute();
+        return result.affected || 0;
+    }
+
+    /**
      * Search notifications by text query
      *
      * @param userId - User UUID

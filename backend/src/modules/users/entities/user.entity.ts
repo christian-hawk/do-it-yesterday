@@ -98,7 +98,7 @@ export class UserEntity implements User {
     @UpdateDateColumn({ type: 'timestamp' })
     updatedAt: Date;
 
-    @ApiProperty({ description: 'Timestamp when the record was deleted' })
+    @Exclude()
     @DeleteDateColumn({ type: 'timestamp' })
     deletedAt: Date;
 

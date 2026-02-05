@@ -17,14 +17,20 @@ export class FormDataTransformService {
             clientName: basicInfo.clientName,
             clientAddress: basicInfo.clientAddress || null,
             clientWebsite: basicInfo.clientWebsite || null,
+            mahHolder: basicInfo.mahHolder ?? null,
             asOfDate: basicInfo.asOfDate,
             servicesProvidedByQc: basicInfo.servicesProvidedByQc || null,
             generalOverviewNotes: basicInfo.generalOverviewNotes || null,
             documentControlToClient: basicInfo.documentControlToClient || null,
             documentControlToClientContactId: basicInfo.documentControlToClientContactId || null,
+            sopTrainingProvided: basicInfo.sopTrainingProvided ?? false,
             sopTrainingDeliveryElectronically: basicInfo.sopTrainingDeliveryElectronically || false,
             sopTrainingDeliveryOnsite: basicInfo.sopTrainingDeliveryOnsite || false,
             sopTrainingArrangedBy: basicInfo.sopTrainingArrangedBy || null,
+            gmpTrainingProvided: basicInfo.gmpTrainingProvided || false,
+            gmpTrainingDeliveryElectronically: basicInfo.gmpTrainingDeliveryElectronically || false,
+            gmpTrainingDeliveryOnsite: basicInfo.gmpTrainingDeliveryOnsite || false,
+            gmpTrainingArrangedBy: basicInfo.gmpTrainingArrangedBy || '',
             generalOverview: this.extractSelectedItems(basicInfo, 'generalOverview_'),
             licensableActivities: this.extractSelectedItems(basicInfo, 'licensableActivity_'),
             productStorageConfigs: this.extractSelectedItems(basicInfo, 'productStorage_'),
@@ -74,14 +80,17 @@ export class FormDataTransformService {
             clientName: record.clientName || '',
             clientAddress: record.clientAddress || '',
             clientWebsite: record.clientWebsite || '',
+            mahHolder: record.mahHolder ?? null,
             asOfDate: record.asOfDate ? new Date(record.asOfDate) : null,
             servicesProvidedByQc: record.servicesProvidedByQc || null,
             generalOverviewNotes: record.generalOverviewNotes || '',
             documentControlType: record.documentControlToClient || null,
             documentControlContact: record.documentControlToClientContactId || null,
+            sopTrainingProvided: record.sopTrainingProvided || false,
             sopTrainingDeliveryElectronically: record.sopTrainingDeliveryElectronically || false,
             sopTrainingDeliveryOnsite: record.sopTrainingDeliveryOnsite || false,
             sopTrainingArrangedBy: record.sopTrainingArrangedBy || '',
+            gmpTrainingProvided: record.gmpTrainingProvided || false,
             gmpTrainingDeliveryElectronically: record.gmpTrainingDeliveryElectronically || false,
             gmpTrainingDeliveryOnsite: record.gmpTrainingDeliveryOnsite || false,
             gmpTrainingArrangedBy: record.gmpTrainingArrangedBy || '',
@@ -126,6 +135,9 @@ export class FormDataTransformService {
                     nhpSiteLicence: org.nhpSiteLicence || '',
                     mdelNumber: org.mdelNumber || '',
                     dealersLicence: org.dealersLicence || '',
+                    qualityAgreement: org.qualityAgreement || '',
+                    isWholesaleLicenseConfirmed: org.isWholesaleLicenseConfirmed || false,
+                    wholesaleLicenseMethod: org.wholesaleLicenseMethod || '',
                     notes: org.notes || '',
                     hasDel: org.hasDel || false,
                     hasNhpSiteLicence: org.hasNhpSiteLicence || false,
@@ -324,6 +336,21 @@ export class FormDataTransformService {
                 };
             }
 
+            if (configs.destruction) {
+                populatedData['destruction-process'] = {
+                    id: configs.destruction.id,
+                    approvedByQnCOnly: configs.destruction.approvedByQncOnly || false,
+                    approvedByQnCOnlyComments: configs.destruction.approvedByQncOnlyComments || '',
+                    approvedByQnCAndClient: configs.destruction.approvedByQncAndClient || false,
+                    approvedByQnCAndClientComments: configs.destruction.approvedByQncAndClientComments || '',
+                    certificateOfDestructionReq: configs.destruction.certificateOfDestructionReq || false,
+                    warehouseDamageReportRef: configs.destruction.warehouseDamageReportRef || '',
+                    productOnHoldReportDetails: configs.destruction.productOnHoldReportDetails || '',
+                    shortDatedReportDetails: configs.destruction.shortDatedReportDetails || '',
+                    notes: configs.destruction.notes || '',
+                };
+            }
+
             if (configs.hcLotRelease && Array.isArray(configs.hcLotRelease)) {
                 configs.hcLotRelease.forEach((config: any, index: number) => {
                     let productName = '';
@@ -337,6 +364,7 @@ export class FormDataTransformService {
                         id: config.id,
                         productId: config.productId || '',
                         productName: productName,
+                        group: config.group || 'Group 2',
                         submissionEmailTo: config.submissionEmailTo || '',
                         submittedBy: config.submittedBy || '',
                         lotReleaseContactId: config.lotReleaseContactId || '',
@@ -374,9 +402,20 @@ export class FormDataTransformService {
             }
         }
 
+        const warehouseProductManagementByWarehouseId = new Map<string, any>();
+        if (record.warehouseProductManagement && Array.isArray(record.warehouseProductManagement)) {
+            record.warehouseProductManagement.forEach((pm: any) => {
+                const warehouseId = pm?.warehouseDetailId || pm?.warehouse_detail_id;
+                if (warehouseId) {
+                    warehouseProductManagementByWarehouseId.set(warehouseId, pm);
+                }
+            });
+        }
+
         if (record.warehouseDetails && Array.isArray(record.warehouseDetails)) {
             record.warehouseDetails.forEach((warehouse: any, index: number) => {
                 const sectionId = index === 0 ? 'warehouse-details' : `warehouse-details-${index + 1}`;
+                const pm = warehouseProductManagementByWarehouseId.get(warehouse.id);
                 populatedData[sectionId] = {
                     id: warehouse.id,
                     organizationId: warehouse.organizationId || '',
@@ -395,8 +434,13 @@ export class FormDataTransformService {
                     tempMonitoringSelfInspection: warehouse.tempMonitoringSelfInspection || false,
                     sanitationPerformedBy: warehouse.sanitationPerformedBy || '',
                     sanitationSelfInspectionFreq: warehouse.sanitationSelfInspectionFreq || '',
+                    sanitationSelfInspection: warehouse.sanitationSelfInspection || false,
+                    sanitationClientDownloads: warehouse.sanitationClientDownloads || false,
                     pestControlVendor: warehouse.pestControlVendor || '',
                     pestControlSelfInspectionFreq: warehouse.pestControlSelfInspectionFreq || '',
+                    pestControlSelfInspection: warehouse.pestControlSelfInspection || false,
+                    pestControlClientDownloads: warehouse.pestControlClientDownloads || false,
+                    pestControlAutomatedAlerts: warehouse.pestControlAutomatedAlerts || false,
                     temperatureControlled: warehouse.temperatureControlled || false,
                     temperatureRange: warehouse.temperatureRange || '',
                     gmpCertified: warehouse.gmpCertified || false,
@@ -406,6 +450,24 @@ export class FormDataTransformService {
                     specialHandlingRequirements: warehouse.specialHandlingRequirements || '',
                     notes: warehouse.notes || '',
                     contacts: warehouse.contacts || [],
+                    sops: warehouse.sops || [],
+                    warehouseProductManagement: {
+                        id: pm?.id || '',
+                        statusControlPrimary: pm?.statusControlPrimary || '',
+                        wmsSystemName: pm?.wmsSystemName || '',
+                        placardControlRef: pm?.placardControlRef || '',
+                        productTrackingUnit: pm?.productTrackingUnit || '',
+                        newProductSetupProcess: pm?.newProductSetupProcess || '',
+                        storageAmbient15_30C: pm?.storageAmbient15_30C || false,
+                        storageAmbient15_25C: pm?.storageAmbient15_25C || false,
+                        storageColdChain2_8C: pm?.storageColdChain2_8C || false,
+                        storageAerosolCage: pm?.storageAerosolCage || false,
+                        storageControlledDrugCage: pm?.storageControlledDrugCage || false,
+                        storageOtherDesc: pm?.storageOtherDesc || '',
+                        wmsScreenshotOnReceipt: pm?.wmsScreenshotOnReceipt || false,
+                        wmsScreenshotOnDisposition: pm?.wmsScreenshotOnDisposition || false,
+                        notes: pm?.notes || '',
+                    },
                 };
             });
         }

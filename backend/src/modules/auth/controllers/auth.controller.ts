@@ -29,7 +29,7 @@ export class AuthController {
 
     @Public()
     @UseGuards(LocalAuthGuard)
-    @Throttle({ default: { limit: 9999, ttl: 60000 } }) // NOTE: raised for perf testing — restore to 5 for production
+    @Throttle({ default: { limit: 5, ttl: 60 } })
     @Post('login')
     @HttpCode(HttpStatus.OK)
     @ApiOperation({ summary: 'Log in a user' })

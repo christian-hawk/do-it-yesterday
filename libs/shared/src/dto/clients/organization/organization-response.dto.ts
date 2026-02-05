@@ -44,6 +44,15 @@ export class OrganizationResponseDto {
     isLicenseAvailable: boolean;
 
     @Expose()
+    qualityAgreement?: string;
+
+    @Expose()
+    isWholesaleLicenseConfirmed?: boolean;
+
+    @Expose()
+    wholesaleLicenseMethod?: string;
+
+    @Expose()
     testingServiceApi: boolean;
 
     @Expose()

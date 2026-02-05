@@ -178,6 +178,21 @@ import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
                             />
                         </div>
 
+                        <div class="form-field">
+                            <label class="block text-sm mb-1" for="mahHolder"> Market Authorization Holder (MAH) </label>
+                            <p-select
+                                id="mahHolder"
+                                formControlName="mahHolder"
+                                [options]="mahHolderOptions"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Select option"
+                                class="w-full"
+                                [disabled]="isReadOnly"
+                            >
+                            </p-select>
+                        </div>
+
                         <div class="border-t border-t-gray-200 pt-8 mt-10">
                             <h4 class="text-lg font-semibold mb-1">Product Storage Configuration</h4>
                             <p class="opacity-50 mb-6 font-light text-sm">
@@ -305,7 +320,7 @@ import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
                                 </p-select>
                             </div>
 
-                            <div *ngIf="shouldShowDocumentControlContact()" class="mt-4">
+                            <div  class="mt-4">
                                 <qc-contact-selector
                                     label="Contact"
                                     [showCreateButton]="true"
@@ -326,6 +341,21 @@ import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
                             </p>
 
                             <div class="space-y-6">
+                                <div>
+                                    <div class="flex items-center space-x-3">
+                                        <p-checkbox
+                                            formControlName="sopTrainingProvided"
+                                            [binary]="true"
+                                            inputId="sopTrainingProvided"
+                                            class="flex items-center"
+                                            [disabled]="isReadOnly"
+                                        />
+                                        <label for="sopTrainingProvided" class="block cursor-pointer">
+                                            Does Q&C provide SOP training to client?
+                                        </label>
+                                    </div>
+                                </div>
+
                                 <div>
                                     <div class="flex gap-6">
                                         <div class="flex items-center space-x-3">
@@ -378,6 +408,21 @@ import { takeUntil, debounceTime, distinctUntilChanged } from 'rxjs/operators';
                             </p>
 
                             <div class="space-y-6">
+                                <div>
+                                    <div class="flex items-center space-x-3">
+                                        <p-checkbox
+                                            formControlName="gmpTrainingProvided"
+                                            [binary]="true"
+                                            inputId="gmpTrainingProvided"
+                                            class="flex items-center"
+                                            [disabled]="isReadOnly"
+                                        />
+                                        <label for="gmpTrainingProvided" class="block cursor-pointer">
+                                            Does Q&C provide GMP training to client?
+                                        </label>
+                                    </div>
+                                </div>
+
                                 <div>
                                     <div class="flex gap-6">
                                         <div class="flex items-center space-x-3">
@@ -538,6 +583,12 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
         { label: 'Importing (Q&C Licence)', value: ServicesProvidedType.IMPORTING_QC_LICENCE },
         { label: 'Importing (Customer Licence)', value: ServicesProvidedType.IMPORTING_CUSTOMER_LICENCE },
         { label: 'QA Support', value: ServicesProvidedType.QA_SUPPORT },
+        { label: 'Canadian Quality Unit', value: ServicesProvidedType.CANADIAN_QUALITY_UNIT },
+    ];
+
+    mahHolderOptions = [
+        { label: 'Yes', value: true },
+        { label: 'No', value: false },
     ];
 
     productStorageTypes = [
@@ -569,15 +620,18 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
             clientName: ['', [Validators.required, Validators.maxLength(255)]],
             clientAddress: ['', [Validators.maxLength(500)]],
             clientWebsite: ['', [Validators.maxLength(255)]],
+            mahHolder: [null],
             asOfDate: ['', [Validators.required]],
             servicesProvidedByQc: ['', [Validators.required]],
             generalOverviewNotes: [''],
             clientQualityManualReferenceNumber: ['', [Validators.maxLength(50)]],
             documentControlType: [''],
             documentControlContact: [''],
+            sopTrainingProvided: [false],
             sopTrainingDeliveryElectronically: [false],
             sopTrainingDeliveryOnsite: [false],
             sopTrainingArrangedBy: ['', [Validators.maxLength(255)]],
+            gmpTrainingProvided: [false],
             gmpTrainingDeliveryElectronically: [false],
             gmpTrainingDeliveryOnsite: [false],
             gmpTrainingArrangedBy: ['', [Validators.maxLength(255)]],
@@ -837,9 +891,11 @@ export class BasicInformationFormComponent extends BaseFormComponent implements 
     }
 
     onDocumentControlContactSelected(contact: any): void {
-        this.form.patchValue({
-            documentControlContact: contact.id,
-        });
+        if (contact && contact.id) {
+            this.form.patchValue({
+                documentControlContact: contact.id,
+            });
+        }
 
         const transformedData = this.getFormData();
 
