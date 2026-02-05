@@ -237,6 +237,45 @@ export class NotificationsService implements OnDestroy {
     }
 
     /**
+     * Delete all notifications (optionally filtered by archived status)
+     */
+    deleteAllNotifications(isArchived?: string): Observable<void> {
+        return this.apiService.deleteAllNotifications(isArchived).pipe(
+            tap(() => {
+                this.notificationsSignal.set([]);
+                this.unreadCountSignal.set(0);
+                this.statsSignal.set(null);
+            })
+        );
+    }
+
+    /**
+     * Archive a notification
+     */
+    archiveNotification(notificationId: string): Observable<void> {
+        return this.apiService.archiveNotification(notificationId).pipe(
+            tap(() => {
+                this.notificationsSignal.update((notifications: Notification[]) =>
+                    notifications.filter((n) => n.id !== notificationId)
+                );
+            })
+        );
+    }
+
+    /**
+     * Archive all notifications
+     */
+    archiveAllNotifications(): Observable<void> {
+        return this.apiService.archiveAllNotifications().pipe(
+            tap(() => {
+                this.notificationsSignal.set([]);
+                this.unreadCountSignal.set(0);
+                this.statsSignal.set(null);
+            })
+        );
+    }
+
+    /**
      * Get notifications by category
      */
     getNotificationsByCategory(category: NotificationCategory): Observable<Notification[]> {

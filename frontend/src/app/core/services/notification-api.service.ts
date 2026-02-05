@@ -148,6 +148,31 @@ export class NotificationApiService extends ApiService {
     }
 
     /**
+     * Delete all notifications for the current user
+     * DELETE /notifications
+     */
+    deleteAllNotifications(isArchived?: string): Observable<void> {
+        const params = isArchived !== undefined ? `?isArchived=${isArchived}` : '';
+        return this.deleteVoid(`${params}`);
+    }
+
+    /**
+     * Archive a notification
+     * PATCH /notifications/:id/archive
+     */
+    archiveNotification(id: string): Observable<void> {
+        return this.patch<void>(`/${id}/archive`, {}).pipe(map(() => undefined));
+    }
+
+    /**
+     * Archive all notifications for the current user
+     * PATCH /notifications/archive-all
+     */
+    archiveAllNotifications(): Observable<void> {
+        return this.patch<void>('/archive-all', {}).pipe(map(() => undefined));
+    }
+
+    /**
      * Helper to build URL for security endpoint
      * Security endpoint has special response structure
      */
