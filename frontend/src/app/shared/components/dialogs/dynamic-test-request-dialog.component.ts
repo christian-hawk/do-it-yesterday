@@ -137,8 +137,12 @@ export interface ClientContact {
                         </div>
                     </div>
 
+                    <div *ngIf="error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p class="text-sm text-red-600">{{ error }}</p>
+                    </div>
+
                     <div class="flex justify-end gap-2 mt-2">
-                        <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="closeDialog()" />
+                        <p-button label="Back" severity="secondary" [outlined]="true" icon="pi pi-arrow-left" (onClick)="goBackToEdit()" />
                         <p-button
                             label="Send Email"
                             icon="pi pi-envelope"
@@ -480,7 +484,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing test request PDF for download:', err);
-            this.error = err?.message || err?.error?.message || 'Failed to finalize PDF for download. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
         } finally {
             this.finalizingDownload = false;
         }
@@ -516,7 +520,7 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing test request PDF for email:', err);
-            this.error = err?.message || err?.error?.message || 'Failed to send PDF via email. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
         } finally {
             this.sendingEmail = false;
         }
@@ -550,9 +554,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                     this.loadDynamicData();
                     this.loadingConfig = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading template config:', err);
-                    this.error = err.error?.message || 'Failed to load template configuration';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load template configuration. Please try again.');
                     this.loadingConfig = false;
                 },
             });
@@ -584,9 +588,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
 
                     this.loadingRecipientContacts = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading tester organization contacts:', err);
-                    this.error = err?.error?.message || 'Failed to load recipients for the selected testing laboratory';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load recipients for the selected testing laboratory.');
                     this.loadingRecipientContacts = false;
                 },
             });
@@ -679,9 +683,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                         }
                     }
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading products:', err);
-                    this.error = err.error?.message || 'Failed to load products';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load products. Please try again.');
                     this.loadingProducts = false;
                 },
             });
@@ -700,9 +704,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                     this.testerOrganizations = response.data || [];
                     this.loadingTesters = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading tester organizations:', err);
-                    this.error = err.error?.message || 'Failed to load testing laboratories';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load testing laboratories. Please try again.');
                     this.loadingTesters = false;
                 },
             });
@@ -720,9 +724,9 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
                     this.clientContacts = response.data?.data || [];
                     this.loadingContacts = false;
                 },
-                error: (err) => {
+                error: async (err) => {
                     console.error('Error loading client contacts:', err);
-                    this.error = err.error?.message || 'Failed to load client contacts';
+                    this.error = await this.extractErrorMessage(err, 'Failed to load client contacts. Please try again.');
                     this.loadingContacts = false;
                 },
             });
@@ -882,25 +886,32 @@ export class DynamicTestRequestDialogComponent implements OnInit, OnDestroy {
             }
         } catch (err: any) {
             console.error('Error generating PDF:', err);
-
-            if (err?.error instanceof Blob) {
-                try {
-                    const text = await err.error.text();
-                    const errorJson = JSON.parse(text);
-                    this.error = errorJson?.message || 'Failed to generate PDF. Please try again.';
-                } catch {
-                    this.error = 'Failed to generate PDF. Please try again.';
-                }
-            } else {
-                this.error = err?.message || err?.error?.message || 'Failed to generate PDF. Please try again.';
-            }
+            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
     }
 
+    goBackToEdit(): void {
+        this.cleanupPreviewUrl();
+        this.error = null;
+    }
+
     closeDialog(): void {
         this.cleanupPreviewUrl();
         this.ref.close(false);
+    }
+
+    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
+        if (err?.error instanceof Blob) {
+            try {
+                const text = await err.error.text();
+                const parsed = JSON.parse(text);
+                return parsed?.message || parsed?.error?.message || fallback;
+            } catch {
+                return fallback;
+            }
+        }
+        return err?.error?.message || err?.message || fallback;
     }
 }
