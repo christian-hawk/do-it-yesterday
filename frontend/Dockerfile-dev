@@ -79,7 +79,10 @@ RUN rm -rf /usr/share/nginx/html/*
 # Copy the built app from the previous stage
 COPY --from=build /app/frontend/dist/frontend/browser/. /usr/share/nginx/html/
 
-# Copy nginx configuration (create basic config if not exists)
+# Add .mjs MIME type (not in nginx's default mime.types)
+RUN sed -i '/^}/i\    text/javascript                               mjs;' /etc/nginx/mime.types
+
+# Copy nginx configuration
 COPY frontend/nginx.dev.conf /etc/nginx/nginx.conf
 
 # Set permissions
