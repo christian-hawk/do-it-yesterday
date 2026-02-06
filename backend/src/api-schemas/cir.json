@@ -488,7 +488,7 @@
                   "contact_email": {
                     "type": "string",
                     "example": "Elisa.Monetti@jazzpharma.com",
-                    "description": "If there are multiple contacts for a product, list them all separated by commas."
+                    "description": "If there are multiple emails for a product, list them all separated by commas."
                   }
                 }
               }
@@ -526,12 +526,20 @@
             },
             "approval_email_to": {
               "type": "string",
-              "description": "Maps to `disposition_process_configs.approval_email_to`. If there are multiple contacts for a product, list them all separated by commas."
+              "description": "Maps to `disposition_process_configs.approval_email_to`. If there are multiple emails for a product, list them all separated by commas."
               
             },
             "approval_email_cc": {
               "type": "string",
-              "description": "Maps to `disposition_process_configs.approval_email_cc`. If there are multiple contacts for a product, list them all separated by commas."
+              "description": "Maps to `disposition_process_configs.approval_email_cc`. If there are multiple emails for a product, list them all separated by commas."
+            },
+            "temperature_data_logger_email_to": {
+              "type": "string",
+              "description": "Maps to `disposition_process_configs.temperature_data_logger_email_to`. If there are multiple emails for a product, list them all separated by commas."
+            },
+            "temperature_data_logger_email_cc": {
+              "type": "string",
+              "description": "Maps to `disposition_process_configs.temperature_data_logger_email_cc`. If there are multiple contacts for a product, list them all separated by commas."
             },
             "notes": {
               "type": "string",
@@ -591,12 +599,39 @@
             "first_provided_to_email": {
               "type": "string",
               "example": "Productcomplaints@jazzpharma.com",
-              "description": "If there are multiple contacts for a product, list them all separated by commas."
+              "description": "If there are multiple emails, list them all separated by commas."
             },
             "qnc_receives_from_email": {
               "type": "string",
               "example": "Productcomplaints@jazzpharma.com",
-              "description": "If there are multiple contacts for a product, list them all separated by commas."
+              "description": "If there are multiple emails, list them all separated by commas."
+            },
+            "qnc_sends_to_name": {
+              "type": "string",
+              "example": "Valneva Sweden AB"
+            },
+            "qnc_sends_to_email": {
+              "type": "string",
+              "example": "Productcomplaints@jazzpharma.com",
+              "description": "If there are multiple emails, list them all separated by commas."
+            },
+            "who_arranges_sample_return_name": {
+              "type": "string",
+              "example": "Valneva Sweden AB"
+            },
+            "who_arranges_sample_return_email": {
+              "type": "string",
+              "example": "Productcomplaints@jazzpharma.com",
+              "description": "If there are multiple emails, list them all separated by commas."
+            },
+            "investigation_report_from_name": {
+              "type": "string",
+              "example": "Valneva Sweden AB"
+            },
+            "investigation_report_from_email": {
+              "type": "string",
+              "example": "Productcomplaints@jazzpharma.com",
+              "description": "If there are multiple emails, list them all separated by commas."
             },
             "reconciliation_required": {
               "type": "boolean",

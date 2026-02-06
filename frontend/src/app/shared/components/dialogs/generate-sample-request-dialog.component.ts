@@ -99,8 +99,12 @@ interface ClientUserOption {
                     ></textarea>
                 </div>
 
+                <div *ngIf="error" class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <p class="text-sm text-red-600">{{ error }}</p>
+                </div>
+
                 <div class="flex justify-end gap-2 mt-2">
-                    <p-button label="Close" severity="secondary" [outlined]="true" (onClick)="onCancel()" />
+                    <p-button label="Back" severity="secondary" [outlined]="true" icon="pi pi-arrow-left" (onClick)="goBackToEdit()" />
                     <p-button
                         label="Send Email"
                         icon="pi pi-envelope"
@@ -369,7 +373,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for download:', err);
-            this.error = err?.message || 'Failed to finalize PDF for download. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to finalize PDF for download. Please try again.');
         } finally {
             this.finalizingDownload = false;
         }
@@ -400,7 +404,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             }, 100);
         } catch (err: any) {
             console.error('Error finalizing sample request PDF for email:', err);
-            this.error = err?.message || 'Failed to send PDF via email. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to send PDF via email. Please try again.');
         } finally {
             this.sendingEmail = false;
         }
@@ -590,7 +594,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
 
         } catch (err: any) {
             console.error('Error loading sample request form data:', err);
-            this.error = err?.message || err?.error?.message || 'Failed to load sample request form data';
+            this.error = await this.extractErrorMessage(err, 'Failed to load sample request form data. Please try again.');
         } finally {
             this.loading = false;
         }
@@ -681,7 +685,7 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
             await this.loadRecipientsIfNeeded();
         } catch (err: any) {
             console.error('Error generating sample request PDF:', err);
-            this.error = err?.message || 'Failed to generate PDF. Please try again.';
+            this.error = await this.extractErrorMessage(err, 'Failed to generate PDF. Please try again.');
         } finally {
             this.generating = false;
         }
@@ -726,7 +730,25 @@ export class GenerateSampleRequestDialogComponent implements OnInit, OnDestroy {
         this.pdfPreviewUrl = null;
     }
 
+    goBackToEdit(): void {
+        this.cleanupPreviewUrl();
+        this.error = null;
+    }
+
     onCancel(): void {
         this.dialogRef.close(false);
+    }
+
+    private async extractErrorMessage(err: any, fallback: string): Promise<string> {
+        if (err?.error instanceof Blob) {
+            try {
+                const text = await err.error.text();
+                const parsed = JSON.parse(text);
+                return parsed?.message || parsed?.error?.message || fallback;
+            } catch {
+                return fallback;
+            }
+        }
+        return err?.error?.message || err?.message || fallback;
     }
 }
