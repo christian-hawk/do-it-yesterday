@@ -6,6 +6,7 @@ import { Button } from 'primeng/button';
 import { ClientRecordsService } from '../../../../core/services/client-records.service';
 import { ContactService } from '../../../../core/services/contact.service';
 import { OrganizationService } from '../../../../core/services/organization.service';
+import { ProductService } from '../../../../core/services/product.service';
 import { ClientInformationSectionComponent } from './client-information-section.component';
 import { RecordStatisticsSidebarComponent } from './record-statistics-sidebar.component';
 import { RecordTimestampsSidebarComponent } from './record-timestamps-sidebar.component';
@@ -210,10 +211,13 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     private contactService = inject(ContactService);
     private organizationService = inject(OrganizationService);
+    private productService = inject(ProductService);
     private contactCache = signal<Map<string, string>>(new Map());
     private organizationCache = signal<Map<string, string>>(new Map());
+    private productCache = signal<Map<string, string>>(new Map());
     private contactRequests = new Map<string, Promise<string>>();
     private organizationRequests = new Map<string, Promise<string>>();
+    private productRequests = new Map<string, Promise<string>>();
 
     constructor(
         private route: ActivatedRoute,
@@ -433,7 +437,35 @@ export class ClientInformationRecordDetailComponent implements OnInit {
 
     getProductName(productId: string): string {
         if (!productId) return 'N/A';
-        return 'Product Name';
+
+        const cache = this.productCache();
+        if (cache.has(productId)) {
+            return cache.get(productId)!;
+        }
+
+        const requestPromise = new Promise<string>((resolve) => {
+            this.productService.getProduct(productId).subscribe({
+                next: (product) => {
+                    const name = product.productName || 'N/A';
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(productId, name);
+                    this.productCache.set(updatedCache);
+                    this.productRequests.delete(productId);
+                    resolve(name);
+                },
+                error: () => {
+                    const updatedCache = new Map(cache);
+                    updatedCache.set(productId, 'N/A');
+                    this.productCache.set(updatedCache);
+                    this.productRequests.delete(productId);
+                    resolve('N/A');
+                },
+            });
+        });
+
+        this.productRequests.set(productId, requestPromise);
+
+        return 'Loading...';
     }
 
 
