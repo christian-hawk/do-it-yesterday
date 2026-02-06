@@ -136,7 +136,15 @@
         "coverageDirectory": "../coverage",
         "testEnvironment": "node",
         "moduleNameMapper": {
-            "^@qc/(.*)$": "<rootDir>/$1"
+            "^@qc/shared$": "<rootDir>/../../libs/shared/dist/backend",
+            "^@qc/shared/enums$": "<rootDir>/../../libs/shared/dist/backend/enums",
+            "^@qc/shared/enums/(.*)$": "<rootDir>/../../libs/shared/dist/backend/enums/$1",
+            "^@qc/shared/dto/backend$": "<rootDir>/../../libs/shared/dist/backend/dto/backend",
+            "^@qc/shared/dto/backend/(.*)$": "<rootDir>/../../libs/shared/dist/backend/dto/backend/$1",
+            "^@qc/shared/dto$": "<rootDir>/../../libs/shared/dist/backend/dto",
+            "^@qc/shared/dto/(.*)$": "<rootDir>/../../libs/shared/dist/backend/dto/$1",
+            "^@qc/(.*)$": "<rootDir>/$1",
+            "^src/(.*)$": "<rootDir>/$1"
         }
     },
     "engines": {

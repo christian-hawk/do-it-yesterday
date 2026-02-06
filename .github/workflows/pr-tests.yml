@@ -1,0 +1,120 @@
+name: PR Tests
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'libs/**'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+concurrency:
+  group: pr-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared library
+        run: npm run build:shared
+
+      - name: Run backend tests
+        working-directory: backend
+        run: npx jest --ci --coverage --coverageReporters=text-summary --coverageReporters=json-summary 2>&1 | tee test-output.txt
+
+      - name: Generate coverage summary
+        if: always()
+        working-directory: backend
+        run: |
+          echo "## Backend Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if grep -q "Tests:.*passed" test-output.txt; then
+            TESTS_LINE=$(grep "Tests:" test-output.txt | tail -1)
+            SUITES_LINE=$(grep "Test Suites:" test-output.txt | tail -1)
+            echo "| Metric | Result |" >> $GITHUB_STEP_SUMMARY
+            echo "|--------|--------|" >> $GITHUB_STEP_SUMMARY
+            echo "| $SUITES_LINE |" >> $GITHUB_STEP_SUMMARY
+            echo "| $TESTS_LINE |" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [ -f coverage/coverage-summary.json ]; then
+            echo "### Coverage" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "| Category | Coverage |" >> $GITHUB_STEP_SUMMARY
+            echo "|----------|----------|" >> $GITHUB_STEP_SUMMARY
+            node -e "
+              const c = require('./coverage/coverage-summary.json').total;
+              const fmt = (k) => c[k].pct + '%';
+              console.log('| Statements | ' + fmt('statements') + ' |');
+              console.log('| Branches | ' + fmt('branches') + ' |');
+              console.log('| Functions | ' + fmt('functions') + ' |');
+              console.log('| Lines | ' + fmt('lines') + ' |');
+            " >> $GITHUB_STEP_SUMMARY
+          fi
+
+  frontend-tests:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared library
+        run: npm run build:shared
+
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npx ng test --watch=false --browsers=ChromeHeadless --code-coverage 2>&1 | tee test-output.txt
+
+      - name: Generate coverage summary
+        if: always()
+        working-directory: frontend
+        run: |
+          echo "## Frontend Test Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if grep -q "SUCCESS" test-output.txt; then
+            RESULT_LINE=$(grep "TOTAL:" test-output.txt | tail -1)
+            echo "**$RESULT_LINE**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if grep -q "Coverage summary" test-output.txt; then
+            echo "### Coverage" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            sed -n '/Coverage summary/,/^===/p' test-output.txt >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
