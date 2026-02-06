@@ -82,7 +82,11 @@ interface ShipmentItem {
                         <ng-template pTemplate="body" let-s>
                             <tr>
                                 <td>
-                                    <a [routerLink]="['/release', s.id]" class="text-lime-600 hover:underline font-medium">
+                                    <a
+                                        [routerLink]="['/release', s.id]"
+                                        class="hover:underline font-medium"
+                                        [ngClass]="(s.shipmentRef || '').startsWith('DAP-') ? 'text-lime-600' : 'text-neutral-400'"
+                                    >
                                         {{ s.shipmentRef || s.id.slice(0, 8) }}
                                     </a>
                                 </td>

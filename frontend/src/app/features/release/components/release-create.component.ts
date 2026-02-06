@@ -36,21 +36,7 @@ import { UserRole } from '@qc/shared/enums';
                         <small class="text-red-500 text-xs mt-1 block">Customer is required</small>
                     }
                 </div>
-                <div>
-                    <label class="block text-sm font-medium mb-1">Shipment Ref <span class="text-red-500">*</span></label>
-                    <input
-                        class="border rounded px-3 py-2 w-full"
-                        [class.border-red-500]="shipmentRefCtrl.invalid && (shipmentRefCtrl.touched || submitted)"
-                        [(ngModel)]="shipmentRef"
-                        name="shipmentRef"
-                        placeholder="e.g., SHP-0001"
-                        required
-                        #shipmentRefCtrl="ngModel"
-                    />
-                    @if (shipmentRefCtrl.invalid && (shipmentRefCtrl.touched || submitted)) {
-                        <small class="text-red-500 text-xs mt-1 block">Shipment reference is required</small>
-                    }
-                </div>
+               
                 <div>
                     <label class="block text-sm font-medium mb-1">Assignees (Quality Control Officers & Auditors) <span class="text-red-500">*</span></label>
                     <p-multiSelect
@@ -84,7 +70,6 @@ export class ReleaseCreateComponent {
     private readonly router = inject(Router);
 
     customer = '';
-    shipmentRef = '';
     assignees: string[] = [];
     submitted = false;
     customerOptions: { label: string; value: string }[] = [];
@@ -110,12 +95,11 @@ export class ReleaseCreateComponent {
         const selected = Array.isArray(this.assignees)
             ? this.assignees
             : this.assignees
-            ? [this.assignees as unknown as string]
-            : [];
+                ? [this.assignees as unknown as string]
+                : [];
         this.http
             .post<{ data: { id: string } }>(`${APP_CONFIG.apiUrl}/shipments`, {
                 customer: this.customer || undefined,
-                shipmentRef: this.shipmentRef || undefined,
                 assignees: selected.map((id) => ({ userId: id, role: this.labelToRole(id) })),
             })
             .subscribe((res) => this.router.navigate(['/release', res.data.id]));

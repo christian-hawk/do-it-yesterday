@@ -140,12 +140,19 @@ export class ShipmentsService {
         private readonly finalDispositionRepository: Repository<FinalDispositionEntity>,
     ) { }
 
-    async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
-        // Validation: At least one of lotNumbers or shipmentRef is required
-        if (!payload.lotNumbers?.length && !payload.shipmentRef) {
-            throw new BadRequestException('Either lotNumbers or shipmentRef is required');
+    private async generateShipmentRef(): Promise<string> {
+        const rows = await this.shipmentsRepository.manager.query(`SELECT nextval('shipment_ref_seq') as value;`);
+        const value = rows?.[0]?.value;
+        const asNumber = typeof value === 'string' ? parseInt(value, 10) : value;
+        if (!asNumber || Number.isNaN(asNumber)) {
+            throw new BadRequestException('Failed to generate shipment reference');
         }
 
+        const padded = String(asNumber).padStart(5, '0');
+        return `DAP-${padded}`;
+    }
+
+    async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
         // Validation: Customer is required
         if (!payload.customer) {
             throw new BadRequestException('Customer is required');
@@ -157,9 +164,17 @@ export class ShipmentsService {
         }
 
         const now = new Date();
+        const generatedShipmentRef = await this.generateShipmentRef();
+
+        const client = await this.shipmentsRepository.manager.query(
+            `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+            [payload.customer],
+        );
+        const customerName: string | null = client[0]?.client_name || null;
+
         const shipment = await this.shipmentsRepository.save({
             customer: payload.customer,
-            shipmentRef: payload.shipmentRef ?? null,
+            shipmentRef: generatedShipmentRef,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
@@ -205,16 +220,6 @@ export class ShipmentsService {
         );
 
         const lotEntities = payload.lotNumbers ?? [];
-
-        // Get customer name from client_information_records table
-        let customerName: string | null = null;
-        if (shipment.customer) {
-            const client = await this.shipmentsRepository.manager.query(
-                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
-                [shipment.customer],
-            );
-            customerName = client[0]?.client_name || null;
-        }
 
         return {
             id: shipment.id,
