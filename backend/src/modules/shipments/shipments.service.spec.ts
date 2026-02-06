@@ -42,13 +42,19 @@ describe('ShipmentsService', () => {
 
     const mockManagerQuery = jest.fn().mockResolvedValue([]);
 
+    let lastSavedEntity: any = null;
+
     function createMockRepo(extras: Record<string, any> = {}) {
         return {
             find: jest.fn().mockResolvedValue([]),
             findOne: jest.fn().mockResolvedValue(null),
-            save: jest.fn().mockImplementation((entity: any) =>
-                Promise.resolve({ id: 'ship-1', createdAt: new Date(), ...entity }),
+            findOneOrFail: jest.fn().mockImplementation(() =>
+                Promise.resolve({ ...lastSavedEntity, shipmentRef: 'SR-0001' }),
             ),
+            save: jest.fn().mockImplementation((entity: any) => {
+                lastSavedEntity = { id: 'ship-1', createdAt: new Date(), ...entity };
+                return Promise.resolve(lastSavedEntity);
+            }),
             manager: { query: mockManagerQuery },
             ...extras,
         };
@@ -190,16 +196,10 @@ describe('ShipmentsService', () => {
             assignees: [{ userId: 'user-1', role: 'consultant' }],
         };
 
-        it('should throw BadRequestException when no lotNumbers and no shipmentRef', async () => {
-            let threw = false;
-            try {
-                await service.createShipment({ customer: 'c', assignees: [{ userId: 'u', role: 'r' }] });
-            } catch (e) {
-                threw = true;
-                expect(e).toBeInstanceOf(BadRequestException);
-                expect((e as BadRequestException).message).toContain('lotNumbers');
-            }
-            expect(threw).toBe(true);
+        it('should succeed when no lotNumbers provided', async () => {
+            const result = await service.createShipment({ customer: 'c', assignees: [{ userId: 'u', role: 'r' }] });
+            expect(result).toBeDefined();
+            expect(lotsRepo.save).not.toHaveBeenCalled();
         });
 
         it('should throw BadRequestException when no customer', async () => {
@@ -295,16 +295,7 @@ describe('ShipmentsService', () => {
         });
 
         it('should resolve customer name from database', async () => {
-            mockManagerQuery.mockResolvedValueOnce([]) // seedChecklist
-                .mockResolvedValueOnce([{ client_name: 'Acme Corp' }]); // customer name lookup
-
-            // Need to re-mock save to get consistent behavior
-            shipmentsRepo.save.mockResolvedValueOnce({
-                id: 'ship-1',
-                customer: 'cust-uuid-1',
-                createdAt: new Date(),
-                shipmentRef: null,
-            });
+            mockManagerQuery.mockResolvedValueOnce([{ client_name: 'Acme Corp' }]); // customer name lookup
 
             const result = await service.createShipment(validPayload);
 
