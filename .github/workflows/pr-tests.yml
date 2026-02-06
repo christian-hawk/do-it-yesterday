@@ -40,7 +40,9 @@ jobs:
 
       - name: Run backend tests
         working-directory: backend
-        run: npx jest --ci --coverage --coverageReporters=text-summary --coverageReporters=json-summary 2>&1 | tee test-output.txt
+        run: |
+          set -o pipefail
+          npx jest --ci --coverage --coverageReporters=text-summary --coverageReporters=json-summary 2>&1 | tee test-output.txt
 
       - name: Generate coverage summary
         if: always()
@@ -96,7 +98,9 @@ jobs:
 
       - name: Run frontend tests
         working-directory: frontend
-        run: npx ng test --watch=false --browsers=ChromeHeadless --code-coverage 2>&1 | tee test-output.txt
+        run: |
+          set -o pipefail
+          npx ng test --watch=false --browsers=ChromeHeadless --code-coverage 2>&1 | tee test-output.txt
 
       - name: Generate coverage summary
         if: always()
