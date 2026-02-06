@@ -141,11 +141,6 @@ export class ShipmentsService {
     ) { }
 
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
-        // Validation: At least one of lotNumbers or shipmentRef is required
-        if (!payload.lotNumbers?.length && !payload.shipmentRef) {
-            throw new BadRequestException('Either lotNumbers or shipmentRef is required');
-        }
-
         // Validation: Customer is required
         if (!payload.customer) {
             throw new BadRequestException('Customer is required');
@@ -157,15 +152,23 @@ export class ShipmentsService {
         }
 
         const now = new Date();
-        const shipment = await this.shipmentsRepository.save({
+        const client = await this.shipmentsRepository.manager.query(
+            `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
+            [payload.customer],
+        );
+        const customerName: string | null = client[0]?.client_name || null;
+
+        const saved = await this.shipmentsRepository.save({
             customer: payload.customer,
-            shipmentRef: payload.shipmentRef ?? null,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
             predictedReleaseNoLab: this.addWorkingDays(now, 3),
             predictedReleaseWithLab: this.addWorkingDays(now, 10),
         } as any);
+
+        // Re-fetch to get trigger-generated shipment_ref
+        const shipment = await this.shipmentsRepository.findOneOrFail({ where: { id: saved.id } as any });
 
         if (payload.lotNumbers?.length) {
             for (const lot of payload.lotNumbers) {
@@ -205,16 +208,6 @@ export class ShipmentsService {
         );
 
         const lotEntities = payload.lotNumbers ?? [];
-
-        // Get customer name from client_information_records table
-        let customerName: string | null = null;
-        if (shipment.customer) {
-            const client = await this.shipmentsRepository.manager.query(
-                `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
-                [shipment.customer],
-            );
-            customerName = client[0]?.client_name || null;
-        }
 
         return {
             id: shipment.id,
