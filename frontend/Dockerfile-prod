@@ -79,8 +79,8 @@ RUN rm -rf /usr/share/nginx/html/*
 # Copy the built app from the previous stage
 COPY --from=build /app/frontend/dist/frontend/browser/. /usr/share/nginx/html/
 
-# Add .mjs MIME type (not in nginx's default mime.types)
-RUN sed -i '/^}/i\    text/javascript                               mjs;' /etc/nginx/mime.types
+# Rename .mjs to .js so nginx serves it as text/javascript
+RUN mv /usr/share/nginx/html/assets/pdfjs/pdf.worker.min.mjs /usr/share/nginx/html/assets/pdfjs/pdf.worker.min.js
 
 # Copy nginx configuration
 COPY frontend/nginx.production.conf /etc/nginx/nginx.conf
