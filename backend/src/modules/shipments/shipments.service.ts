@@ -140,18 +140,6 @@ export class ShipmentsService {
         private readonly finalDispositionRepository: Repository<FinalDispositionEntity>,
     ) { }
 
-    private async generateShipmentRef(): Promise<string> {
-        const rows = await this.shipmentsRepository.manager.query(`SELECT nextval('shipment_ref_seq') as value;`);
-        const value = rows?.[0]?.value;
-        const asNumber = typeof value === 'string' ? parseInt(value, 10) : value;
-        if (!asNumber || Number.isNaN(asNumber)) {
-            throw new BadRequestException('Failed to generate shipment reference');
-        }
-
-        const padded = String(asNumber).padStart(5, '0');
-        return `DAP-${padded}`;
-    }
-
     async createShipment(payload: CreateShipmentRequestDto, req?: Request): Promise<ShipmentResponseDto> {
         // Validation: Customer is required
         if (!payload.customer) {
@@ -164,23 +152,23 @@ export class ShipmentsService {
         }
 
         const now = new Date();
-        const generatedShipmentRef = await this.generateShipmentRef();
-
         const client = await this.shipmentsRepository.manager.query(
             `SELECT client_name FROM client_information_records WHERE id = $1 AND deleted_at IS NULL`,
             [payload.customer],
         );
         const customerName: string | null = client[0]?.client_name || null;
 
-        const shipment = await this.shipmentsRepository.save({
+        const saved = await this.shipmentsRepository.save({
             customer: payload.customer,
-            shipmentRef: generatedShipmentRef,
             projectStatus: 'Draft',
             isDraft: true,
             progressPercent: 0,
             predictedReleaseNoLab: this.addWorkingDays(now, 3),
             predictedReleaseWithLab: this.addWorkingDays(now, 10),
         } as any);
+
+        // Re-fetch to get trigger-generated shipment_ref
+        const shipment = await this.shipmentsRepository.findOneOrFail({ where: { id: saved.id } as any });
 
         if (payload.lotNumbers?.length) {
             for (const lot of payload.lotNumbers) {

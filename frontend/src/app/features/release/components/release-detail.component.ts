@@ -133,11 +133,6 @@ interface ShipmentDetail {
                                 </div>
 
                                 <div>
-                                    <label class="block text-sm mb-1">Shipment Ref</label>
-                                    <input class="border rounded px-3 py-2 w-full" [(ngModel)]="s.shipmentRef" />
-                                </div>
-
-                                <div>
                                     <label class="block text-sm mb-1">Status</label>
                                     <p-dropdown
                                         [options]="projectStatusOptions"
