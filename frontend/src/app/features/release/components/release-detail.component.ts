@@ -3715,6 +3715,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
                 shipmentId: this.shipment.id,
             },
             dismissableMask: false,
+            focusOnShow: false,
         });
 
         dialogRef.onClose.subscribe({
@@ -3805,6 +3806,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             },
             modal: true,
             dismissableMask: false,
+            focusOnShow: false,
         });
 
         dialogRef.onClose.subscribe(async (result: boolean) => {
@@ -3943,6 +3945,7 @@ export class ReleaseDetailComponent implements OnInit, OnDestroy {
             },
             modal: true,
             dismissableMask: false,
+            focusOnShow: false,
         });
 
         dialogRef.onClose.subscribe(async (result: boolean) => {
